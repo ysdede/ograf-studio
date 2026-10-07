@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   assembleManifest,
   BUILT_IN_EXPORT_PROFILES,
-  compileDescriptor,
   getExportProfile,
   type ExportProfileMode,
 } from '@ograf-editor/codegen';
@@ -37,7 +36,12 @@ import {
 } from '../state/ografCompatibility';
 import { useFitZoom } from '../canvas/useFitZoom';
 import { transparencyCheckerboardStyle } from '../canvas/compositionBackground';
-import { resolvePreviewDataRecord, resolvePreviewFormValue } from '../state/previewData';
+import {
+  previewDataFormForScope,
+  resolvePreviewDataRecord,
+  resolvePreviewFormValue,
+} from '../state/previewData';
+import { compilePreviewDescriptor } from '../state/previewDescriptor';
 import { canReusePreviewForShaderParameters } from '../state/shaderPreviewReuse';
 import { enterPreviewFullscreen, installPreviewShortcuts } from '../state/previewPresentation';
 import { measureAgentText } from '../state/agentCapture';
@@ -163,7 +167,9 @@ export function PreviewExportPanel() {
   const [currentStep, setCurrentStep] = useState<number | undefined>();
   const [renderType, setRenderType] = useState<RenderType>('realtime');
   const [isPreviewLoaded, setIsPreviewLoaded] = useState(false);
-  const [dataForm, setDataForm] = useState<Record<string, TestValue>>({});
+  const dataFormScope = JSON.stringify([project.id, composition.id]);
+  const [scopedDataForm, setScopedDataForm] = useState<{ scope: string; values: Record<string, TestValue> }>({ scope: '', values: {} });
+  const dataForm = previewDataFormForScope(dataFormScope, scopedDataForm);
   const [exportStatus, setExportStatus] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [exportDialogProject, setExportDialogProject] = useState<Project | null>(null);
@@ -230,7 +236,7 @@ export function PreviewExportPanel() {
 
   useEffect(() => setComparisonNaturalSize(null), [comparisonAssetId]);
 
-  const descriptor = useMemo(() => compileDescriptor(composition), [composition]);
+  const descriptor = useMemo(() => compilePreviewDescriptor(composition), [composition]);
   const previewDescriptorRef = useRef({
     latest: descriptor,
     mounted: descriptor,
@@ -274,7 +280,7 @@ export function PreviewExportPanel() {
     for (const field of composition.dataFields) {
       next[field.key] = resolvePreviewFormValue(field, testValues[field.id]);
     }
-    setDataForm(next);
+    setScopedDataForm({ scope: dataFormScope, values: next });
   };
 
   const appendLog = useCallback((method: string, params: unknown, result: unknown) => {
@@ -391,7 +397,7 @@ export function PreviewExportPanel() {
   useEffect(() => {
     resetDataForm();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [composition.dataFields, project.mainCompositionId]);
+  }, [composition.dataFields, dataFormScope]);
 
   useEffect(() => {
     setCompatibility(null);
@@ -840,17 +846,14 @@ export function PreviewExportPanel() {
                         type={field.type}
                         value={dataForm[field.key] ?? field.defaultValue}
                         onValidChange={(value) =>
-                          setDataForm((previous) => ({ ...previous, [field.key]: value }))
+                          setScopedDataForm({ scope: dataFormScope, values: { ...dataForm, [field.key]: value } })
                         }
                       />
                     ) : field.type === 'select' ? (
                       <select
                         value={String(dataForm[field.key] ?? field.defaultValue)}
                         onChange={(event) =>
-                          setDataForm((previous) => ({
-                            ...previous,
-                            [field.key]: event.target.value,
-                          }))
+                          setScopedDataForm({ scope: dataFormScope, values: { ...dataForm, [field.key]: event.target.value } })
                         }
                       >
                         {field.options.map((option) => (
@@ -864,10 +867,7 @@ export function PreviewExportPanel() {
                         type="text"
                         value={String(dataForm[field.key] ?? '')}
                         onChange={(event) =>
-                          setDataForm((previous) => ({
-                            ...previous,
-                            [field.key]: event.target.value,
-                          }))
+                          setScopedDataForm({ scope: dataFormScope, values: { ...dataForm, [field.key]: event.target.value } })
                         }
                       />
                     )}

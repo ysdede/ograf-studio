@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import {
   createCustomActionDefinition,
   createRendererPluginSnapshot,
+  createAsset,
   createShaderPaint,
   getElementShaderPaint,
   createFieldDefinition,
@@ -85,6 +87,39 @@ it('recovers pinned chart providers from a compiled package without executing pl
     importOgrafData('tampered-chart.ograf.zip', await packageBytes(files)),
   ).rejects.toThrow('package source differs');
 });
+async function importCompiledVisualRule(rule: Record<string, unknown>) {
+  const project = createProject();
+  const composition = project.compositions[0]!;
+  composition.dataFields = ['primary', 'secondary'].map((key) =>
+    createFieldDefinition('text', { key, label: key }),
+  );
+  const layer = createLayerOfKind('rectangle');
+  layer.name = 'Rectangle 1';
+  composition.layers = [layer];
+  const descriptor = compileDescriptor(composition);
+  (descriptor.layers[0] as any).visualRules = [rule];
+  const manifest = assembleManifest(project, composition, descriptor);
+  return importOgrafData(
+    'visual-rule.ograf.zip',
+    await packageBytes({
+      [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+      'main.js': generateMainJs(descriptor, ''),
+    }),
+  );
+}
+
+function compiledVisualRule(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'guarded-rule',
+    name: 'Guarded rule',
+    enabled: true,
+    dataKey: 'primary',
+    sourcePath: [],
+    operator: 'equals',
+    actions: [{ type: 'visibility', visible: false }],
+    ...overrides,
+  };
+}
 
 it('imports editable text with independent fill and outline shader fields', async () => {
   const project = createProject();
@@ -125,6 +160,226 @@ it('imports editable text with independent fill and outline shader fields', asyn
   syncCompositionShaderParameterFields(restored);
   expect(restored.dataFields.map((field) => field.id)).toEqual(fillIds);
   expect(getElementShaderPaint(text)).toBeDefined();
+});
+
+describe('font license metadata round trip', () => {
+  const license = (family: string, label: string) =>
+    `Copyright 2025 The ${family} Project Authors.\nLicensed under the SIL OPEN FONT LICENSE, Version 1.1.\n${label}\n`;
+
+  it('keeps exact font names and exact license bytes through export and import', async () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const families = ['Archivo Narrow', 'Barlow Condensed', 'Inter Tight', 'IBM Plex Mono'];
+    const expected = new Map<string, string>();
+    for (const [index, family] of families.entries()) {
+      const text = `\uFEFF${license(family, `Exact license ${index}`)}`;
+      expected.set(family, text);
+      composition.assets.push(
+        createAsset({
+          id: `font-${index}`,
+          name: family,
+          kind: 'font',
+          mimeType: 'font/woff2',
+          dataUri: `data:font/woff2;base64,${Buffer.from(`font-${index}`).toString('base64')}`,
+          fontFamily: family,
+          licenseName: `OFL 1.1 ${index}`,
+          licenseText: text,
+        }),
+      );
+    }
+    const artifacts = buildExportArtifactsWithRuntime(project, composition, '');
+    const mainDescriptor =
+      /const exportedDescriptor = (\{.*?\});\nconst exportedModuleBaseUrl/s.exec(artifacts.mainJs);
+    expect(mainDescriptor).not.toBeNull();
+    const packagedFonts = JSON.parse(mainDescriptor![1]!).fonts;
+    expect(
+      packagedFonts.map((font: any) => [font.family, font.licenseSource, font.licenseName]),
+    ).toEqual(
+      families.map((family, index) => [
+        family,
+        `licenses/font-${index}-LICENSE.txt`,
+        `OFL 1.1 ${index}`,
+      ]),
+    );
+    const zip = new JSZip();
+    zip.file(artifacts.manifestFileName, JSON.stringify(artifacts.manifest));
+    zip.file('main.js', artifacts.mainJs);
+    for (const resource of artifacts.resources) {
+      zip.file(resource.path, resource.data, { base64: resource.base64 });
+    }
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    const imported = await importOgrafData('font-license-roundtrip.ograf.zip', bytes);
+    const restored = imported.project.compositions[0]!.assets.filter(
+      (asset) => asset.kind === 'font',
+    );
+    expect(restored.map((asset) => asset.fontFamily).sort()).toEqual([...families].sort());
+    for (const asset of restored) {
+      expect(asset.licenseText).toBe(expected.get(asset.fontFamily!));
+      expect(asset.licenseName).toMatch(/^OFL 1\.1 /);
+    }
+    expect(
+      artifacts.resources.filter((resource) => resource.path.startsWith('licenses/')),
+    ).toHaveLength(4);
+  });
+
+  it('keeps separate license metadata for weights and distinct same-family licenses sharing font bytes', async () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const sharedData = 'data:font/woff2;base64,d09GMg==';
+    const sourceAssets = [
+      createAsset({
+        id: 'regular',
+        name: 'Archivo Narrow Regular',
+        kind: 'font',
+        mimeType: 'font/woff2',
+        dataUri: sharedData,
+        fontFamily: 'Archivo Narrow',
+        fontWeight: '400',
+        licenseText: license('Archivo Narrow', 'Regular license'),
+      }),
+      createAsset({
+        id: 'bold',
+        name: 'Archivo Narrow Bold',
+        kind: 'font',
+        mimeType: 'font/woff2',
+        dataUri: sharedData,
+        fontFamily: 'Archivo Narrow',
+        fontWeight: '700',
+        licenseText: license('Archivo Narrow', 'Bold license'),
+      }),
+    ];
+    composition.assets.push(...sourceAssets);
+    const artifacts = buildExportArtifactsWithRuntime(project, composition, '');
+    expect(
+      artifacts.resources.filter((resource) => resource.path.startsWith('licenses/')),
+    ).toHaveLength(2);
+    const zip = new JSZip();
+    zip.file(artifacts.manifestFileName, JSON.stringify(artifacts.manifest));
+    zip.file('main.js', artifacts.mainJs);
+    for (const resource of artifacts.resources)
+      zip.file(resource.path, resource.data, { base64: resource.base64 });
+    const imported = await importOgrafData(
+      'same-font-bytes.ograf.zip',
+      await zip.generateAsync({ type: 'uint8array' }),
+    );
+    const restored = imported.project.compositions[0]!.assets.filter(
+      (asset) => asset.kind === 'font',
+    );
+    expect(restored.map((asset) => asset.licenseText)).toEqual(
+      sourceAssets.map((asset) => asset.licenseText),
+    );
+  });
+
+  it('emits one exact license for shared weights and associates each family license by path', async () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const sharedData = 'data:font/woff2;base64,d09GMg==';
+    const text = license('Inter Tight', 'Shared family license');
+    composition.assets.push(
+      createAsset({
+        id: 'inter-400',
+        name: 'Inter Tight Regular',
+        kind: 'font',
+        mimeType: 'font/woff2',
+        dataUri: sharedData,
+        fontFamily: 'Inter Tight',
+        fontWeight: '400',
+        licenseText: text,
+        licenseName: 'SIL OFL 1.1',
+      }),
+      createAsset({
+        id: 'inter-700',
+        name: 'Inter Tight Bold',
+        kind: 'font',
+        mimeType: 'font/woff2',
+        dataUri: sharedData,
+        fontFamily: 'Inter Tight',
+        fontWeight: '700',
+        licenseText: text,
+        licenseName: 'SIL OFL 1.1',
+      }),
+    );
+    const artifacts = buildExportArtifactsWithRuntime(project, composition, '');
+    expect(
+      artifacts.resources.filter((resource) => resource.path.startsWith('licenses/')),
+    ).toHaveLength(2);
+    const descriptor = JSON.parse(
+      /const exportedDescriptor = (\{.*?\});\nconst exportedModuleBaseUrl/s.exec(
+        artifacts.mainJs,
+      )![1]!,
+    );
+    expect(descriptor.fonts.map((font: any) => font.licenseSource)).toEqual([
+      'licenses/inter-400-LICENSE.txt',
+      'licenses/inter-700-LICENSE.txt',
+    ]);
+  });
+
+  it.each([
+    ['unsafe', '../licenses/font-LICENSE.txt'],
+    ['missing', 'licenses/missing-LICENSE.txt'],
+    ['outside licenses', 'assets/font-LICENSE.txt'],
+  ])(
+    'retains license bytes without family guessing for an explicit %s association',
+    async (_label, licenseSource) => {
+      const project = createProject();
+      const composition = project.compositions[0]!;
+      const descriptor = compileDescriptor(composition);
+      const text = license('Barlow', 'Do not attach to Barlow Condensed');
+      const data = new Uint8Array(Buffer.from('d09GMg==', 'base64'));
+      (descriptor as any).fonts = [
+        {
+          family: 'Barlow Condensed',
+          source: 'fonts/condensed.woff2',
+          mimeType: 'font/woff2',
+          licenseSource,
+          licenseName: 'Expected exact license',
+        },
+      ];
+      const manifest = assembleManifest(project, composition, descriptor);
+      const zip = new JSZip();
+      zip.file(`${manifest.id}.ograf.json`, JSON.stringify(manifest));
+      zip.file('main.js', generateMainJs(descriptor, ''));
+      zip.file('fonts/condensed.woff2', data);
+      zip.file('licenses/font-LICENSE.txt', text);
+      const imported = await importOgrafData(
+        'unsafe-license-link.ograf.zip',
+        await zip.generateAsync({ type: 'uint8array' }),
+      );
+      const restored = imported.project.compositions[0]!.assets;
+      expect(restored.find((asset) => asset.kind === 'font')?.licenseText).toBeUndefined();
+      expect(restored.find((asset) => asset.kind === 'source')?.licenseText).toBeUndefined();
+      expect(
+        restored.some(
+          (asset) =>
+            asset.kind === 'source' && asset.dataUri.includes(Buffer.from(text).toString('base64')),
+        ),
+      ).toBe(true);
+      expect(imported.warnings.join('\n')).toMatch(/license/i);
+    },
+  );
+
+  it('preserves legacy family inference when compiled font license fields are absent', async () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const descriptor = compileDescriptor(composition);
+    (descriptor as any).fonts = [
+      { family: 'Archivo Narrow', source: 'fonts/archivo.woff2', mimeType: 'font/woff2' },
+    ];
+    const text = license('Archivo Narrow', 'Legacy license');
+    const manifest = assembleManifest(project, composition, descriptor);
+    const zip = new JSZip();
+    zip.file(`${manifest.id}.ograf.json`, JSON.stringify(manifest));
+    zip.file('main.js', generateMainJs(descriptor, ''));
+    zip.file('fonts/archivo.woff2', 'font-bytes');
+    zip.file('licenses/legacy-LICENSE.txt', text);
+    const imported = await importOgrafData(
+      'legacy-license.ograf.zip',
+      await zip.generateAsync({ type: 'uint8array' }),
+    );
+    expect(
+      imported.project.compositions[0]!.assets.find((asset) => asset.kind === 'font')?.licenseText,
+    ).toBe(text);
+  });
 });
 
 it('preserves generated pragma field ownership through compiled package import and source removal', async () => {
@@ -346,6 +601,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   });
   it('reconstructs editable layers, lifecycle, schema, actions, and embedded image data', async () => {
     const { project, composition } = editableFixture();
+    const sourceText = composition.layers[0]!.element;
+    if (sourceText.type !== 'text') throw new Error('Expected text layer.');
+    sourceText.fontVariantNumeric = 'tabular-nums';
     const descriptor = compileDescriptor(composition);
     const legacyText = descriptor.layers[0]!.element as unknown as Record<string, unknown>;
     delete legacyText.strokeColor;
@@ -373,6 +631,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     expect(result.layers[0]!.blendMode).toBe('screen');
     expect(result.layers[0]!.element).toMatchObject({
       type: 'text',
+      fontVariantNumeric: 'tabular-nums',
       strokeColor: 'transparent',
       strokeWidth: 0,
     });
@@ -528,6 +787,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 
   it('prefers embedded editable source when a package includes it', async () => {
     const { project } = editableFixture();
+    const sourceText = project.compositions[0]!.layers[0]!.element;
+    if (sourceText.type !== 'text') throw new Error('Expected text layer.');
+    sourceText.fontVariantNumeric = 'proportional-nums';
     const manifest: OGrafManifest = {
       $schema: OGRAF_MANIFEST_SCHEMA_URL,
       id: project.id,
@@ -545,6 +807,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     const imported = await importOgrafData('with-source.ograf.zip', zip);
 
     expect(imported.mode).toBe('embedded-project');
+    expect(imported.project.compositions[0]!.layers[0]!.element).toMatchObject({
+      fontVariantNumeric: 'proportional-nums',
+    });
     expect(imported.project).toEqual(project);
   });
 
@@ -566,5 +831,409 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     await expect(importOgrafData('ambiguous.zip', zip)).rejects.toThrow(
       /multiple OGraf manifests/i,
     );
+  });
+});
+
+it('reimports the exact lower-third package with layout, visual rules, update transitions, and font bytes', async () => {
+  const zipBytes = new Uint8Array(
+    await readFile(
+      new URL(
+        './fixtures/Editorial-Paper---Name-line-height-diagnostic.ograf.zip',
+        import.meta.url,
+      ),
+    ),
+  );
+  const zip = await JSZip.loadAsync(zipBytes);
+  const imported = await importOgrafData(
+    'Editorial-Paper---Name-line-height-diagnostic.ograf.zip',
+    zipBytes,
+  );
+  const composition = imported.project.compositions[0]!;
+  const descriptor = compileDescriptor(composition);
+  const byId = new Map(composition.layers.map((layer) => [layer.id, layer]));
+  const compiledById = new Map(descriptor.layers.map((layer) => [layer.id, layer]));
+  const statusAnchor = byId.get('layer-fd817225-3fb1-41d2-9b84-f4bcbe2c9d99')!;
+  const statusPlate = byId.get('layer-f75d302a-6400-4a04-a6d6-98257d66741c')!;
+  const status = byId.get('layer-82731e3f-3853-4e2f-964b-22547eab7f08')!;
+  const name = byId.get('layer-50b1cb5b-1adf-43da-97f5-786f37492b98')!;
+
+  expect(composition.updateTransitionFrames).toBe(9);
+  expect(composition.updateInterruption).toBe('queue');
+  expect(statusAnchor.autoLayout).toMatchObject({ direction: 'vertical', align: 'end' });
+  expect(statusPlate.autoLayout).toMatchObject({
+    direction: 'horizontal',
+    hugWidth: true,
+    paddingTop: 9,
+    paddingRight: 14,
+    paddingBottom: 9,
+    paddingLeft: 14,
+  });
+  expect(statusPlate.parentId).toBe(statusAnchor.id);
+  expect(statusPlate.clipChildren).toBe(false);
+  expect(status.parentId).toBe(statusPlate.id);
+  expect(status.clipChildren).toBe(false);
+  expect(status.visualRules).toHaveLength(1);
+  expect(compiledById.get(status.id)?.visualRules).toMatchObject([
+    {
+      id: 'hide-empty-status',
+      dataKey: 'status',
+      sourcePath: ['label'],
+      operator: 'empty',
+      actions: [
+        { type: 'visibility', visible: false },
+        { type: 'visibility', visible: false, targetLayerId: statusPlate.id },
+      ],
+    },
+  ]);
+  expect(status.updateTransition).toMatchObject({ style: 'crossfade', durationFrames: 9 });
+  expect(name.updateTransition).toMatchObject({ style: 'crossfade', durationFrames: 9 });
+  expect(byId.get('layer-aed1ecc8-77af-49fa-956a-cac3a7837aee')?.updateTransition).toMatchObject({
+    style: 'none',
+  });
+  expect(statusPlate.updateTransition).toMatchObject({ style: 'none' });
+
+  const packageMain = await zip.file('main.js')!.async('text');
+  const descriptorMatch =
+    /const exportedDescriptor = (\{.*?\});\nconst exportedModuleBaseUrl/s.exec(packageMain);
+  expect(descriptorMatch).not.toBeNull();
+  const packageDescriptor = JSON.parse(descriptorMatch![1]!);
+  const fonts = composition.assets.filter((asset) => asset.kind === 'font');
+  expect(fonts).toHaveLength(packageDescriptor.fonts.length);
+  for (const packagedFont of packageDescriptor.fonts) {
+    const fontAsset = fonts.find((asset) => asset.fontFamily === packagedFont.family)!;
+    const packagedBytes = await zip.file(packagedFont.source)!.async('uint8array');
+    const embeddedBytes = Buffer.from(fontAsset.dataUri.split(',')[1]!, 'base64');
+    expect(fontAsset.mimeType).toBe(packagedFont.mimeType);
+    expect(fontAsset.fontWeight).toBe(packagedFont.weight);
+    expect(fontAsset.fontStyle).toBe(packagedFont.style);
+    expect(fontAsset.packagePath).toBe(packagedFont.source);
+    expect(fontAsset.byteSize).toBe(packagedBytes.byteLength);
+    expect(embeddedBytes.equals(Buffer.from(packagedBytes))).toBe(true);
+    expect(fontAsset.licenseText).toContain(packagedFont.family);
+    expect(fontAsset.licenseText).toContain('SIL OPEN FONT LICENSE');
+  }
+  expect(compileDescriptor(composition).fonts).toHaveLength(2);
+  const reexported = buildExportArtifactsWithRuntime(imported.project, composition, '');
+  const reexportedFonts = reexported.resources.filter((resource) =>
+    resource.mimeType?.startsWith('font/'),
+  );
+  expect(reexportedFonts.map((resource) => resource.path).sort()).toEqual(
+    packageDescriptor.fonts.map((font: any) => font.source).sort(),
+  );
+  expect(reexported.mainJs).toContain('__ografPackageResourceUrls');
+  for (const resource of reexportedFonts) {
+    const expected = await zip.file(resource.path)!.async('uint8array');
+    expect(
+      Buffer.from(resource.data, resource.base64 ? 'base64' : 'utf8').equals(Buffer.from(expected)),
+    ).toBe(true);
+  }
+});
+
+it.each(['all', 'any'] as const)(
+  'drops the entire data rule when a %s condition references an unavailable field',
+  async (match) => {
+    const imported = await importCompiledVisualRule(
+      compiledVisualRule({
+        match,
+        conditions: [
+          {
+            dataKey: 'missing',
+            sourcePath: [],
+            operator: 'equals',
+            value: 'unavailable',
+          },
+        ],
+      }),
+    );
+    const layer = imported.project.compositions[0]!.layers[0]!;
+    expect(layer.visualRules).toEqual([]);
+    expect(imported.warnings).toContain(
+      `Layer "Rectangle 1" visual rule "Guarded rule" referenced an unavailable condition or comparison field; the entire rule was skipped.`,
+    );
+  },
+);
+
+it.each([
+  {
+    name: 'missing event guard field',
+    condition: { dataKey: 'missing', sourcePath: [], operator: 'equals' },
+  },
+  {
+    name: 'missing event guard comparison key',
+    condition: {
+      dataKey: 'primary',
+      sourcePath: [],
+      operator: 'equals',
+      compareDataKey: 'missing',
+      compareSourcePath: [],
+    },
+  },
+])('drops an event rule with a $name instead of making it unconditional', async ({ condition }) => {
+  const imported = await importCompiledVisualRule(
+    compiledVisualRule({
+      trigger: 'play',
+      eventId: '',
+      dataKey: '',
+      sourcePath: [],
+      conditions: [condition],
+      match: 'all',
+    }),
+  );
+  expect(imported.project.compositions[0]!.layers[0]!.visualRules).toEqual([]);
+  expect(imported.warnings).toContain(
+    `Layer "Rectangle 1" visual rule "Guarded rule" referenced an unavailable condition or comparison field; the entire rule was skipped.`,
+  );
+});
+
+it('maps every valid visual-rule condition and comparison field back to editor field ids', async () => {
+  const imported = await importCompiledVisualRule(
+    compiledVisualRule({
+      conditions: [
+        {
+          dataKey: 'secondary',
+          sourcePath: ['label'],
+          operator: 'equals',
+          compareDataKey: 'primary',
+          compareSourcePath: ['label'],
+        },
+      ],
+      match: 'any',
+    }),
+  );
+  const composition = imported.project.compositions[0]!;
+  const [primary, secondary] = composition.dataFields;
+  expect(composition.layers[0]!.visualRules).toMatchObject([
+    {
+      fieldId: primary!.id,
+      conditions: [
+        {
+          fieldId: secondary!.id,
+          sourcePath: ['label'],
+          compareFieldId: primary!.id,
+          compareSourcePath: ['label'],
+        },
+      ],
+      match: 'any',
+    },
+  ]);
+  expect(imported.warnings.some((warning) => warning.includes('visual rule'))).toBe(false);
+});
+
+it('warns and preserves layout parent when compiled layout and clip parents conflict', async () => {
+  const project = createProject();
+  const composition = project.compositions[0]!;
+  const layoutParent = createLayerOfKind('rectangle');
+  layoutParent.autoLayout = { ...layoutParent.autoLayout, direction: 'horizontal' };
+  const clipParent = createLayerOfKind('rectangle');
+  const child = createLayerOfKind('text');
+  child.parentId = layoutParent.id;
+  composition.layers = [layoutParent, clipParent, child];
+  const descriptor = compileDescriptor(composition);
+  const compiledChild = descriptor.layers.find((layer) => layer.id === child.id)!;
+  compiledChild.layoutParentId = layoutParent.id;
+  compiledChild.clipParentId = clipParent.id;
+  const manifest = assembleManifest(project, composition, descriptor);
+  const imported = await importOgrafData(
+    'conflicting-parents.ograf.zip',
+    await packageBytes({
+      [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+      'main.js': generateMainJs(descriptor, ''),
+    }),
+  );
+  const restored = imported.project.compositions[0]!;
+  const restoredChild = restored.layers.find((layer) => layer.id === child.id)!;
+  const restoredLayoutParent = restored.layers.find((layer) => layer.id === layoutParent.id)!;
+  const restoredClipParent = restored.layers.find((layer) => layer.id === clipParent.id)!;
+  expect(restoredChild.parentId).toBe(layoutParent.id);
+  expect(restoredLayoutParent.clipChildren).toBe(false);
+  expect(restoredClipParent.clipChildren).toBe(false);
+  expect(imported.warnings).toContain(
+    `Layer "${restoredChild.name}" has different layout and clipping parents; the layout parent was preserved, but this editor cannot represent the independent clipping parent.`,
+  );
+});
+
+it('restores a shared layout and clipping parent as one native hierarchy', async () => {
+  const project = createProject();
+  const composition = project.compositions[0]!;
+  const parent = createLayerOfKind('rectangle');
+  parent.clipChildren = true;
+  parent.autoLayout = { ...parent.autoLayout, direction: 'horizontal' };
+  const child = createLayerOfKind('text');
+  child.parentId = parent.id;
+  composition.layers = [parent, child];
+  const descriptor = compileDescriptor(composition);
+  const compiledChild = descriptor.layers.find((layer) => layer.id === child.id)!;
+  expect(compiledChild.clipParentId).toBe(parent.id);
+  expect(compiledChild.layoutParentId).toBe(parent.id);
+  const manifest = assembleManifest(project, composition, descriptor);
+  const imported = await importOgrafData(
+    'shared-parent.ograf.zip',
+    await packageBytes({
+      [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+      'main.js': generateMainJs(descriptor, ''),
+    }),
+  );
+  const restored = imported.project.compositions[0]!;
+  const restoredChild = restored.layers.find((layer) => layer.id === child.id)!;
+  const restoredParent = restored.layers.find((layer) => layer.id === parent.id)!;
+  expect(restoredChild.parentId).toBe(parent.id);
+  expect(restoredParent.clipChildren).toBe(true);
+  const recompiledChild = compileDescriptor(restored).layers.find(
+    (layer) => layer.id === child.id,
+  )!;
+  expect(recompiledChild.clipParentId).toBe(parent.id);
+  expect(recompiledChild.layoutParentId).toBe(parent.id);
+  expect(
+    imported.warnings.some((warning) => warning.includes('different layout and clipping parents')),
+  ).toBe(false);
+});
+
+it('defaults optional hierarchy and transition fields when importing an older compiled descriptor', async () => {
+  const project = createProject();
+  const composition = project.compositions[0]!;
+  const parent = createLayerOfKind('rectangle');
+  const child = createLayerOfKind('text');
+  child.parentId = parent.id;
+  composition.layers = [parent, child];
+  const descriptor = compileDescriptor(composition) as any;
+  delete descriptor.updateTransitionFrames;
+  delete descriptor.updateInterruption;
+  delete descriptor.fonts;
+  for (const layer of descriptor.layers) {
+    delete layer.autoLayout;
+    delete layer.updateTransition;
+    delete layer.visualRules;
+    delete layer.clipParentId;
+    delete layer.layoutParentId;
+  }
+  const manifest = assembleManifest(project, composition, descriptor);
+  const imported = await importOgrafData(
+    'older-descriptor.ograf.zip',
+    await packageBytes({
+      [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+      'main.js': generateMainJs(descriptor, ''),
+    }),
+  );
+  const restored = imported.project.compositions[0]!;
+  expect(restored.updateTransitionFrames).toBe(0);
+  expect(restored.updateInterruption).toBe('queue');
+  expect(restored.layers.find((layer) => layer.id === child.id)?.parentId).toBeNull();
+  expect(restored.layers.find((layer) => layer.id === parent.id)?.autoLayout.direction).toBe(
+    'none',
+  );
+  expect(restored.layers.find((layer) => layer.id === child.id)?.updateTransition).toMatchObject({
+    style: 'inherit',
+    durationFrames: 0,
+  });
+  expect(restored.layers.find((layer) => layer.id === child.id)?.visualRules).toEqual([]);
+});
+
+async function importPackageWithFontLicenses(licenseContents: readonly string[]) {
+  const project = createProject();
+  const composition = project.compositions[0]!;
+  const descriptor = compileDescriptor(composition);
+  (descriptor as any).fonts = [
+    { family: 'Barlow', source: 'fonts/barlow-regular.ttf', mimeType: 'font/ttf', weight: 400 },
+    { family: 'Barlow', source: 'fonts/barlow-bold.ttf', mimeType: 'font/ttf', weight: 700 },
+  ];
+  const manifest = assembleManifest(project, composition, descriptor);
+  const files: Record<string, string> = {
+    [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+    'main.js': generateMainJs(descriptor, ''),
+    'fonts/barlow-regular.ttf': 'regular-font-bytes',
+    'fonts/barlow-bold.ttf': 'bold-font-bytes',
+  };
+  licenseContents.forEach((license, index) => {
+    files[`licenses/family-${index}-LICENSE.txt`] = license;
+  });
+  return importOgrafData('font-licenses.ograf.zip', await packageBytes(files));
+}
+
+it('attaches byte-identical family licenses to each font and consumes duplicate package files', async () => {
+  const license =
+    'Copyright 2024 The Barlow Project Authors\nLicensed under the SIL OPEN FONT License, Version 1.1.';
+  const imported = await importPackageWithFontLicenses([license, license]);
+  const assets = imported.project.compositions[0]!.assets;
+  const fonts = assets.filter((asset) => asset.kind === 'font');
+
+  expect(fonts).toHaveLength(2);
+  expect(fonts.map((asset) => asset.licenseText)).toEqual([license, license]);
+  expect(fonts.map((asset) => asset.licenseName)).toEqual([
+    'SIL OPEN FONT License 1.1.',
+    'SIL OPEN FONT License 1.1.',
+  ]);
+  expect(assets.filter((asset) => asset.kind === 'source')).toHaveLength(0);
+  expect(imported.warnings.some((warning) => /multiple packaged licenses/.test(warning))).toBe(
+    false,
+  );
+});
+
+it('retains distinct family license texts separately and preserves the ambiguity warning', async () => {
+  const licenseA =
+    'Copyright 2024 The Barlow Project Authors\nLicensed under the SIL OPEN FONT License, Version 1.1.';
+  const licenseB = `${licenseA}\nAdditional package terms.`;
+  const imported = await importPackageWithFontLicenses([licenseA, licenseB]);
+  const assets = imported.project.compositions[0]!.assets;
+
+  expect(assets.filter((asset) => asset.kind === 'font').map((asset) => asset.licenseText)).toEqual(
+    [undefined, undefined],
+  );
+  expect(assets.filter((asset) => asset.kind === 'source')).toHaveLength(2);
+  expect(
+    assets
+      .filter((asset) => asset.kind === 'source')
+      .map((asset) => asset.packagePath)
+      .sort(),
+  ).toEqual(['licenses/family-0-LICENSE.txt', 'licenses/family-1-LICENSE.txt']);
+  expect(
+    imported.warnings.some((warning) =>
+      /Font "Barlow" matched multiple packaged licenses/.test(warning),
+    ),
+  ).toBe(true);
+});
+
+it('keeps license ambiguity when decoded text is equal but packaged bytes differ', async () => {
+  const license =
+    'Copyright 2024 The Barlow Project Authors\nLicensed under the SIL OPEN FONT License, Version 1.1.';
+  const imported = await importPackageWithFontLicenses([license, '\uFEFF' + license]);
+  const assets = imported.project.compositions[0]!.assets;
+  expect(assets.filter((asset) => asset.kind === 'font').map((asset) => asset.licenseText)).toEqual(
+    [undefined, undefined],
+  );
+  expect(assets.filter((asset) => asset.kind === 'source')).toHaveLength(2);
+  expect(
+    imported.warnings.some((warning) =>
+      /Font "Barlow" matched multiple packaged licenses/.test(warning),
+    ),
+  ).toBe(true);
+});
+
+
+describe('authored names across compiled export/import', () => {
+  it('preserves Turkish and descriptive names for text and non-text layers', async () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const text = createLayerOfKind('text');
+    text.name = 'İZMİR — home team name';
+    const rectangle = createLayerOfKind('rectangle');
+    rectangle.name = 'Primary score clip controller';
+    composition.layers = [text, rectangle];
+    const descriptor = compileDescriptor(composition);
+    const manifest = assembleManifest(project, composition, descriptor);
+    const result = await importOgrafData('names.ograf.zip', await packageBytes({
+      [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+      'main.js': generateMainJs(descriptor, ''),
+    }));
+    expect(result.mode).toBe('compiled-descriptor');
+    expect(result.warnings.some((warning) => warning.includes('layer names were absent'))).toBe(false);
+    expect(result.project.compositions[0]!.layers.map((layer) => layer.name)).toEqual([text.name, rectangle.name]);
+    for (const layer of descriptor.layers) delete layer.name;
+    (descriptor.layers[0] as unknown as { name: unknown }).name = 123;
+    const legacy = await importOgrafData('legacy-names.ograf.zip', await packageBytes({
+      [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+      'main.js': generateMainJs(descriptor, ''),
+    }));
+    expect(legacy.project.compositions[0]!.layers.map((layer) => layer.name)).toEqual(['Text', 'Rectangle 2']);
+    expect(legacy.warnings).toContain('Some layer names were absent from compiled OGraf output and were reconstructed with defaults.');
   });
 });
