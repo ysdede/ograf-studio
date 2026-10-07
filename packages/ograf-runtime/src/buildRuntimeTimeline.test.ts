@@ -202,6 +202,35 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(gain); }`,
     expect(content.style).toMatchObject({ webkitTextStrokeWidth: '0px' });
     timeline.kill();
   });
+
+  it('scales the layer and wipes its content on deterministic seeks', () => {
+    const compiled = descriptor();
+    compiled.layers[0]!.animationTracks.scale = [
+      { id: 'scale-0', frame: 0, value: 0, easing: 'linear' },
+      { id: 'scale-10', frame: 10, value: 1, easing: 'linear' },
+    ];
+    compiled.layers[0]!.animationTracks.clipRight = [
+      { id: 'wipe-0', frame: 0, value: 1, easing: 'linear' },
+      { id: 'wipe-10', frame: 10, value: 0, easing: 'linear' },
+    ];
+    const content = { style: {} as Record<string, string>, dataset: {} };
+    const element = {
+      style: {},
+      dataset: {},
+      firstElementChild: content,
+    } as unknown as HTMLElement;
+
+    const timeline = buildRuntimeTimeline(compiled, new Map([['layer', element]]));
+    expect(content.style.clipPath).toBe('inset(0% 100% 0% 0%)');
+    timeline.seek(5 / 25, true);
+    expect((element as unknown as { scale: number }).scale).toBeCloseTo(0.5);
+    expect(content.style.clipPath).toBe('inset(0% 50% 0% 0%)');
+    expect(timeline.getChildren().some((tween) => 'scale' in tween.vars)).toBe(false);
+    timeline.seek(10 / 25, true);
+    expect((element as unknown as { scale: number }).scale).toBe(1);
+    expect(content.style.clipPath).toBe('');
+    timeline.kill();
+  });
 });
 
 function gsapOpacity(element: HTMLElement): number {

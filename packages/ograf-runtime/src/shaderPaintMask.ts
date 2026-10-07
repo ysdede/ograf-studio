@@ -1,7 +1,9 @@
 import {
+  croppedSourcePlacement,
   editablePathBounds,
   patternRows,
   patternRowOffset,
+  sourceCropPixels,
   type Element,
   type TextElement,
 } from '@ograf-editor/scene-model';
@@ -616,11 +618,25 @@ export function createShaderPaintMask(
           if (!image) break;
           await waitForImage(image, pending.signal);
           if (disposed) throw new Error('Shader paint alpha has been disposed.');
-          const box = shaderMaskContainRect(
-            { width: image.naturalWidth, height: image.naturalHeight },
-            canvas,
-          );
-          context.drawImage(image, box.x, box.y, box.width, box.height);
+          const source = { width: image.naturalWidth, height: image.naturalHeight };
+          if (element.crop || (element.fit && element.fit !== 'contain')) {
+            const crop = sourceCropPixels(source, element.crop);
+            const box = croppedSourcePlacement(crop, canvas, undefined, element.fit ?? 'contain');
+            context.drawImage(
+              image,
+              crop.x,
+              crop.y,
+              crop.width,
+              crop.height,
+              box.x,
+              box.y,
+              box.width,
+              box.height,
+            );
+          } else {
+            const box = shaderMaskContainRect(source, canvas);
+            context.drawImage(image, box.x, box.y, box.width, box.height);
+          }
           break;
         }
         case 'lottie': {

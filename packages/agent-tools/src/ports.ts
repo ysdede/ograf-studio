@@ -111,6 +111,7 @@ export interface BrowserMeasureTextResult {
 }
 
 export interface EditorBridgeHealth {
+  templateSetsReady?: boolean;
   connected: boolean;
   responsive: boolean;
   latencyMs: number | null;
@@ -145,6 +146,10 @@ export interface ProposalDecisionResult {
 }
 
 export interface EditorBridgePort {
+  requestTemplateSet?(
+    request: TemplateSetRequest,
+    timeoutMs?: number,
+  ): Promise<Record<string, unknown>>;
   readonly health: EditorBridgeHealth;
   certify(artifacts: ExportArtifacts, timeoutMs?: number): Promise<CompatibilityResult>;
   capture(request: BrowserCaptureRequest, timeoutMs?: number): Promise<PublishedCapture>;
@@ -157,6 +162,14 @@ export interface EditorBridgePort {
     proposal: AuthoringProposal,
     decide: (decision: 'accept' | 'reject') => Promise<ProposalDecisionResult>,
   ): void;
+}
+
+export interface TemplateSetRequest {
+  action: 'read' | 'command';
+  expectedRevision?: string;
+  includeProjects?: boolean;
+  operation?: Record<string, unknown>;
+  confirm?: boolean;
 }
 
 export interface AuthoringWorkspacePort {

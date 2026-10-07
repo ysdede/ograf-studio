@@ -1,5 +1,7 @@
 export const DOCK_PANE_IDS = [
   'layers',
+  'templates',
+  'scene-tree',
   'chat',
   'resources',
   'brand-kit',
@@ -8,13 +10,16 @@ export const DOCK_PANE_IDS = [
   'rules',
   'export',
   'timeline',
+  'plugins',
 ] as const;
 
 export type DockPaneId = (typeof DOCK_PANE_IDS)[number];
 export const DEFAULT_RULES_UNDOCKED_WIDTH = 800;
+export const DEFAULT_PLUGINS_UNDOCKED_WIDTH = 900;
 
 export function detachedWindowWidth(pane: DockPaneId): number {
   if (pane === 'rules') return DEFAULT_RULES_UNDOCKED_WIDTH;
+  if (pane === 'plugins') return DEFAULT_PLUGINS_UNDOCKED_WIDTH;
   if (pane === 'timeline') return 1100;
   if (pane === 'export') return 1000;
   return 480;
@@ -25,8 +30,14 @@ export function initialFloatingWidth(
   workspaceWidth: number,
   otherPaneWidth: number,
 ): number {
-  return pane === 'rules'
-    ? Math.max(240, Math.min(DEFAULT_RULES_UNDOCKED_WIDTH, workspaceWidth - 24))
+  return pane === 'rules' || pane === 'plugins'
+    ? Math.max(
+        240,
+        Math.min(
+          pane === 'plugins' ? DEFAULT_PLUGINS_UNDOCKED_WIDTH : DEFAULT_RULES_UNDOCKED_WIDTH,
+          workspaceWidth - 24,
+        ),
+      )
     : otherPaneWidth;
 }
 
@@ -35,6 +46,8 @@ export type DockTabInsertSide = 'before' | 'after';
 
 export const DOCK_PANE_LABELS: Record<DockPaneId, string> = {
   layers: 'Layers',
+  templates: 'Templates',
+  'scene-tree': 'Scene Tree',
   chat: 'AI Assistant',
   resources: 'Resources',
   'brand-kit': 'Brand Kit',
@@ -43,6 +56,7 @@ export const DOCK_PANE_LABELS: Record<DockPaneId, string> = {
   rules: 'Rules',
   export: 'Preview & Export',
   timeline: 'Timeline',
+  plugins: 'Plugins',
 };
 
 export interface DockGroupState {
@@ -89,10 +103,16 @@ export function createDefaultDockLayout(): DockLayoutState {
     version: 1,
     zones: {
       left: [
-        { id: 'left-authoring', panes: ['layers', 'chat'], activePane: 'layers', weight: 1 },
+        {
+          id: 'left-authoring',
+          panes: ['templates', 'layers', 'chat'],
+          activePane: 'layers',
+          weight: 1,
+        },
         { id: 'left-resources', panes: ['resources'], activePane: 'resources', weight: 1 },
       ],
       right: [
+        { id: 'right-scene-tree', panes: ['scene-tree'], activePane: 'scene-tree', weight: 1 },
         {
           id: 'right-properties',
           panes: ['inspector', 'brand-kit', 'data', 'rules', 'export'],
@@ -101,7 +121,14 @@ export function createDefaultDockLayout(): DockLayoutState {
         },
       ],
       top: [],
-      bottom: [{ id: 'bottom-timeline', panes: ['timeline'], activePane: 'timeline', weight: 1 }],
+      bottom: [
+        {
+          id: 'bottom-timeline',
+          panes: ['timeline', 'plugins'],
+          activePane: 'timeline',
+          weight: 1,
+        },
+      ],
     },
     floating: [],
     closed: [],
@@ -172,7 +199,8 @@ export function dockPaneToZone(
     activePane: pane,
     weight: 1,
   };
-  if (zone === 'bottom') next.zones.bottom.unshift(group);
+  if (zone === 'bottom' || (zone === 'right' && pane === 'scene-tree'))
+    next.zones[zone].unshift(group);
   else next.zones[zone].push(group);
   return next;
 }
@@ -225,7 +253,7 @@ export function floatDockPane(
     pane,
     x: position.x ?? 160,
     y: position.y ?? 100,
-    width: position.width ?? 360,
+    width: position.width ?? (pane === 'plugins' ? DEFAULT_PLUGINS_UNDOCKED_WIDTH : 360),
     height: position.height ?? 440,
   });
   return next;
@@ -286,6 +314,7 @@ export function reopenDockPane(
   position: Partial<Omit<FloatingPaneState, 'pane'>> = {},
 ): DockLayoutState {
   if (!layout.closed.includes(pane)) return layout;
+  if (pane === 'plugins') return revealDockPane(layout, pane);
   return floatDockPane(layout, pane, position);
 }
 
@@ -294,6 +323,13 @@ export function revealDockPane(layout: DockLayoutState, pane: DockPaneId): DockL
   const groupId = findDockGroup(layout, pane);
   if (groupId) return activateDockPane(layout, groupId, pane);
   if (layout.floating.some((item) => item.pane === pane)) return layout;
+  if (pane === 'scene-tree') return dockPaneToZone(layout, pane, 'right');
+  if (pane === 'plugins') {
+    const timelineGroup = findDockGroup(layout, 'timeline');
+    return timelineGroup
+      ? dockPaneAdjacentToTab(layout, pane, timelineGroup, 'timeline', 'after')
+      : dockPaneToZone(layout, pane, 'bottom');
+  }
   const targetGroup = layout.zones.left[0];
   return targetGroup
     ? dockPaneToGroup(layout, pane, targetGroup.id)
@@ -392,7 +428,11 @@ export function parseDockLayout(value: unknown): DockLayoutState {
       pane: rawPane.pane,
       x: Number.isFinite(rawPane.x) ? Math.max(0, Number(rawPane.x)) : 160,
       y: Number.isFinite(rawPane.y) ? Math.max(0, Number(rawPane.y)) : 100,
-      width: Number.isFinite(rawPane.width) ? Math.max(240, Number(rawPane.width)) : 360,
+      width: Number.isFinite(rawPane.width)
+        ? Math.max(240, Number(rawPane.width))
+        : rawPane.pane === 'plugins'
+          ? DEFAULT_PLUGINS_UNDOCKED_WIDTH
+          : 360,
       height: Number.isFinite(rawPane.height) ? Math.max(160, Number(rawPane.height)) : 440,
     });
   }
@@ -409,6 +449,25 @@ export function parseDockLayout(value: unknown): DockLayoutState {
   const defaults = createDefaultDockLayout();
   for (const pane of DOCK_PANE_IDS) {
     if (seen.has(pane)) continue;
+    if (pane === 'scene-tree') {
+      const id = uniqueGroupId({ version: 1, zones, floating, closed }, pane, 'right');
+      zones.right.unshift({ id, panes: [pane], activePane: pane, weight: 1 });
+      seen.add(pane);
+      continue;
+    }
+    if (pane === 'plugins') {
+      // Add the new pane beside the user's actual Timeline, not the original default group.
+      // Its tab remains inactive; existing tab selection, weights, floating/closed panes survive.
+      const timelineGroup = ZONES.flatMap((zone) => zones[zone]).find((group) =>
+        group.panes.includes('timeline'),
+      );
+      if (timelineGroup) {
+        timelineGroup.panes.splice(timelineGroup.panes.indexOf('timeline') + 1, 0, 'plugins');
+        seen.add(pane);
+        continue;
+      }
+      // Floating/closed Timeline stays where it is; never auto-open another floating window.
+    }
     for (const zone of ZONES) {
       const defaultGroup = defaults.zones[zone].find((group) => group.panes.includes(pane));
       if (!defaultGroup) continue;

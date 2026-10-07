@@ -132,6 +132,7 @@ export function createEllipseElement(overrides: Partial<EllipseElement> = {}): E
 export function createChartElement(overrides: Partial<ChartElement> = {}): ChartElement {
   return {
     type: 'chart',
+    provider: null,
     preset: 'bar',
     data: {
       labels: ['Alpha', 'Beta', 'Gamma', 'Delta'],
@@ -631,6 +632,7 @@ export function createComposition(overrides: Partial<Composition> = {}): Composi
     dataConnections: [],
     mediaCues: [],
     patterns: [],
+    rendererPlugins: [],
     customActions: [],
     assets: [],
     designSystem: { name: 'Brand Kit', tokens: [] },

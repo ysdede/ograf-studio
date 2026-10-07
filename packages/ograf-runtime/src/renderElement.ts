@@ -52,8 +52,20 @@ import {
   waitForMediaPaintContentReady,
 } from './mediaPaintRendering';
 import { hasElementMediaPaint } from '@ograf-editor/scene-model';
+import {
+  disposeCroppedImage,
+  mountCroppedImage,
+  refreshCroppedImages,
+} from './sourceCropRendering';
 import { resolveMediaTimelinePosition } from './mediaTimeline';
-import { disposeChart, mountChart, renderChartAnimationAtFrame } from './chartRendering';
+import {
+  disposeChart,
+  mountChart,
+  renderChartAnimationAtFrame,
+  updateMountedChart,
+  waitForChartsReady,
+  type RuntimeRendererPluginSnapshot,
+} from './chartRendering';
 import { mountTextAnimationContent, renderTextAnimationAtFrame } from './textAnimationRendering';
 import { normalizeTextAnimation } from '@ograf-editor/scene-model';
 
@@ -110,6 +122,7 @@ export interface ElementContentRenderOptions {
   shaderStrokePadding?: number;
   requiresImageAlpha?: boolean;
   frameRate?: number;
+  rendererPlugins?: readonly RuntimeRendererPluginSnapshot[] | undefined;
 }
 
 function constrainLottieBackingSize(
@@ -312,14 +325,17 @@ function mountedLottiesWithin(root: ParentNode): MountedLottie[] {
 
 /** Waits for embedded assets and surfaces shader compilation, context, and draw failures. */
 export async function waitForElementContentReady(root: ParentNode): Promise<void> {
+  refreshCroppedImages(root);
   const mounted = mountedLottiesWithin(root);
   await Promise.all(mounted.map((entry) => entry.readiness));
   const failure = mounted.find((entry) => entry.error)?.error;
   if (failure) throw failure;
+  await waitForChartsReady(root);
   await waitForShaderPaintContentReady(root);
   await waitForMediaPaintContentReady(root);
   await waitForShadersReady(root);
   await waitForLayerEffectsReady(root);
+  refreshCroppedImages(root);
 }
 
 /** Rebuilds Canvas state between changed frames for repeatable non-realtime seeks. */
@@ -425,6 +441,7 @@ export function findFittedFontSize(options: {
 
 /** Disconnects text-fitting observation before a renderer discards a content host. */
 export function disposeElementContent(container: HTMLElement): void {
+  disposeCroppedImage(container);
   if (typeof container.querySelectorAll === 'function') {
     for (const audio of container.querySelectorAll('audio')) audio.pause();
   }
@@ -529,6 +546,10 @@ export function renderElementContent(
   if (options.frameRate !== undefined) {
     container.dataset.ografFrameRate = String(Math.max(1, options.frameRate));
   }
+  if (element.type === 'chart' && updateMountedChart(container, element, options)) {
+    container.dataset.ografRenderedElement = JSON.stringify(element);
+    return;
+  }
   const shaderFill = element.type !== 'shader' && hasElementShaderPaint(element);
   const mediaFill = element.type !== 'shader' && hasElementMediaPaint(element);
   if (mediaFill && updateMediaPaintContent(container, element, options)) {
@@ -587,7 +608,7 @@ export function renderElementContent(
         break;
       }
       case 'chart': {
-        mountChart(container, element);
+        mountChart(container, element, options);
         break;
       }
       case 'rectangle': {
@@ -816,13 +837,15 @@ export function renderElementContent(
         if (element.src) {
           const img = document.createElement('img');
           applyContentBaseStyle(img);
-          img.style.objectFit = 'contain';
+          img.style.objectFit = element.fit ?? 'contain';
           if (options.requiresImageAlpha && /^https?:/i.test(element.src))
             img.crossOrigin = 'anonymous';
           img.src = element.src;
           img.alt = '';
           img.draggable = false;
           container.appendChild(img);
+          if (element.crop)
+            mountCroppedImage(container, img, element.crop, element.fit ?? 'contain');
         }
         break;
       }
@@ -940,12 +963,14 @@ export function renderElementContent(
         if (src) {
           const img = document.createElement('img');
           applyContentBaseStyle(img);
-          img.style.objectFit = 'contain';
+          img.style.objectFit = element.fit ?? 'contain';
           if (options.requiresImageAlpha && /^https?:/i.test(src)) img.crossOrigin = 'anonymous';
           img.src = src;
           img.alt = '';
           img.draggable = false;
           container.appendChild(img);
+          if (element.crop)
+            mountCroppedImage(container, img, element.crop, element.fit ?? 'contain');
         }
         break;
       }
@@ -1114,8 +1139,9 @@ export function renderAnimatedElementAtTime(
   container: HTMLElement,
   element: Element,
   elapsedMs: number,
+  options: { playing?: boolean } = {},
 ): void {
-  if (renderMediaPaintAtTime(container, elapsedMs)) return;
+  if (renderMediaPaintAtTime(container, elapsedMs, options.playing)) return;
   if (renderShaderPaintAtTime(container, elapsedMs)) return;
   if (element.type === 'chart') {
     const frameRate = Math.max(1, Number(container.dataset.ografFrameRate) || 25);

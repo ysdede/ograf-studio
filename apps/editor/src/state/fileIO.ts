@@ -6,8 +6,14 @@ import {
 } from '@ograf-editor/scene-model';
 import { certifyProject } from './ografCompatibility';
 import JSZip from 'jszip';
+import type { ProjectSetDocument } from './projectSet';
 
 const AUTOSAVE_KEY = 'ograf-editor:autosave-project';
+const PROJECT_SET_AUTOSAVE_KEY = 'ograf-editor:autosave-project-set';
+const PROJECT_SET_AUTOSAVE_DATABASE = 'ograf-editor-autosave';
+const PROJECT_SET_AUTOSAVE_STORE = 'sessions';
+const PROJECT_SET_AUTOSAVE_RECORD = 'project-set';
+const PROJECT_SET_AUTOSAVE_TOMBSTONE = '__cleared__';
 const OPEN_FILE_TYPES: FilePickerAcceptType[] = [
   {
     description: 'OGS project files',
@@ -52,6 +58,132 @@ export function clearAutosave(): void {
   }
 }
 
+export interface ProjectSetAutosave {
+  version: 1;
+  projectSet: ProjectSetDocument;
+  activeTemplateId: string | null;
+}
+
+export type ProjectSetAutosaveInput = Omit<ProjectSetAutosave, 'version'>;
+
+let projectSetAutosaveDatabase: Promise<IDBDatabase> | undefined;
+
+function openProjectSetAutosaveDatabase(): Promise<IDBDatabase> {
+  return (projectSetAutosaveDatabase ??= new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB is unavailable.'));
+      return;
+    }
+    const request = indexedDB.open(PROJECT_SET_AUTOSAVE_DATABASE, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(PROJECT_SET_AUTOSAVE_STORE))
+        request.result.createObjectStore(PROJECT_SET_AUTOSAVE_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(request.error ?? new Error('Could not open set autosave storage.'));
+    request.onblocked = () => reject(new Error('Set autosave storage is blocked by another tab.'));
+  }));
+}
+
+function validProjectSetAutosave(value: unknown): value is ProjectSetAutosave {
+  if (!value || typeof value !== 'object') return false;
+  const session = value as Partial<ProjectSetAutosave>;
+  return (
+    (session.version === undefined || session.version === 1) &&
+    !!session.projectSet &&
+    Array.isArray(session.projectSet.templates) &&
+    ((session.projectSet.templates.length === 0 && session.activeTemplateId === null) ||
+      (typeof session.activeTemplateId === 'string' &&
+        session.projectSet.templates.some((template) => template.id === session.activeTemplateId)))
+  );
+}
+
+export async function saveProjectSetAutosave(session: ProjectSetAutosaveInput): Promise<boolean> {
+  const record: ProjectSetAutosave = { version: 1, ...session };
+  try {
+    localStorage.setItem(PROJECT_SET_AUTOSAVE_KEY, PROJECT_SET_AUTOSAVE_TOMBSTONE);
+  } catch {
+    // IndexedDB remains the primary store when localStorage is unavailable.
+  }
+  try {
+    const db = await openProjectSetAutosaveDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(PROJECT_SET_AUTOSAVE_STORE, 'readwrite');
+      transaction.objectStore(PROJECT_SET_AUTOSAVE_STORE).put(record, PROJECT_SET_AUTOSAVE_RECORD);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Could not save the template set session.'));
+    });
+    try {
+      localStorage.removeItem(PROJECT_SET_AUTOSAVE_KEY);
+    } catch {
+      // IndexedDB already has the durable record.
+    }
+    return true;
+  } catch {
+    try {
+      localStorage.setItem(PROJECT_SET_AUTOSAVE_KEY, JSON.stringify(record));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+export async function loadProjectSetAutosave(): Promise<ProjectSetAutosave | null> {
+  let legacyRecord: string | null = null;
+  try {
+    legacyRecord = localStorage.getItem(PROJECT_SET_AUTOSAVE_KEY);
+    if (legacyRecord === PROJECT_SET_AUTOSAVE_TOMBSTONE) return null;
+  } catch {
+    // Continue with IndexedDB when localStorage is unavailable.
+  }
+  if (legacyRecord) {
+    try {
+      const parsed: unknown = JSON.parse(legacyRecord);
+      if (validProjectSetAutosave(parsed)) return { ...parsed, version: 1 };
+    } catch {
+      // Fall through to the indexed record when the compatibility copy is damaged.
+    }
+  }
+  try {
+    const db = await openProjectSetAutosaveDatabase();
+    const result = await new Promise<unknown>((resolve, reject) => {
+      const request = db
+        .transaction(PROJECT_SET_AUTOSAVE_STORE, 'readonly')
+        .objectStore(PROJECT_SET_AUTOSAVE_STORE)
+        .get(PROJECT_SET_AUTOSAVE_RECORD);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Could not load the set session.'));
+    });
+    if (validProjectSetAutosave(result)) return { ...result, version: 1 };
+  } catch {
+    // The localStorage compatibility copy was already checked above.
+  }
+  return null;
+}
+
+export async function clearProjectSetAutosave(): Promise<void> {
+  try {
+    localStorage.setItem(PROJECT_SET_AUTOSAVE_KEY, PROJECT_SET_AUTOSAVE_TOMBSTONE);
+  } catch {
+    // ignore
+  }
+  try {
+    const db = await openProjectSetAutosaveDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(PROJECT_SET_AUTOSAVE_STORE, 'readwrite');
+      transaction.objectStore(PROJECT_SET_AUTOSAVE_STORE).delete(PROJECT_SET_AUTOSAVE_RECORD);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Could not clear the template set session.'));
+    });
+  } catch {
+    // The project autosave remains available if IndexedDB cannot be cleared.
+  }
+}
+
 function downloadBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -63,6 +195,113 @@ function downloadBlob(blob: Blob, name: string): void {
 
 function isAbort(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'AbortError';
+}
+
+async function writeBlobToHandle(handle: FileSystemFileHandle, blob: Blob): Promise<void> {
+  const writable = await handle.createWritable();
+  try {
+    await writable.write(blob);
+    await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => undefined);
+    throw error;
+  }
+}
+
+/** Downloads editable source as one file, without requesting folder access. */
+export async function downloadProjectSource(
+  project: Project,
+  options: { baseName?: string } = {},
+): Promise<'downloaded'> {
+  const snapshot = JSON.parse(JSON.stringify(project)) as Project;
+  const compatibility = await certifyProject(snapshot);
+  if (!compatibility.valid)
+    throw new Error(`Save blocked by OGraf compatibility gate: ${compatibility.errors.join(' ')}`);
+  const baseName = templateBaseName(options.baseName ?? snapshot.name);
+  downloadBlob(
+    new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }),
+    `${baseName}${PROJECT_SOURCE_EXTENSION}`,
+  );
+  return 'downloaded';
+}
+
+export type ProjectSourceSaveResult =
+  { status: 'cancelled' } | { status: 'saved' | 'downloaded'; project: Project; fileName: string };
+
+/** Opens the file save dialog during the click, then verifies and writes the chosen .ogs file. */
+export async function saveProjectSourceToFile(
+  project: Project,
+  options: { baseName?: string } = {},
+): Promise<ProjectSourceSaveResult> {
+  const snapshot = JSON.parse(JSON.stringify(project)) as Project;
+  const baseName = templateBaseName(options.baseName ?? snapshot.name);
+  const suggestedName = `${baseName}${PROJECT_SOURCE_EXTENSION}`;
+  if (!window.showSaveFilePicker) {
+    await downloadProjectSource(snapshot, { baseName });
+    return { status: 'downloaded', project: snapshot, fileName: suggestedName };
+  }
+
+  let handle: FileSystemFileHandle;
+  try {
+    handle = await window.showSaveFilePicker({
+      suggestedName,
+      types: [OPEN_FILE_TYPES[0]!],
+    });
+  } catch (error) {
+    if (isAbort(error)) return { status: 'cancelled' };
+    throw error;
+  }
+
+  // The native picker can change the suggested filename. Certify and persist that exact name.
+  const fileName = handle.name;
+  snapshot.name = fileName.replace(/\.ogs$/i, '').trim() || snapshot.name;
+  const compatibility = await certifyProject(snapshot);
+  if (!compatibility.valid)
+    throw new Error(`Save blocked by OGraf compatibility gate: ${compatibility.errors.join(' ')}`);
+  await writeBlobToHandle(
+    handle,
+    new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }),
+  );
+  return { status: 'saved', project: snapshot, fileName };
+}
+
+export type ProjectSetSaveResult =
+  | { status: 'cancelled' }
+  | { status: 'saved' | 'downloaded'; projectSet: ProjectSetDocument; fileName: string };
+
+/** Chooses the set filename before generating the archive so its root name matches the saved file. */
+export async function saveProjectSetToFile(set: ProjectSetDocument): Promise<ProjectSetSaveResult> {
+  let snapshot = structuredClone(set);
+  const baseName =
+    snapshot.name
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+      .replace(/\.ogp$/i, '')
+      .trim() || 'Untitled Template Set';
+  let fileName = `${baseName}.ogp`;
+  let handle: FileSystemFileHandle | undefined;
+  if (window.showSaveFilePicker) {
+    try {
+      handle = await window.showSaveFilePicker({
+        suggestedName: fileName,
+        types: [
+          {
+            description: 'OGraf template sets',
+            accept: { 'application/x-ograf-template-set': ['.ogp'] },
+          },
+        ],
+      });
+      fileName = handle.name;
+    } catch (error) {
+      if (isAbort(error)) return { status: 'cancelled' };
+      throw error;
+    }
+  }
+  const { createProjectSetArchive, renameProjectSet } = await import('./projectSet');
+  if (handle) snapshot = renameProjectSet(snapshot, fileName.replace(/\.ogp$/i, ''));
+  const blob = await createProjectSetArchive(snapshot);
+  if (handle) await writeBlobToHandle(handle, blob);
+  else downloadBlob(blob, fileName);
+  return { status: handle ? 'saved' : 'downloaded', projectSet: snapshot, fileName };
 }
 
 /**

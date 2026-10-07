@@ -182,6 +182,7 @@ function normalizeElement(element: Element): Element {
   if (element.type === 'chart')
     return {
       ...element,
+      provider: element.provider ?? null,
       textColor: element.textColor ?? '#e5e7eb',
       fontSize: element.fontSize ?? 28,
       showLegend: element.showLegend ?? false,
@@ -485,6 +486,7 @@ function normalizeComposition(composition: LegacyComposition): Composition {
       durationFrames: cue.durationFrames ?? null,
     })),
     patterns: composition.patterns ?? [],
+    rendererPlugins: composition.rendererPlugins ?? [],
     components: (composition.components ?? []).map((component) => ({
       ...component,
       dataFields: component.dataFields.map((field) =>

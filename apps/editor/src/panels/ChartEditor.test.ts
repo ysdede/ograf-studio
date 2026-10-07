@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createChartElement } from '@ograf-editor/scene-model';
 import { ChartEditor } from './ChartEditor';
 
-describe('Chart.js gallery editor', () => {
+describe('chart plugin editor', () => {
   it('shows all nine selectable previews and direct data controls', () => {
     const markup = renderToStaticMarkup(
       createElement(ChartEditor, { element: createChartElement(), onChange: () => {} }),
@@ -16,5 +16,8 @@ describe('Chart.js gallery editor', () => {
     expect(markup).toContain('Polar area');
     expect(markup).toContain('Chart rows');
     expect(markup).toContain('Advanced · edit JSON');
+    expect(markup).toContain('Choose chart renderer');
+    expect(markup).toContain('Select an installed chart renderer');
+    expect(markup).not.toContain('Built-in Chart.js');
   });
 });

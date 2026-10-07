@@ -1,6 +1,7 @@
 import graphicRuntimeSource from '@ograf-editor/ograf-runtime/dist/graphic-runtime.js?raw';
 import {
   buildExportArtifactsWithRuntime,
+  compileDescriptor,
   EXPORTED_RESOURCE_URLS_KEY,
   validatePackageLayout,
   type ExportArtifacts,
@@ -15,6 +16,11 @@ import {
   type Project,
 } from '@ograf-editor/scene-model';
 import { createCertificationResourceUrls } from './certificationResources';
+import {
+  assertStudioRendererPluginsAllowed,
+  rendererPluginAllowed,
+  useRendererPluginSettingsStore,
+} from './pluginSettingsStore';
 
 export type { ExportArtifacts } from '@ograf-editor/codegen';
 
@@ -38,6 +44,7 @@ export function buildExportArtifacts(
   composition: Composition,
   profile?: ExportProfile,
 ): ExportArtifacts {
+  assertStudioRendererPluginsAllowed(compileDescriptor(composition).rendererPlugins ?? []);
   return buildExportArtifactsWithRuntime(project, composition, graphicRuntimeSource, profile);
 }
 
@@ -276,6 +283,11 @@ async function validateModuleAndLifecycle(
   try {
     resources = createCertificationResourceUrls(artifacts.resources);
     realm = createCertificationRealm();
+    (
+      realm.window as unknown as {
+        __OGRAF_STUDIO_RENDERER_PLUGIN_POLICY__: typeof rendererPluginAllowed;
+      }
+    ).__OGRAF_STUDIO_RENDERER_PLUGIN_POLICY__ = rendererPluginAllowed;
     (realm.window as unknown as Record<string, unknown>)[EXPORTED_RESOURCE_URLS_KEY] = {
       [moduleUrl]: resources.urls,
     };
@@ -481,10 +493,19 @@ async function validateModuleAndLifecycle(
 export async function certifyExportArtifacts(
   artifacts: ExportArtifacts,
 ): Promise<OGrafCompatibilityResult> {
-  const projectErrors = artifacts.projectErrors;
+  const policyErrors: string[] = [];
+  const snapshots = artifacts.descriptor?.rendererPlugins ?? [];
+  if (snapshots.length) await useRendererPluginSettingsStore.getState().initialize();
+  try {
+    assertStudioRendererPluginsAllowed(snapshots);
+  } catch (cause) {
+    policyErrors.push(cause instanceof Error ? cause.message : String(cause));
+  }
+  const projectErrors = [...artifacts.projectErrors, ...policyErrors];
   const manifestErrors = artifacts.manifestErrors;
   const packageErrors = validatePackageLayout(artifacts);
-  const staticChecksPassed = artifacts.valid && packageErrors.length === 0;
+  const staticChecksPassed =
+    artifacts.valid && packageErrors.length === 0 && policyErrors.length === 0;
   const { moduleErrors, lifecycleErrors } = staticChecksPassed
     ? await validateModuleAndLifecycle(artifacts)
     : {
@@ -537,5 +558,7 @@ export async function certifyProject(project: Project): Promise<OGrafCompatibili
       checks: [{ id: 'project', label: 'Project semantics', valid: false, errors: [error] }],
     };
   }
+  if (compileDescriptor(composition).rendererPlugins?.length)
+    await useRendererPluginSettingsStore.getState().initialize();
   return certifyExportArtifacts(buildExportArtifacts(project, composition));
 }

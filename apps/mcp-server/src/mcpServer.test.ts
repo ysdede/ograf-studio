@@ -84,6 +84,42 @@ describe('OGraf MCP authoring host', () => {
     });
     expect(tooLong.isError).toBe(true);
     expect(host.workspace.get(sessionId).revision).toBe(2);
+
+    const wiped = await client.callTool({
+      name: 'ograf_apply_operations',
+      arguments: {
+        sessionId,
+        expectedRevision: 2,
+        operations: [
+          {
+            type: 'set_layer_motion',
+            layerName: 'Moving panel',
+            side: 'in',
+            spec: { style: 'wipe', direction: 'center', durationFrames: 6, offsetFrames: 2 },
+          },
+        ],
+      },
+    });
+    expect(wiped.isError, JSON.stringify(wiped.content)).not.toBe(true);
+    const revealed = host.workspace.get(sessionId).snapshot().project.compositions[0]!.layers[0]!;
+    expect(revealed.motion?.in).toMatchObject({ style: 'wipe', offsetFrames: 2 });
+    expect(getLayerPropertyValueAtFrame(revealed, 'clipLeft', 0)).toBe(0.5);
+
+    for (const spec of [
+      { style: 'swirl', durationFrames: 6 },
+      { style: 'spin', direction: 'up', durationFrames: 6 },
+    ]) {
+      const rejected = await client.callTool({
+        name: 'ograf_apply_operations',
+        arguments: {
+          sessionId,
+          expectedRevision: 3,
+          operations: [{ type: 'set_layer_motion', layerName: 'Moving panel', side: 'in', spec }],
+        },
+      });
+      expect(rejected.isError).toBe(true);
+    }
+    expect(host.workspace.get(sessionId).revision).toBe(3);
   });
   it('authors a pointer rule without a Data field through the advertised MCP contract', async () => {
     const sessionId = 'pointer-visual-rule';
@@ -1302,7 +1338,10 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       protocolVersion: 1,
       defaultSessionId: 'editor',
       easingPresets: expect.arrayContaining(['linear', 'cubic-in', 'cubic-out']),
-      layerMotion: { operation: 'set_layer_motion', styles: ['fade', 'slide', 'fly', 'focus'] },
+      layerMotion: {
+        operation: 'set_layer_motion',
+        styles: ['fade', 'slide', 'fly', 'focus', 'wipe', 'scale', 'pop', 'grow', 'spin', 'drop'],
+      },
       bindings: { fieldTypes: expect.arrayContaining(['text', 'object', 'array']) },
     });
     expect(result.structuredContent).not.toHaveProperty('elementSchemas');

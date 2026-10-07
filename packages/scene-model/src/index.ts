@@ -1,4 +1,6 @@
 export * from './types';
+export * from './crop';
+export * from './layerCrop';
 export * from './pathEditing';
 export * from './pathStretch';
 export * from './authoredTransform';
@@ -58,3 +60,7 @@ export * from './patternLighting';
 export * from './stylePackColorLinks';
 export * from './chartData';
 export * from './chartAnimation';
+export * from './rendererPlugins';
+export * from './rendererPluginModule';
+export * from './animationPresetPlugins';
+export * from './shaderPackPlugins';

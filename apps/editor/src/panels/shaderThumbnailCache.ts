@@ -1,5 +1,6 @@
 import { createShaderRenderer } from '@ograf-editor/ograf-runtime';
 import type { ShaderPaint } from '@ograf-editor/scene-model';
+import { shaderResourcePreviewPaint } from '../state/shaderResources';
 
 export type ShaderThumbnailResult =
   { kind: 'ready'; dataUrl: string } | { kind: 'error'; message: string };
@@ -62,7 +63,10 @@ export class ShaderThumbnailCache {
     };
     try {
       canvas = ownerDocument.createElement('canvas');
-      renderer = createShaderRenderer(canvas, paint, { width: 160, height: 90 });
+      renderer = createShaderRenderer(canvas, shaderResourcePreviewPaint(paint), {
+        width: 160,
+        height: 90,
+      });
       await renderer.ready();
       renderer.render(2000);
       const dataUrl = canvas.toDataURL('image/png');

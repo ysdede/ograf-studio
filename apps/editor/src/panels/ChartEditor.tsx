@@ -2,11 +2,18 @@ import { useEffect, useState } from 'react';
 import {
   normalizeChartAnimation,
   parseChartData,
+  rendererPluginKey,
   type ChartElement,
   type EasingPreset,
 } from '@ograf-editor/scene-model';
 import { ChartPresetGallery } from './ChartPresetGallery';
 import { EASING_OPTION_GROUPS } from './easingOptions';
+import { useActiveComposition, useProjectStore } from '../state/projectStore';
+import {
+  rendererPluginReference,
+  isInstalledChartPlugin,
+  useRendererPluginSettingsStore,
+} from '../state/pluginSettingsStore';
 import './ChartEditor.css';
 
 function NumericCell({
@@ -48,10 +55,29 @@ function NumericCell({
 export function ChartEditor({
   element,
   onChange,
+  layerId,
 }: {
   element: ChartElement;
   onChange: (patch: Partial<ChartElement>) => void;
+  layerId?: string;
 }) {
+  const settings = useRendererPluginSettingsStore();
+  const composition = useActiveComposition();
+  const selectChartProvider = useProjectStore((state) => state.selectChartProvider);
+  const providers = settings.installed
+    .filter(isInstalledChartPlugin)
+    .filter((entry) => entry.enabled && entry.trusted);
+  const providerKey = element.provider ? rendererPluginKey(element.provider) : '';
+  const pinned = element.provider
+    ? (composition.rendererPlugins ?? []).find(
+        (entry) => rendererPluginKey(rendererPluginReference(entry)) === providerKey,
+      )
+    : undefined;
+  const providerAvailable =
+    Boolean(element.provider) &&
+    providers.some(
+      (entry) => rendererPluginKey(rendererPluginReference(entry.snapshot)) === providerKey,
+    );
   const [dataText, setDataText] = useState(() => JSON.stringify(element.data, null, 2));
   const [error, setError] = useState('');
   const [requestedDatasetIndex, setRequestedDatasetIndex] = useState(0);
@@ -132,8 +158,57 @@ export function ChartEditor({
 
   return (
     <div className="chart-editor">
+      <label className="chart-editor-option">
+        <span>Renderer</span>
+        <select
+          aria-label="Chart renderer"
+          value={providerKey}
+          disabled={!layerId}
+          onChange={(event) => {
+            const entry = providers.find(
+              (item) =>
+                rendererPluginKey(rendererPluginReference(item.snapshot)) === event.target.value,
+            );
+            if (!entry) return;
+            try {
+              selectChartProvider(layerId!, rendererPluginReference(entry.snapshot));
+              setError('');
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : String(cause));
+            }
+          }}
+        >
+          <option value="" disabled>
+            Choose chart renderer…
+          </option>
+          {!providerAvailable && element.provider ? (
+            <option value={providerKey} disabled>
+              {pinned?.manifest.name || element.provider.id} {element.provider.version} · blocked
+            </option>
+          ) : null}
+          {providers.map((entry) => (
+            <option
+              key={rendererPluginKey(rendererPluginReference(entry.snapshot))}
+              value={rendererPluginKey(rendererPluginReference(entry.snapshot))}
+            >
+              {entry.snapshot.manifest.name} {entry.snapshot.manifest.version}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!providerAvailable ? (
+        <p className="chart-editor-error">
+          {element.provider
+            ? 'This pinned renderer is blocked. Open Plugins to review and enable its exact version.'
+            : 'Select an installed chart renderer. Install and enable a plugin in Plugins first.'}
+        </p>
+      ) : null}
       <div className="chart-editor-label">Chart type</div>
-      <ChartPresetGallery selected={element.preset} onSelect={(preset) => onChange({ preset })} />
+      <ChartPresetGallery
+        selected={element.preset}
+        presets={pinned?.manifest.presets}
+        onSelect={(preset) => onChange({ preset })}
+      />
       <label className="chart-editor-option">
         <span>Animation</span>
         <select

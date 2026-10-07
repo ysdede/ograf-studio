@@ -1,6 +1,9 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, parse, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packageAuthoringSkill } from './packageAuthoringSkill.mjs';
+
+await packageAuthoringSkill();
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const standaloneEntrypoint = resolve(repositoryRoot, 'apps/mcp-server/src/standalone.ts');

@@ -116,7 +116,10 @@ export function assembleManifest(
         // Per the EBU schema, these are constraint objects (modeled on MediaTrackConstraints'
         // ConstrainDouble/ConstrainBoolean), not raw values — confirmed against the live schema
         // during the Phase 5a ograf-devtool cross-check, which caught this exact divergence.
-        resolution: { width: { exact: descriptor.width }, height: { exact: descriptor.height } },
+        resolution: {
+          width: { exact: descriptor.crop?.width ?? descriptor.width },
+          height: { exact: descriptor.crop?.height ?? descriptor.height },
+        },
         frameRate: { exact: descriptor.frameRate },
         accessToPublicInternet: { exact: needsPublicInternet },
         ...(needsLiveMedia

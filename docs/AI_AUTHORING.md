@@ -2,6 +2,20 @@
 
 [Back to overview](../README.md) · [Using Studio](USER_GUIDE.md) · [Server setup](DEVELOPMENT.md#run-the-mcp-server)
 
+## Template sets and cropping
+
+The connected editor exposes `ograf_get_template_set` and `ograf_update_template_set` for `.ogp`
+structure, template duplication/clipboard operations, shared defaults/inheritance, and control/asset
+links. Set commands use the opaque set revision from the read tool; layer batches use the separate
+numeric project revision. Re-read the active project after activation or set-default changes.
+Open/Save `.ogp` and Insert `.ogs` remain visible editor file actions.
+
+Crop any visual layer with `set_layer_crop`; normalized layer fractions and canvas-pixel group
+coordinates are distinct. Image/sequence source crops use `update_element.patch.crop`; Media Cues
+accept `visual.crop`. Output canvas cropping uses `set_composition.crop` in whole pixels. Null resets
+layer/canvas/image crops. See the [authoring reference](../skills/ograf-authoring/references/template-sets-and-crops.md)
+and [generated contracts](generated/mcp-contracts.md) for exact input shapes.
+
 ## AI Assistant
 
 OGraf Studio includes an **AI Assistant** tab beside **Layers** in the left sidebar. The model loop runs in
@@ -165,11 +179,13 @@ for operation examples, shader animation/data precedence, and the current UI/MCP
 
 ## Entrance and exit motion through MCP
 
-`set_layer_motion` matches Studio's **Animate In / Out** controls. It bakes Fade, Slide, Fly, or
-Focus into ordinary timeline keys; it does not add a playout-only preset. Choose `side: "in"` or
-`"out"`, provide a positive `durationFrames` that fits between the relevant lifecycle markers,
-and optionally add direction, distance, or easing. Focus requires the target's built-in blur effect.
-Set `spec: null` to clear that side and hold the on-air pose.
+`set_layer_motion` matches Studio's **Animate In / Out** controls. It bakes Fade, Slide, Fly,
+Focus, Wipe, Scale, Pop, Grow, Spin, or Drop into ordinary timeline keys; it does not add a
+playout-only preset. Choose `side: "in"` or `"out"`, provide a positive `durationFrames` that fits
+between the relevant lifecycle markers, and optionally add direction, distance, easing, or
+`offsetFrames`. Focus requires the target's built-in blur effect, and Grow is not available on text.
+`offsetFrames` ends the motion that many frames early; give each layer of a group a different value
+to stagger it. Set `spec: null` to clear that side and hold the on-air pose.
 
 ```json
 {

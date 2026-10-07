@@ -1,12 +1,20 @@
-# Chart.js layers
+# Chart plugin layers
 
-Choose **Chart** above the canvas, then choose one of nine types in the visual gallery: bar,
+Choose the chart entry in the **Plugins** toolbar above the canvas, then choose a type in the visual gallery: bar,
 horizontal bar, stacked bar, line, area, pie, doughnut, radar, or polar area. Properties has the
 same gallery for later type changes, plus direct editors for series, rows, values, colors, label
 size, legend, and grid. Advanced JSON is for bulk data edits.
 
+Installed, enabled, trusted chart providers appear dynamically in this toolbar. One button
+represents each plugin ID; select a version in its gallery before adding the chart. This choice
+pins that exact provider and is independent of the new-chart global default. Read
+[renderer-plugins.md](./renderer-plugins.md) for trust and version boundaries.
+
 For MCP, read `elementSchemas.chart` from `ograf_get_capabilities sections:["elements","editor"]`.
-Create a chart with `add_layer.kind:"chart"`. Its `element.data` is JSON-safe:
+Create a chart with `add_layer.kind:"chart"` and an explicit `element.provider` reference
+`{id,version,sha256}` already pinned in the composition's renderer catalog. There is no integrated
+engine or implicit provider. A missing catalog requires the human installation/creation workflow,
+not an invented module. Its `element.data` is JSON-safe:
 
 ```json
 {

@@ -2,6 +2,17 @@ import type { CompiledGraphicDescriptor } from '@ograf-editor/ograf-types';
 import { GraphicElement } from './GraphicElement';
 
 export { GraphicElement } from './GraphicElement';
+export {
+  assertRendererPluginPolicy,
+  waitForChartsReady,
+  type RendererPluginPolicy,
+  type RuntimeRendererPluginSnapshot,
+} from './chartRendering';
+export type {
+  ChartRenderer,
+  ChartRendererProvider,
+  ChartRendererHostAPI,
+} from './chartProviderTypes';
 export { buildRuntimeTimeline } from './buildRuntimeTimeline';
 export { applyCompiledMasks } from './maskRendering';
 export { renderPatternAtElapsed } from './patternRendering';

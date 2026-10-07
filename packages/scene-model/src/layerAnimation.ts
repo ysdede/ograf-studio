@@ -26,6 +26,7 @@ import type {
   LayerEffects,
   LayerKeyframe,
   LayerPropertyKeyframe,
+  LayerRevealProperty,
   LayerTransform,
 } from './types';
 
@@ -48,12 +49,34 @@ export const EFFECT_ANIMATION_PROPERTIES = [
   'dropShadowBlur',
 ] as const satisfies readonly (keyof LayerEffects)[];
 
+/**
+ * Track-only display properties with no static layer field. A layer lists them only once it owns
+ * keys for them (Animate In/Out writes them), so ordinary layers carry no extra tracks.
+ */
+export const REVEAL_ANIMATION_PROPERTIES = [
+  'scale',
+  'clipLeft',
+  'clipRight',
+  'clipTop',
+  'clipBottom',
+] as const satisfies readonly LayerRevealProperty[];
+
+export function isRevealAnimationProperty(property: string): property is LayerRevealProperty {
+  return (REVEAL_ANIMATION_PROPERTIES as readonly string[]).includes(property);
+}
+
+/** The value a reveal property holds without keys: full size, no inset. */
+export function revealPropertyDefault(property: LayerRevealProperty): number {
+  return property === 'scale' ? 1 : 0;
+}
+
 /** Fixed property vocabulary; layer-specific applicability is filtered below. */
 export const ANIMATABLE_LAYER_PROPERTIES: readonly AnimatableLayerProperty[] = [
   ...TRANSFORM_ANIMATION_PROPERTIES,
   'strokeWidth',
   ...EFFECT_ANIMATION_PROPERTIES,
   'motionPathProgress',
+  ...REVEAL_ANIMATION_PROPERTIES,
 ];
 
 export const ANIMATABLE_PROPERTY_LABELS: Record<string, string> = {
@@ -72,6 +95,11 @@ export const ANIMATABLE_PROPERTY_LABELS: Record<string, string> = {
   dropShadowOffsetY: 'Shadow Y',
   dropShadowBlur: 'Shadow Softness',
   motionPathProgress: 'Motion Path Progress',
+  scale: 'Scale',
+  clipLeft: 'Wipe Left',
+  clipRight: 'Wipe Right',
+  clipTop: 'Wipe Top',
+  clipBottom: 'Wipe Bottom',
 };
 
 const GRADIENT_STOP_OFFSET_PROPERTY = /^fill\.stops\[(0|[1-9]\d*)\]\.offset$/;
@@ -136,8 +164,10 @@ export function animatablePropertyLabel(property: AnimatableLayerProperty, layer
 
 export function getLayerAnimatableProperties(layer: Layer): AnimatableLayerProperty[] {
   const properties = new Set<AnimatableLayerProperty>(
-    ANIMATABLE_LAYER_PROPERTIES.filter((property) =>
-      isAnimatableLayerPropertyApplicable(layer, property),
+    ANIMATABLE_LAYER_PROPERTIES.filter(
+      (property) =>
+        !isRevealAnimationProperty(property) &&
+        isAnimatableLayerPropertyApplicable(layer, property),
     ),
   );
   for (const property of numericEffectProperties(layer.effects)) properties.add(property);
@@ -338,6 +368,7 @@ export function sortLayerPropertyKeyframes(
 }
 
 function staticPropertyValue(layer: Layer, property: AnimatableLayerProperty): number {
+  if (isRevealAnimationProperty(property)) return revealPropertyDefault(property);
   if (parseShaderAnimationProperty(property))
     return getShaderAnimationValue(layer.element, property);
   if (parseEffectProperty(property)) {

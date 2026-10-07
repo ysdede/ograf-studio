@@ -40,6 +40,7 @@ import { useTestDataStore } from '../state/testDataStore';
 import { useTimelineStore } from '../state/timelineStore';
 import type { ShaderPreviewClock } from './shaderPreviewClock';
 import { useShaderParameterPreviewStore } from '../state/shaderParameterPreviewStore';
+import { useRendererPluginSettingsStore } from '../state/pluginSettingsStore';
 import {
   inlineTextEditTarget,
   inlineTextValue,
@@ -107,7 +108,13 @@ export function LayerNode({
 }: LayerNodeProps) {
   const testValues = useTestDataStore((s) => s.values);
   const ruleOverrides = useTestDataStore((s) => s.visualRuleStateOverrides);
-  const compositionLayers = useActiveComposition().layers;
+  const composition = useActiveComposition();
+  const compositionLayers = composition.layers;
+  const rendererPlugins = useMemo(
+    () => composition.rendererPlugins ?? [],
+    [composition.rendererPlugins],
+  );
+  const pluginPolicyRevision = useRendererPluginSettingsStore((state) => state.revision);
   // Rules on any layer may drive this one; one shared evaluation serves every canvas node.
   const ruleEffect = editorVisualRuleEffects(
     compositionLayers,
@@ -198,20 +205,32 @@ export function LayerNode({
     };
     const onBlur = () => finish(true);
     const onInput = () => onPreviewInlineText(layer, inlineTextValue(text));
-    const stop = (event: Event) => event.stopPropagation();
+    const onMouseDown = (event: MouseEvent) => {
+      event.stopPropagation();
+      if (event.button === 0 && event.detail >= 2) {
+        event.preventDefault();
+        text.focus({ preventScroll: true });
+        placeInlineTextCaret(text, { x: event.clientX, y: event.clientY });
+      }
+    };
+    const onDoubleClick = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      placeInlineTextCaret(text, { x: event.clientX, y: event.clientY });
+    };
     text.addEventListener('keydown', onKeyDown);
     text.addEventListener('blur', onBlur);
     text.addEventListener('input', onInput);
-    text.addEventListener('mousedown', stop);
-    text.addEventListener('dblclick', stop);
+    text.addEventListener('mousedown', onMouseDown);
+    text.addEventListener('dblclick', onDoubleClick);
     text.focus();
     placeInlineTextCaret(text, inlineTextCaretPoint);
     return () => {
       text.removeEventListener('keydown', onKeyDown);
       text.removeEventListener('blur', onBlur);
       text.removeEventListener('input', onInput);
-      text.removeEventListener('mousedown', stop);
-      text.removeEventListener('dblclick', stop);
+      text.removeEventListener('mousedown', onMouseDown);
+      text.removeEventListener('dblclick', onDoubleClick);
       text.removeAttribute('contenteditable');
       delete text.dataset.inlineTextEditor;
     };
@@ -235,14 +254,26 @@ export function LayerNode({
     if (editingInlineText) return;
     const host = contentRef.current;
     if (host) {
-      renderElementContent(host, element, 0, {
-        frameRate: compositionFrameRate,
-        ...(element.type === 'lottie' ? { lottieBackingSize } : {}),
-        ...(hasShaderPaint || hasMediaPaint ? { shaderBackingSize, shaderStrokePadding } : {}),
-      });
-      applyAnimatedPaint(host, layer.animationTracks, useTimelineStore.getState().currentFrame);
-      if (element.type === 'lottie' || hasShaderPaint || hasMediaPaint) watchContentReadiness(host);
-      else setContentError(null);
+      try {
+        renderElementContent(host, element, 0, {
+          frameRate: compositionFrameRate,
+          rendererPlugins,
+          ...(element.type === 'lottie' ? { lottieBackingSize } : {}),
+          ...(hasShaderPaint || hasMediaPaint ? { shaderBackingSize, shaderStrokePadding } : {}),
+        });
+        applyAnimatedPaint(host, layer.animationTracks, useTimelineStore.getState().currentFrame);
+        if (
+          element.type === 'chart' ||
+          element.type === 'lottie' ||
+          hasShaderPaint ||
+          hasMediaPaint
+        )
+          watchContentReadiness(host);
+        else setContentError(null);
+      } catch (error) {
+        disposeElementContent(host);
+        setContentError(error instanceof Error ? error.message : String(error));
+      }
     }
     return () => {
       readinessGeneration.current += 1;
@@ -259,6 +290,8 @@ export function LayerNode({
     shaderStrokePadding,
     watchContentReadiness,
     editingInlineText,
+    rendererPlugins,
+    pluginPolicyRevision,
   ]);
 
   useLayoutEffect(() => {
@@ -316,7 +349,7 @@ export function LayerNode({
     return () => {
       if (host) disposeElementContent(host);
     };
-  }, [effectiveVisible]);
+  }, [effectiveVisible, pluginPolicyRevision]);
 
   useLayoutEffect(() => {
     if (hasShaderPaint || hasMediaPaint) {
@@ -330,7 +363,9 @@ export function LayerNode({
             setLottieDeterministicRendering(host, !shaderPreviewClock.running);
           // The master timeline and Stage's local-loop sampler own animated uniforms. This
           // independent clock advances iTime only, so a held loop's values are never replaced.
-          renderAnimatedElementAtTime(host, element, shaderPreviewClock.sample(performance.now()));
+          renderAnimatedElementAtTime(host, element, shaderPreviewClock.sample(performance.now()), {
+            playing: shaderPreviewClock.running,
+          });
           if (!shaderPreviewClock.running && !hasMediaPaint) watchContentReadiness(host);
         } catch (error) {
           setContentError(error instanceof Error ? error.message : String(error));
@@ -356,7 +391,9 @@ export function LayerNode({
       if (host) {
         try {
           setLottieDeterministicRendering(host, !playing);
-          renderAnimatedElementAtTime(host, element, (frame / compositionFrameRate) * 1000);
+          renderAnimatedElementAtTime(host, element, (frame / compositionFrameRate) * 1000, {
+            playing,
+          });
           if (element.type === 'lottie') watchContentReadiness(host);
         } catch (error) {
           setContentError(error instanceof Error ? error.message : String(error));
@@ -383,6 +420,8 @@ export function LayerNode({
     shaderBackingSize,
     shaderPreviewClock,
     watchContentReadiness,
+    rendererPlugins,
+    pluginPolicyRevision,
   ]);
 
   useLayoutEffect(() => {
@@ -458,6 +497,7 @@ export function LayerNode({
         editingInlineText && 'inline-text-editing',
         layer.isGuide && 'guide',
         layer.isLocked && 'locked',
+        layer.crop && 'cropped',
       ]
         .filter(Boolean)
         .join(' ')}

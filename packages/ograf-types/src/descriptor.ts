@@ -19,6 +19,7 @@ import type {
   LayerLoopClip,
   GradientPaint,
   MediaCue,
+  RendererPluginSnapshot,
 } from '@ograf-editor/scene-model';
 
 export interface CompiledLayerBinding {
@@ -86,6 +87,7 @@ export interface CompiledLayer {
   visualRules?: CompiledLayerVisualRule[];
   /** Runtime-only clipping relation; general authoring parent metadata remains compiled away. */
   clipParentId?: string | null;
+  crop?: import('@ograf-editor/scene-model').LayerCrop;
   /** Runtime flow relation retained only when the parent owns Auto layout. */
   layoutParentId?: string | null;
   autoLayout?: import('@ograf-editor/scene-model').LayerAutoLayout;
@@ -170,11 +172,13 @@ export interface CompiledCustomActionRef {
 export interface CompiledGraphicDescriptor {
   width: number;
   height: number;
+  crop?: import('@ograf-editor/scene-model').CropRect;
   backgroundColor: string;
   frameRate: number;
   updateTransitionFrames?: number;
   updateInterruption?: 'queue' | 'replace';
   fonts?: CompiledFontResource[];
+  rendererPlugins?: Array<RendererPluginSnapshot & { moduleUrl?: string }>;
   mediaCues?: MediaCue[];
   layers: CompiledLayer[];
   /** Bounded array-driven prototypes expanded by the packaged runtime. */

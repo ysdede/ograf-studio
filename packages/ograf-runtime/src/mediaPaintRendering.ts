@@ -1,5 +1,6 @@
 import {
   getElementMediaPaint,
+  sourceCropPixels,
   LIVE_MEDIA_ELEMENT_TAG,
   type Element,
   type MediaPaint,
@@ -46,6 +47,8 @@ interface MountedMediaPaint {
   options: RenderOptions;
   ready: Promise<void>;
   time: number;
+  playing: boolean;
+  playPending: boolean;
   requested: number;
   completed: number;
   busy: boolean;
@@ -188,6 +191,72 @@ async function mediaSource(mounted: MountedMediaPaint): Promise<CanvasImageSourc
   return fallback?.complete && fallback.naturalWidth > 0 ? fallback : null;
 }
 
+function waitForMediaSeek(video: HTMLVideoElement, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(new Error('Media paint was disposed during a seek.'));
+  if (!video.seeking && video.readyState >= 2) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const clear = () => {
+      video.removeEventListener('seeked', loaded);
+      video.removeEventListener('loadeddata', loaded);
+      video.removeEventListener('error', failed);
+      signal.removeEventListener('abort', aborted);
+      clearTimeout(timeout);
+    };
+    const loaded = () => {
+      if (video.seeking || video.readyState < 2) return;
+      clear();
+      resolve();
+    };
+    const failed = () => {
+      clear();
+      reject(new Error('Media clip could not decode the requested frame.'));
+    };
+    const aborted = () => {
+      clear();
+      reject(new Error('Media paint was disposed during a seek.'));
+    };
+    const timeout = setTimeout(() => {
+      clear();
+      reject(new Error('Media clip seek did not finish within 10 seconds.'));
+    }, 10_000);
+    video.addEventListener('seeked', loaded);
+    video.addEventListener('loadeddata', loaded);
+    video.addEventListener('error', failed);
+    signal.addEventListener('abort', aborted, { once: true });
+  });
+}
+
+async function syncClip(mounted: MountedMediaPaint, elapsedMs: number, playing: boolean) {
+  if (mounted.paint.source.kind !== 'clip') return;
+  const video = mounted.source as HTMLVideoElement;
+  if (!video.src) return;
+  const position = resolveMediaTimelinePosition(elapsedMs, {
+    timelineStartMs: mounted.paint.timelineStartMs,
+    trimStartMs: mounted.paint.offsetMs,
+    trimEndMs: mounted.paint.trimEndMs,
+    loop: mounted.paint.loop,
+    speed: mounted.paint.speed,
+    durationMs: Number.isFinite(video.duration) ? video.duration * 1000 : null,
+  });
+  if (!playing || !position.active) video.pause();
+  if (!position.active) return;
+  const seconds = position.positionMs / 1000;
+  // Held frames must not drift forward and repeatedly seek back. Realtime playback allows a
+  // small clock difference so normal decoder progress does not trigger a seek every frame.
+  if (Math.abs(video.currentTime - seconds) > (playing ? 0.08 : 0.001)) video.currentTime = seconds;
+  await waitForMediaSeek(video, mounted.abort.signal);
+  if (mounted.disposed || !playing || !mounted.playing || mounted.playPending || !video.paused)
+    return;
+  mounted.playPending = true;
+  void video
+    .play()
+    .catch(() => undefined)
+    .finally(() => {
+      mounted.playPending = false;
+      if (mounted.disposed || !mounted.playing) video.pause();
+    });
+}
+
 function sourceSize(source: CanvasImageSource): { width: number; height: number } {
   if (source instanceof HTMLVideoElement)
     return { width: source.videoWidth, height: source.videoHeight };
@@ -218,6 +287,7 @@ function drawRequestedFrame(mounted: MountedMediaPaint): void {
   if (mounted.busy || mounted.disposed || mounted.error) return;
   const revision = mounted.requested;
   const elapsedMs = mounted.time;
+  const playing = mounted.playing;
   mounted.busy = true;
   void (async () => {
     mounted.native.renderAtTime(mounted.baseHost, mounted.baseElement, elapsedMs);
@@ -230,24 +300,36 @@ function drawRequestedFrame(mounted: MountedMediaPaint): void {
       renderTextAnimationAtFrame(mounted.baseHost, mounted.baseElement, textFrame);
     }
     await Promise.all([mounted.ready, mounted.native.ready(mounted.baseHost), mounted.mask.ready]);
+    if (mounted.disposed) return;
+    await syncClip(mounted, elapsedMs, playing);
     const nextCoverage = await mounted.mask.update(elapsedMs);
     const source = await mediaSource(mounted);
     if (mounted.disposed) return;
     // null means the mask is unchanged, not that the moving media should become unmasked.
     if (nextCoverage) mounted.coverage = nextCoverage;
+    // A decoder or live source can temporarily have no frame. Keep the last complete output
+    // instead of exposing a transparent canvas between decoded frames.
+    if (!source) return;
     const { canvas, context, paint } = mounted;
     context.resetTransform();
     context.globalCompositeOperation = 'source-over';
     context.clearRect(0, 0, canvas.width, canvas.height);
     if (source && mounted.coverage) {
-      const rect = mediaFitRect(
-        sourceSize(source),
-        canvas,
-        paint.fit,
-        paint.positionX,
-        paint.positionY,
-      );
-      context.drawImage(source, rect.x, rect.y, rect.width, rect.height);
+      const crop = sourceCropPixels(sourceSize(source), paint.crop);
+      const rect = mediaFitRect(crop, canvas, paint.fit, paint.positionX, paint.positionY);
+      if (paint.crop)
+        context.drawImage(
+          source,
+          crop.x,
+          crop.y,
+          crop.width,
+          crop.height,
+          rect.x,
+          rect.y,
+          rect.width,
+          rect.height,
+        );
+      else context.drawImage(source, rect.x, rect.y, rect.width, rect.height);
       context.globalCompositeOperation = 'destination-in';
       try {
         context.drawImage(mounted.coverage, 0, 0, canvas.width, canvas.height);
@@ -267,29 +349,14 @@ function drawRequestedFrame(mounted: MountedMediaPaint): void {
     });
 }
 
-function requestFrame(mounted: MountedMediaPaint, elapsedMs: number): void {
+function requestFrame(mounted: MountedMediaPaint, elapsedMs: number, playing = false): void {
   // Readiness reports the error to the caller/editor. Do not throw it through an animation frame,
   // which would unmount the surrounding React canvas instead of keeping the fault layer-local.
   if (mounted.error) return;
   mounted.time = elapsedMs;
-  if (mounted.paint.source.kind === 'clip') {
-    const video = mounted.source as HTMLVideoElement;
-    const position = resolveMediaTimelinePosition(elapsedMs, {
-      timelineStartMs: mounted.paint.timelineStartMs,
-      trimStartMs: mounted.paint.offsetMs,
-      trimEndMs: mounted.paint.trimEndMs,
-      loop: mounted.paint.loop,
-      speed: mounted.paint.speed,
-      durationMs: Number.isFinite(video.duration) ? video.duration * 1000 : null,
-    });
-    if (!position.active) {
-      video.pause();
-    } else if (video.readyState >= 2) {
-      const seconds = position.positionMs / 1000;
-      if (Math.abs(video.currentTime - seconds) > 0.08) video.currentTime = seconds;
-      void video.play().catch(() => undefined);
-    }
-  }
+  mounted.playing = playing;
+  if (!playing && mounted.paint.source.kind === 'clip')
+    (mounted.source as HTMLVideoElement).pause();
   mounted.requested += 1;
   drawRequestedFrame(mounted);
 }
@@ -362,11 +429,7 @@ export function mountMediaPaintContent(
     if (clipSource) {
       video.src = clipSource;
       video.load();
-      ready = waitForMediaClip(video, abort.signal).then(() => {
-        if (paint.offsetMs > 0 && Number.isFinite(video.duration))
-          video.currentTime = Math.min(video.duration, paint.offsetMs / 1000);
-        void video.play().catch(() => undefined);
-      });
+      ready = waitForMediaClip(video, abort.signal);
     } else {
       visualHost.dataset.ografMediaPending = 'true';
       ready = Promise.resolve();
@@ -421,6 +484,8 @@ export function mountMediaPaintContent(
     options,
     ready,
     time: 0,
+    playing: false,
+    playPending: false,
     requested: 0,
     completed: -1,
     busy: false,
@@ -445,14 +510,18 @@ export function updateMediaPaintContent(
     mounted.baseIdentity !== JSON.stringify(mediaPaintBaseElement(element))
   )
     return false;
-  requestFrame(mounted, mounted.time);
+  requestFrame(mounted, mounted.time, mounted.playing);
   return true;
 }
 
-export function renderMediaPaintAtTime(container: HTMLElement, elapsedMs: number): boolean {
+export function renderMediaPaintAtTime(
+  container: HTMLElement,
+  elapsedMs: number,
+  playing = false,
+): boolean {
   const mounted = mountedMediaPaints.get(container);
   if (!mounted) return false;
-  requestFrame(mounted, elapsedMs);
+  requestFrame(mounted, elapsedMs, playing);
   return true;
 }
 

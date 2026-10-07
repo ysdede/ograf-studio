@@ -1,6 +1,7 @@
 import type { CompiledGraphicDescriptor, OGrafManifest } from '@ograf-editor/ograf-types';
 import {
   isMediaPaint,
+  getElementShaderPaints,
   templateThumbnailName,
   type Composition,
   type Paint,
@@ -10,8 +11,11 @@ import { validateManifest, validateProject } from '@ograf-editor/validation';
 import { assembleManifest } from './assembleManifest';
 import { compileDescriptor } from './compileDescriptor';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
+import { RUNTIME_DEPENDENCY_LICENSES } from './runtimeLicenses';
 
 export interface ExportArtifacts {
+  /** Exact packaged descriptor, available before importing the generated entry module. */
+  descriptor?: CompiledGraphicDescriptor;
   manifest: OGrafManifest;
   manifestFileName: string;
   mainJs: string;
@@ -25,17 +29,6 @@ export interface ExportArtifacts {
 
 /** A blob-mounted package supplies exact resource URLs without borrowing the host page's base. */
 export const EXPORTED_RESOURCE_URLS_KEY = '__ografPackageResourceUrls';
-
-const CHARTJS_LICENSE = `The MIT License (MIT)
-
-Copyright (c) 2014-2024 Chart.js Contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-`;
 
 const EXTENSION_BY_MIME: Record<string, string> = {
   'image/png': 'png',
@@ -111,6 +104,9 @@ for (const font of exportedDescriptor.fonts ?? []) {
     font.source = exportedRelativeResourceUrl(font.source);
   }
 }
+for (const plugin of exportedDescriptor.rendererPlugins ?? []) {
+  if (plugin.moduleUrl) plugin.moduleUrl = exportedResourceUrl(plugin.moduleUrl);
+}
 function exportedImageValue(value, path) {
   if (Array.isArray(value)) return value.map((item) => exportedImageValue(item, path));
   if (path.length === 0) return exportedResourceUrl(value);
@@ -150,10 +146,44 @@ function packageDescriptorResources(
 } {
   const packaged = structuredClone(descriptor);
   const packagedComposition = structuredClone(composition);
-  const resources: ExportArtifacts['resources'] = [];
-  if (composition.layers.some((layer) => layer.element.type === 'chart')) {
-    resources.push({ path: 'licenses/chartjs-LICENSE.txt', data: CHARTJS_LICENSE, base64: false });
+  const resources: ExportArtifacts['resources'] = Object.entries(RUNTIME_DEPENDENCY_LICENSES).map(
+    ([path, data]) => ({ path, data, base64: false, mimeType: 'text/plain' }),
+  );
+  for (const plugin of packaged.rendererPlugins ?? []) {
+    const directory = `plugins/${plugin.manifest.id}/${plugin.manifest.version}/${plugin.sha256}`;
+    plugin.moduleUrl = `${directory}/renderer.js`;
+    resources.push(
+      { path: plugin.moduleUrl, data: plugin.source, base64: false, mimeType: 'text/javascript' },
+      {
+        path: `${directory}/LICENSE.txt`,
+        data: plugin.licenseText,
+        base64: false,
+        mimeType: 'text/plain',
+      },
+    );
   }
+  const shaderNotices = new Map<string, string>();
+  for (const layer of [
+    ...packaged.layers,
+    ...(packaged.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+  ]) {
+    const paints = [
+      ...getElementShaderPaints(layer.element).map((entry) => entry.paint),
+      ...(layer.effects.stack ?? []).flatMap((effect) => (effect.shader ? [effect.shader] : [])),
+    ];
+    for (const paint of paints) {
+      const provenance = paint.packProvenance;
+      if (!provenance) continue;
+      const reference = provenance.reference;
+      const path = `licenses/shader-packs/${reference.id}/${reference.version}/${reference.sha256}/LICENSE.txt`;
+      const previous = shaderNotices.get(path);
+      if (previous !== undefined && previous !== provenance.licenseText)
+        throw new Error('Copied shader pack notices disagree for the same exact origin.');
+      shaderNotices.set(path, provenance.licenseText);
+    }
+  }
+  for (const [path, data] of shaderNotices)
+    resources.push({ path, data, base64: false, mimeType: 'text/plain' });
   const pathByDataUri = new Map<string, string>();
   const pathByAssetId = new Map<string, string>();
   let fallbackCounter = 0;
@@ -302,8 +332,21 @@ export function buildExportArtifactsWithRuntime(
   const manifest = assembleManifest(outputProject, packaged.composition, packaged.descriptor);
   const projectValidation = validateProject(outputProject);
   const manifestValidation = validateManifest(manifest);
-  const errors = [...projectValidation.errors, ...manifestValidation.errors];
+  const projectErrors = [
+    ...projectValidation.errors,
+    ...[
+      ...sourceDescriptor.layers,
+      ...(sourceDescriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+    ]
+      .filter((layer) => layer.element.type === 'chart' && layer.element.provider == null)
+      .map(
+        (layer) =>
+          `Chart layer "${composition.layers.find((candidate) => candidate.id === layer.id)?.name ?? layer.id}" has no assigned renderer provider. Select a pinned chart plugin before exporting.`,
+      ),
+  ];
+  const errors = [...projectErrors, ...manifestValidation.errors];
   return {
+    descriptor: packaged.descriptor,
     manifest,
     manifestFileName: `${manifest.id}.ograf.json`,
     mainJs: generateMainJs(
@@ -312,7 +355,7 @@ export function buildExportArtifactsWithRuntime(
       packaged.resources.map((resource) => resource.path),
     ),
     resources: packaged.resources,
-    projectErrors: projectValidation.errors,
+    projectErrors,
     manifestErrors: manifestValidation.errors,
     valid: errors.length === 0,
     errors,

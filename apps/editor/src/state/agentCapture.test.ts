@@ -25,6 +25,7 @@ const runtime = vi.hoisted(() => {
     ready: vi.fn(async () => {}),
     deterministic: vi.fn(),
     pattern: vi.fn(),
+    presentation: vi.fn(),
   };
 });
 vi.mock('@ograf-editor/ograf-runtime', async (original) => ({
@@ -34,6 +35,7 @@ vi.mock('@ograf-editor/ograf-runtime', async (original) => ({
   waitForElementContentReady: runtime.ready,
   setLottieDeterministicRendering: runtime.deterministic,
   renderPatternAtElapsed: runtime.pattern,
+  applyCompiledLayerVisualState: runtime.presentation,
 }));
 afterAll(() => vi.unstubAllGlobals());
 import {
@@ -213,6 +215,42 @@ describe('capture image bindings', () => {
 });
 
 describe('shader animation capture', () => {
+  it('applies complete lifecycle scale and wipe samples for solid non-loop capture layers', () => {
+    const composition = createComposition({ frameRate: 25 });
+    const layer = createLayerOfKind('rectangle');
+    layer.keyframes = composition.keyframes.map((keyframe, index) =>
+      createLayerKeyframe(index * 12, defaultTransformForRole('rectangle', keyframe.role)),
+    );
+    layer.animationTracks.clipLeft = [
+      createLayerPropertyKeyframe(0, 0.5),
+      createLayerPropertyKeyframe(12, 0, { easing: 'linear' }),
+    ];
+    layer.animationTracks.clipRight = [
+      createLayerPropertyKeyframe(0, 0.5),
+      createLayerPropertyKeyframe(12, 0, { easing: 'linear' }),
+    ];
+    layer.animationTracks.scale = [
+      createLayerPropertyKeyframe(0, 1),
+      createLayerPropertyKeyframe(12, 1),
+      createLayerPropertyKeyframe(15, 1.25),
+      createLayerPropertyKeyframe(24, 0.05, { easing: 'linear' }),
+    ];
+    composition.layers = [layer];
+    const compiled = compileDescriptor(composition).layers[0]!;
+    runtime.presentation.mockClear();
+    for (const frame of [0, 4, 8, 12, 18, 22, 24]) {
+      const state = sampleCompiledLayerVisualState(compiled, frame);
+      renderCaptureElementFrame({} as HTMLElement, compiled.element, state, (frame / 25) * 1000);
+      expect(runtime.presentation).toHaveBeenLastCalledWith(
+        expect.anything(),
+        state,
+        (frame / 25) * 1000,
+      );
+    }
+    const first = runtime.presentation.mock.calls[0]![1];
+    expect(first.paintTracks.clipLeft[0].value + first.paintTracks.clipRight[0].value).toBe(1);
+    expect(runtime.presentation.mock.calls[4]![1].paintTracks.scale[0].value).toBeCloseTo(0.85);
+  });
   it('applies the shared loop sample after binding, before drawing the exact capture timestamp', () => {
     const composition = createComposition({ frameRate: 25 });
     const layer = createLayerOfKind('rectangle');

@@ -37,7 +37,11 @@ import {
   type FieldDefinition,
 } from '@ograf-editor/scene-model';
 import { ContextMenu } from '../components/ContextMenu';
+import { LayerCropDialogHost } from '../components/LayerCropDialog';
+import { resetLayerCrops, useLayerCropStore } from '../state/layerCropStore';
 import { useLayerClipboardStore } from '../state/layerClipboardStore';
+import { useProjectSetStore } from '../state/projectSetStore';
+import { newTemplate } from '../state/templateCommands';
 import { buildMasterTimeline } from './masterTimeline';
 import { compileDescriptor } from '@ograf-editor/codegen';
 import {
@@ -57,6 +61,12 @@ import { AddElementToolbar } from './AddElementToolbar';
 import { useImagePlacement } from '../state/useImagePlacement';
 import { useFitZoom } from './useFitZoom';
 import { parseCssTransform } from './transformGeometry';
+import {
+  layerSelectionCrop,
+  syncCropSelectionTarget,
+  cropSelectionTransform,
+  translateSelectionTarget,
+} from './cropSelectionGeometry';
 import { constrainedTranslation, dominantDragAxis, type DragAxis } from './axisConstrainedDrag';
 import {
   getCenteredStageScroll,
@@ -86,6 +96,18 @@ import { isInteractiveShortcutTarget } from '../state/keyboardShortcuts';
 import { duplicateLayerSelection } from '../state/editorShortcuts';
 import { inlineTextEditTarget } from './inlineTextEditing';
 import { measureAutoSizedText } from '../panels/textAutoSize';
+import { useRendererPluginSettingsStore } from '../state/pluginSettingsStore';
+import {
+  hasShaderCanvasDrag,
+  shaderCanvasDragData,
+  type ShaderCanvasDragData,
+} from '../state/shaderCanvasDrag';
+import {
+  applyShaderCanvasDrop,
+  shaderCanvasDropChoices,
+  type ShaderCanvasDropContext,
+} from '../state/shaderCanvasDrop';
+import { shaderDropTargetIds } from './shaderDropTargets';
 import './Stage.css';
 
 function inlineDesignerText(layer: Layer, fields: FieldDefinition[]): TextElement | null {
@@ -104,6 +126,21 @@ export function Stage({ style }: { style?: CSSProperties }) {
   const pathFrame = useTimelineStore((s) => (pathLayerId ? s.currentFrame : 0));
   const imagePlacement = useImagePlacement();
   const [draggingImages, setDraggingImages] = useState(false);
+  const [draggingShader, setDraggingShader] = useState(false);
+  const [shaderDropError, setShaderDropError] = useState('');
+  const [shaderDrop, setShaderDrop] = useState<{
+    x: number;
+    y: number;
+    source: ShaderCanvasDragData;
+    context: ShaderCanvasDropContext;
+  } | null>(null);
+  const closeShaderDrop = useCallback(() => setShaderDrop(null), []);
+  const project = useProjectStore((state) => state.project);
+  const templateSetEmpty = useProjectSetStore(
+    (state) => !!state.projectSet && !state.projectSet.templates.length,
+  );
+  // Re-render open choices when a pack is disabled, removed, updated or reviewed.
+  useRendererPluginSettingsStore((state) => state.installed);
   const [inlineTextEditingLayerId, setInlineTextEditingLayerId] = useState<string | null>(null);
   const [inlineTextCaretPoint, setInlineTextCaretPoint] = useState<{
     x: number;
@@ -114,6 +151,30 @@ export function Stage({ style }: { style?: CSSProperties }) {
     transform: Partial<LayerTransform>;
   } | null>(null);
   const composition = useActiveComposition();
+  const shaderDropChoices = (() => {
+    if (!shaderDrop) return null;
+    try {
+      return shaderCanvasDropChoices(shaderDrop.source, shaderDrop.context);
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      return {
+        name: 'Shader',
+        options: (['fill', 'outline', 'effect'] as const).map((target) => ({
+          target,
+          label: target === 'fill' ? 'Fill' : target === 'outline' ? 'Outline' : 'Effect',
+          reason,
+        })),
+      };
+    }
+  })();
+  useEffect(() => {
+    if (
+      shaderDrop &&
+      (shaderDrop.context.projectId !== project.id ||
+        shaderDrop.context.compositionId !== composition.id)
+    )
+      closeShaderDrop();
+  }, [shaderDrop, project.id, composition.id, closeShaderDrop]);
   const shaderClockRef = useRef<{
     compositionId: string;
     frameRate: number;
@@ -303,6 +364,8 @@ export function Stage({ style }: { style?: CSSProperties }) {
   }, [requestStageZoom]);
 
   const layerRefs = useRef(new Map<string, HTMLDivElement>());
+  const selectionRefs = useRef(new Map<string, HTMLDivElement>());
+  const selectionRefCallbacks = useRef(new Map<string, (el: HTMLDivElement | null) => void>());
   const refCallbacks = useRef(new Map<string, (el: HTMLDivElement | null) => void>());
   const moveableRef = useRef<Moveable>(null);
   const shiftPressedRef = useRef(false);
@@ -343,6 +406,27 @@ export function Stage({ style }: { style?: CSSProperties }) {
     }
     return callback;
   }, []);
+  const getSelectionRefCallback = useCallback((id: string) => {
+    let callback = selectionRefCallbacks.current.get(id);
+    if (!callback) {
+      callback = (element) => {
+        if (element) selectionRefs.current.set(id, element);
+        else selectionRefs.current.delete(id);
+        bumpTargetVersion((version) => version + 1);
+      };
+      selectionRefCallbacks.current.set(id, callback);
+    }
+    return callback;
+  }, []);
+
+  const syncSelectionTargets = useCallback(() => {
+    for (const layer of composition.layers) {
+      const crop = layerSelectionCrop(layer);
+      const root = layerRefs.current.get(layer.id);
+      const target = selectionRefs.current.get(layer.id);
+      if (crop && root && target) syncCropSelectionTarget(root, target, crop);
+    }
+  }, [composition]);
 
   // The version is intentionally read to make ref attachment/removal trigger fresh target lookup.
   void targetVersion;
@@ -364,7 +448,15 @@ export function Stage({ style }: { style?: CSSProperties }) {
     .filter(
       (layerId) => !composition.layers.find((candidate) => candidate.id === layerId)?.isLocked,
     )
-    .map((layerId) => layerRefs.current.get(layerId))
+    .filter((layerId) => {
+      const layer = composition.layers.find((candidate) => candidate.id === layerId)!;
+      const crop = layerSelectionCrop(layer);
+      return !crop || (crop.width > 0 && crop.height > 0);
+    })
+    .map((layerId) => {
+      const layer = composition.layers.find((candidate) => candidate.id === layerId)!;
+      return layer.crop ? selectionRefs.current.get(layerId) : layerRefs.current.get(layerId);
+    })
     .filter((element): element is HTMLDivElement => element !== undefined);
   const targetEl = targetEls.length === 1 ? targetEls[0]! : null;
   const moveableTarget = targetEls.length > 1 ? targetEls : targetEl;
@@ -382,12 +474,22 @@ export function Stage({ style }: { style?: CSSProperties }) {
   const selectedPose = selectedLayer
     ? getLayerTransformAtFrame(selectedLayer, useTimelineStore.getState().currentFrame)
     : null;
+  const selectedCrop = selectedLayer ? layerSelectionCrop(selectedLayer) : null;
   const moveableTransformOrigin = selectedPose
-    ? ([`${selectedPose.transformOriginX * 100}%`, `${selectedPose.transformOriginY * 100}%`] as [
-        string,
-        string,
-      ])
+    ? ([
+        `${(selectedCrop ? (selectedPose.transformOriginX - selectedCrop.x) / Math.max(0.000001, selectedCrop.width) : selectedPose.transformOriginX) * 100}%`,
+        `${(selectedCrop ? (selectedPose.transformOriginY - selectedCrop.y) / Math.max(0.000001, selectedCrop.height) : selectedPose.transformOriginY) * 100}%`,
+      ] as [string, string])
     : undefined;
+
+  const inlineTextLayerAtPoint = (x: number, y: number) =>
+    [...composition.layers].reverse().find((candidate) => {
+      if (!inlineTextEditTarget(candidate, composition.dataFields)) return false;
+      const element = layerRefs.current.get(candidate.id);
+      if (!element) return false;
+      const bounds = element.getBoundingClientRect();
+      return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+    });
 
   const copyLayerIds = (layerIds: string[]) => {
     copyLayerSelection(layerIds);
@@ -465,6 +567,22 @@ export function Stage({ style }: { style?: CSSProperties }) {
     target: HTMLElement | SVGElement,
     extra?: { width?: number; height?: number },
   ): Partial<LayerTransform> => {
+    if ((target as HTMLElement).dataset.cropSelectionTarget) {
+      const layer = composition.layers.find(
+        (candidate) => candidate.id === (target as HTMLElement).dataset.layerId,
+      );
+      const crop = layer ? layerSelectionCrop(layer) : null;
+      if (crop && crop.width > 0 && crop.height > 0) {
+        const patch = cropSelectionTransform(target as HTMLElement, crop);
+        return normalizeAuthoredTransformPatch({
+          x: patch.x,
+          y: patch.y,
+          rotation: patch.rotation,
+          ...(extra?.width !== undefined ? { width: patch.width } : {}),
+          ...(extra?.height !== undefined ? { height: patch.height } : {}),
+        });
+      }
+    }
     const { x, y, rotation } = parseCssTransform((target as HTMLElement).style.transform);
     return normalizeAuthoredTransformPatch({ x, y, rotation, ...extra });
   };
@@ -472,6 +590,23 @@ export function Stage({ style }: { style?: CSSProperties }) {
   const currentTranslate = (target: HTMLElement | SVGElement): [number, number] => {
     const { x, y } = parseCssTransform((target as HTMLElement).style.transform);
     return [x, y];
+  };
+
+  const applySelectionTransform = (target: HTMLElement | SVGElement, resize = false) => {
+    const element = target as HTMLElement;
+    if (!element.dataset.cropSelectionTarget) return;
+    const layer = composition.layers.find((candidate) => candidate.id === element.dataset.layerId);
+    const crop = layer ? layerSelectionCrop(layer) : null;
+    const root = layer ? layerRefs.current.get(layer.id) : undefined;
+    if (!layer || !crop || !root || !crop.width || !crop.height) return;
+    const patch = cropSelectionTransform(element, crop);
+    root.style.transform = patch.transform;
+    if (resize) {
+      root.style.width = `${patch.width}px`;
+      root.style.height = `${patch.height}px`;
+      const pose = getLayerTransformAtFrame(layer, useTimelineStore.getState().currentFrame);
+      root.style.transformOrigin = `${pose.transformOriginX * 100}% ${pose.transformOriginY * 100}%`;
+    }
   };
 
   const applySnapping = (target: HTMLElement | SVGElement) => {
@@ -496,7 +631,16 @@ export function Stage({ style }: { style?: CSSProperties }) {
       }
     }
     const snapped = snapLayerPosition(
-      { x: parsed.x, y: parsed.y, width: pose.width, height: pose.height },
+      {
+        x: parsed.x,
+        y: parsed.y,
+        width: (target as HTMLElement).dataset.cropSelectionTarget
+          ? Number.parseFloat((target as HTMLElement).style.width)
+          : pose.width,
+        height: (target as HTMLElement).dataset.cropSelectionTarget
+          ? Number.parseFloat((target as HTMLElement).style.height)
+          : pose.height,
+      },
       {
         threshold: composition.layout.snappingEnabled ? composition.layout.snapThreshold : 0,
         gridSize:
@@ -511,8 +655,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
             : undefined,
       },
     );
-    (target as HTMLElement).style.transform =
-      `translate(${snapped.x}px, ${snapped.y}px) rotate(${parsed.rotation}deg)`;
+    translateSelectionTarget(target as HTMLElement, snapped.x, snapped.y);
   };
 
   const beginConstrainedDrag = (targets: Array<HTMLElement | SVGElement>) => {
@@ -567,8 +710,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
       const anchor = constraint.anchors.get(event.target);
       if (!anchor) continue;
       const next = constrainedTranslation(anchor, constraint.axis, constraint.distance);
-      (event.target as HTMLElement).style.transform =
-        `translate(${next.x}px, ${next.y}px) rotate(${anchor.rotation}deg)`;
+      translateSelectionTarget(event.target as HTMLElement, next.x, next.y);
       constraint.lastTransforms.set(event.target, { ...next, rotation: anchor.rotation });
     }
   };
@@ -577,7 +719,9 @@ export function Stage({ style }: { style?: CSSProperties }) {
     target: HTMLElement | SVGElement,
     extra?: { width?: number; height?: number },
   ) => {
-    if (selectedLayerId) setLiveTransform(selectedLayerId, readTransformPatch(target, extra));
+    applySelectionTransform(target, extra?.width !== undefined || extra?.height !== undefined);
+    const layerId = (target as HTMLElement).dataset.layerId;
+    if (layerId) setLiveTransform(layerId, readTransformPatch(target, extra));
   };
 
   const layerIdForTarget = (target: HTMLElement | SVGElement): string | undefined =>
@@ -587,9 +731,11 @@ export function Stage({ style }: { style?: CSSProperties }) {
     target: HTMLElement | SVGElement,
     extra?: { width?: number; height?: number },
   ) => {
-    if (!selectedLayerId) return;
+    const layerId = layerIdForTarget(target);
+    if (!layerId) return;
+    applySelectionTransform(target, extra?.width !== undefined || extra?.height !== undefined);
     updateLayerTransform(
-      selectedLayerId,
+      layerId,
       useTimelineStore.getState().currentFrame,
       readTransformPatch(target, extra),
     );
@@ -901,6 +1047,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
       }
       applyCompiledClipPaths(descriptor, layerRefs.current, states);
       applyCompiledMasks(descriptor, layerRefs.current, states);
+      syncSelectionTargets();
       if (selectedLayerIds.length > 0) previewMoveable?.updateTarget();
       animationFrame =
         timelineIsPlaying || shaderPreviewClock.running || previewLoopLayerId
@@ -928,6 +1075,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     shaderPreviewClock,
     loopPreviewClock,
     maskTestValues,
+    syncSelectionTargets,
   ]);
 
   // The timeline effect above normalizes percentage transform origins back to pixel values. Its DOM
@@ -953,8 +1101,9 @@ export function Stage({ style }: { style?: CSSProperties }) {
 
   useLayoutEffect(() => {
     // updateTarget (rather than updateRect) refreshes transform-origin as well as the outer bounds.
+    syncSelectionTargets();
     if (moveableTarget) moveableRef.current?.updateTarget();
-  }, [composition, moveableTarget, zoom]);
+  }, [composition, moveableTarget, zoom, syncSelectionTargets]);
 
   useEffect(() => {
     if (!moveableTarget) return;
@@ -967,10 +1116,21 @@ export function Stage({ style }: { style?: CSSProperties }) {
     return useTimelineStore.subscribe((state) => {
       if (state.currentFrame === previousFrame) return;
       previousFrame = state.currentFrame;
+      syncSelectionTargets();
       moveableRef.current?.updateTarget();
     });
-  }, [moveableTarget]);
+  }, [moveableTarget, composition, syncSelectionTargets]);
 
+  if (templateSetEmpty)
+    return (
+      <section className="canvas-stage canvas-empty-template-set" style={style}>
+        <p>This template set has no templates.</p>
+        <button type="button" onClick={() => newTemplate()}>
+          New Template
+        </button>
+        <p>Or insert an .ogs template from the Templates pane.</p>
+      </section>
+    );
   return (
     <section className="canvas-stage" style={style}>
       <AddElementToolbar />
@@ -985,6 +1145,19 @@ export function Stage({ style }: { style?: CSSProperties }) {
         />
       )}
       <div className="canvas-stage-workspace" ref={workspaceRef}>
+        {draggingShader && (
+          <div className="image-placement-banner" role="status">
+            Drop shader to choose Fill, Outline or Effect
+          </div>
+        )}
+        {shaderDropError && (
+          <div className="image-placement-banner image-placement-error" role="alert">
+            {shaderDropError}
+            <button type="button" onClick={() => setShaderDropError('')}>
+              Dismiss
+            </button>
+          </div>
+        )}
         {(draggingImages || imagePlacement.busy) && (
           <div className="image-placement-banner" role="status">
             {imagePlacement.busy ? 'Opening images…' : 'Drop images to add them here'}
@@ -1006,7 +1179,18 @@ export function Stage({ style }: { style?: CSSProperties }) {
           title="Mouse wheel or Ctrl/Command+plus/minus to zoom; middle-drag to pan"
           tabIndex={0}
           style={transparencyCheckerboardStyle(1)}
-          onDragOver={(event) => {
+          onDragEnterCapture={(event) => {
+            if (!hasShaderCanvasDrag(event.dataTransfer.types)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+          }}
+          onDragOverCapture={(event) => {
+            if (hasShaderCanvasDrag(event.dataTransfer.types)) {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'copy';
+              setDraggingShader(true);
+              return;
+            }
             if (event.dataTransfer.types.includes('Files')) {
               event.preventDefault();
               event.dataTransfer.dropEffect = imagePlacement.busy ? 'none' : 'copy';
@@ -1014,10 +1198,51 @@ export function Stage({ style }: { style?: CSSProperties }) {
             }
           }}
           onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
               setDraggingImages(false);
+              setDraggingShader(false);
+            }
           }}
-          onDrop={(event) => {
+          onDropCapture={(event) => {
+            if (hasShaderCanvasDrag(event.dataTransfer.types)) {
+              event.preventDefault();
+              event.stopPropagation();
+              setDraggingShader(false);
+              setShaderDropError('');
+              try {
+                const source = shaderCanvasDragData(event.dataTransfer);
+                if (!source) throw new Error('No shader drag reference was provided.');
+                const current = useProjectStore.getState();
+                const currentComposition = current.project.compositions.find(
+                  (item) => item.id === current.activeCompositionId,
+                );
+                if (!currentComposition)
+                  throw new Error('The active composition no longer exists.');
+                const hit = event.currentTarget.ownerDocument
+                  .elementsFromPoint(event.clientX, event.clientY)
+                  .map((element) => element.closest<HTMLElement>('.layer-node[data-layer-id]'))
+                  .find((element) => element && event.currentTarget.contains(element));
+                const layerIds = shaderDropTargetIds(
+                  currentComposition,
+                  useSelectionStore.getState().selectedLayerIds,
+                  hit?.dataset.layerId,
+                );
+                if (layerIds.length) selectMany(layerIds);
+                setShaderDrop({
+                  x: event.clientX,
+                  y: event.clientY,
+                  source,
+                  context: {
+                    projectId: current.project.id,
+                    compositionId: currentComposition.id,
+                    layerIds,
+                  },
+                });
+              } catch (cause) {
+                setShaderDropError(cause instanceof Error ? cause.message : String(cause));
+              }
+              return;
+            }
             if (!event.dataTransfer.types.includes('Files')) return;
             event.preventDefault();
             setDraggingImages(false);
@@ -1032,20 +1257,18 @@ export function Stage({ style }: { style?: CSSProperties }) {
               });
           }}
           onPointerDownCapture={beginViewportPan}
+          onMouseDownCapture={(event) => {
+            if (event.button !== 0 || event.detail < 2 || isPlaying || editingPath) return;
+            if ((event.target as HTMLElement).closest('[data-inline-text-editor="true"]')) return;
+            if (inlineTextLayerAtPoint(event.clientX, event.clientY)) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
           onDoubleClickCapture={(event) => {
             if (isPlaying || editingPath) return;
-            const layer = [...composition.layers].reverse().find((candidate) => {
-              if (!inlineTextEditTarget(candidate, composition.dataFields)) return false;
-              const element = layerRefs.current.get(candidate.id);
-              if (!element) return false;
-              const bounds = element.getBoundingClientRect();
-              return (
-                event.clientX >= bounds.left &&
-                event.clientX <= bounds.right &&
-                event.clientY >= bounds.top &&
-                event.clientY <= bounds.bottom
-              );
-            });
+            if ((event.target as HTMLElement).closest('[data-inline-text-editor="true"]')) return;
+            const layer = inlineTextLayerAtPoint(event.clientX, event.clientY);
             if (!layer) return;
             event.preventDefault();
             event.stopPropagation();
@@ -1187,7 +1410,31 @@ export function Stage({ style }: { style?: CSSProperties }) {
                     />
                   );
                 })}
+                {composition.layers
+                  .filter((layer) => layer.crop)
+                  .map((layer) => (
+                    <div
+                      key={`selection-${layer.id}`}
+                      ref={getSelectionRefCallback(layer.id)}
+                      data-layer-id={layer.id}
+                      data-crop-selection-target="true"
+                      className="layer-crop-selection-target"
+                      aria-hidden="true"
+                    />
+                  ))}
                 <CanvasLayoutOverlay composition={composition} zoom={zoom} />
+                {composition.crop ? (
+                  <div className="canvas-output-crop" aria-hidden="true">
+                    <div
+                      style={{
+                        left: composition.crop.x,
+                        top: composition.crop.y,
+                        width: composition.crop.width,
+                        height: composition.crop.height,
+                      }}
+                    />
+                  </div>
+                ) : null}
               </div>
             </div>
             <div
@@ -1201,6 +1448,11 @@ export function Stage({ style }: { style?: CSSProperties }) {
               key={isGroupSelection ? 'group-selection' : 'single-selection'}
               ref={moveableRef}
               target={moveableTarget}
+              dragTarget={
+                targetEl?.dataset.cropSelectionTarget
+                  ? layerRefs.current.get(targetEl.dataset.layerId!)
+                  : undefined
+              }
               className={[
                 isGroupSelection && 'stage-moveable-group',
                 isPersistentGroup && 'stage-moveable-persistent-group',
@@ -1249,6 +1501,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   delta,
                   shiftPressedRef.current || Boolean(inputEvent?.shiftKey),
                 );
+                for (const event of events) applySelectionTransform(event.target);
                 const primaryEvent = events.find(
                   (event) => layerIdForTarget(event.target) === selectedLayerId,
                 );
@@ -1261,6 +1514,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   target.style.width = `${event.width}px`;
                   target.style.height = `${event.height}px`;
                   target.style.transform = event.drag.transform;
+                  applySelectionTransform(event.target, true);
                 }
                 const primary = events.find(
                   (event) => layerIdForTarget(event.target) === selectedLayerId,
@@ -1311,6 +1565,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
               onRotateGroup={({ events }) => {
                 for (const event of events) {
                   (event.target as HTMLElement).style.transform = event.drag.transform;
+                  applySelectionTransform(event.target);
                 }
                 const primary = events.find(
                   (event) => layerIdForTarget(event.target) === selectedLayerId,
@@ -1331,6 +1586,42 @@ export function Stage({ style }: { style?: CSSProperties }) {
           stageOriginRef={stageOriginRef}
         />
       </div>
+      {shaderDrop && shaderDropChoices && (
+        <ContextMenu
+          x={shaderDrop.x}
+          y={shaderDrop.y}
+          ariaLabel={`Use ${shaderDropChoices.name} as Fill, Outline or Effect`}
+          onClose={closeShaderDrop}
+          items={[
+            { id: 'shader-use-as', label: 'Use shader as', disabled: true, onSelect: () => {} },
+            ...shaderDropChoices.options.map((option) => ({
+              id: option.target,
+              label: option.label,
+              disabled: Boolean(option.reason),
+              title:
+                option.reason ||
+                (option.target === 'effect'
+                  ? 'Add to Effects Stack with Normal blending at 100%, and save in Resources.'
+                  : `Apply as ${option.label} and save in Resources.`),
+              onSelect: () => {
+                try {
+                  applyShaderCanvasDrop(shaderDrop.source, shaderDrop.context, option.target);
+                  setShaderDropError('');
+                } catch (cause) {
+                  setShaderDropError(cause instanceof Error ? cause.message : String(cause));
+                }
+              },
+            })),
+            {
+              id: 'shader-cancel',
+              label: 'Cancel',
+              separatorBefore: true,
+              onSelect: closeShaderDrop,
+            },
+          ]}
+        />
+      )}
+      <LayerCropDialogHost />
       {objectMenu && (
         <ContextMenu
           x={objectMenu.x}
@@ -1338,6 +1629,30 @@ export function Stage({ style }: { style?: CSSProperties }) {
           ariaLabel="Object actions"
           onClose={() => setObjectMenu(null)}
           items={[
+            {
+              id: 'crop',
+              label: 'Crop…',
+              disabled:
+                !objectMenu.layerIds.length ||
+                composition.layers.some(
+                  (layer) =>
+                    objectMenu.layerIds.includes(layer.id) &&
+                    (layer.isLocked || layer.element.type === 'audio'),
+                ),
+              onSelect: () => useLayerCropStore.getState().open(objectMenu.layerIds),
+            },
+            {
+              id: 'reset-crop',
+              label: 'Reset Crop',
+              disabled:
+                !composition.layers.some(
+                  (layer) => objectMenu.layerIds.includes(layer.id) && layer.crop,
+                ) ||
+                composition.layers.some(
+                  (layer) => objectMenu.layerIds.includes(layer.id) && layer.isLocked,
+                ),
+              onSelect: () => resetLayerCrops(objectMenu.layerIds),
+            },
             {
               id: 'edit-path',
               label: 'Edit as path',

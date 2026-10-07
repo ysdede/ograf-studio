@@ -37,6 +37,25 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('shader resource thumbnail snapshots', () => {
+  it('previews effect-only resources with a temporary image while retaining the original resource', async () => {
+    const target = owner();
+    const effect = createShaderElement({
+      fragmentSource:
+        'void mainImage(out vec4 c, in vec2 p) { c = texture(iChannel0, p / iResolution.xy); }',
+    });
+    const before = JSON.stringify(effect);
+    await expect(new ShaderThumbnailCache().get(target.document, effect)).resolves.toMatchObject({
+      kind: 'ready',
+    });
+    const renderedPaint = rendererFactory.mock.calls[0]?.[1];
+    expect(renderedPaint).not.toBe(effect);
+    expect(renderedPaint).toMatchObject({
+      fragmentSource: effect.fragmentSource,
+      inputImage: { name: 'Preview checkerboard — not applied', filter: 'nearest' },
+    });
+    expect(JSON.stringify(effect)).toBe(before);
+    expect(effect).not.toHaveProperty('inputImage');
+  });
   it('renders actual shader time in the owning document and captures before disposing GPU resources', async () => {
     const target = owner();
     const events: string[] = [];

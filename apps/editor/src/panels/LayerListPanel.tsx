@@ -17,6 +17,10 @@ import {
 } from '../state/agentLayerReference';
 import './LayerListPanel.css';
 import { isDomNode } from '../layout/EditorWindow';
+import {
+  LayerCropContextMenu,
+  type LayerCropMenuPosition,
+} from '../components/LayerCropContextMenu';
 
 function LayerVisibilityIcon({ visible }: { visible: boolean }) {
   return (
@@ -48,6 +52,7 @@ export function LayerListPanel() {
   const layers = [...composition.layers].reverse();
 
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [cropMenu, setCropMenu] = useState<LayerCropMenuPosition | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     layerId: string;
     intent: LayerDropIntent;
@@ -103,6 +108,14 @@ export function LayerListPanel() {
                       const selectionIds = selectionIdsForLayer(composition, layer.id);
                       if (event.ctrlKey || event.metaKey) toggleManyLayerSelection(selectionIds);
                       else selectMany(selectionIds);
+                    }}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      const layerIds = selectedLayerIds.includes(layer.id)
+                        ? selectedLayerIds
+                        : selectionIdsForLayer(composition, layer.id);
+                      selectMany(layerIds);
+                      setCropMenu({ x: event.clientX, y: event.clientY, layerIds });
                     }}
                     onDragStart={(e: DragEvent<HTMLLIElement>) => {
                       e.dataTransfer.effectAllowed = layer.isLocked ? 'copy' : 'copyMove';
@@ -226,6 +239,7 @@ export function LayerListPanel() {
           </>
         )}
       </CollapsibleSection>
+      {cropMenu ? <LayerCropContextMenu menu={cropMenu} onClose={() => setCropMenu(null)} /> : null}
     </Panel>
   );
 }

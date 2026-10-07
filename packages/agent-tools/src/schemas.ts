@@ -1,6 +1,8 @@
 import * as z from 'zod/v4';
 import {
   BLEND_MODES,
+  LAYER_MOTION_STYLES,
+  layerMotionDirections,
   EFFECT_TYPES,
   STYLE_PACK_IDS,
   VISUAL_RULE_OPERATOR_VALUES,
@@ -8,6 +10,8 @@ import {
   type AnimatableLayerProperty,
   type DesignTokenTargetProperty,
   type FieldValue,
+  type LayerMotionDirection,
+  type LayerMotionStyle,
 } from '@ograf-editor/scene-model';
 
 export const EASING_PRESETS = [
@@ -48,6 +52,18 @@ export const EASING_PRESETS = [
 ] as const;
 
 export const easingSchema = z.enum(EASING_PRESETS);
+
+const cropRectSchema = z
+  .object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    width: z.number().positive(),
+    height: z.number().positive(),
+  })
+  .strict();
+const sourceCropSchema = cropRectSchema.extend({
+  sourceAspectRatio: z.number().positive().optional(),
+});
 
 export const gradientPaintSchema = z
   .object({
@@ -330,6 +346,7 @@ const mediaCueVisualSchema = z
     fit: z.enum(['cover', 'contain', 'fill']),
     positionX: z.number().min(0).max(1),
     positionY: z.number().min(0).max(1),
+    crop: sourceCropSchema.optional(),
   })
   .strict();
 const mediaCueSchema = z
@@ -372,28 +389,50 @@ const visualRuleTargetShape = {
 
 const layerMotionSpecSchema = z
   .object({
-    style: z.enum(['fade', 'slide', 'fly', 'focus']),
+    // Checked below rather than as an enum: the style list lives in the guide, not the contract.
+    style: z.string().transform((style) => style as LayerMotionStyle),
     durationFrames: z.number().int().positive(),
   })
   .catchall(z.unknown())
   .superRefine((spec, context) => {
-    const allowed = new Set(['style', 'direction', 'durationFrames', 'distance', 'easing']);
+    const allowed = new Set([
+      'style',
+      'direction',
+      'durationFrames',
+      'distance',
+      'easing',
+      'offsetFrames',
+    ]);
     for (const key of Object.keys(spec))
       if (!allowed.has(key))
         context.addIssue({ code: 'custom', path: [key], message: 'Unknown motion setting.' });
-    if (!['fade', 'slide', 'fly', 'focus'].includes(String(spec.style)))
-      context.addIssue({ code: 'custom', path: ['style'], message: 'Unknown motion style.' });
+    if (!LAYER_MOTION_STYLES.includes(spec.style))
+      context.addIssue({
+        code: 'custom',
+        path: ['style'],
+        message: `Unknown motion style. Use ${LAYER_MOTION_STYLES.join(', ')}.`,
+      });
     if (!Number.isInteger(spec.durationFrames) || Number(spec.durationFrames) < 1)
       context.addIssue({
         code: 'custom',
         path: ['durationFrames'],
         message: 'Use positive frames.',
       });
+    const directions = layerMotionDirections(spec.style);
     if (
       spec.direction !== undefined &&
-      !['left', 'right', 'up', 'down'].includes(String(spec.direction))
+      !directions.includes(spec.direction as LayerMotionDirection)
     )
-      context.addIssue({ code: 'custom', path: ['direction'], message: 'Unknown direction.' });
+      context.addIssue({
+        code: 'custom',
+        path: ['direction'],
+        message: `Use ${directions.join(', ') || 'no direction'} for ${spec.style}.`,
+      });
+    if (
+      spec.offsetFrames !== undefined &&
+      !(Number.isInteger(spec.offsetFrames) && Number(spec.offsetFrames) >= 0)
+    )
+      context.addIssue({ code: 'custom', path: ['offsetFrames'], message: 'Use 0+ frames.' });
     if (
       spec.distance !== undefined &&
       !(typeof spec.distance === 'number' && Number.isFinite(spec.distance) && spec.distance >= 0)
@@ -471,6 +510,15 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('remove_tiling_pattern'), compositionId, patternId: z.string() }),
   z.object({
+    type: z.literal('remove_renderer_plugin'),
+    compositionId,
+    reference: z.object({
+      id: z.string().min(1),
+      version: z.string().min(1),
+      sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    }),
+  }),
+  z.object({
     type: z.literal('set_project_metadata'),
     thumbnailFrame: z.number().int().nonnegative().nullable().optional(),
     id: z.string().min(1).optional(),
@@ -493,6 +541,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     updateTransitionFrames: z.number().int().nonnegative().optional(),
     updateInterruption: z.enum(['queue', 'replace']).optional(),
     backgroundColor: z.string().optional(),
+    crop: cropRectSchema.nullable().optional(),
   }),
   z.object({
     type: z.literal('set_composition_layout'),
@@ -908,6 +957,15 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     hideSource: z.boolean().default(true),
   }),
   z.object({
+    type: z.literal('set_layer_crop'),
+    compositionId,
+    layerId,
+    layerName,
+    crop: cropRectSchema.nullable(),
+    coordinateSpace: z.enum(['layer', 'composition']).default('layer'),
+    frame: frame.optional(),
+  }),
+  z.object({
     type: z.literal('set_layer_layout'),
     compositionId,
     layerId,
@@ -978,6 +1036,39 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     side: z.enum(['in', 'out']),
     spec: layerMotionSpecSchema.nullable(),
   }),
+  z
+    .object({
+      type: z.literal('apply_animation_preset'),
+      compositionId,
+      layerId,
+      layerName,
+      reference: z
+        .object({
+          id: z.string().min(1),
+          version: z.string().min(1),
+          sha256: z.string().regex(/^[a-f0-9]{64}$/),
+        })
+        .strict(),
+      presetId: z.string().min(1),
+      side: z.enum(['in', 'out']),
+      durationFrames: z.number().int().positive(),
+      offsetFrames: z.number().int().nonnegative().optional(),
+      parameters: z.record(z.string(), z.number().finite()).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('remove_animation_preset_plugin'),
+      compositionId,
+      reference: z
+        .object({
+          id: z.string().min(1),
+          version: z.string().min(1),
+          sha256: z.string().regex(/^[a-f0-9]{64}$/),
+        })
+        .strict(),
+    })
+    .strict(),
   z.object({
     type: z.literal('set_layer_visual_rules'),
     compositionId,

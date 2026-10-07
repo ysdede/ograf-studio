@@ -10,5 +10,7 @@
 .app-shell > .menubar {
   flex: none;
   position: relative;
-  z-index: 3;
+  /* Keep menus above dock dividers (5), floating panes (20) and drag hints (100),
+     but below portaled galleries/dialogs (650/1000+) and browser top-layer dialogs. */
+  z-index: 200;
 }

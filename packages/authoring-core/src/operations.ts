@@ -1,5 +1,12 @@
 import {
   isGradientPaint,
+  cropRectErrors,
+  getLayerPropertyValueAtFrame,
+  cropRectPoints,
+  sourceCropErrors,
+  normalizeSourceCrop,
+  normalizeCanvasCrop,
+  transformMatrix,
   normalizeLayerVisualRule,
   pruneVisualRuleReferences,
   remapVisualRule,
@@ -14,6 +21,8 @@ import {
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
   applyLayerMotion,
+  applyAnimationPreset,
+  layerMotionDirections,
   layerMotionStyleAvailable,
   layerMotionWindows,
   migrateShaderBindingTarget,
@@ -78,6 +87,9 @@ import {
   inspectShaderElement,
   syncShaderParameterFields,
   syncDesignerBindingDefaults,
+  validateRendererPluginReference,
+  validateRendererPluginSnapshot,
+  rendererPluginKey,
   syncCompositionShaderParameterFields,
   instantiateComponentDefinition,
   materializeBug,
@@ -103,6 +115,7 @@ import {
   type LayerTransform,
   type Paint,
   type Project,
+  type ChartElement,
 } from '@ograf-editor/scene-model';
 import type { AuthoringChangeSummary, AuthoringOperation } from './types';
 
@@ -471,6 +484,7 @@ function addLayer(
       throw new Error('Text strokePaint must be a shader paint or omitted.');
     Object.assign(layer.element, elementPatch);
   }
+  if (layer.element.type === 'chart') assertPinnedChartProvider(composition, layer.element);
   for (const { paint } of getElementShaderPaints(layer.element)) {
     const inspection = inspectShaderElement(paint);
     if (!inspection.valid) throw new Error(inspection.errors.join(' '));
@@ -485,6 +499,28 @@ function addLayer(
   composition.layers.splice(index, 0, layer);
   syncShaderParameterFields(composition, layer);
   return layer.id;
+}
+
+function assertPinnedChartProvider(composition: Composition, element: ChartElement): void {
+  const reference = element.provider;
+  if (!reference)
+    throw new Error(
+      'Chart creation requires an explicit pinned renderer provider. Select an installed plugin and supply its provider reference.',
+    );
+  const referenceErrors = validateRendererPluginReference(reference);
+  if (referenceErrors.length) throw new Error(referenceErrors.join(' '));
+  const key = rendererPluginKey(reference);
+  const snapshot = (composition.rendererPlugins ?? []).find(
+    (candidate) =>
+      candidate?.manifest &&
+      rendererPluginKey({ ...candidate.manifest, sha256: candidate.sha256 }) === key,
+  );
+  if (!snapshot)
+    throw new Error('Chart renderer provider is missing from this composition’s pinned catalog.');
+  const snapshotErrors = validateRendererPluginSnapshot(snapshot);
+  if (snapshotErrors.length) throw new Error(snapshotErrors.join(' '));
+  if (!snapshot.manifest.presets.includes(element.preset))
+    throw new Error(`Chart renderer provider does not support preset ${element.preset}.`);
 }
 
 function warnForDegenerateShrinkToFit(
@@ -839,6 +875,33 @@ export function applyAuthoringOperations(
     const composition = compositionFor(project, operation.compositionId);
     summary.affectedCompositionIds.push(composition.id);
     switch (operation.type) {
+      case 'remove_renderer_plugin': {
+        const referenceErrors = validateRendererPluginReference(operation.reference);
+        if (referenceErrors.length) throw new Error(referenceErrors.join(' '));
+        const key = rendererPluginKey(operation.reference);
+        const catalog = composition.rendererPlugins ?? [];
+        const snapshotIndex = catalog.findIndex(
+          (snapshot) =>
+            snapshot?.manifest &&
+            rendererPluginKey({ ...snapshot.manifest, sha256: snapshot.sha256 }) === key,
+        );
+        if (snapshotIndex < 0) throw new Error(`Pinned renderer plugin not found: ${key}`);
+        const consumers = [
+          ...composition.layers,
+          ...composition.components.flatMap((component) => component.layers),
+        ].filter(
+          (layer) =>
+            layer.element.type === 'chart' &&
+            layer.element.provider &&
+            rendererPluginKey(layer.element.provider) === key,
+        );
+        if (consumers.length)
+          throw new Error(
+            `Pinned renderer plugin is still used by ${consumers.map((layer) => `"${layer.name}"`).join(', ')}. Select another provider or remove those chart layers first.`,
+          );
+        composition.rendererPlugins = catalog.filter((_, index) => index !== snapshotIndex);
+        break;
+      }
       case 'set_composition':
         bakeResponsiveResize(composition, {
           width: operation.width ?? composition.width,
@@ -857,6 +920,20 @@ export function applyAuthoringOperations(
           composition.updateInterruption = operation.updateInterruption;
         if (operation.backgroundColor !== undefined)
           composition.backgroundColor = operation.backgroundColor;
+        if (operation.crop !== undefined) {
+          if (operation.crop === null) delete composition.crop;
+          else {
+            const errors = cropRectErrors(operation.crop, composition, true);
+            if (errors.length) throw new Error(errors.join(' '));
+            const crop = normalizeCanvasCrop(operation.crop, composition.width, composition.height);
+            if (crop) composition.crop = crop;
+            else delete composition.crop;
+          }
+        } else if (composition.crop) {
+          const crop = normalizeCanvasCrop(composition.crop, composition.width, composition.height);
+          if (crop) composition.crop = crop;
+          else delete composition.crop;
+        }
         break;
       case 'set_composition_layout':
         Object.assign(composition.layout, operation.patch);
@@ -1762,9 +1839,77 @@ export function applyAuthoringOperations(
           if (operation.spec.durationFrames > available)
             throw new Error(`Animate ${operation.side} duration exceeds ${available} frames.`);
           if (!layerMotionStyleAvailable(layer, operation.spec.style))
-            throw new Error('Focus motion needs the layer’s built-in blur effect.');
+            throw new Error(
+              operation.spec.style === 'grow'
+                ? 'Grow motion would reflow text; use wipe or scale.'
+                : 'Focus motion needs the layer’s built-in blur effect.',
+            );
+          const directions = layerMotionDirections(operation.spec.style);
+          if (operation.spec.direction && !directions.includes(operation.spec.direction))
+            throw new Error(
+              `${operation.spec.style} motion directions: ${directions.join(', ') || 'none'}.`,
+            );
+          if ((operation.spec.offsetFrames ?? 0) < 0)
+            throw new Error('Animate offsetFrames must be 0 or more.');
+          if (operation.spec.durationFrames + (operation.spec.offsetFrames ?? 0) > available)
+            throw new Error(
+              `Animate ${operation.side} duration plus offset exceeds ${available} frames.`,
+            );
         }
         applyLayerMotion(composition, layer, operation.side, operation.spec);
+        break;
+      }
+      case 'apply_animation_preset': {
+        const layer = layerFor(composition, operation.layerId);
+        assertUnlocked(layer);
+        const errors = validateRendererPluginReference(operation.reference);
+        if (errors.length) throw new Error(errors.join(' '));
+        const key = rendererPluginKey(operation.reference);
+        const snapshot = (composition.animationPresetPlugins ?? []).find(
+          (candidate) =>
+            rendererPluginKey({ ...candidate.manifest, sha256: candidate.sha256 }) === key,
+        );
+        if (!snapshot)
+          throw new Error(
+            'The exact animation preset pack is not present in this composition. Install and apply it through Configuration and Animate In/Out first.',
+          );
+        applyAnimationPreset(composition, layer, snapshot, operation.presetId, operation.side, {
+          durationFrames: operation.durationFrames,
+          ...(operation.offsetFrames === undefined ? {} : { offsetFrames: operation.offsetFrames }),
+          ...(operation.parameters === undefined ? {} : { parameters: operation.parameters }),
+        });
+        break;
+      }
+      case 'remove_animation_preset_plugin': {
+        const errors = validateRendererPluginReference(operation.reference);
+        if (errors.length) throw new Error(errors.join(' '));
+        const key = rendererPluginKey(operation.reference);
+        const catalog = composition.animationPresetPlugins ?? [];
+        if (
+          !catalog.some(
+            (snapshot) =>
+              rendererPluginKey({ ...snapshot.manifest, sha256: snapshot.sha256 }) === key,
+          )
+        )
+          throw new Error('Animation preset snapshot not found for this exact reference.');
+        const users = [
+          ...composition.layers,
+          ...composition.components.flatMap((component) => component.layers),
+        ].filter((layer) =>
+          Object.values(layer.animationPresets ?? {}).some(
+            (application) => application && rendererPluginKey(application.reference) === key,
+          ),
+        );
+        if (users.length)
+          throw new Error(
+            `Animation preset pack is still referenced by: ${users.map((layer) => layer.name).join(', ')}.`,
+          );
+        const remaining = catalog.filter(
+          (snapshot) =>
+            rendererPluginKey({ ...snapshot.manifest, sha256: snapshot.sha256 }) !== key,
+        );
+        if (remaining.length) composition.animationPresetPlugins = remaining;
+        else delete composition.animationPresetPlugins;
         break;
       }
       case 'set_layer_visual_rules': {
@@ -1815,6 +1960,50 @@ export function applyAuthoringOperations(
         layer.visualRules = structuredClone(rules);
         break;
       }
+      case 'set_layer_crop': {
+        const layer = layerFor(composition, operation.layerId);
+        assertUnlocked(layer);
+        if (layer.element.type === 'audio') throw new Error('Audio layers have no visual crop.');
+        if (operation.crop === null) {
+          delete layer.crop;
+          break;
+        }
+        const rect = operation.crop;
+        if (operation.coordinateSpace !== 'composition') {
+          const errors = sourceCropErrors(rect);
+          if (errors.length) throw new Error(errors.join(' '));
+          const normalized = normalizeSourceCrop(rect);
+          if (normalized) layer.crop = { points: cropRectPoints(normalized) };
+          else delete layer.crop;
+        } else {
+          if (
+            ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) ||
+            rect.width <= 0 ||
+            rect.height <= 0
+          )
+            throw new Error(
+              'Composition-space crop must be a finite non-empty rectangle in pixels.',
+            );
+          const at = operation.frame ?? 0;
+          const pose = getLayerTransformAtFrame(layer, at);
+          const [a, b, c, d, e, f] = transformMatrix(pose);
+          const scale = Math.max(0.000001, getLayerPropertyValueAtFrame(layer, 'scale', at));
+          const ox = pose.width * pose.transformOriginX,
+            oy = pose.height * pose.transformOriginY;
+          const determinant = a * d - b * c;
+          layer.crop = {
+            points: cropRectPoints(rect).map((point) => {
+              const x = point.x - e,
+                y = point.y - f;
+              return {
+                x: (ox + ((d * x - c * y) / determinant - ox) / scale) / pose.width,
+                y: (oy + ((-b * x + a * y) / determinant - oy) / scale) / pose.height,
+              };
+            }),
+          };
+        }
+        break;
+      }
       case 'set_layer_mask': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
@@ -1845,6 +2034,15 @@ export function applyAuthoringOperations(
       case 'update_element': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
+        if (
+          layer.element.type === 'chart' &&
+          layer.element.provider != null &&
+          'provider' in operation.patch &&
+          operation.patch.provider == null
+        )
+          throw new Error(
+            'A configured chart must retain an explicit pinned renderer provider. Select a replacement plugin instead of clearing its provider.',
+          );
         const before = clone({ element: layer.element, effects: layer.effects });
         const legacyShaderPatch =
           operation.patch.type === 'shader' &&
@@ -1972,6 +2170,11 @@ export function applyAuthoringOperations(
         }
         Object.assign(layer.element, elementPatch);
         if (
+          (layer.element.type === 'image' || layer.element.type === 'image-sequence') &&
+          elementPatch.crop === null
+        )
+          delete layer.element.crop;
+        if (
           (layer.element.type === 'text' ||
             layer.element.type === 'image' ||
             layer.element.type === 'image-sequence' ||
@@ -2014,6 +2217,8 @@ export function applyAuthoringOperations(
           }
         }
         pruneInvalidGradientStopTracks(layer);
+        if (layer.element.type === 'chart' && layer.element.provider != null)
+          assertPinnedChartProvider(composition, layer.element);
         syncDesignerBindingDefaults(composition, layer, before, Object.keys(elementPatch));
         break;
       }

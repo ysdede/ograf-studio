@@ -8,6 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import type { AuthoringWorkspace } from './workspace';
 import type { ChatAgentController, ChatClientMessage } from './agent/chatAgent';
 import type { ChatServerEvent } from './agent/types';
+import type { TemplateSetRequest } from '@ograf-editor/agent-tools';
 
 export interface CompatibilityResult {
   valid: boolean;
@@ -116,6 +117,7 @@ export interface BrowserMeasureTextResult {
 }
 
 export interface EditorBridgeHealth {
+  templateSetsReady?: boolean;
   connected: boolean;
   responsive: boolean;
   latencyMs: number | null;
@@ -150,7 +152,14 @@ export interface ProposalDecisionResult {
 }
 
 type EditorInbound =
-  | { type: 'editor.hello'; project: Project }
+  | { type: 'editor.hello'; project: Project; capabilities?: string[] }
+  | {
+      type: 'template-set.result';
+      requestId: string;
+      result?: Record<string, unknown>;
+      project?: Project;
+      error?: string;
+    }
   | { type: 'editor.project'; project: Project; reason?: string }
   | { type: 'heartbeat.result'; requestId: string }
   | { type: 'certification.result'; requestId: string; result: CompatibilityResult }
@@ -222,6 +231,15 @@ function isLocalRequest(request: IncomingMessage): boolean {
 }
 
 export class EditorBridge {
+  #templateSetsReady = false;
+  #pendingTemplateSets = new Map<
+    string,
+    {
+      resolve: (result: Record<string, unknown>) => void;
+      reject: (error: Error) => void;
+      timeout: ReturnType<typeof setTimeout>;
+    }
+  >();
   #socket: WebSocket | null = null;
   #pendingCertifications = new Map<string, PendingCertification>();
   #pendingCaptures = new Map<string, PendingCapture>();
@@ -293,6 +311,7 @@ export class EditorBridge {
       (pendingLatency === null || pendingLatency <= HEARTBEAT_RESPONSIVE_MS);
     return {
       connected: true,
+      templateSetsReady: this.#templateSetsReady,
       responsive,
       latencyMs,
       lastHeartbeat: this.#lastHeartbeatAt ? new Date(this.#lastHeartbeatAt).toISOString() : null,
@@ -325,6 +344,7 @@ export class EditorBridge {
       this.#socket.close(1000, 'Replaced by a newer editor connection');
     }
     this.#socket = socket;
+    this.#templateSetsReady = false;
     this.#editorReady = false;
     this.#editorSyncError = null;
     this.#heartbeatRequest = null;
@@ -384,6 +404,15 @@ export class EditorBridge {
         pending.reject(new Error('The live editor disconnected during text measurement.'));
       }
       this.#pendingTextMeasurements.clear();
+      for (const pending of this.#pendingTemplateSets.values()) {
+        clearTimeout(pending.timeout);
+        pending.reject(
+          new Error(
+            'The editor disconnected during the template-set request. Re-read the set after reconnecting before retrying.',
+          ),
+        );
+      }
+      this.#pendingTemplateSets.clear();
     });
   }
 
@@ -401,6 +430,7 @@ export class EditorBridge {
       message.project = candidate;
     }
     if (message.type === 'editor.hello') {
+      this.#templateSetsReady = message.capabilities?.includes('template-sets-v1') ?? false;
       const session = this.workspace.get('editor');
       if (!this.#editorBaselineInitialized && session.revision === 0) {
         this.workspace.initializeEditorProject(message.project);
@@ -482,6 +512,32 @@ export class EditorBridge {
       this.#pendingTextMeasurements.delete(message.requestId);
       if (message.result) pending.resolve(message.result);
       else pending.reject(new Error(message.error || 'Browser text measurement failed.'));
+      return;
+    }
+    if (message.type === 'template-set.result') {
+      const pending = this.#pendingTemplateSets.get(message.requestId);
+      if (!pending) return;
+      clearTimeout(pending.timeout);
+      this.#pendingTemplateSets.delete(message.requestId);
+      if (message.error || !message.result) {
+        pending.reject(new Error(message.error ?? 'Template-set request failed.'));
+        return;
+      }
+      try {
+        if (message.project) {
+          const candidate = migrateProject(message.project);
+          const validation = validateProject(candidate);
+          if (!validation.valid) throw new Error(validation.errors.slice(0, 3).join(' '));
+          this.workspace.setEditorProject(candidate, 'Template-set command');
+          this.#send({ type: 'editor.ack', revision: this.workspace.get('editor').revision });
+        }
+        pending.resolve({
+          ...message.result,
+          projectRevision: this.workspace.get('editor').revision,
+        });
+      } catch (cause) {
+        pending.reject(cause instanceof Error ? cause : new Error(String(cause)));
+      }
       return;
     }
     if (message.type === 'proposal.decision') {
@@ -627,6 +683,35 @@ export class EditorBridge {
       }, timeoutMs);
       this.#pendingTextMeasurements.set(requestId, { resolve, reject, timeout });
       this.#send({ type: 'measure-text.request', requestId, request });
+    });
+  }
+
+  requestTemplateSet(
+    request: TemplateSetRequest,
+    timeoutMs = 20_000,
+  ): Promise<Record<string, unknown>> {
+    if (!this.connected)
+      throw new Error('Template-set tools require the live editor to be connected.');
+    if (!this.#templateSetsReady)
+      throw new Error('Reload the editor to enable the updated template-set API.');
+    this.#assertResponsive('template-set operation', timeoutMs);
+    const requestId = randomUUID();
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        this.#pendingTemplateSets.delete(requestId);
+        reject(
+          new Error(
+            'Template-set request timed out. Inspect the live set before retrying; expired queued requests do not execute.',
+          ),
+        );
+      }, timeoutMs);
+      this.#pendingTemplateSets.set(requestId, { resolve, reject, timeout });
+      this.#send({
+        type: 'template-set.request',
+        requestId,
+        expiresAt: Date.now() + timeoutMs,
+        request,
+      });
     });
   }
 

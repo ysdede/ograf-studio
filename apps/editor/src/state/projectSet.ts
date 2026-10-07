@@ -1,0 +1,1571 @@
+import JSZip from 'jszip';
+import type { Asset, FieldDefinition, FieldValue, Project } from '@ograf-editor/scene-model';
+import { parseProjectSource } from './fileIO';
+import {
+  applyTemplateSetSettings,
+  templateSetSettingsErrors,
+  templateSetSettingsFromProject,
+  type TemplateSetSettings,
+} from './templateSetSettings';
+
+export const PROJECT_SET_FORMAT = 'ograf-template-set';
+export const PROJECT_SET_SCHEMA_VERSION = 2;
+export const DEFAULT_PROJECT_SET_NAME = 'Untitled Template Set';
+const MANIFEST_PATH = 'manifest.json';
+const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+const MAX_PROJECT_SET_ARCHIVE_BYTES = 256 * 1024 * 1024;
+const MAX_TEMPLATE_SOURCE_BYTES = 32 * 1024 * 1024;
+const MAX_SET_ASSET_BYTES = 128 * 1024 * 1024;
+const MAX_PROJECT_SET_CONTENT_BYTES = 512 * 1024 * 1024;
+const MAX_PROJECT_SET_TEMPLATES = 256;
+
+export interface ProjectSetTemplate {
+  id: string;
+  name: string;
+  project: Project;
+  inheritSettings?: boolean;
+}
+
+export interface ProjectSetControlBinding {
+  templateId: string;
+  compositionId: string;
+  fieldId: string;
+  inherit: boolean;
+}
+
+/** One set-wide GDD control mapped onto compatible fields in one or more templates. */
+export interface ProjectSetControl {
+  field: FieldDefinition;
+  value: FieldValue;
+  bindings: ProjectSetControlBinding[];
+}
+
+export interface ProjectSetAssetBinding {
+  id: string;
+  templateId: string;
+  compositionId: string;
+  /** The child asset ID remains stable so all of its existing uses resolve normally. */
+  templateAssetId: string;
+  inherit: boolean;
+}
+
+/** A set-level asset slot can supply one shared asset to several template-local assets. */
+export interface ProjectSetAssetSlot {
+  id: string;
+  key: string;
+  label: string;
+  kind: Asset['kind'];
+  required: boolean;
+  assetId: string | null;
+  bindings: ProjectSetAssetBinding[];
+}
+
+export interface ProjectSetDocument {
+  id: string;
+  name: string;
+  nameOrigin?: 'default' | 'custom';
+  activeTemplateId?: string;
+  templates: ProjectSetTemplate[];
+  controls: ProjectSetControl[];
+  assetSlots: ProjectSetAssetSlot[];
+  assets: Asset[];
+  settings?: TemplateSetSettings;
+}
+
+export type ProjectSetSceneNodeKind =
+  | 'set'
+  | 'template'
+  | 'composition'
+  | 'layers'
+  | 'layer'
+  | 'assets'
+  | 'asset'
+  | 'asset-instance'
+  | 'shared-assets'
+  | 'asset-slot'
+  | 'controls'
+  | 'control'
+  | 'data'
+  | 'field'
+  | 'media'
+  | 'media-cue';
+
+export interface ProjectSetSceneNode {
+  id: string;
+  kind: ProjectSetSceneNodeKind;
+  label: string;
+  templateId?: string;
+  compositionId?: string;
+  assetId?: string;
+  /** Stable identity shared by the asset-owned instance and its scene/data cross-link. */
+  instanceId?: string;
+  /** Owning canvas/data/media item for an asset instance; used for selection and reveal. */
+  targetId?: string;
+  targetKind?: 'layer' | 'field' | 'media-cue' | 'font-use' | 'asset-binding';
+  referencePath?: string;
+  groupId?: string;
+  inherited?: boolean;
+  children: ProjectSetSceneNode[];
+}
+
+function newId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function createProjectSet(name: string, project: Project): ProjectSetDocument {
+  const template = { id: newId('template'), name: project.name, project: structuredClone(project) };
+  const defaults = templateSetSettingsFromProject(project);
+  return {
+    id: newId('set'),
+    name: name.trim() || DEFAULT_PROJECT_SET_NAME,
+    nameOrigin: !name.trim() || name.trim() === DEFAULT_PROJECT_SET_NAME ? 'default' : 'custom',
+    activeTemplateId: template.id,
+    ...(templateSetSettingsErrors(defaults).length ? {} : { settings: defaults }),
+    templates: [template],
+    controls: [],
+    assetSlots: [],
+    assets: [],
+  };
+}
+
+/** Upgrades older autosaves and set archives to the current in-memory contract. */
+export function migrateProjectSetDocument(set: ProjectSetDocument): ProjectSetDocument {
+  const templates = Array.isArray(set.templates) ? set.templates : [];
+  const defaultName =
+    set.nameOrigin === 'default' ||
+    (set.nameOrigin === undefined &&
+      (set.name === 'Untitled Template' || set.name === DEFAULT_PROJECT_SET_NAME));
+  const activeTemplateId = templates.some((template) => template.id === set.activeTemplateId)
+    ? set.activeTemplateId
+    : templates[0]?.id;
+  return {
+    ...set,
+    name: defaultName && set.name === 'Untitled Template' ? DEFAULT_PROJECT_SET_NAME : set.name,
+    nameOrigin: set.nameOrigin ?? (defaultName ? 'default' : 'custom'),
+    activeTemplateId,
+    controls: (Array.isArray(set.controls) ? set.controls : []).map((control) => ({
+      ...control,
+      bindings: (Array.isArray(control.bindings) ? control.bindings : []).map((binding) => ({
+        ...binding,
+        inherit: typeof binding.inherit === 'boolean' ? binding.inherit : true,
+      })),
+    })),
+    assetSlots: (Array.isArray(set.assetSlots) ? set.assetSlots : []).map((slot) => ({
+      ...slot,
+      required: slot.required ?? false,
+      bindings: (Array.isArray(slot.bindings) ? slot.bindings : []).map((binding) => ({
+        ...binding,
+        id: binding.id || newId('assetinstance'),
+        inherit: typeof binding.inherit === 'boolean' ? binding.inherit : true,
+      })),
+    })),
+    assets: Array.isArray(set.assets) ? set.assets : [],
+  };
+}
+
+/** Set names belong to the container and do not rename any of its child templates. */
+export function renameProjectSet(set: ProjectSetDocument, name: string): ProjectSetDocument {
+  const nextName = name.trim().normalize('NFC');
+  if (!nextName) throw new Error('Enter a template set name.');
+  return nextName === set.name && set.nameOrigin === 'custom'
+    ? set
+    : { ...set, name: nextName, nameOrigin: 'custom' };
+}
+
+export function addProjectSetTemplate(
+  set: ProjectSetDocument,
+  project: Project,
+  name = project.name,
+  inheritSettings = true,
+): ProjectSetDocument {
+  return {
+    ...set,
+    templates: [
+      ...set.templates,
+      {
+        id: newId('template'),
+        name,
+        inheritSettings,
+        project:
+          set.settings && inheritSettings
+            ? applyTemplateSetSettings(project, set.settings)
+            : structuredClone(project),
+      },
+    ],
+  };
+}
+
+/** Moves a template in the deck order without changing its stable identity or bindings. */
+export function moveProjectSetTemplate(
+  set: ProjectSetDocument,
+  templateId: string,
+  offset: -1 | 1,
+): ProjectSetDocument {
+  const index = set.templates.findIndex((template) => template.id === templateId);
+  if (index < 0) throw new Error(`Template not found: ${templateId}`);
+  const target = index + offset;
+  if (target < 0 || target >= set.templates.length) return set;
+  const templates = [...set.templates];
+  [templates[index], templates[target]] = [templates[target]!, templates[index]!];
+  return { ...set, templates };
+}
+
+/** Reorders templates relative to a stable target, including moves across several entries. */
+export function reorderProjectSetTemplate(
+  set: ProjectSetDocument,
+  templateId: string,
+  targetTemplateId: string,
+  side: 'before' | 'after',
+): ProjectSetDocument {
+  const source = set.templates.find((template) => template.id === templateId);
+  if (!source) throw new Error(`Template not found: ${templateId}`);
+  if (!set.templates.some((template) => template.id === targetTemplateId))
+    throw new Error(`Template not found: ${targetTemplateId}`);
+  if (templateId === targetTemplateId) return set;
+  const templates = set.templates.filter((template) => template.id !== templateId);
+  const targetIndex = templates.findIndex((template) => template.id === targetTemplateId);
+  templates.splice(targetIndex + (side === 'after' ? 1 : 0), 0, source);
+  if (templates.every((template, index) => template === set.templates[index])) return set;
+  return { ...set, templates };
+}
+
+/** Renames a child and its template label while keeping IDs and inherited bindings intact. */
+export function renameProjectSetTemplate(
+  set: ProjectSetDocument,
+  templateId: string,
+  name: string,
+): ProjectSetDocument {
+  const source = set.templates.find((template) => template.id === templateId);
+  if (!source) throw new Error(`Template not found: ${templateId}`);
+  const nextName = name.trim().normalize('NFC');
+  if (!nextName) throw new Error('Enter a template name.');
+  const comparison = nextName.toLowerCase();
+  if (
+    set.templates.some(
+      (template) =>
+        template.id !== templateId &&
+        template.name.trim().normalize('NFC').toLowerCase() === comparison,
+    )
+  )
+    throw new Error(`A template named “${nextName}” already exists in this set.`);
+  if (source.name === nextName && source.project.name === nextName) return set;
+  return {
+    ...set,
+    templates: set.templates.map((template) =>
+      template.id === templateId
+        ? { ...template, name: nextName, project: { ...template.project, name: nextName } }
+        : template,
+    ),
+  };
+}
+
+export function removeProjectSetTemplate(
+  set: ProjectSetDocument,
+  templateId: string,
+): ProjectSetDocument {
+  if (!set.templates.some((template) => template.id === templateId))
+    throw new Error(`Template not found: ${templateId}`);
+  return {
+    ...set,
+    templates: set.templates.filter((template) => template.id !== templateId),
+    activeTemplateId:
+      set.activeTemplateId === templateId
+        ? set.templates.find((template) => template.id !== templateId)?.id
+        : set.activeTemplateId,
+    controls: set.controls.map((control) => ({
+      ...control,
+      bindings: control.bindings.filter((binding) => binding.templateId !== templateId),
+    })),
+    assetSlots: set.assetSlots.map((slot) => ({
+      ...slot,
+      bindings: slot.bindings.filter((binding) => binding.templateId !== templateId),
+    })),
+  };
+}
+
+/** Changes set defaults atomically and bakes them only into templates that inherit. */
+export function updateProjectSetSettings(
+  set: ProjectSetDocument,
+  settings: TemplateSetSettings,
+  inheritance: Record<string, boolean> = {},
+): ProjectSetDocument {
+  const errors = templateSetSettingsErrors(settings);
+  if (errors.length) throw new Error(errors.join(' '));
+  for (const id of Object.keys(inheritance))
+    if (!set.templates.some((template) => template.id === id))
+      throw new Error(`Template not found: ${id}`);
+  return {
+    ...set,
+    settings: structuredClone(settings),
+    templates: set.templates.map((template) => {
+      const inheritSettings = inheritance[template.id] ?? template.inheritSettings ?? true;
+      return {
+        ...template,
+        inheritSettings,
+        project: inheritSettings
+          ? applyTemplateSetSettings(template.project, settings)
+          : template.project,
+      };
+    }),
+  };
+}
+
+/** Saves an edited child while keeping set-owned control and asset overrides outside its .ogs. */
+export function saveProjectSetTemplateEdits(
+  set: ProjectSetDocument,
+  templateId: string,
+  editedProject: Project,
+): ProjectSetDocument {
+  const source = set.templates.find((template) => template.id === templateId);
+  if (!source) throw new Error(`Template not found: ${templateId}`);
+  const project =
+    set.settings && source.inheritSettings !== false
+      ? applyTemplateSetSettings(editedProject, set.settings)
+      : structuredClone(editedProject);
+
+  for (const control of set.controls) {
+    for (const binding of control.bindings.filter(
+      (item) => item.templateId === templateId && item.inherit,
+    )) {
+      const sourceComposition = source.project.compositions.find(
+        (item) => item.id === binding.compositionId,
+      );
+      const sourceField = sourceComposition?.dataFields.find((item) => item.id === binding.fieldId);
+      const composition = project.compositions.find((item) => item.id === binding.compositionId);
+      if (!sourceField || !composition) continue;
+      const index = composition.dataFields.findIndex((item) => item.id === binding.fieldId);
+      if (index < 0) composition.dataFields.push(structuredClone(sourceField));
+      else composition.dataFields[index] = structuredClone(sourceField);
+    }
+  }
+
+  for (const slot of set.assetSlots) {
+    for (const binding of slot.bindings.filter(
+      (item) => item.templateId === templateId && item.inherit,
+    )) {
+      const sourceComposition = source.project.compositions.find(
+        (item) => item.id === binding.compositionId,
+      );
+      const sourceAsset = sourceComposition?.assets.find(
+        (item) => item.id === binding.templateAssetId,
+      );
+      const composition = project.compositions.find((item) => item.id === binding.compositionId);
+      if (!sourceAsset || !composition) continue;
+      const index = composition.assets.findIndex((item) => item.id === binding.templateAssetId);
+      if (index < 0) composition.assets.push(structuredClone(sourceAsset));
+      else composition.assets[index] = structuredClone(sourceAsset);
+    }
+  }
+
+  return {
+    ...set,
+    templates: set.templates.map((template) =>
+      template.id === templateId
+        ? {
+            ...template,
+            name: source.project.name !== project.name ? project.name : template.name,
+            project,
+          }
+        : template,
+    ),
+  };
+}
+
+function replaceAssetIds(value: FieldValue, replacements: Map<string, string>): FieldValue {
+  if (typeof value === 'string' && value.startsWith('asset:'))
+    return replacements.get(value.slice('asset:'.length)) ?? value;
+  if (Array.isArray(value)) return value.map((item) => replaceAssetIds(item, replacements));
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, replaceAssetIds(item, replacements)]),
+    ) as FieldValue;
+  return value;
+}
+
+function assetSlotReferences(value: unknown): string[] {
+  if (typeof value === 'string' && value.startsWith('asset-slot:'))
+    return [value.slice('asset-slot:'.length)];
+  if (Array.isArray(value)) return value.flatMap(assetSlotReferences);
+  if (value && typeof value === 'object') return Object.values(value).flatMap(assetSlotReferences);
+  return [];
+}
+
+function replaceAssetSlotIds(value: FieldValue, replacements: Map<string, string>): FieldValue {
+  if (typeof value === 'string' && value.startsWith('asset-slot:')) {
+    const assetId = replacements.get(value.slice('asset-slot:'.length));
+    return assetId ? `asset:${assetId}` : value;
+  }
+  if (Array.isArray(value)) return value.map((item) => replaceAssetSlotIds(item, replacements));
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, replaceAssetSlotIds(item, replacements)]),
+    ) as FieldValue;
+  return value;
+}
+
+export function addProjectSetControl(
+  set: ProjectSetDocument,
+  templateId: string,
+  compositionId: string,
+  fieldId: string,
+  sourceProject?: Project,
+): ProjectSetDocument {
+  const template = set.templates.find((item) => item.id === templateId);
+  const contentProject = sourceProject ?? template?.project;
+  const field = contentProject?.compositions
+    .find((item) => item.id === compositionId)
+    ?.dataFields.find((item) => item.id === fieldId);
+  if (!field) throw new Error('Choose a field from a template in this set.');
+  if (set.controls.some((item) => item.field.key === field.key))
+    throw new Error(`A shared control with key "${field.key}" already exists.`);
+
+  let nextSet = set;
+  const referencedAssetIds = assetReferences(field.defaultValue, field.key).map(
+    (item) => item.assetId,
+  );
+  if (referencedAssetIds.length && field.type !== 'image-url')
+    throw new Error('Asset-backed shared controls currently require an image-url field.');
+  const assetIds = [...new Set(referencedAssetIds)];
+  const replacements = new Map<string, string>();
+  for (const assetId of assetIds) {
+    const existingSlot = nextSet.assetSlots.find((slot) =>
+      slot.bindings.some(
+        (binding) =>
+          binding.templateId === templateId &&
+          binding.compositionId === compositionId &&
+          binding.templateAssetId === assetId,
+      ),
+    );
+    if (existingSlot?.assetId) {
+      replacements.set(assetId, `asset-slot:${existingSlot.id}`);
+      continue;
+    }
+    const localAsset = contentProject?.compositions
+      .find((item) => item.id === compositionId)
+      ?.assets.find((item) => item.id === assetId);
+    if (!localAsset) continue;
+    if (existingSlot) {
+      const sharedAsset = { ...structuredClone(localAsset), id: newId('setasset') };
+      delete sharedAsset.packagePath;
+      nextSet = setProjectSetAssetSlotSource(
+        { ...nextSet, assets: [...nextSet.assets, sharedAsset] },
+        existingSlot.id,
+        sharedAsset.id,
+      );
+      replacements.set(assetId, `asset-slot:${existingSlot.id}`);
+    } else {
+      nextSet = addProjectSetAssetSlot(nextSet, templateId, compositionId, assetId, sourceProject);
+      const createdSlot = nextSet.assetSlots.at(-1);
+      if (createdSlot?.assetId) replacements.set(assetId, `asset-slot:${createdSlot.id}`);
+    }
+  }
+  const controlId = newId('control');
+  return {
+    ...nextSet,
+    controls: [
+      ...nextSet.controls,
+      {
+        field: { ...structuredClone(field), id: controlId, defaultTokenId: null },
+        value: replaceAssetIds(structuredClone(field.defaultValue), replacements),
+        bindings: [{ templateId, compositionId, fieldId, inherit: true }],
+      },
+    ],
+  };
+}
+
+export function setProjectSetControlValue(
+  set: ProjectSetDocument,
+  controlId: string,
+  value: FieldValue,
+): ProjectSetDocument {
+  return {
+    ...set,
+    controls: set.controls.map((control) =>
+      control.field.id === controlId ? { ...control, value: structuredClone(value) } : control,
+    ),
+  };
+}
+
+export function bindProjectSetControl(
+  set: ProjectSetDocument,
+  controlId: string,
+  templateId: string,
+  compositionId: string,
+  fieldId: string | null,
+): ProjectSetDocument {
+  const control = set.controls.find((item) => item.field.id === controlId);
+  if (!control) throw new Error(`Shared control not found: ${controlId}`);
+  const controls = set.controls.map((item) =>
+    item.field.id === controlId
+      ? {
+          ...item,
+          bindings: item.bindings.filter((binding) => binding.templateId !== templateId),
+        }
+      : item,
+  );
+  if (!fieldId) return { ...set, controls };
+
+  const template = set.templates.find((item) => item.id === templateId);
+  const composition = template?.project.compositions.find((item) => item.id === compositionId);
+  const target = composition?.dataFields.find((item) => item.id === fieldId);
+  if (!target) throw new Error('Choose a valid field from the selected template.');
+  if (target.type !== control.field.type)
+    throw new Error('The shared control and selected field must have the same type.');
+  for (const reference of assetReferences(control.value, control.field.key)) {
+    if (!set.assets.some((asset) => asset.id === reference.assetId)) continue;
+    const slot = set.assetSlots.find((item) => item.assetId === reference.assetId);
+    if (
+      !slot?.bindings.some(
+        (item) => item.templateId === templateId && item.compositionId === compositionId,
+      )
+    )
+      throw new Error('Link the shared asset slot to this template before binding the field.');
+  }
+  if (
+    controls.some((item) =>
+      item.bindings.some(
+        (binding) =>
+          binding.templateId === templateId &&
+          binding.compositionId === compositionId &&
+          binding.fieldId === fieldId,
+      ),
+    )
+  )
+    throw new Error('That field is already linked to another shared control.');
+  for (const slotId of assetSlotReferences(control.value)) {
+    const slot = set.assetSlots.find((item) => item.id === slotId);
+    if (
+      !slot?.bindings.some(
+        (item) => item.templateId === templateId && item.compositionId === compositionId,
+      )
+    )
+      throw new Error('Link the shared asset slot to this template before binding the field.');
+  }
+  return {
+    ...set,
+    controls: controls.map((item) =>
+      item.field.id === controlId
+        ? {
+            ...item,
+            bindings: [...item.bindings, { templateId, compositionId, fieldId, inherit: true }],
+          }
+        : item,
+    ),
+  };
+}
+
+export function setProjectSetControlBindingInherited(
+  set: ProjectSetDocument,
+  controlId: string,
+  templateId: string,
+  compositionId: string,
+  fieldId: string,
+  inherit: boolean,
+): ProjectSetDocument {
+  return {
+    ...set,
+    controls: set.controls.map((control) => ({
+      ...control,
+      bindings: control.bindings.map((binding) =>
+        control.field.id === controlId &&
+        binding.templateId === templateId &&
+        binding.compositionId === compositionId &&
+        binding.fieldId === fieldId
+          ? { ...binding, inherit }
+          : binding,
+      ),
+    })),
+  };
+}
+
+export function removeProjectSetControl(
+  set: ProjectSetDocument,
+  controlId: string,
+): ProjectSetDocument {
+  return { ...set, controls: set.controls.filter((control) => control.field.id !== controlId) };
+}
+
+export function addProjectSetAssetSlot(
+  set: ProjectSetDocument,
+  templateId: string,
+  compositionId: string,
+  templateAssetId: string,
+  sourceProject?: Project,
+): ProjectSetDocument {
+  const template = set.templates.find((item) => item.id === templateId);
+  const asset = (sourceProject ?? template?.project)?.compositions
+    .find((item) => item.id === compositionId)
+    ?.assets.find((item) => item.id === templateAssetId);
+  if (!asset) throw new Error('Choose an asset from a template in this set.');
+  const slug =
+    asset.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '.')
+      .replace(/^\.|\.$/g, '') || 'shared.asset';
+  let key = slug;
+  let suffix = 2;
+  while (set.assetSlots.some((slot) => slot.key === key)) key = `${slug}.${suffix++}`;
+
+  const sharedAsset = { ...structuredClone(asset), id: newId('setasset') };
+  delete sharedAsset.packagePath;
+  const slotId = newId('slot');
+  return {
+    ...set,
+    assets: [...set.assets, sharedAsset],
+    assetSlots: [
+      ...set.assetSlots,
+      {
+        id: slotId,
+        key,
+        label: asset.name,
+        kind: asset.kind,
+        required: false,
+        assetId: sharedAsset.id,
+        bindings: [
+          {
+            id: newId('assetinstance'),
+            templateId,
+            compositionId,
+            templateAssetId,
+            inherit: true,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export function setProjectSetAssetSlotSource(
+  set: ProjectSetDocument,
+  slotId: string,
+  assetId: string | null,
+): ProjectSetDocument {
+  const slot = set.assetSlots.find((item) => item.id === slotId);
+  if (!slot) throw new Error(`Asset slot not found: ${slotId}`);
+  const asset = assetId ? set.assets.find((item) => item.id === assetId) : null;
+  if (assetId && !asset) throw new Error(`Set asset not found: ${assetId}`);
+  if (asset && asset.kind !== slot.kind)
+    throw new Error('The shared asset and slot must have the same asset kind.');
+  return {
+    ...set,
+    assetSlots: set.assetSlots.map((item) => (item.id === slotId ? { ...item, assetId } : item)),
+  };
+}
+
+export function bindProjectSetAsset(
+  set: ProjectSetDocument,
+  slotId: string,
+  templateId: string,
+  compositionId: string,
+  templateAssetId: string | null,
+): ProjectSetDocument {
+  const slot = set.assetSlots.find((item) => item.id === slotId);
+  if (!slot) throw new Error(`Asset slot not found: ${slotId}`);
+  const slots = set.assetSlots.map((item) =>
+    item.id === slotId
+      ? {
+          ...item,
+          bindings: item.bindings.filter((binding) => binding.templateId !== templateId),
+        }
+      : item,
+  );
+  if (!templateAssetId) {
+    const updated = { ...set, assetSlots: slots };
+    validateSet(updated);
+    return updated;
+  }
+  const template = set.templates.find((item) => item.id === templateId);
+  const composition = template?.project.compositions.find((item) => item.id === compositionId);
+  const target = composition?.assets.find((item) => item.id === templateAssetId);
+  if (!target) throw new Error('Choose a valid asset from the selected template.');
+  if (target.kind !== slot.kind)
+    throw new Error('The template asset and shared asset slot must have the same kind.');
+  if (
+    slots.some((item) =>
+      item.bindings.some(
+        (binding) =>
+          binding.templateId === templateId &&
+          binding.compositionId === compositionId &&
+          binding.templateAssetId === templateAssetId,
+      ),
+    )
+  )
+    throw new Error('That template asset is already linked to another shared slot.');
+  const updated = {
+    ...set,
+    assetSlots: slots.map((item) =>
+      item.id === slotId
+        ? {
+            ...item,
+            bindings: [
+              ...item.bindings,
+              {
+                id: newId('assetinstance'),
+                templateId,
+                compositionId,
+                templateAssetId,
+                inherit: true,
+              },
+            ],
+          }
+        : item,
+    ),
+  };
+  validateSet(updated);
+  return updated;
+}
+
+export function setProjectSetAssetBindingInherited(
+  set: ProjectSetDocument,
+  slotId: string,
+  bindingId: string,
+  inherit: boolean,
+): ProjectSetDocument {
+  return {
+    ...set,
+    assetSlots: set.assetSlots.map((slot) => ({
+      ...slot,
+      bindings: slot.bindings.map((binding) =>
+        slot.id === slotId && binding.id === bindingId ? { ...binding, inherit } : binding,
+      ),
+    })),
+  };
+}
+
+export function removeProjectSetAssetSlot(
+  set: ProjectSetDocument,
+  slotId: string,
+): ProjectSetDocument {
+  const slot = set.assetSlots.find((item) => item.id === slotId);
+  if (!slot) throw new Error(`Asset slot not found: ${slotId}`);
+  if (
+    set.controls.some(
+      (control) =>
+        assetSlotReferences(control.value).includes(slotId) ||
+        (slot.assetId &&
+          assetReferences(control.value, control.field.key).some(
+            (reference) => reference.assetId === slot.assetId,
+          )),
+    )
+  )
+    throw new Error('Change or remove shared controls that use this slot before removing it.');
+  return { ...set, assetSlots: set.assetSlots.filter((slot) => slot.id !== slotId) };
+}
+
+function assetReferences(value: unknown, path: string): Array<{ assetId: string; path: string }> {
+  if (typeof value === 'string' && value.startsWith('asset:'))
+    return [{ assetId: value.slice('asset:'.length), path }];
+  if (Array.isArray(value))
+    return value.flatMap((item, index) => assetReferences(item, `${path}[${index}]`));
+  if (value && typeof value === 'object')
+    return Object.entries(value).flatMap(([key, item]) =>
+      assetReferences(item, path ? `${path}.${key}` : key),
+    );
+  return [];
+}
+
+function layerTree(
+  layers: Project['compositions'][number]['layers'],
+  scopeId: string,
+  usesByLayerId: Map<string, ProjectSetSceneNode[]>,
+  templateId: string,
+  compositionId: string,
+): ProjectSetSceneNode[] {
+  const displayLayers = [...layers].reverse();
+  const nodeById = new Map(
+    displayLayers.map((layer) => [
+      layer.id,
+      {
+        id: `${scopeId}/layer:${layer.id}`,
+        kind: 'layer' as const,
+        label: layer.name,
+        templateId,
+        compositionId,
+        targetId: layer.id,
+        targetKind: 'layer' as const,
+        ...(layer.groupId ? { groupId: layer.groupId } : {}),
+        children: usesByLayerId.get(layer.id) ?? [],
+      },
+    ]),
+  );
+  const byId = new Map(displayLayers.map((layer) => [layer.id, layer]));
+  const roots: ProjectSetSceneNode[] = [];
+
+  const parentChainHasCycle = (startId: string): boolean => {
+    const visited = new Set<string>();
+    let currentId: string | null = startId;
+    while (currentId) {
+      if (visited.has(currentId)) return true;
+      visited.add(currentId);
+      currentId = byId.get(currentId)?.parentId ?? null;
+    }
+    return false;
+  };
+
+  for (const layer of displayLayers) {
+    const node = nodeById.get(layer.id)!;
+    const parent = layer.parentId ? nodeById.get(layer.parentId) : undefined;
+    if (parent && !parentChainHasCycle(layer.id)) parent.children.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
+  const templateNode: ProjectSetSceneNode = {
+    id: `template:${template.id}`,
+    kind: 'template',
+    label: template.name,
+    templateId: template.id,
+    children: [],
+  };
+
+  for (const composition of template.project.compositions) {
+    const assetNodes = new Map<string, ProjectSetSceneNode>();
+    const missingAssetNodes = new Map<string, ProjectSetSceneNode>();
+    const instanceLinksByOwner = new Map<string, ProjectSetSceneNode[]>();
+    const layerInstanceLinks = new Map<string, ProjectSetSceneNode[]>();
+    for (const asset of composition.assets) {
+      assetNodes.set(asset.id, {
+        id: `template:${template.id}/composition:${composition.id}/asset:${asset.id}`,
+        kind: 'asset',
+        label: asset.name,
+        templateId: template.id,
+        compositionId: composition.id,
+        assetId: asset.id,
+        children: [],
+      });
+    }
+
+    const attachUse = (
+      assetId: string,
+      label: string,
+      targetId: string,
+      targetKind: NonNullable<ProjectSetSceneNode['targetKind']>,
+      referencePath: string,
+    ) => {
+      let assetNode = assetNodes.get(assetId);
+      if (!assetNode) {
+        assetNode = missingAssetNodes.get(assetId);
+        if (!assetNode) {
+          assetNode = {
+            id: `template:${template.id}/composition:${composition.id}/missing-asset:${assetId}`,
+            kind: 'asset',
+            label: `Missing asset · ${assetId}`,
+            templateId: template.id,
+            compositionId: composition.id,
+            assetId,
+            children: [],
+          };
+          missingAssetNodes.set(assetId, assetNode);
+        }
+      }
+      const instanceId = `${assetNode.id}/use:${encodeURIComponent(`${targetKind}/${targetId}/${referencePath}`)}`;
+      const instanceNode: ProjectSetSceneNode = {
+        id: instanceId,
+        kind: 'asset-instance',
+        label,
+        templateId: template.id,
+        compositionId: composition.id,
+        assetId,
+        instanceId,
+        targetId,
+        targetKind,
+        referencePath,
+        children: [],
+      };
+      assetNode.children.push(instanceNode);
+      const ownerKey = `${targetKind}/${targetId}`;
+      const ownerLinks = instanceLinksByOwner.get(ownerKey) ?? [];
+      ownerLinks.push({
+        ...instanceNode,
+        id: `${instanceId}/owner-link`,
+        children: [],
+      });
+      instanceLinksByOwner.set(ownerKey, ownerLinks);
+      if (targetKind === 'layer' || targetKind === 'font-use') {
+        const layerLinks = layerInstanceLinks.get(targetId) ?? [];
+        layerLinks.push({ ...instanceNode, id: `${instanceId}/scene-link`, children: [] });
+        layerInstanceLinks.set(targetId, layerLinks);
+      }
+    };
+
+    for (const layer of composition.layers) {
+      for (const reference of assetReferences(layer.element, 'element')) {
+        attachUse(
+          reference.assetId,
+          `${layer.name} · ${reference.path}`,
+          layer.id,
+          'layer',
+          reference.path,
+        );
+      }
+      if (layer.element.type === 'text') {
+        const families = layer.element.fontFamily
+          .split(',')
+          .map((family) => family.trim().replace(/^(['"])(.*)\1$/, '$2'));
+        for (const asset of composition.assets) {
+          if (asset.kind === 'font' && asset.fontFamily && families.includes(asset.fontFamily))
+            attachUse(asset.id, `${layer.name} · fontFamily`, layer.id, 'font-use', 'fontFamily');
+        }
+      }
+    }
+
+    for (const field of composition.dataFields) {
+      for (const reference of assetReferences(field.defaultValue, 'defaultValue')) {
+        attachUse(
+          reference.assetId,
+          `${field.label} · ${reference.path}`,
+          field.id,
+          'field',
+          reference.path,
+        );
+      }
+    }
+
+    for (const cue of composition.mediaCues ?? []) {
+      for (const reference of assetReferences(cue.sources, 'sources')) {
+        attachUse(
+          reference.assetId,
+          `${cue.name} · ${reference.path}`,
+          cue.id,
+          'media-cue',
+          reference.path,
+        );
+      }
+    }
+
+    templateNode.children.push({
+      id: `template:${template.id}/composition:${composition.id}`,
+      kind: 'composition',
+      label: composition.name,
+      templateId: template.id,
+      compositionId: composition.id,
+      children: [
+        {
+          id: `template:${template.id}/composition:${composition.id}/layers`,
+          kind: 'layers',
+          label: 'Scene',
+          templateId: template.id,
+          compositionId: composition.id,
+          children: layerTree(
+            composition.layers,
+            `template:${template.id}/composition:${composition.id}`,
+            layerInstanceLinks,
+            template.id,
+            composition.id,
+          ),
+        },
+        {
+          id: `template:${template.id}/composition:${composition.id}/data`,
+          kind: 'data',
+          label: 'Data Fields',
+          templateId: template.id,
+          compositionId: composition.id,
+          children: composition.dataFields.map((field) => ({
+            id: `template:${template.id}/composition:${composition.id}/field:${field.id}`,
+            kind: 'field',
+            label: field.label,
+            templateId: template.id,
+            compositionId: composition.id,
+            targetId: field.id,
+            targetKind: 'field',
+            children: instanceLinksByOwner.get(`field/${field.id}`) ?? [],
+          })),
+        },
+        {
+          id: `template:${template.id}/composition:${composition.id}/media`,
+          kind: 'media',
+          label: 'Media Cues',
+          templateId: template.id,
+          compositionId: composition.id,
+          children: (composition.mediaCues ?? []).map((cue) => ({
+            id: `template:${template.id}/composition:${composition.id}/media-cue:${cue.id}`,
+            kind: 'media-cue',
+            label: cue.name,
+            templateId: template.id,
+            compositionId: composition.id,
+            targetId: cue.id,
+            targetKind: 'media-cue',
+            children: instanceLinksByOwner.get(`media-cue/${cue.id}`) ?? [],
+          })),
+        },
+        {
+          id: `template:${template.id}/composition:${composition.id}/assets`,
+          kind: 'assets',
+          label: 'Assets',
+          templateId: template.id,
+          compositionId: composition.id,
+          children: [...assetNodes.values(), ...missingAssetNodes.values()],
+        },
+      ],
+    });
+  }
+
+  return templateNode;
+}
+
+/** Creates the navigator tree, keeping asset definitions separate from their concrete uses. */
+export function buildProjectSetSceneTree(set: ProjectSetDocument): ProjectSetSceneNode {
+  const sharedAssetNodes = new Map<string, ProjectSetSceneNode>();
+  const unassignedSlots: ProjectSetSceneNode[] = [];
+  for (const asset of set.assets) {
+    sharedAssetNodes.set(asset.id, {
+      id: `set:${set.id}/asset:${asset.id}`,
+      kind: 'asset',
+      label: asset.name,
+      assetId: asset.id,
+      children: [],
+    });
+  }
+
+  for (const slot of set.assetSlots) {
+    const assetNode = slot.assetId ? sharedAssetNodes.get(slot.assetId) : undefined;
+    const slotNode: ProjectSetSceneNode = {
+      id: `set:${set.id}/slot:${slot.id}`,
+      kind: 'asset-slot',
+      label: slot.label,
+      assetId: slot.assetId ?? undefined,
+      children: [],
+    };
+    for (const binding of slot.bindings) {
+      const template = set.templates.find((item) => item.id === binding.templateId);
+      const composition = template?.project.compositions.find(
+        (item) => item.id === binding.compositionId,
+      );
+      const localAsset = composition?.assets.find((item) => item.id === binding.templateAssetId);
+      slotNode.children.push({
+        id: `set:${set.id}/slot:${slot.id}/binding:${binding.id}`,
+        kind: 'asset-instance',
+        label: `${template?.name ?? binding.templateId} · ${localAsset?.name ?? binding.templateAssetId}`,
+        templateId: binding.templateId,
+        compositionId: binding.compositionId,
+        assetId: slot.assetId ?? undefined,
+        instanceId: binding.id,
+        targetId: binding.templateAssetId,
+        targetKind: 'asset-binding',
+        referencePath: slot.key,
+        inherited: binding.inherit,
+        children: [],
+      });
+    }
+    if (assetNode) assetNode.children.push(slotNode);
+    else unassignedSlots.push(slotNode);
+  }
+
+  const templates = set.templates.map(templateSceneNode);
+  const controlsNode: ProjectSetSceneNode = {
+    id: `set:${set.id}/controls`,
+    kind: 'controls',
+    label: 'Shared Controls',
+    children: set.controls.map((control) => ({
+      id: `set:${set.id}/control:${control.field.id}`,
+      kind: 'control',
+      label: control.field.label,
+      children: control.bindings.map((binding) => {
+        const template = set.templates.find((item) => item.id === binding.templateId);
+        const composition = template?.project.compositions.find(
+          (item) => item.id === binding.compositionId,
+        );
+        const field = composition?.dataFields.find((item) => item.id === binding.fieldId);
+        return {
+          id: `set:${set.id}/control:${control.field.id}/binding:${binding.templateId}:${binding.compositionId}:${binding.fieldId}`,
+          kind: 'control' as const,
+          label: `${template?.name ?? binding.templateId} · ${field?.label ?? binding.fieldId}`,
+          templateId: binding.templateId,
+          compositionId: binding.compositionId,
+          targetId: binding.fieldId,
+          targetKind: 'field' as const,
+          inherited: binding.inherit,
+          children: [],
+        };
+      }),
+    })),
+  };
+  const setAssets: ProjectSetSceneNode = {
+    id: `set:${set.id}/assets`,
+    kind: 'shared-assets',
+    label: 'Set Assets',
+    children: [...sharedAssetNodes.values(), ...unassignedSlots],
+  };
+  return {
+    id: `set:${set.id}`,
+    kind: 'set',
+    label: set.name,
+    children: [...templates, controlsNode, setAssets],
+  };
+}
+
+interface ProjectSetArchiveManifest {
+  format: typeof PROJECT_SET_FORMAT;
+  schemaVersion: number;
+  id: string;
+  name: string;
+  nameOrigin?: 'default' | 'custom';
+  activeTemplateId?: string;
+  settings?: TemplateSetSettings;
+  templates: Array<{
+    id: string;
+    name: string;
+    source: string;
+    projectId: string;
+    sha256: string;
+    inheritSettings?: boolean;
+  }>;
+  controls: ProjectSetControl[];
+  assetSlots: ProjectSetAssetSlot[];
+  assets: Array<Omit<Asset, 'dataUri'> & { path: string; sha256: string }>;
+}
+
+function safeId(value: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
+}
+
+function templateSourcePath(templateId: string): string {
+  return `templates/${templateId}.ogs`;
+}
+
+function assetDataPath(sha256: string): string {
+  return `assets/${sha256}.bin`;
+}
+
+function archiveFile(zip: JSZip, path: string): JSZip.JSZipObject {
+  const file = zip.file(path);
+  if (!file || file.dir) throw new Error(`Template-set archive is missing ${path}.`);
+  if (file.unsafeOriginalName && file.unsafeOriginalName !== path)
+    throw new Error(`Template-set archive contains an unsafe entry for ${path}.`);
+  return file;
+}
+
+function templateSource(project: Project): string {
+  return JSON.stringify(project, null, 2);
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function dataUriToBytes(dataUri: string): Uint8Array {
+  const match = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/i.exec(dataUri);
+  if (!match) throw new Error('Template-set assets must use embedded data URIs.');
+  const payload = match[3] ?? '';
+  if (match[2]) {
+    const binary = atob(payload);
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  }
+  return new TextEncoder().encode(decodeURIComponent(payload));
+}
+
+async function sha256(bytes: Uint8Array): Promise<string> {
+  const ownedBytes = new Uint8Array(bytes.byteLength);
+  ownedBytes.set(bytes);
+  const digest = await crypto.subtle.digest('SHA-256', ownedBytes.buffer);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function validateSet(set: ProjectSetDocument): void {
+  if (set.settings !== undefined) {
+    const errors = templateSetSettingsErrors(set.settings);
+    if (errors.length) throw new Error(errors.join(' '));
+  }
+  if (!safeId(set.id)) throw new Error('Template-set ID is invalid.');
+  if (!set.name.trim()) throw new Error('Template-set name is required.');
+  if (set.nameOrigin !== undefined && set.nameOrigin !== 'default' && set.nameOrigin !== 'custom')
+    throw new Error('Template-set name origin is invalid.');
+  if (set.templates.length > MAX_PROJECT_SET_TEMPLATES)
+    throw new Error(`A template set can contain at most ${MAX_PROJECT_SET_TEMPLATES} templates.`);
+
+  const templateById = new Map<string, ProjectSetTemplate>();
+  for (const template of set.templates) {
+    if (!safeId(template.id)) throw new Error(`Template ID is invalid: ${template.id}`);
+    if (templateById.has(template.id)) throw new Error(`Duplicate template ID: ${template.id}`);
+    if (!template.name.trim()) throw new Error(`Template ${template.id} needs a name.`);
+    if (template.inheritSettings !== undefined && typeof template.inheritSettings !== 'boolean')
+      throw new Error(`Template ${template.name} has invalid settings inheritance.`);
+    templateById.set(template.id, template);
+  }
+  if (set.activeTemplateId && !templateById.has(set.activeTemplateId))
+    throw new Error('The active template is missing from this template set.');
+
+  const assetById = new Map(set.assets.map((asset) => [asset.id, asset]));
+  if (assetById.size !== set.assets.length) throw new Error('Duplicate set-level asset ID.');
+  for (const asset of set.assets) {
+    if (!safeId(asset.id)) throw new Error(`Set-level asset ID is invalid: ${asset.id}`);
+    dataUriToBytes(asset.dataUri);
+  }
+
+  const controlIds = new Set<string>();
+  const controlKeys = new Set<string>();
+  const boundFields = new Set<string>();
+  for (const control of set.controls) {
+    const field = control.field;
+    if (!safeId(field.id) || controlIds.has(field.id))
+      throw new Error(`Invalid or duplicate shared-control ID: ${field.id}`);
+    if (!field.key.trim() || controlKeys.has(field.key))
+      throw new Error(`Invalid or duplicate shared-control key: ${field.key}`);
+    controlIds.add(field.id);
+    controlKeys.add(field.key);
+    if (field.type !== 'image-url' && assetSlotReferences(control.value).length)
+      throw new Error(
+        `Only image-url shared controls can reference shared asset slots (${field.key}).`,
+      );
+    const targets = new Set<string>();
+    for (const binding of control.bindings) {
+      if (typeof binding.inherit !== 'boolean')
+        throw new Error(`Control ${field.key} is missing its inheritance setting.`);
+      const template = templateById.get(binding.templateId);
+      if (!template) throw new Error(`Control ${field.key} targets an unknown template.`);
+      const composition = template.project.compositions.find(
+        (item) => item.id === binding.compositionId,
+      );
+      const target = composition?.dataFields.find((item) => item.id === binding.fieldId);
+      if (!target) throw new Error(`Control ${field.key} targets an unknown template field.`);
+      if (target.type !== field.type)
+        throw new Error(`Control ${field.key} has an incompatible field type in ${template.name}.`);
+      if (composition!.dataFields.some((item) => item.id !== target.id && item.key === field.key))
+        throw new Error(`Control ${field.key} duplicates a field key in ${template.name}.`);
+      if (!binding.inherit) continue;
+      for (const reference of assetReferences(control.value, field.key)) {
+        if (!assetById.has(reference.assetId)) continue;
+        if (field.type !== 'image-url')
+          throw new Error(
+            `Only image-url shared controls can reference set assets (${field.key}).`,
+          );
+        const slot = set.assetSlots.find((item) => item.assetId === reference.assetId);
+        if (
+          !slot?.bindings.some(
+            (item) =>
+              item.templateId === binding.templateId &&
+              item.compositionId === binding.compositionId,
+          )
+        )
+          throw new Error(
+            `Control ${field.key} uses a shared asset that is not linked to ${template.name}.`,
+          );
+      }
+      for (const slotId of assetSlotReferences(control.value)) {
+        const slot = set.assetSlots.find((item) => item.id === slotId);
+        if (!slot) throw new Error(`Control ${field.key} refers to an unknown shared asset slot.`);
+        if (
+          !slot.bindings.some(
+            (item) =>
+              item.templateId === binding.templateId &&
+              item.compositionId === binding.compositionId,
+          )
+        )
+          throw new Error(
+            `Control ${field.key} uses an asset slot that is not linked to ${template.name}.`,
+          );
+      }
+      const targetKey = `${binding.templateId}/${binding.compositionId}/${binding.fieldId}`;
+      if (targets.has(targetKey) || boundFields.has(targetKey))
+        throw new Error(`A template field is bound more than once: ${targetKey}`);
+      targets.add(targetKey);
+      boundFields.add(targetKey);
+    }
+  }
+
+  const slotIds = new Set<string>();
+  const slotKeys = new Set<string>();
+  const assetBindingIds = new Set<string>();
+  const boundAssets = new Set<string>();
+  for (const slot of set.assetSlots) {
+    if (!safeId(slot.id) || slotIds.has(slot.id))
+      throw new Error(`Invalid or duplicate asset-slot ID: ${slot.id}`);
+    if (!slot.key.trim() || slotKeys.has(slot.key))
+      throw new Error(`Invalid or duplicate asset-slot key: ${slot.key}`);
+    slotIds.add(slot.id);
+    slotKeys.add(slot.key);
+    if (slot.assetId && !assetById.has(slot.assetId))
+      throw new Error(`Asset slot ${slot.key} refers to an unknown set asset.`);
+    if (slot.assetId && assetById.get(slot.assetId)?.kind !== slot.kind)
+      throw new Error(`Asset slot ${slot.key} has an incompatible set asset.`);
+    for (const binding of slot.bindings) {
+      if (typeof binding.inherit !== 'boolean')
+        throw new Error(`Asset slot ${slot.key} is missing an inheritance setting.`);
+      if (!safeId(binding.id) || assetBindingIds.has(binding.id))
+        throw new Error(`Invalid or duplicate set asset-instance ID: ${binding.id}`);
+      assetBindingIds.add(binding.id);
+      const template = templateById.get(binding.templateId);
+      if (!template) throw new Error(`Asset slot ${slot.key} targets an unknown template.`);
+      const composition = template.project.compositions.find(
+        (item) => item.id === binding.compositionId,
+      );
+      const target = composition?.assets.find((item) => item.id === binding.templateAssetId);
+      if (!target) throw new Error(`Asset slot ${slot.key} targets an unknown template asset.`);
+      if (target.kind !== slot.kind)
+        throw new Error(`Asset slot ${slot.key} has an incompatible template asset.`);
+      const targetKey = `${binding.templateId}/${binding.compositionId}/${binding.templateAssetId}`;
+      if (boundAssets.has(targetKey))
+        throw new Error(`A template asset is bound more than once: ${targetKey}`);
+      boundAssets.add(targetKey);
+    }
+    if (slot.required && !slot.assetId && !slot.bindings.length)
+      throw new Error(`Required asset slot ${slot.key} has no asset or template binding.`);
+  }
+}
+
+export function validateProjectSetDocument(set: ProjectSetDocument): void {
+  validateSet(set);
+}
+
+function resolveControlAssetReferences(
+  value: FieldValue,
+  set: ProjectSetDocument,
+  templateId: string,
+  compositionId: string,
+): FieldValue {
+  const slotReplacements = new Map<string, string>();
+  for (const slotId of assetSlotReferences(value)) {
+    const slot = set.assetSlots.find((item) => item.id === slotId);
+    const binding = slot?.bindings.find(
+      (item) => item.templateId === templateId && item.compositionId === compositionId,
+    );
+    if (!binding)
+      throw new Error(`Shared asset slot ${slotId} is not mapped to the selected template.`);
+    slotReplacements.set(slotId, binding.templateAssetId);
+  }
+  const slotResolvedValue = replaceAssetSlotIds(value, slotReplacements);
+  const setAssetIds = new Set(set.assets.map((asset) => asset.id));
+  const replacements = new Map<string, string>();
+  for (const reference of assetReferences(slotResolvedValue, 'value')) {
+    if (!setAssetIds.has(reference.assetId)) continue;
+    const slot = set.assetSlots.find((item) => item.assetId === reference.assetId);
+    const binding = slot?.bindings.find(
+      (item) => item.templateId === templateId && item.compositionId === compositionId,
+    );
+    if (!binding)
+      throw new Error(`Shared asset ${reference.assetId} is not mapped to the selected template.`);
+    replacements.set(reference.assetId, binding.templateAssetId);
+  }
+  return replaceAssetIds(slotResolvedValue, replacements);
+}
+
+/** Applies set-level control values and asset-slot values to a fresh child-project copy. */
+export function resolveProjectSetTemplate(set: ProjectSetDocument, templateId: string): Project {
+  validateSet(set);
+  const template = set.templates.find((candidate) => candidate.id === templateId);
+  if (!template) throw new Error(`Template not found: ${templateId}`);
+  const project =
+    set.settings && template.inheritSettings !== false
+      ? applyTemplateSetSettings(template.project, set.settings)
+      : structuredClone(template.project);
+
+  for (const control of set.controls) {
+    for (const binding of control.bindings.filter(
+      (item) => item.templateId === templateId && item.inherit,
+    )) {
+      const composition = project.compositions.find((item) => item.id === binding.compositionId)!;
+      const index = composition.dataFields.findIndex((item) => item.id === binding.fieldId);
+      const target = composition.dataFields[index]!;
+      composition.dataFields[index] = {
+        ...structuredClone(control.field),
+        id: target.id,
+        defaultTokenId: null,
+        generatedShaderParameter: target.generatedShaderParameter,
+        defaultValue: resolveControlAssetReferences(
+          control.value,
+          set,
+          templateId,
+          binding.compositionId,
+        ),
+      };
+    }
+  }
+
+  const assetsById = new Map(set.assets.map((asset) => [asset.id, asset]));
+  for (const slot of set.assetSlots) {
+    if (!slot.assetId) continue;
+    const sharedAsset = assetsById.get(slot.assetId)!;
+    for (const binding of slot.bindings.filter(
+      (item) => item.templateId === templateId && item.inherit,
+    )) {
+      const composition = project.compositions.find((item) => item.id === binding.compositionId)!;
+      const index = composition.assets.findIndex((item) => item.id === binding.templateAssetId);
+      const localAsset = composition.assets[index]!;
+      composition.assets[index] = {
+        ...localAsset,
+        name: localAsset.name,
+        kind: sharedAsset.kind,
+        dataUri: sharedAsset.dataUri,
+        mimeType: sharedAsset.mimeType,
+        originalFileName: sharedAsset.originalFileName,
+        byteSize: sharedAsset.byteSize,
+        durationMs: sharedAsset.durationMs,
+        fontFamily: sharedAsset.fontFamily,
+        fontWeight: sharedAsset.fontWeight,
+        fontStyle: sharedAsset.fontStyle,
+        licenseName: sharedAsset.licenseName,
+        licenseUrl: sharedAsset.licenseUrl,
+        licenseText: sharedAsset.licenseText,
+      };
+      delete composition.assets[index]!.packagePath;
+    }
+  }
+
+  return project;
+}
+
+/** Builds a portable ZIP containing regular, self-contained child .ogs documents. */
+export async function createProjectSetArchive(set: ProjectSetDocument): Promise<Blob> {
+  validateSet(set);
+  const zip = new JSZip();
+  const archiveAssets = new Map<string, Uint8Array>();
+  const manifest: ProjectSetArchiveManifest = {
+    format: PROJECT_SET_FORMAT,
+    schemaVersion: PROJECT_SET_SCHEMA_VERSION,
+    id: set.id,
+    name: set.name,
+    ...(set.nameOrigin ? { nameOrigin: set.nameOrigin } : {}),
+    ...(set.activeTemplateId ? { activeTemplateId: set.activeTemplateId } : {}),
+    ...(set.settings ? { settings: structuredClone(set.settings) } : {}),
+    templates: [],
+    controls: structuredClone(set.controls),
+    assetSlots: structuredClone(set.assetSlots),
+    assets: [],
+  };
+
+  for (const template of set.templates) {
+    const source = templateSource(template.project);
+    zip.file(templateSourcePath(template.id), source);
+    manifest.templates.push({
+      id: template.id,
+      name: template.name,
+      projectId: template.project.id,
+      ...(template.inheritSettings !== undefined
+        ? { inheritSettings: template.inheritSettings }
+        : {}),
+      source: templateSourcePath(template.id),
+      sha256: await sha256(new TextEncoder().encode(source)),
+    });
+  }
+
+  for (const asset of set.assets) {
+    const bytes = dataUriToBytes(asset.dataUri);
+    const hash = await sha256(bytes);
+    const path = assetDataPath(hash);
+    if (!archiveAssets.has(hash)) archiveAssets.set(hash, bytes);
+    const { dataUri: _dataUri, ...metadata } = asset;
+    manifest.assets.push({ ...metadata, path, sha256: hash });
+  }
+  for (const [hash, bytes] of archiveAssets) zip.file(assetDataPath(hash), bytes);
+  zip.file(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
+
+  return zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/x-ograf-template-set',
+    compression: 'DEFLATE',
+  });
+}
+
+/** Opens and validates a .ogp archive without mutating any child template. */
+export async function openProjectSetArchive(
+  input: Blob | ArrayBuffer | Uint8Array,
+): Promise<ProjectSetDocument> {
+  const inputSize = input instanceof Blob ? input.size : input.byteLength;
+  if (inputSize > MAX_PROJECT_SET_ARCHIVE_BYTES)
+    throw new Error('Template-set archive exceeds the 256 MiB size limit.');
+  const zip = await JSZip.loadAsync(input);
+  const manifestFile = archiveFile(zip, MANIFEST_PATH);
+  const manifestText = await manifestFile.async('string');
+  if (new TextEncoder().encode(manifestText).byteLength > MAX_MANIFEST_BYTES)
+    throw new Error('Template-set manifest exceeds the size limit.');
+
+  let unknownManifest: unknown;
+  try {
+    unknownManifest = JSON.parse(manifestText);
+  } catch {
+    throw new Error('Template-set manifest is not valid JSON.');
+  }
+  if (!unknownManifest || typeof unknownManifest !== 'object')
+    throw new Error('Template-set manifest is invalid.');
+  const manifest = unknownManifest as ProjectSetArchiveManifest;
+  if (manifest.format !== PROJECT_SET_FORMAT)
+    throw new Error('This archive is not an OGraf template set.');
+  if (manifest.schemaVersion !== 1 && manifest.schemaVersion !== PROJECT_SET_SCHEMA_VERSION)
+    throw new Error(`Unsupported template-set version: ${String(manifest.schemaVersion)}`);
+  if (
+    manifest.nameOrigin !== undefined &&
+    manifest.nameOrigin !== 'default' &&
+    manifest.nameOrigin !== 'custom'
+  )
+    throw new Error('Template-set name origin is invalid.');
+  if (
+    !Array.isArray(manifest.templates) ||
+    !Array.isArray(manifest.controls) ||
+    !Array.isArray(manifest.assetSlots) ||
+    !Array.isArray(manifest.assets)
+  )
+    throw new Error('Template-set manifest is missing templates or assets.');
+  if (manifest.templates.length > MAX_PROJECT_SET_TEMPLATES)
+    throw new Error(`A template set can contain at most ${MAX_PROJECT_SET_TEMPLATES} templates.`);
+
+  const templates: ProjectSetTemplate[] = [];
+  let totalContentBytes = 0;
+  for (const item of manifest.templates) {
+    if (!safeId(item.id) || item.source !== templateSourcePath(item.id))
+      throw new Error(`Invalid source path for template ${String(item.id)}.`);
+    const file = archiveFile(zip, item.source);
+    const source = await file.async('string');
+    const sourceBytes = new TextEncoder().encode(source);
+    if (sourceBytes.byteLength > MAX_TEMPLATE_SOURCE_BYTES)
+      throw new Error(`Template source exceeds the 32 MiB limit: ${item.name}.`);
+    totalContentBytes += sourceBytes.byteLength;
+    if (totalContentBytes > MAX_PROJECT_SET_CONTENT_BYTES)
+      throw new Error('Template-set contents exceed the 512 MiB size limit.');
+    if (!/^[a-f0-9]{64}$/.test(item.sha256))
+      throw new Error(`Invalid source checksum for template ${item.name}.`);
+    if ((await sha256(sourceBytes)) !== item.sha256)
+      throw new Error(`Template source failed integrity verification: ${item.name}`);
+    const project = parseProjectSource(source);
+    if (project.id !== item.projectId)
+      throw new Error(`Template project ID does not match the manifest for ${item.name}.`);
+    templates.push({
+      id: item.id,
+      name: item.name,
+      project,
+      ...(item.inheritSettings !== undefined ? { inheritSettings: item.inheritSettings } : {}),
+    });
+  }
+
+  const assets: Asset[] = [];
+  const verifiedAssets = new Map<string, Uint8Array>();
+  for (const item of manifest.assets) {
+    if (!/^[a-f0-9]{64}$/.test(item.sha256) || item.path !== assetDataPath(item.sha256))
+      throw new Error(`Invalid asset path for ${item.id}.`);
+    let bytes = verifiedAssets.get(item.sha256);
+    if (!bytes) {
+      const file = archiveFile(zip, item.path);
+      bytes = await file.async('uint8array');
+      if (bytes.byteLength > MAX_SET_ASSET_BYTES)
+        throw new Error(`Set-level asset exceeds the 128 MiB limit: ${item.id}`);
+      totalContentBytes += bytes.byteLength;
+      if (totalContentBytes > MAX_PROJECT_SET_CONTENT_BYTES)
+        throw new Error('Template-set contents exceed the 512 MiB size limit.');
+      if ((await sha256(bytes)) !== item.sha256)
+        throw new Error(`Set-level asset failed integrity verification: ${item.id}`);
+      verifiedAssets.set(item.sha256, bytes);
+    }
+    const { path: _path, sha256: _hash, ...metadata } = item;
+    assets.push({ ...metadata, dataUri: `data:${item.mimeType};base64,${bytesToBase64(bytes)}` });
+  }
+
+  const set = migrateProjectSetDocument({
+    id: manifest.id,
+    name: manifest.name,
+    ...(manifest.nameOrigin ? { nameOrigin: manifest.nameOrigin } : {}),
+    ...(manifest.activeTemplateId ? { activeTemplateId: manifest.activeTemplateId } : {}),
+    ...(manifest.settings !== undefined ? { settings: manifest.settings } : {}),
+    templates,
+    controls: manifest.controls,
+    assetSlots: manifest.assetSlots,
+    assets,
+  });
+  validateSet(set);
+  return set;
+}

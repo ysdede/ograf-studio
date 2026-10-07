@@ -2,6 +2,7 @@ import {
   getShaderAnimatableProperties,
   shaderAnimationPropertySpec,
 } from '@ograf-editor/scene-model';
+import { templateSetOperationSchema } from './templateSetSchemas';
 import {
   getElementShaderPaint,
   getElementShaderPaints,
@@ -28,6 +29,7 @@ import {
 } from '@ograf-editor/codegen';
 import {
   ANIMATABLE_LAYER_PROPERTIES,
+  LAYER_MOTION_STYLES,
   EFFECT_CATALOG,
   EFFECT_BLEND_MODES,
   getEffectStack,
@@ -233,12 +235,15 @@ const CAPABILITY_SECTIONS = [
   'designSystem',
   'loops',
   'bindings',
+  'plugins',
+  'templateSets',
   'editor',
 ] as const;
 
 type CapabilitySection = (typeof CAPABILITY_SECTIONS)[number];
 
 const CAPABILITY_SECTION_KEYS: Record<CapabilitySection, readonly string[]> = {
+  templateSets: ['templateSets'],
   shaders: ['paintSchemas', 'animatablePropertyPatterns'],
   tiling: ['tiling'],
   elements: [
@@ -253,12 +258,14 @@ const CAPABILITY_SECTION_KEYS: Record<CapabilitySection, readonly string[]> = {
     'tiling',
     'composableEffects',
     'mediaCues',
+    'cropping',
   ],
   easing: ['easingPresets', 'layerMotion'],
   semantics: ['semantics', 'semanticAuthoring'],
   designSystem: ['designSystem', 'assets', 'reusableComponents'],
   loops: ['loopAnimation', 'composableEffects'],
   bindings: ['bindings'],
+  plugins: ['rendererPlugins', 'animationPresetPlugins', 'shaderPacks'],
   editor: [
     'editor',
     'liveEditorConnected',
@@ -339,7 +346,7 @@ function consolidateOperationTools(
     name: 'ograf_apply_operations',
     config: {
       title: 'Apply OGraf operations',
-      description: 'Atomic apply, dry-run, rendered preview, or Accept/Reject proposal.',
+      description: 'Atomic apply, dry-run, preview, or Accept/Reject proposal.',
       inputSchema: consolidatedOperationInputSchema,
       annotations: mutation,
     },
@@ -804,6 +811,7 @@ const PROJECT_INCLUDE_SECTIONS = [
   'layout',
   'patterns',
   'shaders',
+  'plugins',
 ] as const;
 type ProjectIncludeSection = (typeof PROJECT_INCLUDE_SECTIONS)[number];
 type ProjectTracksMode = 'none' | 'animated-only' | 'full';
@@ -836,6 +844,31 @@ function projectSnapshotProjection(
         frameRate: composition.frameRate,
       };
       if (sections.has('patterns')) projectedComposition.patterns = composition.patterns;
+      if (sections.has('plugins')) {
+        projectedComposition.rendererPlugins = (composition.rendererPlugins ?? []).map(
+          (snapshot) => ({
+            manifest: snapshot.manifest,
+            sha256: snapshot.sha256,
+            sourceBytes: Buffer.byteLength(snapshot.source, 'utf8'),
+            licenseBytes: Buffer.byteLength(snapshot.licenseText, 'utf8'),
+          }),
+        );
+        projectedComposition.animationPresetPlugins = (
+          composition.animationPresetPlugins ?? []
+        ).map((snapshot) => ({
+          manifest: snapshot.manifest,
+          sha256: snapshot.sha256,
+          presets: snapshot.presets.map((preset) => ({
+            id: preset.id,
+            name: preset.name,
+            description: preset.description,
+            targetKinds: preset.targetKinds,
+            parameters: preset.parameters,
+            sides: Object.keys(preset.tracks),
+          })),
+          licenseBytes: Buffer.byteLength(snapshot.licenseText, 'utf8'),
+        }));
+      }
       if (sections.has('layers') || sections.has('elements') || sections.has('tracks')) {
         projectedComposition.layers = composition.layers.map((layer) => {
           const projectedLayer: Record<string, unknown> = { id: layer.id, name: layer.name };
@@ -855,6 +888,7 @@ function projectSnapshotProjection(
             projectedLayer.componentLink = layer.componentLink;
             projectedLayer.bindings = layer.bindings;
             projectedLayer.binding = layer.bindings[0] ?? null;
+            projectedLayer.animationPresets = layer.animationPresets;
           }
           if (sections.has('elements')) {
             projectedLayer.element = layer.element;
@@ -1679,6 +1713,8 @@ export function createOGrafToolRecords(
         liveEditorConnectedDeprecated:
           'Deprecated alias for editor.connected && editor.responsive. Use the editor object.',
         requiresBrowser: [
+          'ograf_get_template_set',
+          'ograf_update_template_set',
           'ograf_capture',
           'ograf_render_strip',
           'ograf_apply_operations when mode=preview or mode=propose',
@@ -1688,6 +1724,28 @@ export function createOGrafToolRecords(
           'ograf_export_package',
           'ograf_validate_project when browserTextOverflow=true',
         ],
+        templateSets: {
+          available: bridge.health.templateSetsReady === true,
+          read: 'ograf_get_template_set',
+          update: 'ograf_update_template_set',
+          format: '.ogp',
+          revision:
+            'Opaque editor-session token, distinct from numeric project revisions; re-read after conflicts.',
+          defaults:
+            'Main canvas size/rate/background, render modes, data transitions, guides display, snapping and bounds. Every template inherits by default; set_inheritance permits a custom template. Media/audio retain real-time-only support.',
+          copies:
+            'Independent template/project/composition identities. Same-set copies preserve parent control and shared-asset bindings. Cross-set paste materializes resolved local values.',
+          files:
+            'Open/Save .ogp and Insert .ogs use the visible editor File menu and navigator; no raw set filesystem MCP operation.',
+        },
+        cropping: {
+          layer:
+            'set_layer_crop: crop {x,y,width,height} in normalized layer coordinates (0..1); null resets. All visual layers, including shaders/patterns. coordinateSpace:composition uses canvas pixels at frame; repeat one rectangle across grouped layer IDs.',
+          source:
+            'update_element.patch.crop for image/image-sequence: normalized fractions, optional positive sourceAspectRatio; fit contain/cover/fill. Media Cue visual.crop uses the same source units.',
+          canvas:
+            'set_composition.crop: whole canvas pixels, non-empty and inside the authored canvas; null resets. Output dimensions change; authored layer coordinates and animation stay intact.',
+        },
         elementTypes: [
           'rectangle',
           'ellipse',
@@ -1705,7 +1763,9 @@ export function createOGrafToolRecords(
         },
         elementSchemas: {
           chart: {
-            renderer: 'Chart.js Canvas',
+            renderer: 'Pinned chart renderer plugin (HTML Canvas)',
+            provider:
+              'Required {id,version,sha256} reference to a matching snapshot in composition.rendererPlugins. Chart creation has no integrated renderer or implicit default.',
             preset: [
               'bar',
               'horizontal-bar',
@@ -1979,11 +2039,18 @@ export function createOGrafToolRecords(
         layerMotion: {
           operation: 'set_layer_motion',
           sides: ['in', 'out'],
-          styles: ['fade', 'slide', 'fly', 'focus'],
-          directions: ['left', 'right', 'up', 'down'],
-          specFields: ['style', 'durationFrames', 'direction?', 'distance?', 'easing?'],
+          styles: [...LAYER_MOTION_STYLES],
+          directions: ['left', 'right', 'up', 'down', 'center'],
+          specFields: [
+            'style',
+            'durationFrames',
+            'direction?',
+            'distance?',
+            'easing?',
+            'offsetFrames?',
+          ],
           semantics:
-            'Bakes the chosen entrance or exit into ordinary x/y/opacity/blur keys in the Start-to-first-Step or last-Step-to-End window. Requires at least one Step; focus needs built-in blur. A null spec clears that side to the on-air pose. The duration must fit the available window. No separate playout dependency.',
+            'Bakes an entrance or exit into ordinary keys in the Start-to-first-Step or last-Step-to-End window. Needs a Step; focus needs built-in blur; grow is not for text; center is wipe/grow only; spin turns right (clockwise) or left. offsetFrames ends the motion early, for stagger. null holds the on-air pose. Duration plus offset must fit the window.',
         },
         blendModes: [...BLEND_MODES],
         semantics: {
@@ -2109,6 +2176,60 @@ export function createOGrafToolRecords(
             'Layer-local editing timelines share the deterministic composition/OGraf clock; they are not autonomous timers.',
           easing:
             'Each loop property key owns its incoming easing and optional cubic-bezier curve independently.',
+        },
+        rendererPlugins: {
+          apiVersion: 1,
+          kinds: ['chart'],
+          packageFiles: ['manifest.json', 'renderer.js', 'LICENSE.txt'],
+          installation:
+            'Configuration > Plugins manages .ogsplugin.zip bundles with Add plugin and reviewed Update. Installation and trust are explicit human actions, not MCP operations.',
+          components:
+            'Top-level author/version/license describe the Studio adapter; optional library metadata describes the upstream engine separately. Declarations are not legal or identity verification. Bundled code contains both; independent vendor-file updates/BYOL are unsupported.',
+          updates:
+            'Same adapter ID/API/kind required. Review compares adapter/library versions and bytes, warns about downgrades and preset changes, then installs alongside old pins. Use for new charts changes only the default when explicitly chosen; existing templates never auto-upgrade.',
+          toolbar:
+            'The Plugins toolbar above the canvas lists enabled, trusted chart providers grouped by plugin ID. Its versioned gallery pins the clicked provider independently of the global new-chart default. Manage plugins opens Configuration.',
+          icons:
+            'Optional manifest.icon is an embedded PNG/WebP data URL with matching signature and at most 32 KiB decoded bytes. Remote URLs and executable toolbar UI are unsupported; absent icons use a standard chart glyph.',
+          selection:
+            'Chart element.provider must be {id,version,sha256} for a renderer snapshot already pinned in composition.rendererPlugins. Missing providers are unconfigured, never a built-in fallback. add_layer and update_element use explicit existing pins; they cannot install or trust code.',
+          catalogRemoval:
+            'remove_renderer_plugin removes an exact unused composition snapshot by reference {id,version,sha256}. Layers, guides, prototypes and saved component definitions cannot still reference it. This never changes local installation or trust.',
+          portability:
+            'Templates pin manifest, source and license bytes. Exports keep the selected exact versions; installed updates do not alter prior packages. Studio blocks disabled or untrusted providers before preview, capture and certification.',
+          clock:
+            'After asynchronous create, provider renderAtFrame/update/dispose are synchronous; core supplies absolute frame timing and animation helpers.',
+        },
+        animationPresetPlugins: {
+          apiVersion: 1,
+          kinds: ['animation-presets'],
+          packageFiles: ['manifest.json', 'presets.json', 'LICENSE.txt'],
+          operation: 'apply_animation_preset',
+          catalogRemoval:
+            'remove_animation_preset_plugin removes an exact unused source snapshot by reference; refuses references from layers, guides, prototypes and saved components. It never changes local installation or baked tracks.',
+          selection:
+            'Requires an exact {id,version,sha256} pack already in composition.animationPresetPlugins, presetId, side in/out, durationFrames and optional numeric parameters/offsetFrames. MCP cannot install plugins.',
+          behavior:
+            'Declarative presets bake supported numeric channels into editable timeline keys; preserve the on-air anchor, loops and keys outside the selected lifecycle window. Duration plus offset must fit; keys that collide after frame rounding reject atomically.',
+          safety:
+            'No JavaScript, CSS, timers, arbitrary expressions or new renderer code. Only bounded validated JSON keyframes and parameter references are accepted.',
+          portability:
+            'Source keeps exact preset definitions and last-applied metadata. Export uses ordinary tracks, not an animation plugin engine. Removing or disabling a local pack does not stop already baked animation.',
+        },
+        shaderPacks: {
+          apiVersion: 1,
+          kinds: ['shader-pack'],
+          packageFiles: ['manifest.json', 'shaders.json', 'LICENSE.txt'],
+          targets: ['fill', 'outline', 'effect'],
+          installation:
+            'Configuration > Plugins installs reviewed shader packs. GLSL is GPU code, not JavaScript; parsing and review never compile or preview it. Installation and trust remain human actions, not MCP operations.',
+          application:
+            'The Plugins toolbar gallery applies independent editable ShaderPaint copies or imports a compatible fill preset into Resources > Shaders. Shader controls retain normal #pragma ograf fields, bindings and tracks. Effects reserve iChannel0 for the incoming layer; effect-only presets cannot become fill resources without an image.',
+          portability:
+            'Copied paints include packProvenance: original exact reference, preset id, pack name and declared notices. This is attribution, not an execution pin or proof edited source still matches the original. Removing/updating the pack never rewrites existing copies. Exports include used shader-pack notices without a plugin engine dependency.',
+          mcp: 'Read copied Resources shaders using get_project include:["shaders"], or applied element/effect paints, then use normal update_element/add_effect operations. MCP cannot install or trust a shader pack. No extra channels, multipass, feedback or raw JavaScript are added.',
+          preview:
+            'Explicit selected-shader preview only after local review/enable; one preview renderer at a time. GPU load and compiler failures remain possible; a source/hash declaration is not a safety guarantee.',
         },
         bindings: {
           operations: ['set_layer_bindings', 'set_layer_binding (legacy single-binding replace)'],
@@ -4197,5 +4318,46 @@ export function createOGrafToolRecords(
     },
   );
 
+  server.registerTool(
+    'ograf_get_template_set',
+    {
+      title: 'Inspect the open template set',
+      description:
+        'Read live .ogp templates, inherited defaults, shared controls/assets and an opaque revision token. Editor required; includeProjects is opt-in.',
+      inputSchema: { includeProjects: z.boolean().default(false) },
+      annotations: readOnly,
+    },
+    async ({ includeProjects }) => {
+      if (!bridge.requestTemplateSet)
+        throw new Error('Template-set tools require an updated, connected editor bridge.');
+      return textResult(await bridge.requestTemplateSet({ action: 'read', includeProjects }));
+    },
+  );
+  server.registerTool(
+    'ograf_update_template_set',
+    {
+      title: 'Manage templates and shared set defaults',
+      description:
+        'Apply one live template-set command with the opaque expectedRevision from get_template_set. Creation/reorder/duplicate/copy/paste/rename/removal, defaults/inheritance, and shared control/asset links. confirm:true required for removal or replacing an existing set. File dialogs remain UI actions.',
+      inputSchema: {
+        expectedRevision: z.string().min(1),
+        operation: templateSetOperationSchema,
+        confirm: z.boolean().default(false),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    async ({ expectedRevision, operation, confirm }) => {
+      if (!bridge.requestTemplateSet)
+        throw new Error('Template-set tools require an updated, connected editor bridge.');
+      return textResult(
+        await bridge.requestTemplateSet({
+          action: 'command',
+          expectedRevision,
+          operation,
+          confirm,
+        }),
+      );
+    },
+  );
   return consolidateOperationTools(records, workspace, bridge);
 }

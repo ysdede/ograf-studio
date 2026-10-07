@@ -1,5 +1,6 @@
 import { getElementFill, hasElementShaderPaint, svgPaint } from '@ograf-editor/scene-model';
 import {
+  layerCropPolygon,
   effectStackToSvg,
   effectStackPadding,
   parseEffectProperty,
@@ -8,6 +9,8 @@ import {
 import { applyElementDataValue } from '@ograf-editor/scene-model';
 import {
   getLayerEffectsAtFrame,
+  getCompositionOutputRect,
+  type SourceCrop,
   getLayerAnimatableProperties,
   getLayerPropertyWithLighting,
   computeKeyframeFrames,
@@ -43,6 +46,26 @@ const escapeXml = (value: unknown) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&apos;');
+
+function croppedImageSvg(
+  src: string,
+  width: number,
+  height: number,
+  crop: SourceCrop | undefined,
+  fit: 'contain' | 'cover' | 'fill',
+  id: string,
+): string {
+  const preserve = fit === 'fill' ? 'none' : fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet';
+  if (!crop)
+    return `<image width="${width}" height="${height}" preserveAspectRatio="${preserve}" href="${escapeXml(src)}"/>`;
+  const sourceWidth = crop.sourceAspectRatio ?? width / height;
+  const x = crop.x * sourceWidth,
+    y = crop.y,
+    w = crop.width * sourceWidth,
+    h = crop.height;
+  const clipId = `${id}-source-crop`;
+  return `<svg width="${width}" height="${height}" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="${preserve}" overflow="hidden"><defs><clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath></defs><image width="${sourceWidth}" height="1" preserveAspectRatio="none" clip-path="url(#${clipId})" href="${escapeXml(src)}"/></svg>`;
+}
 
 function elementSvg(
   element: Element,
@@ -111,7 +134,7 @@ function elementSvg(
     }
     case 'image':
       return element.src
-        ? `<image width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" href="${escapeXml(element.src)}"/>`
+        ? croppedImageSvg(element.src, width, height, element.crop, element.fit ?? 'contain', svgId)
         : '';
     case 'path':
       return svgMaskSourceContent(element, width, height, svgId);
@@ -123,14 +146,14 @@ function elementSvg(
         : Math.min(rawIndex, Math.max(0, element.frames.length - 1));
       const src = element.frames[index];
       return src
-        ? `<image width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" href="${escapeXml(src)}"/>`
+        ? croppedImageSvg(src, width, height, element.crop, element.fit ?? 'contain', svgId)
         : '';
     }
     case 'shader':
       // WebGL pixels require the authoritative browser capture path.
       return `<rect width="${width}" height="${height}" fill="transparent"/>`;
     case 'chart':
-      // Chart.js paints a Canvas; use browser capture for authoritative pixels.
+      // Chart providers paint a Canvas; use browser capture for authoritative pixels.
       return `<rect width="${width}" height="${height}" fill="transparent"/>`;
     case 'lottie':
       // The authoritative DOM/canvas capture path renders the exact Lottie frame. This lightweight
@@ -189,6 +212,22 @@ function layerSvg(
   const filterPadding = effectStackPadding(effects);
   const originX = transform.transformOriginX * transform.width;
   const originY = transform.transformOriginY * transform.height;
+  const scale = Math.max(0, getLayerPropertyValueAtFrame(layer, 'scale', frame));
+  const scaleTransform =
+    scale === 1
+      ? ''
+      : ` translate(${originX} ${originY}) scale(${scale}) translate(${-originX} ${-originY})`;
+  const inset = (property: 'clipLeft' | 'clipRight' | 'clipTop' | 'clipBottom') =>
+    Math.min(1, Math.max(0, getLayerPropertyValueAtFrame(layer, property, frame)));
+  const insetLeft = inset('clipLeft');
+  const insetRight = inset('clipRight');
+  const insetTop = inset('clipTop');
+  const insetBottom = inset('clipBottom');
+  const revealId = `reveal-${escapeXml(layer.id)}${escapeXml(options.idSuffix ?? '')}`;
+  const reveal =
+    insetLeft || insetRight || insetTop || insetBottom
+      ? `<clipPath id="${revealId}"><rect x="${insetLeft * transform.width}" y="${insetTop * transform.height}" width="${Math.max(0, 1 - insetLeft - insetRight) * transform.width}" height="${Math.max(0, 1 - insetTop - insetBottom) * transform.height}"/></clipPath>`
+      : '';
   const resolveElement = (candidate: Layer) =>
     resolveElementAssetReferences(
       candidate.bindings.reduce<Element>((resolved, binding) => {
@@ -246,7 +285,7 @@ function layerSvg(
     parent && parentTransform
       ? `<clipPath id="${clipId}"><path d="${escapeXml(clipPathSvgForParentBounds(transform, parentTransform, parent.element.type === 'rectangle' ? parent.element.borderRadius : 0))}"/></clipPath>`
       : '';
-  const content = elementSvg(
+  const elementContent = elementSvg(
     element,
     transform.width,
     transform.height,
@@ -254,6 +293,15 @@ function layerSvg(
     compositionFrameRate,
     `path-${escapeXml(layer.id)}${escapeXml(options.idSuffix ?? '')}`,
   );
+  const content = reveal
+    ? `<g clip-path="url(#${revealId})">${elementContent}</g>`
+    : elementContent;
+  const layerCropId = `layer-crop-${escapeXml(layer.id)}${escapeXml(options.idSuffix ?? '')}`;
+  const cropPoints = layer.crop ? layerCropPolygon(layer.crop) : undefined;
+  const cropClip = cropPoints
+    ? `<clipPath id="${layerCropId}"><polygon points="${cropPoints.map((point) => `${point.x * transform.width},${point.y * transform.height}`).join(' ')}"/></clipPath>`
+    : '';
+  const croppedContent = cropClip ? `<g clip-path="url(#${layerCropId})">${content}</g>` : content;
   const maskId = 'mask-' + escapeXml(layer.id) + escapeXml(options.idSuffix ?? '');
   const mask = layer.mask
     ? layerMaskSvg(
@@ -289,7 +337,7 @@ function layerSvg(
         maskId,
       )
     : '';
-  return `<defs>${filters ? `<filter id="${filterId}" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="${-filterPadding}" y="${-filterPadding}" width="${transform.width + 2 * filterPadding}" height="${transform.height + 2 * filterPadding}">${filters}</filter>` : ''}${clip}${mask}</defs><g transform="translate(${transform.x} ${transform.y}) rotate(${transform.rotation} ${originX} ${originY})" opacity="${transform.opacity}"${layer.blendMode === 'normal' ? '' : ` style="mix-blend-mode:${layer.blendMode}"`}${filters ? ` filter="url(#${filterId})"` : ''}${mask ? ` mask="url(#${maskId})"` : ''}>${clip ? `<g clip-path="url(#${clipId})">${content}</g>` : content}</g>`;
+  return `<defs>${filters ? `<filter id="${filterId}" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="${-filterPadding}" y="${-filterPadding}" width="${transform.width + 2 * filterPadding}" height="${transform.height + 2 * filterPadding}">${filters}</filter>` : ''}${clip}${reveal}${cropClip}${mask}</defs><g transform="translate(${transform.x} ${transform.y}) rotate(${transform.rotation} ${originX} ${originY})${scaleTransform}" opacity="${transform.opacity}"${layer.blendMode === 'normal' ? '' : ` style="mix-blend-mode:${layer.blendMode}"`}${filters ? ` filter="url(#${filterId})"` : ''}${mask ? ` mask="url(#${maskId})"` : ''}>${clip ? `<g clip-path="url(#${clipId})">${croppedContent}</g>` : croppedContent}</g>`;
 }
 
 export function renderCompositionFrameSvg(
@@ -393,6 +441,7 @@ export function renderCompositionFrameSvg(
         .join('');
     })
     .join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${composition.width}" height="${composition.height}" viewBox="0 0 ${composition.width} ${composition.height}" style="isolation:isolate">${background}${content}</svg>`;
+  const output = getCompositionOutputRect(composition);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${output.width}" height="${output.height}" viewBox="${output.x} ${output.y} ${output.width} ${output.height}" style="isolation:isolate">${background}${content}</svg>`;
   return { svg, composition, frame: normalizedFrame };
 }

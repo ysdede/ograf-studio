@@ -4,3 +4,4 @@ export * from './compileDescriptor';
 export * from './assembleManifest';
 export * from './buildExportArtifacts';
 export * from './exportProfiles';
+export * from './runtimeLicenses';

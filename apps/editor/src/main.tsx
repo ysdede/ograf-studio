@@ -8,15 +8,22 @@ import App from './App.tsx';
 import { initializeEditorSession } from './state/editorStartup';
 import { useProjectStore } from './state/projectStore';
 import { registerWebcamPreviewAdapter, stopWebcamPreview } from './state/webcamPreview';
+import {
+  registerRendererPluginPolicy,
+  useRendererPluginSettingsStore,
+} from './state/pluginSettingsStore';
 
+registerRendererPluginPolicy();
+void useRendererPluginSettingsStore.getState().initialize();
 registerWebcamPreviewAdapter();
 useProjectStore.subscribe((next, previous) => {
   if (next.project.id !== previous.project.id) stopWebcamPreview();
 });
-initializeEditorSession();
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+const renderApp = () =>
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+void initializeEditorSession().then(renderApp, renderApp);

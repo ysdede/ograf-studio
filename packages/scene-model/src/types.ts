@@ -70,9 +70,171 @@ export interface ChartAnimation {
   replayOnUpdate: boolean;
 }
 
-/** JSON-only Chart.js input; projects cannot include executable callbacks or plugins. */
+/** Exact local renderer identity; charts without this reference need an assigned provider. */
+export interface RendererPluginReference {
+  id: string;
+  version: string;
+  sha256: string;
+}
+
+export interface RendererPluginManifest {
+  schemaVersion: 1;
+  apiVersion: 1;
+  kind: 'chart';
+  id: string;
+  version: string;
+  name: string;
+  presets: ChartPreset[];
+  /** Optional embedded PNG/WebP toolbar icon, limited to 32 KiB of decoded bytes. */
+  icon?: string;
+  description?: string;
+  author?: string;
+  /** Provider-declared library attribution; separate from the adapter/bundle license. */
+  library?: {
+    name: string;
+    version: string;
+    license?: string;
+    author?: string;
+    homepage?: string;
+  };
+  license: string;
+}
+
+/** Immutable installed bytes copied into the composition for portable preview and export. */
+export interface RendererPluginSnapshot {
+  manifest: RendererPluginManifest;
+  source: string;
+  licenseText: string;
+  sha256: string;
+}
+
+export type StudioPluginReference = RendererPluginReference;
+
+export interface AnimationPresetPluginManifest {
+  schemaVersion: 1;
+  apiVersion: 1;
+  kind: 'animation-presets';
+  id: string;
+  version: string;
+  name: string;
+  license: string;
+  author?: string;
+  icon?: string;
+  description?: string;
+}
+
+export interface AnimationPluginParameter {
+  id: string;
+  label: string;
+  default: number;
+  min: number;
+  max: number;
+  step: number;
+}
+
+export type AnimationPresetTrackProperty =
+  | 'x'
+  | 'y'
+  | 'rotation'
+  | 'opacity'
+  | 'scale'
+  | 'clipLeft'
+  | 'clipRight'
+  | 'clipTop'
+  | 'clipBottom'
+  | 'blur';
+
+export interface AnimationPresetKey {
+  at: number;
+  value: number | 'on-air' | { parameter: string; multiplier?: number; offset?: number };
+  easing?: EasingPreset;
+}
+
+export interface AnimationPresetTrack {
+  property: AnimationPresetTrackProperty;
+  mode: 'absolute' | 'offset' | 'factor';
+  keys: AnimationPresetKey[];
+}
+
+export interface AnimationPluginPreset {
+  id: string;
+  name: string;
+  description?: string;
+  targetKinds?: Element['type'][];
+  parameters?: AnimationPluginParameter[];
+  tracks: { in?: AnimationPresetTrack[]; out?: AnimationPresetTrack[] };
+}
+
+export interface AnimationPresetPluginSnapshot {
+  manifest: AnimationPresetPluginManifest;
+  presets: AnimationPluginPreset[];
+  licenseText: string;
+  sha256: string;
+}
+
+export interface ShaderPackPluginManifest {
+  schemaVersion: 1;
+  apiVersion: 1;
+  kind: 'shader-pack';
+  id: string;
+  version: string;
+  name: string;
+  license: string;
+  author?: string;
+  description?: string;
+  icon?: string;
+}
+
+export type ShaderPackPresetTarget = 'fill' | 'outline' | 'effect';
+
+export interface ShaderPackPreset {
+  id: string;
+  name: string;
+  description?: string;
+  targets: ShaderPackPresetTarget[];
+  paint: ShaderPaint;
+  license?: string;
+  author?: string;
+}
+
+export interface ShaderPackPluginSnapshot {
+  manifest: ShaderPackPluginManifest;
+  shaders: ShaderPackPreset[];
+  licenseText: string;
+  sha256: string;
+}
+
+export type StudioPluginSnapshot =
+  RendererPluginSnapshot | AnimationPresetPluginSnapshot | ShaderPackPluginSnapshot;
+
+/** Last copied pack attribution; this is not an execution pin and edited paints keep it. */
+export interface ShaderPackProvenance {
+  reference: StudioPluginReference;
+  presetId: string;
+  packName: string;
+  license: string;
+  licenseText: string;
+  author?: string;
+}
+
+export interface AnimationPresetApplyOptions {
+  durationFrames: number;
+  offsetFrames?: number;
+  parameters?: Record<string, number>;
+}
+
+export interface AnimationPresetApplication {
+  reference: StudioPluginReference;
+  presetId: string;
+  durationFrames: number;
+  offsetFrames?: number;
+  parameters: Record<string, number>;
+}
+
+/** JSON-only chart input; executable renderer code belongs in a separately pinned plugin. */
 export interface ChartElement {
   type: 'chart';
+  provider?: RendererPluginReference | null;
   preset: ChartPreset;
   data: {
     labels: string[];
@@ -150,9 +312,23 @@ export interface TextElement {
   textAnimation: TextAnimation;
 }
 
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Source-space fractions; optional aspect ratio assists static authoring previews. */
+export interface SourceCrop extends CropRect {
+  sourceAspectRatio?: number;
+}
+
 export interface ImageElement {
   type: 'image';
   src: string | null;
+  fit?: MediaPaintFit;
+  crop?: SourceCrop;
   /** Procedural paint clipped by the source image alpha; absent retains source pixels. */
   fill?: ShaderPaint | MediaPaint;
 }
@@ -266,6 +442,8 @@ export interface ImageSequenceElement {
   frames: string[];
   fps: number;
   loop: boolean;
+  fit?: MediaPaintFit;
+  crop?: SourceCrop;
   fill?: ShaderPaint | MediaPaint;
 }
 
@@ -324,6 +502,7 @@ export interface ShaderPaint {
   resolutionScale: number;
   parameters: Record<string, ShaderParameterValue>;
   inputImage?: ShaderImageInput;
+  packProvenance?: ShaderPackProvenance;
 }
 
 export type MediaPaintFit = 'cover' | 'contain' | 'fill';
@@ -336,6 +515,7 @@ export interface MediaPaint {
   type: 'media';
   source: MediaPaintSource;
   fit: MediaPaintFit;
+  crop?: SourceCrop;
   /** Normalized focal point used by cover/contain placement. */
   positionX: number;
   positionY: number;
@@ -694,6 +874,9 @@ export interface ComponentLink {
   sourceLayerId: string;
 }
 
+/** Track-only display properties: uniform scale (1 = authored size) and edge insets (0..1). */
+export type LayerRevealProperty = 'scale' | 'clipLeft' | 'clipRight' | 'clipTop' | 'clipBottom';
+
 /** A normalized gradient-stop offset track, where N is the zero-based stop index. */
 export type GradientStopOffsetProperty = `fill.stops[${number}].offset`;
 export type ShaderAnimationProperty =
@@ -710,6 +893,7 @@ export type AnimatableLayerProperty =
   | 'dropShadowOffsetY'
   | 'dropShadowBlur'
   | 'motionPathProgress'
+  | LayerRevealProperty
   | GradientStopOffsetProperty
   | ShaderAnimationProperty;
 
@@ -802,20 +986,27 @@ export interface LayerLoopClip {
 }
 
 /** A same-composition matte. Path mode uses geometry; alpha mode uses painted transparency. */
-/** Fade; Slide moves a short distance while fading; Fly enters from off-canvas; Focus un-blurs. */
-export type LayerMotionStyle = 'fade' | 'slide' | 'fly' | 'focus';
-/** Where an entrance comes from, or where an exit goes. */
-export type LayerMotionDirection = 'left' | 'right' | 'up' | 'down';
+/**
+ * Fade; Slide moves a short distance while fading; Fly enters from off-canvas; Focus un-blurs;
+ * Wipe reveals from an edge or the centre; Scale grows from half size while fading; Pop springs
+ * from nothing; Grow opens width/height from an edge; Spin turns in while fading; Drop falls in.
+ */
+export type LayerMotionStyle =
+  'fade' | 'slide' | 'fly' | 'focus' | 'wipe' | 'scale' | 'pop' | 'grow' | 'spin' | 'drop';
+/** Where an entrance comes from, or where an exit goes. `center` is Wipe and Grow only. */
+export type LayerMotionDirection = 'left' | 'right' | 'up' | 'down' | 'center';
 
 export interface LayerMotionSpec {
   style: LayerMotionStyle;
-  /** Slide and Fly only. */
+  /** Slide, Fly, Wipe, Grow and Spin (left = counter-clockwise, right = clockwise). */
   direction?: LayerMotionDirection;
-  /** Frames of motion, ending at the first Step (in) or at End (out). */
+  /** Frames of motion, finishing at the first Step (in) or End (out), minus offsetFrames. */
   durationFrames: number;
   /** Slide only: travel in composition pixels. */
   distance?: number;
   easing?: EasingPreset;
+  /** Stagger: finish this many frames before the first Step (in) or End (out). */
+  offsetFrames?: number;
 }
 
 export interface LayerMotion {
@@ -827,6 +1018,11 @@ export interface LayerMask {
   sourceLayerId: string;
   mode: 'alpha' | 'path';
   inverted: boolean;
+}
+
+export interface LayerCrop {
+  /** Clockwise corners of the retained rectangle, expressed relative to the layer's full box. */
+  points: Array<{ x: number; y: number }>;
 }
 
 export interface Layer {
@@ -844,6 +1040,8 @@ export interface Layer {
   parentId: string | null;
   /** Clip direct children to this layer's animated, rotation-aware bounds and rectangle radius. */
   clipChildren: boolean;
+  /** Non-destructive crop in normalized layer coordinates; group crops may cross its bounds. */
+  crop?: LayerCrop;
   /** A mask-only layer remains available to matte consumers without painting on air. */
   isMaskOnly: boolean;
   mask: LayerMask | null;
@@ -858,6 +1056,8 @@ export interface Layer {
    * other tools see plain animation; this only lets Studio show and re-apply the choice.
    */
   motion?: LayerMotion | null;
+  /** Authoring provenance only; compiled graphics use the baked ordinary property tracks. */
+  animationPresets?: { in?: AnimationPresetApplication; out?: AnimationPresetApplication };
   /** Independent animation keys on the composition frame ruler, sorted by frame. */
   keyframes: LayerKeyframe[];
   /** Canonical per-property animation tracks. Legacy full-pose keys remain as an aggregate view. */
@@ -1083,6 +1283,7 @@ export interface MediaCue {
   visual: {
     targetLayerId: string | null;
     fit: MediaPaintFit;
+    crop?: SourceCrop;
     positionX: number;
     positionY: number;
   };
@@ -1182,6 +1383,8 @@ export interface Composition {
   name: string;
   width: number;
   height: number;
+  /** Output viewport in canvas pixels; authored positions and canvas dimensions remain unchanged. */
+  crop?: CropRect;
   backgroundColor: string;
   /** Frames per second the timeline is authored/scrubbed against (transition durations are in frames at this rate). */
   frameRate: number;
@@ -1200,6 +1403,8 @@ export interface Composition {
   /** Composition-level audio/video/live transports. They are timeline tracks, not canvas layers. */
   mediaCues: MediaCue[];
   patterns: TilingPattern[];
+  rendererPlugins?: RendererPluginSnapshot[];
+  animationPresetPlugins?: AnimationPresetPluginSnapshot[];
   customActions: CustomActionDefinition[];
   assets: Asset[];
   /** Brand kit and reusable style decisions; omitted from compiled OGraf output. */

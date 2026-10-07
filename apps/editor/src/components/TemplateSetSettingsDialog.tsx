@@ -1,0 +1,425 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useEditorWindow } from '../layout/EditorWindow';
+import { useProjectSetStore } from '../state/projectSetStore';
+import { createProjectSet, DEFAULT_PROJECT_SET_NAME } from '../state/projectSet';
+import { useProjectStore } from '../state/projectStore';
+import {
+  useTemplateSetSettingsStore,
+  saveTemplateSetSettings,
+} from '../state/templateSetSettingsStore';
+import {
+  templateSetSettingsFromProject,
+  templateSetSettingsErrors,
+  type TemplateSetSettings,
+} from '../state/templateSetSettings';
+import { COMPOSITION_PRESETS, matchesCompositionPreset } from '../panels/compositionPresets';
+import { colorPickerValue } from '../canvas/compositionBackground';
+import './TemplateSetSettingsDialog.css';
+
+export function TemplateSetSettingsDialogHost() {
+  const open = useTemplateSetSettingsStore((state) => state.open);
+  const set = useProjectSetStore((state) => state.projectSet);
+  if (!open) return null;
+  return <TemplateSetSettingsDialog key={set?.id ?? 'no-set'} />;
+}
+
+function TemplateSetSettingsDialog() {
+  const { document } = useEditorWindow();
+  const projectSet = useProjectSetStore((state) => state.projectSet);
+  const [settings, setSettings] = useState<TemplateSetSettings>(() =>
+    structuredClone(
+      projectSet?.settings ?? templateSetSettingsFromProject(useProjectStore.getState().project),
+    ),
+  );
+  const [inheritance, setInheritance] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(
+      projectSet?.templates.map((template) => [template.id, template.inheritSettings !== false]) ??
+        [],
+    ),
+  );
+  const [section, setSection] = useState<'output' | 'timing' | 'canvas' | 'inheritance'>('output');
+  const [error, setError] = useState('');
+  const dialog = useRef<HTMLElement>(null);
+  const close = () => useTemplateSetSettingsStore.getState().close();
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    return () => previous?.focus();
+  }, [document]);
+  const update = (patch: Partial<TemplateSetSettings>) =>
+    setSettings((current) => ({ ...current, ...patch }));
+  const updateLayout = (patch: Partial<TemplateSetSettings['layout']>) =>
+    setSettings((current) => ({ ...current, layout: { ...current.layout, ...patch } }));
+  const preset = COMPOSITION_PRESETS.findIndex((candidate) =>
+    matchesCompositionPreset(candidate, settings.width, settings.height, settings.frameRate),
+  );
+  const apply = (andClose: boolean) => {
+    try {
+      const errors = templateSetSettingsErrors(settings);
+      if (errors.length) throw new Error(errors.join(' '));
+      saveTemplateSetSettings(settings, inheritance);
+      setError('');
+      if (andClose) close();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not apply settings.');
+    }
+  };
+  return createPortal(
+    <div className="template-settings-backdrop">
+      <section
+        ref={dialog}
+        className="template-settings-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="template-settings-title"
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            close();
+          }
+          if (event.key === 'Tab') {
+            const controls = [
+              ...(dialog.current?.querySelectorAll<HTMLElement>(
+                'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
+              ) ?? []),
+            ];
+            const index = controls.indexOf(document.activeElement as HTMLElement);
+            if (
+              (event.shiftKey && index <= 0) ||
+              (!event.shiftKey && index === controls.length - 1)
+            ) {
+              event.preventDefault();
+              (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+            }
+          }
+        }}
+      >
+        <header>
+          <div>
+            <h2 id="template-settings-title">Preferences &amp; Settings</h2>
+            <p>
+              {projectSet
+                ? `Template set: ${projectSet.name}`
+                : 'Create or open a template set to configure shared defaults.'}
+            </p>
+          </div>
+          <button type="button" aria-label="Close settings" onClick={close}>
+            ×
+          </button>
+        </header>
+        {!projectSet ? (
+          <div className="template-settings-create-set">
+            <button
+              type="button"
+              onClick={() => {
+                const created = createProjectSet(
+                  DEFAULT_PROJECT_SET_NAME,
+                  useProjectStore.getState().project,
+                );
+                useProjectSetStore.getState().setProjectSet(created);
+                useProjectSetStore.getState().setActiveTemplateId(created.templates[0]!.id);
+              }}
+            >
+              New Template Set
+            </button>
+            <span>Use the current template as the first template in a set.</span>
+          </div>
+        ) : null}
+        <div className="template-settings-body">
+          <nav aria-label="Settings categories">
+            {(
+              [
+                ['output', 'Output'],
+                ['timing', 'Data transitions'],
+                ['canvas', 'Canvas & snapping'],
+                ['inheritance', 'Templates'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={section === id ? 'page' : undefined}
+                onClick={() => setSection(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          <fieldset disabled={!projectSet} className="template-settings-content">
+            {section === 'output' ? (
+              <>
+                <h3>Output defaults</h3>
+                <p>
+                  Applied to the main composition of every inheriting template, including new and
+                  inserted templates.
+                </p>
+                <label>
+                  Preset
+                  <select
+                    value={preset}
+                    onChange={(event) => {
+                      const chosen = COMPOSITION_PRESETS[Number(event.target.value)];
+                      if (chosen)
+                        update({
+                          width: chosen.width,
+                          height: chosen.height,
+                          frameRate: chosen.frameRate,
+                        });
+                    }}
+                  >
+                    <option value={-1}>Custom</option>
+                    {COMPOSITION_PRESETS.map((item, index) => (
+                      <option key={item.label} value={index}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="template-settings-grid">
+                  {(['width', 'height', 'frameRate'] as const).map((key) => (
+                    <label key={key}>
+                      {
+                        {
+                          width: 'Width (px)',
+                          height: 'Height (px)',
+                          frameRate: 'Frame rate (fps)',
+                        }[key]
+                      }
+                      <input
+                        type="number"
+                        min={1}
+                        step={key === 'frameRate' ? 0.001 : 1}
+                        value={settings[key]}
+                        onChange={(event) => update({ [key]: Number(event.target.value) })}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <label className="template-settings-check">
+                  <input
+                    type="checkbox"
+                    checked={settings.backgroundColor === 'transparent'}
+                    onChange={(event) =>
+                      update({ backgroundColor: event.target.checked ? 'transparent' : '#000000' })
+                    }
+                  />
+                  Transparent background
+                </label>
+                <label>
+                  Background color
+                  <input
+                    type="color"
+                    value={colorPickerValue(settings.backgroundColor)}
+                    onChange={(event) => update({ backgroundColor: event.target.value })}
+                  />
+                </label>
+                <h3>Render modes</h3>
+                <label className="template-settings-check">
+                  <input
+                    type="checkbox"
+                    checked={settings.supportsRealTime}
+                    onChange={(event) => update({ supportsRealTime: event.target.checked })}
+                  />
+                  Real-time playback
+                </label>
+                <label className="template-settings-check">
+                  <input
+                    type="checkbox"
+                    checked={settings.supportsNonRealTime}
+                    onChange={(event) => update({ supportsNonRealTime: event.target.checked })}
+                  />
+                  Non-real-time rendering
+                </label>
+                <p>
+                  Templates containing media or audio remain real-time-only. Canvas resizing uses
+                  each layer's layout constraints.
+                </p>
+              </>
+            ) : null}
+            {section === 'timing' ? (
+              <>
+                <h3>Data transitions</h3>
+                <label>
+                  Data change fade (frames)
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={settings.updateTransitionFrames}
+                    onChange={(event) =>
+                      update({ updateTransitionFrames: Number(event.target.value) })
+                    }
+                  />
+                </label>
+                <label>
+                  When new data arrives during a fade
+                  <select
+                    value={settings.updateInterruption}
+                    onChange={(event) =>
+                      update({ updateInterruption: event.target.value as 'queue' | 'replace' })
+                    }
+                  >
+                    <option value="queue">Finish current fade first</option>
+                    <option value="replace">Jump to newest data</option>
+                  </select>
+                </label>
+                <p>
+                  Changing frame rate keeps animation keyframes at their authored frame numbers.
+                </p>
+              </>
+            ) : null}
+            {section === 'canvas' ? (
+              <>
+                <h3>Canvas display</h3>
+                {(
+                  [
+                    ['showRulers', 'Rulers'],
+                    ['showActionSafe', 'Action safe area'],
+                    ['showTitleSafe', 'Title safe area'],
+                    ['showCenterMarker', 'Center marker'],
+                    ['dimOutsideCanvas', 'Dim outside canvas'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label className="template-settings-check" key={key}>
+                    <input
+                      type="checkbox"
+                      checked={settings.layout[key]}
+                      onChange={(event) => updateLayout({ [key]: event.target.checked })}
+                    />
+                    {label}
+                  </label>
+                ))}
+                <h3>Snapping</h3>
+                {(
+                  [
+                    ['snappingEnabled', 'Enable snapping'],
+                    ['snapToGrid', 'Snap to grid'],
+                    ['snapToGuides', 'Snap to guides'],
+                    ['snapToLayers', 'Snap to layers'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label className="template-settings-check" key={key}>
+                    <input
+                      type="checkbox"
+                      checked={settings.layout[key]}
+                      onChange={(event) => updateLayout({ [key]: event.target.checked })}
+                    />
+                    {label}
+                  </label>
+                ))}
+                <div className="template-settings-grid">
+                  <label>
+                    Grid size (px)
+                    <input
+                      type="number"
+                      min={1}
+                      value={settings.layout.gridSize}
+                      onChange={(event) => updateLayout({ gridSize: Number(event.target.value) })}
+                    />
+                  </label>
+                  <label>
+                    Snap distance (px)
+                    <input
+                      type="number"
+                      min={0}
+                      value={settings.layout.snapThreshold}
+                      onChange={(event) =>
+                        updateLayout({ snapThreshold: Number(event.target.value) })
+                      }
+                    />
+                  </label>
+                </div>
+                <label>
+                  Canvas bounds
+                  <select
+                    value={settings.layout.boundsMode}
+                    onChange={(event) =>
+                      updateLayout({ boundsMode: event.target.value as 'allow' | 'contain' })
+                    }
+                  >
+                    <option value="allow">Allow layers outside canvas</option>
+                    <option value="contain">Keep layers inside canvas</option>
+                  </select>
+                </label>
+                <label>
+                  Overflow preview
+                  <select
+                    value={settings.layout.overflowPreview}
+                    onChange={(event) =>
+                      updateLayout({ overflowPreview: event.target.value as 'visible' | 'clip' })
+                    }
+                  >
+                    <option value="visible">Show content outside canvas</option>
+                    <option value="clip">Clip to canvas</option>
+                  </select>
+                </label>
+                <p>Each template keeps its own guides and timeline folders.</p>
+              </>
+            ) : null}
+            {section === 'inheritance' ? (
+              <>
+                <h3>Template inheritance</h3>
+                <p>
+                  Checked templates follow these set defaults. Uncheck a template to keep custom
+                  settings. New templates inherit by default.
+                </p>
+                <div className="template-settings-template-actions">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInheritance(
+                        Object.fromEntries(
+                          projectSet!.templates.map((template) => [template.id, true]),
+                        ),
+                      )
+                    }
+                  >
+                    Apply defaults to all templates
+                  </button>
+                </div>
+                {projectSet?.templates.map((template) => (
+                  <label className="template-settings-check" key={template.id}>
+                    <input
+                      type="checkbox"
+                      checked={inheritance[template.id] ?? true}
+                      onChange={(event) =>
+                        setInheritance((current) => ({
+                          ...current,
+                          [template.id]: event.target.checked,
+                        }))
+                      }
+                    />
+                    {template.name}
+                    <small>
+                      {inheritance[template.id] !== false ? 'Uses set defaults' : 'Custom settings'}
+                    </small>
+                  </label>
+                ))}
+              </>
+            ) : null}
+          </fieldset>
+        </div>
+        {error ? (
+          <p role="alert" className="template-settings-error">
+            {error}
+          </p>
+        ) : null}
+        <footer>
+          <span>Saved in the .ogp template set.</span>
+          <button type="button" onClick={close}>
+            Cancel
+          </button>
+          <button type="button" disabled={!projectSet} onClick={() => apply(false)}>
+            Apply
+          </button>
+          <button type="button" disabled={!projectSet} onClick={() => apply(true)}>
+            OK
+          </button>
+        </footer>
+      </section>
+    </div>,
+    document.body,
+  );
+}

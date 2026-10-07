@@ -7,7 +7,8 @@ import { createOGrafAuthoringHost } from '../apps/mcp-server/src/index';
 import { createOGrafMcpServer } from '../apps/mcp-server/src/mcpServer';
 
 const CONTRACT_VERSION = 1;
-const MAX_CONTRACT_BYTES = 181_000;
+// Includes template-set commands and crop geometry alongside renderer/preset contracts.
+const MAX_CONTRACT_BYTES = 205_000;
 
 function markdownFor(tools: Awaited<ReturnType<Client['listTools']>>['tools']): string {
   const rows = tools.map((tool) => {
@@ -73,7 +74,7 @@ async function generatedFiles() {
     const contractBytes = new TextEncoder().encode(json).byteLength;
     if (contractBytes > MAX_CONTRACT_BYTES) {
       throw new Error(
-        `Generated MCP contract is ${contractBytes} bytes; W2 budget is ${MAX_CONTRACT_BYTES}.`,
+        `Generated MCP contract is ${contractBytes} bytes; budget is ${MAX_CONTRACT_BYTES}.`,
       );
     }
     return {

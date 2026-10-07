@@ -22,5 +22,20 @@ are distributed under the same upstream license.
 
 ## Chart.js
 
-Chart layers use [Chart.js](https://github.com/chartjs/Chart.js), licensed under MIT. Exports
-containing a chart include its upstream license at `licenses/chartjs-LICENSE.txt`.
+The optional standalone Chart.js renderer plugin uses
+[Chart.js](https://github.com/chartjs/Chart.js), licensed under MIT. Studio's core does not bundle
+this engine. Plugin packages include the adapter and upstream notices in `LICENSE.txt`; exported
+graphics retain those exact notices under their pinned plugin's directory.
+Its bundled [`@kurkle/color`](https://github.com/kurkle/color) dependency is also MIT; new plugin
+bundles include its full notice alongside the Chart.js notice. The adapter's AGPL declaration
+does not replace the upstream components' MIT declarations.
+
+## Plugin integrity and module inspection
+
+Renderer plugin hashing uses [@noble/hashes](https://github.com/paulmillr/noble-hashes) under MIT.
+The upstream notice is included in
+[noble-hashes-LICENSE.txt](../apps/editor/public/third-party/noble-hashes-LICENSE.txt).
+Module inspection uses [es-module-lexer](https://github.com/guybedford/es-module-lexer), also MIT;
+its notice is included in
+[es-module-lexer-LICENSE.txt](../apps/editor/public/third-party/es-module-lexer-LICENSE.txt).
+Both notices are also included under `licenses/` in exported graphic packages.

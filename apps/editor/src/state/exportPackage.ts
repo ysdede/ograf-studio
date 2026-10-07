@@ -20,12 +20,18 @@ export type ExportZipResult = ExportArtifacts & {
   saveResult: 'saved' | 'cancelled' | 'downloaded';
 };
 
-/** Packages only an OGraf-certified project; no save/download starts before all checks pass. */
-export async function exportProjectAsZip(
+export interface CertifiedProjectPackage {
+  artifacts: ExportArtifacts;
+  compatibility: OGrafCompatibilityResult;
+  blob: Blob;
+}
+
+/** Builds a standalone certified OGraf ZIP without opening a save dialog. */
+export async function createCertifiedProjectPackage(
   project: Project,
   composition: Composition,
   profile?: ExportProfile,
-): Promise<ExportZipResult> {
+): Promise<CertifiedProjectPackage> {
   const snapshot = structuredClone(project);
   const snapshotComposition = structuredClone(composition);
   let artifacts = buildExportArtifacts(snapshot, snapshotComposition, profile);
@@ -53,9 +59,23 @@ export async function exportProjectAsZip(
     zip.file(resource.path, resource.data, { base64: resource.base64 });
   }
   const blob = await zip.generateAsync({ type: 'blob' });
+  return { artifacts, compatibility, blob };
+}
+
+/** Packages only an OGraf-certified project; no save/download starts before all checks pass. */
+export async function exportProjectAsZip(
+  project: Project,
+  composition: Composition,
+  profile?: ExportProfile,
+): Promise<ExportZipResult> {
+  const { artifacts, compatibility, blob } = await createCertifiedProjectPackage(
+    project,
+    composition,
+    profile,
+  );
   const saveResult = await saveBlobToFile(
     blob,
-    `${snapshot.name || 'untitled'}${profile?.fileNameSuffix ?? ''}.ograf.zip`,
+    `${project.name || 'untitled'}${profile?.fileNameSuffix ?? ''}.ograf.zip`,
     ZIP_FILE_TYPES,
   );
   return { ...artifacts, compatibility, saveResult };

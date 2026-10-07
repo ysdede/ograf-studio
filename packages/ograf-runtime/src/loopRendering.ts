@@ -13,6 +13,8 @@ import {
   effectParameterValue,
   sampleEffectStack,
   isGradientStopOffsetProperty,
+  isRevealAnimationProperty,
+  revealPropertyDefault,
   parseShaderAnimationProperty,
   shaderAnimationPropertySpec,
   getShaderAnimationValue,
@@ -22,11 +24,19 @@ import {
   type LayerAnimationTracks,
   type LayerEffects,
   type LayerTransform,
+  type LayerCrop,
+  layerCropPolygon,
 } from '@ograf-editor/scene-model';
 import { applyAnimatedPaint, resolveBoundEffects, resolveBoundElement } from './renderElement';
 import { renderPatternAtElapsed } from './patternRendering';
+import {
+  applyRevealToComposite,
+  REVEAL_CHANGED_EVENT,
+  type RevealInsets,
+} from './revealPresentation';
 
 export interface CompiledLayerVisualState {
+  crop?: LayerCrop;
   transform: LayerTransform;
   effects: LayerEffects;
   paintTracks: LayerAnimationTracks;
@@ -128,8 +138,14 @@ export function interpolateCompiledLayerVisualState(
   const boundElement = resolveBoundElement(layer, data);
   for (const property of paintProperties) {
     const shader = shaderAnimationPropertySpec(boundElement, property);
-    if (!isGradientStopOffsetProperty(property) && property !== 'strokeWidth' && !shader) continue;
-    const fallback = shader ? getShaderAnimationValue(boundElement, property) : 0;
+    const reveal = isRevealAnimationProperty(property);
+    if (!isGradientStopOffsetProperty(property) && property !== 'strokeWidth' && !shader && !reveal)
+      continue;
+    const fallback = shader
+      ? getShaderAnimationValue(boundElement, property)
+      : reveal
+        ? revealPropertyDefault(property)
+        : 0;
     const from = source.paintTracks[property]?.[0]?.value ?? fallback;
     const to = target.paintTracks[property]?.[0]?.value ?? (shader ? fallback : from);
     const eased = incomingProgress(layer, property, targetFrame, clampedProgress);
@@ -148,6 +164,7 @@ export function interpolateCompiledLayerVisualState(
     effects,
     paintTracks,
     paintFrame: 0,
+    ...(layer.crop ? { crop: layer.crop } : {}),
     ...(layer.element.type === 'pattern'
       ? { patternFrame: (progress < 1 ? source.patternFrame : target.patternFrame) ?? 0 }
       : {}),
@@ -237,6 +254,7 @@ export function sampleCompiledLayerVisualState(
       !isGradientStopOffsetProperty(property) &&
       property !== 'strokeWidth' &&
       property !== 'motionPathProgress' &&
+      !isRevealAnimationProperty(property) &&
       !shader
     )
       continue;
@@ -259,7 +277,9 @@ export function sampleCompiledLayerVisualState(
         ? layer.element.strokeWidth
         : property === 'motionPathProgress'
           ? (layer.motionPath?.progress ?? 0)
-          : 0;
+          : isRevealAnimationProperty(property)
+            ? revealPropertyDefault(property)
+            : 0;
     const baseValue = getTrackValueAtFrame(
       layer.animationTracks[property] ?? [],
       baseFrame,
@@ -281,8 +301,69 @@ export function sampleCompiledLayerVisualState(
     ...lit,
     paintTracks,
     paintFrame: 0,
+    ...(layer.crop ? { crop: layer.crop } : {}),
     ...(layer.element.type === 'pattern' ? { patternFrame: loopElapsedFrames ?? 0 } : {}),
   };
+}
+
+/** `clip-path` for a layer's wipe insets, or '' when nothing is hidden. */
+export function revealClipPath(tracks: LayerAnimationTracks): string {
+  const inset = (property: 'clipTop' | 'clipRight' | 'clipBottom' | 'clipLeft') =>
+    Math.min(1, Math.max(0, tracks[property]?.[0]?.value ?? 0));
+  const top = inset('clipTop');
+  const right = inset('clipRight');
+  const bottom = inset('clipBottom');
+  const left = inset('clipLeft');
+  if (!top && !right && !bottom && !left) return '';
+  return `inset(${top * 100}% ${right * 100}% ${bottom * 100}% ${left * 100}%)`;
+}
+
+/**
+ * Wipes clip the layer's content child, leaving the host's own clip-path to a clipping parent.
+ * Only a host this function clipped is ever cleared, so other clip owners are left alone.
+ */
+export function applyRevealClip(
+  host: HTMLElement,
+  tracks: LayerAnimationTracks,
+  crop?: LayerCrop,
+): void {
+  const target = host.firstElementChild as HTMLElement | null;
+  const values = ['clipTop', 'clipRight', 'clipBottom', 'clipLeft'].map((property) =>
+    Math.min(1, Math.max(0, tracks[property as keyof LayerAnimationTracks]?.[0]?.value ?? 0)),
+  ) as RevealInsets;
+  const polygon = crop ? layerCropPolygon(crop, values) : undefined;
+  const clip = polygon
+    ? polygon.length
+      ? `polygon(${polygon.map((point) => `${point.x * 100}% ${point.y * 100}%`).join(', ')})`
+      : 'inset(0% 100% 0% 0%)'
+    : revealClipPath(tracks);
+  if (clip && target?.dataset) {
+    target.style.clipPath = clip;
+    target.dataset.ografRevealClip = 'true';
+  } else if (target?.dataset?.ografRevealClip) {
+    target.style.clipPath = '';
+    delete target.dataset.ografRevealClip;
+  }
+  const previousCrop = host.dataset?.ografLayerCrop;
+  const nextCrop = crop ? JSON.stringify(crop.points) : undefined;
+  const previous = host.dataset?.ografRevealInsets;
+  const next = values.some((value) => value > 0) ? JSON.stringify(values) : undefined;
+  if (host.dataset) {
+    if (next) host.dataset.ografRevealInsets = next;
+    else delete host.dataset.ografRevealInsets;
+    if (nextCrop) host.dataset.ografLayerCrop = nextCrop;
+    else delete host.dataset.ografLayerCrop;
+  }
+  for (const output of host.querySelectorAll?.<HTMLCanvasElement>('canvas') ?? []) {
+    if (output.dataset.ografShaderEffectOutput === 'true') applyRevealToComposite(host, output);
+  }
+  if (
+    (previous !== next || previousCrop !== nextCrop) &&
+    typeof host.dispatchEvent === 'function'
+  ) {
+    const EventConstructor = host.ownerDocument.defaultView?.Event ?? Event;
+    host.dispatchEvent(new EventConstructor(REVEAL_CHANGED_EVENT, { bubbles: true }));
+  }
 }
 
 export function applyCompiledLayerVisualState(
@@ -298,8 +379,10 @@ export function applyCompiledLayerVisualState(
     height: transform.height,
     rotation: transform.rotation,
     opacity: transform.opacity,
+    scale: Math.max(0, state.paintTracks.scale?.[0]?.value ?? 1),
     transformOrigin: `${transform.transformOriginX * 100}% ${transform.transformOriginY * 100}%`,
   });
+  applyRevealClip(element, state.paintTracks, state.crop);
   applyLayerEffectsFilter(element, state.effects, elapsedMs);
   applyAnimatedPaint(element, state.paintTracks, state.paintFrame);
   if (state.patternFrame !== undefined) renderPatternAtElapsed(element, state.patternFrame);

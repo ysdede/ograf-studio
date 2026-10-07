@@ -13,6 +13,7 @@ import {
   isMediaPaint,
   isProjectSourcePath,
   migrateProject,
+  validateRendererPluginSnapshot,
   PROJECT_DOCUMENT_VERSION,
   type Element,
   type FieldDefinition,
@@ -37,6 +38,7 @@ const SUPPORTED_ELEMENTS = new Set<Element['type']>([
   'lottie',
   'pattern',
   'shader',
+  'chart',
 ]);
 
 type UnknownRecord = Record<string, unknown>;
@@ -750,6 +752,26 @@ function projectFromDescriptor(
   const fieldByKey = new Map(dataFields.map((field) => [field.key, field]));
   const layers: Layer[] = [];
   const mainDirectory = dirname(mainPath);
+  const rendererPlugins = (descriptor.rendererPlugins ?? []).map((compiled) => {
+    const { moduleUrl, ...snapshot } = compiled;
+    const errors = validateRendererPluginSnapshot(snapshot);
+    if (errors.length) throw new Error(`Cannot import renderer plugin: ${errors.join(' ')}`);
+    if (moduleUrl) {
+      const sourcePath = resolvePackagePath(mainDirectory, moduleUrl);
+      const sourceBytes = sourcePath ? entries.get(sourcePath) : undefined;
+      if (sourceBytes && decodeText(sourceBytes) !== snapshot.source)
+        throw new Error(
+          `Renderer plugin ${snapshot.manifest.id} package source differs from its pinned snapshot.`,
+        );
+      const licensePath = sourcePath ? `${dirname(sourcePath)}/LICENSE.txt` : undefined;
+      const licenseBytes = licensePath ? entries.get(licensePath) : undefined;
+      if (licenseBytes && decodeText(licenseBytes) !== snapshot.licenseText)
+        throw new Error(
+          `Renderer plugin ${snapshot.manifest.id} package license differs from its pinned snapshot.`,
+        );
+    }
+    return clone(snapshot);
+  });
   const manifestDirectory = dirname(manifestPath);
   const ordinaryById = new Map(descriptor.layers.map((layer) => [layer.id, layer]));
   const collectionsById = new Map(
@@ -924,6 +946,7 @@ function projectFromDescriptor(
     transitions: lifecycle.transitions,
     dataFields,
     runtimeCollections,
+    rendererPlugins,
     patterns: [
       ...new Map([
         ...compiledEntries.flatMap(({ compiled }) =>

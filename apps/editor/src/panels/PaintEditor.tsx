@@ -19,6 +19,7 @@ import { shaderPaintWithPatch } from '../state/shaderResources';
 import { SHADER_RESOURCE_MIME, shaderPaintFromResourceDrag } from '../state/shaderDrag';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
 import { mediaPaintReadyToCommit } from './mediaPaintDraft';
+import { SourceCropEditor } from './SourceCropEditor';
 import { MEDIA_FILE_ACCEPT, mediaFileImportError } from './mediaFileImport';
 import './PaintEditor.css';
 
@@ -347,6 +348,10 @@ function MediaPaintControls({
   const mediaAssets = composition.assets.filter((asset) => asset.kind === 'media');
   const imageAssets = composition.assets.filter((asset) => asset.kind === 'image');
   const patch = (next: Partial<MediaPaint>) => onChange(createMediaPaint({ ...value, ...next }));
+  const cropReference = value.source.kind === 'clip' ? value.source.src : value.source.fallback;
+  const cropPreview = cropReference?.startsWith('asset:')
+    ? composition.assets.find((asset) => asset.id === cropReference.slice('asset:'.length))?.dataUri
+    : cropReference;
 
   return (
     <div className="media-paint-controls">
@@ -527,6 +532,13 @@ function MediaPaintControls({
           <option value="fill">Stretch</option>
         </select>
       </PropertyRow>
+      <SourceCropEditor
+        value={value.crop}
+        src={cropPreview}
+        video={value.source.kind === 'clip'}
+        disabled={disabled}
+        onChange={(crop) => patch({ crop })}
+      />
       <div className="inspector-grid">
         <PropertyRow help="Horizontal focal position." className="inspector-row">
           <span>Position X</span>

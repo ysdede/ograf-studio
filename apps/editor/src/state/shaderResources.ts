@@ -2,6 +2,7 @@ import {
   getElementShaderPaint,
   getElementShaderPaints,
   inspectShaderElement,
+  inspectShaderResourcePaint,
   inspectShaderSource,
   normalizeShaderParameterValue,
   type ComponentDefinition,
@@ -45,7 +46,7 @@ export function shaderResourceTarget(target: ShaderResourceTarget): ShaderResour
       };
 }
 
-export type ShaderResourcePatch = Partial<Omit<ShaderPaint, 'type'>>;
+export type ShaderResourcePatch = Partial<Omit<ShaderPaint, 'type' | 'packProvenance'>>;
 
 export type ShaderResourceUsage = ShaderResourceTarget & {
   key: string;
@@ -67,6 +68,32 @@ export function shaderResourceKey(target: ShaderResourceTarget): string {
   ]);
 }
 
+/** An effect-only shader needs the preceding stack image rather than a stored image input. */
+export function shaderResourceIsEffectOnly(paint: ShaderPaint): boolean {
+  return (
+    !inspectShaderElement(paint).valid &&
+    inspectShaderElement(paint, { channel0Provided: true }).valid
+  );
+}
+
+// Inert 8×8 checkerboard, used only to show effect-only resources outside a layer stack.
+const EFFECT_PREVIEW_IMAGE =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAIUlEQVR4nGM4e/bsfxDW1dUFY3Q+A0EFuCRgfMIKBoEbAAsHnYFFmaZlAAAAAElFTkSuQmCC';
+
+/** Never persist the preview texture: saved shaders reserve iChannel0 for their future stack. */
+export function shaderResourcePreviewPaint(paint: ShaderPaint): ShaderPaint {
+  if (!shaderResourceIsEffectOnly(paint)) return paint;
+  return {
+    ...structuredClone(paint),
+    inputImage: {
+      source: EFFECT_PREVIEW_IMAGE,
+      name: 'Preview checkerboard — not applied',
+      wrap: 'repeat',
+      filter: 'nearest',
+    },
+  };
+}
+
 /** Saved project shaders shown in Resources. Applied object paints are edited in Properties. */
 export function collectStoredShaderResources(project: Project): ShaderResourceUsage[] {
   return (project.shaders ?? []).map((resource) => ({
@@ -75,7 +102,7 @@ export function collectStoredShaderResources(project: Project): ShaderResourceUs
     label:
       (typeof resource.paint.name === 'string' ? resource.paint.name.trim() : '') ||
       'Project shader',
-    usageLabel: 'Project shader',
+    usageLabel: shaderResourceIsEffectOnly(resource.paint) ? 'Effect shader' : 'Project shader',
     compositionName: 'Project library',
     paint: resource.paint,
     locked: false,
@@ -220,7 +247,7 @@ export function preserveShaderParameterValues(
 export function shaderPaintWithPatch(
   current: ShaderPaint,
   patch: ShaderResourcePatch,
-  options: { channel0Provided?: boolean } = {},
+  options: { channel0Provided?: boolean; libraryResource?: boolean } = {},
 ): ShaderPaint {
   if ('type' in patch) throw new Error('A shader resource edit cannot change its paint type.');
   for (const key of Object.keys(patch)) {
@@ -263,11 +290,21 @@ export function shaderPaintWithPatch(
     speed: patch.speed ?? current.speed,
     resolutionScale: patch.resolutionScale ?? current.resolutionScale,
     parameters,
+    ...(current.packProvenance
+      ? {
+          packProvenance: {
+            ...current.packProvenance,
+            reference: { ...current.packProvenance.reference },
+          },
+        }
+      : {}),
     ...(inputImage
       ? { inputImage: inputImageChanged ? structuredClone(inputImage) : inputImage }
       : {}),
   };
-  const inspection = inspectShaderElement(next, options);
+  const inspection = options.libraryResource
+    ? inspectShaderResourcePaint(next)
+    : inspectShaderElement(next, options);
   if (!inspection.valid) throw new Error(inspection.errors.join('\n'));
   return next;
 }

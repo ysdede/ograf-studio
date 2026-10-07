@@ -1,6 +1,6 @@
 ---
 name: ograf-authoring
-description: Create, inspect, animate, review, validate, certify, save, and export editable EBU OGraf-compatible broadcast graphics through OGraf Studio MCP. Use for lower thirds, scoreboards, tickers, Lottie layers, shader and Media paints, exposed shader animation, procedural pattern presets, composable effects stacks, semantic scene authoring, Brand Kits, finite repeaters, runtime GDD collections, reusable components, HTML5 broadcast templates, .ogs source, .ograf.zip packages, per-property animation, Animate In/Out motion, data binding, interactive visual rules, and OGraf compliance work.
+description: Create, inspect, animate, review, validate, certify, save, and export editable EBU OGraf-compatible broadcast graphics through OGraf Studio MCP. Use for lower thirds, scoreboards, tickers, Lottie layers, shader and Media paints, exposed shader animation, procedural pattern presets, composable effects stacks, semantic scene authoring, Brand Kits, finite repeaters, runtime GDD collections, reusable components, HTML5 broadcast templates, .ogs templates, .ogp template sets, inherited defaults, layer/source/canvas crops, .ograf.zip packages, per-property animation, Animate In/Out motion, data binding, interactive visual rules, and OGraf compliance work.
 ---
 
 # OGraf Authoring
@@ -99,6 +99,20 @@ tools certify the exact compiled artifacts and fail closed when the editor is un
   layer—arbitrary Photoshop raster/vector output is not semantically decomposed into editable
   objects.
 
+## Template sets and cropping
+
+Use `.ogp` for a template set and `.ogs` for one editable template. Discover `templateSets` and
+`elements` capabilities before editing them. `ograf_get_template_set` reads the live set and returns
+an opaque set revision; use it with `ograf_update_template_set`. It is distinct from the numeric
+project revision used by `ograf_apply_operations`. Re-read the active project after template switches
+or shared defaults change. Template-set operations require the connected editor.
+
+Use `set_layer_crop` for any visual layer, source crops for images/sequences or Media Cue visuals,
+and `set_composition.crop` only for the output canvas. Keep normalized source/layer fractions distinct
+from canvas pixels. Crop changes preserve source assets and animation timing. Read
+[template sets and crops](./references/template-sets-and-crops.md) for commands, inheritance,
+group coordinates, reset, and file boundaries.
+
 ## Editable vector paths
 
 Available in Studio 0.14 and later. Discover the running server's capabilities before use.
@@ -131,6 +145,10 @@ After Effects, HbbTV, or other target-renderer parity, so report those separatel
 ## Chart.js layers
 
 See [charts.md](./references/charts.md) for chart authoring and verification.
+For versioned chart providers and Configuration trust/install boundaries, read
+[renderer-plugins.md](./references/renderer-plugins.md) before changing a provider. For installed
+data-only entrance/exit packs, read [animation-plugins.md](./references/animation-plugins.md).
+For installed GLSL packs and copied shader attribution, read [shader-plugins.md](./references/shader-plugins.md).
 
 ## Composable effects
 

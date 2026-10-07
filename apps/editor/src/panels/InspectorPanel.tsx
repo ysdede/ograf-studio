@@ -7,6 +7,8 @@ import { usePaneRequestStore } from '../state/paneRequestStore';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { EffectStackEditor } from './EffectStackEditor';
 import { ImageSourceEditor } from './ImageSourceEditor';
+import { SourceCropEditor } from './SourceCropEditor';
+import { LayerCropEditor } from './LayerCropEditor';
 import { LayerLightingEditor } from './LayerLightingEditor';
 import {
   getEffectStack,
@@ -776,6 +778,13 @@ export function InspectorPanel() {
           )}
         </CollapsibleSection>
 
+        {layer.element.type !== 'audio' ? (
+          <CollapsibleSection sectionId="properties.crop" title="Crop">
+            <LayerCropEditor
+              layerIds={selectedLayerIds.includes(layer.id) ? selectedLayerIds : [layer.id]}
+            />
+          </CollapsibleSection>
+        ) : null}
         <CollapsibleSection sectionId="properties.motion" title="Animate In / Out">
           <LayerMotionEditor
             composition={composition}
@@ -893,7 +902,7 @@ export function InspectorPanel() {
           )}
 
           {layer.element.type === 'chart' && (
-            <ChartEditor element={layer.element} onChange={setElement} />
+            <ChartEditor layerId={layer.id} element={layer.element} onChange={setElement} />
           )}
 
           {layer.element.type === 'text' && (
@@ -1560,6 +1569,12 @@ export function InspectorPanel() {
 
           {layer.element.type === 'image-sequence' && (
             <>
+              <SourceCropEditor
+                value={layer.element.crop}
+                src={layer.element.frames[0]}
+                disabled={layer.isLocked}
+                onChange={(crop) => updateLayerElement(layer.id, { crop })}
+              />
               {composition.assets.length > 0 && (
                 <PropertyRow
                   help={

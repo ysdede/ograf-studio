@@ -99,6 +99,19 @@
   pointer-events: none;
 }
 
+.canvas-output-crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.canvas-output-crop > div {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #69a9ff;
+  box-shadow: 0 0 0 100000px rgb(0 0 0 / 40%);
+}
+
 .canvas-safe-area {
   position: absolute;
   box-sizing: border-box;
@@ -448,4 +461,18 @@
 .canvas-stage .moveable-rotation-control:active,
 .canvas-stage .moveable-around-control:active {
   cursor: grabbing !important;
+}
+.layer-crop-selection-target {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.canvas-empty-template-set {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
 }

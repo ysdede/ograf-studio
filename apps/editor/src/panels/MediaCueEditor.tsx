@@ -7,6 +7,7 @@ import {
 } from '@ograf-editor/scene-model';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
 import { WebcamPreviewControls } from '../components/WebcamPreviewControls';
+import { SourceCropEditor } from './SourceCropEditor';
 import './MediaCueEditor.css';
 
 export function MediaCueEditor({ cue }: { cue: MediaCue }) {
@@ -21,6 +22,10 @@ export function MediaCueEditor({ cue }: { cue: MediaCue }) {
   const trimmedDurationMs = mediaCueTrimmedDurationMs(cue, composition.assets);
   const effectiveDurationFrames = mediaCueEffectiveDurationFrames(cue, composition);
   const update = (patch: Partial<MediaCue>) => updateMediaCue(cue.id, patch);
+  const cropSource = activeSource?.kind === 'clip' ? activeSource.src : activeSource?.fallback;
+  const cropPreview = cropSource?.startsWith('asset:')
+    ? composition.assets.find((asset) => asset.id === cropSource.slice('asset:'.length))?.dataUri
+    : cropSource;
 
   const addSource = (value: string) => {
     if (!value) return;
@@ -150,6 +155,16 @@ export function MediaCueEditor({ cue }: { cue: MediaCue }) {
             <option value="fill">Stretch</option>
           </select>
         </label>
+        <SourceCropEditor
+          value={cue.visual.crop}
+          src={cropPreview}
+          video={activeSource?.kind === 'clip' && activeSource.mediaType === 'video'}
+          disabled={
+            !cue.visual.targetLayerId ||
+            (activeSource?.kind === 'clip' && activeSource.mediaType === 'audio')
+          }
+          onChange={(crop) => update({ visual: { ...cue.visual, crop } })}
+        />
         <div className="media-cue-inline-fields">
           <label>
             Position X

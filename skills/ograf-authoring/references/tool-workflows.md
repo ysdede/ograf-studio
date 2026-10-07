@@ -106,6 +106,8 @@ Supported operation discriminators:
   `ungroup_timeline_group`
 - Assets: `add_asset`, `update_asset`, `remove_asset`; use the separate `ograf_import_asset` and
   `ograf_import_svg_bundle` tools when payloads already exist under the configured workspace
+- Plugin catalog: `remove_renderer_plugin` removes an exact unused provider snapshot; it never
+  installs/uninstalls or trusts code. See [renderer-plugins.md](./renderer-plugins.md).
 - Layers: `add_layer`, `duplicate_group`, `remove_layer`, `rename_layer`, `set_layer_flags`,
   `set_layer_layout`, `set_layer_semantics`, `create_lower_third`, `create_bug`, `create_ticker`,
   `create_scoreboard`, `create_clock`, `create_repeater`, `group_layers`, `ungroup_layers`,

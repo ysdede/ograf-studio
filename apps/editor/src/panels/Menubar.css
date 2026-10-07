@@ -24,7 +24,48 @@
 }
 
 .menubar-project-name {
+  max-width: 240px;
+  overflow: hidden;
+  padding: 2px 4px;
   color: var(--text-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  font: inherit;
+  font-size: var(--ui-font-size-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.menubar-project-name:hover,
+.menubar-project-name:focus-visible {
+  color: var(--text-heading);
+  border-color: var(--border-strong);
+}
+
+.menubar-project-name-input {
+  width: 220px;
+  min-width: 100px;
+  height: 24px;
+  padding: 2px 4px;
+  color: var(--text-heading);
+  background: var(--bg-panel);
+  border: 1px solid var(--accent, #69a9ff);
+  border-radius: 3px;
+  font: inherit;
+  font-size: var(--ui-font-size-compact);
+}
+
+.menubar-template-navigator {
+  max-width: 190px;
+  height: 22px;
+  padding: 0 5px;
+  color: var(--text-heading);
+  background: var(--bg-raised, #252525);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  font: inherit;
   font-size: var(--ui-font-size-compact);
 }
 
@@ -56,6 +97,10 @@
 
 .menubar-edit-menu {
   width: min(370px, calc(100vw - 24px));
+}
+
+.menubar-file-menu {
+  width: 240px;
 }
 
 .menubar-actions .menubar-edit-menu > button {

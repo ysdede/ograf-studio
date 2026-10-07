@@ -20,6 +20,7 @@ import {
   type AgentStripRequest,
 } from './agentCapture';
 import type { AgentLayerReference } from './agentLayerReference';
+import { handleTemplateSetRequest } from './templateSetBridge';
 
 interface AgentBridgeStatus {
   connected: boolean;
@@ -325,6 +326,12 @@ export function finishAgentChatTurn(
 }
 
 type BridgeMessage =
+  | {
+      type: 'template-set.request';
+      requestId: string;
+      expiresAt: number;
+      request: Parameters<typeof handleTemplateSetRequest>[0];
+    }
   | { type: 'editor.ack'; revision: number }
   | { type: 'editor.error'; message: string }
   | { type: 'heartbeat.request'; requestId: string }
@@ -442,7 +449,11 @@ export function useAgentBridge(): void {
           return;
         }
         status({ connected: true, authoritative: true, activity: 'Agent connected' });
-        send({ type: 'editor.hello', project: useProjectStore.getState().project });
+        send({
+          type: 'editor.hello',
+          project: useProjectStore.getState().project,
+          capabilities: ['template-sets-v1'],
+        });
       });
       socket.addEventListener('message', async (event) => {
         let message: BridgeMessage;
@@ -650,6 +661,33 @@ export function useAgentBridge(): void {
                   result: { valid: false, checks: [], errors: [detail] },
                 });
                 status({ activity: 'Agent output certification failed' });
+              }
+            });
+          return;
+        }
+        if (message.type === 'template-set.request') {
+          browserWorkQueue = browserWorkQueue
+            .catch(() => undefined)
+            .then(() => {
+              try {
+                if (Date.now() >= message.expiresAt)
+                  throw new Error(
+                    'Template-set request expired before execution; no change was made.',
+                  );
+                const result = handleTemplateSetRequest(message.request);
+                send({
+                  type: 'template-set.result',
+                  requestId: message.requestId,
+                  result,
+                  project: useProjectStore.getState().project,
+                });
+                status({ activity: 'Template-set request completed' });
+              } catch (cause) {
+                send({
+                  type: 'template-set.result',
+                  requestId: message.requestId,
+                  error: cause instanceof Error ? cause.message : String(cause),
+                });
               }
             });
           return;

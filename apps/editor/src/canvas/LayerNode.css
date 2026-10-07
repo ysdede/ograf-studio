@@ -26,9 +26,9 @@
 
 .layer-content-host :is([data-inline-text-editor='true']) {
   cursor: text;
-  outline: 2px solid #ff3b7a;
-  caret-color: #ff3b7a;
-  caret-shape: block;
+  outline: 1px solid var(--accent);
+  caret-color: auto;
+  caret-shape: bar;
   pointer-events: auto;
   user-select: text;
 }
@@ -78,4 +78,7 @@
   font-size: 12px;
   pointer-events: none;
   user-select: none;
+}
+.layer-node.cropped.selected {
+  outline: none;
 }

@@ -2,16 +2,106 @@
 
 [Back to overview](../README.md) · [AI authoring](AI_AUTHORING.md) · [Development](DEVELOPMENT.md)
 
+## Plugins
+
+Open **Plugins** from the menu. Its dockable pane starts immediately to the right of the **Timeline** tab. Choose
+**Animation**, **Charts** or **Shaders** on the left. The selected category's plugins appear in
+the upper-right area; select a plugin to display its templates below. Click the gear inside its card
+for plugin settings (right-click **Manage plugin…** also works); click the card name to return to templates. The active
+version selector is inside the selected plugin card and applies to both views. Drag, float, detach, resize or close it like any other pane;
+**Plugins** in the menu or **Window → Plugins** brings it back.
+
+All plugin types share the same template cards. Animation presets show their timing and parameter
+controls in **Animation Settings** on the right; shader presets show a single **Shader Preview**
+there. Template browsing and the right-hand controls scroll independently.
+Drag their vertical divider to change the gallery/detail widths. Arrow keys adjust a focused
+divider; double-click it to restore the default width.
+**Find template…**, above the current template gallery, filters charts, animations and shaders
+as you type. Search uses template names, IDs and descriptions; every entered word must match.
+
+Select a plugin card and its exact version, then choose a chart template to create a chart, an animation preset to
+apply motion, or a shader to paint the selected objects. Chart creation uses the selected exact
+provider, not another default.
+
+Click the gear on the selected plugin's card to manage it. Each chart card separates the
+underlying library (for example Chart.js, with its own version, publisher and license) from the
+Studio adapter (integration code, with a separate version, publisher and license). These are
+declared metadata, not verified publisher identity or legal permission.
+
+**Add plugin…** imports a local `.ogsplugin.zip`. **Update…** checks the same plugin ID and kind
+and compares versions and contents before review. Chart JavaScript requires explicit trust;
+animation packs contain validated JSON, not executable code. Shader packs contain GLSL GPU code
+and also require review before preview/application. Updated
+versions install alongside old versions. Version selection, Enable, Details, and removal controls apply to the selected bundle.
+Existing charts retain their exact renderer version; change it explicitly in chart Properties. Templates
+carry their renderer code, but Studio requires approval before executing an unfamiliar plugin.
+See [Renderer plugins](RENDERER_PLUGINS.md) for installation, portability, and the provider API.
+Disabled versions remain manageable, but unavailable versions cannot preview or apply templates.
+
+Bundles use the `.ogsplugin.zip` suffix. Chart rendering is plugin-only; there is no integrated
+fallback. If no chart plugin is installed and enabled, use **Plugins → Add plugin…** to install one. Older
+unconfigured charts can still be edited, but need a renderer selection before preview/export.
+
+Chart bundles contain both adapter and library code. They cannot be swapped independently;
+an application update needs a new compatible bundle. Separately supplied commercial libraries
+(BYOL) are not supported yet. Shared sources and exports contain pinned renderer code, so check
+the applicable licenses before distribution.
+
+### Animation preset packs
+
+Install an animation `.ogsplugin.zip`, select one or more objects, then open **Plugins**, choose
+**Animation** and select the pack's card. **Plugins…** beside **Animate In** or **Animate Out** also opens the preset chooser. Choose the exact pack
+version, a preset, duration in frames, and its numeric controls; click **Apply**. Browsing the
+gallery does not change the project. A group application is one undo step.
+
+Presets create editable keys in the Start-to-first-Step or last-Step-to-End window. Applying one
+replaces keys on its declared channels in that window; other tracks and loops remain unchanged.
+Short durations that collapse separate keys onto the same frame are rejected. Existing clips,
+shaders, gradients and text stay editable. This is whole-layer motion, not a new per-letter text
+animation engine.
+
+The bundled-source example **Broadcast Motion** offers **Slide & Settle**, **Pulse Pop**, and
+**Curtain Reveal**, with both In and Out variants. Build it with `npm run plugin:package:animations`.
+Source retains its exact definitions and last-applied settings, but OGraf playback uses ordinary
+tracks: disabling/removing a pack does not stop an already applied animation. Updating a pack
+never changes existing keys automatically. See [Animation plugins](ANIMATION_PLUGINS.md) for
+the data-only SDK and packaging format.
+
+### Shader packs
+
+Install a shader `.ogsplugin.zip` through the Plugins pane, then choose **Shader** and select the pack's card and version.
+Choose a shader and **Fill**, **Outline** (text only), or **Effect**, according to its declared
+compatibility. **Apply** creates independent editable source and controls and saves a reusable
+copy in **Resources → Shaders**. Identical resources are reused. **Add to Resources** saves without
+applying, including effect-only shaders whose `iChannel0` comes from the layer's effect stack.
+
+Alternatively, drag a shader card onto a canvas object and choose **Fill**, **Outline**, or
+**Effect** from the popup. Empty canvas space uses the current selection. Incompatible choices
+are disabled; Outline requires text. Effect appends an enabled shader with **Normal** blending at
+**100%**. Applying and saving share one undo step. Drag directly onto **Resources → Shaders** to
+save without changing any object; its collapsed header accepts drops too.
+
+The gallery shows shader cards with names and lightweight illustrative icons beside a shared live preview. Clicking a card automatically previews
+just that shader; changing selection, opening management, or hiding the pane disposes the old preview. GLSL can impose high GPU load, so start small. Preview
+and installation do not modify your template. Removing/updating a pack never changes shaders
+already copied into objects, effects or Resources. Source and exports preserve copied notices.
+
+The source example **ZD News Shaders** contains 20 numbered CC0 presets, including backgrounds,
+text finishes, transparent overlays, and the effect-only **Signal Glitch**. Build it with
+`npm run plugin:package:shaders`. See [Shader plugins](SHADER_PLUGINS.md) for the format and SDK.
+
 ## File types
 
-| File                      | Purpose                             | How to open it                                                                                  |
-| ------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `.ogs`                    | Editable OGraf Studio source        | **Open Project**                                                                                |
-| Remote `.ogs` URL         | Public/CORS-enabled editable source | **Open URL**                                                                                    |
-| `.ograf.zip`              | Certified playout package           | **Import OGraf** for best-effort editable conversion, or extract it for an OGraf player/devtool |
-| Loose OGraf package files | Manifest, `main.js`, and resources  | Select them together with **Import OGraf**                                                      |
-| SVG and raster images     | Reusable image assets               | **Add Image** above the canvas, or drop files onto the canvas                                   |
-| Lottie `.json`            | Looping vector animation layer      | **+ Lottie JSON** above the canvas                                                              |
+| File                      | Purpose                              | How to open it                                                                                         |
+| ------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `.ogs`                    | Editable OGraf Studio source         | **File → Open Template**                                                                               |
+| `.ogp`                    | Editable set of `.ogs` templates     | **File → Open Template Set**                                                                           |
+| Remote `.ogs` URL         | Public/CORS-enabled editable source  | **File → Open Template from URL**                                                                      |
+| `.ograf.zip`              | Certified playout package            | **File → Import OGraf** for best-effort editable conversion, or extract it for an OGraf player/devtool |
+| `.ograf-set.zip`          | Bundle of certified template outputs | **File → Export All Templates…**                                                                       |
+| Loose OGraf package files | Manifest, `main.js`, and resources   | Select them together with **File → Import OGraf**                                                      |
+| SVG and raster images     | Reusable image assets                | **Add Image** above the canvas, or drop files onto the canvas                                          |
+| Lottie `.json`            | Looping vector animation layer       | **+ Lottie JSON** above the canvas                                                                     |
 
 An `.ogs` file is not an OGraf manifest and should not be opened directly in an OGraf playout
 tool. A `.ograf.zip` is the deployable output, but arbitrary third-party JavaScript cannot always be
@@ -22,22 +112,111 @@ The Open dialog offers separate **OGS project files** (`*.ogs`), **JSON files** 
 Opening remains backward-compatible with legacy `.ogeproj` and `.ogeproj.json` source files. New
 browser downloads, picker saves, reference templates, and MCP saves use `.ogs` exclusively.
 
+### Template sets
+
+Use **File → New Template Set** to start a set from the open project. **Add .ogs Template…** adds
+another editable source; **Save Template Set…** writes one portable `.ogp` containing the child `.ogs`
+files, shared controls, and set assets. Each child source remains independently editable.
+
+A new set starts as **Untitled Template Set**. Double-click its root in Scene Tree, or select it
+and press **F2**, to rename the set. Saving the `.ogp` under a different filename updates the set
+name and the archive's root. Saving a child `.ogs` updates that template's name; the container keeps
+its own name. Scene Tree labels roots as **Template Set** or **Template** to show the document type.
+
+The **Templates** pane switches the canvas between set members. Drag a thumbnail above or below another
+to reorder templates; the insertion line shows the drop position. The active template and its edits
+are preserved when reordering.
+
+Double-click a thumbnail or its caption to rename that template. Press **Enter** or click away to
+save the name; **Escape** cancels. Names must be unique within the set, ignoring case and surrounding
+spaces.
+
+**Scene Tree** is a separate dockable explorer pane. Use **Window → Scene Tree** to show it, drag
+its tab to dock or float it, or use the pane's window button to open it in a separate window.
+Search filters the hierarchy while preserving parent nodes; arrow keys navigate and expand branches.
+The explorer follows the active template and selected layer, and works with standalone templates too.
+It shows
+the set's templates, compositions, layer hierarchy, data fields, media cues, asset definitions, and
+asset instances. Selecting an asset instance navigates to its owning layer when applicable.
+
+Expand **Shared controls and asset slots** in Scene Tree to define parent controls and shared
+assets. Add a shared control from a template data field, then link compatible fields in other
+templates. Add an asset slot from a template asset, then link the corresponding template assets. The
+**Inherit** checkbox applies the set value to that template; clearing it keeps the template's local
+value or asset as its fallback. Image URL controls can reference a shared asset slot.
+
+**Export All Templates…** certifies each resolved template and saves the resulting standalone
+`.ograf.zip` files inside one `.ograf-set.zip`. If any template fails certification, the bundle is
+not saved. Each `.ograf.zip` remains a regular OGraf playout package.
+
+### Cropping
+
+Select any visual layer, including rectangles, shaders, patterns, text, and images, then choose
+**Properties → Crop → Crop…** or right-click it and choose **Crop…**. Select a group or several layers
+to crop them with one rectangle. Draw the retained region or enter pixel values and choose
+**Apply crop**. The layer remains at its original position and size; only the visible area is trimmed.
+**Reset Crop** in Properties or the context menu restores the complete layer. Crops follow the
+layer's transforms and remain independent of Animate In / Out wipes.
+
+For an image, image sequence, or Media paint, **Crop Source…** trims and fits the source inside the
+existing layer frame. Video cues also
+offer cropping under **Video target**. Draw a crop rectangle, drag its handles, or enter percentages;
+**Apply crop** saves it. **Reset crop** restores the complete source. The original asset is preserved,
+and the crop stays on that layer or media instance. **Contain**, **Cover**, and **Stretch** determine
+how the cropped region fits into the layer's existing frame.
+
+Use **Crop Canvas…** above the canvas to choose an output region in pixels. The authoring canvas and
+animation coordinates stay unchanged; the shaded area is excluded from output. Preview, thumbnails,
+and OGraf export use the cropped dimensions. Choose **Reset** and **Apply crop** to restore the full
+canvas. Crop changes are undoable and are stored in `.ogs` and `.ogp` documents.
+
+### Template set preferences
+
+Choose **Settings** in the top menu or the gear in the Templates pane to open **Preferences & Settings**.
+Set canvas size, frame rate, background, render modes, data-change fades, safe-area displays,
+rulers, snapping, grid spacing, and canvas bounds. **Apply** keeps the window open; **OK** applies
+and closes it. Defaults affect every inheriting template's main composition and new or inserted
+templates. Resolution changes respect layer constraints and preserve animation frames and easing.
+Media and audio templates retain their required real-time profile.
+
+Under **Templates**, uncheck a template to keep custom settings or choose **Apply defaults to all
+templates**. Properties also offers **Use template set defaults** when editing a composition.
+Shared fields are disabled there while inherited; edit them in Settings or turn off inheritance.
+Each template keeps its own guides and timeline folders. Defaults and inheritance choices are saved
+in `.ogp` files and autosaves.
+
 ### Template thumbnails
 
-**Save Project** includes a thumbnail preview and frame selector. By default it uses the first
+The Templates pane updates the active template's preview 300 ms after the last committed edit,
+using the latest editor state. It uses the chosen thumbnail frame, normally the first Step, rather
+than following timeline playback. Choose **Refresh thumbnail** beside a template to regenerate it.
+The previous preview stays visible while the new one renders.
+
+Right-click a thumbnail for **Duplicate**, **Cut**, **Copy**, **Paste**, **Rename**, **Remove**, and
+insertion before or after that template. **New Template** creates a blank template; **Insert Template**
+opens an `.ogs` file. Copies inside a set retain inherited controls and shared asset links. Pasting
+into another set keeps the resolved content and assets as local values. New names are made unique.
+Use the trash icon on a thumbnail to remove it, or **Undo Remove Template** to restore the last
+removal. Removing the last template leaves the set open and empty, ready for a new or inserted template.
+When a thumbnail has focus, Ctrl/Cmd+C, X, V, and D copy,
+cut, paste, and duplicate; Delete removes it and F2 renames it.
+
+**File → Save Template** includes a thumbnail preview and frame selector. By default it uses the first
 OGraf step of the main composition, or frame 0 when there are no steps. Enter another frame to
 override it, or use the previous/next-frame buttons; the choice is stored in the `.ogs` file.
 The preview keeps a fixed size while changing frames.
 
-Save into a chosen folder to keep the source and thumbnail together: `Template Name.ogs` and
+**Save .ogs…** opens a file save dialog where you choose the filename and location for the editable
+source. Browsers without a file save dialog offer **Download .ogs** instead.
+Changing the filename in the save dialog also updates the template name after saving succeeds.
+**Download ZIP** saves `Template Name.ogs` together with
 `<id>_thumb.png`, using the top-level project `id` from the saved JSON. Renaming the template does
 not change its thumbnail filename. The PNG has a transparent canvas background, excludes editor guides,
 and keeps the composition's proportions at up to 320 pixels on its longest edge (320 × 180 for 16:9).
 Authored background
 layers remain visible.
 
-**Download ZIP** packages the same two files together. Browsers without folder access use this
-option automatically; extract the archive before opening the `.ogs` source.
+Extract the ZIP before opening the `.ogs` source.
 
 **Export .ograf.zip** opens a thumbnail preview and frame selector before exporting. Enter a frame,
 use previous/next-frame buttons, or select **First OGraf step**. A successful export remembers the
@@ -52,7 +231,7 @@ as non-blocking playout warnings because both configurations remain legal OGraf 
 
 ### Remote project URLs
 
-Use **Open URL** to download editable `.ogs` source from an absolute HTTP or HTTPS URL. OGraf
+Use **File → Open Template from URL** to download editable `.ogs` source from an absolute HTTP or HTTPS URL. OGraf
 Studio sends no credentials, follows only HTTP(S) redirects, limits the response to 32 MiB, parses
 and validates the source before loading, and asks before replacing the current project. The remote
 server must allow browser CORS access.
@@ -122,16 +301,17 @@ A small compatible animation is included at `examples/lottie/pulse.json`. Marker
 playback, dynamic Lottie text/data binding and renderer selection are not supported. Test your
 exported graphic in the intended playout environment.
 
-### Chart.js charts
+### Charts
 
-Choose **Chart** above the canvas, then select a type from the visual gallery in Properties.
+Open **Plugins**, choose **Charts**, then select a plugin card, its version and a chart type from its gallery.
 The gallery includes vertical, horizontal and stacked bars; line and area; pie and doughnut;
 radar and polar-area charts. Resize the layer on the canvas. Set text color, legend and grid in
 Properties, then edit series, rows, values and colors directly. **Advanced · edit JSON** handles
 bulk edits or multiple series. Each dataset needs one numeric value per label and `#RRGGBB`
 colors. **Add Data Binding** creates a text field containing this JSON so an
-OGraf playout can replace chart values through ordinary data updates. Charts are rendered by
-[Chart.js](https://www.chartjs.org/) in the editor and exported HTML renderer.
+OGraf playout can replace chart values through ordinary data updates. The standalone
+[Chart.js](https://www.chartjs.org/) plugin provides these chart types; other compatible providers
+can be installed separately. The exact selected renderer is embedded in exported HTML graphics.
 
 Use **Animation** in the chart's Properties to choose **Grow**, **Reveal**, **Fade** or **None**.
 New charts use Grow. Set duration and start delay in frames; Grow's stagger delays consecutive items.
@@ -361,13 +541,32 @@ Moving, scaling, or rotating the source path updates the attachment deterministi
 
 ### Animate In / Out
 
-Select one or more layers and open **Properties → Animate In / Out**. Choose Fade, Slide, Fly, or
-Focus independently for entrance and exit; Slide and Fly offer four directions. Set the duration in
-frames and a feel (Smooth, Gentle, Snappy, Overshoot, or Linear), then use ▶ to preview that side.
-Focus requires the layer's built-in blur effect. The editor writes ordinary x/y, opacity, and blur
-keys between Start and the first Step, or the last Step and End. These keys remain editable on the
-Timeline; choosing another preset replaces only that side's motion. **None (cut)** holds the on-air
-pose, while **Custom keys** warns that choosing a preset would replace hand-authored keys there.
+Select one or more layers and open **Properties → Animate In / Out**. Choose a style independently
+for entrance and exit:
+
+- **Fade**: fades in or out.
+- **Slide**: a short move with a fade.
+- **Fly**: from or to beyond the canvas edge.
+- **Drop**: falls in from above and lands with a bounce, or falls out below.
+- **Wipe**: reveals from an edge, or opens from the centre.
+- **Grow**: opens the box from an edge or the centre; shapes and images only, because text would reflow.
+- **Scale**: grows from half size while fading.
+- **Pop**: springs up from nothing with an overshoot.
+- **Spin**: turns a quarter turn while fading; the arrows choose clockwise or counter-clockwise.
+- **Focus**: fades out of a blur; it needs the layer's built-in blur effect.
+
+The arrows choose where the motion comes from, or where it goes. Set the duration in frames and a
+feel (Smooth, Gentle, Snappy, Overshoot, Bounce, Elastic, or Linear), then use ▶ to preview that
+side. With several layers selected, **Stagger** spreads them out by that many frames, in the chosen
+order (left to right, right to left, top to bottom or bottom to top). The first layer in that order
+arrives first and leaves first. A stagger needs room in the span, so Studio shortens the duration
+when the cascade wouldn't fit.
+
+The editor writes ordinary keys between Start and the first Step, or between the last Step and End.
+These are x/y, opacity and blur, plus Scale, the Wipe edges, width/height or rotation when the style
+uses them. These keys remain editable on the Timeline; choosing another preset replaces only that
+side's motion. **None (cut)** holds the on-air pose, while **Custom keys** warns that choosing a
+preset would replace hand-authored keys there.
 
 ### Animation graph editor
 
@@ -423,7 +622,8 @@ to Content, font, sizing, or alignment update both paints. Solid and shader pain
 **Resources → Shaders** lists saved project shaders. Shader paints already applied to object
 fills and text outlines are edited on that object's **Properties** panel instead of appearing as
 duplicate resources. **New Shader** opens a draft without adding a canvas object.
-Choose **Save shader** to keep it in the project, then drag it onto Fill or Outline when needed;
+Choose **Save shader** to keep it in the project, then drag it onto the canvas and choose Fill,
+Outline or Effect when needed;
 **Cancel** discards the new draft. Unused project shaders are retained in editable `.ogs` files.
 Each saved entry has a thumbnail, **Edit**, **Load**, and a remove icon. The editor has an
 editable shader name and a larger animated preview. Changes stay in the window until **Save
@@ -433,6 +633,10 @@ preserve compatible parameter values and keep the current canvas selection.
 Drag a shader entry from Resources onto an object's **Fill** or text **Outline** row to apply a
 copy of its current source, settings, name, and controls. The destination highlights while dragging;
 the original shader stays independent.
+Dropping on the canvas opens the Fill/Outline/Effect chooser instead of applying immediately.
+Effect-only resources are labelled **Effect shader** and preview against a temporary reference
+image. That image is never saved, and Fill/Outline remain unavailable until the shader has its
+own suitable input. Effects always take their input from the layer's stack.
 Removing a saved project shader keeps copies already applied to objects. To detach an applied
 shader, choose Solid or Original pixels from the object's Fill or Outline control in Properties.
 Text returns to its solid fill or outline color, shapes use the selected solid fill, and media shows
@@ -554,10 +758,12 @@ unrelated preview values remain available. Playout can still override the values
 
 ## Menus and shortcuts
 
+**File** groups creation, opening/import, saving, and export in that order, with separators between
+groups. Template and template-set actions appear together. **File → Export…** opens Preview & Export.
+
 **Edit** has Undo, Redo, Cut, Copy, Paste, Duplicate, Delete, Group or Ungroup, Select all, and
 Deselect all, with the same shortcuts on the canvas (**Ctrl+X/C/V**, **Ctrl+G**,
-**Ctrl+Shift+G**). Text fields keep their own copy, paste, and undo. **Export…** beside **Save
-Project** opens Preview & Export. **Window → Reset layout** puts docked panes back where Studio
+**Ctrl+Shift+G**). Text fields keep their own copy, paste, and undo. **Window → Reset layout** puts docked panes back where Studio
 first placed them. **Help** lists every keyboard shortcut, links to this guide, and shows the
 version.
 

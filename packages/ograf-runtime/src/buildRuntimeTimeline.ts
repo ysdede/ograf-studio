@@ -7,11 +7,14 @@ import {
   getTrackValueAtFrame,
   parseEffectProperty,
   isGradientStopOffsetProperty,
+  isRevealAnimationProperty,
   parseShaderAnimationProperty,
+  REVEAL_ANIMATION_PROPERTIES,
   TRANSFORM_ANIMATION_PROPERTIES,
   normalizeTextAnimation,
   normalizeChartAnimation,
   type AnimatableLayerProperty,
+  type LayerAnimationTracks,
   type LayerEffects,
   type LayerTransform,
 } from '@ograf-editor/scene-model';
@@ -21,7 +24,11 @@ import { resolveBoundEffects, resolveBoundElement } from './renderElement';
 import { renderTextAnimationAtFrame } from './textAnimationRendering';
 import { renderChartAnimationAtFrame } from './chartRendering';
 import { applyCompiledMasks } from './maskRendering';
-import { sampleCompiledLayerVisualState, applyCompiledLayerVisualState } from './loopRendering';
+import {
+  sampleCompiledLayerVisualState,
+  applyCompiledLayerVisualState,
+  applyRevealClip,
+} from './loopRendering';
 import { compiledLoopElapsedFrames } from './loopRendering';
 import { renderPatternAtElapsed } from './patternRendering';
 import { applyCompiledAutoLayout } from './autoLayoutRendering';
@@ -89,6 +96,12 @@ export function buildRuntimeTimeline(
       if (first) effectState[property] = first.value;
     }
     const firstEffects = { ...effectState };
+    const firstReveal: LayerAnimationTracks = Object.fromEntries(
+      REVEAL_ANIMATION_PROPERTIES.flatMap((property) => {
+        const first = [...(tracks[property] ?? [])].sort((a, b) => a.frame - b.frame)[0];
+        return first ? [[property, [first]]] : [];
+      }),
+    );
 
     const updateOrigin = () => {
       el.style.transformOrigin = `${originState.transformOriginX * 100}% ${originState.transformOriginY * 100}%`;
@@ -111,8 +124,10 @@ export function buildRuntimeTimeline(
         height: firstTransform.height,
         rotation: firstTransform.rotation,
         opacity: firstTransform.opacity,
+        scale: Math.max(0, firstReveal.scale?.[0]?.value ?? 1),
         transformOrigin: `${firstTransform.transformOriginX * 100}% ${firstTransform.transformOriginY * 100}%`,
       });
+      applyRevealClip(el, firstReveal, layer.crop);
       updateEffects();
     };
     applyInitialStates.push(applyInitialState);
@@ -123,6 +138,7 @@ export function buildRuntimeTimeline(
         isGradientStopOffsetProperty(property) ||
         parseShaderAnimationProperty(property) ||
         property === 'strokeWidth' ||
+        isRevealAnimationProperty(property) ||
         parseEffectProperty(property)
       )
         continue;
@@ -234,6 +250,7 @@ export function buildRuntimeTimeline(
         (property) =>
           isGradientStopOffsetProperty(property) ||
           property === 'strokeWidth' ||
+          isRevealAnimationProperty(property) ||
           !!parseShaderAnimationProperty(property),
       ),
   );

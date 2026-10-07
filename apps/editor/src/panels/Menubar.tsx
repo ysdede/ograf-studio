@@ -5,11 +5,24 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type ChangeEvent,
   type FormEvent,
 } from 'react';
 import { useProjectStore } from '../state/projectStore';
+import { useProjectSetStore } from '../state/projectSetStore';
+import { createProject } from '@ograf-editor/scene-model';
+import { insertTemplateProject } from '../state/templateCommands';
+import { exportProjectSetAsZip } from '../state/projectSetExport';
 import { useSelectionStore } from '../state/selectionStore';
-import { openProjectFromFile, openProjectFromUrl } from '../state/fileIO';
+import { openProjectFromFile, openProjectFromUrl, saveProjectSetToFile } from '../state/fileIO';
+import {
+  createProjectSet,
+  DEFAULT_PROJECT_SET_NAME,
+  openProjectSetArchive,
+  resolveProjectSetTemplate,
+  saveProjectSetTemplateEdits,
+} from '../state/projectSet';
+import { syncProjectSetPreviewControls } from '../state/projectSetSession';
 import { TemplateSaveDialog } from '../components/TemplateSaveDialog';
 import {
   getHistorySnapshot,
@@ -39,6 +52,9 @@ import {
 import { useLayerClipboardStore } from '../state/layerClipboardStore';
 import { usePaneRequestStore } from '../state/paneRequestStore';
 import { KeyboardShortcutsDialog } from '../components/KeyboardShortcutsDialog';
+import { useTemplateSetSettingsStore } from '../state/templateSetSettingsStore';
+import { TemplateSetSettingsDialogHost } from '../components/TemplateSetSettingsDialog';
+import { useTestDataStore } from '../state/testDataStore';
 
 const USER_GUIDE_URL = 'https://github.com/zerodensity/ograf-studio/blob/stable/docs/USER_GUIDE.md';
 const MOD = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
@@ -71,21 +87,35 @@ export function Menubar({
   const selectedLayerIds = useSelectionStore((s) => s.selectedLayerIds);
   const [status, setStatus] = useState('');
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const cancelNameEditRef = useRef(false);
   const [importReport, setImportReport] = useState<OgrafImportResult | null>(null);
   const [remoteDialogOpen, setRemoteDialogOpen] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState('');
   const [remoteBusy, setRemoteBusy] = useState(false);
   const [editMenuOpen, setEditMenuOpen] = useState(false);
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [windowMenuOpen, setWindowMenuOpen] = useState(false);
   const [helpMenuOpen, setHelpMenuOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const projectSet = useProjectSetStore((state) => state.projectSet);
+  const activeTemplateId = useProjectSetStore((state) => state.activeTemplateId);
+  const setProjectSet = useProjectSetStore((state) => state.setProjectSet);
+  const setActiveTemplateId = useProjectSetStore((state) => state.setActiveTemplateId);
+  const clearProjectSet = useProjectSetStore((state) => state.clearProjectSet);
+  const fileMenuRef = useRef<HTMLDivElement>(null);
+  const projectSetInputRef = useRef<HTMLInputElement>(null);
   const editMenuRef = useRef<HTMLDivElement>(null);
   const windowMenuRef = useRef<HTMLDivElement>(null);
   const helpMenuRef = useRef<HTMLDivElement>(null);
   const clipboardCount = useLayerClipboardStore((state) => state.layers.length);
   const revealPane = usePaneRequestStore((state) => state.reveal);
   const resetLayout = usePaneRequestStore((state) => state.resetLayout);
+  const revealedSetId = useRef<string | null>(null);
   const closeMenus = () => {
+    setFileMenuOpen(false);
     setEditMenuOpen(false);
     setWindowMenuOpen(false);
     setHelpMenuOpen(false);
@@ -95,21 +125,62 @@ export function Menubar({
   const agentActivity = useAgentBridgeStatus((state) => state.activity);
 
   useEffect(() => {
-    if (!editMenuOpen && !windowMenuOpen && !helpMenuOpen) return;
+    const id = projectSet?.id ?? null;
+    if (id && id !== revealedSetId.current) revealPane('templates');
+    revealedSetId.current = id;
+  }, [projectSet?.id, revealPane]);
+
+  useEffect(() => {
+    if (editingName) {
+      nameInputRef.current?.focus();
+      nameInputRef.current?.select();
+    }
+  }, [editingName]);
+
+  useEffect(() => setEditingName(false), [project.id]);
+
+  const syncActiveTemplateEdits = () => {
+    const session = useProjectSetStore.getState();
+    if (session.projectSet && session.activeTemplateId)
+      session.setProjectSet(
+        saveProjectSetTemplateEdits(
+          session.projectSet,
+          session.activeTemplateId,
+          useProjectStore.getState().project,
+        ),
+      );
+  };
+
+  const commitProjectName = () => {
+    const name = nameDraft.trim();
+    if (!cancelNameEditRef.current && name && name !== projectName) {
+      useProjectStore.getState().setProjectMeta({ name });
+      syncActiveTemplateEdits();
+      setStatus(`Renamed template to “${name}”`);
+    }
+    cancelNameEditRef.current = false;
+    setEditingName(false);
+  };
+
+  useEffect(() => {
+    if (!fileMenuOpen && !editMenuOpen && !windowMenuOpen && !helpMenuOpen) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target as Node;
       if (
+        fileMenuRef.current?.contains(target) ||
         editMenuRef.current?.contains(target) ||
         windowMenuRef.current?.contains(target) ||
         helpMenuRef.current?.contains(target)
       )
         return;
+      setFileMenuOpen(false);
       setEditMenuOpen(false);
       setWindowMenuOpen(false);
       setHelpMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      setFileMenuOpen(false);
       setEditMenuOpen(false);
       setWindowMenuOpen(false);
       setHelpMenuOpen(false);
@@ -120,7 +191,7 @@ export function Menubar({
       document.removeEventListener('pointerdown', closeOnOutsidePointer);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [editMenuOpen, windowMenuOpen, helpMenuOpen]);
+  }, [fileMenuOpen, editMenuOpen, windowMenuOpen, helpMenuOpen]);
 
   const applyUndo = (steps = 1) => {
     const label = history.past.at(-1)?.label;
@@ -168,19 +239,29 @@ export function Menubar({
   };
 
   const handleNew = () => {
-    if (!confirm('Start a new project? Unsaved changes in the current project will be lost.'))
+    const description = projectSet ? 'template set' : 'template';
+    if (
+      !confirm(`Start a new template? Unsaved changes in the current ${description} will be lost.`)
+    )
       return;
     newProject();
+    clearProjectSet();
     resetHistory();
     select(null);
-    setStatus('New project created');
+    setStatus('New template created');
   };
 
   const handleOpen = async () => {
     try {
+      if (
+        projectSet &&
+        !confirm('Open a template? Unsaved changes in the current template set will be lost.')
+      )
+        return;
       const opened = await openProjectFromFile();
       if (opened) {
         loadProject(opened);
+        clearProjectSet();
         resetHistory();
         select(null);
         setStatus(`Opened "${opened.name}"`);
@@ -205,6 +286,7 @@ export function Menubar({
         return;
       }
       loadProject(imported.project);
+      clearProjectSet();
       resetHistory();
       select(null);
       setImportReport(imported);
@@ -236,6 +318,7 @@ export function Menubar({
         return;
       }
       loadProject(opened);
+      clearProjectSet();
       resetHistory();
       select(null);
       setRemoteDialogOpen(false);
@@ -249,24 +332,129 @@ export function Menubar({
 
   const handleSave = () => setSaveDialogOpen(true);
 
+  const handleProjectSetFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (!confirm('Open this template set? Unsaved changes in the current project will be lost.'))
+      return;
+    setStatus('Opening template set…');
+    try {
+      const opened = await openProjectSetArchive(file);
+      const selectedTemplate =
+        opened.templates.find((template) => template.id === opened.activeTemplateId) ??
+        opened.templates[0];
+      useTestDataStore.getState().resetAll();
+      setProjectSet(opened);
+      setActiveTemplateId(selectedTemplate?.id ?? null);
+      const resolved = selectedTemplate
+        ? resolveProjectSetTemplate(opened, selectedTemplate.id)
+        : createProject({ name: 'No Template' });
+      loadProject(resolved);
+      if (selectedTemplate) syncProjectSetPreviewControls(opened, selectedTemplate.id, resolved);
+      resetHistory();
+      select(null);
+      setStatus(`Opened template set "${opened.name}"`);
+      revealPane('templates');
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Failed to open template set');
+    }
+  };
+
+  const handleCreateTemplateSet = () => {
+    if (
+      projectSet &&
+      !confirm('Create a new template set from this project? The current set will be closed.')
+    )
+      return;
+    const created = createProjectSet(DEFAULT_PROJECT_SET_NAME, project);
+    setProjectSet(created);
+    setActiveTemplateId(created.templates[0]!.id);
+    revealPane('templates');
+    setStatus('Template set created. Add templates, then save the .ogp file.');
+  };
+
+  const handleAddTemplate = async () => {
+    if (!projectSet) return;
+    try {
+      const opened = await openProjectFromFile();
+      if (!opened) return;
+      insertTemplateProject(opened, activeTemplateId);
+      setStatus(`Added "${opened.name}" to the template set`);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Failed to add template');
+    }
+  };
+
+  const handleSaveTemplateSet = async () => {
+    if (!projectSet) return;
+    try {
+      const current = activeTemplateId
+        ? saveProjectSetTemplateEdits(projectSet, activeTemplateId, project)
+        : projectSet;
+      const result = await saveProjectSetToFile(current);
+      if (result.status === 'cancelled') return;
+      setProjectSet(result.projectSet);
+      setStatus(
+        result.status === 'saved'
+          ? `Saved template set "${result.projectSet.name}"`
+          : 'Template set downloaded',
+      );
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Failed to save template set');
+    }
+  };
+
+  const handleExportTemplateSet = async () => {
+    if (!projectSet || !activeTemplateId) return;
+    setStatus('Certifying and exporting every template…');
+    try {
+      const current = saveProjectSetTemplateEdits(
+        projectSet,
+        activeTemplateId,
+        useProjectStore.getState().project,
+      );
+      const result = await exportProjectSetAsZip(current);
+      if (result.saveResult === 'cancelled') {
+        setStatus('Template-set export cancelled.');
+        return;
+      }
+      setProjectSet(current);
+      setStatus(
+        result.saveResult === 'saved'
+          ? `Exported ${result.templates.length} certified templates.`
+          : `Downloaded ${result.templates.length} certified templates.`,
+      );
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Failed to export template set');
+    }
+  };
+
   return (
     <header className="menubar" style={style}>
+      <TemplateSetSettingsDialogHost />
       {saveDialogOpen ? (
         <TemplateSaveDialog
           project={project}
           onClose={() => setSaveDialogOpen(false)}
-          onSaved={(mode, frame) => {
+          onSaved={(mode, savedProject, bundled) => {
             const current = useProjectStore.getState();
-            if (
-              current.project.id === project.id &&
-              (current.project.thumbnailFrame ?? null) !== frame
-            )
-              current.setProjectMeta({ thumbnailFrame: frame });
+            if (current.project.id === savedProject.id) {
+              current.setProjectMeta({
+                name: savedProject.name,
+                thumbnailFrame: savedProject.thumbnailFrame ?? null,
+              });
+              syncActiveTemplateEdits();
+            }
             setSaveDialogOpen(false);
             setStatus(
-              mode === 'saved'
-                ? 'Template + PNG saved (certified)'
-                : 'Template + PNG ZIP downloaded',
+              bundled
+                ? mode === 'saved'
+                  ? 'Template + PNG saved (certified)'
+                  : 'Template + PNG ZIP downloaded'
+                : mode === 'saved'
+                  ? 'Editable .ogs file saved'
+                  : 'Editable .ogs file downloaded',
             );
           }}
         />
@@ -275,38 +463,206 @@ export function Menubar({
         <OgrafLogo />
         Studio
       </span>
-      <span className="menubar-project-name">{projectName}</span>
+      {editingName ? (
+        <input
+          ref={nameInputRef}
+          className="menubar-project-name-input"
+          aria-label="Template name"
+          value={nameDraft}
+          onChange={(event) => setNameDraft(event.currentTarget.value)}
+          onBlur={commitProjectName}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === 'Enter' || event.key === 'Escape') {
+              event.preventDefault();
+              cancelNameEditRef.current = event.key === 'Escape';
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          className="menubar-project-name"
+          disabled={!!projectSet && !activeTemplateId}
+          aria-label={`Rename template: ${projectName}`}
+          title="Rename template"
+          onClick={() => {
+            setNameDraft(projectName);
+            setEditingName(true);
+          }}
+        >
+          {projectName}
+        </button>
+      )}
+      <input
+        ref={projectSetInputRef}
+        type="file"
+        accept=".ogp,application/x-ograf-template-set"
+        hidden
+        onChange={(event) => void handleProjectSetFile(event)}
+      />
       <nav className="menubar-actions">
-        <button type="button" onClick={handleNew}>
-          New
-        </button>
-        <button type="button" onClick={handleOpen}>
-          Open
-        </button>
-        <button type="button" onClick={() => setRemoteDialogOpen(true)}>
-          Open URL
-        </button>
-        <button
-          type="button"
-          onClick={handleImportOgraf}
-          title="Best-effort conversion from an OGraf .zip package or *.ograf.json manifest."
-        >
-          Import OGraf
-        </button>
-        <button
-          type="button"
-          onClick={handleSave}
-          title="Save editable .ogs source with a transparent PNG thumbnail."
-        >
-          Save Project
-        </button>
-        <button
-          type="button"
-          onClick={() => revealPane('export')}
-          title="Open Preview & Export to test and export the .ograf.zip package."
-        >
-          Export…
-        </button>
+        <div className="menubar-window-control" ref={fileMenuRef}>
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={fileMenuOpen}
+            onClick={() => {
+              setFileMenuOpen((open) => !open);
+              setEditMenuOpen(false);
+              setWindowMenuOpen(false);
+              setHelpMenuOpen(false);
+            }}
+          >
+            File
+          </button>
+          {fileMenuOpen ? (
+            <div className="menubar-window-menu menubar-file-menu" role="menu" aria-label="File">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  handleNew();
+                }}
+              >
+                <span aria-hidden="true" />
+                New Template
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  handleCreateTemplateSet();
+                }}
+              >
+                <span aria-hidden="true" />
+                New Template Set
+              </button>
+              <div className="menubar-menu-separator" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  void handleOpen();
+                }}
+              >
+                <span aria-hidden="true" />
+                Open Template
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  projectSetInputRef.current?.click();
+                }}
+              >
+                <span aria-hidden="true" />
+                Open Template Set
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  setRemoteDialogOpen(true);
+                }}
+              >
+                <span aria-hidden="true" />
+                Open Template from URL
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  void handleImportOgraf();
+                }}
+                title="Best-effort conversion from an OGraf .zip package or *.ograf.json manifest."
+              >
+                <span aria-hidden="true" />
+                Import OGraf
+              </button>
+              {projectSet ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeMenus();
+                    void handleAddTemplate();
+                  }}
+                >
+                  <span aria-hidden="true" />
+                  Add .ogs Template…
+                </button>
+              ) : null}
+              <div className="menubar-menu-separator" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  handleSave();
+                }}
+                title="Choose a filename and location for editable .ogs source."
+                disabled={!!projectSet && !activeTemplateId}
+              >
+                <span aria-hidden="true" />
+                Save Template
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!projectSet}
+                onClick={() => {
+                  closeMenus();
+                  void handleSaveTemplateSet();
+                }}
+                title={
+                  projectSet
+                    ? 'Save all templates and shared set data as an .ogp file.'
+                    : 'Create or open a template set to save it.'
+                }
+              >
+                <span aria-hidden="true" />
+                Save Template Set…
+              </button>
+              <div className="menubar-menu-separator" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  revealPane('export');
+                }}
+                title="Open Preview & Export to test and export the .ograf.zip package."
+                disabled={!!projectSet && !activeTemplateId}
+              >
+                <span aria-hidden="true" />
+                Export…
+              </button>
+              {projectSet ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeMenus();
+                    void handleExportTemplateSet();
+                  }}
+                  disabled={!projectSet.templates.length}
+                  title="Export one certified .ograf.zip package for each template."
+                >
+                  <span aria-hidden="true" />
+                  Export All Templates…
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         <div className="menubar-edit-control" ref={editMenuRef}>
           <button
             type="button"
@@ -314,6 +670,7 @@ export function Menubar({
             aria-expanded={editMenuOpen}
             onClick={() => {
               setEditMenuOpen((open) => !open);
+              setFileMenuOpen(false);
               setWindowMenuOpen(false);
               setHelpMenuOpen(false);
             }}
@@ -475,6 +832,7 @@ export function Menubar({
             aria-expanded={windowMenuOpen}
             onClick={() => {
               setWindowMenuOpen((open) => !open);
+              setFileMenuOpen(false);
               setEditMenuOpen(false);
               setHelpMenuOpen(false);
             }}
@@ -519,6 +877,15 @@ export function Menubar({
             </div>
           ) : null}
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            closeMenus();
+            useTemplateSetSettingsStore.getState().show();
+          }}
+        >
+          Settings
+        </button>
         <div className="menubar-window-control" ref={helpMenuRef}>
           <button
             type="button"
@@ -526,6 +893,7 @@ export function Menubar({
             aria-expanded={helpMenuOpen}
             onClick={() => {
               setHelpMenuOpen((open) => !open);
+              setFileMenuOpen(false);
               setEditMenuOpen(false);
               setWindowMenuOpen(false);
             }}
@@ -590,14 +958,14 @@ export function Menubar({
           <form onSubmit={(event) => void handleOpenUrl(event)}>
             <div className="ograf-import-report-header">
               <div>
-                <strong id="remote-project-dialog-title">Open project from URL</strong>
+                <strong id="remote-project-dialog-title">Open Template from URL</strong>
                 <span>Download editable .ogs source over HTTP(S)</span>
               </div>
               <button
                 type="button"
                 disabled={remoteBusy}
                 onClick={() => setRemoteDialogOpen(false)}
-                aria-label="Close remote project dialog"
+                aria-label="Close remote template dialog"
               >
                 ×
               </button>
@@ -607,7 +975,7 @@ export function Menubar({
               before you confirm replacing the current project; credentials are never sent.
             </p>
             <label className="remote-project-url-field">
-              <span>Project URL</span>
+              <span>Template URL</span>
               <input
                 autoFocus
                 type="url"

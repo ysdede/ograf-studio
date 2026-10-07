@@ -11,11 +11,15 @@ import { isDomElement, useEditorWindow } from '../layout/EditorWindow';
 import { useProjectStore } from '../state/projectStore';
 import { runDiscreteHistoryStep } from '../state/historyStore';
 import { SHADER_RESOURCE_MIME, encodeShaderResourceDrag } from '../state/shaderDrag';
+import { SHADER_PLUGIN_PRESET_MIME, shaderCanvasDragData } from '../state/shaderCanvasDrag';
+import { importShaderCanvasDragToResources } from '../state/shaderCanvasDrop';
 import {
   collectStoredShaderResources,
   shaderPaintWithPatch,
   shaderResourcePatchBetween,
   shaderResourceTarget,
+  shaderResourceIsEffectOnly,
+  shaderResourcePreviewPaint,
   defaultShaderResourceName,
   isStoredShaderResourceTarget,
   type ShaderResourceTarget,
@@ -61,9 +65,11 @@ function ShaderResourceDialog({
   const [baseline] = useState(() => request.initialPaint);
   const [draft, setDraft] = useState(() => {
     try {
-      return shaderPaintWithPatch(baseline, {
-        fragmentSource: request.draftSource ?? baseline.fragmentSource,
-      });
+      return shaderPaintWithPatch(
+        baseline,
+        { fragmentSource: request.draftSource ?? baseline.fragmentSource },
+        { libraryResource: true },
+      );
     } catch {
       return structuredClone(baseline);
     }
@@ -77,11 +83,22 @@ function ShaderResourceDialog({
       isNew ||
       (request.draftSource !== undefined && request.draftSource !== baseline.fragmentSource),
   );
+  const effectOnly = shaderResourceIsEffectOnly(draft);
+  const previewPaint = useMemo(() => shaderResourcePreviewPaint(draft), [draft]);
   const save = async () => {
     try {
-      const next = shaderPaintWithPatch(draftRef.current, { fragmentSource: sourceRef.current });
+      const next = shaderPaintWithPatch(
+        draftRef.current,
+        { fragmentSource: sourceRef.current },
+        { libraryResource: true },
+      );
       const canvas = document.createElement('canvas');
-      const renderer = createShaderRenderer(canvas, next, { width: 4, height: 4 });
+      const renderer = shaderResourceIsEffectOnly(next)
+        ? createShaderRenderer(canvas, next, { width: 4, height: 4 }, undefined, false, {
+            blendMode: 'normal',
+            blendOpacity: 1,
+          })
+        : createShaderRenderer(canvas, next, { width: 4, height: 4 });
       try {
         await renderer.ready();
       } finally {
@@ -124,7 +141,7 @@ function ShaderResourceDialog({
       <header className="shader-resource-dialog-header">
         {(isNew || resource) && (
           <ShaderLivePreview
-            paint={draft}
+            paint={previewPaint}
             label={draft.name || resource?.usageLabel || request.label}
           />
         )}
@@ -132,9 +149,10 @@ function ShaderResourceDialog({
           <h2 id="shader-resource-dialog-title">{isNew ? 'New Shader' : 'Edit shader'}</h2>
           <p>
             {isNew
-              ? 'Save it, then drag it onto Fill or Outline.'
+              ? 'Save it, then drag it onto the canvas to choose Fill, Outline or Effect.'
               : (resource?.usageLabel ?? request.label)}
           </p>
+          {effectOnly && <p>Effect shader · preview uses a temporary checkerboard input.</p>}
           <label className="shader-resource-name">
             Shader name
             <input
@@ -181,7 +199,9 @@ function ShaderResourceDialog({
                 }}
                 applyLabel="Preview shader"
                 onChange={(patch) => {
-                  const next = shaderPaintWithPatch(draftRef.current, patch);
+                  const next = shaderPaintWithPatch(draftRef.current, patch, {
+                    libraryResource: true,
+                  });
                   draftRef.current = next;
                   setDraft(next);
                   setDirty(true);
@@ -246,8 +266,33 @@ export function ShaderResources() {
         role="treeitem"
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
+        onDragEnterCapture={(event) => {
+          if (!event.dataTransfer.types.includes(SHADER_PLUGIN_PRESET_MIME)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragOverCapture={(event) => {
+          if (!event.dataTransfer.types.includes(SHADER_PLUGIN_PRESET_MIME)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }}
+        onDropCapture={(event) => {
+          if (!event.dataTransfer.types.includes(SHADER_PLUGIN_PRESET_MIME)) return;
+          const source = shaderCanvasDragData(event.dataTransfer);
+          if (!source) return;
+          event.preventDefault();
+          event.stopPropagation();
+          try {
+            importShaderCanvasDragToResources(source);
+            setOpen(true);
+            setError(null);
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : String(cause));
+            setOpen(true);
+          }
+        }}
       >
-        <summary>
+        <summary title="Drop a shader template here to add an editable copy to Resources.">
           <span className="resources-tree-label">Shaders</span>
           <span className="resources-tree-count">{resources.length}</span>
         </summary>
@@ -271,7 +316,8 @@ export function ShaderResources() {
           {open &&
             (resources.length === 0 ? (
               <p className="panel-placeholder">
-                Create a saved shader, then drag it onto Fill or Outline.
+                Create a saved shader, then drag it onto the canvas to choose Fill, Outline or
+                Effect.
               </p>
             ) : (
               resources.map((resource) => (
@@ -281,7 +327,7 @@ export function ShaderResources() {
                   aria-label={resource.label}
                   key={resource.key}
                   draggable
-                  title="Drag this shader onto Fill or Outline."
+                  title="Drag this shader onto the canvas to choose Fill, Outline or Effect. Fill and Outline also accept direct drops in Properties."
                   onDragStart={(event) => {
                     event.stopPropagation();
                     event.dataTransfer.effectAllowed = 'copy';
@@ -296,15 +342,20 @@ export function ShaderResources() {
                   </span>
                   <ShaderThumbnail paint={resource.paint} label={resource.label} />
                   <div className="resources-shader-copy">
-                    <strong title={resource.label}>{resource.label}</strong>
+                    <strong draggable title={resource.label}>
+                      {resource.label}
+                    </strong>
                     {(project.compositions.length > 1 ||
                       resource.paint.name ||
+                      shaderResourceIsEffectOnly(resource.paint) ||
                       resource.componentName ||
                       resource.locked) && (
                       <span title={`${resource.compositionName} · ${resource.usageLabel}`}>
                         {[
                           project.compositions.length > 1 ? resource.compositionName : '',
-                          resource.paint.name ? resource.usageLabel : '',
+                          resource.paint.name || shaderResourceIsEffectOnly(resource.paint)
+                            ? resource.usageLabel
+                            : '',
                           resource.componentName ?? '',
                           resource.locked ? 'Locked' : '',
                         ]

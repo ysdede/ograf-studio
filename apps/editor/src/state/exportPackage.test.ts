@@ -9,6 +9,7 @@ import {
   lottiePlayerFrameAtTime,
 } from '@ograf-editor/scene-model';
 import { buildExportArtifacts, exportProjectAsZip } from './exportPackage';
+import { RUNTIME_DEPENDENCY_LICENSES } from '@ograf-editor/codegen';
 import {
   certificationSeekTimestamps,
   canvasPixelSignatures,
@@ -177,7 +178,9 @@ describe('export package artifacts', () => {
 
     const artifacts = buildExportArtifacts(project, composition);
     expect(artifacts.valid).toBe(true);
-    expect(artifacts.resources).toHaveLength(1);
+    expect(
+      artifacts.resources.filter((resource) => !(resource.path in RUNTIME_DEPENDENCY_LICENSES)),
+    ).toHaveLength(1);
     expect(artifacts.manifestFileName).toBe(`${project.id}.ograf.json`);
     expect(artifacts.mainJs).not.toContain(dataUri);
     expect(artifacts.mainJs).toContain('new URL(value, exportedModuleBaseUrl)');
@@ -224,9 +227,9 @@ describe('export package artifacts', () => {
 
     const artifacts = buildExportArtifacts(project, composition);
     expect(artifacts.errors).toEqual([]);
-    expect(artifacts.resources).toEqual([
-      expect.objectContaining({ path: `assets/${asset.id}.svg`, base64: true }),
-    ]);
+    expect(
+      artifacts.resources.filter((resource) => !(resource.path in RUNTIME_DEPENDENCY_LICENSES)),
+    ).toEqual([expect.objectContaining({ path: `assets/${asset.id}.svg`, base64: true })]);
     expect(artifacts.mainJs).not.toContain(`asset:${asset.id}`);
     const properties = artifacts.manifest.schema?.properties as Record<string, unknown> | undefined;
     expect(properties?.weather_icon).toMatchObject({
@@ -260,7 +263,9 @@ describe('export package artifacts', () => {
 
     const artifacts = buildExportArtifacts(project, composition);
 
-    expect(artifacts.resources).toEqual([
+    expect(
+      artifacts.resources.filter((resource) => !(resource.path in RUNTIME_DEPENDENCY_LICENSES)),
+    ).toEqual([
       expect.objectContaining({ path: 'fonts/rubik-regular.woff2' }),
       expect.objectContaining({
         path: expect.stringMatching(/^licenses\/.+-LICENSE\.txt$/),

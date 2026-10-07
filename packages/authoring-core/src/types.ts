@@ -1,5 +1,6 @@
 import type {
   PathEdit,
+  CropRect,
   AnimatableLayerProperty,
   BlendMode,
   CubicBezierCurve,
@@ -32,6 +33,7 @@ import type {
   PatternLightingLink,
   TilingPatternPatch,
   MediaCue,
+  RendererPluginReference,
 } from '@ograf-editor/scene-model';
 import type { ProjectValidationResult } from '@ograf-editor/validation';
 
@@ -93,6 +95,12 @@ export type AuthoringOperation =
       createLayer?: boolean;
     }
   | { type: 'remove_tiling_pattern'; compositionId?: string; patternId: string }
+  | {
+      type: 'remove_renderer_plugin';
+      compositionId?: string;
+      /** Remove only this unused pinned snapshot; installed trust/settings are unaffected. */
+      reference: RendererPluginReference;
+    }
   | { type: 'remove_style_pack'; compositionId?: string }
   | {
       type: 'set_project_metadata';
@@ -115,6 +123,7 @@ export type AuthoringOperation =
       updateTransitionFrames?: number;
       updateInterruption?: 'queue' | 'replace';
       backgroundColor?: string;
+      crop?: CropRect | null;
     }
   | {
       type: 'set_composition_layout';
@@ -388,6 +397,14 @@ export type AuthoringOperation =
       blendMode?: BlendMode;
     }
   | {
+      type: 'set_layer_crop';
+      compositionId?: string;
+      layerId: string;
+      crop: CropRect | null;
+      coordinateSpace?: 'layer' | 'composition';
+      frame?: number;
+    }
+  | {
       type: 'set_layer_mask';
       compositionId?: string;
       layerId: string;
@@ -417,6 +434,22 @@ export type AuthoringOperation =
       side: 'in' | 'out';
       /** null clears the preset and holds the on-air pose through that window. */
       spec: import('@ograf-editor/scene-model').LayerMotionSpec | null;
+    }
+  | {
+      type: 'apply_animation_preset';
+      compositionId?: string;
+      layerId: string;
+      reference: RendererPluginReference;
+      presetId: string;
+      side: 'in' | 'out';
+      durationFrames: number;
+      offsetFrames?: number;
+      parameters?: Record<string, number>;
+    }
+  | {
+      type: 'remove_animation_preset_plugin';
+      compositionId?: string;
+      reference: RendererPluginReference;
     }
   | {
       type: 'set_layer_visual_rules';

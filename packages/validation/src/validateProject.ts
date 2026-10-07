@@ -1,5 +1,8 @@
 import {
   isGradientPaint,
+  cropRectErrors,
+  layerCropErrors,
+  sourceCropErrors,
   isMediaPaint,
   isShaderPaint,
   getElementFill,
@@ -36,12 +39,26 @@ import {
   inspectLottieAnimationData,
   parseChartData,
   chartAnimationErrors,
+  validateRendererPluginSnapshot,
+  validateRendererPluginReference,
+  rendererPluginKey,
+  rendererPluginByteLength,
+  MAX_RENDERER_PLUGIN_CATALOG_ENTRIES,
+  MAX_RENDERER_PLUGIN_CATALOG_BYTES,
+  type RendererPluginSnapshot,
+  validateAnimationPresetPluginSnapshot,
+  studioPluginReference,
+  studioPluginKey,
+  layerMotionWindows,
+  type AnimationPresetPluginSnapshot,
   inspectShaderElement,
+  inspectShaderResourcePaint,
   inspectShaderSource,
   normalizeShaderParameterValue,
   valueAtSourcePath,
   getLayerAnimatableProperties,
   gradientStopIndexForProperty,
+  isRevealAnimationProperty,
   getResolvedLayerAnimationTracks,
   getTotalFrames,
   fieldDefinitionAtPath,
@@ -283,6 +300,138 @@ function validateFieldDefaultValue(
 
 function validateComposition(composition: Composition, errors: string[], warnings: string[]): void {
   const prefix = `Composition "${composition.name}"`;
+  const rendererPlugins = Array.isArray(composition.rendererPlugins)
+    ? composition.rendererPlugins
+    : [];
+  const pluginsByKey = new Map<string, RendererPluginSnapshot>();
+  if (composition.rendererPlugins !== undefined && !Array.isArray(composition.rendererPlugins))
+    errors.push(`${prefix}: renderer plugin catalog must be an array.`);
+  if (rendererPlugins.length > MAX_RENDERER_PLUGIN_CATALOG_ENTRIES)
+    errors.push(`${prefix}: renderer plugin catalog exceeds 16 snapshots.`);
+  let pluginBytes = 0;
+  for (const snapshot of rendererPlugins) {
+    const pluginErrors = validateRendererPluginSnapshot(snapshot);
+    errors.push(...pluginErrors.map((error) => `${prefix}: ${error}`));
+    if (pluginErrors.length) continue;
+    pluginBytes +=
+      rendererPluginByteLength(snapshot.source) +
+      rendererPluginByteLength(snapshot.licenseText) +
+      rendererPluginByteLength(JSON.stringify(snapshot.manifest));
+    const key = rendererPluginKey({ ...snapshot.manifest, sha256: snapshot.sha256 });
+    if (pluginsByKey.has(key)) errors.push(`${prefix}: duplicate renderer plugin snapshot ${key}.`);
+    pluginsByKey.set(key, snapshot);
+  }
+  if (pluginBytes > MAX_RENDERER_PLUGIN_CATALOG_BYTES)
+    errors.push(`${prefix}: renderer plugin catalog exceeds 8 MiB.`);
+  const animationPlugins = Array.isArray(composition.animationPresetPlugins)
+    ? composition.animationPresetPlugins
+    : [];
+  const animationByKey = new Map<string, AnimationPresetPluginSnapshot>();
+  if (
+    composition.animationPresetPlugins !== undefined &&
+    !Array.isArray(composition.animationPresetPlugins)
+  )
+    errors.push(`${prefix}: animation preset catalog must be an array.`);
+  if (animationPlugins.length > MAX_RENDERER_PLUGIN_CATALOG_ENTRIES)
+    errors.push(`${prefix}: animation preset catalog exceeds 16 snapshots.`);
+  let animationBytes = 0;
+  for (const snapshot of animationPlugins) {
+    const snapshotErrors = validateAnimationPresetPluginSnapshot(snapshot);
+    errors.push(...snapshotErrors.map((error) => `${prefix}: ${error}`));
+    if (snapshotErrors.length) continue;
+    animationBytes +=
+      rendererPluginByteLength(JSON.stringify(snapshot.manifest)) +
+      rendererPluginByteLength(JSON.stringify(snapshot.presets)) +
+      rendererPluginByteLength(snapshot.licenseText);
+    const key = studioPluginKey(studioPluginReference(snapshot));
+    if (animationByKey.has(key))
+      errors.push(`${prefix}: duplicate animation preset snapshot ${key}.`);
+    animationByKey.set(key, snapshot);
+  }
+  if (animationBytes > MAX_RENDERER_PLUGIN_CATALOG_BYTES)
+    errors.push(`${prefix}: animation preset catalog exceeds 8 MiB.`);
+  const motionWindows = layerMotionWindows(composition);
+  for (const layer of [
+    ...composition.layers,
+    ...composition.components.flatMap((component) => component.layers),
+  ]) {
+    if (layer.animationPresets === undefined) continue;
+    const applications = layer.animationPresets;
+    if (!applications || typeof applications !== 'object' || Array.isArray(applications)) {
+      errors.push(
+        `${prefix}: layer "${layer.name}" animation preset provenance must be an object.`,
+      );
+      continue;
+    }
+    if (Object.keys(applications).some((key) => key !== 'in' && key !== 'out'))
+      errors.push(
+        `${prefix}: layer "${layer.name}" animation preset provenance contains unknown sides.`,
+      );
+    for (const side of ['in', 'out'] as const) {
+      const application = applications[side];
+      if (application === undefined) continue;
+      const label = `${prefix}: layer "${layer.name}" ${side} animation preset`;
+      if (!application || typeof application !== 'object' || Array.isArray(application)) {
+        errors.push(`${label} provenance must be an object.`);
+        continue;
+      }
+      if (
+        Object.keys(application).some(
+          (key) =>
+            !['reference', 'presetId', 'durationFrames', 'offsetFrames', 'parameters'].includes(
+              key,
+            ),
+        )
+      )
+        errors.push(`${label} provenance contains unknown fields.`);
+      const referenceErrors = validateRendererPluginReference(application.reference);
+      errors.push(...referenceErrors.map((error) => `${label}: ${error}`));
+      const snapshot = !referenceErrors.length
+        ? animationByKey.get(studioPluginKey(application.reference))
+        : undefined;
+      if (!referenceErrors.length && !snapshot)
+        errors.push(`${label} requires a missing pinned definition/version/digest.`);
+      const preset = snapshot?.presets.find((candidate) => candidate.id === application.presetId);
+      if (snapshot && !preset) errors.push(`${label} has an unknown preset id.`);
+      if (preset && !preset.tracks[side]?.length)
+        errors.push(`${label} does not declare this side.`);
+      if (preset?.targetKinds && !preset.targetKinds.includes(layer.element.type))
+        errors.push(`${label} does not support this element kind.`);
+      const duration = application.durationFrames;
+      const offset = application.offsetFrames ?? 0;
+      const available = motionWindows
+        ? side === 'in'
+          ? motionWindows.inFrames
+          : motionWindows.outFrames
+        : 0;
+      if (
+        !Number.isInteger(duration) ||
+        duration < 1 ||
+        !Number.isInteger(offset) ||
+        offset < 0 ||
+        duration + offset > available
+      )
+        errors.push(`${label} duration/offset must fit its lifecycle window.`);
+      if (
+        !application.parameters ||
+        typeof application.parameters !== 'object' ||
+        Array.isArray(application.parameters)
+      )
+        errors.push(`${label} parameters must be an object.`);
+      else if (preset)
+        for (const [id, value] of Object.entries(application.parameters)) {
+          const parameter = preset.parameters?.find((candidate) => candidate.id === id);
+          if (
+            !parameter ||
+            typeof value !== 'number' ||
+            !Number.isFinite(value) ||
+            value < parameter.min ||
+            value > parameter.max
+          )
+            errors.push(`${label} parameter ${id} is unknown or outside its declared range.`);
+        }
+    }
+  }
   for (const error of stylePackColorLinkErrors(composition)) errors.push(`${prefix}: ${error}`);
   const patternIds = new Set<string>();
   for (const pattern of composition.patterns) {
@@ -297,6 +446,9 @@ function validateComposition(composition: Composition, errors: string[], warning
   ]) {
     for (const problem of layerLightingErrors(layer, composition.patterns))
       errors.push(`${prefix}: ${problem}`);
+    if (layer.crop)
+      for (const problem of layerCropErrors(layer.crop))
+        errors.push(`${prefix}: layer "${layer.name}" ${problem}.`);
     if (layer.element.type === 'pattern') {
       if (!patternIds.has(layer.element.patternId))
         errors.push(`${prefix}: layer "${layer.name}" references a missing pattern.`);
@@ -310,6 +462,9 @@ function validateComposition(composition: Composition, errors: string[], warning
   if (!finitePositive(composition.width) || !finitePositive(composition.height)) {
     errors.push(`${prefix}: width and height must be finite positive numbers.`);
   }
+  if (composition.crop)
+    for (const problem of cropRectErrors(composition.crop, composition, true))
+      errors.push(`${prefix}: ${problem}.`);
   if (!finitePositive(composition.frameRate))
     errors.push(`${prefix}: frame rate must be positive.`);
   if (
@@ -647,6 +802,15 @@ function validateComposition(composition: Composition, errors: string[], warning
               (error) => `${prefix}: layer "${layer.name}": ${error}`,
             ),
           );
+        if (
+          isRevealAnimationProperty(property) &&
+          (!Number.isFinite(keyframe.value) ||
+            keyframe.value < 0 ||
+            (property !== 'scale' && keyframe.value > 1))
+        )
+          errors.push(
+            `${prefix}: layer "${layer.name}" ${property} key must be ${property === 'scale' ? '0 or more' : '0–1'}.`,
+          );
         const spec = effectParameterSpec(layer.effects, property);
         if (spec && (keyframe.value < spec.min! || keyframe.value > spec.max!))
           errors.push(
@@ -740,6 +904,15 @@ function validateComposition(composition: Composition, errors: string[], warning
               ...shaderAnimationValueErrors(layer.element, property, key.value).map(
                 (error) => `${prefix}: layer "${layer.name}" loop: ${error}`,
               ),
+            );
+          if (
+            isRevealAnimationProperty(property) &&
+            (!Number.isFinite(key.value) ||
+              key.value < 0 ||
+              (property !== 'scale' && key.value > 1))
+          )
+            errors.push(
+              `${prefix}: layer "${layer.name}" loop ${property} key must be ${property === 'scale' ? '0 or more' : '0–1'}.`,
             );
           const spec = effectParameterSpec(layer.effects, property);
           if (spec && (key.value < spec.min! || key.value > spec.max!))
@@ -975,6 +1148,9 @@ function validateComposition(composition: Composition, errors: string[], warning
       errors.push(`${owner} active source does not exist.`);
     }
     const activeSource = cue.sources.find((source) => source.id === cue.activeSourceId);
+    if (cue.visual.crop)
+      for (const problem of sourceCropErrors(cue.visual.crop))
+        errors.push(`${prefix}: media cue "${cue.name}" ${problem}.`);
     if (cue.visual.targetLayerId) {
       const target = composition.layers.find((layer) => layer.id === cue.visual.targetLayerId);
       if (!target || !('fill' in target.element)) {
@@ -1367,6 +1543,16 @@ function validateComposition(composition: Composition, errors: string[], warning
           );
       }
     }
+    if (layer.element.type === 'image' || layer.element.type === 'image-sequence') {
+      if (layer.element.crop)
+        for (const problem of sourceCropErrors(layer.element.crop))
+          errors.push(`${prefix}: layer "${layer.name}" ${problem}.`);
+      if (
+        layer.element.fit !== undefined &&
+        !['contain', 'cover', 'fill'].includes(layer.element.fit)
+      )
+        errors.push(`${prefix}: layer "${layer.name}" image fit is invalid.`);
+    }
     if (layer.element.type === 'image' && layer.element.src) {
       validateAssetReference(layer.element.src, `layer "${layer.name}"`);
     } else if (layer.element.type === 'image-sequence') {
@@ -1374,6 +1560,25 @@ function validateComposition(composition: Composition, errors: string[], warning
         validateAssetReference(frame, `layer "${layer.name}"`);
       }
     } else if (layer.element.type === 'chart') {
+      if (layer.element.provider == null)
+        warnings.push(
+          `${prefix}: layer "${layer.name}" has no assigned chart renderer provider. Assign a pinned plugin before preview or export.`,
+        );
+      if (layer.element.provider != null) {
+        const providerErrors = validateRendererPluginReference(layer.element.provider);
+        errors.push(...providerErrors.map((error) => `${prefix}: layer "${layer.name}": ${error}`));
+        if (!providerErrors.length) {
+          const plugin = pluginsByKey.get(rendererPluginKey(layer.element.provider));
+          if (!plugin)
+            errors.push(
+              `${prefix}: layer "${layer.name}" requires a missing pinned renderer plugin version or digest.`,
+            );
+          else if (!plugin.manifest.presets.includes(layer.element.preset))
+            errors.push(
+              `${prefix}: layer "${layer.name}" renderer plugin does not support preset ${layer.element.preset}.`,
+            );
+        }
+      }
       errors.push(
         ...chartAnimationErrors(layer.element.animation).map(
           (error) => `${prefix}: layer "${layer.name}": ${error}`,
@@ -1392,7 +1597,7 @@ function validateComposition(composition: Composition, errors: string[], warning
           'polar-area',
         ].includes(layer.element.preset)
       )
-        errors.push(`${prefix}: layer "${layer.name}" has an unknown Chart.js preset.`);
+        errors.push(`${prefix}: layer "${layer.name}" has an unknown chart preset.`);
       try {
         parseChartData(layer.element.data);
       } catch (error) {
@@ -1594,7 +1799,7 @@ export function validateProject(project: Project): ProjectValidationResult {
         errors.push(`Shader library entry "${resource.id || index + 1}" requires a shader paint.`);
         continue;
       }
-      const inspection = inspectShaderElement(resource.paint);
+      const inspection = inspectShaderResourcePaint(resource.paint);
       errors.push(
         ...inspection.errors.map(
           (error) => `Shader library entry "${resource.id || index + 1}": ${error}`,

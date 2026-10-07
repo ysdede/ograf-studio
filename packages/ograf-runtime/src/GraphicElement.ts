@@ -51,6 +51,7 @@ import {
   effectParameterValue,
   withEffectParameter,
   isGradientStopOffsetProperty,
+  isRevealAnimationProperty,
   TRANSFORM_ANIMATION_PROPERTIES,
   type AnimatableLayerProperty,
   type LayerTransform,
@@ -91,9 +92,14 @@ function errorPayload(err: unknown): ReturnPayload {
   };
 }
 
-function contentOptions(layer: CompiledGraphicDescriptor['layers'][number], frameRate: number) {
+function contentOptions(
+  layer: CompiledGraphicDescriptor['layers'][number],
+  frameRate: number,
+  rendererPlugins?: CompiledGraphicDescriptor['rendererPlugins'],
+) {
   return {
     frameRate,
+    rendererPlugins,
     ...(layer.element.type === 'lottie'
       ? { lottieBackingSize: lottieBackingSizeForLayer(layer) }
       : {}),
@@ -814,7 +820,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         } else if (EFFECT_ANIMATION_PROPERTIES.some((candidate) => candidate === property)) {
           const key = property as (typeof EFFECT_ANIMATION_PROPERTIES)[number];
           effects[key] = looped.effects[key] - base.effects[key];
-        } else if (isGradientStopOffsetProperty(property) || property === 'strokeWidth') {
+        } else if (
+          isGradientStopOffsetProperty(property) ||
+          property === 'strokeWidth' ||
+          isRevealAnimationProperty(property)
+        ) {
           paint[property] =
             (looped.paintTracks[property]?.[0]?.value ?? 0) -
             (base.paintTracks[property]?.[0]?.value ?? 0);
@@ -942,9 +952,26 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       (cue, source, timestampMs) => this.#switchMediaCueVisual(cue, source, timestampMs),
     );
 
-    this.style.width = `${descriptor.width}px`;
-    this.style.height = `${descriptor.height}px`;
+    this.style.width = `${descriptor.crop?.width ?? descriptor.width}px`;
+    this.style.height = `${descriptor.crop?.height ?? descriptor.height}px`;
     this.style.backgroundColor = descriptor.backgroundColor;
+
+    let sceneRoot: ShadowRoot | HTMLDivElement = shadow;
+    if (descriptor.crop) {
+      const surface = document.createElement('div');
+      surface.dataset.ografCanvasCrop = 'true';
+      Object.assign(surface.style, {
+        position: 'absolute',
+        left: `${-descriptor.crop.x}px`,
+        top: `${-descriptor.crop.y}px`,
+        width: `${descriptor.width}px`,
+        height: `${descriptor.height}px`,
+        overflow: 'hidden',
+        isolation: 'isolate',
+      });
+      shadow.appendChild(surface);
+      sceneRoot = surface;
+    }
 
     this.#layerEls.clear();
     for (const layer of renderDescriptor.layers) {
@@ -1000,12 +1027,12 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         el.style.width = `${firstTransform.width}px`;
         el.style.height = `${firstTransform.height}px`;
       }
-      shadow.appendChild(el);
+      sceneRoot.appendChild(el);
       renderElementContent(
         el,
         this.#resolveLayerElement(layer),
         0,
-        contentOptions(layer, descriptor.frameRate),
+        contentOptions(layer, descriptor.frameRate, descriptor.rendererPlugins),
       );
       applyLayerEffectsFilter(el, layer.effects, 0);
       this.#layerEls.set(layer.id, el);
@@ -1065,6 +1092,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
                 ...(source.fallback ? { fallback: source.fallback } : {}),
               },
         fit: cue.visual.fit,
+        ...(cue.visual.crop ? { crop: cue.visual.crop } : {}),
         positionX: cue.visual.positionX,
         positionY: cue.visual.positionY,
         loop: cue.loop,
@@ -1079,7 +1107,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       element,
       nextElement,
       0,
-      contentOptions(layer, this.activeDescriptor.frameRate),
+      contentOptions(layer, this.activeDescriptor.frameRate, this.activeDescriptor.rendererPlugins),
     );
     await waitForElementContentReady(element);
     if (!outgoing) return;
@@ -1120,7 +1148,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         element,
         this.#resolveLayerElement(layer),
         0,
-        contentOptions(layer, this.activeDescriptor.frameRate),
+        contentOptions(
+          layer,
+          this.activeDescriptor.frameRate,
+          this.activeDescriptor.rendererPlugins,
+        ),
       );
     }
   }
@@ -1147,7 +1179,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#contentAnimationFrame = null;
       const elapsedMs = Math.max(0, now - epoch);
       try {
-        this.#renderAnimatedContentAt(elapsedMs);
+        this.#renderAnimatedContentAt(elapsedMs, true);
       } catch (error) {
         if (error instanceof ShaderContextLostError) {
           this.#contentAnimationFrame = this.#requestFrame(render);
@@ -1179,7 +1211,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#contentAnimationFrame = this.#requestFrame(render);
   }
 
-  #renderAnimatedContentAt(timestampMs: number): void {
+  #renderAnimatedContentAt(timestampMs: number, playing = false): void {
     this.#mediaCueRuntime?.renderAtTime(timestampMs, { includeAudio: false });
     for (const layer of this.activeDescriptor.layers) {
       const shaderEffect = getEffectStack(layer.effects).some(
@@ -1203,7 +1235,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         hasElementShaderPaint(layer.element) ||
         hasElementMediaPaint(layer.element)
       )
-        renderAnimatedElementAtTime(el, layer.element, timestampMs);
+        renderAnimatedElementAtTime(el, layer.element, timestampMs, { playing });
       if (shaderEffect) {
         const state = sampleCompiledLayerVisualState(
           layer,
@@ -1228,7 +1260,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
             el,
             element,
             0,
-            contentOptions(layer, this.activeDescriptor.frameRate),
+            contentOptions(
+              layer,
+              this.activeDescriptor.frameRate,
+              this.activeDescriptor.rendererPlugins,
+            ),
           );
           setLottieDeterministicRendering(el, this.#renderType === 'non-realtime');
         }

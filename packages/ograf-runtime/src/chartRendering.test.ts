@@ -1,24 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
-import Chart from 'chart.js/auto';
-import type { ChartConfiguration, ChartItem, Plugin } from 'chart.js';
-import { createChartElement, type ChartPreset } from '@ograf-editor/scene-model';
-import { disposeChart, mountChart, renderChartAnimationAtFrame } from './chartRendering';
-
-// Exercise the actual Chart.js controllers in Node. Its BasicPlatform normally disables all
-// animation options, including the arc reset flags our frame-sampling adapter needs.
-vi.mock('chart.js/auto', async (importOriginal) => {
-  const original = await importOriginal<typeof import('chart.js/auto')>();
-  const { BasicPlatform } = await import('chart.js');
-  class FrameSamplingPlatform extends BasicPlatform {
-    override updateConfig(): void {}
-  }
-  class FrameSamplingChart extends original.default {
-    constructor(item: ChartItem, configuration: ChartConfiguration) {
-      super(item, { ...configuration, platform: FrameSamplingPlatform });
-    }
-  }
-  return { ...original, default: FrameSamplingChart };
-});
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createChartElement, createRendererPluginSnapshot } from '@ograf-editor/scene-model';
+import {
+  disposeChart,
+  mountChart,
+  renderChartAnimationAtFrame,
+  updateMountedChart,
+  waitForChartsReady,
+} from './chartRendering';
 
 function chartHost() {
   const canvases: HTMLCanvasElement[] = [];
@@ -57,131 +45,225 @@ function chartHost() {
   };
 }
 
-const presets: ChartPreset[] = [
-  'bar',
-  'horizontal-bar',
-  'stacked-bar',
-  'line',
-  'area',
-  'pie',
-  'doughnut',
-  'radar',
-  'polar-area',
-];
-
-function geometry(chart: Chart) {
-  return chart.data.datasets.map((_, index) =>
-    chart.getDatasetMeta(index).data.map((point) => {
-      const target = point as unknown as Record<string, number>;
-      return Object.fromEntries(
-        ['x', 'y', 'base', 'width', 'height', 'startAngle', 'endAngle', 'outerRadius'].flatMap(
-          (key) => (typeof target[key] === 'number' ? [[key, target[key]]] : []),
-        ),
-      );
-    }),
-  );
+interface ProviderCalls {
+  imports: number;
+  creates: number;
+  updates: number;
+  disposes: number;
+  frames: Array<[number, number]>;
+  frameRate?: number;
+  resolve?: () => void;
 }
 
-describe('Chart.js frame rendering with real controllers', () => {
-  it.each(presets)('%s grows and restores the same geometry after a backward seek', (preset) => {
-    const { host, canvas } = chartHost();
-    const element = createChartElement({ preset });
-    element.animation = {
-      type: 'grow',
-      durationFrames: 20,
-      delayFrames: 0,
-      staggerFrames: 0,
-      easing: 'linear',
-      replayOnUpdate: true,
+function providerFixture(id: string, delayed = false) {
+  const calls: ProviderCalls = { imports: 0, creates: 0, updates: 0, disposes: 0, frames: [] };
+  vi.stubGlobal('__ografTestProviderCalls', calls);
+  const source = `
+    const calls = globalThis.__ografTestProviderCalls;
+    calls.imports++;
+    export default {
+      apiVersion: 1,
+      create(canvas, element, hostAPI) {
+        calls.creates++;
+        calls.frameRate = hostAPI.frameRate;
+        let current = element;
+        const renderer = {
+          renderAtFrame(frame) { calls.frames.push([frame, current.data.datasets[0].data[0]]); },
+          update(next) { current = next; calls.updates++; },
+          dispose() { calls.disposes++; },
+        };
+        ${delayed ? 'return new Promise(resolve => { calls.resolve = () => resolve(renderer); });' : 'return renderer;'}
+      },
     };
-    mountChart(host, element);
-    const chart = Chart.getChart(canvas())!;
-    const ranges = Object.fromEntries(
-      Object.entries(chart.scales).map(([id, scale]) => [id, [scale.min, scale.max]]),
-    );
-    const initial = geometry(chart);
-    renderChartAnimationAtFrame(host, element, 10);
-    const halfway = geometry(chart);
-    renderChartAnimationAtFrame(host, element, 20);
-    const completed = geometry(chart);
-    expect(halfway).not.toEqual(initial);
-    expect(completed).not.toEqual(halfway);
-    renderChartAnimationAtFrame(host, element, 10);
-    expect(geometry(chart)).toEqual(halfway);
-    renderChartAnimationAtFrame(host, element, 0);
-    expect(geometry(chart)).toEqual(initial);
-    expect(
-      Object.fromEntries(
-        Object.entries(chart.scales).map(([id, scale]) => [id, [scale.min, scale.max]]),
-      ),
-    ).toEqual(ranges);
-    disposeChart(host);
-    expect(Chart.getChart(canvas())).toBeUndefined();
+  `;
+  const snapshot = createRendererPluginSnapshot({
+    manifest: {
+      schemaVersion: 1,
+      apiVersion: 1,
+      kind: 'chart',
+      id,
+      version: '1.0.0',
+      name: 'Test provider',
+      presets: ['bar'],
+      license: 'MIT',
+    },
+    source,
+    licenseText: 'MIT test fixture',
   });
-
-  it('retains the sampled progress when Chart.js recomputes layout during resize', () => {
-    const { host, canvas } = chartHost();
-    const element = createChartElement({ preset: 'horizontal-bar' });
-    element.animation = {
-      type: 'grow',
-      durationFrames: 20,
-      delayFrames: 0,
-      staggerFrames: 0,
-      easing: 'linear',
-      replayOnUpdate: true,
-    };
-    mountChart(host, element);
-    const chart = Chart.getChart(canvas())!;
-    renderChartAnimationAtFrame(host, element, 10);
-    chart.resize(800, 400);
-    const halfway = geometry(chart);
-    renderChartAnimationAtFrame(host, element, 20);
-    const completed = geometry(chart);
-    expect(halfway).not.toEqual(completed);
-    renderChartAnimationAtFrame(host, element, 10);
-    expect(geometry(chart)).toEqual(halfway);
-    disposeChart(host);
+  const element = createChartElement({
+    provider: { id, version: snapshot.manifest.version, sha256: snapshot.sha256 },
   });
+  return { calls, snapshot, element };
+}
 
-  it('draws curved area fills and strokes from the same sampled control points', () => {
+afterEach(() => {
+  globalThis.__OGRAF_STUDIO_RENDERER_PLUGIN_POLICY__ = undefined;
+  vi.useRealTimers();
+});
+
+describe('external renderer provider lifecycle', () => {
+  it('requires a provider before creating any chart host or canvas', () => {
     const { host } = chartHost();
-    const element = createChartElement({ preset: 'area' });
-    Object.assign(element.data.datasets[0]!, { tension: 0.35 });
-    element.animation = {
-      type: 'grow',
-      durationFrames: 20,
-      delayFrames: 0,
-      staggerFrames: 0,
-      easing: 'linear',
-      replayOnUpdate: true,
+    const createElement = vi.spyOn(host.ownerDocument, 'createElement');
+    expect(() => mountChart(host, createChartElement())).toThrow(/Choose a chart renderer plugin/);
+    expect(createElement).not.toHaveBeenCalled();
+    expect(host.appendChild).not.toHaveBeenCalled();
+  });
+  it('loads pinned code once, keeps the latest seek/data during loading, and disposes each instance', async () => {
+    const { calls, snapshot, element } = providerFixture('test.latest-data');
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot], frameRate: 10 });
+    renderChartAnimationAtFrame(host, element, 7);
+    const updated = structuredClone(element);
+    updated.data.datasets[0]!.data[0] = 99;
+    expect(updateMountedChart(host, updated, { rendererPlugins: [snapshot], frameRate: 10 })).toBe(
+      true,
+    );
+    await waitForChartsReady(host);
+    expect(calls).toMatchObject({ imports: 1, creates: 1, frameRate: 10 });
+    expect(calls.frames.at(-1)).toEqual([7, 99]);
+
+    const second = chartHost();
+    mountChart(second.host, element, { rendererPlugins: [snapshot], frameRate: 10 });
+    await waitForChartsReady(second.host);
+    expect(calls).toMatchObject({ imports: 1, creates: 2 });
+    disposeChart(host);
+    disposeChart(second.host);
+    expect(calls.disposes).toBe(2);
+  });
+
+  it('rejects altered bytes, unsupported chart types, and nested module imports before execution', async () => {
+    const { calls, snapshot, element } = providerFixture('test.integrity');
+    const altered = { ...snapshot, source: snapshot.source + '\n// changed' };
+    expect(() => mountChart(chartHost().host, element, { rendererPlugins: [altered] })).toThrow(
+      /integrity/,
+    );
+    expect(() =>
+      mountChart(chartHost().host, { ...element, preset: 'pie' }, { rendererPlugins: [snapshot] }),
+    ).toThrow(/does not support/);
+    const nested = createRendererPluginSnapshot({
+      ...snapshot,
+      manifest: { ...snapshot.manifest, id: 'test.nested-import' },
+      source: 'import "./extra.js"; export default {apiVersion:1,create(){}};',
+    });
+    const nestedElement = {
+      ...element,
+      provider: { id: nested.manifest.id, version: nested.manifest.version, sha256: nested.sha256 },
     };
-    let before: unknown;
-    let after: unknown;
-    const controlPoints = (chart: Chart) =>
-      chart.getDatasetMeta(0).data.map((point) => {
-        const target = point as unknown as Record<string, number>;
-        return ['cp1x', 'cp1y', 'cp2x', 'cp2y'].map((key) => target[key]);
-      });
-    const monitor: Plugin = {
-      id: 'ograf-test-curve-sample',
-      beforeDatasetDraw(chart) {
-        before = controlPoints(chart);
+    const { host } = chartHost();
+    mountChart(host, nestedElement, { rendererPlugins: [nested] });
+    await expect(waitForChartsReady(host)).rejects.toThrow(/self-contained|imports|import/i);
+    expect(calls.imports).toBe(0);
+    disposeChart(host);
+  });
+
+  it('checks trust before cached reuse and revokes a mounted provider when disabled', async () => {
+    const { calls, snapshot, element } = providerFixture('test.revoked');
+    let trusted = true;
+    globalThis.__OGRAF_STUDIO_RENDERER_PLUGIN_POLICY__ = () => trusted;
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    await waitForChartsReady(host);
+    trusted = false;
+    expect(() => renderChartAnimationAtFrame(host, element, 3)).toThrow(/not trusted/);
+    await expect(waitForChartsReady(host)).rejects.toThrow(/not trusted/);
+    expect(() => mountChart(chartHost().host, element, { rendererPlugins: [snapshot] })).toThrow(
+      /not trusted/,
+    );
+    expect(calls).toMatchObject({ imports: 1, creates: 1, disposes: 1 });
+    disposeChart(host);
+  });
+
+  it('does not use a mounted snapshot when the current project catalog is missing or altered', async () => {
+    const { snapshot, element } = providerFixture('test.current-catalog');
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    await waitForChartsReady(host);
+    expect(() => updateMountedChart(host, element, { rendererPlugins: [] })).toThrow(
+      /missing from this template/,
+    );
+    expect(() =>
+      updateMountedChart(host, element, {
+        rendererPlugins: [{ ...snapshot, source: snapshot.source + '// tampered' }],
+      }),
+    ).toThrow(/integrity/);
+    disposeChart(host);
+  });
+
+  it('keys the module cache by exact plugin metadata as well as executable bytes', async () => {
+    const { calls, snapshot, element } = providerFixture('test.version-cache');
+    const nextVersion = createRendererPluginSnapshot({
+      ...snapshot,
+      manifest: { ...snapshot.manifest, version: '1.0.1' },
+    });
+    const first = chartHost();
+    const second = chartHost();
+    mountChart(first.host, element, { rendererPlugins: [snapshot] });
+    await waitForChartsReady(first.host);
+    mountChart(
+      second.host,
+      {
+        ...element,
+        provider: {
+          id: nextVersion.manifest.id,
+          version: nextVersion.manifest.version,
+          sha256: nextVersion.sha256,
+        },
       },
-      afterDatasetDraw(chart) {
-        after = controlPoints(chart);
+      { rendererPlugins: [nextVersion] },
+    );
+    await waitForChartsReady(second.host);
+    expect(calls).toMatchObject({ imports: 2, creates: 2 });
+    disposeChart(first.host);
+    disposeChart(second.host);
+  });
+
+  it('rejects an asynchronous frame renderer and cleans up the failed instance', async () => {
+    const { calls, snapshot, element } = providerFixture('test.async-render');
+    const asynchronous = createRendererPluginSnapshot({
+      ...snapshot,
+      source: snapshot.source.replace('renderAtFrame(frame) {', 'async renderAtFrame(frame) {'),
+    });
+    const { host } = chartHost();
+    mountChart(
+      host,
+      {
+        ...element,
+        provider: {
+          id: asynchronous.manifest.id,
+          version: asynchronous.manifest.version,
+          sha256: asynchronous.sha256,
+        },
       },
-    };
-    Chart.register(monitor);
-    try {
-      mountChart(host, element);
-      renderChartAnimationAtFrame(host, element, 10);
-      expect(before).toEqual(after);
-      renderChartAnimationAtFrame(host, element, 20);
-      renderChartAnimationAtFrame(host, element, 10);
-      expect(before).toEqual(after);
-    } finally {
-      disposeChart(host);
-      Chart.unregister(monitor);
-    }
+      { rendererPlugins: [asynchronous] },
+    );
+    await expect(waitForChartsReady(host)).rejects.toThrow(/must be synchronous/);
+    expect(calls.disposes).toBe(1);
+    disposeChart(host);
+  });
+
+  it('does not render a provider instance that completes after disposal', async () => {
+    const { calls, snapshot, element } = providerFixture('test.disposed-pending', true);
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    await vi.waitFor(() => expect(calls.creates).toBe(1));
+    const ready = waitForChartsReady(host);
+    disposeChart(host);
+    await ready;
+    calls.resolve!();
+    await vi.waitFor(() => expect(calls.disposes).toBe(1));
+    expect(calls.frames).toEqual([]);
+  });
+
+  it('bounds initialization and disposes an instance that resolves after timeout', async () => {
+    const { calls, snapshot, element } = providerFixture('test.timed-out', true);
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    await vi.waitFor(() => expect(calls.creates).toBe(1));
+    await expect(waitForChartsReady(host)).rejects.toThrow(/2500 ms/);
+    calls.resolve!();
+    await vi.waitFor(() => expect(calls.disposes).toBe(1));
+    expect(calls.frames).toEqual([]);
+    disposeChart(host);
   });
 });

@@ -5,6 +5,8 @@ import {
   getResolvedLayerAnimationTracks,
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
+  rendererPluginKey,
+  validateRendererPluginSnapshot,
   resolveElementAssetReferences,
   resolveAssetValue,
   resolvePatternElement,
@@ -127,6 +129,7 @@ export function compileDescriptor(
                         : {}),
                     },
               fit: mediaCue.visual.fit,
+              ...(mediaCue.visual.crop ? { crop: mediaCue.visual.crop } : {}),
               positionX: mediaCue.visual.positionX,
               positionY: mediaCue.visual.positionY,
               loop: mediaCue.loop,
@@ -230,6 +233,7 @@ export function compileDescriptor(
         ];
       }),
       clipParentId: clipParent?.id ?? null,
+      ...(layer.crop ? { crop: structuredClone(layer.crop) } : {}),
       layoutParentId: layoutParent?.id ?? null,
       autoLayout,
       updateTransition: structuredClone(
@@ -306,10 +310,23 @@ export function compileDescriptor(
   return {
     width: composition.width,
     height: composition.height,
+    ...(composition.crop ? { crop: { ...composition.crop } } : {}),
     backgroundColor: composition.backgroundColor,
     frameRate: composition.frameRate,
     updateTransitionFrames: composition.updateTransitionFrames,
     updateInterruption: composition.updateInterruption ?? 'queue',
+    rendererPlugins: (Array.isArray(composition.rendererPlugins) ? composition.rendererPlugins : [])
+      .filter((snapshot) => {
+        if (validateRendererPluginSnapshot(snapshot).length) return false;
+        const key = rendererPluginKey({ ...snapshot.manifest, sha256: snapshot.sha256 });
+        return [...layers, ...collections.flatMap((collection) => collection.prototypeLayers)].some(
+          (layer) =>
+            layer.element.type === 'chart' &&
+            layer.element.provider &&
+            rendererPluginKey(layer.element.provider) === key,
+        );
+      })
+      .map((snapshot) => structuredClone(snapshot)),
     fonts: composition.assets
       .filter((asset) => asset.kind === 'font')
       .map((asset) => ({

@@ -1,12 +1,17 @@
 import { getFontEmbedCSS, toCanvas } from 'html-to-image';
 import { hasLoadedProjectFont, projectFontFaceCss, withProjectFonts } from './projectFonts';
 import { captureMaskedCanvas } from './maskedCapture';
+import {
+  assertStudioRendererPluginsAllowed,
+  useRendererPluginSettingsStore,
+} from './pluginSettingsStore';
 import { compileDescriptor, type CompiledLayer } from '@ograf-editor/codegen';
 import {
   applyLayerEffectsFilter,
   applyAnimatedPaint,
   applyCompiledClipPaths,
   applyCompiledMasks,
+  applyCompiledLayerVisualState,
   disposeElementContent,
   expandRuntimeCollections,
   isRuntimeCollectionLayerActive,
@@ -23,6 +28,7 @@ import {
 } from '@ograf-editor/ograf-runtime';
 import {
   getLayerTransformAtFrame,
+  getCompositionOutputRect,
   getLayerPropertyValueAtFrame,
   getTotalFrames,
   isTransformClippedBy,
@@ -276,6 +282,9 @@ export function renderCaptureElementFrame(
   if (state.patternFrame !== undefined) renderPatternAtElapsed(host, state.patternFrame);
   applyAnimatedPaint(host, state.paintTracks, state.paintFrame);
   renderAnimatedElementAtTime(host, element, timestampMs);
+  // Capture must use the same complete presentation sample as exported lifecycle playback.
+  // Paint-only ticking does not apply native scale/wipe channels to ordinary solid objects.
+  applyCompiledLayerVisualState(host, state, timestampMs);
 }
 
 function fitPrefixIndex(
@@ -379,13 +388,14 @@ function buildCompositionDom(
     ...dataOverrides,
   };
   const root = document.createElement('div');
+  const output = getCompositionOutputRect(composition);
   Object.assign(root.style, {
     position: 'fixed',
     left: '0',
     top: '0',
     zIndex: '-2147483647',
-    width: `${composition.width}px`,
-    height: `${composition.height}px`,
+    width: `${output.width}px`,
+    height: `${output.height}px`,
     overflow: 'hidden',
     pointerEvents: 'none',
     ...matteStyle(matte),
@@ -394,7 +404,10 @@ function buildCompositionDom(
   const compositionRoot = document.createElement('div');
   Object.assign(compositionRoot.style, {
     position: 'absolute',
-    inset: '0',
+    left: `${-output.x}px`,
+    top: `${-output.y}px`,
+    width: `${composition.width}px`,
+    height: `${composition.height}px`,
     overflow: 'hidden',
     backgroundColor: composition.backgroundColor,
     isolation: 'isolate',
@@ -437,6 +450,8 @@ function buildCompositionDom(
         element,
         sequenceFrame(element, frame, composition.frameRate),
         {
+          frameRate: composition.frameRate,
+          rendererPlugins: composition.rendererPlugins,
           shaderBackingSize: shaderBackingSizeForLayer(layer),
           shaderStrokePadding: shaderStrokePaddingForLayer(layer),
         },
@@ -475,13 +490,14 @@ async function captureComposition(request: AgentCaptureRequest): Promise<AgentCa
     request.dataOverrides,
   );
   document.body.appendChild(wrapper);
+  const output = getCompositionOutputRect(composition);
 
   try {
     await settleCaptureContent(wrapper);
     let raster = await rasterize(
       wrapper,
-      composition.width,
-      composition.height,
+      output.width,
+      output.height,
       request.maxDimension,
       { zIndex: 'auto' },
       composition.assets,
@@ -504,8 +520,8 @@ async function captureComposition(request: AgentCaptureRequest): Promise<AgentCa
       await settleCaptureContent(wrapper);
       raster = await rasterize(
         wrapper,
-        composition.width,
-        composition.height,
+        output.width,
+        output.height,
         request.maxDimension,
         { zIndex: 'auto' },
         composition.assets,
@@ -514,8 +530,8 @@ async function captureComposition(request: AgentCaptureRequest): Promise<AgentCa
     return {
       mimeType: 'image/png',
       ...raster,
-      originalWidth: composition.width,
-      originalHeight: composition.height,
+      originalWidth: output.width,
+      originalHeight: output.height,
       resolvedFonts: await resolvedFonts(composition),
       runtimeCollections: composition.runtimeCollections.map((collection) => {
         const field = composition.dataFields.find(
@@ -771,6 +787,11 @@ export async function measureAgentText(
 export async function captureAgentPng(request: AgentCaptureRequest): Promise<AgentCaptureResult> {
   try {
     const composition = compositionFor(request.project, request.compositionId);
+    const plugins = compileDescriptor(composition).rendererPlugins ?? [];
+    if (plugins.length) {
+      await useRendererPluginSettingsStore.getState().initialize();
+      assertStudioRendererPluginsAllowed(plugins);
+    }
     return await withProjectFonts(document, composition.assets, () =>
       request.target === 'viewport' ? captureViewport(request) : captureComposition(request),
     );

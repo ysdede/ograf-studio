@@ -6,6 +6,8 @@ export const IN_APP_AGENT_TOOL_NAMES = [
   'ograf_query_scene',
   'ograf_inspect_scene',
   'ograf_get_project',
+  'ograf_get_template_set',
+  'ograf_update_template_set',
   'ograf_get_timeline',
   'ograf_sample_tracks',
   'ograf_apply_operations',
@@ -44,6 +46,8 @@ export function providerToolDefinition(record: AgentToolRecord): ProviderToolDef
   const schema = z.toJSONSchema(z.object(record.config.inputSchema), {
     target: 'draft-7',
     unrepresentable: 'any',
+    // Compact the large operation union without changing canonical validation or other tools.
+    reused: record.name === 'ograf_apply_operations' ? 'ref' : 'inline',
   }) as Record<string, unknown>;
   delete schema.$schema;
   return {

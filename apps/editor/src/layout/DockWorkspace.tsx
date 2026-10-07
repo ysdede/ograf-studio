@@ -19,6 +19,10 @@ import { DataPanel } from '../panels/DataPanel';
 import { RulesPanel } from '../panels/RulesPanel';
 import { PreviewExportPanel } from '../panels/PreviewExportPanel';
 import { TimelinePanel } from '../panels/TimelinePanel';
+import { PluginsPanel } from '../panels/PluginsPanel';
+import { TemplateNavigatorPanel } from '../panels/TemplateNavigatorPanel';
+import { SceneTreePanel } from '../panels/SceneTreePanel';
+import { DockPaneVisibilityProvider } from './PaneVisibilityContext';
 import { ResizeHandle } from './ResizeHandle';
 import { PropertyColumnProvider } from '../components/PropertyRow';
 import { DetachablePane } from './DetachedWindows';
@@ -30,6 +34,7 @@ import {
   closeDockPane,
   createDefaultDockLayout,
   DEFAULT_RULES_UNDOCKED_WIDTH,
+  DEFAULT_PLUGINS_UNDOCKED_WIDTH,
   DOCK_PANE_LABELS,
   dockPaneAdjacentToTab,
   dockPaneToGroup,
@@ -76,13 +81,16 @@ function persistDockLayout(layout: DockLayoutState): void {
   }
 }
 
-function PaneContent({ pane }: { pane: DockPaneId }) {
+function PaneContent({ pane, active }: { pane: DockPaneId; active: boolean }) {
+  const { windows } = useDetachedWindows();
   return (
-    <DetachablePane pane={pane}>
-      <PropertyColumnProvider key={pane} pane={pane}>
-        <PaneBody pane={pane} />
-      </PropertyColumnProvider>
-    </DetachablePane>
+    <DockPaneVisibilityProvider visible={active || Boolean(windows[pane])}>
+      <DetachablePane pane={pane}>
+        <PropertyColumnProvider key={pane} pane={pane}>
+          <PaneBody pane={pane} />
+        </PropertyColumnProvider>
+      </DetachablePane>
+    </DockPaneVisibilityProvider>
   );
 }
 
@@ -90,6 +98,10 @@ function PaneBody({ pane }: { pane: DockPaneId }) {
   switch (pane) {
     case 'layers':
       return <LayerListPanel />;
+    case 'templates':
+      return <TemplateNavigatorPanel />;
+    case 'scene-tree':
+      return <SceneTreePanel />;
     case 'chat':
       return <AgentChatPanel />;
     case 'resources':
@@ -106,6 +118,8 @@ function PaneBody({ pane }: { pane: DockPaneId }) {
       return <PreviewExportPanel />;
     case 'timeline':
       return <TimelinePanel />;
+    case 'plugins':
+      return <PluginsPanel />;
   }
 }
 
@@ -352,7 +366,7 @@ function DockGroup({
             aria-label={DOCK_PANE_LABELS[pane]}
             hidden={pane !== activePane || Boolean(detached.windows[pane])}
           >
-            <PaneContent pane={pane} />
+            <PaneContent pane={pane} active={pane === activePane} />
           </div>
         ))}
       </div>
@@ -595,7 +609,7 @@ function FloatingDockPane({
         </div>
       </div>
       <div className="dock-floating-content dock-pane-content active">
-        <PaneContent pane={floating.pane} />
+        <PaneContent pane={floating.pane} active />
       </div>
     </section>
   );
@@ -628,19 +642,26 @@ export function DockWorkspace({
 }) {
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState(loadDockLayout);
+  const detached = useDetachedWindows();
+  const detachedRef = useRef(detached);
+  detachedRef.current = detached;
   const proposalId = useAgentReviewStore((state) => state.proposals[0]?.id);
   useEffect(() => {
     if (proposalId) setLayout((current) => revealDockPane(current, 'chat'));
   }, [proposalId]);
   const paneRequest = usePaneRequestStore((state) => state.request);
   useEffect(() => {
-    if (paneRequest) setLayout((current) => revealDockPane(current, paneRequest.pane));
+    if (paneRequest) {
+      const entry = detachedRef.current.windows[paneRequest.pane];
+      if (entry && !entry.window.closed) entry.window.focus();
+      setLayout((current) => revealDockPane(current, paneRequest.pane));
+    }
   }, [paneRequest]);
   const resetRequest = usePaneRequestStore((state) => state.resetRequest);
   useEffect(() => {
     if (resetRequest > 0) setLayout(createDefaultDockLayout());
   }, [resetRequest]);
-  const { windows: detachedWindows } = useDetachedWindows();
+  const { windows: detachedWindows } = detached;
   const [draggingPane, setDraggingPane] = useState<DockPaneId | null>(null);
   const [dropTarget, setDropTarget] = useState<DockDropTarget | null>(null);
   const [movingFloatingPane, setMovingFloatingPane] = useState<DockPaneId | null>(null);
@@ -688,11 +709,13 @@ export function DockWorkspace({
       const preferred =
         paneCommand.pane === 'timeline'
           ? { width: 720, height: 340 }
-          : paneCommand.pane === 'rules'
-            ? { width: DEFAULT_RULES_UNDOCKED_WIDTH, height: 460 }
-            : paneCommand.pane === 'chat' || paneCommand.pane === 'export'
-              ? { width: 460, height: 520 }
-              : { width: 380, height: 460 };
+          : paneCommand.pane === 'plugins'
+            ? { width: DEFAULT_PLUGINS_UNDOCKED_WIDTH, height: 520 }
+            : paneCommand.pane === 'rules'
+              ? { width: DEFAULT_RULES_UNDOCKED_WIDTH, height: 460 }
+              : paneCommand.pane === 'chat' || paneCommand.pane === 'export'
+                ? { width: 460, height: 520 }
+                : { width: 380, height: 460 };
       const width = Math.max(240, Math.min(preferred.width, bounds.width - 24));
       const height = Math.max(160, Math.min(preferred.height, bounds.height - 24));
       const cascade = (current.floating.length % 5) * 18;

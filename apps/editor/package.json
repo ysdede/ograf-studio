@@ -10,7 +10,9 @@
     "build:standalone": "tsc -b && vite build --mode standalone",
     "lint": "oxlint",
     "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prebuild": "node ../../scripts/packageAuthoringSkill.mjs",
+    "prebuild:standalone": "node ../../scripts/packageAuthoringSkill.mjs"
   },
   "dependencies": {
     "@fontsource/nunito": "^5.3.0",

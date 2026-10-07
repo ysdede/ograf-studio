@@ -3,6 +3,7 @@ import { PropertyRow } from '../components/PropertyRow';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { OgrafLogo } from '../components/OgrafLogo';
 import { TemplateSaveDialog } from '../components/TemplateSaveDialog';
+import { getCompositionOutputRect } from '@ograf-editor/scene-model';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   assembleManifest,
@@ -24,6 +25,10 @@ import {
 } from '@ograf-editor/scene-model';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
 import { useTestDataStore, type TestValue } from '../state/testDataStore';
+import {
+  assertStudioRendererPluginsAllowed,
+  useRendererPluginSettingsStore,
+} from '../state/pluginSettingsStore';
 import { exportProjectAsZip } from '../state/exportPackage';
 import {
   buildExportArtifacts,
@@ -135,7 +140,9 @@ export function PreviewExportPanel() {
   const { window, document: ownerDocument } = useEditorWindow();
   const project = useProjectStore((s) => s.project);
   const composition = useActiveComposition();
+  const output = getCompositionOutputRect(composition);
   const testValues = useTestDataStore((s) => s.values);
+  const pluginPolicyRevision = useRendererPluginSettingsStore((state) => state.revision);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -146,8 +153,8 @@ export function PreviewExportPanel() {
   const graphicRef = useRef<(HTMLElement & Graphic) | null>(null);
   const zoom = useFitZoom(
     viewportRef,
-    composition.width,
-    composition.height,
+    output.width,
+    output.height,
     isFullscreen ? 0 : 8,
     isFullscreen ? Infinity : 1,
   );
@@ -315,6 +322,18 @@ export function PreviewExportPanel() {
   // the instance keeps its current Step, content clock and GPU resources while a control moves.
   // Source, bindings, backing and other structural authoring edits still create a fresh preview.
   useEffect(() => {
+    try {
+      assertStudioRendererPluginsAllowed(previewDescriptor.rendererPlugins ?? []);
+    } catch (error) {
+      containerRef.current?.replaceChildren();
+      setIsPreviewLoaded(false);
+      appendLog(
+        'load',
+        {},
+        { statusCode: 550, statusMessage: error instanceof Error ? error.message : String(error) },
+      );
+      return;
+    }
     const tagName = registerGraphicElement(previewDescriptor);
     const container = containerRef.current;
     if (!container) return;
@@ -332,7 +351,7 @@ export function PreviewExportPanel() {
       data,
       renderType,
       renderCharacteristics: {
-        resolution: { width: composition.width, height: composition.height },
+        resolution: { width: output.width, height: output.height },
         frameRate: composition.frameRate,
         accessToPublicInternet: false,
       },
@@ -362,10 +381,11 @@ export function PreviewExportPanel() {
   }, [
     appendLog,
     composition.frameRate,
-    composition.height,
-    composition.width,
+    output.height,
+    output.width,
     previewDescriptor,
     renderType,
+    pluginPolicyRevision,
   ]);
 
   useEffect(() => {
@@ -633,14 +653,14 @@ export function PreviewExportPanel() {
           >
             <div
               className="preview-stage-measure"
-              style={{ width: composition.width * zoom, height: composition.height * zoom }}
+              style={{ width: output.width * zoom, height: output.height * zoom }}
             >
               <div
                 className="preview-stage"
                 ref={containerRef}
                 style={{
-                  width: composition.width,
-                  height: composition.height,
+                  width: output.width,
+                  height: output.height,
                   transform: `scale(${zoom})`,
                   ...(composition.backgroundColor === 'transparent'
                     ? transparencyCheckerboardStyle(zoom)
@@ -1107,7 +1127,8 @@ export function PreviewExportPanel() {
             fileName: `${exportDialogProject.name || 'untitled'}${exportProfile.fileNameSuffix ?? ''}.ograf.zip`,
             save: handleExport,
           }}
-          onSaved={(_mode, frame) => {
+          onSaved={(_mode, savedProject) => {
+            const frame = savedProject.thumbnailFrame ?? null;
             const current = useProjectStore.getState();
             if (
               current.project.id === exportDialogProject.id &&

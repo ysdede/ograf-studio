@@ -140,6 +140,24 @@ It checks generated MCP contract drift, formatting, lint, every workspace typech
 OGraf runtime bundle, and the editor production build. `npm test` also prebuilds the ignored runtime
 bundle so tests work in a fresh clone.
 
+## Authoring skill bundle freshness
+
+Build commands regenerate `skills/ograf-authoring/ograf-authoring.zip` from the canonical skill,
+references, and metadata. Entries are sorted, line endings normalized, and timestamps fixed, so
+unchanged sources produce the same archive. The archive excludes itself.
+
+```powershell
+npm run skill:package
+npm run skill:check
+npm run hooks:install
+```
+
+The first build installs the repository's pre-push guard when no custom hook is configured. It checks
+the **committed revision being pushed**, so a freshly rebuilt but uncommitted ZIP cannot hide a stale
+archive in the commit. Commit the rebuilt ZIP alongside skill changes. Custom hook configurations
+are preserved; chain `node scripts/packageAuthoringSkill.mjs --check-push` from the existing pre-push
+hook, passing its standard input. `npm run verify` also checks ZIP/source parity.
+
 ## Repository layout
 
 - `apps/editor` — React/Vite visual editor.

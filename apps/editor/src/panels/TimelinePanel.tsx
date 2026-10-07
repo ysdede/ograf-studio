@@ -1032,7 +1032,7 @@ export function TimelinePanel({ style }: { style?: CSSProperties }) {
             role="group"
             aria-label="Create timeline keys"
           >
-            <span className="timeline-toolbar-section-label">Keys</span>
+            <span className="timeline-toolbar-section-label is-titlecase">Keys</span>
             <div className="timeline-edit-controls">
               <button
                 type="button"
@@ -1057,7 +1057,7 @@ export function TimelinePanel({ style }: { style?: CSSProperties }) {
             role="group"
             aria-label="Retime animation phase"
           >
-            <span className="timeline-toolbar-section-label">Length</span>
+            <span className="timeline-toolbar-section-label is-titlecase">Length</span>
             <div className="timeline-retime-controls">
               <select
                 aria-label="Part of the animation to set the length of"
@@ -1125,7 +1125,7 @@ export function TimelinePanel({ style }: { style?: CSSProperties }) {
             role="group"
             aria-label="Timeline view"
           >
-            <span className="timeline-toolbar-section-label">View</span>
+            <span className="timeline-toolbar-section-label is-titlecase">View</span>
             <div className="timeline-zoom-controls" role="group" aria-label="Timeline zoom">
               <input
                 type="range"

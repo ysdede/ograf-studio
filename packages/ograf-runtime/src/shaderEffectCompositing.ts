@@ -12,6 +12,12 @@ import {
 } from '@ograf-editor/scene-model';
 import { createShaderRenderer, type ShaderRenderer } from './shaderRendering';
 import { mediaFitRect } from './mediaPaintRendering';
+import { CHART_RENDERED_EVENT } from './chartPresentation';
+import {
+  applyRevealToComposite,
+  revealSourceSignature,
+  REVEAL_CHANGED_EVENT,
+} from './revealPresentation';
 
 interface ShaderStage {
   canvas: HTMLCanvasElement;
@@ -22,7 +28,19 @@ interface ShaderStage {
   height: number;
 }
 
+// Canvases use DOM top-left orientation; captured bitmaps are pre-oriented for WebGL upload.
 type ShaderEffectInput = HTMLCanvasElement | ImageBitmap;
+
+/** WebGL-ready bitmaps need their Y conversion reversed before a Canvas2D effect or blend. */
+function drawShaderEffectInput(context: CanvasRenderingContext2D, input: ShaderEffectInput): void {
+  if (typeof ImageBitmap !== 'undefined' && input instanceof ImageBitmap) {
+    context.save();
+    context.translate(0, input.height);
+    context.scale(1, -1);
+    context.drawImage(input, 0, 0);
+    context.restore();
+  } else context.drawImage(input, 0, 0);
+}
 
 class ShaderEffectStackController {
   readonly host: HTMLElement;
@@ -39,10 +57,20 @@ class ShaderEffectStackController {
   baseCanvas: ShaderEffectInput | null = null;
   baseSignature = '';
   waiters: Array<{ revision: number; resolve: () => void }> = [];
+  readonly onChartRendered = () => {
+    if (!this.disposed) this.update(this.effects, this.elapsedMs);
+  };
+  readonly onRevealChanged = () => {
+    if (this.disposed) return;
+    applyRevealToComposite(this.host, this.output);
+    this.update(this.effects, this.elapsedMs);
+  };
 
   constructor(host: HTMLElement, effects: LayerEffects) {
     this.host = host;
     this.effects = effects;
+    host.addEventListener?.(CHART_RENDERED_EVENT, this.onChartRendered);
+    host.addEventListener?.(REVEAL_CHANGED_EVENT, this.onRevealChanged);
     this.output = host.ownerDocument.createElement('canvas');
     this.output.dataset.ografShaderEffectOutput = 'true';
     this.output.setAttribute('aria-hidden', 'true');
@@ -55,6 +83,7 @@ class ShaderEffectStackController {
       zIndex: '2147483646',
     });
     host.appendChild(this.output);
+    applyRevealToComposite(host, this.output);
   }
 
   contentChildren(): HTMLElement[] {
@@ -100,12 +129,17 @@ class ShaderEffectStackController {
     const dynamicCanvas = [...this.host.querySelectorAll('canvas')].some(
       (canvas) => canvas !== this.output && canvas.dataset.ografShaderEffectStage !== 'true',
     );
+    const chartRevisions = [...this.host.querySelectorAll('canvas')]
+      .filter((canvas) => canvas.dataset.ografChartCanvas === 'true')
+      .map((canvas) => canvas.dataset.ografChartRevision ?? '0');
     return JSON.stringify([
       this.host.dataset.ografRenderedElement,
       width,
       height,
       images,
       dynamicCanvas ? this.elapsedMs : null,
+      chartRevisions,
+      revealSourceSignature(this.host),
     ]);
   }
 
@@ -171,7 +205,13 @@ class ShaderEffectStackController {
     // it directly avoids both html-to-image's live-canvas omission and Chromium's unreliable
     // canvas-to-canvas-to-WebGL upload path.
     if (typeof createImageBitmap === 'undefined') return media;
-    return createImageBitmap(media);
+    // WebGL ignores UNPACK_FLIP_Y/PREMULTIPLY/COLORSPACE for ImageBitmap sources. Bake the
+    // same conversion as ordinary DOM texture uploads into the captured frame instead.
+    return createImageBitmap(media, {
+      imageOrientation: 'flipY',
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    });
   }
 
   async captureBase(): Promise<ShaderEffectInput> {
@@ -206,6 +246,7 @@ class ShaderEffectStackController {
         this.baseCanvas = captured;
         Object.assign(this.output.style, { left: '0', top: '0', width: '100%', height: '100%' });
       }
+      applyRevealToComposite(this.host, this.output);
       this.baseSignature = signature;
       return this.baseCanvas;
     } finally {
@@ -235,14 +276,14 @@ class ShaderEffectStackController {
       ...this.effects,
       stack: [{ ...effect, blendMode: 'normal', blendOpacity: 1 }],
     });
-    processedContext.drawImage(input, 0, 0);
+    drawShaderEffectInput(processedContext, input);
     const opacity = effect.blendOpacity ?? 1;
     const mode = effect.blendMode ?? 'normal';
     if (mode === 'normal' && opacity === 1) return processed;
     const output = this.canvas(input.width, input.height);
     const context = output.getContext('2d');
     if (!context) throw new Error('Effect stack requires Canvas 2D support.');
-    context.drawImage(input, 0, 0);
+    drawShaderEffectInput(context, input);
     context.globalAlpha = opacity;
     context.globalCompositeOperation = this.blendMode(mode);
     context.drawImage(processed, 0, 0);
@@ -298,7 +339,7 @@ class ShaderEffectStackController {
     if (mode === 'normal' && opacity === 1) {
       context.drawImage(stage.canvas, 0, 0);
     } else {
-      context.drawImage(input, 0, 0);
+      drawShaderEffectInput(context, input);
       context.globalAlpha = opacity;
       context.globalCompositeOperation = this.blendMode(mode);
       context.drawImage(stage.canvas, 0, 0);
@@ -307,7 +348,7 @@ class ShaderEffectStackController {
     }
     // A post-process may recolor pixels but must not expand a Media-painted object's native alpha.
     context.globalCompositeOperation = 'destination-in';
-    context.drawImage(input, 0, 0);
+    drawShaderEffectInput(context, input);
     context.globalCompositeOperation = 'source-over';
     return blended;
   }
@@ -354,6 +395,7 @@ class ShaderEffectStackController {
     if (!context) throw new Error('Shader effect output requires Canvas 2D support.');
     context.clearRect(0, 0, this.output.width, this.output.height);
     context.drawImage(result, 0, 0);
+    applyRevealToComposite(this.host, this.output);
     if (mediaOverlay && overlayEffect) {
       this.showOriginals();
       this.output.style.mixBlendMode =
@@ -415,6 +457,8 @@ class ShaderEffectStackController {
 
   dispose(): void {
     this.disposed = true;
+    this.host.removeEventListener?.(CHART_RENDERED_EVENT, this.onChartRendered);
+    this.host.removeEventListener?.(REVEAL_CHANGED_EVENT, this.onRevealChanged);
     for (const stage of this.shaders.values()) stage.renderer.dispose();
     this.shaders.clear();
     if (typeof ImageBitmap !== 'undefined' && this.baseCanvas instanceof ImageBitmap)

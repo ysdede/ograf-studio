@@ -1,6 +1,38 @@
 import { create } from 'zustand';
 import { current } from 'immer';
+import {
+  normalizeCanvasCrop,
+  layerCropErrors,
+  type CropRect,
+  type LayerCrop,
+} from '@ograf-editor/scene-model';
 import { immer } from 'zustand/middleware/immer';
+import {
+  rendererPluginKey,
+  MAX_RENDERER_PLUGIN_CATALOG_ENTRIES,
+  MAX_RENDERER_PLUGIN_CATALOG_BYTES,
+  rendererPluginByteLength,
+  validateRendererPluginReference,
+  validateRendererPluginSnapshot,
+  applyAnimationPreset,
+  isAnimationPresetPluginSnapshot,
+  isShaderPackPluginSnapshot,
+  resolveShaderPackPresetPaint,
+  studioPluginReference,
+  type AnimationPresetApplyOptions,
+  type StudioPluginReference,
+  type ShaderPackPluginSnapshot,
+  type ShaderPackPresetTarget,
+  type ChartPreset,
+  type RendererPluginReference,
+  type RendererPluginSnapshot,
+} from '@ograf-editor/scene-model';
+import {
+  rendererPluginReference,
+  useRendererPluginSettingsStore,
+  isInstalledChartPlugin,
+  assertStudioPluginsAllowed,
+} from './pluginSettingsStore';
 import {
   applyPathEdit,
   type PathEdit,
@@ -49,6 +81,8 @@ import {
   createMediaCue,
   createLayerVisualRule,
   applyLayerMotion,
+  layerMotionStaggerOffsets,
+  layerMotionWindows,
   pruneVisualRuleReferences,
   remapVisualRule,
   renameVisualRuleCustomAction,
@@ -58,6 +92,7 @@ import {
   createShaderResource as createStoredShaderResource,
   createRectangleElement,
   inspectShaderElement,
+  inspectShaderResourcePaint,
   getElementShaderPaints,
   getElementShaderPaint,
   hasElementMediaPaint,
@@ -142,6 +177,7 @@ import {
   type LayerVisualRule,
   type LayerMotionSide,
   type LayerMotionSpec,
+  type LayerMotionStagger,
   type VisualRuleTrigger,
   type DataConnectionDefinition,
   DEFAULT_LAYER_AUTO_LAYOUT,
@@ -186,6 +222,44 @@ import {
   type ShaderResourcePatch,
   type StoredShaderResourceTarget,
 } from './shaderResources';
+import { shaderPackLayerTargetReason } from '../panels/shaderPackGalleryHelpers';
+
+/** Compare editable content, not the user's display name or object property insertion order. */
+function shaderLibraryContentKey(paint: ShaderPaint): string {
+  const canonical = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value)
+              .filter(([, item]) => item !== undefined)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, item]) => [key, canonical(item)]),
+          )
+        : value;
+  const { name: _name, ...content } = paint;
+  return JSON.stringify(canonical(content));
+}
+
+/** Approval is local and exact; a preset must never fall back to another version or chart default. */
+function installedShaderPack(reference: StudioPluginReference): ShaderPackPluginSnapshot {
+  const errors = validateRendererPluginReference(reference);
+  if (errors.length) throw new Error(errors.join(' '));
+  const entry = useRendererPluginSettingsStore
+    .getState()
+    .installed.find(
+      (candidate) =>
+        candidate.enabled &&
+        candidate.trusted &&
+        isShaderPackPluginSnapshot(candidate.snapshot) &&
+        rendererPluginKey(studioPluginReference(candidate.snapshot)) ===
+          rendererPluginKey(reference),
+    );
+  if (!entry || !isShaderPackPluginSnapshot(entry.snapshot))
+    throw new Error('Install, review and enable this exact shader pack in Plugins first.');
+  assertStudioPluginsAllowed([entry.snapshot]);
+  return entry.snapshot;
+}
 
 export type { NewLayerKind } from '@ograf-editor/scene-model';
 
@@ -215,6 +289,8 @@ interface ProjectActions {
   ) => Promise<string[]>;
   newProject: () => void;
   loadProject: (project: Project) => void;
+  setActiveComposition: (compositionId: string) => void;
+  setCompositionCrop: (crop: CropRect | undefined) => void;
   setProjectMeta: (
     patch: Partial<
       Pick<
@@ -257,6 +333,8 @@ interface ProjectActions {
   removeMediaCue: (cueId: string) => void;
 
   addLayer: (kind: NewLayerKind) => string;
+  /** A gallery choice always supplies an exact installed plugin version. */
+  addChartLayer: (preset: ChartPreset, provider: RendererPluginReference) => string;
   setTilingPattern: (patch: TilingPatternPatch, patternId?: string) => string;
   removeTilingPattern: (patternId: string) => void;
   addPatternInstance: (patternId: string) => string;
@@ -351,6 +429,7 @@ interface ProjectActions {
   ) => void;
   removeLayerLoop: (layerId: string) => void;
   updateLayerElement: (layerId: string, patch: Partial<ElementFields>) => void;
+  selectChartProvider: (layerId: string, provider: RendererPluginReference) => void;
   editLayerPath: (layerId: string, edit: PathEdit, frame?: number) => void;
   updateLayerTextStroke: (
     layerId: string,
@@ -359,6 +438,24 @@ interface ProjectActions {
   ) => void;
   updateLayerPaint: (layerId: string, frame: number, paint: Paint | undefined) => void;
   createShaderResource: (paint?: ShaderPaint) => StoredShaderResourceTarget;
+  ensureShaderResource: (paint: ShaderPaint) => StoredShaderResourceTarget;
+  applyShaderPaintToLayers: (
+    layerIds: string | readonly string[],
+    paint: ShaderPaint,
+    target: ShaderPackPresetTarget,
+    options?: { saveResource?: boolean },
+  ) => void;
+  applyShaderPackPreset: (
+    layerIds: string | readonly string[],
+    reference: StudioPluginReference,
+    presetId: string,
+    target: ShaderPackPresetTarget,
+  ) => void;
+  importShaderPackPreset: (
+    reference: StudioPluginReference,
+    presetId: string,
+    target: ShaderPackPresetTarget,
+  ) => StoredShaderResourceTarget;
   updateShaderResource: (target: ShaderResourceTarget, patch: ShaderResourcePatch) => void;
   updateLayerShaderParameter: (
     layerId: string,
@@ -399,6 +496,7 @@ interface ProjectActions {
   ungroupLayers: (layerIds: string[]) => void;
   setLayerParent: (layerId: string, parentId: string | null) => void;
   setLayerClipChildren: (layerId: string, clipChildren: boolean) => void;
+  setLayerCrops: (crops: Record<string, LayerCrop | undefined>) => void;
   setLayerMask: (layerId: string, mask: Layer['mask'], hideSource?: boolean) => void;
   setLayerMaskOnly: (layerId: string, value: boolean) => void;
   setLayerConstraints: (layerId: string, constraints: Partial<LayerConstraints>) => void;
@@ -413,11 +511,22 @@ interface ProjectActions {
   ) => void;
   moveLayerVisualRule: (layerId: string, ruleId: string, direction: -1 | 1) => void;
   duplicateLayerVisualRule: (layerId: string, ruleId: string) => string | null;
-  /** Bakes an Animate In or Out choice into each unlocked layer's tracks. */
+  /**
+   * Bakes an Animate In or Out choice into each unlocked layer's tracks. A stagger spreads the
+   * layers' timing in the given order, replacing each spec's own `offsetFrames`.
+   */
   setLayerMotion: (
     layerIds: string | string[],
     side: LayerMotionSide,
     spec: LayerMotionSpec | null,
+    stagger?: LayerMotionStagger,
+  ) => void;
+  applyLayerAnimationPreset: (
+    layerIds: string | readonly string[],
+    reference: StudioPluginReference,
+    presetId: string,
+    side: LayerMotionSide,
+    options: AnimationPresetApplyOptions,
   ) => void;
   /** Replaces a whole rule, which lets the editor drop optional keys. */
   replaceLayerVisualRule: (layerId: string, ruleId: string, rule: LayerVisualRule) => void;
@@ -640,6 +749,60 @@ function materializeAnimationTracks(layer: Layer): void {
   );
 }
 
+/** Every add-layer entry point authors the same lifecycle poses and property tracks. */
+function insertNewLayer(composition: Composition, layer: Layer, kind: NewLayerKind): void {
+  const lifecycleFrames = computeKeyframeFrames(composition);
+  for (const [index, keyframe] of composition.keyframes.entries()) {
+    layer.keyframes.push(
+      createLayerKeyframe(
+        lifecycleFrames[index]?.frame ?? 0,
+        defaultTransformForRole(kind, keyframe.role),
+        {
+          easing:
+            composition.transitions.find((transition) => transition.toKeyframeId === keyframe.id)
+              ?.easing ?? 'linear',
+        },
+      ),
+    );
+  }
+  materializeAnimationTracks(layer);
+  composition.layers.push(layer);
+  syncShaderParameterFields(composition, layer);
+}
+
+const CHART_LAYER_PRESETS: Record<ChartPreset, true> = {
+  bar: true,
+  'horizontal-bar': true,
+  'stacked-bar': true,
+  line: true,
+  area: true,
+  pie: true,
+  doughnut: true,
+  radar: true,
+  'polar-area': true,
+};
+
+function selectedChartRendererSnapshot(provider: RendererPluginReference): RendererPluginSnapshot {
+  if (!provider) throw new Error('Select an installed chart renderer plugin first.');
+  const referenceErrors = validateRendererPluginReference(provider);
+  if (referenceErrors.length) throw new Error(referenceErrors.join(' '));
+  const installed = useRendererPluginSettingsStore
+    .getState()
+    .installed.find(
+      (entry) =>
+        isInstalledChartPlugin(entry) &&
+        entry.enabled &&
+        entry.trusted &&
+        rendererPluginKey(rendererPluginReference(entry.snapshot)) === rendererPluginKey(provider),
+    );
+  if (!installed || !isInstalledChartPlugin(installed))
+    throw new Error('Install, trust and enable this chart provider in Plugins first.');
+  const snapshot = structuredClone(installed.snapshot);
+  const errors = validateRendererPluginSnapshot(snapshot);
+  if (errors.length) throw new Error(errors.join(' '));
+  return snapshot;
+}
+
 function upsertPropertyKeyframe(
   layer: Layer,
   property: AnimatableLayerProperty,
@@ -755,10 +918,16 @@ function normalizeOffsetProperty(
   if (
     property === 'opacity' ||
     property === 'dropShadowOpacity' ||
-    property.startsWith('fill.stops[')
+    property.startsWith('fill.stops[') ||
+    property.startsWith('clip')
   )
     return Math.max(0, Math.min(1, value));
-  if (property === 'blur' || property === 'dropShadowBlur' || property === 'strokeWidth')
+  if (
+    property === 'blur' ||
+    property === 'dropShadowBlur' ||
+    property === 'strokeWidth' ||
+    property === 'scale'
+  )
     return Math.max(0, value);
   const spec = effectParameterSpec(layer.effects, property);
   return spec ? Math.max(spec.min ?? -Infinity, Math.min(spec.max ?? Infinity, value)) : value;
@@ -1152,6 +1321,35 @@ async function readPlayableDurationMs(
   });
 }
 
+function pinChartRendererSnapshot(
+  composition: Composition,
+  snapshot: RendererPluginSnapshot,
+): void {
+  const key = rendererPluginKey(rendererPluginReference(snapshot));
+  const plugins = (composition.rendererPlugins ??= []);
+  const index = plugins.findIndex(
+    (entry) => rendererPluginKey(rendererPluginReference(entry)) === key,
+  );
+  const next =
+    index < 0
+      ? [...plugins, snapshot]
+      : plugins.map((entry, candidate) => (candidate === index ? snapshot : entry));
+  if (next.length > MAX_RENDERER_PLUGIN_CATALOG_ENTRIES)
+    throw new Error('This composition has too many pinned renderer versions.');
+  const bytes = next.reduce(
+    (size, entry) =>
+      size +
+      rendererPluginByteLength(JSON.stringify(entry.manifest)) +
+      rendererPluginByteLength(entry.source) +
+      rendererPluginByteLength(entry.licenseText),
+    0,
+  );
+  if (bytes > MAX_RENDERER_PLUGIN_CATALOG_BYTES)
+    throw new Error('Pinned renderer code exceeds this composition’s 8 MiB limit.');
+  if (index < 0) plugins.push(snapshot);
+  else plugins[index] = snapshot;
+}
+
 export const useProjectStore = create<ProjectStore>()(
   immer((set, get) => {
     const initialProject = createProject();
@@ -1239,10 +1437,29 @@ export const useProjectStore = create<ProjectStore>()(
         });
       },
 
+      setActiveComposition: (compositionId) => {
+        const composition = get().project.compositions.find((item) => item.id === compositionId);
+        if (!composition) throw new Error(`Composition not found: ${compositionId}`);
+        if (get().activeCompositionId === compositionId) return;
+        useTimelineStore.getState().resetForProjectLoad();
+        set((state) => {
+          state.activeCompositionId = compositionId;
+          state.activeKeyframeId = getDefaultAuthoringKeyframeId(composition);
+        });
+      },
+
       setProjectMeta: (patch) =>
         set((state) => {
           Object.assign(state.project, patch);
           enforceMediaRuntimeProfile(state.project);
+        }),
+
+      setCompositionCrop: (crop) =>
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const normalized = normalizeCanvasCrop(crop, composition.width, composition.height);
+          if (normalized) composition.crop = normalized;
+          else delete composition.crop;
         }),
 
       updateCompositionSettings: (patch) =>
@@ -1263,6 +1480,12 @@ export const useProjectStore = create<ProjectStore>()(
           };
           resizeConstrainedLayers(composition, oldSize, newSize);
           Object.assign(composition, next);
+          if (composition.crop)
+            composition.crop = normalizeCanvasCrop(
+              composition.crop,
+              composition.width,
+              composition.height,
+            );
         }),
 
       updateCompositionLayout: (patch) =>
@@ -1453,6 +1676,18 @@ export const useProjectStore = create<ProjectStore>()(
         }),
 
       addLayer: (kind) => {
+        if (kind === 'chart') {
+          const provider = useRendererPluginSettingsStore.getState().defaultProvider;
+          if (!provider)
+            throw new Error(
+              'No default chart renderer selected. Create a chart from an installed provider in the Plugins toolbar.',
+            );
+          const snapshot = selectedChartRendererSnapshot(provider);
+          const preset = snapshot.manifest.presets.includes('bar')
+            ? 'bar'
+            : snapshot.manifest.presets[0]!;
+          return get().addChartLayer(preset, provider);
+        }
         if (kind === 'pattern') {
           let id = '';
           set((state) => {
@@ -1468,28 +1703,29 @@ export const useProjectStore = create<ProjectStore>()(
         const layer = createLayerOfKind(kind);
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
-          const lifecycleFrames = computeKeyframeFrames(composition);
-          for (const [index, keyframe] of composition.keyframes.entries()) {
-            layer.keyframes.push(
-              createLayerKeyframe(
-                lifecycleFrames[index]?.frame ?? 0,
-                defaultTransformForRole(kind, keyframe.role),
-                {
-                  easing:
-                    composition.transitions.find(
-                      (transition) => transition.toKeyframeId === keyframe.id,
-                    )?.easing ?? 'linear',
-                },
-              ),
-            );
-          }
-          materializeAnimationTracks(layer);
-          composition.layers.push(layer);
+          insertNewLayer(composition, layer, kind);
           if (kind === 'audio') {
             state.project.supportsRealTime = true;
             state.project.supportsNonRealTime = false;
           }
-          syncShaderParameterFields(composition, layer);
+        });
+        return layer.id;
+      },
+
+      addChartLayer: (preset, provider) => {
+        if (typeof preset !== 'string' || !Object.hasOwn(CHART_LAYER_PRESETS, preset))
+          throw new Error('Unknown chart preset.');
+        const snapshot = selectedChartRendererSnapshot(provider);
+        if (!snapshot.manifest.presets.includes(preset))
+          throw new Error(`This chart provider does not support the ${preset} preset.`);
+        const layer = createLayerOfKind('chart');
+        if (layer.element.type !== 'chart') throw new Error('Expected chart element.');
+        layer.element.preset = preset;
+        layer.element.provider = { ...provider };
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          pinChartRendererSnapshot(composition, snapshot);
+          insertNewLayer(composition, layer, 'chart');
         });
         return layer.id;
       },
@@ -2307,6 +2543,36 @@ export const useProjectStore = create<ProjectStore>()(
           applyPathEdit(layer, edit, frame);
         }),
 
+      selectChartProvider: (layerId, provider) => {
+        const snapshot = selectedChartRendererSnapshot(provider);
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const layer = composition.layers.find((item) => item.id === layerId);
+          if (!layer || layer.isLocked || layer.element.type !== 'chart') return;
+          const oldProvider = layer.element.provider;
+          layer.element.provider = { ...provider };
+          if (!snapshot.manifest.presets.includes(layer.element.preset))
+            layer.element.preset = snapshot.manifest.presets[0]!;
+          if (oldProvider && rendererPluginKey(oldProvider) !== rendererPluginKey(provider)) {
+            const oldKey = rendererPluginKey(oldProvider);
+            const stillUsed = [
+              ...composition.layers,
+              ...composition.components.flatMap((component) => component.layers),
+            ].some(
+              (candidate) =>
+                candidate.element.type === 'chart' &&
+                candidate.element.provider &&
+                rendererPluginKey(candidate.element.provider) === oldKey,
+            );
+            if (!stillUsed)
+              composition.rendererPlugins = (composition.rendererPlugins ?? []).filter(
+                (entry) => rendererPluginKey(rendererPluginReference(entry)) !== oldKey,
+              );
+          }
+          pinChartRendererSnapshot(composition, snapshot);
+        });
+      },
+
       updateLayerElement: (layerId, patch) =>
         designerEdit(layerId, Object.keys(patch), (state, composition, layers) => {
           const layer = layers[0]!;
@@ -2381,7 +2647,11 @@ export const useProjectStore = create<ProjectStore>()(
       createShaderResource: (paint) => {
         let target: StoredShaderResourceTarget | undefined;
         set((state) => {
-          const next = shaderPaintWithPatch(paint ?? createShaderPaint(), {});
+          const next = shaderPaintWithPatch(
+            paint ?? createShaderPaint(),
+            {},
+            { libraryResource: true },
+          );
           if (!next.name) next.name = defaultShaderResourceName(state.project);
           const resource = createStoredShaderResource({ paint: next });
           state.project.shaders.push(resource);
@@ -2390,13 +2660,171 @@ export const useProjectStore = create<ProjectStore>()(
         return target!;
       },
 
+      ensureShaderResource: (paint) => {
+        const inspection = inspectShaderResourcePaint(paint);
+        if (!inspection.valid) throw new Error(inspection.errors.join('\n'));
+        let target: StoredShaderResourceTarget | undefined;
+        set((state) => {
+          const existing = state.project.shaders.find(
+            (resource) =>
+              shaderLibraryContentKey(resource.paint) === shaderLibraryContentKey(paint),
+          );
+          if (existing) {
+            target = { shaderId: existing.id };
+          } else {
+            const resource = createStoredShaderResource({ paint: structuredClone(paint) });
+            state.project.shaders.push(resource);
+            target = { shaderId: resource.id };
+          }
+        });
+        return target!;
+      },
+
+      importShaderPackPreset: (reference, presetId, target) => {
+        const paint = resolveShaderPackPresetPaint(
+          installedShaderPack(reference),
+          presetId,
+          target,
+        );
+        return get().ensureShaderResource(paint);
+      },
+
+      applyShaderPackPreset: (layerIds, reference, presetId, target) => {
+        const paint = resolveShaderPackPresetPaint(
+          installedShaderPack(reference),
+          presetId,
+          target,
+        );
+        get().applyShaderPaintToLayers(layerIds, paint, target, { saveResource: true });
+      },
+
+      applyShaderPaintToLayers: (layerIds, paint, target, options = {}) => {
+        if (!['fill', 'outline', 'effect'].includes(target))
+          throw new Error('Unknown shader application target.');
+        const validatedPaint = structuredClone(paint);
+        if (target === 'effect') delete validatedPaint.inputImage;
+        const ids = new Set(typeof layerIds === 'string' ? [layerIds] : layerIds);
+        if (!ids.size) throw new Error('Select an object before applying a shader.');
+        const active = getActiveComposition(get().project, get().activeCompositionId);
+        const selected = active.layers.filter((layer) => ids.has(layer.id));
+        if (selected.length !== ids.size)
+          throw new Error('A selected shader target no longer exists.');
+        const previousGeneratedFields = active.dataFields.filter(
+          (field) =>
+            field.generatedShaderParameter && ids.has(field.generatedShaderParameter.layerId),
+        );
+        for (const layer of selected) {
+          const reason = shaderPackLayerTargetReason(layer, target);
+          if (reason) throw new Error(reason);
+        }
+        const slot = target === 'outline' ? 'stroke' : 'fill';
+        const inspection = inspectShaderElement(validatedPaint, {
+          channel0Provided: target === 'effect',
+        });
+        if (!inspection.valid) throw new Error(inspection.errors.join('\n'));
+        if (options.saveResource) {
+          const resourceInspection = inspectShaderResourcePaint(paint);
+          if (!resourceInspection.valid) throw new Error(resourceInspection.errors.join('\n'));
+        }
+        const properties =
+          target === 'effect'
+            ? []
+            : [
+                target === 'outline' ? 'strokePaint' : 'fill',
+                ...(target === 'fill' ? ['color'] : []),
+                ...inspection.parameters.map((parameter) =>
+                  shaderParameterTarget(parameter.name, slot),
+                ),
+              ];
+        const sharedEffectId = target === 'effect' ? createId('fx') : undefined;
+        designerEdit([...ids], properties, (state, composition, layers) => {
+          const prepared = layers.map((layer) => structuredClone(current(layer)));
+          const byId = new Map(prepared.map((layer) => [layer.id, layer]));
+          const scope: Composition = {
+            ...current(composition),
+            layers: composition.layers.map((layer) => byId.get(layer.id) ?? current(layer)),
+            dataFields: structuredClone(current(composition.dataFields)),
+          };
+          for (const layer of prepared) {
+            // Preflight again inside the single transaction, before publishing any target.
+            const reason = shaderPackLayerTargetReason(layer, target);
+            if (reason) throw new Error(reason);
+            const copy = structuredClone(paint);
+            if (target === 'effect') {
+              delete copy.inputImage;
+              addEffect(
+                layer,
+                'shader',
+                {
+                  name: copy.name?.trim() || 'Shader',
+                  enabled: true,
+                  blendMode: 'normal',
+                  blendOpacity: 1,
+                  shader: copy,
+                },
+                undefined,
+                sharedEffectId,
+              );
+            } else {
+              if (target === 'outline') {
+                if (layer.element.type !== 'text') throw new Error('Shader outlines require text.');
+                layer.element.strokePaint = copy;
+              } else {
+                const element = layer.element;
+                if (
+                  element.type === 'rectangle' ||
+                  element.type === 'ellipse' ||
+                  element.type === 'path' ||
+                  element.type === 'pattern' ||
+                  element.type === 'text' ||
+                  element.type === 'image' ||
+                  element.type === 'image-sequence' ||
+                  element.type === 'lottie'
+                )
+                  element.fill = copy;
+                else throw new Error('The selected object does not support a shader fill.');
+              }
+              syncShaderParameterFields(scope, layer);
+              if (target === 'fill') pruneInvalidGradientStopTracks(layer);
+            }
+          }
+          // Applied copies carry attribution, not live references; no pack execution pin is needed.
+          layers.forEach((layer, index) => Object.assign(layer, prepared[index]!));
+          composition.dataFields = scope.dataFields;
+          if (
+            options.saveResource &&
+            !state.project.shaders.some(
+              (resource) =>
+                shaderLibraryContentKey(resource.paint) === shaderLibraryContentKey(paint),
+            )
+          )
+            state.project.shaders.push(
+              createStoredShaderResource({ paint: structuredClone(paint) }),
+            );
+        });
+        // Removed generated parameters must not regain an old test override if a later shader
+        // introduces the same name. Ordinary/shared fields and unrelated preview data stay intact.
+        const fields = new Set(
+          getActiveComposition(get().project, get().activeCompositionId).dataFields.map(
+            (field) => field.id,
+          ),
+        );
+        useTestDataStore
+          .getState()
+          .clearOverrides(
+            previousGeneratedFields
+              .filter((field) => !fields.has(field.id))
+              .map((field) => ({ fieldId: field.id, sourcePath: [] })),
+          );
+      },
+
       updateShaderResource: (target, patch) => {
         const values = useTestDataStore.getState().values;
         const resets: Array<{ fieldId: string; sourcePath: string[] }> = [];
         set((state) => {
           if (isStoredShaderResourceTarget(target)) {
             const { resource, paint } = resolveShaderResource(state.project, target);
-            resource.paint = shaderPaintWithPatch(paint, patch);
+            resource.paint = shaderPaintWithPatch(paint, patch, { libraryResource: true });
             return;
           }
           const { composition, component, layer, paint } = resolveShaderResource(
@@ -3090,6 +3518,21 @@ export const useProjectStore = create<ProjectStore>()(
           const layer = composition.layers.find((candidate) => candidate.id === layerId);
           if (layer) layer.clipChildren = clipChildren;
         }),
+      setLayerCrops: (crops) =>
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const layers = composition.layers.filter((layer) => Object.hasOwn(crops, layer.id));
+          if (layers.some((layer) => layer.isLocked))
+            throw new Error('Unlock the selected layers before cropping.');
+          for (const layer of layers) {
+            const crop = crops[layer.id];
+            if (crop) {
+              const errors = layerCropErrors(crop);
+              if (errors.length) throw new Error(errors.join(' '));
+              layer.crop = structuredClone(crop);
+            } else delete layer.crop;
+          }
+        }),
       setLayerMask: (layerId, mask, hideSource = true) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
@@ -3243,14 +3686,90 @@ export const useProjectStore = create<ProjectStore>()(
         return duplicatedId;
       },
 
-      setLayerMotion: (layerIds, side, spec) =>
+      applyLayerAnimationPreset: (layerIds, reference, presetId, side, options) => {
+        const referenceErrors = validateRendererPluginReference(reference);
+        if (referenceErrors.length) throw new Error(referenceErrors.join(' '));
+        const entry = useRendererPluginSettingsStore
+          .getState()
+          .installed.find(
+            (item) =>
+              item.enabled &&
+              item.trusted &&
+              isAnimationPresetPluginSnapshot(item.snapshot) &&
+              rendererPluginKey(studioPluginReference(item.snapshot)) ===
+                rendererPluginKey(reference),
+          );
+        if (!entry || !isAnimationPresetPluginSnapshot(entry.snapshot))
+          throw new Error(
+            'Install, review and enable this exact animation preset pack in Plugins first.',
+          );
+        assertStudioPluginsAllowed([entry.snapshot]);
+        const snapshot = structuredClone(entry.snapshot);
+        const request = structuredClone(options);
+        const ids = new Set(typeof layerIds === 'string' ? [layerIds] : layerIds);
+        if (!ids.size)
+          throw new Error('Select an unlocked object before applying an animation preset.');
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const selected = composition.layers.filter((layer) => ids.has(layer.id));
+          if (selected.length !== ids.size)
+            throw new Error('A selected animation target no longer exists.');
+          const layers = selected.filter((layer) => !layer.isLocked);
+          if (!layers.length)
+            throw new Error('Select an unlocked object before applying an animation preset.');
+          const prepared = layers.map((layer) => structuredClone(current(layer)));
+          const scope: Composition = {
+            ...current(composition),
+            layers: prepared,
+            animationPresetPlugins: [
+              ...(composition.animationPresetPlugins
+                ? current(composition.animationPresetPlugins)
+                : []),
+            ],
+          };
+          // Every target is prepared before publishing anything, so incompatible group members,
+          // parameter/frame errors or pinning limits cannot leave a partially animated selection.
+          for (const layer of prepared)
+            applyAnimationPreset(scope, layer, snapshot, presetId, side, request);
+          layers.forEach((layer, index) => {
+            const next = prepared[index]!;
+            layer.animationTracks = next.animationTracks;
+            layer.keyframes = next.keyframes;
+            layer.animationPresets = next.animationPresets;
+            layer.motion = next.motion;
+          });
+          composition.animationPresetPlugins = scope.animationPresetPlugins;
+        });
+      },
+
+      setLayerMotion: (layerIds, side, spec, stagger) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const ids = new Set(Array.isArray(layerIds) ? layerIds : [layerIds]);
-          for (const layer of composition.layers) {
-            if (!ids.has(layer.id) || layer.isLocked) continue;
-            applyLayerMotion(composition, layer, side, spec);
-          }
+          const layers = composition.layers.filter((layer) => ids.has(layer.id) && !layer.isLocked);
+          const offsets =
+            spec && stagger ? layerMotionStaggerOffsets(composition, layers, side, stagger) : null;
+          // A stagger needs room in the span: shorten the motion rather than collapse the cascade.
+          const windows = layerMotionWindows(composition);
+          const available = windows ? (side === 'in' ? windows.inFrames : windows.outFrames) : 0;
+          const spread = Math.max(0, ...(offsets?.values() ?? []));
+          const durationFrames =
+            spec && offsets
+              ? Math.max(1, Math.min(spec.durationFrames, available - spread))
+              : spec?.durationFrames;
+          for (const layer of layers)
+            applyLayerMotion(
+              composition,
+              layer,
+              side,
+              spec && offsets
+                ? {
+                    ...spec,
+                    durationFrames: durationFrames!,
+                    offsetFrames: offsets.get(layer.id) ?? 0,
+                  }
+                : spec,
+            );
         }),
 
       replaceLayerVisualRule: (layerId, ruleId, next) =>

@@ -82,6 +82,10 @@
   border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
 }
 
+.timeline-toolbar-section-label.is-titlecase {
+  text-transform: none;
+}
+
 .timeline-playback-options {
   gap: 7px;
 }

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addEffect, createLayerOfKind, createMediaPaint } from '@ograf-editor/scene-model';
+import {
+  addEffect,
+  createChartElement,
+  createRendererPluginSnapshot,
+  createLayerOfKind,
+  createMediaPaint,
+} from '@ograf-editor/scene-model';
 
 const mocks = vi.hoisted(() => ({
   toCanvas: vi.fn(),
@@ -8,10 +14,22 @@ const mocks = vi.hoisted(() => ({
 vi.mock('html-to-image', () => ({ toCanvas: mocks.toCanvas }));
 vi.mock('./shaderRendering', () => ({ createShaderRenderer: mocks.createRenderer }));
 
-import { applyLayerEffectsFilter, waitForLayerEffectsReady } from './effectCompositing';
+import {
+  applyLayerEffectsFilter,
+  disposeLayerEffects,
+  waitForLayerEffectsReady,
+} from './effectCompositing';
+import {
+  disposeChart,
+  mountChart,
+  renderChartAnimationAtFrame,
+  waitForChartsReady,
+} from './chartRendering';
+import { applyRevealClip } from './loopRendering';
 
-class Node {
+class Node extends EventTarget {
   style: Record<string, string> = {};
+  className = '';
   dataset: Record<string, string> = {};
   children: Node[] = [];
   parentNode: Node | null = null;
@@ -20,6 +38,14 @@ class Node {
   currentSrc = '';
   src = '';
   ownerDocument!: { createElement: (tag: string) => Node; createElementNS: () => Node };
+  get firstElementChild(): Node | null {
+    return this.children[0] ?? null;
+  }
+  override dispatchEvent(event: Event): boolean {
+    const result = super.dispatchEvent(event);
+    if (event.bubbles) this.parentNode?.dispatchEvent(event);
+    return result;
+  }
   setAttribute() {}
   appendChild(node: Node) {
     node.remove();
@@ -49,6 +75,10 @@ class Canvas extends Node {
     filter: 'none',
     globalAlpha: 1,
     globalCompositeOperation: 'source-over',
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    scale: vi.fn(),
     drawImage: vi.fn(),
     clearRect: vi.fn(),
   };
@@ -59,6 +89,12 @@ class Canvas extends Node {
   getContext() {
     return this.context;
   }
+}
+
+class Bitmap {
+  width = 100;
+  height = 60;
+  close = vi.fn();
 }
 
 function fixture() {
@@ -79,6 +115,7 @@ function fixture() {
   host.style.width = '100px';
   host.style.height = '60px';
   const content = new Node();
+  content.className = 'layer-content-host';
   content.ownerDocument = document;
   host.appendChild(content);
   const base = document.createElement('canvas') as Canvas;
@@ -86,6 +123,44 @@ function fixture() {
   base.height = 60;
   mocks.toCanvas.mockResolvedValue(base);
   return { host, content, base };
+}
+
+function mediaFixture() {
+  const fixtureNodes = fixture();
+  const media = fixtureNodes.host.ownerDocument.createElement('canvas') as Canvas;
+  media.width = 100;
+  media.height = 60;
+  media.dataset.ografMediaCanvas = 'true';
+  fixtureNodes.content.appendChild(media);
+  return { ...fixtureNodes, media };
+}
+
+function expectBitmapDraw(context: Canvas['context'], bitmap: Bitmap, expectedDraws = 1) {
+  expect(context.save).toHaveBeenCalledTimes(expectedDraws);
+  expect(context.translate).toHaveBeenCalledWith(0, bitmap.height);
+  expect(context.translate).toHaveBeenCalledTimes(expectedDraws);
+  expect(context.scale).toHaveBeenCalledWith(1, -1);
+  expect(context.scale).toHaveBeenCalledTimes(expectedDraws);
+  expect(context.drawImage).toHaveBeenCalledWith(bitmap, 0, 0);
+  expect(context.restore).toHaveBeenCalledTimes(expectedDraws);
+  const bitmapDraws = context.drawImage.mock.calls.flatMap(([input], index) =>
+    input === bitmap ? [index] : [],
+  );
+  expect(bitmapDraws).toHaveLength(expectedDraws);
+  for (const [call, drawIndex] of bitmapDraws.entries()) {
+    expect(context.save.mock.invocationCallOrder[call]).toBeLessThan(
+      context.translate.mock.invocationCallOrder[call]!,
+    );
+    expect(context.translate.mock.invocationCallOrder[call]).toBeLessThan(
+      context.scale.mock.invocationCallOrder[call]!,
+    );
+    expect(context.scale.mock.invocationCallOrder[call]).toBeLessThan(
+      context.drawImage.mock.invocationCallOrder[drawIndex]!,
+    );
+    expect(context.drawImage.mock.invocationCallOrder[drawIndex]).toBeLessThan(
+      context.restore.mock.invocationCallOrder[call]!,
+    );
+  }
 }
 
 beforeEach(() => {
@@ -104,6 +179,349 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('shader effect compositing', () => {
+  it('creates WebGL-oriented Media bitmaps before supplying live input to a shader', async () => {
+    const { host, media } = mediaFixture();
+    const bitmap = new Bitmap();
+    const createBitmap = vi.fn().mockResolvedValue(bitmap);
+    vi.stubGlobal('ImageBitmap', Bitmap);
+    vi.stubGlobal('createImageBitmap', createBitmap);
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'normal' });
+
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+    expect(createBitmap).toHaveBeenCalledWith(media, {
+      imageOrientation: 'flipY',
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    });
+    expect(mocks.toCanvas).not.toHaveBeenCalled();
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    expect(renderer.setInput).toHaveBeenCalledWith(bitmap);
+    const output = host.children.find(
+      (node) => node.dataset.ografShaderEffectOutput === 'true',
+    ) as Canvas;
+    expect(output.context.translate).not.toHaveBeenCalled();
+    expect(output.context.scale).not.toHaveBeenCalled();
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
+  it.each(['normal', 'screen'] as const)(
+    'restores Media bitmap orientation for a %s Canvas 2D filter before a shader',
+    async (blendMode) => {
+      const { host } = mediaFixture();
+      const bitmap = new Bitmap();
+      vi.stubGlobal('ImageBitmap', Bitmap);
+      vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap));
+      const layer = createLayerOfKind('rectangle');
+      layer.effects.stack = [];
+      addEffect(layer, 'brightness', {
+        blendMode,
+        blendOpacity: blendMode === 'normal' ? 1 : 0.6,
+        params: { amount: 1.2 },
+      });
+      addEffect(layer, 'shader', { blendMode: 'normal' });
+
+      applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+      const renderer = mocks.createRenderer.mock.results[0]!.value;
+      const shaderInput = renderer.setInput.mock.calls[0]![0] as Canvas;
+      expect(shaderInput).toBeInstanceOf(Canvas);
+      const filtered =
+        blendMode === 'normal'
+          ? shaderInput
+          : (shaderInput.context.drawImage.mock.calls[1]![0] as Canvas);
+      expect(filtered.context.filter).toBe('brightness(1.2)');
+      expectBitmapDraw(filtered.context, bitmap);
+      if (blendMode !== 'normal') expectBitmapDraw(shaderInput.context, bitmap);
+      disposeLayerEffects(host as unknown as HTMLElement);
+    },
+  );
+
+  it('passes a flipped Media bitmap only to the first shader and upright Canvas output to the next', async () => {
+    const { host } = mediaFixture();
+    const bitmap = new Bitmap();
+    vi.stubGlobal('ImageBitmap', Bitmap);
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap));
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'normal' });
+    addEffect(layer, 'shader', { blendMode: 'screen', blendOpacity: 0.6 });
+
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+    expect(mocks.createRenderer).toHaveBeenCalledTimes(2);
+    const firstRenderer = mocks.createRenderer.mock.results[0]!.value;
+    const secondRenderer = mocks.createRenderer.mock.results[1]!.value;
+    const firstOutput = mocks.createRenderer.mock.calls[0]![0] as Canvas;
+    expect(firstRenderer.setInput).toHaveBeenCalledWith(bitmap);
+    expect(secondRenderer.setInput).toHaveBeenCalledWith(firstOutput);
+    expect(firstOutput.context.scale).not.toHaveBeenCalled();
+    expect(firstOutput.context.translate).not.toHaveBeenCalled();
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
+  it.each(['normal', 'screen'] as const)(
+    'keeps captured Media input upright for %s shader blending and alpha masking after the live canvas is replaced',
+    async (blendMode) => {
+      const { host, media } = mediaFixture();
+      const bitmap = new Bitmap();
+      vi.stubGlobal('ImageBitmap', Bitmap);
+      vi.stubGlobal(
+        'createImageBitmap',
+        vi.fn(async () => {
+          // Source replacement may occur while the asynchronous Media capture is in flight.
+          media.remove();
+          return bitmap;
+        }),
+      );
+      const layer = createLayerOfKind('rectangle');
+      layer.effects.stack = [];
+      addEffect(layer, 'shader', {
+        blendMode,
+        blendOpacity: blendMode === 'normal' ? 1 : 0.6,
+      });
+
+      applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+      const renderer = mocks.createRenderer.mock.results[0]!.value;
+      expect(renderer.setInput).toHaveBeenCalledWith(bitmap);
+      const output = host.children.find(
+        (node) => node.dataset.ografShaderEffectOutput === 'true',
+      ) as Canvas;
+      const blended = output.context.drawImage.mock.calls[0]![0] as Canvas;
+      expectBitmapDraw(blended.context, bitmap, blendMode === 'normal' ? 1 : 2);
+      expect(blended.context.globalCompositeOperation).toBe('source-over');
+      expect(blended.context.globalAlpha).toBe(1);
+      disposeLayerEffects(host as unknown as HTMLElement);
+    },
+  );
+
+  it('retains the unflipped Canvas input fallback when ImageBitmap creation is unavailable', async () => {
+    const { host, media } = mediaFixture();
+    vi.stubGlobal('ImageBitmap', Bitmap);
+    vi.stubGlobal('createImageBitmap', undefined);
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'normal' });
+
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    const shaderInput = renderer.setInput.mock.calls[0]![0] as Canvas;
+    expect(shaderInput).toBeInstanceOf(Canvas);
+    expect(shaderInput.context.drawImage).toHaveBeenCalledWith(media, 1, 1);
+    expect(shaderInput.context.scale).not.toHaveBeenCalled();
+    expect(shaderInput.context.translate).not.toHaveBeenCalled();
+    expect(mocks.toCanvas).not.toHaveBeenCalled();
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
+  it('reuses held Media bitmaps and closes each one once after replacement or disposal', async () => {
+    const { host } = mediaFixture();
+    const firstBitmap = new Bitmap();
+    const nextBitmap = new Bitmap();
+    const createBitmap = vi
+      .fn()
+      .mockResolvedValueOnce(firstBitmap)
+      .mockResolvedValueOnce(nextBitmap);
+    vi.stubGlobal('ImageBitmap', Bitmap);
+    vi.stubGlobal('createImageBitmap', createBitmap);
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'normal' });
+
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    expect(createBitmap).toHaveBeenCalledOnce();
+    expect(firstBitmap.close).not.toHaveBeenCalled();
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 16);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    expect(createBitmap).toHaveBeenCalledTimes(2);
+    expect(firstBitmap.close).toHaveBeenCalledOnce();
+    expect(nextBitmap.close).not.toHaveBeenCalled();
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    expect(renderer.setInput.mock.calls.map(([input]: [Bitmap]) => input)).toEqual([
+      firstBitmap,
+      firstBitmap,
+      nextBitmap,
+    ]);
+
+    disposeLayerEffects(host as unknown as HTMLElement);
+    disposeLayerEffects(host as unknown as HTMLElement);
+    expect(firstBitmap.close).toHaveBeenCalledOnce();
+    expect(nextBitmap.close).toHaveBeenCalledOnce();
+  });
+
+  it('updates a child wipe inside a composited parent without clipping the whole parent output', async () => {
+    const { host, content } = fixture();
+    content.className = 'layer-node';
+    const paint = host.ownerDocument.createElement('div');
+    content.appendChild(paint);
+    const sibling = host.ownerDocument.createElement('div');
+    sibling.className = 'layer-node';
+    host.appendChild(sibling);
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'normal' });
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 42);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    applyRevealClip(content as unknown as HTMLElement, {
+      clipRight: [{ id: 'child-wipe', frame: 0, value: 0.5, easing: 'linear' }],
+    });
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    const output = host.children.find((child) => child.dataset.ografShaderEffectOutput === 'true')!;
+    expect(paint.style.clipPath).toBe('inset(0% 50% 0% 0%)');
+    expect(output.style.clipPath ?? '').toBe('');
+    expect(sibling.style.clipPath ?? '').toBe('');
+    expect(mocks.toCanvas).toHaveBeenCalledTimes(2);
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+  it.each(['runtime layer', 'Studio content'] as const)(
+    'wipes shader output at a held frame and restores it on backward seeks for %s',
+    async (scope) => {
+      const { host, content } = fixture();
+      const paint = host.ownerDocument.createElement('div');
+      content.appendChild(paint);
+      const revealHost = scope === 'runtime layer' ? host : content;
+      const native = scope === 'runtime layer' ? content : paint;
+      host.style.clipPath = 'polygon(0 0, 80% 0, 80% 100%, 0 100%)';
+      mocks.toCanvas.mockImplementation(async () => {
+        const captured = host.ownerDocument.createElement('canvas') as Canvas;
+        captured.width = 100;
+        captured.height = 60;
+        captured.dataset.fixtureClip = native.style.clipPath ?? '';
+        return captured;
+      });
+      const layer = createLayerOfKind('rectangle');
+      layer.effects.stack = [];
+      addEffect(layer, 'shader', { blendMode: 'normal' });
+      const wipe = (value: number) =>
+        applyRevealClip(revealHost as unknown as HTMLElement, {
+          clipRight: [{ id: 'wipe', frame: 0, value, easing: 'linear' }],
+        });
+      wipe(1);
+      applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 42);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+      const renderer = mocks.createRenderer.mock.results[0]!.value;
+      const output = host.children.find(
+        (child) => child.dataset.ografShaderEffectOutput === 'true',
+      )!;
+      const inputClip = () => {
+        const input = renderer.setInput.mock.calls.at(-1)![0] as Canvas;
+        const captured =
+          input.dataset.fixtureClip !== undefined
+            ? input
+            : (input.context.drawImage.mock.calls[0]![0] as Canvas);
+        return captured.dataset.fixtureClip;
+      };
+      expect(output.style.clipPath).toBe('inset(0% 100% 0% 0%)');
+      expect(inputClip()).toBe('inset(0% 100% 0% 0%)');
+      wipe(0.5);
+      const padding = Math.max(0, -(Number.parseFloat(output.style.left ?? '') || 0));
+      expect(output.style.clipPath).toBe(`inset(0px ${50 + padding}px 0px 0px)`);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+      expect(inputClip()).toBe('inset(0% 50% 0% 0%)');
+      wipe(0);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+      expect(output.style.clipPath).toBe('');
+      expect(inputClip()).toBe('');
+      wipe(0.5);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+      expect(inputClip()).toBe('inset(0% 50% 0% 0%)');
+      expect(mocks.toCanvas).toHaveBeenCalledTimes(4);
+      expect(renderer.render.mock.calls.every(([timestamp]: [number]) => timestamp === 42)).toBe(
+        true,
+      );
+      expect(host.style.clipPath).toBe('polygon(0 0, 80% 0, 80% 100%, 0 100%)');
+      wipe(0.5);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+      expect(mocks.toCanvas).toHaveBeenCalledTimes(4);
+      disposeLayerEffects(host as unknown as HTMLElement);
+    },
+  );
+
+  it('refreshes a held shader stack after async chart initialization and later frame changes', async () => {
+    const { host, content } = fixture();
+    const initialize = { resolve: undefined as (() => void) | undefined };
+    vi.stubGlobal('__ografEffectChartInitialize', initialize);
+    const snapshot = createRendererPluginSnapshot({
+      manifest: {
+        schemaVersion: 1,
+        apiVersion: 1,
+        kind: 'chart',
+        id: 'test.shader-chart-ready',
+        version: '1.0.0',
+        name: 'Async chart fixture',
+        presets: ['bar'],
+        license: 'MIT',
+      },
+      licenseText: 'MIT test fixture',
+      source: `export default { apiVersion:1, create(canvas) {
+        canvas.width=100; canvas.height=60;
+        return new Promise(resolve => { globalThis.__ografEffectChartInitialize.resolve = () => resolve({
+          renderAtFrame(frame) { canvas.dataset.fixtureFrame=String(frame); },
+          update() {}, dispose() {},
+        }); });
+      }};`,
+    });
+    const element = createChartElement({
+      provider: {
+        id: snapshot.manifest.id,
+        version: snapshot.manifest.version,
+        sha256: snapshot.sha256,
+      },
+    });
+    mocks.toCanvas.mockImplementation(async (source: Node) => {
+      const captured = source.ownerDocument.createElement('canvas') as Canvas;
+      captured.width = 100;
+      captured.height = 60;
+      const chartCanvas = source
+        .querySelectorAll('canvas')
+        .find((canvas) => canvas.dataset.ografChartCanvas === 'true');
+      captured.dataset.fixtureFrame = chartCanvas?.dataset.fixtureFrame ?? 'blank';
+      return captured;
+    });
+    mountChart(content as unknown as HTMLElement, element, { rendererPlugins: [snapshot] });
+    renderChartAnimationAtFrame(content as unknown as HTMLElement, element, 10);
+    await vi.waitFor(() => expect(initialize.resolve).toBeTypeOf('function'));
+    const layer = createLayerOfKind('chart');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'normal' });
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    const inputFrame = () => {
+      const input = renderer.setInput.mock.calls.at(-1)![0] as Canvas;
+      const captured = input.dataset.fixtureFrame
+        ? input
+        : (input.context.drawImage.mock.calls[0]![0] as Canvas);
+      return captured.dataset.fixtureFrame;
+    };
+    expect(inputFrame()).toBe('blank');
+
+    initialize.resolve!();
+    await waitForChartsReady(content as unknown as HTMLElement);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    expect(mocks.toCanvas).toHaveBeenCalledTimes(2);
+    expect(inputFrame()).toBe('10');
+    // Keep the layer/effect clock at zero: chart replay alone must invalidate its cached input.
+    renderChartAnimationAtFrame(content as unknown as HTMLElement, element, 15);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    expect(mocks.toCanvas).toHaveBeenCalledTimes(3);
+    expect(inputFrame()).toBe('15');
+    disposeChart(content as unknown as HTMLElement);
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
   it('captures the incoming stack result and supplies it to iChannel0 in order', async () => {
     const { host, content, base } = fixture();
     const layer = createLayerOfKind('rectangle');
