@@ -266,7 +266,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle))$"
+              "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
             }
           },
           "loopElapsedFrame": { "type": "number", "minimum": 0 }
@@ -834,7 +834,7 @@
                     "tokenKey": { "type": "string", "minLength": 1 },
                     "targetProperty": {
                       "type": "string",
-                      "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|offsetX|offsetY|opacity|amount|angle)|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
+                      "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|blur|spread|offsetX|offsetY|opacity|amount|angle)|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
                     }
                   },
                   "required": ["type", "targetProperty"]
@@ -848,7 +848,7 @@
                     "layerName": { "type": "string" },
                     "targetProperty": {
                       "type": "string",
-                      "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|offsetX|offsetY|opacity|amount|angle)|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
+                      "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|blur|spread|offsetX|offsetY|opacity|amount|angle)|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
                     }
                   },
                   "required": ["type", "targetProperty"]
@@ -2590,7 +2590,7 @@
                     "layerName": { "type": "string" },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
                     },
                     "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "value": { "type": "number" },
@@ -2660,7 +2660,7 @@
                     "layerName": { "type": "string" },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
                     },
                     "keys": {
                       "minItems": 1,
@@ -2796,7 +2796,7 @@
                     "layerName": { "type": "string" },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
                     },
                     "keys": {
                       "minItems": 1,
@@ -2887,7 +2887,7 @@
                     "layerNamePattern": { "type": "string", "minLength": 1 },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
                     },
                     "keys": {
                       "minItems": 1,
@@ -2973,7 +2973,7 @@
                     "layerName": { "type": "string" },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
                     },
                     "keyframeId": { "type": "string" },
                     "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
@@ -2989,7 +2989,7 @@
                     "layerName": { "type": "string" },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
                     },
                     "keyframeId": { "type": "string" }
                   },
@@ -3004,7 +3004,7 @@
                     "layerName": { "type": "string" },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
                     },
                     "keyframeId": { "type": "string" },
                     "easing": {
