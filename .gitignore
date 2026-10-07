@@ -55,3 +55,7 @@ __pycache__/
 .env.*
 !.env.example
 !.env.sample
+
+# Ship the reusable agent adapter despite machine-global .agents ignores.
+!/design-kit/templates/project-workspace/.agents/
+!/design-kit/templates/project-workspace/.agents/**
