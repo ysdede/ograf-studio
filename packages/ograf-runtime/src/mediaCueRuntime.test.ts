@@ -111,6 +111,13 @@ describe('Media Cue runtime timing', () => {
                 mediaType: 'audio',
                 src: 'data:audio/wav;base64,AA==',
               },
+              {
+                id: 'alternate-source',
+                name: 'Alternate',
+                kind: 'clip',
+                mediaType: 'audio',
+                src: 'data:audio/wav;base64,AQ==',
+              },
             ],
             activeSourceId: sourceId,
             trigger: { type: 'timeline', startFrame: 0 },
@@ -139,5 +146,20 @@ describe('Media Cue runtime timing', () => {
     await Promise.resolve();
     expect(created).toHaveLength(1);
     expect(created[0]!.play).toHaveBeenCalledTimes(2);
+    await runtime.take('sound', 'alternate-source', 1100);
+    expect(created).toHaveLength(2);
+    expect(created[1]!.src).toBe('data:audio/wav;base64,AQ==');
+    expect(created[1]!.dataset.ografMediaSourceId).toBe('alternate-source');
+    expect(created[0]!.pause).toHaveBeenCalled();
+    const playsBeforeMissing = created[1]!.play.mock.calls.length;
+    await runtime.take('sound', 'missing-source', 1200);
+    expect(created).toHaveLength(2);
+    expect(created[1]!.play).toHaveBeenCalledTimes(playsBeforeMissing);
+    runtime.dispose();
+    expect(created[1]!.pause).toHaveBeenCalled();
+    expect(created[1]!.removeAttribute).toHaveBeenCalledWith('src');
+    expect(created[1]!.load).toHaveBeenCalled();
+    expect(created[1]!.remove).toHaveBeenCalled();
+    expect(host.remove).toHaveBeenCalled();
   });
 });

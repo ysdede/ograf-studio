@@ -42,6 +42,9 @@ export function resolveLayerBindingEffects(
   effects: LayerEffects = layer.effects,
 ): LayerEffects {
   let resolved = effects;
+  const collectionIndex = layer.collectionItem
+    ? runtimeCollectionItemSelection(layer, data)?.index
+    : undefined;
   for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : [])) {
     if (
       binding.targetProperty !== 'dropShadowColor' &&
@@ -49,12 +52,8 @@ export function resolveLayerBindingEffects(
     )
       continue;
     const root = data[binding.dataKey];
-    const item =
-      binding.itemIndex === undefined
-        ? root
-        : Array.isArray(root)
-          ? root[binding.itemIndex]
-          : undefined;
+    const itemIndex = layer.collectionItem ? collectionIndex : binding.itemIndex;
+    const item = itemIndex === undefined ? root : Array.isArray(root) ? root[itemIndex] : undefined;
     const value = valueAtSourcePath(item, binding.sourcePath);
     if (value !== undefined) {
       const mapped = binding.valueMap?.[String(value)] ?? value;
