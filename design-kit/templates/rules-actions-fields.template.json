@@ -1,0 +1,158 @@
+{
+  "templateKind": "human-fillable-rules-actions-input-card",
+  "nativeSchema": false,
+  "purpose": "Capture author intent to translate into OGraf Studio operations. This card is not executable and does not define a scene DSL.",
+  "sourceRelativeReferences": [
+    "skills/ograf-authoring/references/visual-rules.md",
+    "packages/scene-model/src/types.ts",
+    "packages/agent-tools/src/schemas.ts",
+    "packages/authoring-core/src/operations.ts",
+    "packages/ograf-runtime/src/runtimeVisualRules.ts"
+  ],
+  "inputs": {
+    "ownerLayer": {
+      "required": true,
+      "type": "native layer id or exact unique layer name",
+      "units": null,
+      "validValues": "Existing layer in the selected composition.",
+      "sampleValue": "Rule Owner",
+      "nativeMapping": "set_layer_visual_rules.layerId or layerName"
+    },
+    "ruleIdentity": {
+      "required": true,
+      "type": "non-empty id and name strings plus enabled boolean",
+      "units": null,
+      "validValues": "id/name length >= 1; enabled true or false.",
+      "sampleValue": { "id": "winner-state", "name": "Winner state", "enabled": true },
+      "nativeMapping": "set_layer_visual_rules.rules[].id/name/enabled"
+    },
+    "trigger": {
+      "required": false,
+      "type": "enum; omission means data",
+      "units": null,
+      "validValues": [
+        "data",
+        "hover",
+        "click",
+        "double-click",
+        "pointer-enter",
+        "pointer-leave",
+        "play",
+        "step",
+        "stop",
+        "custom-action"
+      ],
+      "sampleValue": "data",
+      "nativeMapping": "rules[].trigger",
+      "conditionalInputs": "data requires primary condition fieldId; custom-action requires eventId; step may optionally supply a step keyframe eventId."
+    },
+    "primaryCondition": {
+      "requiredWhen": "trigger is data or omitted",
+      "type": "field id, sourcePath string array, operator enum, and operator-specific literal or comparison field",
+      "units": null,
+      "validValues": {
+        "operators": [
+          "equals",
+          "not-equals",
+          "empty",
+          "not-empty",
+          "greater-than",
+          "less-than",
+          "greater-or-equal",
+          "less-or-equal",
+          "between",
+          "contains",
+          "not-contains",
+          "starts-with",
+          "ends-with",
+          "one-of",
+          "not-one-of",
+          "changed",
+          "increased",
+          "decreased"
+        ],
+        "between": "inclusive two-number pair",
+        "lists": "array or comma-separated string",
+        "unary": ["empty", "not-empty", "changed", "increased", "decreased"]
+      },
+      "sampleValue": {
+        "fieldId": "<existing field id>",
+        "sourcePath": [],
+        "operator": "greater-than",
+        "value": 0
+      },
+      "nativeMapping": "rules[].fieldId/sourcePath/operator/value or compareFieldId/compareSourcePath",
+      "notes": "Use an actual native ID; paths traverse object keys, not arrays. changed/increased/decreased are previous-data-dependent events. Literal and comparison-field inputs are mutually exclusive by authoring intent."
+    },
+    "additionalConditions": {
+      "required": false,
+      "type": "array of condition objects with fieldId, optional sourcePath, operator, optional value or comparison field/path, optional ignoreCase boolean",
+      "units": null,
+      "validValues": "Same condition operators as primaryCondition.",
+      "sampleValue": [
+        {
+          "fieldId": "<status field id>",
+          "sourcePath": [],
+          "operator": "one-of",
+          "value": ["LIVE", "HT"],
+          "ignoreCase": true
+        }
+      ],
+      "nativeMapping": "rules[].conditions[]"
+    },
+    "conditionMatch": {
+      "required": false,
+      "type": "enum",
+      "units": null,
+      "validValues": ["all", "any"],
+      "sampleValue": "all",
+      "nativeMapping": "rules[].match; default all"
+    },
+    "eventSelector": {
+      "requiredWhen": "custom-action trigger; optional for step trigger",
+      "type": "native public custom action id or step keyframe id",
+      "units": null,
+      "validValues": "Must identify an existing custom action or role=step keyframe in the same composition.",
+      "sampleValue": "refresh-scoreboard",
+      "nativeMapping": "rules[].eventId"
+    },
+    "delayFrames": {
+      "required": false,
+      "type": "finite nonnegative whole number as authoring practice; native MCP field is number",
+      "units": "composition frames; seconds = frames / frameRate",
+      "validValues": "Omit/0 for immediate; positive values only on event rules. State rules reject positive delays.",
+      "sampleValue": 6,
+      "nativeMapping": "rules[].delayFrames"
+    },
+    "actions": {
+      "required": true,
+      "type": "ordered array of native action variants",
+      "units": "transitionFrames uses composition frames",
+      "validValues": {
+        "visibility": "visible boolean required; optional targetLayerId/transitionFrames",
+        "toggle-visibility": "event-only; optional targetLayerId/transitionFrames; no visible key",
+        "property": "non-empty targetProperty and required JSON value; optional targetLayerId/transitionFrames",
+        "custom-action": "existing public actionId",
+        "shader-animation": "existing public actionId",
+        "play-sound": "existing cueId",
+        "take-media": "existing cueId and optional sourceId belonging to that cue"
+      },
+      "sampleValue": [
+        {
+          "type": "property",
+          "targetProperty": "fill",
+          "value": "#D4AF37",
+          "targetLayerId": "<optional layer id>",
+          "transitionFrames": 8
+        }
+      ],
+      "nativeMapping": "rules[].actions[]",
+      "notes": "Omit targetLayerId for owner. Property types/ranges depend on target layer element schema. Collection prototype targets resolve per row or across rows according to ownership."
+    }
+  },
+  "executionDependencies": [
+    "Read selected composition and current revision; resolve actual layer, field, keyframe, action, cue, and source IDs.",
+    "Translate the whole ordered rule list into set_layer_visual_rules and apply atomically at the current revision.",
+    "Compile/evaluate through canonical runtime helpers, then separately validate pointer, playout, media, and visual behavior in the intended browser/runtime."
+  ]
+}

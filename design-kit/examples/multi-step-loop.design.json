@@ -1,0 +1,379 @@
+{
+  "formatVersion": 2,
+  "stage": "example",
+  "delivery": {
+    "profile": "dual",
+    "renderer": "Studio generated Web Component; browser validation pending",
+    "operatorNotes": [
+      "Contract demonstration; apply complete operator payloads to native fields."
+    ]
+  },
+  "target": {
+    "studioVersion": "0.22.0",
+    "sourceDigest": "61489480d15b74537995645ded9ac9a9030b6c87fb1908bce09def801a856935"
+  },
+  "brief": {
+    "name": "Contract example \u2014 two steps and a local loop",
+    "intent": "A small functional example demonstrating native structure, tokens, nested data and measurable motion; no reference-board fidelity claim.",
+    "hierarchy": [
+      "Headline",
+      "Supporting role",
+      "Signal edge"
+    ],
+    "references": [],
+    "visualReview": [
+      "Verify hierarchy over bright and dark video.",
+      "Verify actual loaded font, long Turkish text and clipping during entrance.",
+      "Verify update readability without unrelated layer flashes."
+    ],
+    "limitations": [
+      "Uses an explicit system font for a dependency-free example; production fonts should be packaged.",
+      "Numeric passing does not certify font rendering, visual design, or playout."
+    ]
+  },
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 60,
+    "backgroundColor": "transparent",
+    "updateTransitionFrames": 9
+  },
+  "lifecycle": {
+    "steps": [
+      "Compact",
+      "Expanded"
+    ],
+    "transitions": [
+      {
+        "durationFrames": 28,
+        "easing": "cubic-out"
+      },
+      {
+        "durationFrames": 20,
+        "easing": "cubic-out"
+      },
+      {
+        "durationFrames": 18,
+        "easing": "cubic-in"
+      }
+    ]
+  },
+  "assets": [],
+  "batches": [
+    {
+      "name": "Counter",
+      "operations": [
+        {
+          "type": "add_data_field",
+          "key": "score",
+          "fieldType": "integer",
+          "required": true,
+          "defaultValue": 0,
+          "constraints": {
+            "minimum": 0,
+            "maximum": 999
+          }
+        },
+        {
+          "type": "add_layer",
+          "kind": "text",
+          "name": "score",
+          "transform": {
+            "x": 96,
+            "y": 100,
+            "width": 160,
+            "height": 90
+          },
+          "element": {
+            "content": "0",
+            "color": "#14243a",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": 64,
+            "minFontSize": 48,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "verticalAlign": "middle",
+            "autoFit": "shrink-to-fit",
+            "overflowPolicy": "ellipsis"
+          }
+        },
+        {
+          "type": "set_layer_bindings",
+          "layerName": "score",
+          "bindings": [
+            {
+              "fieldKey": "score",
+              "targetProperty": "content"
+            }
+          ]
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "score",
+          "property": "opacity",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0,
+              "easing": "linear"
+            },
+            {
+              "frame": 28,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 48,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 66,
+              "value": 0,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "score",
+          "property": "width",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 160,
+              "easing": "linear"
+            },
+            {
+              "frame": 28,
+              "value": 160,
+              "easing": "linear"
+            },
+            {
+              "frame": 48,
+              "value": 320,
+              "easing": "linear"
+            },
+            {
+              "frame": 66,
+              "value": 320,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "type": "set_layer_loop",
+          "layerName": "score",
+          "name": "Subtle drift",
+          "activation": {
+            "type": "step",
+            "stepKeyframeId": "$step:1"
+          },
+          "durationFrames": 60,
+          "repeatCount": null
+        },
+        {
+          "type": "set_loop_property_track",
+          "layerName": "score",
+          "property": "y",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 100,
+              "easing": "linear"
+            },
+            {
+              "frame": 30,
+              "value": 106,
+              "easing": "sine-in-out"
+            },
+            {
+              "frame": 60,
+              "value": 100,
+              "easing": "sine-in-out"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dataCases": [
+    {
+      "name": "Zero preserved",
+      "payload": {
+        "score": 0
+      },
+      "expectedSchema": "valid",
+      "bindings": [
+        {
+          "layer": "score",
+          "property": "content",
+          "expected": "0"
+        }
+      ]
+    },
+    {
+      "name": "Three digits",
+      "payload": {
+        "score": 999
+      },
+      "expectedSchema": "valid",
+      "bindings": [
+        {
+          "layer": "score",
+          "property": "content",
+          "expected": "999"
+        }
+      ]
+    },
+    {
+      "name": "Out of range",
+      "payload": {
+        "score": 1000
+      },
+      "expectedSchema": "invalid"
+    }
+  ],
+  "checks": [
+    {
+      "id": "compact-width",
+      "layer": "score",
+      "frames": [
+        28
+      ],
+      "metric": "width",
+      "operator": "eq",
+      "expected": 160,
+      "tolerance": 0.001
+    },
+    {
+      "id": "expanded-width",
+      "layer": "score",
+      "frames": [
+        48
+      ],
+      "metric": "width",
+      "operator": "eq",
+      "expected": 320,
+      "tolerance": 0.001
+    },
+    {
+      "id": "out-hidden",
+      "layer": "score",
+      "frames": [
+        66
+      ],
+      "metric": "opacity",
+      "operator": "eq",
+      "expected": 0,
+      "tolerance": 0.001
+    },
+    {
+      "id": "loop-0",
+      "layer": "score",
+      "frames": [
+        48
+      ],
+      "metric": "y",
+      "operator": "eq",
+      "expected": 100,
+      "tolerance": 0.001,
+      "loopElapsedFrame": 0
+    },
+    {
+      "id": "loop-30",
+      "layer": "score",
+      "frames": [
+        48
+      ],
+      "metric": "y",
+      "operator": "eq",
+      "expected": 106,
+      "tolerance": 0.001,
+      "loopElapsedFrame": 30
+    },
+    {
+      "id": "loop-60",
+      "layer": "score",
+      "frames": [
+        48
+      ],
+      "metric": "y",
+      "operator": "eq",
+      "expected": 100,
+      "tolerance": 0.001,
+      "loopElapsedFrame": 60
+    }
+  ],
+  "domains": {
+    "visualStructure": {
+      "status": "used",
+      "plan": "Demonstrate the native visualStructure operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "elements": {
+      "status": "used",
+      "plan": "Demonstrate the native elements operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "typography": {
+      "status": "used",
+      "plan": "Demonstrate the native typography operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "paintEffects": {
+      "status": "used",
+      "plan": "Demonstrate the native paintEffects operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "brandKit": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise brandKit; it is not a complete production design."
+    },
+    "data": {
+      "status": "used",
+      "plan": "Demonstrate the native data operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "repeatedData": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise repeatedData; it is not a complete production design."
+    },
+    "timelineMotion": {
+      "status": "used",
+      "plan": "Demonstrate the native timelineMotion operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "rulesActions": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise rulesActions; it is not a complete production design."
+    },
+    "assetsMedia": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise assetsMedia; it is not a complete production design."
+    },
+    "advancedRendering": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise advancedRendering; it is not a complete production design."
+    },
+    "delivery": {
+      "status": "used",
+      "plan": "Demonstrate the native delivery operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    }
+  }
+}

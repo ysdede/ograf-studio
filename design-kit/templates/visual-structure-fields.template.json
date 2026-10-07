@@ -1,0 +1,197 @@
+{
+  "templateKind": "human-input-card",
+  "title": "Visual structure authoring request",
+  "fields": [
+    {
+      "id": "projectRevision",
+      "required": true,
+      "type": "integer",
+      "unit": "native revision",
+      "source": "current get_project result"
+    },
+    {
+      "id": "compositionId",
+      "required": true,
+      "type": "string",
+      "source": "current composition result"
+    },
+    {
+      "id": "canvas",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "name": "string",
+        "width": { "type": "number", "minimumExclusive": 0, "unit": "composition pixels" },
+        "height": { "type": "number", "minimumExclusive": 0, "unit": "composition pixels" },
+        "frameRate": { "type": "number", "minimumExclusive": 0, "unit": "frames per second" },
+        "backgroundColor": "string; current factory default is transparent",
+        "updateTransitionFrames": { "type": "integer", "minimum": 0, "unit": "composition frames" },
+        "updateInterruption": { "type": "enum", "options": ["queue", "replace"] }
+      },
+      "dependency": "set_composition; width/height/frameRate are positive when supplied"
+    },
+    {
+      "id": "editorLayout",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "showRulers": "boolean",
+        "showActionSafe": "boolean",
+        "showTitleSafe": "boolean",
+        "showCenterMarker": "boolean",
+        "dimOutsideCanvas": "boolean",
+        "snappingEnabled": "boolean",
+        "snapToGrid": "boolean",
+        "snapToGuides": "boolean",
+        "snapToLayers": "boolean",
+        "gridSize": { "type": "integer", "minimumExclusive": 0, "unit": "composition pixels" },
+        "snapThreshold": { "type": "integer", "minimum": 0, "unit": "composition pixels" },
+        "boundsMode": { "type": "enum", "options": ["allow", "contain"] },
+        "overflowPreview": { "type": "enum", "options": ["visible", "clip"] }
+      },
+      "dependency": "set_composition_layout patch; these are editor layout controls"
+    },
+    {
+      "id": "transform",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "x": "number; rounded to integer composition px",
+        "y": "number; rounded to integer composition px",
+        "width": "positive number; rounded to integer px with 1 px minimum",
+        "height": "positive number; rounded to integer px with 1 px minimum",
+        "rotation": "number in degrees; decimal retained",
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1, "unit": "unitless alpha" },
+        "transformOriginX": "number; default 0.5 of layer width, decimal retained",
+        "transformOriginY": "number; default 0.5 of layer height, decimal retained"
+      },
+      "dependency": "add_layer; MCP checks positivity and opacity bounds, but does not clamp transform-origin values"
+    },
+    {
+      "id": "layerFlags",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "isVisible": "boolean",
+        "isGuide": "boolean; guide layers do not render",
+        "isMaskOnly": "boolean",
+        "blendMode": {
+          "type": "enum",
+          "options": [
+            "normal",
+            "multiply",
+            "screen",
+            "overlay",
+            "darken",
+            "lighten",
+            "color-dodge",
+            "color-burn",
+            "hard-light",
+            "soft-light",
+            "difference",
+            "exclusion"
+          ]
+        }
+      },
+      "dependency": "set_layer_flags for a current layer ID"
+    },
+    {
+      "id": "semantics",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "enum",
+          "options": [
+            "none",
+            "background",
+            "container",
+            "accent",
+            "headline",
+            "subheadline",
+            "label",
+            "value",
+            "logo",
+            "image",
+            "icon",
+            "mask",
+            "decorative",
+            "ticker",
+            "score",
+            "custom"
+          ]
+        },
+        "tags": "array<string>; max 64; core trims and de-duplicates",
+        "description": "string; max 1000 characters"
+      },
+      "dependency": "set_layer_semantics; current layer ID; authoring/query metadata only"
+    },
+    {
+      "id": "canvasGuides",
+      "required": false,
+      "type": "array<object>",
+      "properties": {
+        "axis": { "type": "enum", "options": ["vertical", "horizontal"] },
+        "position": "finite number; composition pixels; operation rounds to integer and does not clamp to canvas"
+      },
+      "dependency": "add_canvas_guide returns ID used by update_canvas_guide/remove_canvas_guide"
+    },
+    {
+      "id": "canvasGroup",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "layerIds": "array of current layer IDs, at least 2",
+        "groupId": "native group ID returned by grouping"
+      },
+      "dependency": "group_layers/ungroup_layers; ungroup accepts groupId or layerIds, not both"
+    },
+    {
+      "id": "transformParent",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "layerId": "current child layer ID",
+        "parentId": "current layer ID or null",
+        "clipChildren": "boolean"
+      },
+      "dependency": "set_layer_layout; parent cannot be self or create a cycle; clipChildren affects direct parentId children"
+    },
+    {
+      "id": "timelineFolder",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "layerIds": "array of current layer IDs, at least 2",
+        "groupId": "native timeline-folder ID returned by create_timeline_group",
+        "name": "nonempty string",
+        "color": "#RRGGBB"
+      },
+      "dependency": "create/rename/color/ungroup timeline operations; folder membership is distinct from canvas groups"
+    },
+    {
+      "id": "paintOrder",
+      "required": false,
+      "type": "array<string>",
+      "unit": "native layer IDs",
+      "dependency": "reorder_layers requires every current composition layer ID exactly once"
+    },
+    {
+      "id": "evidenceRequested",
+      "required": true,
+      "type": "array<enum>",
+      "options": [
+        "native-mcp-model",
+        "browser-render",
+        "alpha-capture",
+        "export-certification",
+        "reimport"
+      ],
+      "note": "a request does not mean evidence has been collected"
+    }
+  ],
+  "notes": {
+    "nativeOperationTemplate": "See visual-structure-scenario.template.json; replace returned-ID placeholders after native calls.",
+    "groupDistinction": "Transform parentId, canvas groupId, and timeline folder IDs name separate relationships."
+  }
+}

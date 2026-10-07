@@ -1,0 +1,18 @@
+{
+  "type": "add_effect",
+  "layerName": "REPLACE with the inspected panel name",
+  "effectType": "box-shadow",
+  "index": 0,
+  "patch": {
+    "enabled": true,
+    "blendMode": "normal",
+    "params": {
+      "offsetX": 0,
+      "offsetY": 5,
+      "blur": 18,
+      "spread": 0,
+      "color": "#000000",
+      "opacity": 0.14
+    }
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "mode": "apply",
+  "sessionId": "<isolated native session ID>",
+  "expectedRevision": "<revision returned by current get_project>",
+  "operations": [
+    {
+      "type": "add_data_field",
+      "fieldType": "array",
+      "key": "rows",
+      "required": true,
+      "constraints": {
+        "maxItems": 3
+      },
+      "defaultValue": [
+        {
+          "label": "HOME",
+          "value": 0
+        },
+        {
+          "label": "AWAY",
+          "value": 12
+        }
+      ],
+      "items": {
+        "key": "row",
+        "fieldType": "object",
+        "defaultValue": {
+          "label": "TEAM",
+          "value": 0
+        },
+        "properties": [
+          {
+            "key": "label",
+            "fieldType": "text",
+            "required": true,
+            "defaultValue": "TEAM"
+          },
+          {
+            "key": "value",
+            "fieldType": "integer",
+            "required": true,
+            "defaultValue": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "add_layer",
+      "kind": "text",
+      "name": "row-label",
+      "transform": {
+        "x": 96,
+        "y": 120,
+        "width": 320,
+        "height": 50
+      },
+      "element": {
+        "content": "TEAM",
+        "fontSize": 32,
+        "fontFamily": "Arial, sans-serif"
+      }
+    },
+    {
+      "type": "add_layer",
+      "kind": "text",
+      "name": "row-value",
+      "transform": {
+        "x": 430,
+        "y": 120,
+        "width": 100,
+        "height": 50
+      },
+      "element": {
+        "content": "0",
+        "fontSize": 40,
+        "fontFamily": "Arial, sans-serif"
+      }
+    },
+    {
+      "type": "group_layers",
+      "layerIds": [
+        "<id returned for row-label>",
+        "<id returned for row-value>"
+      ]
+    },
+    {
+      "type": "set_layer_bindings",
+      "layerName": "row-label",
+      "bindings": [
+        {
+          "fieldKey": "rows",
+          "sourcePath": [
+            "label"
+          ],
+          "targetProperty": "content"
+        }
+      ]
+    },
+    {
+      "type": "set_layer_bindings",
+      "layerName": "row-value",
+      "bindings": [
+        {
+          "fieldKey": "rows",
+          "sourcePath": [
+            "value"
+          ],
+          "targetProperty": "content"
+        }
+      ]
+    },
+    {
+      "type": "create_runtime_collection",
+      "name": "Score rows",
+      "fieldKey": "rows",
+      "layerIds": [
+        "<native row-label ID>",
+        "<native row-value ID>"
+      ],
+      "offsetPerItem": {
+        "x": 0,
+        "y": 64
+      },
+      "capacity": 3,
+      "overflow": "truncate",
+      "itemKeyPath": [
+        "label"
+      ],
+      "sortPath": [
+        "value"
+      ],
+      "sortDirection": "descending",
+      "pageSize": 2,
+      "page": 0
+    }
+  ],
+  "expectedBehavior": {
+    "prototype": "One contiguous persistent group of ordinary source layers.",
+    "runtime": "At most three displayed slots; array data remains operator-facing object records.",
+    "mapping": "After descending value sort, slot 0 resolves to the source index holding the highest value.",
+    "overflow": "Truncate; the native operation synchronizes field maxItems to capacity."
+  }
+}

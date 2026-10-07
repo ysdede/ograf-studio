@@ -1,0 +1,178 @@
+{
+  "_template": {
+    "purpose": "Native MCP scenario fixture. Adapt payloads to design-package dataCases, and run operations through ograf_apply_operations then ograf_validate_project.",
+    "source": "current-dev native TextElement and MCP operation registry",
+    "fitFloorPx": 30,
+    "schemaMaxLength": 44,
+    "noWeakenPolicy": "The 41-character Turkish and 44-W cases remain schema-valid. Browser fit below the floor is a recorded failure/policy gap."
+  },
+  "positiveOperation": {
+    "type": "update_element",
+    "layerName": "Rich RTL headline",
+    "patch": {
+      "content": "مرحبا Çağrı 👨‍👩‍👧‍👦",
+      "runs": [
+        {
+          "text": "مرحبا ",
+          "fontFamily": "Noto Sans Arabic",
+          "fontWeight": 600
+        },
+        {
+          "text": "Çağrı 👨‍👩‍👧‍👦",
+          "fontStyle": "italic"
+        }
+      ],
+      "direction": "rtl",
+      "language": "ar",
+      "textAnimation": {
+        "type": "typewriter",
+        "split": "grapheme",
+        "durationFrames": 24,
+        "cursor": "none",
+        "cursorBlinkFrames": 12,
+        "replayOnUpdate": true,
+        "customActionId": null
+      }
+    }
+  },
+  "segmentationPayloads": [
+    {
+      "id": "combining-mark",
+      "content": "Ä",
+      "language": "en",
+      "split": "grapheme",
+      "expect": "single grapheme is not split"
+    },
+    {
+      "id": "emoji-zwj",
+      "content": "👨‍👩‍👧‍👦",
+      "language": "en",
+      "split": "grapheme",
+      "expect": "ZWJ family emoji is not split"
+    },
+    {
+      "id": "word-whitespace",
+      "content": "Hello world\nAgain",
+      "language": "en",
+      "split": "word",
+      "expect": "word tokens, spaces and line breaks retain order"
+    },
+    {
+      "id": "required-turkish-boundary",
+      "content": "ÇAĞRI ŞİMŞEK YILDIRIM DEMİRCİ AKSOY GÜNEŞ",
+      "schemaValid": true
+    },
+    {
+      "id": "wide-44-boundary",
+      "content": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+      "schemaValid": true
+    }
+  ],
+  "fitMeasurement": {
+    "tool": "ograf_measure_text",
+    "frame": 28,
+    "waitForFontsReady": true,
+    "measureEveryPayloadAt": [
+      "representative",
+      "minimum",
+      "maximum",
+      "required-41-Turkish",
+      "wide-44",
+      "combining",
+      "RTL mixed digits punctuation"
+    ],
+    "record": [
+      "width",
+      "height",
+      "boxWidth",
+      "boxHeight",
+      "lines",
+      "appliedFontSize",
+      "appliedFitRatio",
+      "appliedShrinkRatio",
+      "degenerate",
+      "overflowsParent",
+      "clippedBy",
+      "resolvedFont"
+    ],
+    "separateGates": [
+      "font identity and glyph proof",
+      "runtime update and deterministic seek",
+      "video-background visual review",
+      "exact-artifact certification"
+    ]
+  },
+  "setupOperations": [
+    {
+      "type": "set_composition",
+      "width": 1920,
+      "height": 1080,
+      "frameRate": 60
+    },
+    {
+      "type": "add_layer",
+      "kind": "text",
+      "name": "Rich RTL headline",
+      "transform": {
+        "x": 148,
+        "y": 846,
+        "width": 720,
+        "height": 56
+      }
+    }
+  ],
+  "expectedPositive": "MCP apply succeeds; get_project include elements round-trips properties; validate_project reports valid.",
+  "invalidCases": [
+    {
+      "id": "runs-do-not-concatenate",
+      "operation": {
+        "type": "update_element",
+        "patch": {
+          "content": "VISIBLE",
+          "runs": [
+            {
+              "text": "DIFFERENT"
+            }
+          ]
+        },
+        "layerName": "Rich RTL headline"
+      },
+      "expectValidationContains": "styled runs must concatenate to content"
+    },
+    {
+      "id": "unsupported-direction",
+      "operation": {
+        "type": "update_element",
+        "patch": {
+          "direction": "diagonal"
+        },
+        "layerName": "Rich RTL headline"
+      },
+      "expectValidationContains": "invalid text direction"
+    },
+    {
+      "id": "malformed-language-tag",
+      "operation": {
+        "type": "update_element",
+        "patch": {
+          "language": "not_a_bcp47_tag"
+        },
+        "layerName": "Rich RTL headline"
+      },
+      "expectValidationContains": "invalid language tag"
+    },
+    {
+      "id": "missing-animation-action",
+      "operation": {
+        "type": "update_element",
+        "patch": {
+          "textAnimation": {
+            "customActionId": "missing-action"
+          }
+        },
+        "layerName": "Rich RTL headline"
+      },
+      "expectValidationContains": "animation references missing custom action"
+    }
+  ]
+}

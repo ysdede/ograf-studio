@@ -1,0 +1,97 @@
+{
+  "templateKind": "raw-native-operation-scenario",
+  "mode": "dry-run",
+  "sessionId": "<native-session-id-from-current-project-read>",
+  "expectedRevision": 0,
+  "operations": [
+    {
+      "type": "update_element",
+      "compositionId": "<native-composition-id-from-current-project-read>",
+      "layerId": "<native-clip-rectangle-layer-id-from-current-project-read>",
+      "patch": {
+        "fill": "transparent"
+      }
+    },
+    {
+      "type": "set_layer_layout",
+      "compositionId": "<native-composition-id-from-current-project-read>",
+      "layerId": "<native-clip-rectangle-layer-id-from-current-project-read>",
+      "clipChildren": true
+    },
+    {
+      "type": "set_layer_layout",
+      "compositionId": "<native-composition-id-from-current-project-read>",
+      "layerId": "<native-editable-text-layer-id-from-current-project-read>",
+      "parentId": "<native-clip-rectangle-layer-id-from-current-project-read>"
+    },
+    {
+      "type": "set_property_track",
+      "compositionId": "<native-composition-id-from-current-project-read>",
+      "layerId": "<native-clip-rectangle-layer-id-from-current-project-read>",
+      "property": "width",
+      "replace": true,
+      "keys": [
+        {
+          "value": 1,
+          "frame": 0,
+          "easing": "linear"
+        },
+        {
+          "value": 420,
+          "frame": 12,
+          "easing": "cubic-out"
+        },
+        {
+          "value": 420,
+          "frame": 36,
+          "easing": "linear"
+        },
+        {
+          "value": 1,
+          "frame": 48,
+          "easing": "cubic-in"
+        }
+      ]
+    },
+    {
+      "type": "set_property_track",
+      "compositionId": "<native-composition-id-from-current-project-read>",
+      "layerId": "<native-editable-text-layer-id-from-current-project-read>",
+      "property": "opacity",
+      "replace": true,
+      "keys": [
+        {
+          "value": 0,
+          "frame": 0,
+          "easing": "linear"
+        },
+        {
+          "value": 1,
+          "frame": 12,
+          "easing": "quad-out"
+        },
+        {
+          "value": 1,
+          "frame": 36,
+          "easing": "linear"
+        },
+        {
+          "value": 0,
+          "frame": 48,
+          "easing": "cubic-in"
+        }
+      ]
+    }
+  ],
+  "expectedReview": [
+    "Replace every angle-bracket value with IDs read from the current native project; set expectedRevision to that read revision.",
+    "Confirm the clip layer is a rectangle and the child remains a native editable text layer; the template does not create or flatten either layer.",
+    "Confirm the clip rectangle position, height, and maximum width 420 cover the intended text box, and that the native lifecycle maps Start=0, HOLD/Step=12, OUT=36, End=48. Adjust frames and dimensions from the actual project.",
+    "The clip parent fill is transparent and its layer opacity remains 1 so it does not attenuate the child. Width is positive at each key: 1 at Start, 420 at HOLD and OUT, 1 at End. Editable text opacity is 0 at Start, 1 at HOLD and OUT, then 0 at End.",
+    "Review existing width and text-opacity tracks before applying: replace=true replaces those property tracks. Run dry-run first and inspect validation and warnings.",
+    "Sample native tracks at frames 0, 6, 12, 24, 36, 42, and 48. Confirm the clip expands through HOLD, stays open through OUT, closes by End, text stays opaque over the hold, and text opacity is 0 at both lifecycle endpoints.",
+    "Numeric authoring/sampling evidence does not certify rendered browser playback, runtime timing, or export/reimport fidelity.",
+    "If adapting these operations into a design-kit package, consult that package validator/capability mapping and declare its required usedDomains consistently; this raw apply_operations payload does not carry or validate the design-kit envelope or usedDomains.",
+    "Batch boundary: design-kit aliases resolve from the project snapshot before an entire batch runs. If the clip rectangle is newly created, create it in one batch, then use its resolved native ID for the child parentId in a later batch; raw MCP likewise requires using the create result ID in the subsequent apply_operations request."
+  ]
+}

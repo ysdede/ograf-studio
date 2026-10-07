@@ -1,0 +1,67 @@
+{
+  "templateKind": "raw-native-operation-scenario",
+  "mode": "dry-run",
+  "sessionId": "<native-session-id>",
+  "expectedRevision": 0,
+  "operations": [
+    {
+      "type": "set_transition",
+      "compositionId": "<native-composition-id>",
+      "transitionId": "<native-transition-id>",
+      "durationFrames": 18,
+      "easing": "cubic-in-out"
+    },
+    {
+      "type": "set_property_track",
+      "compositionId": "<native-composition-id>",
+      "layerId": "<native-layer-id>",
+      "property": "x",
+      "replace": true,
+      "keys": [
+        { "frame": 0, "value": 180, "easing": "linear" },
+        { "frame": 28, "value": 420, "easing": "cubic-out", "curve": null }
+      ]
+    },
+    {
+      "type": "set_layer_motion",
+      "compositionId": "<native-composition-id>",
+      "layerId": "<native-layer-id>",
+      "side": "in",
+      "spec": {
+        "style": "slide",
+        "direction": "left",
+        "distance": 80,
+        "durationFrames": 12,
+        "easing": "cubic-out"
+      }
+    },
+    {
+      "type": "set_layer_loop",
+      "compositionId": "<native-composition-id>",
+      "layerId": "<native-layer-id>",
+      "name": "Subtle pulse",
+      "activation": { "type": "step", "stepKeyframeId": "<native-step-keyframe-id>" },
+      "durationFrames": 24,
+      "phaseOffsetFrames": 0,
+      "repeatCount": null
+    },
+    {
+      "type": "set_loop_property_track",
+      "compositionId": "<native-composition-id>",
+      "layerId": "<native-layer-id>",
+      "property": "opacity",
+      "replace": true,
+      "keys": [
+        { "frame": 0, "value": 1, "easing": "linear" },
+        { "frame": 12, "value": 0.82, "easing": "sine-in-out" },
+        { "frame": 24, "value": 1, "easing": "sine-in-out" }
+      ]
+    }
+  ],
+  "expectedReview": [
+    "Confirm native IDs against the current project revision.",
+    "Confirm that the in-motion window has at least 12 frames and inspect keys that it replaces.",
+    "Review the local loop on its local 0..24 frame ruler.",
+    "Do not infer browser schedule, interruption, or export/reimport behavior from this request."
+  ]
+}

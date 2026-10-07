@@ -1,0 +1,100 @@
+{
+  "templateKind": "human-input-card",
+  "domain": "delivery",
+  "status": "fill before native authoring and file output",
+  "fields": [
+    {
+      "id": "sourceIdentity",
+      "required": true,
+      "type": "object",
+      "source": "generated/source-lock.json plus current drift/endpoint identity checks"
+    },
+    {
+      "id": "sessionId",
+      "required": true,
+      "type": "string",
+      "constraint": "dedicated design session; retain returned revision"
+    },
+    {
+      "id": "projectMetadata",
+      "required": true,
+      "type": "object",
+      "properties": {
+        "id": "nonempty string",
+        "name": "nonempty string",
+        "description": "string",
+        "version": "graphic version string",
+        "author": "name, optional email/url"
+      }
+    },
+    {
+      "id": "profile",
+      "required": true,
+      "type": "enum",
+      "options": ["realtime", "non-realtime", "dual"],
+      "constraint": "at least one source support flag true; Media Cues currently realtime-only"
+    },
+    {
+      "id": "renderer",
+      "required": true,
+      "type": "object",
+      "properties": {
+        "engine": "actual target name",
+        "version": "version",
+        "resolution": "logical pixels",
+        "frameRate": "frames/second > 0",
+        "extensions": "required live/media/shader/Lottie dependencies"
+      }
+    },
+    {
+      "id": "operatorContract",
+      "required": true,
+      "type": "object",
+      "properties": {
+        "defaults": "compiled valid payload",
+        "updates": "complete changed roots; nested replacement policy",
+        "actions": "play/Step/update/stop/custom action/skipAnimation",
+        "failureRecovery": "explicit operator action"
+      }
+    },
+    {
+      "id": "sourcePath",
+      "required": false,
+      "type": "string",
+      "dependency": "required for editable delivery",
+      "constraint": "new workspace-confined .ogs path"
+    },
+    {
+      "id": "packagePath",
+      "required": false,
+      "type": "string",
+      "dependency": "required for certified playout delivery",
+      "constraint": "new workspace-confined .ograf.zip path"
+    },
+    {
+      "id": "thumbnailFrame",
+      "required": false,
+      "type": "integer|null",
+      "unit": "frames",
+      "constraint": "0..native total duration; null uses native default"
+    },
+    {
+      "id": "overwrite",
+      "required": true,
+      "type": "boolean",
+      "default": false,
+      "constraint": "true only for deliberate replacement of master/package and companion outputs"
+    },
+    {
+      "id": "acceptanceEvidence",
+      "required": true,
+      "type": "object",
+      "properties": {
+        "gates": "numeric/data/browser/runtime/visual/certification statuses with evidence",
+        "artifactIdentity": "path/SHA-256/source/design/revision",
+        "roundTrip": "actual import mode/loss report and compared frame schedule"
+      }
+    }
+  ],
+  "boundary": "This card is guidance, not a native project or certified artifact. Native tool schemas and validators remain authoritative."
+}

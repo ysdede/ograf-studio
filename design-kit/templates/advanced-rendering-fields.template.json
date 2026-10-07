@@ -1,0 +1,110 @@
+{
+  "templateKind": "human-fillable-advanced-rendering-input-card",
+  "nativeSchema": false,
+  "purpose": "Record advanced rendering intent for translation into native OGraf Studio operations. This card is not a scene document, operation payload, or second DSL.",
+  "sourceRelativeReferences": [
+    "design-kit/generated/FIELD_GUIDE.md",
+    "design-kit/generated/source-types.json",
+    "design-kit/generated/capabilities.json",
+    "packages/agent-tools/src/schemas.ts",
+    "packages/scene-model/src/masking.ts",
+    "packages/scene-model/src/pathStretch.ts",
+    "packages/scene-model/src/patternLighting.ts",
+    "packages/scene-model/src/shaderFields.ts",
+    "packages/scene-model/src/lottie.ts",
+    "skills/ograf-authoring/references/path-editing.md",
+    "skills/ograf-authoring/references/shared-lighting.md",
+    "skills/ograf-authoring/references/shaders-and-patterns.md"
+  ],
+  "sampleValuesAreExamples": true,
+  "inputs": {
+    "vectorPath": {
+      "requiredWhen": "A supported rectangle, ellipse, or SVG path must be edited as vector points.",
+      "type": "exact native layer identity plus action and current inspected path snapshot",
+      "sampleValue": {
+        "layer": "Replace with exact layer ID/name",
+        "action": "convert or point edit",
+        "expectedD": "Copy exact pathEditing.d for point edits"
+      },
+      "nativeMapping": "edit_path",
+      "dependency": "Read inspect_scene.pathEditing first. Point actions require exact expectedD plus zero-based contour/node. Edits affect all frames and do not morph vertices over time."
+    },
+    "pathStretch": {
+      "requiredWhen": "A path frame should preserve fixed source edge bands while its center stretches.",
+      "type": "nonnegative source inset decisions in path viewBox units",
+      "sampleValue": { "left": 24, "right": 24, "top": 16, "bottom": 16 },
+      "nativeMapping": "path element stretchInsets",
+      "dependency": "Use the current path viewBox; the nine-slice helper clamps opposing insets to available source dimensions."
+    },
+    "mask": {
+      "requiredWhen": "A layer needs a geometric or alpha matte.",
+      "type": "target and source IDs, mode, inversion, source visibility preference",
+      "sampleValue": {
+        "targetLayer": "Existing target ID",
+        "sourceLayer": "Existing source ID",
+        "mode": "path",
+        "inverted": true,
+        "hideSource": false
+      },
+      "nativeMapping": "set_layer_mask; source restoration uses set_layer_flags",
+      "modeValues": ["alpha", "path"],
+      "dependency": "Same composition and same runtime-collection prototype ownership. No self/cycles, guides, or unsupported source kinds. Path masks ignore source paint/effects. hideSource defaults true and marks source mask-only; detaching does not restore source visibility."
+    },
+    "parentAndClip": {
+      "requiredWhen": "Children should inherit a parent transform or be clipped by the parent's shape bounds.",
+      "type": "existing parent and child IDs, clip choice, optional native constraints/auto-layout",
+      "sampleValue": {
+        "parentLayer": "Existing parent ID",
+        "childLayer": "Existing child ID",
+        "clipChildren": true
+      },
+      "nativeMapping": "set_layer_layout",
+      "dependency": "clipChildren affects direct children and is separate from layer masks. Parent IDs must exist and remain acyclic."
+    },
+    "tilingPattern": {
+      "requiredWhen": "A shared procedural pattern definition/instance is wanted.",
+      "type": "creative motif, dimensions, sequence, motion and optional shared light settings",
+      "sampleValue": {
+        "name": "Replace with design name",
+        "rows": 5,
+        "direction": "alternate",
+        "cycleFrames": 600
+      },
+      "nativeMapping": "set_tiling_pattern; instances reference the generated pattern ID",
+      "dependency": "Read native defaults and capability limits. createLayer defaults true; an empty patch may create a legacy O/D motif rather than the intended look. Preserve generated pattern/layer IDs."
+    },
+    "sharedLighting": {
+      "requiredWhen": "Existing source layer loops should share a light timing controller.",
+      "type": "pattern controller settings plus layer role and whole sweeps per shared cycle",
+      "sampleValue": {
+        "patternId": "Returned native pattern ID",
+        "role": "glow",
+        "cyclesPerLoop": 4,
+        "phaseOffset": 0,
+        "gain": 1
+      },
+      "nativeMapping": "set_tiling_pattern.patch.lighting and set_layer_lighting",
+      "dependency": "Moving layers need an infinite lifecycle loop. Controller multipliers do not create geometry/effects or new GDD fields. Use native sample_tracks for numeric timing evidence."
+    },
+    "shaderControls": {
+      "requiredWhen": "A shader paint should expose typed parameters or animate/bind selected controls.",
+      "type": "single-pass shader source with literal marked controls and desired channels",
+      "sampleValue": "#pragma ograf glow slider min(0) max(2) step(0.1) and a matching literal float constant",
+      "nativeMapping": "shader fill/strokePaint paint plus generated fields/bindings and set_property_track/set_loop_property_track",
+      "dependency": "Use exact shaderAnimationProperties. Generated field defaults come from the source declaration/paint. Active keys override runtime data only for keyed channels; do not create duplicate generated fields."
+    },
+    "lottie": {
+      "requiredWhen": "A self-contained supported Bodymovin document is to become a native Lottie layer.",
+      "type": "embedded animation JSON plus playback speed and target profile requirement",
+      "sampleValue": { "fr": 25, "ip": 0, "op": 50, "w": 100, "h": 100, "layers": [] },
+      "nativeMapping": "add_layer.kind=lottie and element.animationData/speed",
+      "dependency": "No segmented documents, external image/font paths or luma mattes; expressions are ignored with warning. Valid JSON and deterministic source-frame mapping are not rendered-pixel or target-renderer proof."
+    }
+  },
+  "executionDependencies": [
+    "Read current capabilities, native project/scene IDs and revision before editing.",
+    "Resolve target/source IDs from the project or preceding MCP results; do not invent identifiers.",
+    "Apply native operations atomically at the latest expected revision and inspect the committed project state.",
+    "Use model sample helpers only for properties they report; use browser capture and profile certification for pixel/playback claims."
+  ]
+}

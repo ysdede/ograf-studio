@@ -1,0 +1,26 @@
+[
+  {
+    "type": "set_project_metadata",
+    "id": "delivery-contract-example",
+    "name": "Delivery contract example",
+    "description": "Replace with the actual broadcast graphic and operator purpose.",
+    "version": "1.0.0",
+    "author": { "name": "Contract Example" },
+    "supportsRealTime": true,
+    "supportsNonRealTime": true
+  },
+  {
+    "type": "set_composition",
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 60,
+    "backgroundColor": "transparent",
+    "updateTransitionFrames": 9
+  },
+  {
+    "type": "add_custom_action",
+    "actionId": "refresh-score",
+    "name": "Refresh score",
+    "description": "Replace with the native action actually required by the graphic."
+  }
+]

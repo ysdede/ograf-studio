@@ -1,0 +1,303 @@
+{
+  "templateKind": "human-input-card",
+  "title": "Timeline and Motion authoring request",
+  "status": "fill before constructing native operations",
+  "fields": [
+    {
+      "id": "projectRevision",
+      "required": true,
+      "type": "integer",
+      "unit": "revision",
+      "source": "current native project read"
+    },
+    {
+      "id": "compositionId",
+      "required": true,
+      "type": "string",
+      "source": "current native project read"
+    },
+    {
+      "id": "frameRate",
+      "required": true,
+      "type": "number",
+      "unit": "frames/second",
+      "constraint": "> 0",
+      "source": "composition.frameRate"
+    },
+    {
+      "id": "intent",
+      "required": true,
+      "type": "enum",
+      "options": [
+        "lifecycle",
+        "property-track",
+        "in-out-preset",
+        "local-loop",
+        "update-transition",
+        "motion-path",
+        "grouping-review"
+      ]
+    },
+    {
+      "id": "targetLayerIds",
+      "required": true,
+      "type": "array<string>",
+      "unit": "native layer IDs",
+      "dependency": "required except lifecycle-only transition edits"
+    },
+    {
+      "id": "frameInputs",
+      "required": false,
+      "type": "array<object>",
+      "properties": {
+        "seconds": "number, seconds",
+        "frame": "integer, frames",
+        "label": "string"
+      },
+      "dependency": "required when translating requested times; preserve computed integer frames"
+    },
+    {
+      "id": "lifecycleLandmarks",
+      "required": false,
+      "type": "array<object>",
+      "properties": {
+        "keyframeId": "string, native ID",
+        "role": {
+          "type": "enum",
+          "options": [
+            "start",
+            "step",
+            "end"
+          ]
+        }
+      },
+      "dependency": "required for lifecycle, in/out, or step-activated loop work"
+    },
+    {
+      "id": "transitionEdits",
+      "required": false,
+      "type": "array<object>",
+      "properties": {
+        "transitionId": "string, native ID",
+        "durationFrames": "integer >= 0",
+        "easing": "EASING_PRESETS"
+      },
+      "dependency": "required only when changing lifecycle transition timing"
+    },
+    {
+      "id": "propertyTracks",
+      "required": false,
+      "type": "array<object>",
+      "properties": {
+        "property": "native property path",
+        "keys": "nonempty array of {frame: integer >= 0, value: finite number, easing?: EASING_PRESETS, curve?: {x1,y1,x2,y2} | null}",
+        "replace": "boolean, default true"
+      },
+      "options": {
+        "property": [
+          "x",
+          "y",
+          "width",
+          "height",
+          "rotation",
+          "opacity",
+          "transformOriginX",
+          "transformOriginY",
+          "motionPathProgress",
+          "strokeWidth",
+          "blur",
+          "dropShadowOpacity",
+          "dropShadowOffsetX",
+          "dropShadowOffsetY",
+          "dropShadowBlur",
+          "fill.stops[N].offset",
+          "fill.parameters.NAME",
+          "strokePaint.parameters.NAME",
+          "effects.ID.PARAM"
+        ]
+      },
+      "units": {
+        "x": "composition pixels",
+        "y": "composition pixels",
+        "width": "positive composition pixels",
+        "height": "positive composition pixels",
+        "rotation": "degrees",
+        "opacity": "0..1",
+        "motionPathProgress": "0..1",
+        "fill.stops[N].offset": "0..1",
+        "frame": "absolute composition frame"
+      },
+      "dependency": "required for property-track; easing belongs to destination key; cubic Bezier overrides named easing"
+    },
+    {
+      "id": "inOutPreset",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "side": {
+          "type": "enum",
+          "options": [
+            "in",
+            "out"
+          ]
+        },
+        "style": {
+          "type": "enum",
+          "options": [
+            "fade",
+            "slide",
+            "fly",
+            "focus"
+          ]
+        },
+        "direction": {
+          "type": "enum",
+          "options": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ],
+          "dependency": "Slide and Fly only"
+        },
+        "distance": "number, composition pixels, Slide only",
+        "durationFrames": "integer >= 1",
+        "easing": "EASING_PRESETS"
+      },
+      "dependency": "required only for in-out-preset; must fit Start-to-first-Step or last-Step-to-End window; Focus requires built-in blur"
+    },
+    {
+      "id": "loop",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "name": "string",
+        "activation": "lifecycle | {type:step,stepKeyframeId:native Step ID} | {type:customAction,customActionId:declared ID}",
+        "durationFrames": "integer >= 1",
+        "phaseOffsetFrames": "integer",
+        "repeatCount": "positive integer | null (infinite)",
+        "tracks": "array of local-ruler property tracks"
+      },
+      "dependency": "required only for local-loop; local keys must be within 0..durationFrames"
+    },
+    {
+      "id": "updateTransition",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "updateTransitionFrames": "integer >= 0, composition frames",
+        "interruption": {
+          "type": "enum",
+          "options": [
+            "queue",
+            "replace"
+          ]
+        },
+        "layerStyle": {
+          "type": "enum",
+          "options": [
+            "inherit",
+            "none",
+            "crossfade",
+            "slide-left",
+            "slide-right",
+            "slide-up",
+            "slide-down"
+          ]
+        },
+        "durationFrames": "integer >= 0",
+        "distance": "number, composition pixels"
+      },
+      "dependency": "set_composition for global frames/interruption; set_layer_layout.updateTransition for layer style/duration/distance; distinct from lifecycle Transition"
+    },
+    {
+      "id": "motionPath",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "sourceLayerId": "native layer ID containing editable path",
+        "targetLayerId": "native layer ID",
+        "progress": "number 0..1",
+        "orientToPath": "boolean",
+        "offsetX": "number, composition pixels",
+        "offsetY": "number, composition pixels"
+      },
+      "dependency": "required only for motion-path; write link with set_layer_layout.motionPath and animate progress with native property track"
+    },
+    {
+      "id": "groupingContext",
+      "required": false,
+      "type": "object",
+      "properties": {
+        "groupId": "canvas group ID",
+        "parentId": "direct clipping parent ID",
+        "timelineFolderId": "editor folder ID"
+      },
+      "dependency": "fill only to clarify organizational/parent distinction; these are not interchangeable"
+    },
+    {
+      "id": "replaceWarningReviewed",
+      "required": false,
+      "type": "boolean",
+      "dependency": "required true before applying an in/out preset over existing hand-authored keys"
+    },
+    {
+      "id": "runtimeEvidenceRequested",
+      "required": true,
+      "type": "array<enum>",
+      "options": [
+        "native-atomic-authoring",
+        "numeric-sampling",
+        "browser-playback",
+        "schedule-timing",
+        "interruption-locality",
+        "export-reimport"
+      ],
+      "default": [
+        "native-atomic-authoring",
+        "numeric-sampling"
+      ]
+    },
+    {
+      "id": "scheduledStopIntent",
+      "required": false,
+      "type": "object",
+      "dependency": "Required when the design will be played through stopAction, including scheduled non-realtime STOP.",
+      "properties": {
+        "desiredBehavior": "Describe approved motion: direct endpoint interpolation or preservation of intermediate authored OUT poses.",
+        "sourceAndTarget": "Native Step/current state and End IDs/frames.",
+        "durationFrames": "Actual action-transition duration, integer frames.",
+        "schedule": "Exact play/update/stop timestamps and payloads.",
+        "sampleExpectations": "Requested timestamp, normalized action progress, expected rendered properties, units and tolerances.",
+        "supportedRouteEvidence": "Identify runtime evidence for the chosen behavior; record a gap when intermediate-track preservation is required but unproven."
+      },
+      "constraint": "Do not treat native sample_tracks at a nominal composition frame as the expected final scheduled STOP pose."
+    },
+    {
+      "id": "clipRevealRequirements",
+      "required": false,
+      "type": "array<object>",
+      "dependency": "Required when an authoritative brief/reference specifies masked or clipped text reveal; complete one entry per intended primary/secondary reveal target.",
+      "properties": {
+        "requirementId": "Unique brief requirement ID, linked to the retained checks/review evidence.",
+        "approvalStatus": "Approved reference or unresolved design decision; a diagnostic is not approval.",
+        "referenceAuthority": "Exact source/version/section and approved motion requirement; resolve conflicting references explicitly.",
+        "targetLayerIds": "Actual native IDs of every copy layer requiring reveal; do not infer coverage from one other clipped layer.",
+        "editorialRole": "Primary or secondary copy classification from the brief; not an invented native semantic role.",
+        "controllerLayerId": "Actual native rectangle clipping-parent ID, or exact native mask route and source ID when another supported mask is used.",
+        "clippingRelationship": "For rectangular parent route: controller.clipChildren true and target.parentId equals controller ID; compiled target.clipParentId must match.",
+        "directionAndAnchor": "Approved aperture direction and fixed anchor in composition pixels; mark unresolved reference direction instead of silently approving the diagnostic.",
+        "opacityPolicy": "Declare clip-only or clip-and-fade and whether opacity must stay constant; opacity tracks alone do not satisfy a clip requirement.",
+        "aperturePoseAndTracks": "Native x/y/width/height and per-property keys, frame units, easing/Bézier; include HOLD/OUT clearance and loaded-font baseline/glyph-bearing requirements.",
+        "acceptanceEvidence": "Partial-reveal and full-HOLD mask extent, expected font/copy, exported topology, decoded pixels and actual editor round-trip; lifecycle endpoints alone are insufficient.",
+        "prohibitedAlternatives": "List forbidden substitutions such as opacity-only, font-size reduction, or changed footprint when prohibited by this requirement."
+      },
+      "constraint": "Human intent and evidence card only. Author through existing add_layer/set_layer_layout/set_property_track/set_layer_mask operations. No new preset, scene property or runtime feature is implied."
+    }
+  ],
+  "schemaNotes": {
+    "easingOptions": "Read the current EASING_PRESETS catalog in packages/agent-tools/src/schemas.ts.",
+    "nativePayload": "This card is human intent input, not an executable scene representation.",
+    "evidence": "Selecting runtime evidence does not assert that it has been collected."
+  }
+}

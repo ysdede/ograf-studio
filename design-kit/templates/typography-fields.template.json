@@ -1,0 +1,157 @@
+{
+  "_template": {
+    "purpose": "Staging template for current native TextElement and MCP operations; not a parallel package wire format.",
+    "source": "current-dev packages/scene-model/src/types.ts; verify source lock when integrating",
+    "policy": "Keep required 41-character Turkish and 44-W payloads valid with minFontSize 30. If an allowed payload is degenerate or overflowing at that floor, preserve the fail and resolve the data/layout policy; do not weaken the trial schema or floor.",
+    "boundTextMaximumCoverage": "For every native text content binding, resolve its actual fieldId/sourcePath to the compiled schema leaf, record finite maxLength, and provide a complete schema-valid payload with that exact leaf at maxLength Unicode code points (Array.from(value).length). The compiled pattern must also pass. A default, omitted/empty optional leaf, over-limit invalid payload, or another leaf's maximum does not count. Array item data-length coverage requires exactly one runtime collection explicitly listing the text layer in prototypeLayerIds, a matching fieldId, a text/string item leaf, and a complete schema-valid exact-maximum item; preserve its itemIndex. Runtime selection, slot visibility, caller ordering or paging, rendering, and font fit remain unevaluated and are reported separately.",
+    "numericFigures": {
+      "status": "optional static native text field; make a deliberate choice for score/clock roles",
+      "values": [
+        "normal",
+        "tabular-nums",
+        "proportional-nums"
+      ],
+      "default": "normal",
+      "unsupported": "Non-normal variants with shader fill/stroke or Media fill; native operation, validation and runtime reject.",
+      "evidence": "Exact packaged face, browser glyph widths and actual fit; no animation/binding target."
+    },
+    "overflowFitBoundary": "Read TYPOGRAPHY_GUIDE.md Fit modes and overflow before selecting a pair: shrink-to-fit and fit-to-width force content clipping even with visible; ellipsis also clips an inner flow. Check glyph ink, negative bearings, descenders, baselineShift and all clipping ancestors; Text-node Range equality alone is insufficient. Fixed visible changes whitespace/wrapping and is not an automatically approved overflow workaround.",
+    "emergencyWrap": {
+      "status": "optional static native text field; decide deliberately for long unbroken tokens",
+      "values": [
+        "normal",
+        "anywhere"
+      ],
+      "default": "normal",
+      "wrappingModes": "Emergency breaks require wrapping whitespace; ellipsis and natural-size modes remain non-wrapping.",
+      "unsupported": "anywhere with rich or animated Canvas shader/media masks rejects; SVG preview does not establish browser wrapping; atomic animated word boxes require specific browser evidence.",
+      "measure": "Retain full source, schema maxima and readable floor. Authored line grid survives shrink-to-fit, so measure actual two-line height. Native fit allowance is0.5px; declare and execute independent acceptance tolerance."
+    }
+  },
+  "role": {
+    "layerName": "headline",
+    "fieldKey": "name",
+    "sourcePath": [],
+    "transformBounds": {
+      "width": 720,
+      "height": 56,
+      "frames": [
+        28
+      ],
+      "units": "composition-px"
+    },
+    "element": {
+      "type": "text",
+      "content": "ÇAĞRI ŞİMŞEK",
+      "runs": [],
+      "direction": "auto",
+      "language": "tr",
+      "textAnimation": {
+        "type": "none",
+        "split": "grapheme",
+        "durationFrames": 12,
+        "cursor": "bar",
+        "cursorBlinkFrames": 12,
+        "replayOnUpdate": false,
+        "customActionId": null
+      },
+      "fontFamily": "Source Serif 4, Georgia, serif",
+      "fontSize": 40,
+      "fontWeight": 600,
+      "textAlign": "left",
+      "lineHeight": 1.05,
+      "letterSpacing": 0,
+      "textTransform": "none",
+      "verticalAlign": "middle",
+      "baselineShift": 0,
+      "minFontSize": 30,
+      "overflowPolicy": "clip",
+      "autoFit": "shrink-to-fit",
+      "color": "#10213b",
+      "strokeColor": "transparent",
+      "strokeWidth": 0,
+      "fontVariantNumeric": "normal",
+      "overflowWrap": "normal"
+    },
+    "operatorField": {
+      "fieldType": "string",
+      "key": "name",
+      "label": "Name",
+      "description": "Route or reject values that fail the readable floor using an approved operator validation policy.",
+      "defaultValue": "ÇAĞRI ŞİMŞEK",
+      "required": true,
+      "constraints": {
+        "minLength": 1,
+        "maxLength": 44
+      }
+    },
+    "overflowPolicy": {
+      "decision": "reject-or-route-at-data-boundary",
+      "neverBelowMinFontSize": true,
+      "implicitTruncation": false,
+      "approvedAlternative": null
+    },
+    "fitPayloads": [
+      {
+        "id": "required-turkish-41",
+        "value": "ÇAĞRI ŞİMŞEK YILDIRIM DEMİRCİ AKSOY GÜNEŞ",
+        "schemaValid": true
+      },
+      {
+        "id": "wide-44-boundary",
+        "value": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+        "schemaValid": true
+      }
+    ],
+    "capacityDecision": {
+      "status": "REQUIRED_BEFORE_PRODUCTION_IF_ANY_VALID_PAYLOAD_FAILS",
+      "referenceAuthority": "REQUIRED source/section fixing geometry, family, weight and line count",
+      "failingCaseEvidence": "REQUIRED exact report path/hash, full input, applied size, actual/expected/delta/tolerance and frame",
+      "protectedRequirements": [
+        "schema-valid payloads",
+        "readability floor",
+        "reference geometry unless an explicit alternate is approved"
+      ],
+      "selectedRoute": null,
+      "approvalEvidence": null,
+      "alternateTemplate": null,
+      "operatorBehavior": {
+        "preflightImplemented": false,
+        "rejectionMessage": null,
+        "routeTarget": null,
+        "fullOriginalDataPreserved": true
+      },
+      "squeeze": {
+        "approved": false,
+        "minHorizontalScale": null,
+        "minVerticalScale": null,
+        "measuredScaleEvidence": null
+      },
+      "acceptance": "A null decision, missing approval, or unimplemented operator route remains pending. Measure the selected alternative in native browser/runtime and retain visual and certification gates separately."
+    }
+  },
+  "fontResource": {
+    "kind": "font",
+    "fontFamily": "Source Serif 4",
+    "fontWeight": "200 900",
+    "fontStyle": "normal",
+    "mimeType": "font/ttf",
+    "packagePath": "fonts/SourceSerif4-Variable.ttf",
+    "sha256": "REQUIRED_SHA256_OF_ACTUAL_BYTES",
+    "provenance": "REQUIRED source file/revision or approved native resource record",
+    "licenseName": "REQUIRED",
+    "licenseUrl": "REQUIRED_OR_LOCAL_LICENSE_PATH",
+    "licenseTextPath": "REQUIRED included license text",
+    "binaryMetadataVerified": false,
+    "glyphVerification": {
+      "status": "pending-target-browser",
+      "strings": [
+        "ÇAĞRI ŞİMŞEK",
+        "İstanbul, Türkiye",
+        "Ä",
+        "👨‍👩‍👧‍👦"
+      ],
+      "evidence": "Hash and metadata do not prove glyph coverage or target selection. Wait for FontFaceSet readiness, check availability/computed rendering, inspect missing-glyph substitutions and remeasure."
+    }
+  }
+}

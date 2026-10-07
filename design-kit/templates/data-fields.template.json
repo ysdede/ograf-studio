@@ -1,0 +1,178 @@
+{
+  "templateKind": "human-fillable-data-and-bindings-input-card",
+  "nativeSchema": false,
+  "purpose": "Record operator-facing data and binding intent for translation into native OGraf Studio operations. This card is not executable and does not define a scene DSL.",
+  "sourceRelativeReferences": [
+    "packages/scene-model/src/types.ts",
+    "packages/scene-model/src/factory.ts",
+    "packages/scene-model/src/fieldSchema.ts",
+    "packages/agent-tools/src/schemas.ts",
+    "packages/authoring-core/src/operations.ts",
+    "packages/codegen/src/compileDataSchema.ts",
+    "packages/codegen/src/compileDescriptor.ts",
+    "packages/ograf-runtime/src/runtimeBindings.ts",
+    "apps/editor/src/state/dataBinding.ts",
+    "design-kit/FIELD_AND_ASSET_INTENT.md",
+    "design-kit/generated/FIELD_GUIDE.md"
+  ],
+  "status": "human-input-required",
+  "sampleValuesAreExamples": true,
+  "inputs": {
+    "operatorPurpose": {
+      "required": true,
+      "type": "plain-language purpose and operator-facing label/description",
+      "sampleValue": "Presenter name displayed on air",
+      "nativeMapping": "FieldDefinition.label and description"
+    },
+    "fieldDecision": {
+      "required": true,
+      "type": "one or more choices from native field-type inventory; record key, type, required policy, default, constraints, options/extensions, and recursive child/item intent",
+      "nativeFieldTypes": [
+        "text",
+        "textarea",
+        "number",
+        "integer",
+        "duration-ms",
+        "percentage",
+        "boolean",
+        "color",
+        "gradient",
+        "image-url",
+        "file-path",
+        "select",
+        "select-multiple",
+        "object",
+        "array"
+      ],
+      "sampleValue": {
+        "key": "presenter",
+        "type": "object",
+        "required": true,
+        "defaultDecision": {
+          "name": "HOST NAME",
+          "role": "Presenter"
+        },
+        "children": [
+          {
+            "key": "name",
+            "type": "text",
+            "required": true,
+            "constraints": {
+              "minLength": 1,
+              "maxLength": 32
+            }
+          },
+          {
+            "key": "role",
+            "type": "text",
+            "required": false,
+            "constraints": {
+              "maxLength": 48
+            }
+          }
+        ]
+      },
+      "nativeMapping": "add_data_field / update_data_field and recursive FieldSchemaInput; inspect actual defaults from current field guide/source",
+      "humanDecisions": [
+        "operator unit",
+        "safe/default value",
+        "required/missing behavior",
+        "valid and adversarial values",
+        "selection labels",
+        "recursive shape",
+        "whether an array needs a runtime collection"
+      ]
+    },
+    "bindingDecision": {
+      "requiredWhen": "A native layer property should follow operator data",
+      "type": "exact target layer, field, target property, object-key source path, and optional categorical value map",
+      "sampleValue": {
+        "layer": "Presenter name",
+        "field": "presenter",
+        "targetProperty": "content",
+        "sourcePath": [
+          "name"
+        ],
+        "valueMap": null
+      },
+      "nativeMapping": "set_layer_binding or set_layer_bindings; choose exactly one layer selector and fieldId/fieldKey",
+      "dependency": "sourcePath traverses object property keys only; ordinary binding does not traverse array indices. Resolve native IDs and check element-specific target compatibility."
+    },
+    "lifecycleDecision": {
+      "required": true,
+      "type": "how fields are added, patched, renamed/type-changed, removed, or retained when bound",
+      "sampleValue": {
+        "renamePolicy": "Keep stable keys unless changing the operator payload contract",
+        "removePolicy": "Refuse while referenced; review bindings/rules/collections before force cleanup"
+      },
+      "nativeMapping": "add_data_field, update_data_field, remove_data_field"
+    },
+    "payloadCases": {
+      "required": true,
+      "type": "Human-authored full payload cases: for each rendered native text content binding, resolve the exact fieldId/sourcePath leaf and include at least one schema-valid complete payload at that leaf's finite maxLength in Unicode code points (Array.from(value).length), satisfying its compiled pattern. Also cover representative, invalid inputs, missing, null, empty, zero, false as applicable. Keep over-limit invalid cases separate; they never substitute for a valid maximum case. Mark array-item text as unresolved dynamic/runtime coverage rather than static PASS.",
+      "sampleValue": {
+        "representative": {
+          "presenter": {
+            "name": "HOST NAME",
+            "role": "Presenter"
+          },
+          "score": 0,
+          "enabled": false
+        },
+        "validMaximumByBoundLeaf": {
+          "presenter.name": {
+            "value": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+            "codePointLength": 32,
+            "schemaValid": true
+          },
+          "presenter.role": {
+            "value": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+            "codePointLength": 48,
+            "schemaValid": true
+          }
+        },
+        "invalidBoundary": "Separate over-limit value; it does not count as a valid maximum case"
+      },
+      "nativeMapping": "dataCases and compiled data-schema validation; names/cases are examples, not an alternate schema"
+    },
+    "updateDomainDecision": {
+      "requiredWhen": "Operator data can update while the graphic is on air",
+      "type": "Declare which root keys update independently, packet examples and unchanged-layer acceptance",
+      "sampleValue": {
+        "independentRoots": [
+          "scoreHome",
+          "scoreAway"
+        ],
+        "homeOnlyUpdate": {
+          "scoreHome": {
+            "value": 69
+          }
+        },
+        "initialPayload": "Provide every required root using the actual compiled schema.",
+        "expectedUnchangedLayers": [
+          "away-score",
+          "team names/codes",
+          "clock",
+          "period"
+        ],
+        "validation": "Validate each complete changed root against its compiled property schema or validate the merged complete state against compiled GDD. The raw partial packet is not a complete GDD initial payload."
+      },
+      "nativeMapping": "add_data_field root keys plus set_layer_bindings fieldKey/sourcePath; GraphicElement updateAction selects supplied root keys and replaces each supplied root value.",
+      "humanDecisions": [
+        "Which widgets may animate together and which must update independently",
+        "Exact complete changed-root packets for each operator action",
+        "Complete replacement policy for object roots, including siblings",
+        "How operator preflight validates patches and retains the current full state",
+        "Unchanged layer text/color/opacity/transform/bounds checks at equal composition position",
+        "Whether full packets intentionally animate all supplied domains"
+      ],
+      "limitations": "A nested sourcePath does not make a leaf independently animated. Supplying unchanged root keys can still animate their bound/rule-targeted layers. Do not infer value-difference selection or recursive merge."
+    }
+  },
+  "executionDependencies": [
+    "Read the current composition, revision, capabilities, field IDs/keys and target layer IDs/names.",
+    "Use the exact field guide/schema generated from the same Studio source version; do not copy type definitions into this card.",
+    "Translate decisions into actual native MCP operations and inspect generated IDs, compiled schema and resolved element values.",
+    "Keep operator preflight, live runtime update, browser rendering and playout validation as separate evidence gates."
+  ]
+}
