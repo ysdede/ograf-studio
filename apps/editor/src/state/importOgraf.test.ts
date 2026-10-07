@@ -34,6 +34,17 @@ async function packageBytes(files: Record<string, string>): Promise<Uint8Array> 
   return zip.generateAsync({ type: 'uint8array' });
 }
 
+function packagedFontLicenseResources(
+  artifacts: ReturnType<typeof buildExportArtifactsWithRuntime>,
+) {
+  const fontLicensePaths = new Set(
+    (artifacts.descriptor?.fonts ?? [])
+      .map((font) => font.licenseSource)
+      .filter((path): path is string => typeof path === 'string'),
+  );
+  return artifacts.resources.filter((resource) => fontLicensePaths.has(resource.path));
+}
+
 it('recovers pinned chart providers from a compiled package without executing plugin code', async () => {
   const project = createProject();
   const composition = project.compositions[0]!;
@@ -217,9 +228,7 @@ describe('font license metadata round trip', () => {
       expect(asset.licenseText).toBe(expected.get(asset.fontFamily!));
       expect(asset.licenseName).toMatch(/^OFL 1\.1 /);
     }
-    expect(
-      artifacts.resources.filter((resource) => resource.path.startsWith('licenses/')),
-    ).toHaveLength(4);
+    expect(packagedFontLicenseResources(artifacts)).toHaveLength(4);
   });
 
   it('keeps separate license metadata for weights and distinct same-family licenses sharing font bytes', async () => {
@@ -250,9 +259,7 @@ describe('font license metadata round trip', () => {
     ];
     composition.assets.push(...sourceAssets);
     const artifacts = buildExportArtifactsWithRuntime(project, composition, '');
-    expect(
-      artifacts.resources.filter((resource) => resource.path.startsWith('licenses/')),
-    ).toHaveLength(2);
+    expect(packagedFontLicenseResources(artifacts)).toHaveLength(2);
     const zip = new JSZip();
     zip.file(artifacts.manifestFileName, JSON.stringify(artifacts.manifest));
     zip.file('main.js', artifacts.mainJs);
@@ -301,8 +308,11 @@ describe('font license metadata round trip', () => {
     );
     const artifacts = buildExportArtifactsWithRuntime(project, composition, '');
     expect(
-      artifacts.resources.filter((resource) => resource.path.startsWith('licenses/')),
-    ).toHaveLength(2);
+      packagedFontLicenseResources(artifacts).map((resource) => [resource.path, resource.data]),
+    ).toEqual([
+      ['licenses/inter-400-LICENSE.txt', text],
+      ['licenses/inter-700-LICENSE.txt', text],
+    ]);
     const descriptor = JSON.parse(
       /const exportedDescriptor = (\{.*?\});\nconst exportedModuleBaseUrl/s.exec(
         artifacts.mainJs,
