@@ -939,7 +939,8 @@ describe('OGraf MCP authoring host', () => {
         'ograf_export_package',
       ]),
     );
-    expect(providerToolWireBytes(records)).toBeLessThanOrEqual(75_000);
+    // Keep a bounded catalogue including the added font and box-shadow contracts.
+    expect(providerToolWireBytes(records)).toBeLessThanOrEqual(80_000);
   });
 
   it('explicitly deletes temporary sessions without allowing live-editor deletion', async () => {
