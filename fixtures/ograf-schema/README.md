@@ -1,33 +1,37 @@
-# Vendored EBU OGraf JSON Schemas
+# Vendored EBU OGraf JSON schemas
 
-The **real** OGraf manifest schema and its full `$ref` closure, fetched from
-`https://ograf.ebu.io/v1/specification/json-schemas/` and committed here verbatim.
+These seven files are the complete transitive `$ref` closure of the EBU Graphics v1 manifest schema
+used by `packages/validation/src/officialSchemas.ts`. `validateManifest.ts` performs AJV validation
+against that bundled closure. This checkout does not use the formerly documented
+`ografManifestSchema.ts` approximation.
 
-## Why these exist
+## Verified comparison and provenance boundary
 
-`packages/validation/src/ografManifestSchema.ts` is a _hand-authored_ approximation of the manifest
-schema, kept local so the click-to-export flow never depends on the network. That approximation has
-already drifted from the real spec once (Phase 5a: `renderRequirements` fields are constraint
-objects — `{exact: 1920}` — not raw numbers; both our emitter _and_ our validator had the same wrong
-assumption, so the validator happily passed invalid manifests).
+On **2026-10-01**, each JSON tree was compared with the official repository
+[`ebu/ograf` at `8a74757bc4919fd898db1f562b14ad18fe22bc77`](https://github.com/ebu/ograf/tree/8a74757bc4919fd898db1f562b14ad18fe22bc77/v1/specification/json-schemas).
+All seven match semantically, including their reference closure. Their raw bytes/formatting differ.
+The original import revision and retrieval date are not recorded; the comparison pin is evidence of
+this audit, not a claim about the historical import.
 
-These vendored copies are the independent check. `packages/codegen/src/assembleManifest.test.ts`
-validates real assembled manifests against **these** files, not against our hand-authored schema —
-so if the two ever disagree again, a test fails instead of a broadcast package silently being wrong.
+`provenance.json` locks local raw and canonical hashes, official comparison commit, schema IDs and
+access date. The canonical closure SHA-256 is
+`73b1b3fa5dcad789f8b51a9e8013d64719e5b7b25207afe2bdc464e114fc855d`.
+The detailed comparison is in `design-kit/reports/official-schema-comparison.2026-10-01.json`.
 
-## Refreshing
+## Checks and deliberate refresh
 
-```bash
-BASE=https://ograf.ebu.io/v1/specification/json-schemas
-curl -s -o graphics-schema.json   $BASE/graphics/schema.json
-curl -s -o number.json            $BASE/lib/constraints/number.json
-curl -s -o boolean.json           $BASE/lib/constraints/boolean.json
-curl -s -o action.json            $BASE/lib/action.json
-curl -s -o gdd-object.json        $BASE/gdd/object.json
-curl -s -o gdd-basic-types.json   $BASE/gdd/basic-types.json
-curl -s -o gdd-types.json         $BASE/gdd/gdd-types.json
+The design-kit source check verifies this lock offline and hashes these fixtures with the source.
+Schema mutations cannot be accepted by blindly regenerating the design-kit source lock.
+
+```powershell
+node --experimental-strip-types --test scripts/design-kit/standard-provenance.node-test.ts
+node_modules\.bin\tsx.cmd scripts/design-kit/cli.ts check-lock
 ```
 
-If a refresh makes tests fail, that is the signal to update
-`packages/validation/src/ografManifestSchema.ts` (and likely `assembleManifest.ts`) to match — the
-spec moved, and our local copy needs to follow.
+For an explicit refresh, provide a clean official checkout pinned to a reviewed full commit to
+`compareSchemaClosure` in `scripts/design-kit/standard-provenance.ts`. Review semantic and byte
+differences, changed refs, validator/compiler effects and tests before replacing files or recording
+a new provenance lock. No network fetch or fixture overwrite occurs automatically.
+
+Passing this bundled manifest schema is not proof of lifecycle behavior, pixel fidelity or
+interoperability with an independently compliant renderer. See `design-kit/OFFICIAL_STANDARD.md`.
