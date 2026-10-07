@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
-  "studioVersion": "0.22.0",
-  "sourceDigest": "61489480d15b74537995645ded9ac9a9030b6c87fb1908bce09def801a856935",
+  "studioVersion": "0.23.0-rc.1",
+  "sourceDigest": "f8b09149ee6875f7b9be71894c5e72d379b6fbcc094b4a65885eeb04a5cf99ad",
   "toolNames": [
     "ograf_get_capabilities",
     "ograf_list_sessions",
@@ -28,11 +28,14 @@
     "ograf_redo",
     "ograf_certify_project",
     "ograf_save_project",
-    "ograf_export_package"
+    "ograf_export_package",
+    "ograf_get_template_set",
+    "ograf_update_template_set"
   ],
   "elementTypes": [
     "rectangle",
     "ellipse",
+    "chart",
     "text",
     "image",
     "path",
@@ -196,6 +199,29 @@
         "type",
         "compositionId",
         "cue"
+      ]
+    },
+    {
+      "type": "apply_animation_preset",
+      "domain": "timelineMotion",
+      "required": [
+        "type",
+        "reference",
+        "presetId",
+        "side",
+        "durationFrames"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "layerId",
+        "layerName",
+        "reference",
+        "presetId",
+        "side",
+        "durationFrames",
+        "offsetFrames",
+        "parameters"
       ]
     },
     {
@@ -512,6 +538,19 @@
       ]
     },
     {
+      "type": "remove_animation_preset_plugin",
+      "domain": "advancedRendering",
+      "required": [
+        "type",
+        "reference"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "reference"
+      ]
+    },
+    {
       "type": "remove_asset",
       "domain": "assetsMedia",
       "required": [
@@ -675,6 +714,19 @@
         "layerName",
         "property",
         "keyframeId"
+      ]
+    },
+    {
+      "type": "remove_renderer_plugin",
+      "domain": "advancedRendering",
+      "required": [
+        "type",
+        "reference"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "reference"
       ]
     },
     {
@@ -848,7 +900,8 @@
         "frameRate",
         "updateTransitionFrames",
         "updateInterruption",
-        "backgroundColor"
+        "backgroundColor",
+        "crop"
       ]
     },
     {
@@ -905,6 +958,23 @@
         "layerId",
         "layerName",
         "bindings"
+      ]
+    },
+    {
+      "type": "set_layer_crop",
+      "domain": "assetsMedia",
+      "required": [
+        "type",
+        "crop"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "layerId",
+        "layerName",
+        "crop",
+        "coordinateSpace",
+        "frame"
       ]
     },
     {

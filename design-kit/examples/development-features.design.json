@@ -9,11 +9,11 @@
     ]
   },
   "target": {
-    "studioVersion": "0.22.0",
-    "sourceDigest": "61489480d15b74537995645ded9ac9a9030b6c87fb1908bce09def801a856935"
+    "studioVersion": "0.23.0-rc.1",
+    "sourceDigest": "f8b09149ee6875f7b9be71894c5e72d379b6fbcc094b4a65885eeb04a5cf99ad"
   },
   "brief": {
-    "name": "Contract example \u2014 0.22 motion and visual rules",
+    "name": "Contract example — 0.22 motion and visual rules",
     "intent": "Exercise native motion presets, path progress, cross-layer data rules and effect binding without external assets.",
     "hierarchy": [
       "Alert label",

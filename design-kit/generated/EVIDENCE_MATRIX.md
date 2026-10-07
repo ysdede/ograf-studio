@@ -1,8 +1,6 @@
-> STALE SEED: generated from an older source snapshot. Not current contract evidence and not a PASS claim. Regenerate and review after integration.
-
 # OGraf Studio feature evidence matrix
 
-Studio 0.22.0 · commit f31aa1bf52cc385d154f6cebb51e3039f9978c9f · source digest 61489480d15b74537995645ded9ac9a9030b6c87fb1908bce09def801a856935
+Studio 0.23.0-rc.1 · commit ad3cde3b26154d6c830d6f55a498fdcfe287b016 · source digest f8b09149ee6875f7b9be71894c5e72d379b6fbcc094b4a65885eeb04a5cf99ad
 
 Generated declarations describe source/schema shape only. They do not establish editor, persistence, export, playback, certification or round-trip behavior.
 
@@ -138,7 +136,7 @@ Coverage gaps:
 
 Lifecycle steps, property tracks, easing, loops and motion are represented by native authoring operations.
 
-Operations in reviewed slice: `add_lifecycle_step`, `duplicate_group`, `move_lifecycle_keyframe`, `move_property_key`, `remove_layer_loop`, `remove_lifecycle_step`, `remove_property_key`, `rename_lifecycle_keyframe`, `retime_animation_phase`, `set_composition`, `set_layer_layout`, `set_layer_loop`, `set_layer_motion`, `set_loop_property_track`, `set_property_key`, `set_property_key_easing`, `set_property_track`, `set_transition`, `stagger_property_track`
+Operations in reviewed slice: `add_lifecycle_step`, `apply_animation_preset`, `duplicate_group`, `move_lifecycle_keyframe`, `move_property_key`, `remove_layer_loop`, `remove_lifecycle_step`, `remove_property_key`, `rename_lifecycle_keyframe`, `retime_animation_phase`, `set_composition`, `set_layer_layout`, `set_layer_loop`, `set_layer_motion`, `set_loop_property_track`, `set_property_key`, `set_property_key_easing`, `set_property_track`, `set_transition`, `stagger_property_track`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
@@ -174,7 +172,7 @@ Coverage gaps:
 
 Registry assets, media cues, image sequences and Lottie documents have native declarations and operations.
 
-Operations in reviewed slice: `add_asset`, `add_media_cue`, `remove_asset`, `remove_media_cue`, `update_asset`, `update_media_cue`
+Operations in reviewed slice: `add_asset`, `add_media_cue`, `remove_asset`, `remove_media_cue`, `set_layer_crop`, `update_asset`, `update_media_cue`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
@@ -192,7 +190,7 @@ Coverage gaps:
 
 Masks, paths, tiling patterns, lighting and shader paint are authored through model properties and operations.
 
-Operations in reviewed slice: `edit_path`, `remove_tiling_pattern`, `set_layer_lighting`, `set_layer_mask`, `set_tiling_pattern`
+Operations in reviewed slice: `edit_path`, `remove_animation_preset_plugin`, `remove_renderer_plugin`, `remove_tiling_pattern`, `set_layer_lighting`, `set_layer_mask`, `set_tiling_pattern`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
@@ -226,13 +224,13 @@ Coverage gaps:
 
 ## Native source inventory
 
-Element kinds: rectangle, ellipse, text, image, path, pattern, image-sequence, lottie
+Element kinds: rectangle, ellipse, chart, text, image, path, pattern, image-sequence, lottie
 
 Field types: text, textarea, number, integer, duration-ms, percentage, boolean, color, gradient, image-url, file-path, select, select-multiple, object, array
 
-Feature sections: semantics, semanticAuthoring, designSystem, loopAnimation, bindings, composableEffects, tiling, masking, assets, mediaCues, reusableComponents
+Feature sections: cropping, semantics, semanticAuthoring, designSystem, loopAnimation, bindings, composableEffects, tiling, masking, assets, mediaCues, reusableComponents
 
-MCP operation declarations: 86
+MCP operation declarations: 90
 
 ### Operations
 
@@ -246,6 +244,7 @@ MCP operation declarations: 86
 | add_layer | elements | type, kind | type, compositionId, kind, name, transform, element, effects, index |
 | add_lifecycle_step | timelineMotion | type | type, compositionId, name |
 | add_media_cue | assetsMedia | type, cue | type, compositionId, cue |
+| apply_animation_preset | timelineMotion | type, reference, presetId, side, durationFrames | type, compositionId, layerId, layerName, reference, presetId, side, durationFrames, offsetFrames, parameters |
 | apply_style_pack | brandKit | type, stylePack | type, compositionId, stylePack, bindLayers |
 | bind_design_token | brandKit | type, targetProperty | type, compositionId, layerId, layerName, tokenId, tokenKey, targetProperty |
 | create_bug | elements | type | type, compositionId, stylePack, name, placement, content, fieldKey, fieldKeys, speedPixelsPerSecond, motion |
@@ -264,6 +263,7 @@ MCP operation declarations: 86
 | move_lifecycle_keyframe | timelineMotion | type, keyframeId, frame | type, compositionId, keyframeId, frame |
 | move_property_key | timelineMotion | type, property, keyframeId, frame | type, compositionId, layerId, layerName, property, keyframeId, frame |
 | refresh_component_instances | repeatedData | type, componentId | type, compositionId, componentId, instanceIds |
+| remove_animation_preset_plugin | advancedRendering | type, reference | type, compositionId, reference |
 | remove_asset | assetsMedia | type, assetId | type, compositionId, assetId, force |
 | remove_canvas_guide | visualStructure | type, guideId | type, compositionId, guideId |
 | remove_component | repeatedData | type, componentId | type, compositionId, componentId |
@@ -276,6 +276,7 @@ MCP operation declarations: 86
 | remove_lifecycle_step | timelineMotion | type, keyframeId | type, compositionId, keyframeId |
 | remove_media_cue | assetsMedia | type, cueId | type, compositionId, cueId |
 | remove_property_key | timelineMotion | type, property, keyframeId | type, compositionId, layerId, layerName, property, keyframeId |
+| remove_renderer_plugin | advancedRendering | type, reference | type, compositionId, reference |
 | remove_runtime_collection | repeatedData | type, collectionId | type, compositionId, collectionId |
 | remove_style_pack | brandKit | type | type, compositionId |
 | remove_tiling_pattern | advancedRendering | type, patternId | type, compositionId, patternId |
@@ -287,11 +288,12 @@ MCP operation declarations: 86
 | reorder_layers | visualStructure | type, layerIds | type, compositionId, layerIds |
 | retime_animation_phase | timelineMotion | type, phase, targetFrames | type, compositionId, phase, targetFrames |
 | save_component | repeatedData | type, layerIds, name | type, compositionId, layerIds, name |
-| set_composition | visualStructure | type | type, compositionId, name, width, height, frameRate, updateTransitionFrames, updateInterruption, backgroundColor |
+| set_composition | visualStructure | type | type, compositionId, name, width, height, frameRate, updateTransitionFrames, updateInterruption, backgroundColor, crop |
 | set_composition_layout | visualStructure | type, patch | type, compositionId, patch |
 | set_design_system_name | brandKit | type, name | type, compositionId, name |
 | set_layer_binding | data | type, binding | type, compositionId, layerId, layerName, binding |
 | set_layer_bindings | data | type, bindings | type, compositionId, layerId, layerName, bindings |
+| set_layer_crop | assetsMedia | type, crop | type, compositionId, layerId, layerName, crop, coordinateSpace, frame |
 | set_layer_flags | visualStructure | type | type, compositionId, layerId, layerName, isVisible, isGuide, isMaskOnly, blendMode |
 | set_layer_layout | visualStructure | type | type, compositionId, layerId, layerName, isLocked, clipChildren, groupId, parentId, constraints, autoLayout, updateTransition, motionPath |
 | set_layer_lighting | advancedRendering | type, link | type, compositionId, layerId, layerName, link |
@@ -329,14 +331,23 @@ MCP operation declarations: 86
 
 - **rectangle:** type: 'rectangle'; fill: Paint; strokeColor: string; strokeWidth: number; borderRadius: CornerRadii
 - **ellipse:** type: 'ellipse'; fill: Paint; strokeColor: string; strokeWidth: number
+- **chart:** type: 'chart'; provider?: RendererPluginReference | null; preset: ChartPreset; data: {
+    labels: string[];
+    datasets: Array<{
+      label: string;
+      data: number[];
+      backgroundColor: string | string[];
+      borderColor: string;
+    }>;
+  }; textColor: string; fontSize: number; showLegend: boolean; showGrid: boolean; animation?: ChartAnimation
 - **text:** type: 'text'; content: string; color: string; fill?: Paint; strokeColor: string; strokePaint?: ShaderPaint; strokeWidth: number; fontFamily: string; fontSize: number; fontWeight: number; fontVariantNumeric?: FontVariantNumeric; textAlign: 'left' | 'center' | 'right'; lineHeight: number; letterSpacing: number; textTransform: 'none' | 'uppercase' | 'lowercase' | 'capitalize'; verticalAlign: 'top' | 'middle' | 'bottom'; baselineShift: number; minFontSize: number; overflowPolicy: 'visible' | 'clip' | 'ellipsis'; overflowWrap?: 'normal' | 'anywhere'; autoFit: 'auto-size' | 'shrink-to-fit' | 'fit-to-width' | 'squeeze' | 'fixed'; runs: TextRun[]; direction: 'auto' | 'ltr' | 'rtl'; language: string; textAnimation: TextAnimation
-- **image:** type: 'image'; src: string | null; fill?: ShaderPaint | MediaPaint
+- **image:** type: 'image'; src: string | null; fit?: MediaPaintFit; crop?: SourceCrop; fill?: ShaderPaint | MediaPaint
 - **path:** type: 'path'; overflow?: 'visible'; d: string; fill: Paint; fillRule: 'nonzero' | 'evenodd'; strokeColor: string; strokeWidth: number; viewBoxWidth: number; viewBoxHeight: number; stretchInsets?: { left: number; right: number; top: number; bottom: number }
 - **pattern:** type: 'pattern'; patternId: string; definition?: TilingPattern; fill: Paint; strokeColor: string; strokeWidth: number
-- **image-sequence:** type: 'image-sequence'; frames: string[]; fps: number; loop: boolean; fill?: ShaderPaint | MediaPaint
+- **image-sequence:** type: 'image-sequence'; frames: string[]; fps: number; loop: boolean; fit?: MediaPaintFit; crop?: SourceCrop; fill?: ShaderPaint | MediaPaint
 - **lottie:** type: 'lottie'; animationData: LottieAnimationData | null; speed: number; fill?: ShaderPaint | MediaPaint
-- **shader:** type: 'shader'; name?: string; fragmentSource: string; speed: number; resolutionScale: number; parameters: Record<string, ShaderParameterValue>; inputImage?: ShaderImageInput
-- **media:** type: 'media'; source: MediaPaintSource; fit: MediaPaintFit; positionX: number; positionY: number; loop: boolean; speed: number; offsetMs: number; trimEndMs: number | null; timelineStartMs: number; muted: true
+- **shader:** type: 'shader'; name?: string; fragmentSource: string; speed: number; resolutionScale: number; parameters: Record<string, ShaderParameterValue>; inputImage?: ShaderImageInput; packProvenance?: ShaderPackProvenance
+- **media:** type: 'media'; source: MediaPaintSource; fit: MediaPaintFit; crop?: SourceCrop; positionX: number; positionY: number; loop: boolean; speed: number; offsetMs: number; trimEndMs: number | null; timelineStartMs: number; muted: true
 - **audio:** type: 'audio'; src: string | null; volume: number; loop: boolean; trimStartMs: number; trimEndMs: number | null; timelineStartMs: number
 
 ## Drift and remaining holes

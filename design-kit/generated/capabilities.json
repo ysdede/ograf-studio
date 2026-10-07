@@ -1,9 +1,15 @@
 {
   "protocolVersion": 1,
   "defaultSessionId": "editor",
+  "cropping": {
+    "layer": "set_layer_crop: crop {x,y,width,height} in normalized layer coordinates (0..1); null resets. All visual layers, including shaders/patterns. coordinateSpace:composition uses canvas pixels at frame; repeat one rectangle across grouped layer IDs.",
+    "source": "update_element.patch.crop for image/image-sequence: normalized fractions, optional positive sourceAspectRatio; fit contain/cover/fill. Media Cue visual.crop uses the same source units.",
+    "canvas": "set_composition.crop: whole canvas pixels, non-empty and inside the authored canvas; null resets. Output dimensions change; authored layer coordinates and animation stay intact."
+  },
   "elementTypes": [
     "rectangle",
     "ellipse",
+    "chart",
     "text",
     "image",
     "path",
@@ -117,6 +123,77 @@
     }
   },
   "elementSchemas": {
+    "chart": {
+      "renderer": "Pinned chart renderer plugin (HTML Canvas)",
+      "provider": "Required {id,version,sha256} reference to a matching snapshot in composition.rendererPlugins. Chart creation has no integrated renderer or implicit default.",
+      "preset": [
+        "bar",
+        "horizontal-bar",
+        "stacked-bar",
+        "line",
+        "area",
+        "pie",
+        "doughnut",
+        "radar",
+        "polar-area"
+      ],
+      "data": "{ labels: string[], datasets: [{ label, data: number[], backgroundColor, borderColor }] }",
+      "binding": "Bind data to a textarea GDD field containing validated JSON.",
+      "fontSize": {
+        "type": "number",
+        "default": 28,
+        "minimum": 8,
+        "maximum": 96
+      },
+      "textColor": {
+        "type": "hex-color",
+        "default": "#e5e7eb"
+      },
+      "showLegend": {
+        "type": "boolean",
+        "default": false
+      },
+      "showGrid": {
+        "type": "boolean",
+        "default": true
+      },
+      "animation": {
+        "type": [
+          "none",
+          "grow",
+          "reveal",
+          "fade"
+        ],
+        "default": "grow",
+        "durationFrames": {
+          "type": "integer",
+          "default": 25,
+          "minimum": 1,
+          "maximum": 1500
+        },
+        "delayFrames": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1500
+        },
+        "staggerFrames": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "easing": {
+          "type": "EasingPreset",
+          "default": "cubic-out"
+        },
+        "replayOnUpdate": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "timing": "Frame-sampled animation from lifecycle Start; deterministic under OGraf seeks."
+    },
     "rectangle": {
       "defaultTransform": {
         "width": 200,
@@ -235,15 +312,6 @@
         "type": "number",
         "default": 600
       },
-      "fontVariantNumeric": {
-        "type": "enum",
-        "values": [
-          "normal",
-          "tabular-nums",
-          "proportional-nums"
-        ],
-        "default": "normal"
-      },
       "textAlign": {
         "type": "enum",
         "values": [
@@ -289,15 +357,6 @@
         "type": "number",
         "minimum": 1,
         "default": 24
-      },
-      "overflowWrap": {
-        "type": "enum",
-        "values": [
-          "normal",
-          "anywhere"
-        ],
-        "default": "normal",
-        "description": "Emergency breaks inside long tokens when the text sizing/overflow mode permits wrapping. Does not enable wrapping for nowrap, fit-to-width, auto-size or squeeze."
       },
       "overflowPolicy": {
         "type": "enum",
@@ -494,7 +553,12 @@
     "dropShadowOffsetX",
     "dropShadowOffsetY",
     "dropShadowBlur",
-    "motionPathProgress"
+    "motionPathProgress",
+    "scale",
+    "clipLeft",
+    "clipRight",
+    "clipTop",
+    "clipBottom"
   ],
   "animatablePropertyPatterns": {
     "fill.parameters.NAME / strokePaint.parameters.NAME": "Exposed float/int/bool scalar; int/bool hold outgoing values until next key. Bool keys are0/1.",
@@ -548,22 +612,30 @@
       "fade",
       "slide",
       "fly",
-      "focus"
+      "focus",
+      "wipe",
+      "scale",
+      "pop",
+      "grow",
+      "spin",
+      "drop"
     ],
     "directions": [
       "left",
       "right",
       "up",
-      "down"
+      "down",
+      "center"
     ],
     "specFields": [
       "style",
       "durationFrames",
       "direction?",
       "distance?",
-      "easing?"
+      "easing?",
+      "offsetFrames?"
     ],
-    "semantics": "Bakes the chosen entrance or exit into ordinary x/y/opacity/blur keys in the Start-to-first-Step or last-Step-to-End window. Requires at least one Step; focus needs built-in blur. A null spec clears that side to the on-air pose. The duration must fit the available window. No separate playout dependency."
+    "semantics": "Bakes an entrance or exit into ordinary keys in the Start-to-first-Step or last-Step-to-End window. Needs a Step; focus needs built-in blur; grow is not for text; center is wipe/grow only; spin turns right (clockwise) or left. offsetFrames ends the motion early, for stagger. null holds the on-air pose. Duration plus offset must fit the window."
   },
   "blendModes": [
     "normal",
@@ -1420,6 +1492,7 @@
       "set_layer_bindings",
       "set_layer_binding (legacy single-binding replace)"
     ],
+    "designerEdits": "Properties, inline text, update_element and effect edits synchronize the bound default or active mapping while preserving the binding. Nested edits preserve sibling values. Runtime data still overrides authored defaults.",
     "semantics": "A layer may bind multiple independent element properties. Bindings are applied in order and a target property may appear only once. sourcePath is a segment array for nested object leaves; array paths are item-relative inside a registered runtime collection prototype.",
     "visualRules": {
       "operation": "set_layer_visual_rules",
@@ -1564,12 +1637,12 @@
       "remove_effect",
       "reorder_effects"
     ],
-    "order": "Top to bottom. Repeated types are allowed except CSS box-shadow, which is one native border-box paint stage and must be the first stack entry whenever enabled. It cannot combine with a shader effect or non-normal blend mode. Reorder supplies every ID exactly once. Maximum 16 effects including compatibility slots.",
+    "order": "Top to bottom. Repeated types are allowed; each effect has a stable ID. Reorder supplies every ID exactly once. Maximum 16 effects including compatibility slots.",
     "editing": "New effects start bypassed; blendMode enables them. update_effect accepts name, enabled, blendMode, blendOpacity, params and a complete paint for shader. Numeric catalog params use authored or frame scope. Rename/bypass/reorder preserve keys. Duplicate copies owned tracks, bindings and shader; remove clears owned links.",
     "groups": "The same effect operations accept groupId instead of layerId/layerName. They materialize one synchronized effect ID on every unlocked member layer. Member-only effects remain independent; group reorder changes only shared entries. Export uses ordinary per-layer OGraf effects.",
     "compatibility": "Old blur and shadow remain reorderable base-blur/base-shadow slots backed by existing numeric tracks and dropShadowColor bindings. inspect_scene resolves virtual slots on old documents. Existing appearance and data keys are preserved.",
-    "animation": "Use effects.ID.PARAM for new numeric tracks/local loops, color/number Brand Kit tokens and OGraf data bindings. Box-shadow offsetX, offsetY, blur, spread and opacity are numeric; blur is the CSS shadow blur radius in layer pixels, not SVG Gaussian sigma. Runtime data overrides the sampled parameter. Effect IDs are scoped to a layer and survive reorder. Legacy slots keep their original property names.",
-    "rendering": "Runtime uses the browser native CSS box-shadow border-box paint stage, then applies later CSS/SVG effects in stack order. The frame SVG and alpha-mask projection use CSS foreignObject for this stage; those projections require the supported browser renderer. Box-shadow is rejected after any other stack entry, with shader effects, and with non-normal blending because those combinations cannot preserve paint-stage order. Shader is a WebGL2 post-process: iChannel0 receives preceding output; GPU Blend/Opacity feeds later effects. inputImage and alpha-mask sourcing are rejected. SVG projections omit GLSL pixels; use browser certification. Path masks ignore effects. Catalog values clamp overshoot.",
+    "animation": "Use effects.ID.PARAM for new numeric tracks/local loops, color/number Brand Kit tokens and OGraf data bindings. Runtime data overrides the sampled parameter. Effect IDs are scoped to a layer and survive reorder. Legacy slots keep their original property names.",
+    "rendering": "One ordered chain powers Studio and export. Shader is a WebGL2 post-process: iChannel0 receives preceding output; GPU Blend/Opacity feeds later effects. inputImage and alpha-mask sourcing are rejected. SVG projections omit GLSL pixels; use browser certification. Path masks ignore effects. Catalog values clamp overshoot.",
     "shaderEffect": {
       "contract": "Use add_effect with effectType:\"shader\" or update_effect with the returned effectId. patch.shader is a complete ShaderPaint: type, fragmentSource, speed, resolutionScale and parameters. Do not set inputImage.",
       "input": "iChannel0 is the flattened layer result after preceding effects; iResolution and iChannelResolution[0] are the padded effect buffer.",

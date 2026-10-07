@@ -78,7 +78,7 @@ describe('runtime update expected state', () => {
     const expectedAfterUpdate = mergeRuntimeUpdateRoots(initial, rawPatch);
     const periodLayer = {
       id: 'period-label',
-      element: { type: 'text', content: 'Q1' },
+      element: { type: 'text', content: 'Q1', runs: [] },
       bindings: [{ dataKey: 'game', targetProperty: 'content', sourcePath: ['period'] }],
     } as any;
 

@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "sourceDigest": "61489480d15b74537995645ded9ac9a9030b6c87fb1908bce09def801a856935",
+  "sourceDigest": "f8b09149ee6875f7b9be71894c5e72d379b6fbcc094b4a65885eeb04a5cf99ad",
   "scope": "Native input fields and source types, not runtime/visual/artifact verification. Element patch records require the source-type and semantic validators.",
   "schemaReference": "design-package.schema.json",
   "definitions": {
@@ -221,7 +221,7 @@
     {
       "type": "add_asset",
       "domain": "assetsMedia",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/36",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/37",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -301,7 +301,7 @@
     {
       "type": "add_canvas_guide",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/21",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/22",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -332,7 +332,7 @@
     {
       "type": "add_custom_action",
       "domain": "rulesActions",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/79",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/83",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -362,7 +362,7 @@
     {
       "type": "add_data_field",
       "domain": "data",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/71",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/75",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -598,7 +598,7 @@
     {
       "type": "add_layer",
       "domain": "elements",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/42",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/43",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -617,6 +617,7 @@
           "enum": [
             "rectangle",
             "ellipse",
+            "chart",
             "text",
             "image",
             "path",
@@ -712,7 +713,7 @@
     {
       "type": "add_lifecycle_step",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/16",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/17",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -735,7 +736,7 @@
     {
       "type": "add_media_cue",
       "domain": "assetsMedia",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/39",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/40",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -1039,6 +1040,36 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 1
+                },
+                "crop": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "width": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "sourceAspectRatio": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -1072,9 +1103,91 @@
       "additionalProperties": true
     },
     {
+      "type": "apply_animation_preset",
+      "domain": "timelineMotion",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/58",
+      "source": "packages/agent-tools/src/schemas.ts",
+      "required": [
+        "type",
+        "reference",
+        "presetId",
+        "side",
+        "durationFrames"
+      ],
+      "fields": {
+        "type": {
+          "type": "string",
+          "const": "apply_animation_preset"
+        },
+        "compositionId": {
+          "type": "string"
+        },
+        "layerId": {
+          "type": "string"
+        },
+        "layerName": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "version",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        "presetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "in",
+            "out"
+          ]
+        },
+        "durationFrames": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offsetFrames": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "parameters": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
       "type": "apply_style_pack",
       "domain": "brandKit",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/44",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/45",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -1107,7 +1220,7 @@
     {
       "type": "bind_design_token",
       "domain": "brandKit",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/14",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/15",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -1145,7 +1258,7 @@
     {
       "type": "create_bug",
       "domain": "elements",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/48",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/49",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -1411,7 +1524,7 @@
     {
       "type": "create_clock",
       "domain": "elements",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/48",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/49",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -1677,7 +1790,7 @@
     {
       "type": "create_lower_third",
       "domain": "elements",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/46",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/47",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -2015,7 +2128,7 @@
     {
       "type": "create_repeater",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/47",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/48",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -2084,7 +2197,7 @@
     {
       "type": "create_runtime_collection",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/76",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/80",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -2195,7 +2308,7 @@
     {
       "type": "create_scoreboard",
       "domain": "elements",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/48",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/49",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -2461,7 +2574,7 @@
     {
       "type": "create_ticker",
       "domain": "elements",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/48",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/49",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -2727,7 +2840,7 @@
     {
       "type": "create_timeline_group",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/24",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/25",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -2795,7 +2908,7 @@
     {
       "type": "duplicate_group",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/49",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/50",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -2929,7 +3042,7 @@
     {
       "type": "edit_path",
       "domain": "advancedRendering",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/58",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/62",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -2981,7 +3094,7 @@
     {
       "type": "group_layers",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/28",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/29",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3008,7 +3121,7 @@
     {
       "type": "instantiate_component",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/31",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/32",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3048,7 +3161,7 @@
     {
       "type": "move_lifecycle_keyframe",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/18",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/19",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3077,7 +3190,7 @@
     {
       "type": "move_property_key",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/67",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/71",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3117,7 +3230,7 @@
     {
       "type": "refresh_component_instances",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/33",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/34",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3147,9 +3260,52 @@
       "additionalProperties": true
     },
     {
+      "type": "remove_animation_preset_plugin",
+      "domain": "advancedRendering",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/59",
+      "source": "packages/agent-tools/src/schemas.ts",
+      "required": [
+        "type",
+        "reference"
+      ],
+      "fields": {
+        "type": {
+          "type": "string",
+          "const": "remove_animation_preset_plugin"
+        },
+        "compositionId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "version",
+            "sha256"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
       "type": "remove_asset",
       "domain": "assetsMedia",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/38",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/39",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3176,7 +3332,7 @@
     {
       "type": "remove_canvas_guide",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/23",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/24",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3199,7 +3355,7 @@
     {
       "type": "remove_component",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/35",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/36",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3223,7 +3379,7 @@
     {
       "type": "remove_custom_action",
       "domain": "rulesActions",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/81",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/85",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3246,7 +3402,7 @@
     {
       "type": "remove_data_field",
       "domain": "data",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/73",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/77",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3273,7 +3429,7 @@
     {
       "type": "remove_design_token",
       "domain": "brandKit",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/13",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/14",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3334,7 +3490,7 @@
     {
       "type": "remove_layer",
       "domain": "elements",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/50",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/51",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -3359,7 +3515,7 @@
     {
       "type": "remove_layer_loop",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/65",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/69",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -3384,7 +3540,7 @@
     {
       "type": "remove_lifecycle_step",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/19",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/20",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3407,7 +3563,7 @@
     {
       "type": "remove_media_cue",
       "domain": "assetsMedia",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/41",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/42",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3431,7 +3587,7 @@
     {
       "type": "remove_property_key",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/68",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/72",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3463,9 +3619,51 @@
       "additionalProperties": true
     },
     {
+      "type": "remove_renderer_plugin",
+      "domain": "advancedRendering",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/8",
+      "source": "packages/agent-tools/src/schemas.ts",
+      "required": [
+        "type",
+        "reference"
+      ],
+      "fields": {
+        "type": {
+          "type": "string",
+          "const": "remove_renderer_plugin"
+        },
+        "compositionId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "version",
+            "sha256"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    {
       "type": "remove_runtime_collection",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/78",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/82",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3489,7 +3687,7 @@
     {
       "type": "remove_style_pack",
       "domain": "brandKit",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/45",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/46",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -3531,7 +3729,7 @@
     {
       "type": "rename_component",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/34",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/35",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3560,7 +3758,7 @@
     {
       "type": "rename_layer",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/51",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/52",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3589,7 +3787,7 @@
     {
       "type": "rename_lifecycle_keyframe",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/17",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/18",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3617,7 +3815,7 @@
     {
       "type": "rename_timeline_group",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/25",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/26",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3683,7 +3881,7 @@
     {
       "type": "reorder_layers",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/70",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/74",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3709,7 +3907,7 @@
     {
       "type": "retime_animation_phase",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/20",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/21",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3744,7 +3942,7 @@
     {
       "type": "save_component",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/30",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/31",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3776,7 +3974,7 @@
     {
       "type": "set_composition",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/9",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/10",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -3818,6 +4016,39 @@
         },
         "backgroundColor": {
           "type": "string"
+        },
+        "crop": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "width": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "height": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": true
@@ -3825,7 +4056,7 @@
     {
       "type": "set_composition_layout",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/10",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/11",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3919,7 +4150,7 @@
     {
       "type": "set_design_system_name",
       "domain": "brandKit",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/11",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/12",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -3943,7 +4174,7 @@
     {
       "type": "set_layer_binding",
       "domain": "data",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/74",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/78",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -4164,7 +4395,7 @@
     {
       "type": "set_layer_bindings",
       "domain": "data",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/75",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/79",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -4379,9 +4610,81 @@
       "additionalProperties": true
     },
     {
+      "type": "set_layer_crop",
+      "domain": "assetsMedia",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/55",
+      "source": "packages/agent-tools/src/schemas.ts",
+      "required": [
+        "type",
+        "crop"
+      ],
+      "fields": {
+        "type": {
+          "type": "string",
+          "const": "set_layer_crop"
+        },
+        "compositionId": {
+          "type": "string"
+        },
+        "layerId": {
+          "type": "string"
+        },
+        "layerName": {
+          "type": "string"
+        },
+        "crop": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "width": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "height": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coordinateSpace": {
+          "default": "layer",
+          "type": "string",
+          "enum": [
+            "layer",
+            "composition"
+          ]
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": true
+    },
+    {
       "type": "set_layer_flags",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/52",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/53",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -4432,7 +4735,7 @@
     {
       "type": "set_layer_layout",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/54",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/56",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -4683,7 +4986,7 @@
     {
       "type": "set_layer_loop",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/63",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/67",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -4787,7 +5090,7 @@
     {
       "type": "set_layer_mask",
       "domain": "advancedRendering",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/53",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/54",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -4842,7 +5145,7 @@
     {
       "type": "set_layer_motion",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/55",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/57",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -4876,13 +5179,7 @@
               "type": "object",
               "properties": {
                 "style": {
-                  "type": "string",
-                  "enum": [
-                    "fade",
-                    "slide",
-                    "fly",
-                    "focus"
-                  ]
+                  "type": "string"
                 },
                 "durationFrames": {
                   "type": "integer",
@@ -4907,7 +5204,7 @@
     {
       "type": "set_layer_semantics",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/43",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/44",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -4971,7 +5268,7 @@
     {
       "type": "set_layer_visual_rules",
       "domain": "rulesActions",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/56",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/60",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -5240,7 +5537,7 @@
     {
       "type": "set_loop_property_track",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/64",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/68",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -5365,7 +5662,7 @@
     {
       "type": "set_project_metadata",
       "domain": "delivery",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/8",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/9",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -5429,7 +5726,7 @@
     {
       "type": "set_property_key",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/61",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/65",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -5538,7 +5835,7 @@
     {
       "type": "set_property_key_easing",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/69",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/73",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -5642,7 +5939,7 @@
     {
       "type": "set_property_track",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/62",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/66",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -5945,7 +6242,7 @@
     {
       "type": "set_timeline_group_color",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/26",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/27",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -5974,7 +6271,7 @@
     {
       "type": "set_transition",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/82",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/86",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6041,7 +6338,7 @@
     {
       "type": "stagger_property_track",
       "domain": "timelineMotion",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/66",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/70",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6177,7 +6474,7 @@
     {
       "type": "unbind_design_token",
       "domain": "brandKit",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/15",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/16",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6207,7 +6504,7 @@
     {
       "type": "ungroup_layers",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/29",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/30",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -6235,7 +6532,7 @@
     {
       "type": "ungroup_timeline_group",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/27",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/28",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6259,7 +6556,7 @@
     {
       "type": "update_asset",
       "domain": "assetsMedia",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/37",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/38",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6322,7 +6619,7 @@
     {
       "type": "update_canvas_guide",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/22",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/23",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6349,7 +6646,7 @@
     {
       "type": "update_component_from_layers",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/32",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/33",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6381,7 +6678,7 @@
     {
       "type": "update_custom_action",
       "domain": "rulesActions",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/80",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/84",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6414,7 +6711,7 @@
     {
       "type": "update_data_field",
       "domain": "data",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/72",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/76",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type"
@@ -6652,7 +6949,7 @@
     {
       "type": "update_effects",
       "domain": "paintEffects",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/60",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/64",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6722,7 +7019,7 @@
     {
       "type": "update_element",
       "domain": "elements",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/57",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/61",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -6755,7 +7052,7 @@
     {
       "type": "update_media_cue",
       "domain": "assetsMedia",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/40",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/41",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -7060,6 +7357,36 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 1
+                },
+                "crop": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "width": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "sourceAspectRatio": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -7079,7 +7406,7 @@
     {
       "type": "update_runtime_collection",
       "domain": "repeatedData",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/77",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/81",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -7187,7 +7514,7 @@
     {
       "type": "update_transform",
       "domain": "visualStructure",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/59",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/63",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -7260,7 +7587,7 @@
     {
       "type": "upsert_design_token",
       "domain": "brandKit",
-      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/12",
+      "schemaPointer": "#/properties/batches/items/properties/operations/items/oneOf/13",
       "source": "packages/agent-tools/src/schemas.ts",
       "required": [
         "type",
@@ -7392,70 +7719,46 @@
         "line": 47
       }
     ],
-    "text": [
+    "chart": [
       {
         "name": "type",
         "optional": false,
-        "type": "'text'",
+        "type": "'chart'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 77
+        "line": 236
       },
       {
-        "name": "content",
-        "optional": false,
-        "type": "string",
-        "comment": "",
-        "source": "packages/scene-model/src/types.ts",
-        "line": 78
-      },
-      {
-        "name": "color",
-        "optional": false,
-        "type": "string",
-        "comment": "",
-        "source": "packages/scene-model/src/types.ts",
-        "line": 79
-      },
-      {
-        "name": "fill",
+        "name": "provider",
         "optional": true,
-        "type": "Paint",
-        "comment": "/** Absent retains the legacy solid text color. */",
+        "type": "RendererPluginReference | null",
+        "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 81
+        "line": 237
       },
       {
-        "name": "strokeColor",
+        "name": "preset",
         "optional": false,
-        "type": "string",
-        "comment": "/** Glyph outline colour; transparent with zero width preserves legacy rendering. */",
+        "type": "ChartPreset",
+        "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 83
+        "line": 238
       },
       {
-        "name": "strokePaint",
-        "optional": true,
-        "type": "ShaderPaint",
-        "comment": "/** Independent procedural glyph outline; absent uses strokeColor. */",
-        "source": "packages/scene-model/src/types.ts",
-        "line": 85
-      },
-      {
-        "name": "strokeWidth",
+        "name": "data",
         "optional": false,
-        "type": "number",
-        "comment": "/** Full CSS/SVG text-stroke width in authored composition pixels. */",
+        "type": "{\n    labels: string[];\n    datasets: Array<{\n      label: string;\n      data: number[];\n      backgroundColor: string | string[];\n      borderColor: string;\n    }>;\n  }",
+        "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 87
+        "line": 239
       },
       {
-        "name": "fontFamily",
+        "name": "textColor",
         "optional": false,
         "type": "string",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 88
+        "line": 248
       },
       {
         "name": "fontSize",
@@ -7463,7 +7766,105 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 89
+        "line": 249
+      },
+      {
+        "name": "showLegend",
+        "optional": false,
+        "type": "boolean",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 250
+      },
+      {
+        "name": "showGrid",
+        "optional": false,
+        "type": "boolean",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 251
+      },
+      {
+        "name": "animation",
+        "optional": true,
+        "type": "ChartAnimation",
+        "comment": "/** Absent preserves the static rendering of charts authored before animation support. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 253
+      }
+    ],
+    "text": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'text'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 283
+      },
+      {
+        "name": "content",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 284
+      },
+      {
+        "name": "color",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 285
+      },
+      {
+        "name": "fill",
+        "optional": true,
+        "type": "Paint",
+        "comment": "/** Absent retains the legacy solid text color. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 287
+      },
+      {
+        "name": "strokeColor",
+        "optional": false,
+        "type": "string",
+        "comment": "/** Glyph outline colour; transparent with zero width preserves legacy rendering. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 289
+      },
+      {
+        "name": "strokePaint",
+        "optional": true,
+        "type": "ShaderPaint",
+        "comment": "/** Independent procedural glyph outline; absent uses strokeColor. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 291
+      },
+      {
+        "name": "strokeWidth",
+        "optional": false,
+        "type": "number",
+        "comment": "/** Full CSS/SVG text-stroke width in authored composition pixels. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 293
+      },
+      {
+        "name": "fontFamily",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 294
+      },
+      {
+        "name": "fontSize",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 295
       },
       {
         "name": "fontWeight",
@@ -7471,7 +7872,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 90
+        "line": 296
       },
       {
         "name": "fontVariantNumeric",
@@ -7479,7 +7880,7 @@
         "type": "FontVariantNumeric",
         "comment": "/** Static CSS numeric glyph shaping; independent of rich TextRuns and TextAnimation. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 92
+        "line": 298
       },
       {
         "name": "textAlign",
@@ -7487,7 +7888,7 @@
         "type": "'left' | 'center' | 'right'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 93
+        "line": 299
       },
       {
         "name": "lineHeight",
@@ -7495,7 +7896,7 @@
         "type": "number",
         "comment": "/** Unitless line-height multiplier retained across font-size changes. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 95
+        "line": 301
       },
       {
         "name": "letterSpacing",
@@ -7503,7 +7904,7 @@
         "type": "number",
         "comment": "/** Additional tracking in authored composition pixels. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 97
+        "line": 303
       },
       {
         "name": "textTransform",
@@ -7511,7 +7912,7 @@
         "type": "'none' | 'uppercase' | 'lowercase' | 'capitalize'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 98
+        "line": 304
       },
       {
         "name": "verticalAlign",
@@ -7519,7 +7920,7 @@
         "type": "'top' | 'middle' | 'bottom'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 99
+        "line": 305
       },
       {
         "name": "baselineShift",
@@ -7527,7 +7928,7 @@
         "type": "number",
         "comment": "/** Positive values move the first baseline down inside the authored box. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 101
+        "line": 307
       },
       {
         "name": "minFontSize",
@@ -7535,7 +7936,7 @@
         "type": "number",
         "comment": "/** Absolute legibility floor used by shrink-to-fit. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 103
+        "line": 309
       },
       {
         "name": "overflowPolicy",
@@ -7543,7 +7944,7 @@
         "type": "'visible' | 'clip' | 'ellipsis'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 104
+        "line": 310
       },
       {
         "name": "overflowWrap",
@@ -7551,7 +7952,7 @@
         "type": "'normal' | 'anywhere'",
         "comment": "/** Emergency intra-word breaks in wrapping DOM text; normal preserves legacy behavior. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 106
+        "line": 312
       },
       {
         "name": "autoFit",
@@ -7559,7 +7960,7 @@
         "type": "'auto-size' | 'shrink-to-fit' | 'fit-to-width' | 'squeeze' | 'fixed'",
         "comment": "/** Squeeze deliberately scales glyph width and height independently to fill the authored box. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 108
+        "line": 314
       },
       {
         "name": "runs",
@@ -7567,7 +7968,7 @@
         "type": "TextRun[]",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 109
+        "line": 315
       },
       {
         "name": "direction",
@@ -7575,7 +7976,7 @@
         "type": "'auto' | 'ltr' | 'rtl'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 110
+        "line": 316
       },
       {
         "name": "language",
@@ -7583,7 +7984,7 @@
         "type": "string",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 111
+        "line": 317
       },
       {
         "name": "textAnimation",
@@ -7591,7 +7992,7 @@
         "type": "TextAnimation",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 112
+        "line": 318
       }
     ],
     "image": [
@@ -7601,7 +8002,7 @@
         "type": "'image'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 116
+        "line": 334
       },
       {
         "name": "src",
@@ -7609,7 +8010,23 @@
         "type": "string | null",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 117
+        "line": 335
+      },
+      {
+        "name": "fit",
+        "optional": true,
+        "type": "MediaPaintFit",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 336
+      },
+      {
+        "name": "crop",
+        "optional": true,
+        "type": "SourceCrop",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 337
       },
       {
         "name": "fill",
@@ -7617,7 +8034,7 @@
         "type": "ShaderPaint | MediaPaint",
         "comment": "/** Procedural paint clipped by the source image alpha; absent retains source pixels. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 119
+        "line": 339
       }
     ],
     "path": [
@@ -7627,7 +8044,7 @@
         "type": "'path'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 128
+        "line": 348
       },
       {
         "name": "overflow",
@@ -7635,7 +8052,7 @@
         "type": "'visible'",
         "comment": "/** Point-edited paths may extend beyond their original viewBox. Older paths stay clipped. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 130
+        "line": 350
       },
       {
         "name": "d",
@@ -7643,7 +8060,7 @@
         "type": "string",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 131
+        "line": 351
       },
       {
         "name": "fill",
@@ -7651,7 +8068,7 @@
         "type": "Paint",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 132
+        "line": 352
       },
       {
         "name": "fillRule",
@@ -7659,7 +8076,7 @@
         "type": "'nonzero' | 'evenodd'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 133
+        "line": 353
       },
       {
         "name": "strokeColor",
@@ -7667,7 +8084,7 @@
         "type": "string",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 134
+        "line": 354
       },
       {
         "name": "strokeWidth",
@@ -7675,7 +8092,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 135
+        "line": 355
       },
       {
         "name": "viewBoxWidth",
@@ -7683,7 +8100,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 136
+        "line": 356
       },
       {
         "name": "viewBoxHeight",
@@ -7691,7 +8108,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 137
+        "line": 357
       },
       {
         "name": "stretchInsets",
@@ -7699,7 +8116,7 @@
         "type": "{ left: number; right: number; top: number; bottom: number }",
         "comment": "/** Optional nine-slice source insets; destination edge bands retain these pixel sizes. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 139
+        "line": 359
       }
     ],
     "pattern": [
@@ -7709,7 +8126,7 @@
         "type": "'pattern'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 209
+        "line": 429
       },
       {
         "name": "patternId",
@@ -7717,7 +8134,7 @@
         "type": "string",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 210
+        "line": 430
       },
       {
         "name": "definition",
@@ -7725,7 +8142,7 @@
         "type": "TilingPattern",
         "comment": "/** Resolved by the compiler/preview; never an independent authoring copy. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 212
+        "line": 432
       },
       {
         "name": "fill",
@@ -7733,7 +8150,7 @@
         "type": "Paint",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 213
+        "line": 433
       },
       {
         "name": "strokeColor",
@@ -7741,7 +8158,7 @@
         "type": "string",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 214
+        "line": 434
       },
       {
         "name": "strokeWidth",
@@ -7749,7 +8166,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 215
+        "line": 435
       }
     ],
     "image-sequence": [
@@ -7759,7 +8176,7 @@
         "type": "'image-sequence'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 227
+        "line": 447
       },
       {
         "name": "frames",
@@ -7767,7 +8184,7 @@
         "type": "string[]",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 228
+        "line": 448
       },
       {
         "name": "fps",
@@ -7775,7 +8192,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 229
+        "line": 449
       },
       {
         "name": "loop",
@@ -7783,7 +8200,23 @@
         "type": "boolean",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 230
+        "line": 450
+      },
+      {
+        "name": "fit",
+        "optional": true,
+        "type": "MediaPaintFit",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 451
+      },
+      {
+        "name": "crop",
+        "optional": true,
+        "type": "SourceCrop",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 452
       },
       {
         "name": "fill",
@@ -7791,7 +8224,7 @@
         "type": "ShaderPaint | MediaPaint",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 231
+        "line": 453
       }
     ],
     "lottie": [
@@ -7801,7 +8234,7 @@
         "type": "'lottie'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 251
+        "line": 473
       },
       {
         "name": "animationData",
@@ -7809,7 +8242,7 @@
         "type": "LottieAnimationData | null",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 252
+        "line": 474
       },
       {
         "name": "speed",
@@ -7817,7 +8250,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 253
+        "line": 475
       },
       {
         "name": "fill",
@@ -7825,7 +8258,7 @@
         "type": "ShaderPaint | MediaPaint",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 254
+        "line": 476
       }
     ],
     "shader": [
@@ -7835,7 +8268,7 @@
         "type": "'shader'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 281
+        "line": 503
       },
       {
         "name": "name",
@@ -7843,7 +8276,7 @@
         "type": "string",
         "comment": "/** Optional author-facing resource name; absent uses the object and paint slot. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 283
+        "line": 505
       },
       {
         "name": "fragmentSource",
@@ -7851,7 +8284,7 @@
         "type": "string",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 284
+        "line": 506
       },
       {
         "name": "speed",
@@ -7859,7 +8292,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 285
+        "line": 507
       },
       {
         "name": "resolutionScale",
@@ -7867,7 +8300,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 286
+        "line": 508
       },
       {
         "name": "parameters",
@@ -7875,7 +8308,7 @@
         "type": "Record<string, ShaderParameterValue>",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 287
+        "line": 509
       },
       {
         "name": "inputImage",
@@ -7883,7 +8316,15 @@
         "type": "ShaderImageInput",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 288
+        "line": 510
+      },
+      {
+        "name": "packProvenance",
+        "optional": true,
+        "type": "ShaderPackProvenance",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 511
       }
     ],
     "media": [
@@ -7893,7 +8334,7 @@
         "type": "'media'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 298
+        "line": 521
       },
       {
         "name": "source",
@@ -7901,7 +8342,7 @@
         "type": "MediaPaintSource",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 299
+        "line": 522
       },
       {
         "name": "fit",
@@ -7909,7 +8350,15 @@
         "type": "MediaPaintFit",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 300
+        "line": 523
+      },
+      {
+        "name": "crop",
+        "optional": true,
+        "type": "SourceCrop",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 524
       },
       {
         "name": "positionX",
@@ -7917,7 +8366,7 @@
         "type": "number",
         "comment": "/** Normalized focal point used by cover/contain placement. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 302
+        "line": 526
       },
       {
         "name": "positionY",
@@ -7925,7 +8374,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 303
+        "line": 527
       },
       {
         "name": "loop",
@@ -7933,7 +8382,7 @@
         "type": "boolean",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 304
+        "line": 528
       },
       {
         "name": "speed",
@@ -7941,7 +8390,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 305
+        "line": 529
       },
       {
         "name": "offsetMs",
@@ -7949,7 +8398,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 306
+        "line": 530
       },
       {
         "name": "trimEndMs",
@@ -7957,7 +8406,7 @@
         "type": "number | null",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 307
+        "line": 531
       },
       {
         "name": "timelineStartMs",
@@ -7965,7 +8414,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 308
+        "line": 532
       },
       {
         "name": "muted",
@@ -7973,7 +8422,7 @@
         "type": "true",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 309
+        "line": 533
       }
     ],
     "audio": [
@@ -7983,7 +8432,7 @@
         "type": "'audio'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 313
+        "line": 537
       },
       {
         "name": "src",
@@ -7991,7 +8440,7 @@
         "type": "string | null",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 314
+        "line": 538
       },
       {
         "name": "volume",
@@ -7999,7 +8448,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 315
+        "line": 539
       },
       {
         "name": "loop",
@@ -8007,7 +8456,7 @@
         "type": "boolean",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 316
+        "line": 540
       },
       {
         "name": "trimStartMs",
@@ -8015,7 +8464,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 317
+        "line": 541
       },
       {
         "name": "trimEndMs",
@@ -8023,7 +8472,7 @@
         "type": "number | null",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 318
+        "line": 542
       },
       {
         "name": "timelineStartMs",
@@ -8031,7 +8480,7 @@
         "type": "number",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 319
+        "line": 543
       }
     ]
   },

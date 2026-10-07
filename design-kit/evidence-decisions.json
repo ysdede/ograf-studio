@@ -41,7 +41,10 @@
     },
     {
       "domain": "typography",
-      "capabilities": ["add_layer", "update_element"],
+      "capabilities": [
+        "add_layer",
+        "update_element"
+      ],
       "sourceTest": "scripts/design-kit/typography.test.ts"
     },
     {
@@ -120,7 +123,8 @@
         "move_property_key",
         "remove_lifecycle_step",
         "rename_lifecycle_keyframe",
-        "retime_animation_phase"
+        "retime_animation_phase",
+        "apply_animation_preset"
       ],
       "sourceTest": "scripts/design-kit/timeline-motion.test.ts"
     },
@@ -142,7 +146,8 @@
         "update_media_cue",
         "remove_media_cue",
         "remove_asset",
-        "update_asset"
+        "update_asset",
+        "set_layer_crop"
       ],
       "sourceTest": "scripts/design-kit/assets-media.test.ts"
     },
@@ -153,13 +158,17 @@
         "set_layer_mask",
         "set_tiling_pattern",
         "set_layer_lighting",
-        "remove_tiling_pattern"
+        "remove_tiling_pattern",
+        "remove_renderer_plugin",
+        "remove_animation_preset_plugin"
       ],
       "sourceTest": "scripts/design-kit/advanced-rendering.test.ts"
     },
     {
       "domain": "delivery",
-      "capabilities": ["set_project_metadata"],
+      "capabilities": [
+        "set_project_metadata"
+      ],
       "sourceTest": "scripts/design-kit/delivery.test.ts"
     }
   ],

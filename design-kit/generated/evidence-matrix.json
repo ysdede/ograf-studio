@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "sourceIdentity": {
-    "studioVersion": "0.22.0",
+    "studioVersion": "0.23.0-rc.1",
     "officialSchema": {
       "sourceRepo": "https://github.com/ebu/ograf.git",
       "comparisonCommit": "8a74757bc4919fd898db1f562b14ad18fe22bc77",
@@ -10,15 +10,15 @@
       "offlineVerified": true,
       "historicalImportCommit": null
     },
-    "repositoryPath": "<source-checkout>",
-    "generatedAt": "2026-10-07T21:35:23.935Z",
-    "commit": "f31aa1bf52cc385d154f6cebb51e3039f9978c9f",
+    "repositoryPath": "N:\\github\\ysdede\\ograf-studio-integration",
+    "generatedAt": "2026-10-07T22:36:29.755Z",
+    "commit": "ad3cde3b26154d6c830d6f55a498fdcfe287b016",
     "provenance": "git-worktree",
-    "sourceDigest": "61489480d15b74537995645ded9ac9a9030b6c87fb1908bce09def801a856935",
+    "sourceDigest": "f8b09149ee6875f7b9be71894c5e72d379b6fbcc094b4a65885eeb04a5cf99ad",
     "sources": [
       {
         "file": "apps/editor/package.json",
-        "sha256": "8888b7ebf15e8ff526d01e33b0849432d94ce48f6a62050977004ae42ec07889"
+        "sha256": "cb3e71332ea8da05d29fe97af6acb6c3bc9cc81cf2987f1d52def514f834bf2c"
       },
       {
         "file": "apps/editor/src/App.tsx",
@@ -30,7 +30,7 @@
       },
       {
         "file": "apps/editor/src/canvas/AddElementToolbar.tsx",
-        "sha256": "2fbaa1a8aba387cfab70a82433d1e4b51823b72a5249c5db725387d5ce1332fe"
+        "sha256": "c1d9a4b4079a94895c3813ca44ba1fd5c543aeb51b31f6806ddb6fdf801a3d4f"
       },
       {
         "file": "apps/editor/src/canvas/AgentProposalCanvas.css",
@@ -39,6 +39,10 @@
       {
         "file": "apps/editor/src/canvas/AgentProposalCanvas.tsx",
         "sha256": "f77eb8a2f948c41304919d3770a85cdd436a4062172db2cc3a607375514ef38e"
+      },
+      {
+        "file": "apps/editor/src/canvas/CanvasCropEditor.tsx",
+        "sha256": "50d0aa6f2a832abee8d15f10023f2b3bd451d9f2241e9c2113dfdf00ea7d822a"
       },
       {
         "file": "apps/editor/src/canvas/CanvasLayoutOverlay.tsx",
@@ -58,11 +62,11 @@
       },
       {
         "file": "apps/editor/src/canvas/LayerNode.css",
-        "sha256": "f04db51870a5225e6f834abdef27ff0e221c4482385b16272b12c727a0c22caa"
+        "sha256": "1d18294651fa1bc74963d3d4e6c4ffb9097192e72dab46f93ced19ed057fe7e2"
       },
       {
         "file": "apps/editor/src/canvas/LayerNode.tsx",
-        "sha256": "58e2a75bcf130ae368a73db0d00d65a1b4bfc99d916954234e2f2a07c28a4f1f"
+        "sha256": "dd1309836b15d5b1abc59edc2c4278493abc2f55f5a2dc830140064ae11d3be0"
       },
       {
         "file": "apps/editor/src/canvas/PathEditor.css",
@@ -73,12 +77,20 @@
         "sha256": "9c86c0c988d7a627f6efad59287a724eec95007c734e4bcb15437f73219c57df"
       },
       {
+        "file": "apps/editor/src/canvas/PluginsToolbar.css",
+        "sha256": "1b6495fd9132d3507ef0d42db6871d72ee0c356cba99939813a660ff2da60136"
+      },
+      {
+        "file": "apps/editor/src/canvas/PluginsToolbar.tsx",
+        "sha256": "3a1a9b321f4319135e2ab3ffcc940b77169b739f5b7dcaaca8a2e147efbec18c"
+      },
+      {
         "file": "apps/editor/src/canvas/Stage.css",
-        "sha256": "0a87dd1bd3af6780ab2557d5d711f7ed857b98b4bd62098223a8e9f51fd07cf2"
+        "sha256": "4117be7529c702f23df182a71e3be01fd2d300e258d9de25f126777f42376b1a"
       },
       {
         "file": "apps/editor/src/canvas/Stage.tsx",
-        "sha256": "e6640fd1dddf6ad043b1784efc06196578971cea58c34d0d6b1ee925b1de75b8"
+        "sha256": "bc485979e97ac026813c60b16dfc4e3c814aec7396f4c7f63f469a97d4ba9927"
       },
       {
         "file": "apps/editor/src/canvas/axisConstrainedDrag.ts",
@@ -93,12 +105,16 @@
         "sha256": "db3e97925a5a497f6a2bd3e52dc584a27e0489c553bd48a6b6a79f33e5fcc0db"
       },
       {
+        "file": "apps/editor/src/canvas/cropSelectionGeometry.ts",
+        "sha256": "eec465f6d47a8af0432e0998dfddb68553b786a14877066a00cf08bfae6850d4"
+      },
+      {
         "file": "apps/editor/src/canvas/groupSelection.ts",
         "sha256": "3842826a398baf9ee74fb82afacad09c58f2605a78152f9f0199289becb82fcc"
       },
       {
         "file": "apps/editor/src/canvas/inlineTextEditing.ts",
-        "sha256": "097120e771f753d623714a61e676c934a6423294f9588396b605695cc496683c"
+        "sha256": "0c498d3ca7c5ddba0d1be502116ad34856a26194aca758e3a6b7e8f254de67fc"
       },
       {
         "file": "apps/editor/src/canvas/layoutGeometry.ts",
@@ -111,6 +127,14 @@
       {
         "file": "apps/editor/src/canvas/ografStepPlayback.ts",
         "sha256": "4e9f0692f6d808d56d0b7a56d919ae73f70d105b8c5cb870a6e2483572154b1d"
+      },
+      {
+        "file": "apps/editor/src/canvas/pluginTools.ts",
+        "sha256": "9d7fe98694252db52c93272e5b3de66528ca453c0c96b4734fda2cab416484e3"
+      },
+      {
+        "file": "apps/editor/src/canvas/shaderDropTargets.ts",
+        "sha256": "3af534102f71f8f9d18484ab8c60e55a817268a655e33198437decf553b26ae9"
       },
       {
         "file": "apps/editor/src/canvas/shaderPreviewClock.ts",
@@ -141,6 +165,10 @@
         "sha256": "9c1a3b0e3705d22685621080430731a8214401f888fdb27f716a6c802315f3c9"
       },
       {
+        "file": "apps/editor/src/components/ApplicationBundleDetails.tsx",
+        "sha256": "fc5c5f9201115baee2d643bccc4554311320d813caaa614d6d25aaf0f95cfd88"
+      },
+      {
         "file": "apps/editor/src/components/AreaReferenceCapture.css",
         "sha256": "7aa357034a4bb1c5fb8161fa3482626fabb6e3c01d80b4b85de6894818f0d62e"
       },
@@ -157,12 +185,28 @@
         "sha256": "430342c2338245841c28142dd9c4fe1dcf307ba81d9526deeb7c5b783793b5e1"
       },
       {
+        "file": "apps/editor/src/components/ConfigurationDialog.css",
+        "sha256": "c567b2338a99ef6a2b78c87522bea0a4a6e7d07d7ced14a985320d15f945df62"
+      },
+      {
+        "file": "apps/editor/src/components/ConfigurationDialog.tsx",
+        "sha256": "a7c73c37fc06e6262684f32f4ef18c4225160348ee92d2ec53575f0e35552be0"
+      },
+      {
         "file": "apps/editor/src/components/ContextMenu.css",
         "sha256": "4418678c7c07f86ee85a8752dbfe181cd4b54568405558ecd583f070b38a0a2a"
       },
       {
         "file": "apps/editor/src/components/ContextMenu.tsx",
         "sha256": "a5eac9c9d16d3ee59d07f2e10df7d1bc4a9c661e05e3e330b10c0fa9e75906c8"
+      },
+      {
+        "file": "apps/editor/src/components/CropDialog.css",
+        "sha256": "b262fd8b49cc5c65efbc2f197b4bfa66a838fedfb3c1290348525d0f31784fa5"
+      },
+      {
+        "file": "apps/editor/src/components/CropDialog.tsx",
+        "sha256": "7a1a29caf786322390cf65e8eb3b8bddfd0ad4e44f19230b98ee8c5bad8eb9e6"
       },
       {
         "file": "apps/editor/src/components/ImagePicker.css",
@@ -181,6 +225,14 @@
         "sha256": "caa35086db163041fcfc4ecff89d976ceef14507926a327f292a863d7c4f185e"
       },
       {
+        "file": "apps/editor/src/components/LayerCropContextMenu.tsx",
+        "sha256": "efab331142d416b4fff56354f1e7acae3936742501337c258eec86c953cb360b"
+      },
+      {
+        "file": "apps/editor/src/components/LayerCropDialog.tsx",
+        "sha256": "315f5ad98b0a51b7efc9c59b62088a01bcfb5f32cb672fd74fa3f3f508c5a8c1"
+      },
+      {
         "file": "apps/editor/src/components/NumericScrubController.css",
         "sha256": "f8a8cb86fc8e1926eeb73e503565dc954a6c80ba3156874354194fe4a87e2960"
       },
@@ -197,6 +249,18 @@
         "sha256": "0fcec424c917b1e4970ead53046d0c240979aaa0def0fa786dc352b9680b7b24"
       },
       {
+        "file": "apps/editor/src/components/PluginCard.tsx",
+        "sha256": "8888ba7d9c88ac423c9701f56d5644493b9d149238eb58a3c98f33727cd72d41"
+      },
+      {
+        "file": "apps/editor/src/components/PluginTemplateGallery.css",
+        "sha256": "4f5ac15a6f18baa5ee42de5a81f32bf6b356f7e620122e58e9868d5c84f2cccf"
+      },
+      {
+        "file": "apps/editor/src/components/PluginTemplateGallery.tsx",
+        "sha256": "bcacb0c6ca8b45e595839057cd780ccb040b2442282d1b4e4598f605f36b925c"
+      },
+      {
         "file": "apps/editor/src/components/PropertyRow.css",
         "sha256": "1af27ee146f37cb6ca90f4474f0b6382c23340b4dc8e3e07cff6d5f04748f263"
       },
@@ -205,12 +269,24 @@
         "sha256": "1b63ef915fe97c63ef5f66f776db76d1aaaa784efadb267d36814c11e32179ad"
       },
       {
+        "file": "apps/editor/src/components/ShaderPresetIcon.tsx",
+        "sha256": "1b68709fc1b0a5f5b1b05ccfb7671eb20f38917a5fca68ebc6481c39f9f74c07"
+      },
+      {
         "file": "apps/editor/src/components/TemplateSaveDialog.css",
         "sha256": "adc9914753dbfdbfeb4052c82cb083254fe870a2ec7b36c349f32b39cb21c92c"
       },
       {
         "file": "apps/editor/src/components/TemplateSaveDialog.tsx",
-        "sha256": "4c90111485f0ff0a0b1c0d14947952b9446af53eb28bfb88eda784178f0b84ed"
+        "sha256": "a72062d876f90100730d142e873d6aa509935b5bce91eb2bbe3702e602172dcb"
+      },
+      {
+        "file": "apps/editor/src/components/TemplateSetSettingsDialog.css",
+        "sha256": "56270c6169dacfa4fc535116483d3079266483359d546afb1f8975f5c059157d"
+      },
+      {
+        "file": "apps/editor/src/components/TemplateSetSettingsDialog.tsx",
+        "sha256": "970a4b92ff4334a51d5b7801bd64485186b51c79fee0cc2cee36d47a4b53211c"
       },
       {
         "file": "apps/editor/src/components/VoiceDictationButton.css",
@@ -237,8 +313,24 @@
         "sha256": "36b700e22a979361afe622abcfa22c41a0657392bbbc8cefbb06a056cc5ebdfe"
       },
       {
+        "file": "apps/editor/src/components/configurationApplications.ts",
+        "sha256": "4acd4686c446c844c0f18e41a68bdc5d503c8ed990fa27f00380f50bf4fbc710"
+      },
+      {
+        "file": "apps/editor/src/components/configurationPlugins.ts",
+        "sha256": "64a40807195a899de3ba34b6272238bde55425721149dc2e5ab7b2edaa2eba5b"
+      },
+      {
         "file": "apps/editor/src/components/numericScrub.ts",
         "sha256": "a14a618b033e141d58ac2fb9613ebdea96a2dc445af2fd6482c1a8237ef88574"
+      },
+      {
+        "file": "apps/editor/src/components/pluginTemplateFilter.ts",
+        "sha256": "25e3d21441a292c51dfb42869c12955d04be23ba9ffaff92c1a0b20ab8cf5efb"
+      },
+      {
+        "file": "apps/editor/src/components/pluginTemplateResize.ts",
+        "sha256": "70efd9949c61a2aa21bf2363c998db61f3b96f46be77c2ccde1f3ad52fcda28e"
       },
       {
         "file": "apps/editor/src/examples/lowerThirdExample.ts",
@@ -250,7 +342,7 @@
       },
       {
         "file": "apps/editor/src/layout/AppShell.css",
-        "sha256": "613faec1b70d43015e920fc85fd443e36960ec4f9cbd78480bc5528f3cd6dbc7"
+        "sha256": "9aa3cd2891d5076ce9f5ed0a0bb34dbbd12f566e46061b5e0d21b9940eef62a2"
       },
       {
         "file": "apps/editor/src/layout/AppShell.tsx",
@@ -270,7 +362,7 @@
       },
       {
         "file": "apps/editor/src/layout/DockWorkspace.tsx",
-        "sha256": "80627d5a4e1490b8ba049a413b2b9324c95e635fc34f46006cb03f780017bc65"
+        "sha256": "dfbfd170c1dda617b876df6c7882e24f838e83bd9c74d60f25190293850da413"
       },
       {
         "file": "apps/editor/src/layout/EditorWindow.tsx",
@@ -283,6 +375,10 @@
       {
         "file": "apps/editor/src/layout/LeftSidebar.tsx",
         "sha256": "1a51faa6e0f24ed7278e5621397811160b92eb7bfc86d1689ebc1081dbcde367"
+      },
+      {
+        "file": "apps/editor/src/layout/PaneVisibilityContext.tsx",
+        "sha256": "3a682b787ca43bc5dca0b957d1ab35251f08a37a9c46be4753e88c7fa72f9aa5"
       },
       {
         "file": "apps/editor/src/layout/ResizeHandle.css",
@@ -298,7 +394,7 @@
       },
       {
         "file": "apps/editor/src/layout/dockModel.ts",
-        "sha256": "b836e6038cb5406ad2a18ed972e1f2ce980e9a110d10fbaa796499b31faff9e8"
+        "sha256": "816c9dead29faf5109d51125e6d1179b13c99887e8dc4b4684249730e1151121"
       },
       {
         "file": "apps/editor/src/layout/useResizable.ts",
@@ -306,7 +402,7 @@
       },
       {
         "file": "apps/editor/src/main.tsx",
-        "sha256": "2aa4c02d78fde6841b2676b766d2e0fe683474ff4d793f7aa29e0ad0b5e5668d"
+        "sha256": "2f03ed51790b44a4fe3ecbe435bb116e9c3d4c41adfcce40f44797ca59c68975"
       },
       {
         "file": "apps/editor/src/panels/AgentChatPanel.css",
@@ -333,6 +429,14 @@
         "sha256": "917a3c2a46966057fbccde644f8f1c6cd4ec0c86b154d4160a244966950ff30a"
       },
       {
+        "file": "apps/editor/src/panels/AnimationPresetGallery.css",
+        "sha256": "a03ff76acc56990a1737a78c913c44e2f213eb914871776b430ebdc5035060f2"
+      },
+      {
+        "file": "apps/editor/src/panels/AnimationPresetGallery.tsx",
+        "sha256": "aca51520ed05b96f49cb2d89961af797319d0156f1f83089b44b8fe40abe2d63"
+      },
+      {
         "file": "apps/editor/src/panels/BrandKitPanel.css",
         "sha256": "dd0583a3fdf7afad8bc7ff70e735ffafbde49b44c6c7feaabdd1f0b7b3bbcf57"
       },
@@ -341,8 +445,20 @@
         "sha256": "35b0eb08726e94fea7b8238f7c4f0ad7e08dd06a242ab26f9ff3c9fe7c0e329e"
       },
       {
+        "file": "apps/editor/src/panels/ChartEditor.css",
+        "sha256": "30f82c6d817237f8f2086a395d20851b66667b50fa183f6d842a4c9e0fef8157"
+      },
+      {
+        "file": "apps/editor/src/panels/ChartEditor.tsx",
+        "sha256": "90a63498feb32697b55cad04cb3921819fb0fd5ed1d8f0d4f5d10fd59db39664"
+      },
+      {
+        "file": "apps/editor/src/panels/ChartPresetGallery.tsx",
+        "sha256": "fa87022ca45c28b593518ed017b61b1901f49b00faa0d823981b65933fe7dbc4"
+      },
+      {
         "file": "apps/editor/src/panels/CompositionSettings.tsx",
-        "sha256": "eaeea3c7b9cb1ab8b3bd952e8b722ea6110b67a04acd1f6d63a4503866464f68"
+        "sha256": "ee1b17b7bde78e49e44de1432ce63f7239f6d82d9c36bc0b4f0911d704c97aa1"
       },
       {
         "file": "apps/editor/src/panels/DataConnectionsSection.tsx",
@@ -354,7 +470,7 @@
       },
       {
         "file": "apps/editor/src/panels/DataPanel.tsx",
-        "sha256": "f11511201a0fbc4905f9223fc07702ab6ceb4cd498ae1d6c8c9fc202e0564d9c"
+        "sha256": "f0ce25ca67dff53aad1bac88425d1b929bca6c36a582c535fbd9c916e3ed9c8f"
       },
       {
         "file": "apps/editor/src/panels/EasingCurveEditor.tsx",
@@ -366,7 +482,7 @@
       },
       {
         "file": "apps/editor/src/panels/EffectStackEditor.tsx",
-        "sha256": "b0e8f06801aac81410679bbcfa02ca2750434370742e1c19735ef257021ef337"
+        "sha256": "a0bccd68e46f7d6f289c27a07c539f793181c3b17d5e9db61a687aabcd33c5fe"
       },
       {
         "file": "apps/editor/src/panels/FrameDurationControl.css",
@@ -378,15 +494,19 @@
       },
       {
         "file": "apps/editor/src/panels/ImageSourceEditor.tsx",
-        "sha256": "9146591de0b26b138750d28e0eb586e30831d36abe7fe917adb46e27d61f3db2"
+        "sha256": "005f588d46263f2cb572b1d88b83f4bcd719be4a19f389fd86f93194c4389f35"
       },
       {
         "file": "apps/editor/src/panels/InspectorPanel.css",
-        "sha256": "f137c6de95054f0be06661b40f39ecf2bb37a1db37aea1403546dbffff4595b9"
+        "sha256": "ce646f50863e82b435b3bc0710cfd6df91d5580dc2c528518a56c97f94cbe954"
       },
       {
         "file": "apps/editor/src/panels/InspectorPanel.tsx",
-        "sha256": "17e6f8fb3eab0c804c7027a21f3dcf98a359a5db5af8edd543a4f14369acab1c"
+        "sha256": "b3c50d393d42a38d0655394802921277f12bf498a0326b83cf85f50aadac0699"
+      },
+      {
+        "file": "apps/editor/src/panels/LayerCropEditor.tsx",
+        "sha256": "17a32ef8a83587ac5b9cc7db611080cf70fe44c1c6026c3926061bc87602bd70"
       },
       {
         "file": "apps/editor/src/panels/LayerLightingEditor.tsx",
@@ -398,7 +518,7 @@
       },
       {
         "file": "apps/editor/src/panels/LayerListPanel.tsx",
-        "sha256": "9581500582e52b6fb86cfe4dda4dfded8743f635a644ad7030af1fe2e44085e8"
+        "sha256": "a2da4000c2fd20f46169b6f77a7d3a380066a57d5db6a6d22a29338813c3989c"
       },
       {
         "file": "apps/editor/src/panels/LayerMaskEditor.tsx",
@@ -406,11 +526,11 @@
       },
       {
         "file": "apps/editor/src/panels/LayerMotionEditor.css",
-        "sha256": "081f04778da5051f72239a968483ce043d33411f08b301dbf5991c660da51631"
+        "sha256": "c2a21b0cd934f675c67bce39968aaa3df679de76e9af75445761291d953e827f"
       },
       {
         "file": "apps/editor/src/panels/LayerMotionEditor.tsx",
-        "sha256": "f10eb7da0328f55ffb5de904c64586c24678031156f4468daf0670df6660b474"
+        "sha256": "da50f4417f9858889fbc7328050c81bab86fb66c8687e0c0def8e364c0cf8f81"
       },
       {
         "file": "apps/editor/src/panels/MediaCueEditor.css",
@@ -418,15 +538,15 @@
       },
       {
         "file": "apps/editor/src/panels/MediaCueEditor.tsx",
-        "sha256": "bce2594f66164f891f4a09474f46d4924404ee50f6f3c5508ecb8a6272cf49cd"
+        "sha256": "8c051d77f05c0c0d6878eaf1deb7fab3c962d171ab4ec54849fd7935fbb6586d"
       },
       {
         "file": "apps/editor/src/panels/Menubar.css",
-        "sha256": "72690c8461df01bc6bfa26e8f8f47bde0c4c2faacf11430d228c660ed3c89e4a"
+        "sha256": "7067129647e5188f425bf3307b1474f191dc9682c22403dca367881f7a983c6a"
       },
       {
         "file": "apps/editor/src/panels/Menubar.tsx",
-        "sha256": "83b4de892914cb7b7c7c28506173cc7eb96972fc6cb555764dc1690107016760"
+        "sha256": "a5e4714d8fc913a955207407010bedb1a958543fcfaeef2f31d37dae80a37482"
       },
       {
         "file": "apps/editor/src/panels/PaintEditor.css",
@@ -434,7 +554,7 @@
       },
       {
         "file": "apps/editor/src/panels/PaintEditor.tsx",
-        "sha256": "ff9805c758edef7fb0752e36dc7be340147d24d118671a1dc2298ed6e29087ad"
+        "sha256": "3cb40ba0dce851c4af7f93ef28f1fddc1530899c9207df3b68efe24a5e6822f2"
       },
       {
         "file": "apps/editor/src/panels/Panel.css",
@@ -465,12 +585,28 @@
         "sha256": "782f27ca17eb0684a30313cf491c71d0a7cfe4af332bf5fa05c910a5612577c2"
       },
       {
+        "file": "apps/editor/src/panels/PluginsPanel.css",
+        "sha256": "56e7b29c94ad9f69e4b2d5fb1b4f7f38cc10a15742c777946010220977000430"
+      },
+      {
+        "file": "apps/editor/src/panels/PluginsPanel.tsx",
+        "sha256": "b812ee3625fa1eb577782edde7dcd3cdaafa1f9371c3987beb4063752b124223"
+      },
+      {
         "file": "apps/editor/src/panels/PreviewExportPanel.css",
-        "sha256": "87d706ed10948a04c312b46f7dc711a5f107bb2c8c36469e606ba5ff2b1e7ad2"
+        "sha256": "8a87db9565e8ebf3a8c0a55d8eb8f9242ddffcf23052050fe8ed67a07afdf926"
       },
       {
         "file": "apps/editor/src/panels/PreviewExportPanel.tsx",
-        "sha256": "684d7ccc5ef0014a47c12d7ca2d418979c6f45490f995f43788c28ecb1ca2a33"
+        "sha256": "adf83858cde6748f06b4a621a051a58f3302afe590c86c3f0e20d077bef69470"
+      },
+      {
+        "file": "apps/editor/src/panels/ProjectSetControlsPanel.css",
+        "sha256": "3044d3a1e396f5f29ba9f9a0bf6f53d5e0f2b8666526318e9ba8401e69a86a31"
+      },
+      {
+        "file": "apps/editor/src/panels/ProjectSetControlsPanel.tsx",
+        "sha256": "7b20b3b161c0d103ecee7d491cc6b74cb173a816db5805f820287c5404c983ad"
       },
       {
         "file": "apps/editor/src/panels/PropertiesFilter.tsx",
@@ -497,6 +633,18 @@
         "sha256": "e4209d38cce7999e7cc30054a9f6751db1ee591caa6e48c523a083c27151d696"
       },
       {
+        "file": "apps/editor/src/panels/SceneTreeExplorer.css",
+        "sha256": "02b516f7648456869d6f69aedbced796f715b9cf9d6b000dc2f5f619ab1c3d6e"
+      },
+      {
+        "file": "apps/editor/src/panels/SceneTreeExplorer.tsx",
+        "sha256": "36b171583c2f23c1db742c803283354578b9633a9eba4f0eaf1991c996d1ed65"
+      },
+      {
+        "file": "apps/editor/src/panels/SceneTreePanel.tsx",
+        "sha256": "95f329af9e11c88148e3e5d4618b47b5c3eae573cd925a01c5c0ff5f9327ffb5"
+      },
+      {
         "file": "apps/editor/src/panels/ShaderLivePreview.css",
         "sha256": "5ec57821d3dfaa8aa85a9808889cf341f3099e92e42220856d68d9653c63f9a2"
       },
@@ -505,12 +653,20 @@
         "sha256": "37eb6a7ea1dd3f4d4d508f779093e33c82a4d2d420e65aef594d3d9670d53d5f"
       },
       {
+        "file": "apps/editor/src/panels/ShaderPackGallery.css",
+        "sha256": "992f57c15b811411a80bb2e8205d4240031c0e06a7e9d029f4d30a2120cc2d34"
+      },
+      {
+        "file": "apps/editor/src/panels/ShaderPackGallery.tsx",
+        "sha256": "8e89f2c03ea6f7b868ed9ec9b8c364568eb781b0fb3a5dc0e7d7c6264adaac57"
+      },
+      {
         "file": "apps/editor/src/panels/ShaderResources.css",
-        "sha256": "588862e6ee970ed238ce132d58e9dde357aa06e5c9aeefc016eabd0e20a4353a"
+        "sha256": "1d71ebfeb4595367a3a9e738d422bceec286e2fdf86e0c4fd978199727d13189"
       },
       {
         "file": "apps/editor/src/panels/ShaderResources.tsx",
-        "sha256": "4ab37233049d94867f97ec75c8798e540f49b131e50bb82851c02023d356e954"
+        "sha256": "a2f020a4b7eebec9cee21228f7f1a287ea92432e70697a7cc33dbf439a2ecb23"
       },
       {
         "file": "apps/editor/src/panels/ShaderSourceEditor.css",
@@ -537,6 +693,18 @@
         "sha256": "696a7c875df66c9019be53f988b95ab3b07bab9e3ad579637abbfd4615492e13"
       },
       {
+        "file": "apps/editor/src/panels/SourceCropEditor.tsx",
+        "sha256": "be3c9371a589434d15e6d67117061fe98c51171d5ae8db189dfffb9e3dba8876"
+      },
+      {
+        "file": "apps/editor/src/panels/TemplateNavigatorPanel.css",
+        "sha256": "d5ebb695ff30a92dbc2768aece189a52560d4ca45a713f0d236d89cdd782a176"
+      },
+      {
+        "file": "apps/editor/src/panels/TemplateNavigatorPanel.tsx",
+        "sha256": "4e932fbdedc61236a4784c5957374c9e6da4c20e54c865a422d56d8b4654fcf0"
+      },
+      {
         "file": "apps/editor/src/panels/TextAnimationEditor.tsx",
         "sha256": "1a3c5de350d18dd6028aeeb5a50c7a8d9f9ceb646312a53b402409cd84446a5d"
       },
@@ -558,11 +726,11 @@
       },
       {
         "file": "apps/editor/src/panels/TimelinePanel.css",
-        "sha256": "ee9b45d2b021d59deb610ccec04329a3b1733e2e750fa16ebc1db2f951cd09b8"
+        "sha256": "1266a154a7e47aef0e7bc79af1b0770e1063f4fee3513168b2f17953fc9c5523"
       },
       {
         "file": "apps/editor/src/panels/TimelinePanel.tsx",
-        "sha256": "7a197f3ca216defeb3a504e62b84cc94e59735bd4626ac4ca53ba54e4e96c01f"
+        "sha256": "0a924cb75356ddc9f4137733be47886ee7cd1c683f494ea0cee59047718ec8e7"
       },
       {
         "file": "apps/editor/src/panels/alphaControl.ts",
@@ -571,6 +739,10 @@
       {
         "file": "apps/editor/src/panels/animationGraph.ts",
         "sha256": "336b5b42a1c4fab6be5c2fa985bbe532b0d77ac2900b70dda69516929ac2c975"
+      },
+      {
+        "file": "apps/editor/src/panels/animationPresetGalleryHelpers.ts",
+        "sha256": "62675464251047d6e96efcd2bd84cd2a6a2265243dd81a97444ea4e96c5527e3"
       },
       {
         "file": "apps/editor/src/panels/compositionPresets.ts",
@@ -601,6 +773,10 @@
         "sha256": "977887176bb3ef492ae47164df92d6cceb7ae5669504655ca5ee472221d1bd6a"
       },
       {
+        "file": "apps/editor/src/panels/pluginPanelSelection.ts",
+        "sha256": "413cf5b12ef4e0e23685fe2d2789cbab00c75934910babb3f15f6d3db7633b62"
+      },
+      {
         "file": "apps/editor/src/panels/propertiesFilterLogic.ts",
         "sha256": "121a00566270ff17c0b043733e39e891e367fa7eec6814b037f7b9a69dcc4507"
       },
@@ -617,8 +793,12 @@
         "sha256": "3962cefb753cec9aa64f1aa66b25c977f16f6adb7969d5c68e411e43f0ee616d"
       },
       {
+        "file": "apps/editor/src/panels/shaderPackGalleryHelpers.ts",
+        "sha256": "bc915a3c24792b71d4f786fc0c1c3e9490f2458d227cbe9e0c33295017070ba8"
+      },
+      {
         "file": "apps/editor/src/panels/shaderThumbnailCache.ts",
-        "sha256": "ecfc415c45d630cca44d7998bcc04083386d2690a18fd1f489c9c00d1666b26c"
+        "sha256": "4b913904952a8fca6aac9a6bf529e9f7e4106239255bd7210ec729e70026a1fe"
       },
       {
         "file": "apps/editor/src/panels/sourceOverlay.ts",
@@ -658,7 +838,7 @@
       },
       {
         "file": "apps/editor/src/panels/timelineTrackColors.ts",
-        "sha256": "fb24612ec9def361828862c70338c0f893ae4e9097d513e911dabefb82138fbe"
+        "sha256": "52a4808d8a7fe5c2d3521a4a114f3f93fd08b5d75bfcada5bd4943210ce9f883"
       },
       {
         "file": "apps/editor/src/state/agentAreaReference.ts",
@@ -666,7 +846,7 @@
       },
       {
         "file": "apps/editor/src/state/agentBridge.ts",
-        "sha256": "a19cd572f5a262bbd5794d919326c066a9f333025542bab548ed23c055fc2ab3"
+        "sha256": "e97bcaad32fd2e9173918a2298df95297bcb869c2ea73ef21ae2b9722ea8d28b"
       },
       {
         "file": "apps/editor/src/state/agentBridgeUrl.ts",
@@ -674,7 +854,7 @@
       },
       {
         "file": "apps/editor/src/state/agentCapture.ts",
-        "sha256": "592c2da96b5859697c10029f6828ddeb4f6571a2d6eb0acd7b27ff081e39bf89"
+        "sha256": "0eb265a93aa38ccf9cd02aab5712fe44cf6cd48b05394230ab05bdc6998b72cc"
       },
       {
         "file": "apps/editor/src/state/agentLayerReference.ts",
@@ -686,7 +866,7 @@
       },
       {
         "file": "apps/editor/src/state/bindingFieldCreation.ts",
-        "sha256": "7f938db05a3d7bb88c76bb2d1d9ecbb45499867eb4ce332975e7bae7bcf6df17"
+        "sha256": "a756f5c4756f01bf15d6151340423755db1ae3fb70a622a150b22b1eabe92f4b"
       },
       {
         "file": "apps/editor/src/state/buildInfo.ts",
@@ -697,8 +877,12 @@
         "sha256": "4cc1d7b3a23371abe1ef28e472ca7c04aad7c1f1c0c0b0824c8bbaebb0e8ce73"
       },
       {
+        "file": "apps/editor/src/state/configurationRequestStore.ts",
+        "sha256": "3944d1bfb35b1b684a86c05a070a2fb40b17ebae2f595c8283b06e3b874ab2cc"
+      },
+      {
         "file": "apps/editor/src/state/dataBinding.ts",
-        "sha256": "5260192a70a7e71e4b35a089ead3769089a729cd16e46fff875f2cf79155208e"
+        "sha256": "d3a4cc7f90d1ebcbee16fa0294a43c3f3683d2c136f95c68e1e174de14c86bc2"
       },
       {
         "file": "apps/editor/src/state/dataConnections.ts",
@@ -710,15 +894,15 @@
       },
       {
         "file": "apps/editor/src/state/editorStartup.ts",
-        "sha256": "d2fbe6fbe334056924b4536b7320be7bf36b2bc205ca5a20eabad8cd4247477c"
+        "sha256": "68e4e396546a355bc64d916ec2c65dbb025e72060fad0087e702c01dbf9ca5a9"
       },
       {
         "file": "apps/editor/src/state/exportPackage.ts",
-        "sha256": "5b4851c3df6b667a3da72671959dc7dbb217b680818d04719e8d243ce8e7515d"
+        "sha256": "9d99d25d3cc52f99a75ce8a03493e0d59702a3387f8164ba5362c49adcb7a7cf"
       },
       {
         "file": "apps/editor/src/state/fileIO.ts",
-        "sha256": "ad908acae17bab570a5dc6f904a681916c0fd0a04177be89f5a1fd599dc82198"
+        "sha256": "7b896f3713ada9ce45674e47004197be842690183dc339ca9e18980b0e72f518"
       },
       {
         "file": "apps/editor/src/state/historyLabels.ts",
@@ -734,7 +918,7 @@
       },
       {
         "file": "apps/editor/src/state/importOgraf.ts",
-        "sha256": "6b220773b50fe373d86b87de5de9dc8b21c1ce5c6672667f500b22508822bee5"
+        "sha256": "7ac16420cb0fb3ca60b0b4d828256116536dd2a57f793ce0bbb79921aab0a5ee"
       },
       {
         "file": "apps/editor/src/state/keyboardShortcuts.ts",
@@ -747,6 +931,10 @@
       {
         "file": "apps/editor/src/state/layerCommands.ts",
         "sha256": "5b5710836b4b75078be5c1663bdc53aa1ce92ef02155e112a4c7c9961ad125f9"
+      },
+      {
+        "file": "apps/editor/src/state/layerCropStore.ts",
+        "sha256": "1f36d1c1a226e77459d2a3de4c7b147ff26ac00a6ef4114eb5769999d77affff"
       },
       {
         "file": "apps/editor/src/state/layerZOrder.ts",
@@ -762,7 +950,7 @@
       },
       {
         "file": "apps/editor/src/state/ografCompatibility.ts",
-        "sha256": "b6e8bf6eff813dc758ced6cff51767704ecbdbecbd8d51ad48dbf2965daf0b93"
+        "sha256": "b03fc70db7a51cdf1b8fa7fbb0087737d89e25459c084dfc63da05bb5018d5f5"
       },
       {
         "file": "apps/editor/src/state/paneRequestStore.ts",
@@ -781,12 +969,24 @@
         "sha256": "510c34618f67e2197cebd25faa2cc81adcb1d98476c1d94d738117e2cf584a94"
       },
       {
+        "file": "apps/editor/src/state/pluginApplicationUpdates.ts",
+        "sha256": "588b5ae96f6d5781cba2591b55270bac71a7426ca28afe8ee214b99c00698acf"
+      },
+      {
+        "file": "apps/editor/src/state/pluginSettingsStore.ts",
+        "sha256": "2e2f3c0211728c0dba04df339f1e0343fbd6ac9a79a920090100856a74d86d41"
+      },
+      {
         "file": "apps/editor/src/state/previewData.ts",
-        "sha256": "ddf79463779d8b1f2f92036e65dc22bcc981e0bbfe24e72e5f4de18dd9b0eb75"
+        "sha256": "8842152fc49c46e3e1763af218be10ab5e9b6b6c167210eaa825a0c9caae8585"
       },
       {
         "file": "apps/editor/src/state/previewDescriptor.ts",
-        "sha256": "ed7a8e942dc2d80f3130e682f30b46b6a42497bcacca401a409c07d77ee74dc5"
+        "sha256": "b16949b0ea9d2e1ac3e1bb46a165dc24ccaee8aad9782a3ab858f75231e22fd3"
+      },
+      {
+        "file": "apps/editor/src/state/previewFieldValue.ts",
+        "sha256": "78c83daf492b6664996d1bed57a9483572ab80bb35e2de579c321fc64809f094"
       },
       {
         "file": "apps/editor/src/state/previewPresentation.ts",
@@ -797,8 +997,32 @@
         "sha256": "1670eb740456790a7ed333f8ef430d6758d13d2647c691c4990437071ba35530"
       },
       {
+        "file": "apps/editor/src/state/projectSet.ts",
+        "sha256": "7414bdfbfd0f03708f0e3090488378ec7b2d4764894593eb6b3f783a9576248d"
+      },
+      {
+        "file": "apps/editor/src/state/projectSetExport.ts",
+        "sha256": "555d097664283977015701669cbcdc1046c0509e5a6393e319d0d59ca45b4589"
+      },
+      {
+        "file": "apps/editor/src/state/projectSetSession.ts",
+        "sha256": "92e258d0fcd1a10716710971d3bab10b3de37f59e3e51c968b12b4f507b55b70"
+      },
+      {
+        "file": "apps/editor/src/state/projectSetStore.ts",
+        "sha256": "77f8b14e35ec2d8fef4bfec61150f96fc0b329ccfb18668c92259972e54cf842"
+      },
+      {
         "file": "apps/editor/src/state/projectStore.ts",
-        "sha256": "fb6699e9d6221c057546f20930a681c55e5fc201bc4b173a2c93bfb219845c8e"
+        "sha256": "40846840146cbd0a0f914d758fd50b826bd8544df1eb4b1ee944e63c73dc4761"
+      },
+      {
+        "file": "apps/editor/src/state/rendererPluginBundles.ts",
+        "sha256": "0f9ef8bb850137872e4566cd77a66d4eb7f02d3e22e668b8948ddb0ab82325e2"
+      },
+      {
+        "file": "apps/editor/src/state/sceneTreeModel.ts",
+        "sha256": "373f8b01db8ebab568b751f97dc6196ce7c1b7c1bf942dd47e07828b328cbe2e"
       },
       {
         "file": "apps/editor/src/state/selectAllLayers.ts",
@@ -807,6 +1031,14 @@
       {
         "file": "apps/editor/src/state/selectionStore.ts",
         "sha256": "ada966aab07e80346069a6e18c946f82289d0df65848b79071b0c41772334fcd"
+      },
+      {
+        "file": "apps/editor/src/state/shaderCanvasDrag.ts",
+        "sha256": "a5374e9e23f8e631e5e100c2e56282d38ffc354100cf722265f0588586db70eb"
+      },
+      {
+        "file": "apps/editor/src/state/shaderCanvasDrop.ts",
+        "sha256": "2dfff11dd6f3ed64d1698205baf4f3d3b8d37e1af60d3776c43f92d6a1335c04"
       },
       {
         "file": "apps/editor/src/state/shaderDrag.ts",
@@ -822,7 +1054,7 @@
       },
       {
         "file": "apps/editor/src/state/shaderResources.ts",
-        "sha256": "5a15abf1360e537b1cb34d2595b0c2fcc8909a25966be2e9e8f9187d0932ce44"
+        "sha256": "ee01f58949b9f37d4fa22471ca7b122365808df69b59b73e1310702dd0a4d918"
       },
       {
         "file": "apps/editor/src/state/soundEventSelectionStore.ts",
@@ -841,12 +1073,28 @@
         "sha256": "1d34c5776a91a936f78203243a931ac04a41ffc4579d47a809ec7358e7f53a62"
       },
       {
+        "file": "apps/editor/src/state/templateCommands.ts",
+        "sha256": "acecd05caf3d543020254341b3cc0215b8719a8b9b6f566e5aab8c85b694e6c8"
+      },
+      {
+        "file": "apps/editor/src/state/templateSetBridge.ts",
+        "sha256": "75dc279ec4fb6e5e1f9c097dcac33f2215d7fd664f9fcf324bff3837f26f5060"
+      },
+      {
+        "file": "apps/editor/src/state/templateSetSettings.ts",
+        "sha256": "0e99d7773ca0af272a618135c52cb2fb867dc6bcd02abdc69ae040172758949c"
+      },
+      {
+        "file": "apps/editor/src/state/templateSetSettingsStore.ts",
+        "sha256": "e724f9099b42621d826a2f9b68fce67fac1d0d70957657c4dff9ec99b8d7b0e7"
+      },
+      {
         "file": "apps/editor/src/state/templateThumbnail.ts",
         "sha256": "4747111a91e355625c712aa9d33b1551b78ba2f984cd88a02932cc2395bcb09a"
       },
       {
         "file": "apps/editor/src/state/testDataStore.ts",
-        "sha256": "83f228d53dd495d5a5ce39e706eb7af0efb5b612a331c9d974f6056685012d05"
+        "sha256": "4f70ccb12c804b5c2e58b1a50e03078a45438644f84137a263117b64952775f0"
       },
       {
         "file": "apps/editor/src/state/timelineStore.ts",
@@ -854,7 +1102,7 @@
       },
       {
         "file": "apps/editor/src/state/useAutosave.ts",
-        "sha256": "7bde16c9d20ba7b44551116dbad372c4720542ae6568db929826756674ee9a46"
+        "sha256": "d8ecf14d661b803f68eaf2ab7596af7a0786d3dce856b8d5ed4dea39f49168b4"
       },
       {
         "file": "apps/editor/src/state/useImagePlacement.ts",
@@ -874,11 +1122,11 @@
       },
       {
         "file": "apps/editor/src/types/file-system-access.d.ts",
-        "sha256": "a62f553f95d479177b73006bf8218ad15779fd5b52323cf1a19f0fa72a9250e2"
+        "sha256": "ac7935f5dfc599e9ab7e74d95eb959248d203dd31a29197c4e25ddea01c4ef9b"
       },
       {
         "file": "apps/mcp-server/package.json",
-        "sha256": "293062618e9a12f742998aea622f423c71e94b3fd174c9b250d6a9c2b61b77b7"
+        "sha256": "fe35d66117454d3789f66e61f07d529d831594911820d45ef55585833aa5a77a"
       },
       {
         "file": "apps/mcp-server/src/agent/areaReference.ts",
@@ -890,7 +1138,7 @@
       },
       {
         "file": "apps/mcp-server/src/agent/codexAdapter.ts",
-        "sha256": "7ff3bc74f1c7f795ae80a0ecb10924c56f521705063626f4717bbd2a790548b7"
+        "sha256": "5ff744d3d1ec14acd96102572a232675f0fffadf8d67b91f4a02cedbb1e11449"
       },
       {
         "file": "apps/mcp-server/src/agent/config.ts",
@@ -906,11 +1154,11 @@
       },
       {
         "file": "apps/mcp-server/src/editorBridge.ts",
-        "sha256": "930e2c7b6255eefab953f17f72443deac60332f5f1f8fa4aba5f21816cff4ea7"
+        "sha256": "4e46c5b853673af282e502593d2c85d8cd0cda93a1bf0aef11970f40c3473103"
       },
       {
         "file": "apps/mcp-server/src/index.ts",
-        "sha256": "3df0ce41e0071aecac44c044600857b66979c30f3b44e4dc96796664cf6ac10f"
+        "sha256": "4e29583f37d7447fea214a63b5150a2828f06e74661514589ef3e8b79ba38fe9"
       },
       {
         "file": "apps/mcp-server/src/mcpMain.ts",
@@ -918,7 +1166,7 @@
       },
       {
         "file": "apps/mcp-server/src/mcpServer.ts",
-        "sha256": "1ae0f07eb1d4317af52d5ffec4a895aabe340705c27144d89ee321701daf9764"
+        "sha256": "94a9212787c6699ead6f9007d90210c57db13bcdfede1f4bf7c86b36e696dead"
       },
       {
         "file": "apps/mcp-server/src/schemas.ts",
@@ -930,7 +1178,7 @@
       },
       {
         "file": "apps/mcp-server/src/standaloneConfig.ts",
-        "sha256": "d81d81c73506756f1a87e56ba3ba5538ebbd539e3740b0306d9b1742cb19f4bd"
+        "sha256": "0bf80f3499240c73494e6325a4a4c1e8cda695e892ef9c0e520292829bcd2820"
       },
       {
         "file": "apps/mcp-server/src/staticEditor.ts",
@@ -942,15 +1190,15 @@
       },
       {
         "file": "design-kit/compiled-field-baseline.json",
-        "sha256": "13fa8b9335c989bc9d4f0aaaac00c7ac21fe9cd58f46375ceb3090bf79c3f496"
+        "sha256": "f6759e840421df01055c1daa8a1786389a39e8a32f3d6f988242ed9311d9fd28"
       },
       {
         "file": "design-kit/compiled-field-decisions.json",
-        "sha256": "cd564806ce11d0554e470b6ac39367ee0f6a7bd90429e1857c2e961ee0f78aad"
+        "sha256": "031b2258d7a14eb90736a304768c47f9b12897557b5998a5c3e83bdc36df699f"
       },
       {
         "file": "design-kit/evidence-decisions.json",
-        "sha256": "6fd2535a5a50b70aca047658600cb443d905381d4ce1a33d7b4fd33841244cd1"
+        "sha256": "347fc42002403cd4d6db65bff675c4247b6b021c4f124fa842ee3d33666753a8"
       },
       {
         "file": "fixtures/ograf-schema/README.md",
@@ -994,11 +1242,11 @@
       },
       {
         "file": "package-lock.json",
-        "sha256": "8ffbca020d3388760d4d6988ba94e995ea67b4c4a453d87f8880946da837d2c7"
+        "sha256": "721d86dc4acff5a8cb057dd5819aaa0d4a6a4c4036c3f1e367898358d2a8add7"
       },
       {
         "file": "package.json",
-        "sha256": "5fd8a8bf816ba7d085e43fbba29c126a7c57c54ea08ab480d7df59018f010242"
+        "sha256": "d672975a3dd2282a3f1ec5890b52610d778d027dbb370fc35f1b1aff3185d90d"
       },
       {
         "file": "packages/agent-tools/package.json",
@@ -1010,15 +1258,15 @@
       },
       {
         "file": "packages/agent-tools/src/generatedInAppPrompt.ts",
-        "sha256": "df006c34c06611e86bdb0ddbc08ab243092fd02dc0296fab6ac9978395fa21d8"
+        "sha256": "f1f88388e974c47c4e6d5a741b4f81cc6a00633cd7b719e49f56cd9454207fdd"
       },
       {
         "file": "packages/agent-tools/src/inAppPromptProjection.ts",
-        "sha256": "793806a65b52c90e1100d690bb4dd6f4bcb9877541f8dc4ba8ba84196b34bba7"
+        "sha256": "4dd6bf10590073ae18d4ce474816a0a8e2d302397df72eb7d88c049342a0a8ed"
       },
       {
         "file": "packages/agent-tools/src/inAppTools.ts",
-        "sha256": "8293accc90b6bbc50c3d275226a87043dcc37f4ab4518c98fe6cb5d250500b2b"
+        "sha256": "3f6afc48f8955496373418c111ec5f014cb936bea6ed4ec926ec5804c135be3e"
       },
       {
         "file": "packages/agent-tools/src/index.ts",
@@ -1026,7 +1274,7 @@
       },
       {
         "file": "packages/agent-tools/src/ports.ts",
-        "sha256": "7487f9da0b7cdfddfde6142e189b0d13fcd15cd76762abac7b1e6268b876d8f2"
+        "sha256": "fdc43740354b0f03a885b71f37225318cfcfde03efdedced0084e4dbc0c1b2a8"
       },
       {
         "file": "packages/agent-tools/src/projectFiles.ts",
@@ -1034,11 +1282,15 @@
       },
       {
         "file": "packages/agent-tools/src/schemas.ts",
-        "sha256": "e3de5720e04493ea746d8046225e90e2457a785de07fb0732000759bc3669384"
+        "sha256": "c2a8d845751c0d9f35a9bdc3d87cdc5f1c39b4a3b6243352445eca79f23ab837"
+      },
+      {
+        "file": "packages/agent-tools/src/templateSetSchemas.ts",
+        "sha256": "59599a3eb9759518186afaafc8502937b7e5faea669dbef662b30f88d910d7a4"
       },
       {
         "file": "packages/agent-tools/src/toolRecords.ts",
-        "sha256": "8c9560d4bd70e08e75b75b355a488430d7171e2232962a4df21a04dd0525dd2b"
+        "sha256": "b7188c4ed53b9b0cb05dd076aded2808b3ef98ef167d1f9db29218301454da4f"
       },
       {
         "file": "packages/authoring-core/package.json",
@@ -1050,11 +1302,11 @@
       },
       {
         "file": "packages/authoring-core/src/operations.ts",
-        "sha256": "403b55aef00108a656c1263f152f96bd68fb09c36e3f669311c4457546703191"
+        "sha256": "edf76454c32f17835acd5d903f7cad9dc4b93d495f71a89cb7c52c5e97a2360d"
       },
       {
         "file": "packages/authoring-core/src/renderFrame.ts",
-        "sha256": "f71905278e297f289b5107f33c2a532d5c8e0d8f111437752ce4ed3d7bc15514"
+        "sha256": "0087d7c612bb6f87ba9db689dd3832ea41507acd99d8077bbbe8426b7c04f307"
       },
       {
         "file": "packages/authoring-core/src/session.ts",
@@ -1062,7 +1314,7 @@
       },
       {
         "file": "packages/authoring-core/src/types.ts",
-        "sha256": "876a8d98ce087eaf2150b9a97fa9f31fcf65fb318427296d73e3412955f66e6f"
+        "sha256": "fbe0f2dd06bd4ffb0b2229572e46796aaaebcd77c867c9ea1df6f37271bb683f"
       },
       {
         "file": "packages/codegen/package.json",
@@ -1070,11 +1322,11 @@
       },
       {
         "file": "packages/codegen/src/assembleManifest.ts",
-        "sha256": "bdb3212741ba5e01b169723c41e44fb914f9cd61a7b306799044fe0d74d964dc"
+        "sha256": "76524acfd4708344e67e1402292fc41fd29d9d0e38615269b9b09682a66fac03"
       },
       {
         "file": "packages/codegen/src/buildExportArtifacts.ts",
-        "sha256": "f06513893e3eda0e5f62eed77b06b998a511a116cb8160e64d68cc61b1207ba1"
+        "sha256": "77ae48d9636d398321f0aea04b99cd8047e472528ac9b2bb38f4522e7d159e46"
       },
       {
         "file": "packages/codegen/src/compileDataSchema.ts",
@@ -1082,7 +1334,7 @@
       },
       {
         "file": "packages/codegen/src/compileDescriptor.ts",
-        "sha256": "4ad3b0682fa7723c837ce8b547e0293317f7a0bdc55b72a057e73374bd8acb12"
+        "sha256": "0a1fb4bd269b4ddfeb62296cb7d84ddba65629a069d9099e6198276fe88c145f"
       },
       {
         "file": "packages/codegen/src/exportProfiles.ts",
@@ -1090,15 +1342,19 @@
       },
       {
         "file": "packages/codegen/src/index.ts",
-        "sha256": "37fd3ee37ce182b0fdd84cb9726eeae23ef308b555de0d5471f01db6d3f3c3cf"
+        "sha256": "d2e2c1f6da0ce1f77fb0388403f73b08afad962ca168535f2e71dd094ac1879b"
+      },
+      {
+        "file": "packages/codegen/src/runtimeLicenses.ts",
+        "sha256": "6a03338772bf66d1404e09220d60e7a6b81a7196783817c0e58153bd662f5e0a"
       },
       {
         "file": "packages/ograf-runtime/package.json",
-        "sha256": "c9ddf9fd585f7fc0772f629eab505474af37ad01b1e3bfda3b769f26dc402f42"
+        "sha256": "c101e9cfd3747876959650922d8632f52fd40703dced0c7bdfc84f9f6e21ec07"
       },
       {
         "file": "packages/ograf-runtime/src/GraphicElement.ts",
-        "sha256": "d356878bfe4c1a552306df306815dd42e0e8f8df7ef46c748e8f2f1ad7a6c597"
+        "sha256": "0c45d578192066f6dbc6908c49ed00dee37b25ebf0b6f8cca67cfb6474a08945"
       },
       {
         "file": "packages/ograf-runtime/src/autoLayoutRendering.ts",
@@ -1106,7 +1362,19 @@
       },
       {
         "file": "packages/ograf-runtime/src/buildRuntimeTimeline.ts",
-        "sha256": "7b339420ac69490db10545ac8fc316a56d73698775434dad8540909bf76c7d83"
+        "sha256": "500d65c5e6d2e1b63aa2d94f3bf8c3ace22b9ea6731d791ce4ecc699f82af4e4"
+      },
+      {
+        "file": "packages/ograf-runtime/src/chartPresentation.ts",
+        "sha256": "06bb79d4a383d3a0dda622f6c275e63b88042f6680d2a1c08006768a8c5f2182"
+      },
+      {
+        "file": "packages/ograf-runtime/src/chartProviderTypes.ts",
+        "sha256": "f23a275baefdd4bad44173b0a1c85f5d18b73f8ccd2cb1969661dc877fcc7da7"
+      },
+      {
+        "file": "packages/ograf-runtime/src/chartRendering.ts",
+        "sha256": "9d70d989cbb48e9fc669f15dca9287b564e531ca812e6710f9e2fc42dd8d9309"
       },
       {
         "file": "packages/ograf-runtime/src/documentFonts.ts",
@@ -1126,7 +1394,7 @@
       },
       {
         "file": "packages/ograf-runtime/src/index.ts",
-        "sha256": "db4d9c6595e5638ece34777c556b2551c5ce9c53b46acdf14463d29fa2342179"
+        "sha256": "8dd933e1460f722c8f44703da88ddfeea66e7fdd83a73de95a7a6816f3551494"
       },
       {
         "file": "packages/ograf-runtime/src/lifecycle.ts",
@@ -1134,7 +1402,7 @@
       },
       {
         "file": "packages/ograf-runtime/src/loopRendering.ts",
-        "sha256": "0af27978d1e647c8791764eec3aa843bd9d6c9b0a1bb18e636bbebb4ea4a85c7"
+        "sha256": "91c62a57214624765526476f28982d3587245e35268cfccef8ced513eddc3596"
       },
       {
         "file": "packages/ograf-runtime/src/maskRendering.ts",
@@ -1146,7 +1414,7 @@
       },
       {
         "file": "packages/ograf-runtime/src/mediaPaintRendering.ts",
-        "sha256": "2dd67b636a0f5aa72d3f37d30a909486f5caffd723bf5bc2d47582bfcb1bc501"
+        "sha256": "6cc60b1873fcfb29100af2a8ebf861afb8c538d080f340b8a24fb70f8511507c"
       },
       {
         "file": "packages/ograf-runtime/src/mediaTimeline.ts",
@@ -1162,7 +1430,11 @@
       },
       {
         "file": "packages/ograf-runtime/src/renderElement.ts",
-        "sha256": "0059a51765b24fca15fd8d1afb9d0dd088f32dc60251e6113cfc4162be0a81a7"
+        "sha256": "edfefaf5b63d6b27bf68cb081302f0711feb81df8552b4e5c111ba0f52408218"
+      },
+      {
+        "file": "packages/ograf-runtime/src/revealPresentation.ts",
+        "sha256": "24437ebd04dd9e03d94f3f98ec1599bfac437831a33c48cb770495c82e96491c"
       },
       {
         "file": "packages/ograf-runtime/src/runtimeBindings.ts",
@@ -1182,11 +1454,11 @@
       },
       {
         "file": "packages/ograf-runtime/src/shaderEffectCompositing.ts",
-        "sha256": "2df8e669fc389631ae36197244652439f3a75106725bc63638d8abda671e6e32"
+        "sha256": "9f9fb5876152908f6d954fa5a32eadc38be83eb9c15ce0247f0385695fc5be59"
       },
       {
         "file": "packages/ograf-runtime/src/shaderPaintMask.ts",
-        "sha256": "c27e45763843a2c1fbc5d6a8f153b5158a1afc1e80df3e04f6e492b53b226198"
+        "sha256": "7cf139a79f01b71fda5745b259650ebdc322234c18c574806082c19bd211c12b"
       },
       {
         "file": "packages/ograf-runtime/src/shaderPaintRendering.ts",
@@ -1197,8 +1469,12 @@
         "sha256": "27b909ca91637a55fd434b722a4296f2665d7d27f0359ffa4ad05b8925efdf8e"
       },
       {
+        "file": "packages/ograf-runtime/src/sourceCropRendering.ts",
+        "sha256": "a6d67c6c9c50675476d1069adf93afa10ea43f365c26f1dcf9e86c3d3be02125"
+      },
+      {
         "file": "packages/ograf-runtime/src/textAnimationRendering.ts",
-        "sha256": "35281430ddfd35cef54b9433690603ad29ef434ef49d4bf5133e2cb7dd9a55bd"
+        "sha256": "5890b4803a4828a301fad7e8cf365ea4700646ca17a007e78318a48d41e9b2c0"
       },
       {
         "file": "packages/ograf-runtime/src/textLayout.ts",
@@ -1210,7 +1486,7 @@
       },
       {
         "file": "packages/ograf-types/src/descriptor.ts",
-        "sha256": "3d104370c31d36d34c4a9e875cd9b073235672fc4dc68b3b38a07eec7038df2e"
+        "sha256": "84987e5db9f201bc5d3fd587f29293717b9238ff4fd855917818fbb743206c84"
       },
       {
         "file": "packages/ograf-types/src/index.ts",
@@ -1218,7 +1494,11 @@
       },
       {
         "file": "packages/scene-model/package.json",
-        "sha256": "5c5d4487ed4988071f33d8caebb53c5400ef69239df1c381fd9a93fe2902ed53"
+        "sha256": "a6c24f65ef9685816173e55dec5f3d79afd87a4106d4ba1ad21325f94d821387"
+      },
+      {
+        "file": "packages/scene-model/src/animationPresetPlugins.ts",
+        "sha256": "dd7cb63a588c1b5ac643d0e609a14c46e19d8e1c4899a4ad37dbfc76a1e350fe"
       },
       {
         "file": "packages/scene-model/src/animationRetime.ts",
@@ -1242,7 +1522,7 @@
       },
       {
         "file": "packages/scene-model/src/boundPaint.ts",
-        "sha256": "632c973a6f805426f025a675117cbb4cf1339096de6c8bd296343449561c344a"
+        "sha256": "77b070e77c085d8b91e9b736eab643b16ff4a8ceac38f2c464381b2708551367"
       },
       {
         "file": "packages/scene-model/src/broadcastQa.ts",
@@ -1251,6 +1531,14 @@
       {
         "file": "packages/scene-model/src/broadcastRecipes.ts",
         "sha256": "97c37c68a62d09a1ae9f792f0cb33c0ad8ae4c0e4dd9caddc6071a9af6e555c3"
+      },
+      {
+        "file": "packages/scene-model/src/chartAnimation.ts",
+        "sha256": "36236ba65dbe2e30702baa9a9f17ee8f58e5bcacd9915bd1464c959dbd054036"
+      },
+      {
+        "file": "packages/scene-model/src/chartData.ts",
+        "sha256": "65fc5f35f80b9f003e9cc1bf87818db38bb4868b027b93c0a258f03152bde72a"
       },
       {
         "file": "packages/scene-model/src/clipping.ts",
@@ -1265,12 +1553,20 @@
         "sha256": "dad3551373fc0416452787b4cd01dc34acd75703045db8a5e1415405118a41ab"
       },
       {
+        "file": "packages/scene-model/src/crop.ts",
+        "sha256": "e08b53257f58eb608799fe80c43f9eee8d98a38fbe49ee29e06830518f372f35"
+      },
+      {
         "file": "packages/scene-model/src/designQa.ts",
         "sha256": "4a45a1677afd285dd287cb3c5072121e8330fcd63408540445088f374b39edb8"
       },
       {
         "file": "packages/scene-model/src/designSystem.ts",
         "sha256": "5fdb3db068d6c80a09ac70ce7b2131f0ee71f88d037ecf5c2d947e004cfee104"
+      },
+      {
+        "file": "packages/scene-model/src/designerBindings.ts",
+        "sha256": "f06923722ee31de83660db65413e413c099efb0f01cbf5ff3711c6f57947bb6b"
       },
       {
         "file": "packages/scene-model/src/effectRendering.ts",
@@ -1282,7 +1578,7 @@
       },
       {
         "file": "packages/scene-model/src/factory.ts",
-        "sha256": "c7fac9a3271f99a1c87ad2470902ab516d93de48331854dfde94cc4d9fd867c6"
+        "sha256": "20e92399a2b938bbe3c1ecc743f6296588bd981099baf2e60ee6a5a3fc73f62b"
       },
       {
         "file": "packages/scene-model/src/fieldSchema.ts",
@@ -1294,7 +1590,7 @@
       },
       {
         "file": "packages/scene-model/src/index.ts",
-        "sha256": "8683962b527ba759eac3a8ea9a4cdc9b3d3d17d2767db1eaf878ebba92e78685"
+        "sha256": "329b42b13d0af588855b4253fc47b281afa20df39d0ded2a28397f6ef8818557"
       },
       {
         "file": "packages/scene-model/src/keyframeTiming.ts",
@@ -1302,7 +1598,11 @@
       },
       {
         "file": "packages/scene-model/src/layerAnimation.ts",
-        "sha256": "c03224a93bd9d768ab49650d186d3009d3ff3261a1223711c604e406b29d4271"
+        "sha256": "c29a1bac8254d6746c2b11338783dd2c422e7a2aea0f4da5c1a4f27d068d4a0f"
+      },
+      {
+        "file": "packages/scene-model/src/layerCrop.ts",
+        "sha256": "d5fad0abb278d86e50f0cf79ffff23d4b894b1c6cf0077f5ac107881440ab5bf"
       },
       {
         "file": "packages/scene-model/src/layerEffects.ts",
@@ -1310,7 +1610,7 @@
       },
       {
         "file": "packages/scene-model/src/layerMotion.ts",
-        "sha256": "3af52990c12a71c1cc72e9444d838e24bc382e4cd939537b304678cc0564aaa2"
+        "sha256": "7d0fca4c3a113f4948ab8a87e873437751401084a01f03714eb4e1cb3a330476"
       },
       {
         "file": "packages/scene-model/src/layout.ts",
@@ -1338,11 +1638,11 @@
       },
       {
         "file": "packages/scene-model/src/mediaPaint.ts",
-        "sha256": "98d38ca291f240690f6f2dc5b7077b339c96ba9f61daa7bf647c48c4defa1f52"
+        "sha256": "0b4574ab4cb3b7c7da624466e23620a960448d05d756015785319145f9c4fe7e"
       },
       {
         "file": "packages/scene-model/src/migrations.ts",
-        "sha256": "30bf92f977677f601748c4f406d8570c25b1d83d43ac6dd8866d956ad1561b19"
+        "sha256": "7c847289dd4640bf6bbad8ac68fa2401ec5bef5ed8031384ffdd653be990c8e9"
       },
       {
         "file": "packages/scene-model/src/motionPath.ts",
@@ -1385,6 +1685,14 @@
         "sha256": "522d2e2525a2fef9373916b31f425a443307dcd8fb3d8cf0b7e932f5e7926b67"
       },
       {
+        "file": "packages/scene-model/src/rendererPluginModule.ts",
+        "sha256": "abb7e5cf93a6ff6ea10837d07b204740d7327a43f283887068b88a39ea350e0c"
+      },
+      {
+        "file": "packages/scene-model/src/rendererPlugins.ts",
+        "sha256": "aa633b0b7130da1ae68faeeb51fcb5cdee5e7b165cefab1d25f38968b03c0da5"
+      },
+      {
         "file": "packages/scene-model/src/repeaterRecipes.ts",
         "sha256": "1551fdaa3b5ad4154b33b1302a6c3ff993271d6941f74e53285806863c446f6b"
       },
@@ -1398,7 +1706,7 @@
       },
       {
         "file": "packages/scene-model/src/shader.ts",
-        "sha256": "2af2a5dbf8d327e11cf0c4c6afac71ac321940b7f77fb4fb1c4973d94ef78b97"
+        "sha256": "8720cb7b8e628e21c33214e485f269e6cab985c76c7f2435611053112ebaf60f"
       },
       {
         "file": "packages/scene-model/src/shaderAnimation.ts",
@@ -1407,6 +1715,10 @@
       {
         "file": "packages/scene-model/src/shaderFields.ts",
         "sha256": "dffb0b577f31e048d2780d9cb7a844cfe37bd052e8e392ffd18c7aaf2c462a5b"
+      },
+      {
+        "file": "packages/scene-model/src/shaderPackPlugins.ts",
+        "sha256": "fdd31f82372ff8277c7f6a29cafe03e6404740ab2bd68950ebc23dfab242aaa8"
       },
       {
         "file": "packages/scene-model/src/shaderParameters.ts",
@@ -1434,7 +1746,7 @@
       },
       {
         "file": "packages/scene-model/src/svgMask.ts",
-        "sha256": "5b49d417e9a2eea38c22f95b777253cdc294c60b7ffa5a743c4c27f765f85b91"
+        "sha256": "7a10910f3555c396cc3b983615087a3779bfb768c0209c9bf28ec0343a7f951c"
       },
       {
         "file": "packages/scene-model/src/svgPaint.ts",
@@ -1454,7 +1766,7 @@
       },
       {
         "file": "packages/scene-model/src/types.ts",
-        "sha256": "7c2c5b21bec36bf7fd350322d8c982f8b984cfc8ea8b40158faa8fe8dab024a6"
+        "sha256": "98fe6d19f89fee2560282c222e1d09e63db717b1cb5dcb2f12904ba78f4779f2"
       },
       {
         "file": "packages/scene-model/src/visualRules.ts",
@@ -1486,7 +1798,7 @@
       },
       {
         "file": "packages/validation/src/validateProject.ts",
-        "sha256": "90e4d6c29e121a9f6e3014e9c6405b994f71971cb13ddba0560b4b185511ca15"
+        "sha256": "0be59f3c20a411a30065b6c63e052f9895245aced1dd1d6c27627155978af964"
       },
       {
         "file": "scripts/design-kit/acceptance-ledger.ts",
@@ -1522,7 +1834,7 @@
       },
       {
         "file": "scripts/design-kit/coverage.ts",
-        "sha256": "267f7994b07ec76c81d63606145c3aec1c0cbc77b671a3d72f87321e50774b54"
+        "sha256": "f74a8d80026d9e8bda6d4f7a224a7c838262c98e82e05b785556eb7c26f8b1e8"
       },
       {
         "file": "scripts/design-kit/design-input-archive.ts",
@@ -1550,15 +1862,15 @@
       },
       {
         "file": "scripts/design-kit/headless-probe.ts",
-        "sha256": "4616dc72fa70d6b2a80b13c042966def166a1a3fa90130d27a89995b0c5d0cbc"
+        "sha256": "d474076643ce7029006765f146c56bb71606faa416c6e2f6c16481bb090aa545"
       },
       {
         "file": "scripts/design-kit/imported-render-probe.ts",
-        "sha256": "af18d37b3c1b21e96bdfb31def198401e38335224fef38ad898d5969babed906"
+        "sha256": "862a940d817d6a0424fd792c0bb463aa35408a56f7d7094f42a8f6b189151642"
       },
       {
         "file": "scripts/design-kit/imported-render-roundtrip.ts",
-        "sha256": "8a956f454a44e58be554e566eb5b68b3d3aafc0463a8c9ce95e69fd025a1c428"
+        "sha256": "5c38a464ffca6bb1a02ff1fa08ca2881b74ce55d42c9ab33bd09da7df573defc"
       },
       {
         "file": "scripts/design-kit/intent-contracts.ts",
@@ -1582,7 +1894,7 @@
       },
       {
         "file": "scripts/design-kit/native-design-probe.ts",
-        "sha256": "e3d571192a9c9e07cdacf7935eda7ad29dcc7f52552eb2790a7509fa4c2f3b5b"
+        "sha256": "00ec8b2b097323e66bd278e339019424c80013fd195406fb2841a4b103fe4e83"
       },
       {
         "file": "scripts/design-kit/native-probe-args.ts",
@@ -1590,15 +1902,15 @@
       },
       {
         "file": "scripts/design-kit/non-realtime-probe-plan.ts",
-        "sha256": "7747a3332b52bfeffa22a54fdb3ddb370fe6043f0bfaa02dcc005b403574ea23"
+        "sha256": "aef950ca304a10c0b5b493add5dd34374c10a7ea77e68c3a66376a06c0509f8f"
       },
       {
         "file": "scripts/design-kit/overflow-wrap-browser-probe.ts",
-        "sha256": "500e64a90e0b824b5a88679f86cbe8dd9366f390fa722af31f81ec4b53b05017"
+        "sha256": "cd4e419aa9a7f89809bd19f6cd09e6a621cab710b148e1393a75f4793feb4212"
       },
       {
         "file": "scripts/design-kit/probe-launcher.ts",
-        "sha256": "332c182a5052991d2420fbf6dbd90e39bde5f55aabb96a5eb10b6c4105533fc4"
+        "sha256": "559b2d0a9aa61813fadc4b09aa22e1c631c42240c9c1dd3b55b9effc6db8580f"
       },
       {
         "file": "scripts/design-kit/probe-script-arguments.ts",
@@ -1606,7 +1918,7 @@
       },
       {
         "file": "scripts/design-kit/project-root.ts",
-        "sha256": "225244ea08bafe75ed8631cd2524460deec0476baf3c2333fdd64c7b528da848"
+        "sha256": "4780dd639cc7e2ccc864ab35d49b8b5a81563eae16bf92fff3b2aa65fb83d4c1"
       },
       {
         "file": "scripts/design-kit/realtime-matte-probe.ts",
@@ -1622,11 +1934,11 @@
       },
       {
         "file": "scripts/design-kit/runtime-roundtrip-probe.ts",
-        "sha256": "deff63d46b21e1a5377c7d824f61f9e232724cb99c4a96257f139d3b05f79047"
+        "sha256": "a03940492474e8e2714890e66592cf3ae999629fe63c384322754605734374dc"
       },
       {
         "file": "scripts/design-kit/runtime-update-payload-state.ts",
-        "sha256": "5536530a119a71fdc3655abb7623cdd3807d03d06d4850f51adc8a57faffd861"
+        "sha256": "daf16c710c7327d6999b3be16be30a954ce4c334cb0c541d43e9fe1c4254d3bc"
       },
       {
         "file": "scripts/design-kit/scheduled-opacity-audit.ts",
@@ -1662,7 +1974,7 @@
       },
       {
         "file": "scripts/design-kit/text-layout-probe.ts",
-        "sha256": "cf2ba260552b58595352c8778e6cd4ef50f4d59ffe39cc0c840edce39b44579b"
+        "sha256": "450cd4f56306c4c9f2e46995adda697a38d0d0a9c7b9538b1463e56649f8a6a5"
       },
       {
         "file": "scripts/design-kit/transparent-runtime-audit.ts",
@@ -1706,7 +2018,15 @@
       },
       {
         "file": "skills/ograf-authoring/SKILL.md",
-        "sha256": "a7d3e248440384427ae8356d2acd30cdd19f49fee4eff37ab2c588d6e6ecc532"
+        "sha256": "50cda4ba7fbf06dd8dc1da6f89cd738aeaf5c440ab51a0dae52942bb6988da20"
+      },
+      {
+        "file": "skills/ograf-authoring/references/animation-plugins.md",
+        "sha256": "d4295e43be7f4e850a7e2bbd66ca42c2ea6c9263a67352e58aec915bae32920d"
+      },
+      {
+        "file": "skills/ograf-authoring/references/charts.md",
+        "sha256": "cc9b0dff7c959f43c1c71360a8aba5b5c60bf94dbfcd062a204240ac861d65d9"
       },
       {
         "file": "skills/ograf-authoring/references/detached-windows.md",
@@ -1714,7 +2034,7 @@
       },
       {
         "file": "skills/ograf-authoring/references/effects-stack.md",
-        "sha256": "95cf8ca463b091586078490b46d676f8c6bb5b277c1b86d952002f614ffdc25c"
+        "sha256": "73d2a40857f5f2fbd7f3de79f06160418d5b94b695250c02dfa87f3375bc05b4"
       },
       {
         "file": "skills/ograf-authoring/references/examples.md",
@@ -1722,7 +2042,7 @@
       },
       {
         "file": "skills/ograf-authoring/references/layer-motion.md",
-        "sha256": "8a98ac4048bfe8f47d56d547eb4ee122b7a8bcd6945f74c02a6dba77795d1262"
+        "sha256": "3cc640831dd84b29373215dbd4f2322cdd315353614ea08958b9e0de7f41db92"
       },
       {
         "file": "skills/ograf-authoring/references/media-paints.md",
@@ -1737,12 +2057,16 @@
         "sha256": "b28bd6641f2e13d4b5ae71c9d2fde11aaa0b6b4e880f72ddc7e5988ba744e109"
       },
       {
-        "file": "skills/ograf-authoring/references/runtime-boundaries.md",
-        "sha256": "9e44c48b2633bc5ff3971233da687899bcb9b40e2d4e8808178c1d3dc74a3321"
+        "file": "skills/ograf-authoring/references/renderer-plugins.md",
+        "sha256": "d55976090cee02b14efd989fdb8649dff4938e12d8ed56369512dc68ddd70ef4"
       },
       {
         "file": "skills/ograf-authoring/references/setup.md",
-        "sha256": "e1fb3741793b734f4154093e4eb38d0de9e941b4bc1de2ee61c8ace19855078d"
+        "sha256": "9c4d3a131e715040fdb7716495e9466ad825aaa4e1692bcb2b21487e34b959b6"
+      },
+      {
+        "file": "skills/ograf-authoring/references/shader-plugins.md",
+        "sha256": "bb6b0fa7eb20e5501920a95851770ccbe54be626a99a677d488db1755dae27ea"
       },
       {
         "file": "skills/ograf-authoring/references/shaders-and-patterns.md",
@@ -1757,8 +2081,12 @@
         "sha256": "1356bfa53a58b8883a5cefcc86035e12b49e0c9f92c12a9818e518dd1c23e44e"
       },
       {
+        "file": "skills/ograf-authoring/references/template-sets-and-crops.md",
+        "sha256": "cb12d68e3ce88373c963129b12a79937c6b9fde65385b8734d5a821ddd98fe8a"
+      },
+      {
         "file": "skills/ograf-authoring/references/tool-workflows.md",
-        "sha256": "d06a959f38a6c4a6ed3d32cf8f44b053c21ef491181780d1ec17dd090eb2daca"
+        "sha256": "2163adc9c712b2189d65eec8c7a022067d74d4bb817fb0968d7369c2662deba9"
       },
       {
         "file": "skills/ograf-authoring/references/visual-rules.md",
@@ -1988,7 +2316,8 @@
             "frameRate",
             "updateTransitionFrames",
             "updateInterruption",
-            "backgroundColor"
+            "backgroundColor",
+            "crop"
           ]
         },
         {
@@ -3347,7 +3676,8 @@
         "move_property_key",
         "remove_lifecycle_step",
         "rename_lifecycle_keyframe",
-        "retime_animation_phase"
+        "retime_animation_phase",
+        "apply_animation_preset"
       ],
       "summary": "Lifecycle steps, property tracks, easing, loops and motion are represented by native authoring operations.",
       "stages": {
@@ -3431,6 +3761,29 @@
             "type",
             "compositionId",
             "name"
+          ]
+        },
+        {
+          "type": "apply_animation_preset",
+          "domain": "timelineMotion",
+          "required": [
+            "type",
+            "reference",
+            "presetId",
+            "side",
+            "durationFrames"
+          ],
+          "inputKeys": [
+            "type",
+            "compositionId",
+            "layerId",
+            "layerName",
+            "reference",
+            "presetId",
+            "side",
+            "durationFrames",
+            "offsetFrames",
+            "parameters"
           ]
         },
         {
@@ -3576,7 +3929,8 @@
             "frameRate",
             "updateTransitionFrames",
             "updateInterruption",
-            "backgroundColor"
+            "backgroundColor",
+            "crop"
           ]
         },
         {
@@ -3898,7 +4252,8 @@
         "update_media_cue",
         "remove_media_cue",
         "remove_asset",
-        "update_asset"
+        "update_asset",
+        "set_layer_crop"
       ],
       "summary": "Registry assets, media cues, image sequences and Lottie documents have native declarations and operations.",
       "stages": {
@@ -4037,6 +4392,23 @@
           ]
         },
         {
+          "type": "set_layer_crop",
+          "domain": "assetsMedia",
+          "required": [
+            "type",
+            "crop"
+          ],
+          "inputKeys": [
+            "type",
+            "compositionId",
+            "layerId",
+            "layerName",
+            "crop",
+            "coordinateSpace",
+            "frame"
+          ]
+        },
+        {
           "type": "update_asset",
           "domain": "assetsMedia",
           "required": [
@@ -4081,7 +4453,9 @@
         "set_layer_mask",
         "set_tiling_pattern",
         "set_layer_lighting",
-        "remove_tiling_pattern"
+        "remove_tiling_pattern",
+        "remove_renderer_plugin",
+        "remove_animation_preset_plugin"
       ],
       "summary": "Masks, paths, tiling patterns, lighting and shader paint are authored through model properties and operations.",
       "stages": {
@@ -4169,6 +4543,32 @@
             "layerName",
             "frame",
             "edit"
+          ]
+        },
+        {
+          "type": "remove_animation_preset_plugin",
+          "domain": "advancedRendering",
+          "required": [
+            "type",
+            "reference"
+          ],
+          "inputKeys": [
+            "type",
+            "compositionId",
+            "reference"
+          ]
+        },
+        {
+          "type": "remove_renderer_plugin",
+          "domain": "advancedRendering",
+          "required": [
+            "type",
+            "reference"
+          ],
+          "inputKeys": [
+            "type",
+            "compositionId",
+            "reference"
           ]
         },
         {
@@ -4473,6 +4873,29 @@
           "type",
           "compositionId",
           "cue"
+        ]
+      },
+      {
+        "type": "apply_animation_preset",
+        "domain": "timelineMotion",
+        "required": [
+          "type",
+          "reference",
+          "presetId",
+          "side",
+          "durationFrames"
+        ],
+        "inputKeys": [
+          "type",
+          "compositionId",
+          "layerId",
+          "layerName",
+          "reference",
+          "presetId",
+          "side",
+          "durationFrames",
+          "offsetFrames",
+          "parameters"
         ]
       },
       {
@@ -4789,6 +5212,19 @@
         ]
       },
       {
+        "type": "remove_animation_preset_plugin",
+        "domain": "advancedRendering",
+        "required": [
+          "type",
+          "reference"
+        ],
+        "inputKeys": [
+          "type",
+          "compositionId",
+          "reference"
+        ]
+      },
+      {
         "type": "remove_asset",
         "domain": "assetsMedia",
         "required": [
@@ -4952,6 +5388,19 @@
           "layerName",
           "property",
           "keyframeId"
+        ]
+      },
+      {
+        "type": "remove_renderer_plugin",
+        "domain": "advancedRendering",
+        "required": [
+          "type",
+          "reference"
+        ],
+        "inputKeys": [
+          "type",
+          "compositionId",
+          "reference"
         ]
       },
       {
@@ -5125,7 +5574,8 @@
           "frameRate",
           "updateTransitionFrames",
           "updateInterruption",
-          "backgroundColor"
+          "backgroundColor",
+          "crop"
         ]
       },
       {
@@ -5182,6 +5632,23 @@
           "layerId",
           "layerName",
           "bindings"
+        ]
+      },
+      {
+        "type": "set_layer_crop",
+        "domain": "assetsMedia",
+        "required": [
+          "type",
+          "crop"
+        ],
+        "inputKeys": [
+          "type",
+          "compositionId",
+          "layerId",
+          "layerName",
+          "crop",
+          "coordinateSpace",
+          "frame"
         ]
       },
       {
@@ -5749,6 +6216,7 @@
     "elementTypes": [
       "rectangle",
       "ellipse",
+      "chart",
       "text",
       "image",
       "path",
@@ -5833,70 +6301,46 @@
           "line": 47
         }
       ],
-      "text": [
+      "chart": [
         {
           "name": "type",
           "optional": false,
-          "type": "'text'",
+          "type": "'chart'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 77
+          "line": 236
         },
         {
-          "name": "content",
-          "optional": false,
-          "type": "string",
-          "comment": "",
-          "source": "packages/scene-model/src/types.ts",
-          "line": 78
-        },
-        {
-          "name": "color",
-          "optional": false,
-          "type": "string",
-          "comment": "",
-          "source": "packages/scene-model/src/types.ts",
-          "line": 79
-        },
-        {
-          "name": "fill",
+          "name": "provider",
           "optional": true,
-          "type": "Paint",
-          "comment": "/** Absent retains the legacy solid text color. */",
+          "type": "RendererPluginReference | null",
+          "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 81
+          "line": 237
         },
         {
-          "name": "strokeColor",
+          "name": "preset",
           "optional": false,
-          "type": "string",
-          "comment": "/** Glyph outline colour; transparent with zero width preserves legacy rendering. */",
+          "type": "ChartPreset",
+          "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 83
+          "line": 238
         },
         {
-          "name": "strokePaint",
-          "optional": true,
-          "type": "ShaderPaint",
-          "comment": "/** Independent procedural glyph outline; absent uses strokeColor. */",
-          "source": "packages/scene-model/src/types.ts",
-          "line": 85
-        },
-        {
-          "name": "strokeWidth",
+          "name": "data",
           "optional": false,
-          "type": "number",
-          "comment": "/** Full CSS/SVG text-stroke width in authored composition pixels. */",
+          "type": "{\n    labels: string[];\n    datasets: Array<{\n      label: string;\n      data: number[];\n      backgroundColor: string | string[];\n      borderColor: string;\n    }>;\n  }",
+          "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 87
+          "line": 239
         },
         {
-          "name": "fontFamily",
+          "name": "textColor",
           "optional": false,
           "type": "string",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 88
+          "line": 248
         },
         {
           "name": "fontSize",
@@ -5904,7 +6348,105 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 89
+          "line": 249
+        },
+        {
+          "name": "showLegend",
+          "optional": false,
+          "type": "boolean",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 250
+        },
+        {
+          "name": "showGrid",
+          "optional": false,
+          "type": "boolean",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 251
+        },
+        {
+          "name": "animation",
+          "optional": true,
+          "type": "ChartAnimation",
+          "comment": "/** Absent preserves the static rendering of charts authored before animation support. */",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 253
+        }
+      ],
+      "text": [
+        {
+          "name": "type",
+          "optional": false,
+          "type": "'text'",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 283
+        },
+        {
+          "name": "content",
+          "optional": false,
+          "type": "string",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 284
+        },
+        {
+          "name": "color",
+          "optional": false,
+          "type": "string",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 285
+        },
+        {
+          "name": "fill",
+          "optional": true,
+          "type": "Paint",
+          "comment": "/** Absent retains the legacy solid text color. */",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 287
+        },
+        {
+          "name": "strokeColor",
+          "optional": false,
+          "type": "string",
+          "comment": "/** Glyph outline colour; transparent with zero width preserves legacy rendering. */",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 289
+        },
+        {
+          "name": "strokePaint",
+          "optional": true,
+          "type": "ShaderPaint",
+          "comment": "/** Independent procedural glyph outline; absent uses strokeColor. */",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 291
+        },
+        {
+          "name": "strokeWidth",
+          "optional": false,
+          "type": "number",
+          "comment": "/** Full CSS/SVG text-stroke width in authored composition pixels. */",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 293
+        },
+        {
+          "name": "fontFamily",
+          "optional": false,
+          "type": "string",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 294
+        },
+        {
+          "name": "fontSize",
+          "optional": false,
+          "type": "number",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 295
         },
         {
           "name": "fontWeight",
@@ -5912,7 +6454,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 90
+          "line": 296
         },
         {
           "name": "fontVariantNumeric",
@@ -5920,7 +6462,7 @@
           "type": "FontVariantNumeric",
           "comment": "/** Static CSS numeric glyph shaping; independent of rich TextRuns and TextAnimation. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 92
+          "line": 298
         },
         {
           "name": "textAlign",
@@ -5928,7 +6470,7 @@
           "type": "'left' | 'center' | 'right'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 93
+          "line": 299
         },
         {
           "name": "lineHeight",
@@ -5936,7 +6478,7 @@
           "type": "number",
           "comment": "/** Unitless line-height multiplier retained across font-size changes. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 95
+          "line": 301
         },
         {
           "name": "letterSpacing",
@@ -5944,7 +6486,7 @@
           "type": "number",
           "comment": "/** Additional tracking in authored composition pixels. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 97
+          "line": 303
         },
         {
           "name": "textTransform",
@@ -5952,7 +6494,7 @@
           "type": "'none' | 'uppercase' | 'lowercase' | 'capitalize'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 98
+          "line": 304
         },
         {
           "name": "verticalAlign",
@@ -5960,7 +6502,7 @@
           "type": "'top' | 'middle' | 'bottom'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 99
+          "line": 305
         },
         {
           "name": "baselineShift",
@@ -5968,7 +6510,7 @@
           "type": "number",
           "comment": "/** Positive values move the first baseline down inside the authored box. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 101
+          "line": 307
         },
         {
           "name": "minFontSize",
@@ -5976,7 +6518,7 @@
           "type": "number",
           "comment": "/** Absolute legibility floor used by shrink-to-fit. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 103
+          "line": 309
         },
         {
           "name": "overflowPolicy",
@@ -5984,7 +6526,7 @@
           "type": "'visible' | 'clip' | 'ellipsis'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 104
+          "line": 310
         },
         {
           "name": "overflowWrap",
@@ -5992,7 +6534,7 @@
           "type": "'normal' | 'anywhere'",
           "comment": "/** Emergency intra-word breaks in wrapping DOM text; normal preserves legacy behavior. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 106
+          "line": 312
         },
         {
           "name": "autoFit",
@@ -6000,7 +6542,7 @@
           "type": "'auto-size' | 'shrink-to-fit' | 'fit-to-width' | 'squeeze' | 'fixed'",
           "comment": "/** Squeeze deliberately scales glyph width and height independently to fill the authored box. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 108
+          "line": 314
         },
         {
           "name": "runs",
@@ -6008,7 +6550,7 @@
           "type": "TextRun[]",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 109
+          "line": 315
         },
         {
           "name": "direction",
@@ -6016,7 +6558,7 @@
           "type": "'auto' | 'ltr' | 'rtl'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 110
+          "line": 316
         },
         {
           "name": "language",
@@ -6024,7 +6566,7 @@
           "type": "string",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 111
+          "line": 317
         },
         {
           "name": "textAnimation",
@@ -6032,7 +6574,7 @@
           "type": "TextAnimation",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 112
+          "line": 318
         }
       ],
       "image": [
@@ -6042,7 +6584,7 @@
           "type": "'image'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 116
+          "line": 334
         },
         {
           "name": "src",
@@ -6050,7 +6592,23 @@
           "type": "string | null",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 117
+          "line": 335
+        },
+        {
+          "name": "fit",
+          "optional": true,
+          "type": "MediaPaintFit",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 336
+        },
+        {
+          "name": "crop",
+          "optional": true,
+          "type": "SourceCrop",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 337
         },
         {
           "name": "fill",
@@ -6058,7 +6616,7 @@
           "type": "ShaderPaint | MediaPaint",
           "comment": "/** Procedural paint clipped by the source image alpha; absent retains source pixels. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 119
+          "line": 339
         }
       ],
       "path": [
@@ -6068,7 +6626,7 @@
           "type": "'path'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 128
+          "line": 348
         },
         {
           "name": "overflow",
@@ -6076,7 +6634,7 @@
           "type": "'visible'",
           "comment": "/** Point-edited paths may extend beyond their original viewBox. Older paths stay clipped. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 130
+          "line": 350
         },
         {
           "name": "d",
@@ -6084,7 +6642,7 @@
           "type": "string",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 131
+          "line": 351
         },
         {
           "name": "fill",
@@ -6092,7 +6650,7 @@
           "type": "Paint",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 132
+          "line": 352
         },
         {
           "name": "fillRule",
@@ -6100,7 +6658,7 @@
           "type": "'nonzero' | 'evenodd'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 133
+          "line": 353
         },
         {
           "name": "strokeColor",
@@ -6108,7 +6666,7 @@
           "type": "string",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 134
+          "line": 354
         },
         {
           "name": "strokeWidth",
@@ -6116,7 +6674,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 135
+          "line": 355
         },
         {
           "name": "viewBoxWidth",
@@ -6124,7 +6682,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 136
+          "line": 356
         },
         {
           "name": "viewBoxHeight",
@@ -6132,7 +6690,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 137
+          "line": 357
         },
         {
           "name": "stretchInsets",
@@ -6140,7 +6698,7 @@
           "type": "{ left: number; right: number; top: number; bottom: number }",
           "comment": "/** Optional nine-slice source insets; destination edge bands retain these pixel sizes. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 139
+          "line": 359
         }
       ],
       "pattern": [
@@ -6150,7 +6708,7 @@
           "type": "'pattern'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 209
+          "line": 429
         },
         {
           "name": "patternId",
@@ -6158,7 +6716,7 @@
           "type": "string",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 210
+          "line": 430
         },
         {
           "name": "definition",
@@ -6166,7 +6724,7 @@
           "type": "TilingPattern",
           "comment": "/** Resolved by the compiler/preview; never an independent authoring copy. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 212
+          "line": 432
         },
         {
           "name": "fill",
@@ -6174,7 +6732,7 @@
           "type": "Paint",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 213
+          "line": 433
         },
         {
           "name": "strokeColor",
@@ -6182,7 +6740,7 @@
           "type": "string",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 214
+          "line": 434
         },
         {
           "name": "strokeWidth",
@@ -6190,7 +6748,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 215
+          "line": 435
         }
       ],
       "image-sequence": [
@@ -6200,7 +6758,7 @@
           "type": "'image-sequence'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 227
+          "line": 447
         },
         {
           "name": "frames",
@@ -6208,7 +6766,7 @@
           "type": "string[]",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 228
+          "line": 448
         },
         {
           "name": "fps",
@@ -6216,7 +6774,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 229
+          "line": 449
         },
         {
           "name": "loop",
@@ -6224,7 +6782,23 @@
           "type": "boolean",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 230
+          "line": 450
+        },
+        {
+          "name": "fit",
+          "optional": true,
+          "type": "MediaPaintFit",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 451
+        },
+        {
+          "name": "crop",
+          "optional": true,
+          "type": "SourceCrop",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 452
         },
         {
           "name": "fill",
@@ -6232,7 +6806,7 @@
           "type": "ShaderPaint | MediaPaint",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 231
+          "line": 453
         }
       ],
       "lottie": [
@@ -6242,7 +6816,7 @@
           "type": "'lottie'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 251
+          "line": 473
         },
         {
           "name": "animationData",
@@ -6250,7 +6824,7 @@
           "type": "LottieAnimationData | null",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 252
+          "line": 474
         },
         {
           "name": "speed",
@@ -6258,7 +6832,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 253
+          "line": 475
         },
         {
           "name": "fill",
@@ -6266,7 +6840,7 @@
           "type": "ShaderPaint | MediaPaint",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 254
+          "line": 476
         }
       ],
       "shader": [
@@ -6276,7 +6850,7 @@
           "type": "'shader'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 281
+          "line": 503
         },
         {
           "name": "name",
@@ -6284,7 +6858,7 @@
           "type": "string",
           "comment": "/** Optional author-facing resource name; absent uses the object and paint slot. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 283
+          "line": 505
         },
         {
           "name": "fragmentSource",
@@ -6292,7 +6866,7 @@
           "type": "string",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 284
+          "line": 506
         },
         {
           "name": "speed",
@@ -6300,7 +6874,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 285
+          "line": 507
         },
         {
           "name": "resolutionScale",
@@ -6308,7 +6882,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 286
+          "line": 508
         },
         {
           "name": "parameters",
@@ -6316,7 +6890,7 @@
           "type": "Record<string, ShaderParameterValue>",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 287
+          "line": 509
         },
         {
           "name": "inputImage",
@@ -6324,7 +6898,15 @@
           "type": "ShaderImageInput",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 288
+          "line": 510
+        },
+        {
+          "name": "packProvenance",
+          "optional": true,
+          "type": "ShaderPackProvenance",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 511
         }
       ],
       "media": [
@@ -6334,7 +6916,7 @@
           "type": "'media'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 298
+          "line": 521
         },
         {
           "name": "source",
@@ -6342,7 +6924,7 @@
           "type": "MediaPaintSource",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 299
+          "line": 522
         },
         {
           "name": "fit",
@@ -6350,7 +6932,15 @@
           "type": "MediaPaintFit",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 300
+          "line": 523
+        },
+        {
+          "name": "crop",
+          "optional": true,
+          "type": "SourceCrop",
+          "comment": "",
+          "source": "packages/scene-model/src/types.ts",
+          "line": 524
         },
         {
           "name": "positionX",
@@ -6358,7 +6948,7 @@
           "type": "number",
           "comment": "/** Normalized focal point used by cover/contain placement. */",
           "source": "packages/scene-model/src/types.ts",
-          "line": 302
+          "line": 526
         },
         {
           "name": "positionY",
@@ -6366,7 +6956,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 303
+          "line": 527
         },
         {
           "name": "loop",
@@ -6374,7 +6964,7 @@
           "type": "boolean",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 304
+          "line": 528
         },
         {
           "name": "speed",
@@ -6382,7 +6972,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 305
+          "line": 529
         },
         {
           "name": "offsetMs",
@@ -6390,7 +6980,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 306
+          "line": 530
         },
         {
           "name": "trimEndMs",
@@ -6398,7 +6988,7 @@
           "type": "number | null",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 307
+          "line": 531
         },
         {
           "name": "timelineStartMs",
@@ -6406,7 +6996,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 308
+          "line": 532
         },
         {
           "name": "muted",
@@ -6414,7 +7004,7 @@
           "type": "true",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 309
+          "line": 533
         }
       ],
       "audio": [
@@ -6424,7 +7014,7 @@
           "type": "'audio'",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 313
+          "line": 537
         },
         {
           "name": "src",
@@ -6432,7 +7022,7 @@
           "type": "string | null",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 314
+          "line": 538
         },
         {
           "name": "volume",
@@ -6440,7 +7030,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 315
+          "line": 539
         },
         {
           "name": "loop",
@@ -6448,7 +7038,7 @@
           "type": "boolean",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 316
+          "line": 540
         },
         {
           "name": "trimStartMs",
@@ -6456,7 +7046,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 317
+          "line": 541
         },
         {
           "name": "trimEndMs",
@@ -6464,7 +7054,7 @@
           "type": "number | null",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 318
+          "line": 542
         },
         {
           "name": "timelineStartMs",
@@ -6472,7 +7062,7 @@
           "type": "number",
           "comment": "",
           "source": "packages/scene-model/src/types.ts",
-          "line": 319
+          "line": 543
         }
       ]
     },
@@ -6494,6 +7084,7 @@
       "array"
     ],
     "featureNames": [
+      "cropping",
       "semantics",
       "semanticAuthoring",
       "designSystem",

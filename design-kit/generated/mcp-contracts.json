@@ -1,7 +1,7 @@
 {
   "server": {
     "name": "ograf-editor",
-    "version": "0.22.0"
+    "version": "0.23.0-rc.1"
   },
   "tools": [
     {
@@ -25,6 +25,8 @@
                 "designSystem",
                 "loops",
                 "bindings",
+                "plugins",
+                "templateSets",
                 "editor"
               ]
             }
@@ -118,7 +120,8 @@
                 "transitions",
                 "layout",
                 "patterns",
-                "shaders"
+                "shaders",
+                "plugins"
               ]
             }
           },
@@ -243,7 +246,8 @@
                 "path",
                 "pattern",
                 "image-sequence",
-                "lottie"
+                "lottie",
+                "chart"
               ]
             }
           },
@@ -288,7 +292,7 @@
     {
       "name": "ograf_get_timeline",
       "title": "Get OGraf property timeline",
-      "description": "Read property tracks, lifecycle, local loops; optional layerIds filter. Easing applies to incoming segment.",
+      "description": "Read property tracks, lifecycle and local loops, optionally filtered by layerIds. Easing applies to the incoming segment.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -321,7 +325,7 @@
     {
       "name": "ograf_sample_tracks",
       "title": "Sample resolved OGraf layer geometry",
-      "description": "Sample tracks/bounds/shared lighting/pattern rows; no browser. loopElapsedFrame is absolute on-air time.",
+      "description": "Sample tracks, bounds, shared lighting and pattern rows without a browser. loopElapsedFrame is absolute on-air time.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -380,7 +384,7 @@
     {
       "name": "ograf_render_frame",
       "title": "Render OGraf frame",
-      "description": "Deterministic SVG snapshot for visual inspection; does not modify project.",
+      "description": "Renders a deterministic SVG snapshot for visual inspection without changing the project.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -560,7 +564,7 @@
     {
       "name": "ograf_render_strip",
       "title": "Render OGraf PNG frame strip",
-      "description": "Browser strip, max 12 frames; defaults lifecycle/midpoints. maxDimension per tile. URL TTL 5m; inline PNG opt-in.",
+      "description": "Browser strip, up to 12 frames; default lifecycle/midpoints. maxDimension per tile. URL lasts 5 min; inline PNG opt-in.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -621,7 +625,7 @@
     {
       "name": "ograf_apply_operations",
       "title": "Apply OGraf operations",
-      "description": "Atomic apply, dry-run, rendered preview, or Accept/Reject proposal.",
+      "description": "Atomic apply, dry-run, preview, or Accept/Reject proposal.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1153,6 +1157,44 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "remove_renderer_plugin"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "version": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "sha256"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "reference"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "set_project_metadata"
                     },
                     "thumbnailFrame": {
@@ -1247,6 +1289,39 @@
                     },
                     "backgroundColor": {
                       "type": "string"
+                    },
+                    "crop": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "number"
+                            },
+                            "y": {
+                              "type": "number"
+                            },
+                            "width": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            "height": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y",
+                            "width",
+                            "height"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -2458,6 +2533,36 @@
                               "type": "number",
                               "minimum": 0,
                               "maximum": 1
+                            },
+                            "crop": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "width": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "height": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "sourceAspectRatio": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "width",
+                                "height"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -2793,6 +2898,36 @@
                               "type": "number",
                               "minimum": 0,
                               "maximum": 1
+                            },
+                            "crop": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "width": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "height": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "sourceAspectRatio": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "width",
+                                "height"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -2848,6 +2983,7 @@
                       "enum": [
                         "rectangle",
                         "ellipse",
+                        "chart",
                         "text",
                         "image",
                         "path",
@@ -3987,6 +4123,74 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "set_layer_crop"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "layerId": {
+                      "type": "string"
+                    },
+                    "layerName": {
+                      "type": "string"
+                    },
+                    "crop": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "number"
+                            },
+                            "y": {
+                              "type": "number"
+                            },
+                            "width": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            "height": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y",
+                            "width",
+                            "height"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "coordinateSpace": {
+                      "default": "layer",
+                      "type": "string",
+                      "enum": [
+                        "layer",
+                        "composition"
+                      ]
+                    },
+                    "frame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "crop"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "set_layer_layout"
                     },
                     "compositionId": {
@@ -4209,13 +4413,7 @@
                           "type": "object",
                           "properties": {
                             "style": {
-                              "type": "string",
-                              "enum": [
-                                "fade",
-                                "slide",
-                                "fly",
-                                "focus"
-                              ]
+                              "type": "string"
                             },
                             "durationFrames": {
                               "type": "integer",
@@ -4240,6 +4438,125 @@
                     "side",
                     "spec"
                   ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "apply_animation_preset"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "layerId": {
+                      "type": "string"
+                    },
+                    "layerName": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "version": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "sha256"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "presetId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "side": {
+                      "type": "string",
+                      "enum": [
+                        "in",
+                        "out"
+                      ]
+                    },
+                    "durationFrames": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "offsetFrames": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "reference",
+                    "presetId",
+                    "side",
+                    "durationFrames"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "remove_animation_preset_plugin"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "version": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "sha256"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "reference"
+                  ],
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -7218,7 +7535,7 @@
     {
       "name": "ograf_open_project",
       "title": "Open OGraf editable project",
-      "description": "Open .ogs or legacy .ogeproj in a new authoring session in configured workspace.",
+      "description": "Opens a .ogs file (or legacy .ogeproj source) inside the configured workspace into a new authoring session.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7585,6 +7902,578 @@
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "ograf_get_template_set",
+      "title": "Inspect the open template set",
+      "description": "Read live .ogp templates, inherited defaults, shared controls/assets and an opaque revision token. Editor required; includeProjects is opt-in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeProjects": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "ograf_update_template_set",
+      "title": "Manage templates and shared set defaults",
+      "description": "Apply one live template-set command with the opaque expectedRevision from get_template_set. Creation/reorder/duplicate/copy/paste/rename/removal, defaults/inheritance, and shared control/asset links. confirm:true required for removal or replacing an existing set. File dialogs remain UI actions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operation": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "create"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "new_template"
+                  },
+                  "targetTemplateId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "side": {
+                    "default": "after",
+                    "type": "string",
+                    "enum": [
+                      "before",
+                      "after"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "duplicate_template"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "copy_template"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "paste_template"
+                  },
+                  "targetTemplateId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "side": {
+                    "default": "after",
+                    "type": "string",
+                    "enum": [
+                      "before",
+                      "after"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "remove_template"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "undo_remove"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "activate_template"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "rename_template"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "rename_set"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "reorder_template"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "targetTemplateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "side": {
+                    "type": "string",
+                    "enum": [
+                      "before",
+                      "after"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId",
+                  "targetTemplateId",
+                  "side"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_inheritance"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "inherit": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId",
+                  "inherit"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_defaults"
+                  },
+                  "patch": {
+                    "type": "object",
+                    "properties": {
+                      "width": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 32768
+                      },
+                      "height": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 32768
+                      },
+                      "frameRate": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 240
+                      },
+                      "backgroundColor": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "supportsRealTime": {
+                        "type": "boolean"
+                      },
+                      "supportsNonRealTime": {
+                        "type": "boolean"
+                      },
+                      "updateTransitionFrames": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "updateInterruption": {
+                        "type": "string",
+                        "enum": [
+                          "queue",
+                          "replace"
+                        ]
+                      },
+                      "layout": {
+                        "type": "object",
+                        "properties": {
+                          "showRulers": {
+                            "type": "boolean"
+                          },
+                          "showActionSafe": {
+                            "type": "boolean"
+                          },
+                          "showTitleSafe": {
+                            "type": "boolean"
+                          },
+                          "showCenterMarker": {
+                            "type": "boolean"
+                          },
+                          "dimOutsideCanvas": {
+                            "type": "boolean"
+                          },
+                          "snappingEnabled": {
+                            "type": "boolean"
+                          },
+                          "snapToGrid": {
+                            "type": "boolean"
+                          },
+                          "snapToGuides": {
+                            "type": "boolean"
+                          },
+                          "snapToLayers": {
+                            "type": "boolean"
+                          },
+                          "gridSize": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "snapThreshold": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "boundsMode": {
+                            "type": "string",
+                            "enum": [
+                              "allow",
+                              "contain"
+                            ]
+                          },
+                          "overflowPreview": {
+                            "type": "string",
+                            "enum": [
+                              "visible",
+                              "clip"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "inheritance": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "patch"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_control_value"
+                  },
+                  "controlId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "type",
+                  "controlId",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "bind_control"
+                  },
+                  "controlId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "compositionId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "fieldId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "controlId",
+                  "templateId",
+                  "compositionId",
+                  "fieldId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "bind_asset"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "compositionId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "templateAssetId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "slotId",
+                  "templateId",
+                  "compositionId",
+                  "templateAssetId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_asset_slot_source"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "assetId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "slotId",
+                  "assetId"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "operation"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       },
       "execution": {

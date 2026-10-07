@@ -11,6 +11,8 @@ MCP workflow. These materials add review, provenance, and repeatable source-side
   using generated contracts or claiming current-source evidence.
 - [Authoring protocol](AUTHORING_PROTOCOL.md) and [delivery guide](DELIVERY_GUIDE.md) describe the
   native design and acceptance workflow.
+- [External projects guide](EXTERNAL_PROJECTS_GUIDE.md) explains how to bind the source checkout to
+  a separate, portable creative-workspace root.
 - [Feature evidence guide](FEATURE_EVIDENCE_GUIDE.md) explains the boundary between schema/source
   checks and runtime, visual, export, or round-trip evidence.
 - [Templates](templates/) provide briefs, review records, and operation examples.
