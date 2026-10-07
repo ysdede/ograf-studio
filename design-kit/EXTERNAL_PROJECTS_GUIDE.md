@@ -2,12 +2,14 @@
 
 Keep Studio source and creative project files in separate roots. The bootstrap configuration binds a projects workspace to a Studio source checkout; its resolved physical path can vary by machine. Treat that resolved path, not a copied example path, as authoritative.
 
-| Root | Owns |
-| --- | --- |
+| Root          | Owns                                                                                                                                                           |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Studio source | OGraf application and MCP code, installed Node dependencies, authoring contracts and skills, source locks, and scripts. Run source scripts from this checkout. |
-| Projects root | Creative workspaces, briefs, native designs, project assets, mockups, selected deliverables, and runtime evidence or reports. |
+| Projects root | Creative workspaces, briefs, native designs, project assets, mockups, selected deliverables, and runtime evidence or reports.                                  |
 
 The projects-root wrappers run the design-kit implementation from the bound Studio source while setting `OGRAF_PROJECTS_ROOT` and `OGRAF_WORKSPACE_ROOT` explicitly. Project-relative design and media references resolve under the projects root; native saves and exports are confined to their configured roots. Keep generated workspaces under `design-workspaces/<slug>` and probe reports under `design-kit/reports`.
+
+For a new projects repository, use the reusable [workspace bootstrap templates](PROJECT_WORKSPACE_BOOTSTRAP.md).
 
 ## Start and use the wrappers
 

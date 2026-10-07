@@ -12,7 +12,8 @@
     "Upstream 0.23 template sets, charts, crop, plugins and scene tree",
     "Authoring skill, source-derived design contracts, validators and bounded fixtures",
     "Text layout, numeric fonts, font metadata, box-shadow and scheduled runtime fixes",
-    "MCP capture resilience, external-root support and export/import resource contracts"
+    "MCP capture resilience, external-root support and export/import resource contracts",
+    "Reusable project-root adapter templates and source-locked MCP design workspace bootstrap"
   ],
   "excluded": [
     "Personal creative workspaces and reference designs",
@@ -21,7 +22,7 @@
     "Installed dependencies, build outputs and private machine settings"
   ],
   "verification": {
-    "coreTests": "1886 passed across 273 files",
+    "coreTests": "1890 passed across 273 files",
     "agentToolsAfterSchemaRestoration": "49 passed",
     "mcpTests": "60 passed; catalogue transport timeout excluded and investigated separately",
     "workspaceTypecheck": "passed",
@@ -31,7 +32,9 @@
     "nativeSmoke": "Numeric/data passed; native project certification, captures, save and export observed. Visual and complete runtime acceptance remain partial.",
     "designKitTests": "330 passed across 52 files",
     "designKitTypecheck": "passed",
-    "compiledFieldReview": "107 of 107 fields reviewed; zero missing operation decisions"
+    "compiledFieldReview": "107 of 107 fields reviewed; zero missing operation decisions",
+    "workspaceBootstrap": "Live SDK create and duplicate rejection passed; filesystem root/linked-path guards tested; five adapter relocation tests passed",
+    "inAppPrompt": "Deterministic projection ~9618 estimated tokens under an explicit 9700-token budget; source-only bootstrap guidance excluded"
   },
   "knownLimitations": [
     "DesignPackage batches do not envelop template-set get/update MCP commands.",
@@ -39,5 +42,5 @@
     "Generated repositoryPath fields retain snapshot provenance; portable bootstraps must resolve the actual physical checkout.",
     "Inherited HTTP/SSE catalogue transport issue: raw catalogue response succeeds, while SDK listTools can fail with malformed chunk framing on this Windows environment. The failing baseline test is recorded, not made passing by increasing timeouts."
   ],
-  "sourceDigest": "f8b09149ee6875f7b9be71894c5e72d379b6fbcc094b4a65885eeb04a5cf99ad"
+  "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79"
 }

@@ -3,18 +3,18 @@
   "stage": "starter",
   "delivery": {
     "profile": "dual",
-    "renderer": "REPLACE \u2014 intended renderer and version",
+    "renderer": "REPLACE — intended renderer and version",
     "operatorNotes": [
-      "REPLACE \u2014 operator controls and safe defaults"
+      "REPLACE — operator controls and safe defaults"
     ]
   },
   "target": {
-    "studioVersion": "0.22.0",
-    "sourceDigest": "61489480d15b74537995645ded9ac9a9030b6c87fb1908bce09def801a856935"
+    "studioVersion": "0.23.0-rc.1",
+    "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79"
   },
   "brief": {
-    "name": "REPLACE \u2014 your graphic name",
-    "intent": "REPLACE \u2014 audience, program, graphic purpose and art direction",
+    "name": "REPLACE — your graphic name",
+    "intent": "REPLACE — audience, program, graphic purpose and art direction",
     "hierarchy": [
       "Headline",
       "Supporting role",
@@ -88,7 +88,7 @@
           "required": true,
           "description": "Send the whole object on update to preserve siblings.",
           "defaultValue": {
-            "name": "DEN\u0130Z YILMAZ",
+            "name": "DENİZ YILMAZ",
             "role": "Senior Correspondent"
           },
           "properties": [
@@ -96,7 +96,7 @@
               "key": "name",
               "fieldType": "text",
               "required": true,
-              "defaultValue": "DEN\u0130Z YILMAZ",
+              "defaultValue": "DENİZ YILMAZ",
               "constraints": {
                 "maxLength": 32
               }
@@ -156,7 +156,7 @@
             "height": 58
           },
           "element": {
-            "content": "DEN\u0130Z YILMAZ",
+            "content": "DENİZ YILMAZ",
             "color": "#14243a",
             "fontFamily": "Arial, sans-serif",
             "fontSize": 48,
@@ -434,8 +434,8 @@
       "name": "Turkish Unicode",
       "payload": {
         "identity": {
-          "name": "\u00c7A\u011eRI \u015e\u0130M\u015eEK",
-          "role": "\u0130stanbul \u2014 Canl\u0131"
+          "name": "ÇAĞRI ŞİMŞEK",
+          "role": "İstanbul — Canlı"
         }
       },
       "expectedSchema": "valid",
@@ -443,7 +443,7 @@
         {
           "layer": "headline",
           "property": "content",
-          "expected": "\u00c7A\u011eRI \u015e\u0130M\u015eEK"
+          "expected": "ÇAĞRI ŞİMŞEK"
         }
       ]
     },
@@ -562,51 +562,51 @@
   "domains": {
     "visualStructure": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide visualStructure, its fields and acceptance checks"
+      "gap": "REPLACE — decide visualStructure, its fields and acceptance checks"
     },
     "elements": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide elements, its fields and acceptance checks"
+      "gap": "REPLACE — decide elements, its fields and acceptance checks"
     },
     "typography": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide typography, its fields and acceptance checks"
+      "gap": "REPLACE — decide typography, its fields and acceptance checks"
     },
     "paintEffects": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide paintEffects, its fields and acceptance checks"
+      "gap": "REPLACE — decide paintEffects, its fields and acceptance checks"
     },
     "brandKit": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide brandKit, its fields and acceptance checks"
+      "gap": "REPLACE — decide brandKit, its fields and acceptance checks"
     },
     "data": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide data, its fields and acceptance checks"
+      "gap": "REPLACE — decide data, its fields and acceptance checks"
     },
     "repeatedData": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide repeatedData, its fields and acceptance checks"
+      "gap": "REPLACE — decide repeatedData, its fields and acceptance checks"
     },
     "timelineMotion": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide timelineMotion, its fields and acceptance checks"
+      "gap": "REPLACE — decide timelineMotion, its fields and acceptance checks"
     },
     "rulesActions": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide rulesActions, its fields and acceptance checks"
+      "gap": "REPLACE — decide rulesActions, its fields and acceptance checks"
     },
     "assetsMedia": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide assetsMedia, its fields and acceptance checks"
+      "gap": "REPLACE — decide assetsMedia, its fields and acceptance checks"
     },
     "advancedRendering": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide advancedRendering, its fields and acceptance checks"
+      "gap": "REPLACE — decide advancedRendering, its fields and acceptance checks"
     },
     "delivery": {
       "status": "blocked",
-      "gap": "REPLACE \u2014 decide delivery, its fields and acceptance checks"
+      "gap": "REPLACE — decide delivery, its fields and acceptance checks"
     }
   },
   "runtimeCases": {

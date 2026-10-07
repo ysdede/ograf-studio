@@ -10,7 +10,7 @@
   },
   "target": {
     "studioVersion": "0.23.0-rc.1",
-    "sourceDigest": "f8b09149ee6875f7b9be71894c5e72d379b6fbcc094b4a65885eeb04a5cf99ad"
+    "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79"
   },
   "brief": {
     "name": "Contract example — two steps and a local loop",

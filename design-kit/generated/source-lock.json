@@ -8,11 +8,11 @@
     "offlineVerified": true,
     "historicalImportCommit": null
   },
-  "repositoryPath": "N:\\github\\ysdede\\ograf-studio-integration",
-  "generatedAt": "2026-10-07T22:36:29.755Z",
-  "commit": "ad3cde3b26154d6c830d6f55a498fdcfe287b016",
+  "repositoryPath": "N:\\github\\ysdede\\ograf-studio-dev",
+  "generatedAt": "2026-10-07T23:11:36.834Z",
+  "commit": "1b57a5a1dbfb3b8fe06a5a0443aec72b66ebc759",
   "provenance": "git-worktree",
-  "sourceDigest": "f8b09149ee6875f7b9be71894c5e72d379b6fbcc094b4a65885eeb04a5cf99ad",
+  "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79",
   "sources": [
     {
       "file": "apps/editor/package.json",
@@ -1184,7 +1184,7 @@
     },
     {
       "file": "apps/mcp-server/src/workspace.ts",
-      "sha256": "95f6f1ea3c3f4341bfcbee1b83ce1268e444a0a0c4a096594daade8123428493"
+      "sha256": "bbdedcafd166722eaafeed591bcacab7fc76c9f2c62092cd37d8a4dc34fab083"
     },
     {
       "file": "design-kit/compiled-field-baseline.json",
@@ -1256,11 +1256,11 @@
     },
     {
       "file": "packages/agent-tools/src/generatedInAppPrompt.ts",
-      "sha256": "f1f88388e974c47c4e6d5a741b4f81cc6a00633cd7b719e49f56cd9454207fdd"
+      "sha256": "3bb54b2be0128f102866d86f9984ab8eb80b85b3b8e5edf02570081abbbfc39d"
     },
     {
       "file": "packages/agent-tools/src/inAppPromptProjection.ts",
-      "sha256": "4dd6bf10590073ae18d4ce474816a0a8e2d302397df72eb7d88c049342a0a8ed"
+      "sha256": "62f40e7b28563b681dc41cfb7d7fc6f03b57dd55c3ae5a17c861b1c27f225fd7"
     },
     {
       "file": "packages/agent-tools/src/inAppTools.ts",
@@ -1272,7 +1272,7 @@
     },
     {
       "file": "packages/agent-tools/src/ports.ts",
-      "sha256": "fdc43740354b0f03a885b71f37225318cfcfde03efdedced0084e4dbc0c1b2a8"
+      "sha256": "f67b6383d846fb25e29e44416eb59964b9547eb6a9c6c76094ab07ac125c647f"
     },
     {
       "file": "packages/agent-tools/src/projectFiles.ts",
@@ -1288,7 +1288,7 @@
     },
     {
       "file": "packages/agent-tools/src/toolRecords.ts",
-      "sha256": "b7188c4ed53b9b0cb05dd076aded2808b3ef98ef167d1f9db29218301454da4f"
+      "sha256": "dd282b11937f7bee03f69ed3ae183eaf072cb71a836e76ef4a278c9c73424b1e"
     },
     {
       "file": "packages/authoring-core/package.json",
@@ -2016,7 +2016,7 @@
     },
     {
       "file": "skills/ograf-authoring/SKILL.md",
-      "sha256": "50cda4ba7fbf06dd8dc1da6f89cd738aeaf5c440ab51a0dae52942bb6988da20"
+      "sha256": "b7852b9ab399688da81b19228772ca201eab76478b831accd79f5c836dc68856"
     },
     {
       "file": "skills/ograf-authoring/references/animation-plugins.md",
