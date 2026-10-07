@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-const MAX_ESTIMATED_TOKENS = 9_300;
+// Allow the restored numeric-font and box-shadow renderer constraints; source-only
+// bootstrap guidance remains excluded from the in-app agent.
+const MAX_ESTIMATED_TOKENS = 9_700;
 const SOURCE_PATHS = [
   'skills/ograf-authoring/SKILL.md',
   'skills/ograf-authoring/references/tool-workflows.md',
@@ -9,6 +11,10 @@ const SOURCE_PATHS = [
 ] as const;
 
 export const STRIPPED_IN_APP_GUIDANCE = [
+  '## Full source design-kit workflow',
+  'design-kit/',
+  'ograf_bootstrap_workspace',
+  'For production design-kit submissions',
   '## Template sets and cropping',
   'Template-set operations require the connected editor.',
   './references/template-sets-and-crops.md',
