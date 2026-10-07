@@ -38,6 +38,16 @@ const POSE = {
 };
 
 describe('compileDescriptor', () => {
+  it('preserves numeric font variant in compiled text element transport', () => {
+    const text = createLayerOfKind('text');
+    if (text.element.type !== 'text') throw new Error('Expected text layer.');
+    text.element.fontVariantNumeric = 'tabular-nums';
+    const descriptor = compileDescriptor(compositionWith([text]));
+    expect(descriptor.layers[0]!.element).toMatchObject({
+      type: 'text',
+      fontVariantNumeric: 'tabular-nums',
+    });
+  });
   it('publishes typewriter replay duration on its OGraf custom action', () => {
     const text = createLayerOfKind('text');
     if (text.element.type !== 'text') throw new Error('Expected text layer.');
