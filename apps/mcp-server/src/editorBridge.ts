@@ -609,7 +609,7 @@ export class EditorBridge {
         'Certification requires OGraf Studio to be open and connected to the local MCP server.',
       );
     }
-    this.#assertResponsive('certification', timeoutMs);
+    // Heartbeat latency is advisory; this request has its own bounded deadline.
     if (!this.#certificationRegistryHealthy) {
       throw new Error(
         'Certification is unavailable because the page custom-element registry is unhealthy. Reload the editor tab and retry.',
@@ -632,7 +632,7 @@ export class EditorBridge {
         'Capture requires OGraf Studio to be open and connected to the local MCP server.',
       );
     }
-    this.#assertResponsive('capture', timeoutMs);
+    // Heartbeat latency is advisory; this request has its own bounded deadline.
     const requestId = randomUUID();
     const result = await new Promise<BrowserCaptureResult>((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -652,7 +652,7 @@ export class EditorBridge {
         'Frame-strip rendering requires OGraf Studio to be open and connected to the local MCP server.',
       );
     }
-    this.#assertResponsive('frame-strip rendering', timeoutMs);
+    // Heartbeat latency is advisory; this request has its own bounded deadline.
     const requestId = randomUUID();
     const result = await new Promise<BrowserStripResult>((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -674,7 +674,7 @@ export class EditorBridge {
         'Text measurement requires OGraf Studio to be open and connected to the local MCP server.',
       );
     }
-    this.#assertResponsive('text measurement', timeoutMs);
+    // Heartbeat latency is advisory; this request has its own bounded deadline.
     const requestId = randomUUID();
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -731,25 +731,11 @@ export class EditorBridge {
     const health = this.health;
     const latency = health.latencyMs === null ? 'unavailable' : `${health.latencyMs} ms`;
     const remedy = health.connected
-      ? 'The editor tab is likely backgrounded or minimised, which can throttle its main thread and requestAnimationFrame. Bring the editor tab to the foreground and retry.'
+      ? 'The editor may be busy or its rendering callbacks throttled. For a visible browser, bring the editor tab to the foreground and retry. For a headless runner, inspect renderer load and retry when it is idle.'
       : 'Open OGraf Studio and keep it connected to this MCP server, then retry.';
     return new Error(
       `Browser OGraf ${operation} timed out after ${timeoutMs} ms. Bridge heartbeat latency ${latency}. ${remedy} (connected: ${health.connected}, responsive: ${health.responsive})`,
     );
-  }
-
-  #assertResponsive(operation: string, timeoutMs: number): void {
-    const health = this.health;
-    if (
-      health.connected &&
-      !health.responsive &&
-      health.latencyMs !== null &&
-      health.latencyMs > HEARTBEAT_RESPONSIVE_MS
-    ) {
-      throw new Error(
-        `Browser OGraf ${operation} cannot start within its ${timeoutMs} ms timeout because bridge heartbeat latency is already ${health.latencyMs} ms. The editor tab is likely backgrounded or minimised, which can throttle its main thread and requestAnimationFrame. Bring the editor tab to the foreground and retry. (connected: true, responsive: false)`,
-      );
-    }
   }
 
   #pruneCaptureAssets(): void {
