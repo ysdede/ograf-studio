@@ -31,6 +31,7 @@ function styledRanges(runs: TextRun[]): StyledRange[] {
 }
 
 function applyRunStyle(element: HTMLElement, run: TextRun): void {
+  element.style.fontSize = 'inherit';
   if (run.color) element.style.color = run.color;
   if (run.fontWeight !== undefined) element.style.fontWeight = String(run.fontWeight);
   if (run.fontStyle) element.style.fontStyle = run.fontStyle;
@@ -67,6 +68,8 @@ function appendStyledText(
 /** Keep vertical alignment on the flex parent; CSS ellipsis paints on this block flow. */
 function createTextFlow(content: HTMLElement, element: TextElement): HTMLElement {
   const flow = content.ownerDocument.createElement('span');
+  flow.dataset.ografTextFlow = 'true';
+  flow.style.fontSize = 'inherit';
   flow.style.display = 'block';
   flow.style.width = '100%';
   // Squeeze measures and scales the natural full text instead of truncating a fixed line.

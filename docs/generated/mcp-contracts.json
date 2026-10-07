@@ -461,6 +461,7 @@
                       "enum": [
                         "blur",
                         "drop-shadow",
+                        "box-shadow",
                         "glow",
                         "brightness",
                         "contrast",

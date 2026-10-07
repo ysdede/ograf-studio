@@ -18,6 +18,7 @@ import {
 } from '@ograf-editor/scene-model';
 import { createOGrafAuthoringHost } from './index';
 import {
+  IN_APP_AGENT_TOOL_NAMES,
   createOGrafToolRecords,
   filterInAppToolRecords,
   providerToolWireBytes,
@@ -927,10 +928,10 @@ describe('OGraf MCP authoring host', () => {
     ).toContain('iChannel0=input');
   });
 
-  it('renders a bounded fourteen-tool in-app surface from the same canonical records', () => {
+  it('renders the bounded canonical in-app surface from the same canonical records', () => {
     const records = createOGrafToolRecords(host.workspace, host.bridge);
     const inApp = filterInAppToolRecords(records);
-    expect(inApp).toHaveLength(14);
+    expect(inApp.map((tool) => tool.name).sort()).toEqual([...IN_APP_AGENT_TOOL_NAMES].sort());
     expect(inApp.map((tool) => tool.name)).not.toEqual(
       expect.arrayContaining([
         'ograf_certify_project',

@@ -127,7 +127,9 @@ describe('gradient glyph clipping across paint sampling', () => {
       }),
     );
     expect(host.firstElementChild!.style.fontSize).toBe('76px');
-    expect(host.firstElementChild!.firstElementChild!.style).toMatchObject({
+    const flow = host.querySelector('[data-ograf-text-flow="true"]')!;
+    expect((flow as HTMLElement).style.fontSize).toBe('inherit');
+    expect((flow.firstElementChild as HTMLElement).style).toMatchObject({
       fontSize: 'inherit',
       fontStyle: 'italic',
       fontWeight: '800',
