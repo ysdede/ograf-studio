@@ -5,11 +5,22 @@ import { compilePreviewDescriptor } from './previewDescriptor';
 
 it('resolves browser font URLs without changing native export references or registration metadata', () => {
   const composition = createProject().compositions[0]!;
-  const font = createAsset({ kind: 'font', name: 'Fixture', mimeType: 'font/ttf', dataUri: 'data:font/ttf;base64,AA==', fontFamily: 'Fixture', fontWeight: '700', fontStyle: 'italic' });
+  const font = createAsset({
+    kind: 'font',
+    name: 'Fixture',
+    mimeType: 'font/ttf',
+    dataUri: 'data:font/ttf;base64,AA==',
+    fontFamily: 'Fixture',
+    fontWeight: '700',
+    fontStyle: 'italic',
+  });
   composition.assets.push(font);
   const native = compileDescriptor(composition);
-  expect(native.fonts[0]!.source).toBe(`asset:${font.id}`);
-  expect(compilePreviewDescriptor(composition)).toEqual({ ...native, fonts: [{ ...native.fonts[0]!, source: font.dataUri }] });
+  expect(native.fonts![0]!.source).toBe(`asset:${font.id}`);
+  expect(compilePreviewDescriptor(composition)).toEqual({
+    ...native,
+    fonts: [{ ...native.fonts![0]!, source: font.dataUri }],
+  });
   expect(compileDescriptor(composition)).toEqual(native);
 });
 

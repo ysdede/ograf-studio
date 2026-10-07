@@ -7,7 +7,7 @@ export function compilePreviewDescriptor(composition: Composition) {
   const descriptor = compileDescriptor(composition);
   return {
     ...descriptor,
-    fonts: descriptor.fonts.map((font) => ({
+    fonts: (descriptor.fonts ?? []).map((font) => ({
       ...font,
       source: resolveAssetValue(font.source, composition.assets),
     })),

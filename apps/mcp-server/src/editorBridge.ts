@@ -694,7 +694,7 @@ export class EditorBridge {
       throw new Error('Template-set tools require the live editor to be connected.');
     if (!this.#templateSetsReady)
       throw new Error('Reload the editor to enable the updated template-set API.');
-    this.#assertResponsive('template-set operation', timeoutMs);
+    // Heartbeat latency is advisory; the request retains its expiry and deadline.
     const requestId = randomUUID();
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {

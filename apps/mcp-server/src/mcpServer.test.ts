@@ -874,10 +874,22 @@ describe('OGraf MCP authoring host', () => {
   it('initializes through the compatible authoring HTTP route', async () => {
     const port = (host.httpServer.address() as AddressInfo).port;
     const response = await fetch(`http://127.0.0.1:${port}/authoring`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {
-        protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'route-regression', version: '1' },
-      } }), signal: AbortSignal.timeout(5000),
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-03-26',
+          capabilities: {},
+          clientInfo: { name: 'route-regression', version: '1' },
+        },
+      }),
+      signal: AbortSignal.timeout(5000),
     });
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('"name":"ograf-editor"');
@@ -3015,22 +3027,84 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
         const message = JSON.parse(raw.toString());
         // Leave the advisory heartbeat pending to reproduce the slow-renderer case.
         if (message.type === 'heartbeat.request') resolve();
-        if (message.type === 'capture.request') socket.send(JSON.stringify({
-          type: 'capture.result', requestId: message.requestId,
-          result: { mimeType: 'image/png',
-            data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+XcJR8QAAAABJRU5ErkJggg==',
-            width: 1, height: 1 },
-        }));
+        if (message.type === 'capture.request')
+          socket.send(
+            JSON.stringify({
+              type: 'capture.result',
+              requestId: message.requestId,
+              result: {
+                mimeType: 'image/png',
+                data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+XcJR8QAAAABJRU5ErkJggg==',
+                width: 1,
+                height: 1,
+              },
+            }),
+          );
       });
     });
-    socket.send(JSON.stringify({ type: 'editor.hello', project: host.workspace.get('editor').snapshot().project }));
+    socket.send(
+      JSON.stringify({
+        type: 'editor.hello',
+        project: host.workspace.get('editor').snapshot().project,
+      }),
+    );
     await heartbeatRequested;
     await new Promise((resolve) => setTimeout(resolve, 850));
     expect(host.bridge.health.responsive).toBe(false);
-    const capture = await host.bridge.capture({ target: 'composition',
-      project: host.workspace.get('editor').snapshot().project, frame: 0,
-      maxDimension: 64, matte: 'checker' }, 2000);
+    const capture = await host.bridge.capture(
+      {
+        target: 'composition',
+        project: host.workspace.get('editor').snapshot().project,
+        frame: 0,
+        maxDimension: 64,
+        matte: 'checker',
+      },
+      2000,
+    );
     expect(capture).toMatchObject({ mimeType: 'image/png', width: 1, height: 1 });
+  });
+
+  it('dispatches template-set reads despite advisory heartbeat latency and preserves expiry', async () => {
+    const port = (host.httpServer.address() as AddressInfo).port;
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/editor`);
+    testEditorSocket = socket;
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve);
+      socket.once('error', reject);
+    });
+    let expiresAt = 0;
+    const heartbeatRequested = new Promise<void>((resolve) => {
+      socket.on('message', (raw) => {
+        const message = JSON.parse(raw.toString());
+        if (message.type === 'heartbeat.request') resolve();
+        if (message.type === 'template-set.request') {
+          expiresAt = message.expiresAt;
+          socket.send(
+            JSON.stringify({
+              type: 'template-set.result',
+              requestId: message.requestId,
+              result: { revision: 'fixture' },
+            }),
+          );
+        }
+      });
+    });
+    socket.send(
+      JSON.stringify({
+        type: 'editor.hello',
+        capabilities: ['template-sets-v1'],
+        project: host.workspace.get('editor').snapshot().project,
+      }),
+    );
+    await heartbeatRequested;
+    await new Promise((resolve) => setTimeout(resolve, 850));
+    expect(host.bridge.health.responsive).toBe(false);
+    const before = Date.now();
+    expect(await host.bridge.requestTemplateSet({ action: 'read' }, 2000)).toMatchObject({
+      revision: 'fixture',
+    });
+    expect(expiresAt).toBeGreaterThanOrEqual(before + 2000);
+    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 2000);
   });
 
   it('keeps editor hello revision-neutral and surfaces divergent tab state as a conflict', async () => {

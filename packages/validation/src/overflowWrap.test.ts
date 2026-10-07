@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createLayerOfKind,
-  createProject,
-  createShaderElement,
-  type TextElement,
-} from '@ograf-editor/scene-model';
+import { createLayerOfKind, createProject, createShaderElement } from '@ograf-editor/scene-model';
 import { validateProject } from '@ograf-editor/validation';
 
 describe('TextElement.overflowWrap validation proposal', () => {
