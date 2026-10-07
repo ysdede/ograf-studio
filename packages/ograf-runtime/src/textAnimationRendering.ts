@@ -1,3 +1,4 @@
+import { fontFamilyToCss } from './fontFamily';
 import {
   isAnimatedTextSegment,
   normalizeTextAnimation,
@@ -33,7 +34,7 @@ function applyRunStyle(element: HTMLElement, run: TextRun): void {
   if (run.color) element.style.color = run.color;
   if (run.fontWeight !== undefined) element.style.fontWeight = String(run.fontWeight);
   if (run.fontStyle) element.style.fontStyle = run.fontStyle;
-  if (run.fontFamily) element.style.fontFamily = run.fontFamily;
+  if (run.fontFamily) element.style.fontFamily = fontFamilyToCss(run.fontFamily);
 }
 
 function appendStyledText(
@@ -63,14 +64,37 @@ function appendStyledText(
   }
 }
 
+/** Keep vertical alignment on the flex parent; CSS ellipsis paints on this block flow. */
+function createTextFlow(content: HTMLElement, element: TextElement): HTMLElement {
+  const flow = content.ownerDocument.createElement('span');
+  flow.style.display = 'block';
+  flow.style.width = '100%';
+  // Squeeze measures and scales the natural full text instead of truncating a fixed line.
+  if (element.overflowPolicy === 'ellipsis' && element.autoFit !== 'squeeze') {
+    Object.assign(flow.style, {
+      boxSizing: 'border-box',
+      minWidth: '0',
+      overflow: 'hidden',
+      whiteSpace: 'nowrap',
+      textOverflow: 'ellipsis',
+    });
+  }
+  return flow;
+}
+
+/** Adjacent rich runs share one line-flow item inside the renderer's flex column. */
+export function mountStaticTextRuns(content: HTMLElement, element: TextElement): void {
+  const flow = createTextFlow(content, element);
+  appendStyledText(flow, textSource(element), 0, styledRanges(element.runs));
+  content.appendChild(flow);
+}
+
 /** Build one stable inline-flow subtree; revealing segments never changes its measured layout. */
 export function mountTextAnimationContent(content: HTMLElement, element: TextElement): void {
   const animation = normalizeTextAnimation(element.textAnimation);
   const source = textSource(element);
-  const flow = content.ownerDocument.createElement('span');
+  const flow = createTextFlow(content, element);
   flow.dataset.ografTextFlow = 'true';
-  flow.style.display = 'block';
-  flow.style.width = '100%';
   flow.setAttribute('aria-hidden', 'true');
   content.setAttribute('aria-label', source);
 
@@ -84,7 +108,14 @@ export function mountTextAnimationContent(content: HTMLElement, element: TextEle
     }
     const segment = content.ownerDocument.createElement('span');
     segment.dataset.ografTextSegment = String(animationIndex);
-    segment.style.display = 'inline-block';
+    // Fade only changes opacity; inline glyphs let CSS ellipsis truncate inside a long word.
+    // Transform/reveal animations require their existing atomic boxes.
+    segment.style.display =
+      animation.type === 'fade' &&
+      element.overflowPolicy === 'ellipsis' &&
+      element.autoFit !== 'squeeze'
+        ? 'inline'
+        : 'inline-block';
     segment.style.visibility = animation.type === 'typewriter' ? 'hidden' : 'visible';
     segment.style.opacity = animation.type === 'typewriter' ? '1' : '0';
     if (animation.type === 'word-reveal') {
@@ -133,6 +164,15 @@ export function renderTextAnimationAtFrame(
   if (animation.type === 'none') return;
   const flow = container.querySelector<HTMLElement>('[data-ograf-text-flow="true"]');
   if (!flow) return;
+  if (
+    animation.type === 'fade' &&
+    element.overflowPolicy === 'ellipsis' &&
+    element.autoFit !== 'squeeze'
+  ) {
+    // A CSS marker does not inherit segment opacity. Reveal it only once the fade
+    // completes; assigning every sample also restores clipping on backward seeks.
+    flow.style.textOverflow = frame >= animation.durationFrames ? 'ellipsis' : 'clip';
+  }
   const segments = [...flow.querySelectorAll<HTMLElement>('[data-ograf-text-segment]')];
   if (animation.type !== 'typewriter') {
     segments.forEach((segment, index) => {

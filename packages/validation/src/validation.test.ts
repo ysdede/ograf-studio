@@ -16,11 +16,107 @@ import {
   defaultTransformForRole,
   syncShaderParameterFields,
   createAsset,
+  createShaderElement,
 } from '@ograf-editor/scene-model';
 import { validateManifest } from './validateManifest';
 import { validateProject } from './validateProject';
 
 describe('canonical OGraf validation', () => {
+  it('allows omitted numeric font variant for legacy text layers', () => {
+    const project = createProject();
+    const layer = createLayerOfKind('text');
+    if (layer.element.type !== 'text') throw new Error('Expected a text layer.');
+    delete (layer.element as unknown as Record<string, unknown>).fontVariantNumeric;
+    project.compositions[0]!.layers = [layer];
+    expect(validateProject(project).errors.join(' ')).not.toMatch(/invalid numeric font variant/);
+  });
+
+  it.each(['normal', 'tabular-nums', 'proportional-nums'])(
+    'accepts supported numeric font variant %s',
+    (fontVariantNumeric) => {
+      const project = createProject();
+      const layer = createLayerOfKind('text');
+      if (layer.element.type !== 'text') throw new Error('Expected text layer.');
+      layer.element.fontVariantNumeric = fontVariantNumeric as
+        'normal' | 'tabular-nums' | 'proportional-nums';
+      project.compositions[0]!.layers = [layer];
+      expect(validateProject(project).errors.join(' ')).not.toMatch(/invalid numeric font variant/);
+    },
+  );
+
+  it.each(['tabular', 700, null, [], {}])(
+    'rejects malformed numeric font variant %j',
+    (fontVariantNumeric) => {
+      const project = createProject();
+      const layer = createLayerOfKind('text');
+      if (layer.element.type !== 'text') throw new Error('Expected text layer.');
+      (layer.element as unknown as Record<string, unknown>).fontVariantNumeric = fontVariantNumeric;
+      project.compositions[0]!.layers = [layer];
+      expect(validateProject(project).errors.join(' ')).toMatch(/invalid numeric font variant/);
+      expect(validateProject(structuredClone(project)).errors.join(' ')).toMatch(
+        /invalid numeric font variant/,
+      );
+    },
+  );
+
+  it.each(['shader-fill', 'shader-stroke', 'media-fill'] as const)(
+    'allows omitted and normal numeric variants with Canvas-masked text %s',
+    (paintKind) => {
+      for (const variant of [undefined, 'normal'] as const) {
+        const project = createProject();
+        const text = createLayerOfKind('text');
+        if (text.element.type !== 'text') throw new Error('Expected text layer.');
+        if (paintKind === 'shader-fill') text.element.fill = createShaderElement();
+        else if (paintKind === 'shader-stroke') text.element.strokePaint = createShaderElement();
+        else text.element.fill = createMediaPaint();
+        if (variant === undefined) delete text.element.fontVariantNumeric;
+        else text.element.fontVariantNumeric = variant;
+        project.compositions[0]!.layers = [text];
+        expect(validateProject(project).errors.join(' ')).not.toMatch(
+          /non-normal numeric font variant with Canvas-masked text paint/,
+        );
+      }
+    },
+  );
+
+  it.each(['shader-fill', 'shader-stroke', 'media-fill'] as const)(
+    'rejects non-normal numeric variants on Canvas-masked text %s',
+    (paintKind) => {
+      for (const variant of ['tabular-nums', 'proportional-nums'] as const) {
+        const project = createProject();
+        const text = createLayerOfKind('text');
+        if (text.element.type !== 'text') throw new Error('Expected text layer.');
+        if (paintKind === 'shader-fill') text.element.fill = createShaderElement();
+        else if (paintKind === 'shader-stroke') text.element.strokePaint = createShaderElement();
+        else text.element.fill = createMediaPaint();
+        text.element.fontVariantNumeric = variant;
+        project.compositions[0]!.layers = [text];
+        expect(validateProject(project).errors.join(' ')).toMatch(
+          /non-normal numeric font variant with Canvas-masked text paint/,
+        );
+      }
+    },
+  );
+
+  it.each(['shader-fill', 'shader-stroke', 'media-fill'] as const)(
+    'rejects non-normal numeric variants on Canvas-masked text in component snapshots (%s)',
+    (paintKind) => {
+      const project = createProject();
+      const text = createLayerOfKind('text');
+      if (text.element.type !== 'text') throw new Error('Expected text layer.');
+      if (paintKind === 'shader-fill') text.element.fill = createShaderElement();
+      else if (paintKind === 'shader-stroke') text.element.strokePaint = createShaderElement();
+      else text.element.fill = createMediaPaint();
+      text.element.fontVariantNumeric = 'tabular-nums';
+      project.compositions[0]!.components = [
+        { id: 'canvas-mask-text-component', name: 'Masked text', layers: [text], dataFields: [] },
+      ];
+      expect(validateProject(project).errors.join(' ')).toMatch(
+        /component "Masked text" layer "Text" cannot use a non-normal numeric font variant with Canvas-masked text paint/,
+      );
+    },
+  );
+
   it('allows pointer-triggered rules without a data field', () => {
     const project = createProject();
     const layer = createLayerOfKind('rectangle');
@@ -440,6 +536,7 @@ describe('project validation', () => {
     const text = createLayerOfKind('text');
     if (text.element.type !== 'text') throw new Error('Expected text layer.');
     text.element.strokeWidth = -2;
+    (text.element as unknown as Record<string, unknown>).fontVariantNumeric = {};
     text.animationTracks.strokeWidth = [createLayerPropertyKeyframe(0, -2)];
     project.compositions[0]!.components = [
       { id: 'invalid-component', name: 'Invalid outline', layers: [text], dataFields: [] },
@@ -447,6 +544,9 @@ describe('project validation', () => {
 
     const errors = validateProject(project).errors.join(' ');
     expect(errors).toMatch(/component "Invalid outline" layer "Text" text stroke width/);
+    expect(errors).toMatch(
+      /component "Invalid outline" layer "Text" has an invalid numeric font variant/,
+    );
     expect(errors).toMatch(/stroke-width track values must be finite and non-negative/);
   });
 

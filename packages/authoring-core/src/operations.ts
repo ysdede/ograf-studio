@@ -108,6 +108,7 @@ import {
   type AnimatableLayerProperty,
   type Composition,
   type EasingPreset,
+  type Element,
   type Layer,
   type MaterializedBroadcastRecipe,
   type MaterializedLowerThird,
@@ -120,6 +121,19 @@ import {
 import type { AuthoringChangeSummary, AuthoringOperation } from './types';
 
 const clone = <T>(value: T): T => structuredClone(value);
+
+function assertCanvasMaskedTextNumericVariant(element: Element): void {
+  if (
+    element.type === 'text' &&
+    element.fontVariantNumeric !== undefined &&
+    element.fontVariantNumeric !== 'normal' &&
+    (getElementShaderPaints(element).length > 0 || isMediaPaint(element.fill))
+  ) {
+    throw new Error(
+      'Canvas-masked text paint (shader or media) cannot preserve non-normal fontVariantNumeric; use normal or omit fontVariantNumeric.',
+    );
+  }
+}
 
 function compositionFor(project: Project, compositionId?: string): Composition {
   const id = compositionId ?? project.mainCompositionId;
@@ -485,6 +499,7 @@ function addLayer(
     Object.assign(layer.element, elementPatch);
   }
   if (layer.element.type === 'chart') assertPinnedChartProvider(composition, layer.element);
+  assertCanvasMaskedTextNumericVariant(layer.element);
   for (const { paint } of getElementShaderPaints(layer.element)) {
     const inspection = inspectShaderElement(paint);
     if (!inspection.valid) throw new Error(inspection.errors.join(' '));
@@ -2044,6 +2059,17 @@ export function applyAuthoringOperations(
             'A configured chart must retain an explicit pinned renderer provider. Select a replacement plugin instead of clearing its provider.',
           );
         const before = clone({ element: layer.element, effects: layer.effects });
+        const variant = operation.patch.fontVariantNumeric;
+        if (
+          variant !== undefined &&
+          (typeof variant !== 'string' ||
+            layer.element.type !== 'text' ||
+            !new Set(['normal', 'tabular-nums', 'proportional-nums']).has(variant))
+        ) {
+          throw new Error(
+            'Text fontVariantNumeric must be normal, tabular-nums, or proportional-nums.',
+          );
+        }
         const legacyShaderPatch =
           operation.patch.type === 'shader' &&
           layer.element.type === 'rectangle' &&
@@ -2168,6 +2194,8 @@ export function applyAuthoringOperations(
             : layer.element.content;
           if (String(elementPatch.content) !== authoredText) elementPatch.runs = [];
         }
+        const proposedElement = { ...layer.element, ...elementPatch } as Element;
+        assertCanvasMaskedTextNumericVariant(proposedElement);
         Object.assign(layer.element, elementPatch);
         if (
           (layer.element.type === 'image' || layer.element.type === 'image-sequence') &&
@@ -2310,6 +2338,8 @@ export function applyAuthoringOperations(
           for (const layer of layers) removeEffect(layer, operation.effectId);
         } else {
           const shared = new Set(operation.effectIds);
+          if (shared.size !== operation.effectIds.length)
+            throw new Error('Reorder must include each supplied effect ID exactly once.');
           for (const layer of layers) {
             const stack = getEffectStack(layer.effects),
               queue = operation.effectIds.map((effectId) =>

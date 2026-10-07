@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLayerOfKind, createTilingPattern } from '@ograf-editor/scene-model';
+import {
+  createLayerOfKind,
+  createMediaPaint,
+  createShaderElement,
+  createTilingPattern,
+} from '@ograf-editor/scene-model';
 import {
   createShaderPaintMask,
   shaderMaskContainRect,
@@ -404,6 +409,40 @@ describe('shader fill coverage', () => {
     expect(context.fillText).toHaveBeenCalledWith('Goal', 50, 40);
     mask.dispose();
   });
+  it.each(['shader-fill', 'shader-stroke', 'media-fill'] as const)(
+    'rejects non-normal numeric variants for Canvas-masked %s coverage',
+    (paintKind) => {
+      for (const variant of ['tabular-nums', 'proportional-nums'] as const) {
+        const fixture = nativeTextFixture();
+        fixture.element.fontVariantNumeric = variant;
+        if (paintKind === 'shader-fill') fixture.element.fill = createShaderElement();
+        else if (paintKind === 'shader-stroke') fixture.element.strokePaint = createShaderElement();
+        else fixture.element.fill = createMediaPaint();
+        expect(() =>
+          createShaderPaintMask(fixture.host, fixture.element, { width: 200, height: 100 }),
+        ).toThrow(/Canvas text masks for shader\/media paint cannot preserve fontVariantNumeric/);
+      }
+    },
+  );
+
+  it.each(['shader-fill', 'shader-stroke', 'media-fill'] as const)(
+    'keeps omitted and normal variants supported for Canvas-masked %s coverage',
+    (paintKind) => {
+      for (const variant of [undefined, 'normal'] as const) {
+        const fixture = nativeTextFixture();
+        if (paintKind === 'shader-fill') fixture.element.fill = createShaderElement();
+        else if (paintKind === 'shader-stroke') fixture.element.strokePaint = createShaderElement();
+        else fixture.element.fill = createMediaPaint();
+        if (variant === undefined) delete fixture.element.fontVariantNumeric;
+        else fixture.element.fontVariantNumeric = variant;
+        const mask = createShaderPaintMask(fixture.host, fixture.element, {
+          width: 200,
+          height: 100,
+        });
+        mask.dispose();
+      }
+    },
+  );
 
   it('uses the same native shaped lines for fill and centered glyph stroke without filling the stroke mask', async () => {
     const fixture = nativeTextFixture();
