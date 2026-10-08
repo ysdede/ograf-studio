@@ -326,7 +326,19 @@ function applyPropertyTrack(
     frame: frameInComposition(composition, input.frame),
   }));
   if (new Set(normalized.map((key) => key.frame)).size !== normalized.length) {
-    throw new Error('A property track cannot contain multiple keys at the same resolved frame.');
+    const collisions = new Map<number, number[]>();
+    normalized.forEach((key, index) =>
+      collisions.set(key.frame, [...(collisions.get(key.frame) ?? []), keys[index]!.frame]),
+    );
+    const detail = [...collisions]
+      .filter(([, inputs]) => inputs.length > 1)
+      .map(([resolved, inputs]) => `input frames ${inputs.join(' and ')} both resolve to frame ${resolved}`)
+      .join('; ');
+    throw new Error(
+      `A property track cannot contain multiple keys at the same resolved frame. ${property}: ${detail}. ` +
+        'Input frames map onto the lifecycle timeline, so two distinct frames can land on one frame; ' +
+        'a key placed past the last Step also collapses onto End. Key inside the intended step window instead.',
+    );
   }
   if (normalized.some((key) => !Number.isFinite(key.value))) {
     throw new Error('Property track values must be finite.');
@@ -1849,10 +1861,21 @@ export function applyAuthoringOperations(
         const windows = layerMotionWindows(composition);
         if (!windows) throw new Error('Animate In/Out needs a Start, Step, and End keyframe.');
         const available = operation.side === 'in' ? windows.inFrames : windows.outFrames;
-        if (available < 1) throw new Error(`Animate ${operation.side} has no available frames.`);
+        const windowSpan =
+          operation.side === 'in'
+            ? `Start ${windows.start} to first Step ${windows.firstStep}`
+            : `last Step ${windows.lastStep} to End ${windows.end}`;
+        if (available < 1)
+          throw new Error(
+            `Animate ${operation.side} has no available frames (${windowSpan}, layer "${layer.name}"). ` +
+              'Move a lifecycle keyframe to open the window before animating.',
+          );
         if (operation.spec) {
           if (operation.spec.durationFrames > available)
-            throw new Error(`Animate ${operation.side} duration exceeds ${available} frames.`);
+            throw new Error(
+              `Animate ${operation.side} duration exceeds ${available} frames (${windowSpan}, layer "${layer.name}"). ` +
+                'Move the keyframe at the far end of that window to widen it, or shorten the motion.',
+            );
           if (!layerMotionStyleAvailable(layer, operation.spec.style))
             throw new Error(
               operation.spec.style === 'grow'
@@ -1868,7 +1891,8 @@ export function applyAuthoringOperations(
             throw new Error('Animate offsetFrames must be 0 or more.');
           if (operation.spec.durationFrames + (operation.spec.offsetFrames ?? 0) > available)
             throw new Error(
-              `Animate ${operation.side} duration plus offset exceeds ${available} frames.`,
+              `Animate ${operation.side} duration plus offset exceeds ${available} frames (${windowSpan}, layer "${layer.name}"). ` +
+                'Move the keyframe at the far end of that window to widen it, reduce offsetFrames, or shorten the motion.',
             );
         }
         applyLayerMotion(composition, layer, operation.side, operation.spec);

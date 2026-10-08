@@ -20,6 +20,36 @@ Generic property tracks use absolute composition frames and belong to one layer 
 
 For `set_property_key`, `frame` is clamped to the current composition range by the core. Track-setting operations also resolve frames against that range and reject duplicate resolved frames. `set_transition` changes lifecycle ruler positions but never retimes property keys. Existing absolute keys stay at their old frame numbers, even when a Step moves or the keys fall after the new End; the operation emits warnings for keys aligned with moved lifecycle frames or outside the new composition duration. Review those warnings and deliberately move/rewrite affected keys with a separate property-track operation. Do not treat successful transition editing as a motion-preserving retime. Runtime `goToTime()` and scheduled replay still need target-runtime evidence.
 
+### Lifecycle references and holds
+
+Design-kit batches address objects symbolically. Names resolve to the current session's native IDs
+at each batch boundary, before any operation in that batch runs — create an object in an earlier
+batch than the batch that references it. The complete vocabulary:
+
+`$layer:<name>`, `$field:<key>`, `$pattern:<name>`, `$component:<name>`, `$timeline:<name>`,
+`$collection:<name>`, `$cue:<name>`, `$token:<key>`, `$group:<name>`, `$step:<index>`,
+`$transition:<index>`, `$anchor:start`, `$anchor:end`, and `$keyframe:<name>` for a uniquely named
+keyframe. Every reference is a `$prefix:value` string, and any `$prefix:value` string must resolve:
+an unknown or misspelled reference fails immediately instead of reaching the MCP as a literal.
+
+Use `$anchor:start`, `$anchor:end` or `$keyframe:<name>` to address Start and End. They carry no
+`$step:` index, so without these aliases a package cannot name them at all.
+
+The lifecycle ruler is a cumulative chain of transition durations: each state sits at the sum of the
+durations before it, and `set_transition` is what positions it. Setting `$transition:0..n` to 28, 18
+and 24 gives Start 0, first Step 28, last Step 46, End 70. A `move_lifecycle_keyframe` whose frame
+contradicts that chain does not survive, so set the transition durations and then read the resulting
+`transitionFrames` out of the validation report instead of assuming a move landed. Keys left behind
+by a lifecycle edit are listed in `operationWarnings`; review them and re-key deliberately.
+
+`retime_animation_phase` (`phase`: `in`, `on-air`, `out`) retimes the corresponding transition
+duration. It does not reposition Step or End keyframes, so it cannot create or remove a hold on its
+own.
+
+`set_property_track` rejects multiple keys that resolve to one frame. Input frames map onto the
+lifecycle ruler, so two distinct input frames can land on the same resolved frame, and a key placed
+past the last Step can collapse onto `End`. Place keys inside the intended step window.
+
 ## Animate In and Animate Out
 
 `set_layer_motion` bakes a preset into ordinary `x`, `y`, `opacity`, and (where applicable) `blur` tracks. It needs Start, at least one Step, and End. In occupies Start through the first Step; Out occupies the last Step through End. The first Step's pose for In and last Step's pose for Out are preserved. Duration is integer frames and must fit entirely in its window. Slide distance is composition pixels. Direction is left/right/up/down for Slide and Fly. Focus requires the layer's built-in blur effect. Fade needs no direction. The default inward/outward easing is cubic-out/cubic-in.

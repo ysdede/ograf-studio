@@ -333,12 +333,10 @@ export async function checkTarget(pack: DesignPackage) {
 }
 
 function substitute(value: unknown, references: Map<string, string>): any {
-  if (
-    typeof value === 'string' &&
-    /^\$(asset|layer|field|step|transition|pattern|component|group|timeline|collection|token|cue):/.test(
-      value,
-    )
-  ) {
+  // Any `$prefix:value` string is a design reference and must resolve. Matching on shape rather
+  // than on a fixed prefix list means a typo or an unsupported prefix fails loudly here instead of
+  // being sent to the MCP as a literal string.
+  if (typeof value === 'string' && /^\$[a-z][a-z-]*:/.test(value)) {
     const replacement = references.get(value);
     if (!replacement) throw new Error(`Unresolved design reference: ${value}`);
     return replacement;
@@ -487,6 +485,19 @@ export async function buildPackage(
     current.keyframes
       .filter((x: any) => x.role === 'step')
       .forEach((x: any, i: number) => references.set(`$step:${i}`, x.id));
+    // Anchors and uniquely named keyframes. Steps alone cannot express a hold: Start and End sit at
+    // fixed frames, so the composition length and the final OUT window are decided by End. Without
+    // these aliases a package could not move End, and a multi-step design with a real hold could
+    // not be authored declaratively at all. Every alias carries a colon so `substitute` matches it.
+    const keyframeNames = new Map<string, number>();
+    for (const keyframe of current.keyframes)
+      keyframeNames.set(keyframe.name, (keyframeNames.get(keyframe.name) ?? 0) + 1);
+    for (const keyframe of current.keyframes) {
+      if (keyframe.role === 'start') references.set('$anchor:start', keyframe.id);
+      if (keyframe.role === 'end') references.set('$anchor:end', keyframe.id);
+      if (keyframeNames.get(keyframe.name) === 1)
+        references.set(`$keyframe:${keyframe.name}`, keyframe.id);
+    }
     current.transitions.forEach((x: any, i: number) => references.set(`$transition:${i}`, x.id));
     const resolvedOperations = substitute(batch.operations, references);
     checkElementValues(repo, checkElementKeys(resolvedOperations, current, elementKeys));

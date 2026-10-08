@@ -108,8 +108,17 @@ switch the live editor's project. Creation does not certify the design or produc
    output flags and identity without mutating source. Pass `confirm: true`; leave `overwrite` false
    unless replacement was explicitly intended.
 
-The live browser editor must be open for visual operation previews/proposals, PNG capture/strips,
-certification, save, and export.
+Visual operation previews/proposals, PNG capture/strips, certification, save, and export need a
+connected editor. The editor does **not** have to be visible: the owned headless browser probe
+starts its own editor, MCP and browser, and a creative agent may run it without asking. See
+`design-kit/BROWSER_PROBE.md`; one command through the projects monorepo:
+
+```text
+node ../ograf-projects/tools/ograf.mjs probe --design <design.json> --certify
+```
+
+Playwright and Chromium are provisioned automatically for that runtime. Never ask the operator to
+open a browser, and never report "no visible browser" as a blocker.
 Capture and strips are read-only and never substitute for certified save/export. Certification
 tools certify the exact compiled artifacts and fail closed when the editor is unavailable.
 
@@ -460,8 +469,11 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Use `ograf_reset_project` with explicit confirmation for a genuinely fresh visible session; the
   reset is an undoable agent transaction. Do not manually tear down every layer and field.
 - Never write project JSON or construct a package outside the MCP save/export tools; doing so bypasses certification.
-- If the editor is disconnected and you have browser control, open the configured Studio URL:
-  the MCP origin for a standalone server, or localhost:5173 for the separate Vite development setup.
+- If the editor is disconnected, run the owned probe
+  (`node ../ograf-projects/tools/ograf.mjs probe --design <design.json> --certify`): it starts and
+  supervises its own editor, MCP and headless browser. With browser control you may instead open the
+  configured Studio URL: the MCP origin for a standalone server, or localhost:5173 for the separate
+  Vite development setup.
 
 ## References
 
