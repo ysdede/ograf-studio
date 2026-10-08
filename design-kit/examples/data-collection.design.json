@@ -10,7 +10,7 @@
   },
   "target": {
     "studioVersion": "0.23.0-rc.1",
-    "sourceDigest": "94d7639b16637a44fec4d830a54bb04b9a257e919bb268d26f3cfa7f24e77812"
+    "sourceDigest": "4d4f292f3dffa4d9bb4992552b3afd7b0e678bce4ad5e324d105f3ebb1d5968d"
   },
   "brief": {
     "name": "Contract example — bounded object-array collection",
