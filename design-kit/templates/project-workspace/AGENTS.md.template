@@ -37,3 +37,17 @@ editor is unavailable or reports lifecycle timeouts.
 Existing project-specific briefs and constraints remain applicable. Paths in historical README,
 reports or old agent instructions may describe the pre-migration roots; use current `info` paths
 for executable tooling and preserve old report paths as provenance.
+
+## Headless browser
+
+Save, export, certification and captures need a connected editor, but not a *visible* one. The
+owned headless probe starts its own editor, MCP and browser, and a creative agent may run it
+without asking the operator. Provisioning is automatic: Playwright and Chromium land in this
+projects root's runtime directory, with no machine-global cache and no manual browser path.
+
+```text
+node tools/ograf.mjs probe --design design-workspaces/<slug>/graphic.design.json --certify
+```
+
+Read the bound Studio checkout's `design-kit/BROWSER_PROBE.md` before a first run. A missing or
+invisible browser is never a valid blocker.
