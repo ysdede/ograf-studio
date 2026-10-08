@@ -10,11 +10,11 @@
       "offlineVerified": true,
       "historicalImportCommit": null
     },
-    "repositoryPath": "D:\\ograf-workspace\\yd-zd\\ograf-studio",
-    "generatedAt": "2026-10-08T16:45:38.117Z",
-    "commit": "b1b621b92bfd923a454fbdf967d38c2a4cf66924",
-    "provenance": "git-worktree",
-    "sourceDigest": "94d7639b16637a44fec4d830a54bb04b9a257e919bb268d26f3cfa7f24e77812",
+    "repositoryPath": "/home/ysdede/ograf-eval/fork-linux",
+    "generatedAt": "2026-10-08T17:05:58.147Z",
+    "commit": null,
+    "provenance": "source-directory",
+    "sourceDigest": "4d4f292f3dffa4d9bb4992552b3afd7b0e678bce4ad5e324d105f3ebb1d5968d",
     "sources": [
       {
         "file": "apps/editor/package.json",
@@ -1318,7 +1318,7 @@
       },
       {
         "file": "packages/authoring-core/src/operations.ts",
-        "sha256": "edf76454c32f17835acd5d903f7cad9dc4b93d495f71a89cb7c52c5e97a2360d"
+        "sha256": "e5b3c9ac1f90cfa8738feec4197f3e72ac0353a84da67ef505ea11c0118df776"
       },
       {
         "file": "packages/authoring-core/src/renderFrame.ts",
@@ -1898,7 +1898,7 @@
       },
       {
         "file": "scripts/design-kit/kit.ts",
-        "sha256": "733f38952f84809814b6f116dcdc0a9f52d2aa4356e2bdcb97bd3c4c1039b7af"
+        "sha256": "d87609383c9644f258aa579ffd7ed71e07e6e3ecd78d13fb0bfa731aeaf4a64c"
       },
       {
         "file": "scripts/design-kit/live-connection.ts",
@@ -2046,7 +2046,7 @@
       },
       {
         "file": "skills/ograf-authoring/SKILL.md",
-        "sha256": "e0625f059a41ed0f7aa8462d2ca478930e97cd8eebeffc8c781de2e89a831262"
+        "sha256": "b11d129d22228dc4d232ec46c5babdcbc2a4fb9699a9a6052dbd639ba79144ed"
       },
       {
         "file": "skills/ograf-authoring/references/animation-plugins.md",
