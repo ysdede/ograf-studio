@@ -2833,6 +2833,11 @@ export const useProjectStore = create<ProjectStore>()(
           );
           const before = { element: current(layer.element), effects: current(layer.effects) };
           if (layer.isLocked) throw new Error(`Shader resource object "${layer.name}" is locked.`);
+          if (target.slot === 'effect') {
+            const next = shaderPaintWithPatch(paint, patch, { channel0Provided: true });
+            updateEffect(layer, target.effectId, { shader: next });
+            return;
+          }
           const next = shaderPaintWithPatch(paint, patch);
           if (target.slot === 'stroke') {
             if (layer.element.type !== 'text')
@@ -2905,6 +2910,10 @@ export const useProjectStore = create<ProjectStore>()(
           }
           const { composition, component, layer } = resolveShaderResource(state.project, target);
           if (layer.isLocked) throw new Error(`Shader resource object "${layer.name}" is locked.`);
+          if (target.slot === 'effect') {
+            removeEffect(layer, target.effectId);
+            return;
+          }
           if (target.slot === 'stroke') {
             if (layer.element.type !== 'text')
               throw new Error('Shader outlines are supported only on text.');

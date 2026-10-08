@@ -105,6 +105,8 @@
 
 .menubar-actions .menubar-edit-menu > button {
   width: 100%;
+  height: auto;
+  min-height: 28px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -114,10 +116,20 @@
   text-align: left;
 }
 
+.menubar-actions .menubar-edit-menu > button > span,
+.menubar-history-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .menubar-edit-menu kbd {
   color: var(--text-dim);
   font: inherit;
   font-size: 10px;
+  white-space: nowrap;
+  justify-self: end;
 }
 
 .menubar-history-heading {
@@ -149,6 +161,8 @@
 .menubar-actions .menubar-edit-menu .menubar-history-item,
 .menubar-history-current {
   width: 100%;
+  height: auto;
+  min-height: 28px;
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: center;
@@ -168,6 +182,8 @@
   color: var(--text-dim);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  justify-self: end;
 }
 
 .menubar-actions .menubar-edit-menu .menubar-history-item.is-future {
@@ -258,12 +274,16 @@
 }
 
 .menubar-actions button {
-  height: 24px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 2px;
   padding: 0 6px;
   cursor: pointer;
+}
+
+.menubar-actions > button,
+.menubar-actions > div > button {
+  height: 24px;
 }
 
 .menubar-actions button:hover {

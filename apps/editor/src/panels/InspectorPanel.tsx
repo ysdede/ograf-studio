@@ -30,6 +30,7 @@ import {
 } from '../state/projectStore';
 import { useSelectionStore } from '../state/selectionStore';
 import { useShaderParameterPreviewStore } from '../state/shaderParameterPreviewStore';
+import { openShaderResourceEditor } from '../state/shaderEditorRequest';
 import {
   bindableProperties,
   resolveDesignerElement,
@@ -85,7 +86,6 @@ import { FONT_OPTIONS } from './fontOptions';
 import { measureAutoSizedText } from './textAutoSize';
 import { PaintEditor } from './PaintEditor';
 import { moveLayerToZOrder } from '../state/layerZOrder';
-import { isPersistentGroupSelection } from '../canvas/groupSelection';
 import { PropertiesFilter } from './PropertiesFilter';
 import { usePropertiesFilter } from './propertiesFilterLogic';
 import { audioFileImportError } from './mediaFileImport';
@@ -461,9 +461,10 @@ export function InspectorPanel() {
     );
   }
   const autoLayout = normalizeLayerAutoLayout(layer.autoLayout);
-  const effectGroupLayers = isPersistentGroupSelection(composition, selectedLayerIds)
-    ? composition.layers.filter((candidate) => selectedLayerIds.includes(candidate.id))
-    : [layer];
+  const selectedEffectLayers = composition.layers.filter((candidate) =>
+    selectedLayerIds.includes(candidate.id),
+  );
+  const effectGroupLayers = selectedEffectLayers.length > 1 ? selectedEffectLayers : [layer];
   const visualRules = layer.visualRules ?? [];
   const playoutTarget = playoutProperty(layer);
   const playoutFieldId = playoutTarget
@@ -490,6 +491,8 @@ export function InspectorPanel() {
   const selectedAudioElement = layer.element.type === 'audio' ? layer.element : null;
 
   const roundedFrame = Math.round(currentFrame);
+  const editLayerShader = (slot: ShaderPaintSlot) =>
+    openShaderResourceEditor({ compositionId: composition.id, layerId: layer.id, slot }, window);
   const previewLayerShaderParameter = (
     slot: ShaderPaintSlot,
     name: string,
@@ -809,6 +812,7 @@ export function InspectorPanel() {
             layer.element.type === 'lottie') && (
             <PaintEditor
               media
+              onEditShader={() => editLayerShader('fill')}
               disabled={layer.isLocked}
               value={evaluatedPaint ?? layer.element.fill}
               shaderAnimationActive={animatedShaderSlots.has('fill')}
@@ -838,6 +842,7 @@ export function InspectorPanel() {
           {layer.element.type === 'rectangle' && (
             <>
               <PaintEditor
+                onEditShader={() => editLayerShader('fill')}
                 disabled={layer.isLocked}
                 value={evaluatedPaint ?? layer.element.fill}
                 shaderAnimationActive={animatedShaderSlots.has('fill')}
@@ -859,6 +864,7 @@ export function InspectorPanel() {
           {layer.element.type === 'ellipse' && (
             <>
               <PaintEditor
+                onEditShader={() => editLayerShader('fill')}
                 disabled={layer.isLocked}
                 value={evaluatedPaint ?? layer.element.fill}
                 shaderAnimationActive={animatedShaderSlots.has('fill')}
@@ -1036,6 +1042,7 @@ export function InspectorPanel() {
               <PaintEditor
                 disabled={layer.isLocked}
                 value={evaluatedPaint ?? layer.element.color}
+                onEditShader={() => editLayerShader('fill')}
                 shaderAnimationActive={animatedShaderSlots.has('fill')}
                 onShaderParameterPreview={(name, value) =>
                   previewLayerShaderParameter('fill', name, value)
@@ -1047,6 +1054,7 @@ export function InspectorPanel() {
               />
               <PaintEditor
                 label="Outline"
+                onEditShader={() => editLayerShader('stroke')}
                 allowMedia={false}
                 disabled={layer.isLocked}
                 allowGradient={false}
@@ -1355,6 +1363,7 @@ export function InspectorPanel() {
                 />
               </PropertyRow>
               <PaintEditor
+                onEditShader={() => editLayerShader('fill')}
                 disabled={layer.isLocked}
                 value={evaluatedPaint ?? layer.element.fill}
                 shaderAnimationActive={animatedShaderSlots.has('fill')}
@@ -1517,6 +1526,7 @@ export function InspectorPanel() {
                 </select>
               </PropertyRow>
               <PaintEditor
+                onEditShader={() => editLayerShader('fill')}
                 disabled={layer.isLocked}
                 value={evaluatedPaint ?? layer.element.fill}
                 shaderAnimationActive={animatedShaderSlots.has('fill')}

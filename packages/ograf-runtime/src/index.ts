@@ -3,6 +3,14 @@ import { GraphicElement } from './GraphicElement';
 
 export { GraphicElement } from './GraphicElement';
 export {
+  applyLayerBackdropFilter,
+  backdropBorderRadius,
+  compositionHasBackdropBlur,
+  disposeLayerBackdropFilter,
+  refreshBackdropClip,
+  setCompositionBackdropRoot,
+} from './backdropEffectRendering';
+export {
   assertRendererPluginPolicy,
   waitForChartsReady,
   type RendererPluginPolicy,

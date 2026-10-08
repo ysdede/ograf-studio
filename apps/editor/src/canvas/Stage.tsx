@@ -52,6 +52,7 @@ import {
   applyCompiledMotionPaths,
   MediaCueRuntime,
   sampleCompiledLayerVisualState,
+  compositionHasBackdropBlur,
 } from '@ograf-editor/ograf-runtime';
 import { LayerNode } from './LayerNode';
 import { PathEditor } from './PathEditor';
@@ -1324,6 +1325,9 @@ export function Stage({ style }: { style?: CSSProperties }) {
               <CanvasPresentationBackground composition={composition} />
               <div
                 className="canvas-stage-frame"
+                data-ograf-backdrop-root={
+                  compositionHasBackdropBlur(composition.layers) ? 'true' : undefined
+                }
                 style={{
                   left: 0,
                   top: 0,
@@ -1331,6 +1335,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   height: composition.height,
                   backgroundColor: composition.backgroundColor,
                   isolation: 'isolate',
+                  filter: compositionHasBackdropBlur(composition.layers) ? 'opacity(1)' : undefined,
                   overflow: composition.layout.overflowPreview,
                 }}
                 onMouseDown={(e) => {

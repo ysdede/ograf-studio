@@ -1,4 +1,5 @@
 import { applyLayerEffectsFilter } from './effectCompositing';
+import { compositionHasBackdropBlur, setCompositionBackdropRoot } from './backdropEffectRendering';
 import {
   GRAPHIC_ERROR_STATUS_CODE,
   type CompiledGraphicDescriptor,
@@ -954,21 +955,25 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
     this.style.width = `${descriptor.crop?.width ?? descriptor.width}px`;
     this.style.height = `${descriptor.crop?.height ?? descriptor.height}px`;
-    this.style.backgroundColor = descriptor.backgroundColor;
+    const backdropRootRequired = compositionHasBackdropBlur(renderDescriptor.layers);
+    this.style.backgroundColor = backdropRootRequired ? 'transparent' : descriptor.backgroundColor;
 
     let sceneRoot: ShadowRoot | HTMLDivElement = shadow;
-    if (descriptor.crop) {
+    if (descriptor.crop || backdropRootRequired) {
       const surface = document.createElement('div');
-      surface.dataset.ografCanvasCrop = 'true';
+      if (descriptor.crop) surface.dataset.ografCanvasCrop = 'true';
+      surface.dataset.ografCompositionLayers = 'true';
       Object.assign(surface.style, {
         position: 'absolute',
-        left: `${-descriptor.crop.x}px`,
-        top: `${-descriptor.crop.y}px`,
+        left: `${-(descriptor.crop?.x ?? 0)}px`,
+        top: `${-(descriptor.crop?.y ?? 0)}px`,
         width: `${descriptor.width}px`,
         height: `${descriptor.height}px`,
         overflow: 'hidden',
         isolation: 'isolate',
+        backgroundColor: backdropRootRequired ? descriptor.backgroundColor : 'transparent',
       });
+      setCompositionBackdropRoot(surface, backdropRootRequired);
       shadow.appendChild(surface);
       sceneRoot = surface;
     }

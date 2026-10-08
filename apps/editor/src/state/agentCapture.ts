@@ -25,6 +25,8 @@ import {
   waitForElementContentReady,
   compiledLoopElapsedFrames,
   renderPatternAtElapsed,
+  compositionHasBackdropBlur,
+  setCompositionBackdropRoot,
 } from '@ograf-editor/ograf-runtime';
 import {
   getLayerTransformAtFrame,
@@ -413,6 +415,7 @@ function buildCompositionDom(
     isolation: 'isolate',
   });
   root.appendChild(compositionRoot);
+  setCompositionBackdropRoot(compositionRoot, compositionHasBackdropBlur(composition.layers));
 
   const descriptor = expandRuntimeCollections(compileDescriptor(composition));
   const rendered = new Map<string, HTMLElement>();

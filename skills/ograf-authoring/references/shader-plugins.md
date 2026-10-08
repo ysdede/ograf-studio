@@ -14,6 +14,10 @@ as a normal Fill/Outline without its own image; do not fabricate one merely to m
 Effect input is always the preceding layer stack, not a separate image. Resources previews use
 a temporary reference image that is never persisted in the effect shader.
 
+Resources → Shaders lists saved library entries and applied Fill/Outline/Effect usages. Editing
+an applied entry changes only that usage; library copies remain independent. Properties keeps
+shader parameter controls and opens the dedicated editor through Edit shader.
+
 The editor supports dragging Resources or plugin shader templates onto canvas objects, followed
 by a Fill/Outline/Effect chooser. Empty canvas space uses the current selection; incompatible
 choices are disabled. Effect appends Normal/100% enabled. Saving and applying share one undo step.
@@ -21,8 +25,8 @@ Plugin templates also drop directly onto Resources → Shaders without changing 
 carry canonical identities only; source, exact pack trust/enabled state and targets are rechecked
 when confirmed. These UI conveniences do not install/trust bundles or add MCP operation types.
 
-Read `get_project include:["shaders"]` for copied library paints, or inspect applied element/effect
-paints. Reuse existing `update_element.patch.fill`/text `strokePaint` and `add_effect`/`update_effect`
+Read `get_project include:["shaders"]` for the saved library array; inspect layer elements/effects
+for applied paints. Reuse existing `update_element.patch.fill`/text `strokePaint` and `add_effect`/`update_effect`
 shader contracts. Preserve complete `packProvenance` on copies and edits: it is original attribution,
 not an active execution pin or assertion that edited source remains byte-identical. Exports retain
 used notices; unused Resources are not a runtime dependency. Never infer that the Studio adapter

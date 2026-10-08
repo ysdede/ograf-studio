@@ -103,9 +103,17 @@ channels; keep symbol names stable when their animations should survive source e
 
 ### Shader Resources
 
-Resources → Shaders provides New Shader, editable names, Edit, Load, Save shader, and removal.
-Saved resources live in `project.shaders`; applied paints are copies, not live library links.
-Read saved shaders with `ograf_get_project include:["shaders"]`, then copy `resource.paint` into
+Resources → Shaders lists saved library shaders and applied Fill, Outline and shader Effect usages,
+including bypassed effects and component definitions. Each applied entry identifies its object
+and slot or stable effect ID. Edit shader in Properties opens the dedicated editor; Properties
+retains parameter controls. New Shader, editable names, Edit, Load, Save shader and removal use
+the editor UI.
+
+Saved library resources live in `project.shaders`; applied paints remain independent layer/effect
+copies. Editing an applied entry changes only that usage. Removing a library entry preserves
+applied copies; removing an applied entry detaches its paint or removes only that effect.
+Read saved shaders with `ograf_get_project include:["shaders"]`, and inspect layer elements/effects
+for applied paints. Copy `resource.paint` into
 `update_element.patch.fill` or text `strokePaint`. Library create/rename/delete and GLSL file
 loading are editor UI actions, not dedicated MCP mutations. To load GLSL through MCP, read the
 authorized source and send its text in the complete paint. Preserve existing paint values when

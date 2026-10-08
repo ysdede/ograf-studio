@@ -187,11 +187,11 @@ inspected `shaderAnimationProperties` paths and limits for `set_property_track`,
 integers/toggles hold (boolean keys are 0/1). Active keyed channels override data; unkeyed channels
 retain data/defaults. Loop-only channels return to data when inactive. `iTime` is independent.
 
-Resources → Shaders supports New Shader, name/Edit/Load/Save, removal, and drag to Fill or text
-Outline. Saved `project.shaders` paints are independent copies when applied. MCP can read them
-with `include:["shaders"]` and apply their paint through `update_element`; library creation and
-editing currently use the editor UI. Read [shader and pattern workflows](./references/shaders-and-patterns.md)
-for exact examples, alpha, loop sampling, and current UI/MCP boundaries.
+Resources → Shaders lists library and applied Fill/Outline/Effect entries. Properties → Edit shader
+opens its editor; controls stay in Properties. Applied edits affect one usage; dragging copies
+independently. `include:["shaders"]` reads only `project.shaders`; inspect layers/effects for applied
+paints. Library mutations use the UI. See [shader and pattern workflows](./references/shaders-and-patterns.md)
+for source, animation and editor/MCP details.
 
 ## Procedural patterns
 

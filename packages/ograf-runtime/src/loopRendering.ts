@@ -1,4 +1,5 @@
 import { applyLayerEffectsFilter } from './effectCompositing';
+import { refreshBackdropClip } from './backdropEffectRendering';
 import gsap from 'gsap';
 import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
 import {
@@ -354,6 +355,7 @@ export function applyRevealClip(
     if (nextCrop) host.dataset.ografLayerCrop = nextCrop;
     else delete host.dataset.ografLayerCrop;
   }
+  refreshBackdropClip(host);
   for (const output of host.querySelectorAll?.<HTMLCanvasElement>('canvas') ?? []) {
     if (output.dataset.ografShaderEffectOutput === 'true') applyRevealToComposite(host, output);
   }

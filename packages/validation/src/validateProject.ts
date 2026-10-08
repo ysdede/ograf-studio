@@ -25,7 +25,7 @@ import {
 const VISUAL_RULE_TRIGGERS: ReadonlySet<VisualRuleTrigger> = new Set(VISUAL_RULE_TRIGGER_VALUES);
 const VISUAL_RULE_OPERATORS: ReadonlySet<VisualRuleOperator> = new Set(VISUAL_RULE_OPERATOR_VALUES);
 import {
-  effectStackErrors,
+  layerEffectErrors,
   parseEffectProperty,
   effectParameterSpec,
 } from '@ograf-editor/scene-model';
@@ -735,7 +735,7 @@ function validateComposition(composition: Composition, errors: string[], warning
         errors.push(`${prefix}: layer "${layer.name}" has a non-finite transform value.`);
       }
     }
-    const stackErrors = effectStackErrors(layer.effects);
+    const stackErrors = layerEffectErrors(layer);
     if (stackErrors.length) {
       errors.push(...stackErrors.map((error) => `${prefix}: layer "${layer.name}": ${error}`));
       continue;

@@ -172,7 +172,7 @@ canvas. Crop changes are undoable and are stored in `.ogs` and `.ogp` documents.
 
 ### Template set preferences
 
-Choose **Settings** in the top menu or the gear in the Templates pane to open **Preferences & Settings**.
+Choose **File → Preferences** or the gear in the Templates pane to open **Preferences & Settings**.
 Set canvas size, frame rate, background, render modes, data-change fades, safe-area displays,
 rulers, snapping, grid spacing, and canvas bounds. **Apply** keeps the window open; **OK** applies
 and closes it. Defaults affect every inheriting template's main composition and new or inserted
@@ -346,11 +346,18 @@ every linked instance. Each layer keeps its own fill, outline, transform, and ef
 **Make independent** in a pattern layer's Properties to give it its own editable copy. Existing
 patterns retain their original settings until you edit them or choose a preset.
 
+### Fill transparency
+
+Choose **None** in a shape's **Fill** selector to keep its geometry, outline and effects with a
+transparent fill. Gradient stops have independent **Alpha %** controls: **100%** is opaque and
+**0%** is transparent. **Fade to transparent** creates a two-stop gradient from the first stop's
+color and alpha to a fully transparent endpoint, keeping the gradient type and direction.
+
 ### Blending effects
 
 In **Properties → Effects stack**, new effects start in **Bypass**. Choose **Normal**, **Screen**,
 **Add**, **Multiply**, **Overlay**, **Darken**, or **Lighten** to activate an effect. **Effect opacity**
-sets how much its result contributes. Effects run top-to-bottom: each blends against the result
+sets how much its result contributes. Foreground effects run top-to-bottom: each blends against the result
 entering that effect, while the layer's blend mode still combines the completed layer with the
 composition underneath. Glow and shadow blend only their generated contribution; blur and color
 adjustments blend their processed image. Normal at 100% keeps the original effect behavior.
@@ -363,9 +370,23 @@ packages do not require a proprietary group-effects runtime.
 
 **Shader** adds a true WebGL 2 post-process pass. Its `iChannel0` is the layer result after every
 preceding stack entry; the Shader output is blended by that entry's Blend and Effect opacity, then
-passed to later effects. Expand the effect to edit or load its `mainImage` source and exposed
-controls. The effect cannot attach a separate `inputImage`, because `iChannel0` is reserved for the
+passed to later effects. Exposed controls stay in Properties; **Edit shader** opens its source
+editor in Resources. The effect cannot attach a separate `inputImage`, because `iChannel0` is reserved for the
 incoming stack image.
+
+For **Normal** effects on pictures, transparent generative shaders such as **Light Leaks** blend
+over the incoming artwork, so the picture stays visible at 100%. Shaders that read `iChannel0` or
+`iChannelResolution` remain complete post-processing passes; their intentional transparency can
+still hide or reveal the image. Shader **Fill** painting is separate and still replaces its colours.
+
+**Backdrop blur** creates frosted glass on rectangles and ellipses by softening earlier layers in
+the same composition, clipped to the object's bounds and corner radii. Use **Fill → None** for clear
+glass or a gradient with partial alpha for tint. Choose **Normal**, set **Radius**, and adjust the
+amount: **0%** gives no blur; **100%** uses the full radius. The amount scales the radius, and the
+radius can be animated. Shader fills are supported; an active Shader effect and active Backdrop
+blur cannot share the same object. Backdrop-blurred objects can provide geometric path masks,
+but cannot provide alpha masks. SVG diagnostic previews omit the backdrop blur. Check its
+appearance in the actual browser view; PNG capture parity is not yet verified.
 
 Bypass retains settings and animation. When all effects are bypassed, the object uses its ordinary
 rendering path without effect passes. Existing projects keep their enabled effects and appearance.
@@ -619,17 +640,21 @@ Text also has an independent **Outline** paint selector. Choose **Shader** there
 Width** to animate its border separately from the fill. The object remains editable text: changes
 to Content, font, sizing, or alignment update both paints. Solid and shader paints can be mixed.
 
-**Resources → Shaders** lists saved project shaders. Shader paints already applied to object
-fills and text outlines are edited on that object's **Properties** panel instead of appearing as
-duplicate resources. **New Shader** opens a draft without adding a canvas object.
+**Resources → Shaders** lists saved library shaders and every applied **Fill**, **Outline**, and
+shader **Effect**, including bypassed effects and shaders inside component definitions. Applied
+entries identify their object and destination; displaying them does not create another library copy.
+**New Shader** opens a draft without adding a canvas object.
 Choose **Save shader** to keep it in the project, then drag it onto the canvas and choose Fill,
 Outline or Effect when needed;
 **Cancel** discards the new draft. Unused project shaders are retained in editable `.ogs` files.
-Each saved entry has a thumbnail, **Edit**, **Load**, and a remove icon. The editor has an
+Entries have a thumbnail, **Edit**, **Load**, and a remove icon. **Edit shader** in an object's
+**Properties** also opens the dedicated shader editor; parameter controls remain in Properties.
+The editor has an
 editable shader name and a larger animated preview. Changes stay in the window until **Save
 shader**; **Cancel** discards them. **Preview shader** tests source changes in the preview, and
-loading a file opens a draft. Entries are independent, even when their source is identical. Edits
-preserve compatible parameter values and keep the current canvas selection.
+loading a file opens a draft. Editing an applied entry changes only its identified Fill, Outline,
+or Effect. Library entries and applied copies stay independent, even when their source is
+identical. Edits preserve compatible parameter values and keep the current canvas selection.
 Drag a shader entry from Resources onto an object's **Fill** or text **Outline** row to apply a
 copy of its current source, settings, name, and controls. The destination highlights while dragging;
 the original shader stays independent.
@@ -637,10 +662,10 @@ Dropping on the canvas opens the Fill/Outline/Effect chooser instead of applying
 Effect-only resources are labelled **Effect shader** and preview against a temporary reference
 image. That image is never saved, and Fill/Outline remain unavailable until the shader has its
 own suitable input. Effects always take their input from the layer's stack.
-Removing a saved project shader keeps copies already applied to objects. To detach an applied
-shader, choose Solid or Original pixels from the object's Fill or Outline control in Properties.
-Text returns to its solid fill or outline color, shapes use the selected solid fill, and media shows
-its original pixels. Use **Undo** to restore a change.
+Removing a saved library shader keeps copies already applied to objects. Removing an applied Fill
+or Outline detaches that shader; removing an applied Effect removes only its stack entry. Text
+returns to solid paint, shapes to a solid fill, and media to its original pixels. The Fill and
+Outline controls in Properties also offer Solid or Original pixels. Use **Undo** to restore a change.
 
 Mark literal global constants to create editable controls and OGraf data fields automatically:
 

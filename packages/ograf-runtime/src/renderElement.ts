@@ -68,6 +68,7 @@ import {
 } from './chartRendering';
 import { mountTextAnimationContent, renderTextAnimationAtFrame } from './textAnimationRendering';
 import { normalizeTextAnimation } from '@ograf-editor/scene-model';
+import { rememberBackdropElement } from './backdropEffectRendering';
 
 interface MountedTextFit {
   observer?: ResizeObserver;
@@ -543,6 +544,7 @@ export function renderElementContent(
   frameIndex = 0,
   options: ElementContentRenderOptions = {},
 ): void {
+  rememberBackdropElement(container, element);
   if (options.frameRate !== undefined) {
     container.dataset.ografFrameRate = String(Math.max(1, options.frameRate));
   }
