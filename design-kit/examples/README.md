@@ -1,10 +1,27 @@
 # Worked examples
 
-Two finished projects, reduced to what an author actually needs in order to learn from them: the
-brief that was given, the reference image the design was judged against, and the design sources that
-came out of it. Evidence dumps, renders, archives and media are not included.
+Two kinds of material live here.
 
-## Read them in this order
+**Single-module designs** sit at the top level as bare `*.design.json` files. They are small, complete
+and self-contained — one graphic each, ready to validate and render:
+
+| file | what it exercises |
+|---|---|
+| `lower-third.design.json` | the design-token system: `upsert_design_token` / `bind_design_token`, plus five property tracks |
+| `multi-step-loop.design.json` | looping motion: `set_layer_loop` and `set_loop_property_track` |
+| `upstream-effects.design.json` | three `add_effect` operations across twelve layers |
+| `data-collection.design.json` | a runtime collection: `create_runtime_collection` with bound fields |
+| `development-features.design.json` | layout, motion and visual rules on one graphic |
+
+These five record the `sourceDigest` they were authored against (`94d7639b…`). That value is left as
+it is: it is the provenance of the file, not a pin to be refreshed. They therefore read as authored
+against an older source baseline, which is the truth about them.
+
+**Two worked projects** sit in subdirectories, reduced to what an author actually needs in order to
+learn from them: the brief that was given, the reference image the design was judged against, and the
+design sources that came out of it. Evidence dumps, renders, archives and media are not included.
+
+## Read the worked projects in this order
 
 1. **`BRIEF.md`** — the task, including the reference dimensions, what was supplied, and what the
    author was explicitly *not* given. These briefs are unusually honest: they say which values are

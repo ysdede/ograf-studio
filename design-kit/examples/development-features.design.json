@@ -1,0 +1,411 @@
+{
+  "formatVersion": 2,
+  "stage": "example",
+  "delivery": {
+    "profile": "dual",
+    "renderer": "Studio generated Web Component; browser validation pending",
+    "operatorNotes": [
+      "Contract demonstration; apply complete operator payloads to native fields."
+    ]
+  },
+  "target": {
+    "studioVersion": "0.23.0-rc.1",
+    "sourceDigest": "94d7639b16637a44fec4d830a54bb04b9a257e919bb268d26f3cfa7f24e77812"
+  },
+  "brief": {
+    "name": "Contract example — 0.22 motion and visual rules",
+    "intent": "Exercise native motion presets, path progress, cross-layer data rules and effect binding without external assets.",
+    "hierarchy": [
+      "Alert label",
+      "Path marker"
+    ],
+    "references": [],
+    "visualReview": [
+      "Inspect real path placement and label readability.",
+      "Check fade rhythm and shadow against a moving video bed."
+    ],
+    "limitations": [
+      "Offline checks do not execute event rules, custom actions, media or browser rendering."
+    ]
+  },
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 60,
+    "backgroundColor": "transparent",
+    "updateTransitionFrames": 9
+  },
+  "lifecycle": {
+    "steps": [
+      "On air"
+    ],
+    "transitions": [
+      {
+        "durationFrames": 28,
+        "easing": "cubic-out"
+      },
+      {
+        "durationFrames": 18,
+        "easing": "cubic-in"
+      }
+    ]
+  },
+  "assets": [],
+  "batches": [
+    {
+      "name": "Fields and geometry",
+      "operations": [
+        {
+          "type": "add_data_field",
+          "key": "alert",
+          "fieldType": "boolean",
+          "required": true,
+          "defaultValue": false
+        },
+        {
+          "type": "add_data_field",
+          "key": "shadow",
+          "fieldType": "color",
+          "required": true,
+          "defaultValue": "#000000"
+        },
+        {
+          "type": "add_layer",
+          "kind": "text",
+          "name": "status",
+          "transform": {
+            "x": 96,
+            "y": 96,
+            "width": 300,
+            "height": 60
+          },
+          "element": {
+            "content": "LIVE",
+            "color": "#111111",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": 40,
+            "minFontSize": 30,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "verticalAlign": "middle",
+            "autoFit": "shrink-to-fit",
+            "overflowPolicy": "ellipsis"
+          }
+        },
+        {
+          "type": "add_layer",
+          "name": "route",
+          "kind": "path",
+          "transform": {
+            "x": 96,
+            "y": 220,
+            "width": 400,
+            "height": 100
+          },
+          "element": {
+            "d": "M 0 50 L 100 50",
+            "viewBoxWidth": 100,
+            "viewBoxHeight": 100,
+            "fill": "#ffffff"
+          }
+        },
+        {
+          "type": "add_layer",
+          "name": "marker",
+          "kind": "rectangle",
+          "transform": {
+            "x": 96,
+            "y": 220,
+            "width": 20,
+            "height": 20
+          },
+          "element": {
+            "fill": "#2266ff"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Motion and bindings",
+      "operations": [
+        {
+          "type": "set_layer_motion",
+          "layerName": "status",
+          "side": "in",
+          "spec": {
+            "style": "fade",
+            "durationFrames": 28,
+            "easing": "linear"
+          }
+        },
+        {
+          "type": "set_layer_motion",
+          "layerName": "status",
+          "side": "out",
+          "spec": {
+            "style": "fade",
+            "durationFrames": 18,
+            "easing": "linear"
+          }
+        },
+        {
+          "type": "set_layer_layout",
+          "layerName": "marker",
+          "motionPath": {
+            "sourceLayerId": "$layer:route",
+            "progress": 0,
+            "orientToPath": false,
+            "offsetX": 0,
+            "offsetY": 0
+          }
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "marker",
+          "property": "motionPathProgress",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0,
+              "easing": "linear"
+            },
+            {
+              "frame": 28,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 46,
+              "value": 1,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "type": "set_layer_bindings",
+          "layerName": "marker",
+          "bindings": [
+            {
+              "fieldKey": "shadow",
+              "targetProperty": "dropShadowColor"
+            }
+          ]
+        },
+        {
+          "type": "set_layer_visual_rules",
+          "layerName": "marker",
+          "rules": [
+            {
+              "id": "alert-status",
+              "name": "Alert changes label",
+              "enabled": true,
+              "trigger": "data",
+              "fieldId": "$field:alert",
+              "operator": "equals",
+              "value": true,
+              "actions": [
+                {
+                  "type": "property",
+                  "targetLayerId": "$layer:status",
+                  "targetProperty": "color",
+                  "value": "#ff0000"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dataCases": [
+    {
+      "name": "Alert on",
+      "payload": {
+        "alert": true,
+        "shadow": "#225588"
+      },
+      "expectedSchema": "valid",
+      "bindings": [
+        {
+          "layer": "status",
+          "property": "color",
+          "expected": "#ff0000"
+        },
+        {
+          "layer": "marker",
+          "domain": "effects",
+          "property": "dropShadowColor",
+          "expected": "#225588"
+        }
+      ]
+    },
+    {
+      "name": "Alert off reverts state",
+      "payload": {
+        "alert": false,
+        "shadow": "#000000"
+      },
+      "expectedSchema": "valid",
+      "bindings": [
+        {
+          "layer": "status",
+          "property": "color",
+          "expected": "#111111"
+        }
+      ]
+    },
+    {
+      "name": "Invalid boolean",
+      "payload": {
+        "alert": "yes",
+        "shadow": "#000000"
+      },
+      "expectedSchema": "invalid"
+    }
+  ],
+  "checks": [
+    {
+      "id": "preset-in",
+      "layer": "status",
+      "frames": [
+        0
+      ],
+      "metric": "opacity",
+      "operator": "eq",
+      "expected": 0,
+      "tolerance": 0.001
+    },
+    {
+      "id": "preset-hold",
+      "layer": "status",
+      "frames": [
+        28
+      ],
+      "metric": "opacity",
+      "operator": "eq",
+      "expected": 1,
+      "tolerance": 0.001
+    },
+    {
+      "id": "preset-out",
+      "layer": "status",
+      "frames": [
+        46
+      ],
+      "metric": "opacity",
+      "operator": "eq",
+      "expected": 0,
+      "tolerance": 0.001
+    },
+    {
+      "id": "path-start",
+      "layer": "marker",
+      "frames": [
+        0
+      ],
+      "metric": "motionPathProgress",
+      "operator": "eq",
+      "expected": 0,
+      "tolerance": 0.001
+    },
+    {
+      "id": "path-middle",
+      "layer": "marker",
+      "frames": [
+        14
+      ],
+      "metric": "motionPathProgress",
+      "operator": "eq",
+      "expected": 0.5,
+      "tolerance": 0.001
+    },
+    {
+      "id": "path-end",
+      "layer": "marker",
+      "frames": [
+        28
+      ],
+      "metric": "motionPathProgress",
+      "operator": "eq",
+      "expected": 1,
+      "tolerance": 0.001
+    }
+  ],
+  "domains": {
+    "visualStructure": {
+      "status": "used",
+      "plan": "Demonstrate the native visualStructure operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "elements": {
+      "status": "used",
+      "plan": "Demonstrate the native elements operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "typography": {
+      "status": "used",
+      "plan": "Demonstrate the native typography operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "paintEffects": {
+      "status": "used",
+      "plan": "Demonstrate the native paintEffects operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "brandKit": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise brandKit; it is not a complete production design."
+    },
+    "data": {
+      "status": "used",
+      "plan": "Demonstrate the native data operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "repeatedData": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise repeatedData; it is not a complete production design."
+    },
+    "timelineMotion": {
+      "status": "used",
+      "plan": "Demonstrate the native timelineMotion operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "rulesActions": {
+      "status": "used",
+      "plan": "Demonstrate the native rulesActions operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "assetsMedia": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise assetsMedia; it is not a complete production design."
+    },
+    "advancedRendering": {
+      "status": "used",
+      "plan": "Demonstrate the native advancedRendering operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "delivery": {
+      "status": "used",
+      "plan": "Demonstrate the native delivery operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    }
+  }
+}
