@@ -4,6 +4,26 @@ This checkout owns the editor, MCP server, canonical authoring skill and design-
 Read CONTRIBUTING.md before source changes. Keep designs and run outputs in the sibling
 ograf-projects checkout. Preserve existing work and upstream features.
 
+## Provision or update a projects root
+
+`design-kit/templates/project-workspace/` holds the tracked adapters for a projects root. Never
+copy an existing projects checkout by hand and never commit one into this repository. Provision a
+fresh, isolated root:
+
+```text
+node design-kit/provision-projects.mjs <target-directory>
+```
+
+Then bring an older root up to this Studio's adapters without touching the creative work inside it:
+
+```text
+node design-kit/provision-projects.mjs --update <target-directory>
+```
+
+Update replaces only files it installed and that nobody has edited since; a locally changed adapter
+is reported as a conflict instead of being overwritten. Give each sandbox or parallel workspace its
+own root, so one job's project state cannot reach another's.
+
 For native graphics work, run `node ../ograf-projects/tools/ograf.mjs info` and `doctor`.
 Read the canonical skill and guides at the physical paths printed by that command.
 Use `prepare <slug>` for new designs and `start` for existing ones. The source lock and

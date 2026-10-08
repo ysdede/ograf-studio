@@ -19,7 +19,8 @@ export function resolveContext(root, { env = process.env, sourceOverride } = {})
     sourceOverride ?? env.OGRAF_STUDIO_SOURCE ?? local.studioSource ?? config.studioSource;
   if (typeof sourceValue !== 'string' || !sourceValue.trim())
     throw new Error('Missing Studio binding. Run bootstrap --studio-source <actual checkout>.');
-  const lexical = path.resolve(root, sourceValue);
+  // Accept either separator, so a binding written on another OS still resolves here.
+  const lexical = path.resolve(root, sourceValue.replace(/\\/g, '/'));
   if (!fs.existsSync(lexical))
     throw new Error(
       `Studio source missing: ${lexical}. Run bootstrap --studio-source <actual checkout>.`,
@@ -83,13 +84,12 @@ export function bootstrap(root, source) {
   const checks = inspectFiles(ctx);
   if (checks.status !== 'FILES_READY')
     throw new Error(`Source not ready; no local binding written: ${JSON.stringify(checks)}`);
+  // Store the relative binding with forward slashes. A backslash path written on Windows is a
+  // single literal filename on Linux, so the same projects root could not be used from both.
+  const relative = path.relative(ctx.projectsRoot, ctx.studioSource) || '.';
   fs.writeFileSync(
     path.join(ctx.projectsRoot, 'ograf-projects.local.json'),
-    JSON.stringify(
-      { studioSource: path.relative(ctx.projectsRoot, ctx.studioSource) || '.' },
-      null,
-      2,
-    ) + '\n',
+    JSON.stringify({ studioSource: relative.split(path.sep).join('/') }, null, 2) + '\n',
   );
   const generated = path.join(ctx.projectsRoot, '.ograf');
   fs.mkdirSync(generated, { recursive: true });

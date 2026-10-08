@@ -5,6 +5,7 @@ node_modules/
 *.local
 .logs/
 design-kit/reports/
+/archives/*.tar.gz
 .DS_Store
 Thumbs.db
 

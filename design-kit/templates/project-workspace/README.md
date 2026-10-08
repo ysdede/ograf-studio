@@ -4,7 +4,29 @@ This folder contains reusable workspace adapters copied from the OGraf projects 
 
 ## Install into a projects repository
 
-Copy these entries to the root of a separate projects repository, preserving their paths:
+From a Studio checkout, provision a root in one command:
+
+```text
+node design-kit/provision-projects.mjs <target-directory>
+```
+
+That copies everything listed below, applies the `.template` renames, aligns the digest pin with the
+reviewed lock, binds the target to the Studio checkout, creates the standard directory skeleton, and
+runs `info`, `doctor`, `check-lock` and the relocation tests.
+
+Later, when this template moves on, bring an existing root up to it without touching the creative
+work inside:
+
+```text
+node design-kit/provision-projects.mjs --update <target-directory>
+```
+
+Update replaces only files it installed and that nobody has edited since (a manifest under
+`.ograf/` records their hashes); an edited adapter is reported as a conflict and left alone. Files
+that belong to the operator — `ograf-projects.json`, `AGENTS.md`, `.gitignore` — are seeded once and
+never overwritten.
+
+The entries below are what the provisioner installs, listed for reference:
 
 - The complete `tools/` directory (wrapper, startup, browser runtime, supervisor, stdio bootstrap and tests)
 - `.agents/skills/ograf-workspace/SKILL.md`
