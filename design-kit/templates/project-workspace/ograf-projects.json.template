@@ -6,5 +6,5 @@
   "mockups": "mockups",
   "runEvidence": "design-kit/reports",
   "endpoint": "http://127.0.0.1:4318/mcp",
-  "expectedSourceDigest": "7968ce424b8dc6b10d249f8ee00b112a5a950ef264c8accd176dba75ca74e6c8"
+  "expectedSourceDigest": "94d7639b16637a44fec4d830a54bb04b9a257e919bb268d26f3cfa7f24e77812"
 }

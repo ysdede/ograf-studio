@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "sourceDigest": "7968ce424b8dc6b10d249f8ee00b112a5a950ef264c8accd176dba75ca74e6c8",
+  "sourceDigest": "94d7639b16637a44fec4d830a54bb04b9a257e919bb268d26f3cfa7f24e77812",
   "scope": "Native input fields and source types, not runtime/visual/artifact verification. Element patch records require the source-type and semantic validators.",
   "schemaReference": "design-package.schema.json",
   "definitions": {
@@ -8485,6 +8485,186 @@
       }
     ]
   },
+  "effectCatalog": {
+    "blur": {
+      "label": "Blur",
+      "params": {
+        "radius": {
+          "label": "Radius",
+          "default": 8,
+          "min": 0,
+          "max": 256,
+          "step": 0.5
+        }
+      }
+    },
+    "backdrop-blur": {
+      "label": "Backdrop blur",
+      "params": {
+        "radius": {
+          "label": "Radius",
+          "default": 12,
+          "min": 0,
+          "max": 128,
+          "step": 0.5
+        }
+      }
+    },
+    "drop-shadow": {
+      "label": "Drop shadow",
+      "params": {
+        "offsetX": {
+          "label": "Offset X",
+          "default": 8,
+          "min": -2048,
+          "max": 2048
+        },
+        "offsetY": {
+          "label": "Offset Y",
+          "default": 8,
+          "min": -2048,
+          "max": 2048
+        },
+        "radius": {
+          "label": "Softness",
+          "default": 12,
+          "min": 0,
+          "max": 256,
+          "step": 0.5
+        },
+        "color": {
+          "label": "Color",
+          "default": "#000000"
+        },
+        "opacity": {
+          "label": "Opacity",
+          "default": 0.65,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      }
+    },
+    "box-shadow": {
+      "label": "Box shadow",
+      "params": {
+        "offsetX": {
+          "label": "Offset X",
+          "default": 0,
+          "min": -2048,
+          "max": 2048
+        },
+        "offsetY": {
+          "label": "Offset Y",
+          "default": 5,
+          "min": -2048,
+          "max": 2048
+        },
+        "blur": {
+          "label": "Blur",
+          "default": 18,
+          "min": 0,
+          "max": 256,
+          "step": 0.5
+        },
+        "spread": {
+          "label": "Spread",
+          "default": 0,
+          "min": -256,
+          "max": 256,
+          "step": 0.5
+        },
+        "color": {
+          "label": "Color",
+          "default": "#000000"
+        },
+        "opacity": {
+          "label": "Opacity",
+          "default": 0.14,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      }
+    },
+    "glow": {
+      "label": "Glow",
+      "params": {
+        "radius": {
+          "label": "Radius",
+          "default": 12,
+          "min": 0,
+          "max": 256,
+          "step": 0.5
+        },
+        "color": {
+          "label": "Color",
+          "default": "#a8d8ff"
+        },
+        "opacity": {
+          "label": "Intensity",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      }
+    },
+    "brightness": {
+      "label": "Brightness",
+      "params": {
+        "amount": {
+          "label": "Amount",
+          "default": 1,
+          "min": 0,
+          "max": 4,
+          "step": 0.05
+        }
+      }
+    },
+    "contrast": {
+      "label": "Contrast",
+      "params": {
+        "amount": {
+          "label": "Amount",
+          "default": 1,
+          "min": 0,
+          "max": 4,
+          "step": 0.05
+        }
+      }
+    },
+    "saturate": {
+      "label": "Saturation",
+      "params": {
+        "amount": {
+          "label": "Amount",
+          "default": 1,
+          "min": 0,
+          "max": 4,
+          "step": 0.05
+        }
+      }
+    },
+    "hue-rotate": {
+      "label": "Hue rotation",
+      "params": {
+        "angle": {
+          "label": "Angle",
+          "default": 0,
+          "min": -3600,
+          "max": 3600,
+          "step": 1
+        }
+      }
+    },
+    "shader": {
+      "label": "Shader",
+      "params": {}
+    }
+  },
+  "effectStackLimit": 16,
+  "effectCatalogSource": "packages/scene-model/src/effectStack.ts",
   "units": {
     "geometry": "Logical composition pixels for native x/y/width/height; authored bounds exclude painted effects and fitted glyph bounds.",
     "frame": "Integral authored frames; convert milliseconds using the declared canvas.frameRate with an explicit rounding policy.",

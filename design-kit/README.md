@@ -15,6 +15,8 @@ MCP workflow. These materials add review, provenance, and repeatable source-side
   a separate, portable creative-workspace root.
 - [Feature evidence guide](FEATURE_EVIDENCE_GUIDE.md) explains the boundary between schema/source
   checks and runtime, visual, export, or round-trip evidence.
+- [Glass and shader effects](UPSTREAM_EFFECTS_GUIDE.md) covers composition backdrop blur,
+  transparent overlay semantics, resource editing boundaries and the executable upstream example.
 - [Workspace bootstrap](PROJECT_WORKSPACE_BOOTSTRAP.md) preserves reusable project-root adapters and instructions.
 - [Templates](templates/) provide briefs, review records, and operation examples.
 - [Examples](examples/) are editable inputs for the source-side design package tools; they are not

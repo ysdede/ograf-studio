@@ -11,10 +11,10 @@
       "historicalImportCommit": null
     },
     "repositoryPath": "D:\\ograf-workspace\\yd-zd\\ograf-studio",
-    "generatedAt": "2026-10-08T16:11:12.124Z",
-    "commit": "202c34d138ae50b6a67321b63629bf56a7f58932",
+    "generatedAt": "2026-10-08T16:45:38.117Z",
+    "commit": "b1b621b92bfd923a454fbdf967d38c2a4cf66924",
     "provenance": "git-worktree",
-    "sourceDigest": "7968ce424b8dc6b10d249f8ee00b112a5a950ef264c8accd176dba75ca74e6c8",
+    "sourceDigest": "94d7639b16637a44fec4d830a54bb04b9a257e919bb268d26f3cfa7f24e77812",
     "sources": [
       {
         "file": "apps/editor/package.json",
@@ -1870,7 +1870,7 @@
       },
       {
         "file": "scripts/design-kit/examples.ts",
-        "sha256": "74f2e57c8ffcc930586b59408b178db7972ba1a769c4231f5f3aa88dee40f1b2"
+        "sha256": "10ea6d2f04e802772014bc90f6492e079c1ad472cd8bedbff0bd1e4054f5e6a4"
       },
       {
         "file": "scripts/design-kit/feature-runtime-evidence-probe.ts",
@@ -1878,7 +1878,7 @@
       },
       {
         "file": "scripts/design-kit/field-contracts.ts",
-        "sha256": "407c9b23f49c0b2ed70b979a77ec4ba454ece8919734fd721d43014e7c95d5ad"
+        "sha256": "23393aefcdaee341fc9ec9e4be53f73cae11f0d5d5c870fef9524395385ef39d"
       },
       {
         "file": "scripts/design-kit/headless-probe.ts",
@@ -1890,7 +1890,7 @@
       },
       {
         "file": "scripts/design-kit/imported-render-roundtrip.ts",
-        "sha256": "d72b3e59be70d1d00cbe5e3c5f2ad323962b7033cdfe1ff989f74371209ac914"
+        "sha256": "0dbef722e5328ba245d9673f8b9fbabaccb99dc1c4621ca392aa8971954e6386"
       },
       {
         "file": "scripts/design-kit/intent-contracts.ts",
@@ -1898,7 +1898,7 @@
       },
       {
         "file": "scripts/design-kit/kit.ts",
-        "sha256": "e6fa547f9316abba36daecc41e6df35d9c059a6fcfe497f5e2e1cb57254356df"
+        "sha256": "733f38952f84809814b6f116dcdc0a9f52d2aa4356e2bdcb97bd3c4c1039b7af"
       },
       {
         "file": "scripts/design-kit/live-connection.ts",
@@ -1957,8 +1957,12 @@
         "sha256": "6971beceb7f2a81e56f257bbaed92b74ff0c1566d934457f18e6f4430a091c1a"
       },
       {
+        "file": "scripts/design-kit/runtime-host-mapping.ts",
+        "sha256": "35a0397879d8403dbc495d1f423c9941b29806dffa267ee0adca891a98799485"
+      },
+      {
         "file": "scripts/design-kit/runtime-roundtrip-probe.ts",
-        "sha256": "88a6886c5311ef9c21b2a911d213e6cce522190744dd56d96c0090624b35647d"
+        "sha256": "b27093e985d5555dd886248b42adf7aaa69686b856b49c15de0f5a33f2f9e0cc"
       },
       {
         "file": "scripts/design-kit/runtime-update-payload-state.ts",
@@ -2042,7 +2046,7 @@
       },
       {
         "file": "skills/ograf-authoring/SKILL.md",
-        "sha256": "dfa3ed8075a085db1c081046c56913740fa60f075b487901928c20f378531230"
+        "sha256": "e0625f059a41ed0f7aa8462d2ca478930e97cd8eebeffc8c781de2e89a831262"
       },
       {
         "file": "skills/ograf-authoring/references/animation-plugins.md",

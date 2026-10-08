@@ -43,14 +43,20 @@ it does not replace those machine-readable definitions.
 - **Media Cues:** composition-level audio/video/live playback with timeline/lifecycle/custom/manual
   triggers, optional video target, trim/speed/volume and failure policies. Current profile is real-time
   only; do not promise non-real-time media parity. See the native media-paints reference.
-- **Shader paints/effects:** WebGL2 single Image pass, pragma-defined fields and exposed animation
-  channels. Supported channel/input limits and key-over-data precedence are in the native skill.
-- **MCP delta:** the 26 tool names are unchanged; six operation kinds were added. Tool names alone
-  are not an API compatibility check. Inspect the regenerated schemas and types.
+- **Shader paints/effects:** WebGL2 single Image pass. Paint pragmas support exposed fields and
+  animation channels; shader-effect pragma controls are static. Supported channel/input limits
+  and key-over-data precedence are in the native skill.
+- **MCP inventory:** the current source advertises 29 tools. Tool names alone are not an API
+  compatibility check. Inspect the regenerated schemas, native types and effect catalog.
 
 ## Numeric property contract
 
 Transforms: `x`, `y`, `width`, `height`, `rotation`, `opacity`, `transformOriginX`, `transformOriginY`.
+For composition-bounded glass and transparent shader overlays, read
+[the upstream effects guide](UPSTREAM_EFFECTS_GUIDE.md). The generated field contract includes
+native effect bounds. Backdrop radius is 0–128 px with Normal blending only; active backdrop
+and shader effects require separate layers. Real viewport checks remain necessary for backdrop.
+
 Other numeric tracks include `strokeWidth`, legacy blur/shadow parameters, `effects.ID.PARAM` and
 `fill.stops[N].offset`. The generated `propertySchema` is authoritative; applicability depends on
 layer kind, existing gradient stops and existing effect IDs. Easing is per incoming key; custom

@@ -41,6 +41,7 @@ import {
   type TransparentPhase,
 } from './transparent-runtime-audit';
 import { getTotalFrames } from '../../packages/scene-model/src/keyframeTiming';
+import { labelOrdinaryRuntimeHosts } from './runtime-host-mapping';
 
 type AnyRecord = Record<string, any>;
 
@@ -572,7 +573,6 @@ export async function runRuntimeRoundTripProbe(
         frameRateValue,
         holdFrameValue,
         tagNameValue,
-        nativeLayerNamesValue,
       }: any) => {
         document.body.style.margin = '0';
         document.body.style.overflow = 'hidden';
@@ -607,26 +607,6 @@ export async function runRuntimeRoundTripProbe(
         await document.fonts.ready;
         const expectedResourcePaths = resources.map((item: any) => item.path);
         const descriptor = Graphic.descriptor;
-        const layerHosts = [...(element.shadowRoot?.children ?? [])].filter(
-          (child: any) => child instanceof HTMLElement && child.style.position === 'absolute',
-        );
-        if (layerHosts.length !== descriptor.layers.length) {
-          throw new Error('Runtime DOM host count does not match ordinary descriptor layers.');
-        }
-        descriptor.layers.forEach((layer: any, index: number) => {
-          const host = layerHosts[index] as HTMLElement | undefined;
-          if (!host) return;
-          host.dataset.ografProbeLayerId = String(layer.id);
-          host.dataset.ografProbeLayerName = String(nativeLayerNamesValue[layer.id] ?? '');
-        });
-        const mappedLayerIds = layerHosts.map((host: any) => host.dataset.ografProbeLayerId);
-        if (
-          mappedLayerIds.length !== descriptor.layers.length ||
-          descriptor.layers.some(
-            (layer: any, index: number) => mappedLayerIds[index] !== String(layer.id),
-          )
-        )
-          throw new Error('Runtime DOM host mapping does not match descriptor layer order.');
         const characteristics = {
           resolution: { width: descriptor.width, height: descriptor.height },
           frameRate: frameRateValue,
@@ -641,7 +621,7 @@ export async function runRuntimeRoundTripProbe(
           expectedResourcePaths,
           startData,
           holdFrameValue,
-          mappedLayerIds,
+          mappedLayerIds: [] as string[],
         };
       },
       {
@@ -651,9 +631,14 @@ export async function runRuntimeRoundTripProbe(
         frameRateValue: frameRate,
         holdFrameValue: options.holdFrame,
         tagNameValue: `ograf-roundtrip-${randomUUID().replaceAll('-', '')}`,
-        nativeLayerNamesValue: nativeLayerNames,
       },
     );
+
+    runtimePage.mappedLayerIds = await page.evaluate(labelOrdinaryRuntimeHosts, {
+      tagName: runtimePage.tag,
+      layerIds: runtimePage.descriptor.layers.map((layer: any) => String(layer.id)),
+      layerNames: nativeLayerNames,
+    });
 
     const captureRuntime = async (
       mode: 'realtime' | 'non-realtime',

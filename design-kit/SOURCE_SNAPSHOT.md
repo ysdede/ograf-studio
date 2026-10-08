@@ -1,8 +1,13 @@
 # Source snapshot status
 
-The design kit is refreshed against the combined Studio **0.23.0-rc.1** source tree. The current generated lock records source digest `cab59fb48cf8435f5166694c848137abb087a997ffa7846f88edd8312e77d0e9`; regenerate after any source or reviewed-decision changes.
+The design kit is refreshed against the combined Studio **0.23.0-rc.1** source tree. Read the
+current digest from `generated/source-lock.json`; regenerate after any source or reviewed-decision
+changes. The lock-listed byte inventory is the compatibility authority, not this guide's date.
 
 - Generated source contracts inventory 29 MCP tools and 12 authoring domains.
+- Field contracts derive effect parameter defaults/bounds from the native catalog. The
+  `upstream-effects` example covers backdrop blur and the distinct generative/input-reading
+  shader behaviors; its rendered and delivery gates remain unapproved until exercised.
 - The compiled descriptor baseline contains 13 declarations and 107 fields. Each field has a source-reviewed decision. Newly integrated crop fields and renderer-plugin snapshots are compiler outputs; the cited tests establish bounded source projection only.
 - Authoring operation decisions include the current animation-preset, renderer-plugin removal, and layer-crop operations. Source/schema references do not establish live editor behavior.
 - `compiled-field-coverage.json` and the evidence matrix report source and schema scope only. Editor interaction, persistence, export, runtime playback, visual fidelity, and re-import remain separate unverified gates unless a new identity-bound execution record is attached.

@@ -361,11 +361,16 @@ export async function buildPackage(
   await checkTarget(pack);
   if (pack.stage === 'production') {
     const examples = await Promise.all(
-      ['lower-third', 'multi-step-loop', 'data-collection', 'development-features'].map(
-        async (name) =>
-          JSON.parse(
-            await fs.readFile(path.join(kitDirectory, 'examples', `${name}.design.json`), 'utf8'),
-          ),
+      [
+        'lower-third',
+        'multi-step-loop',
+        'data-collection',
+        'development-features',
+        'upstream-effects',
+      ].map(async (name) =>
+        JSON.parse(
+          await fs.readFile(path.join(kitDirectory, 'examples', `${name}.design.json`), 'utf8'),
+        ),
       ),
     );
     assertCustomizedProduction(pack, examples);

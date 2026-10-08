@@ -1,4 +1,5 @@
 import { assertOperationCoverage, operationDomain } from './coverage';
+import { EFFECT_CATALOG, MAX_EFFECTS } from '../../packages/scene-model/src/effectStack';
 
 /** Preserve canonical JSON Schema constraints, including recursive references and unions. */
 export function generateFieldContracts(schema: any, nativeTypes: any, sourceDigest: string) {
@@ -27,6 +28,9 @@ export function generateFieldContracts(schema: any, nativeTypes: any, sourceDige
     definitions: schema.$defs ?? {},
     operations,
     elementFields: nativeTypes.elementFields,
+    effectCatalog: structuredClone(EFFECT_CATALOG),
+    effectStackLimit: MAX_EFFECTS,
+    effectCatalogSource: 'packages/scene-model/src/effectStack.ts',
     units: {
       geometry:
         'Logical composition pixels for native x/y/width/height; authored bounds exclude painted effects and fitted glyph bounds.',
@@ -76,6 +80,22 @@ export function fieldGuideMarkdown(contract: ReturnType<typeof generateFieldCont
     'Logical geometry uses composition pixels; animation uses integral frames; rotation uses degrees. Track values and shader controls use the target property’s units. Browser glyph fit and painted bounds require separate checks.',
     '',
   ];
+  sections.push(
+    '## Native effect catalog',
+    '',
+    `Source: \`${contract.effectCatalogSource}\`. Maximum ${contract.effectStackLimit} entries per layer, including legacy slots. New effects start bypassed unless enabled by a blend mode or explicit enabled flag.`,
+    '',
+    'These limits supplement generic operation records. Native cross-field validation remains authoritative. Backdrop blur supports Normal only; active backdrop and shader effects cannot share a layer. Shader controls belong in shader.parameters, not effect params. See the upstream effects guide for rendering boundaries.',
+    '',
+    '| Effect | Parameter | Default | Minimum | Maximum |',
+    '| --- | --- | --- | --- | --- |',
+  );
+  for (const [type, effect] of Object.entries(contract.effectCatalog))
+    for (const [name, spec] of Object.entries(effect.params))
+      sections.push(
+        `| ${type} | ${name} | ${spec.default} | ${spec.min ?? '—'} | ${spec.max ?? '—'} |`,
+      );
+  sections.push('');
   for (const operation of contract.operations) {
     sections.push(
       `## ${operation.type}`,

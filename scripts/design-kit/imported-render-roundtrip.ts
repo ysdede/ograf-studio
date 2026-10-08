@@ -10,6 +10,7 @@ import path from 'node:path';
 import { assertCanonicalChildDirectory, getProjectsRoot } from './project-root';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { labelOrdinaryRuntimeHosts } from './runtime-host-mapping';
 import JSZip from 'jszip';
 import {
   normalizeDescriptorResources,
@@ -492,8 +493,9 @@ async function mountModule(
   await page.setViewportSize(viewport);
   await page.addInitScript({ content: 'globalThis.__name = (target) => target;' });
   await page.goto('about:blank');
-  return await page.evaluate(
-    async ({ source, resourceFiles, layerNameMap, tag, sideName }: AnyRecord) => {
+  const tagName = `ograf-paired-${side}-${randomUUID().replaceAll('-', '')}`;
+  const mounted = await page.evaluate(
+    async ({ source, resourceFiles, tag, sideName }: AnyRecord) => {
       document.body.style.margin = '0';
       document.body.style.overflow = 'hidden';
       const urls: string[] = [];
@@ -521,16 +523,6 @@ async function mountModule(
       element.style.top = '0';
       document.body.append(element);
       await document.fonts.ready;
-      const layerHosts = [...(element.shadowRoot?.children ?? [])].filter(
-        (child: any) => child instanceof HTMLElement && child.style.position === 'absolute',
-      );
-      if (layerHosts.length !== Graphic.descriptor.layers.length)
-        throw new Error(`${sideName}: DOM host count differs from descriptor layers.`);
-      Graphic.descriptor.layers.forEach((layer: AnyRecord, index: number) => {
-        const host = layerHosts[index] as HTMLElement;
-        host.dataset.ografProbeLayerId = String(layer.id);
-        host.dataset.ografProbeLayerName = String(layerNameMap[layer.id] ?? layer.name ?? '');
-      });
       const resourcePathsByUrl = Object.fromEntries(
         Object.entries(resourceMap).map(([resourcePath, url]) => [url, resourcePath]),
       );
@@ -558,11 +550,21 @@ async function mountModule(
     {
       source: mainText,
       resourceFiles: resources,
-      layerNameMap: layerNames,
-      tag: `ograf-paired-${side}-${randomUUID().replaceAll('-', '')}`,
+      tag: tagName,
       sideName: side,
     },
   );
+  await page.evaluate(labelOrdinaryRuntimeHosts, {
+    tagName,
+    layerIds: mounted.descriptor.layers.map((layer: AnyRecord) => String(layer.id)),
+    layerNames: Object.fromEntries(
+      mounted.descriptor.layers.map((layer: AnyRecord) => [
+        layer.id,
+        layerNames[layer.id] ?? layer.name ?? '',
+      ]),
+    ),
+  });
+  return mounted;
 }
 
 async function collectMetrics(page: any): Promise<AnyRecord> {

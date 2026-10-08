@@ -564,6 +564,159 @@ development.checks = [
   check('path-end', 'marker', 'motionPathProgress', 1, [28]),
 ];
 
+const upstreamEffects = structuredClone(base);
+upstreamEffects.brief = {
+  name: 'Upstream effects — glass and shader overlays',
+  intent:
+    'Compare composition backdrop blur, transparent generative overlays and input-reading shader passes using native editable layers.',
+  hierarchy: ['Glass panel', 'Overlay comparison', 'Input-reading comparison'],
+  references: [],
+  visualReview: [
+    'Inspect the actual browser viewport: only earlier composition artwork behind the Glass panel should blur.',
+    'Verify sharp panel geometry and transparent output outside authored objects.',
+    'At Normal/100%, verify Generative overlay preserves the original blue artwork where shader alpha is zero.',
+    'Verify Input-reading pass intentionally controls complete output alpha, unlike a generative overlay.',
+    'Compare Studio and exported runtime at multiple times and backward seeks; serialized SVG capture cannot approve backdrop fidelity.',
+  ],
+  limitations: [
+    'This source example is not visually approved or runtime certified.',
+    'Backdrop blur excludes external video/checkerboard and cannot share an active shader effect on the same layer.',
+    'Shader-effect pragma controls are static; they are not effect-track or runtime-binding targets.',
+  ],
+};
+upstreamEffects.delivery.operatorNotes = [
+  'stripeColor changes the first backdrop stripe; test real updates and compare effect behavior in a real viewport before delivery.',
+];
+delete upstreamEffects.fieldIntents;
+upstreamEffects.batches = [
+  {
+    name: 'Independent effect surfaces',
+    operations: [
+      {
+        type: 'add_layer',
+        kind: 'rectangle',
+        name: 'Backdrop artwork',
+        transform: { x: 80, y: 80, width: 720, height: 420 },
+        element: {
+          fill: {
+            type: 'linear',
+            angle: 90,
+            stops: [
+              { offset: 0, color: '#0868B4', opacity: 1 },
+              { offset: 0.5, color: '#F4D35E', opacity: 1 },
+              { offset: 1, color: '#D62839', opacity: 1 },
+            ],
+          },
+        },
+      },
+      ...Array.from({ length: 8 }, (_, index) => ({
+        type: 'add_layer',
+        kind: 'rectangle',
+        name: `Backdrop stripe ${index + 1}`,
+        transform: { x: 100 + index * 80, y: 100, width: 20, height: 380 },
+        element: { fill: index % 2 ? '#FFFFFF' : '#14243A' },
+      })),
+      {
+        type: 'add_layer',
+        kind: 'rectangle',
+        name: 'Glass panel',
+        transform: { x: 180, y: 160, width: 480, height: 240 },
+        element: {
+          fill: 'transparent',
+          borderRadius: { topLeft: 24, topRight: 24, bottomRight: 24, bottomLeft: 24 },
+        },
+      },
+      ...['Generative overlay', 'Input-reading pass'].map((name, index) => ({
+        type: 'add_layer',
+        kind: 'rectangle',
+        name,
+        transform: { x: 940, y: 100 + index * 280, width: 660, height: 220 },
+        element: {
+          fill: '#0868B4',
+          borderRadius: { topLeft: 16, topRight: 16, bottomRight: 16, bottomLeft: 16 },
+        },
+      })),
+    ],
+  },
+  {
+    name: 'Activate native effects',
+    operations: [
+      { type: 'add_data_field', fieldType: 'color', key: 'stripeColor', defaultValue: '#14243a' },
+      {
+        type: 'set_layer_bindings',
+        layerName: 'Backdrop stripe 1',
+        bindings: [{ fieldKey: 'stripeColor', targetProperty: 'fill' }],
+      },
+      {
+        type: 'add_effect',
+        layerName: 'Glass panel',
+        effectType: 'backdrop-blur',
+        patch: {
+          name: 'Composition glass',
+          blendMode: 'normal',
+          blendOpacity: 1,
+          params: { radius: 12 },
+        },
+      },
+      {
+        type: 'add_effect',
+        layerName: 'Generative overlay',
+        effectType: 'shader',
+        patch: {
+          name: 'Transparent light overlay',
+          blendMode: 'normal',
+          blendOpacity: 1,
+          shader: {
+            type: 'shader',
+            speed: 1,
+            resolutionScale: 1,
+            parameters: {},
+            fragmentSource:
+              'void mainImage(out vec4 c, in vec2 p) { vec2 uv = p / iResolution.xy; float a = 0.25 * smoothstep(0.5, 0.9, uv.x + 0.1 * sin(iTime)); c = vec4(1.0, 0.8, 0.3, a); }',
+          },
+        },
+      },
+      {
+        type: 'add_effect',
+        layerName: 'Input-reading pass',
+        effectType: 'shader',
+        patch: {
+          name: 'Intentional alpha cut',
+          blendMode: 'normal',
+          blendOpacity: 1,
+          shader: {
+            type: 'shader',
+            speed: 1,
+            resolutionScale: 1,
+            parameters: {},
+            fragmentSource:
+              'void mainImage(out vec4 c, in vec2 p) { vec2 uv = p / iResolution.xy; vec4 s = texture(iChannel0, uv); float keep = step(0.5, uv.x); c = vec4(s.rgb, s.a * keep); }',
+          },
+        },
+      },
+    ],
+  },
+];
+upstreamEffects.dataCases = [
+  {
+    name: 'Dark stripe',
+    payload: { stripeColor: '#14243a' },
+    expectedSchema: 'valid',
+    bindings: [{ layer: 'Backdrop stripe 1', property: 'fill', expected: '#14243a' }],
+  },
+  {
+    name: 'Red stripe update',
+    payload: { stripeColor: '#d62839' },
+    expectedSchema: 'valid',
+    bindings: [{ layer: 'Backdrop stripe 1', property: 'fill', expected: '#d62839' }],
+  },
+];
+upstreamEffects.checks = [
+  check('glass-width', 'Glass panel', 'width', 480),
+  check('glass-height', 'Glass panel', 'height', 240),
+  check('overlay-opacity', 'Generative overlay', 'opacity', 1),
+];
+
 await fs.mkdir(path.join(kitDirectory, 'examples'), { recursive: true });
 await fs.mkdir(path.join(kitDirectory, 'templates'), { recursive: true });
 for (const [name, data] of [
@@ -571,6 +724,7 @@ for (const [name, data] of [
   ['multi-step-loop', multi],
   ['data-collection', collection],
   ['development-features', development],
+  ['upstream-effects', upstreamEffects],
 ] as const) {
   const used = usedDomains(data);
   data.domains = Object.fromEntries(
@@ -637,4 +791,4 @@ await fs.writeFile(
   path.join(kitDirectory, 'templates/graphic.template.json'),
   JSON.stringify(template, null, 2) + '\n',
 );
-console.log('Wrote four executable examples and the starter template.');
+console.log('Wrote five executable examples and the starter template.');

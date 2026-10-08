@@ -26,6 +26,9 @@ When working in the full Studio source checkout or a bound projects workspace, r
 They provide source-grounded fields, Brand Kit/data/motion requirements, operation templates,
 asset checksums, numeric/data checks and separate visual/runtime acceptance gates. Use native
 coordinates and frame values as the numeric authority; full-size visual review remains required.
+For the current backdrop blur and transparent shader-overlay behavior, also read the
+[source effects guide](../../design-kit/UPSTREAM_EFFECTS_GUIDE.md) and its executable example.
+The guide is part of the source kit and is not included in the packaged skill archive.
 
 For an external projects root, follow the
 [external projects guide](../../design-kit/EXTERNAL_PROJECTS_GUIDE.md) and
