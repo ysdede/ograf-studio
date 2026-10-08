@@ -23,12 +23,21 @@ image: their input still comes from the layer's Effects Stack. Their Resources p
 temporary reference image, never stored with the shader. Resource entries can also be dragged
 onto the canvas for the same destination chooser.
 
+Resources lists saved library entries and applied Fill, Outline and shader Effect usages.
+Editing an applied entry changes only its object slot or effect; library copies remain independent.
+Properties retains shader parameter controls and opens the dedicated editor through **Edit shader**.
+
 Use the gear inside the plugin card for installation settings; right-click **Manage plugin…** opens the same controls.
 
 Each application makes independent editable copies in one undo step. Exposed `#pragma ograf`
 controls remain normal Properties controls and retain existing field/animation behavior. Pack
 updates install alongside old versions; they never replace source already used by templates.
 Removal/disable only removes local chooser availability. Copied shaders continue to render.
+
+Transparent generative shaders used as Normal effects on pictures blend over the incoming image;
+Light Leaks no longer removes the picture at 100%. Input-reading post-processes such as Tile Reveal
+retain their own output transparency. This does not change shader Fill/Outline behaviour, which
+still paints the object's silhouette rather than preserving its original colours.
 
 Parsing and review do not compile shaders. Opening a trusted, enabled pack previews
 the selected shader automatically, not every shader in the name list. Only one shared preview is alive; switching selection replaces
@@ -135,5 +144,6 @@ inputs, declare presets explicitly in `shaders.json`.
 
 Verify Fill/Outline silhouettes, effect input and alpha, editing, grouped apply/undo, notices,
 pack removal and real-time/non-real-time seeking. For MCP, discover `sections:["plugins","shaders"]`,
-read copied Resources/applied paints, then use normal `update_element` or shader-effect operations.
+read saved library paints with `get_project include:["shaders"]` and inspect layer elements/effects
+for applied paints, then use normal `update_element` or shader-effect operations.
 MCP does not install or trust packs.

@@ -26,6 +26,13 @@ interface ShaderStage {
   scale: number;
   width: number;
   height: number;
+  overlaysInput: boolean;
+}
+
+/** Generative shader output is an overlay; input-reading passes own their complete RGBA result. */
+function shaderOutputOverlaysInput(source: string): boolean {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\r\n]*/g, ' ');
+  return !/\biChannel0\b|\biChannelResolution\b/.test(code);
 }
 
 // Canvases use DOM top-left orientation; captured bitmaps are pre-oriented for WebGL upload.
@@ -321,6 +328,7 @@ class ShaderEffectStackController {
         scale: effect.shader.resolutionScale,
         width: input.width,
         height: input.height,
+        overlaysInput: shaderOutputOverlaysInput(effect.shader.fragmentSource),
       };
       this.shaders.set(effect.id, stage);
     } else {
@@ -336,6 +344,17 @@ class ShaderEffectStackController {
     const blended = this.canvas(input.width, input.height);
     const context = blended.getContext('2d');
     if (!context) throw new Error('Shader effect blending requires Canvas 2D support.');
+    if (mode === 'normal' && stage.overlaysInput) {
+      drawShaderEffectInput(context, input);
+      context.globalAlpha = opacity;
+      // Alpha from a transparent procedural shader controls its contribution, not whether the
+      // underlying artwork exists. Atop preserves the input's coverage without squaring alpha.
+      context.globalCompositeOperation = 'source-atop';
+      context.drawImage(stage.canvas, 0, 0);
+      context.globalAlpha = 1;
+      context.globalCompositeOperation = 'source-over';
+      return blended;
+    }
     if (mode === 'normal' && opacity === 1) {
       context.drawImage(stage.canvas, 0, 0);
     } else {

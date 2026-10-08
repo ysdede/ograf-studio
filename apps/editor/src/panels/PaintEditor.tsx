@@ -38,10 +38,15 @@ interface PaintEditorProps {
   disabled?: boolean;
   onShaderParameterChange?: (name: string, value: ShaderParameterValue) => void;
   onShaderParameterPreview?: (name: string, value: ShaderParameterValue) => void;
+  onEditShader?: () => void;
   shaderAnimationActive?: boolean;
 }
 
 const asColor = (value: string) => (/^#[0-9a-f]{6}$/i.test(value) ? value : '#000000');
+const isNonePaint = (value: Paint | undefined) =>
+  typeof value === 'string' &&
+  (['transparent', 'none'].includes(value.trim().toLowerCase()) ||
+    /^#(?:[\da-f]{6}00|[\da-f]{3}0)$/i.test(value.trim()));
 
 export function PaintEditor({
   value,
@@ -54,6 +59,7 @@ export function PaintEditor({
   disabled = false,
   onShaderParameterChange,
   onShaderParameterPreview,
+  onEditShader,
   shaderAnimationActive = false,
 }: PaintEditorProps) {
   const [dragOver, setDragOver] = useState(false);
@@ -68,6 +74,7 @@ export function PaintEditor({
       : typeof value === 'string'
         ? 'solid'
         : value.type;
+  const selectedKind = isNonePaint(value) ? 'none' : kind;
   const gradient = isGradientPaint(value) ? value : null;
   const updateGradient = (patch: Partial<GradientPaint>) => {
     if (gradient) onChange({ ...gradient, ...patch });
@@ -120,13 +127,13 @@ export function PaintEditor({
               ? 'Choose the text outline paint. Its shader follows editable characters and uses the Stroke Width below. Drop a shader from Resources onto this row to replace it.'
               : activeMedia
                 ? 'Media is this object’s fill. Choosing or dropping a shader here replaces Media; drop the shader onto Effects stack to process the video instead.'
-                : 'Choose the object fill. Drop a shader from Resources onto this row to apply it. Shader controls are declared with #pragma ograf.'
+                : 'Choose the object fill. None keeps a transparent shape with its outline and effects. Drop a shader from Resources onto this row to apply it.'
           }
           className="inspector-row"
         >
           <span>{label}</span>
           <select
-            value={kind}
+            value={selectedKind}
             disabled={disabled}
             onChange={(event) => {
               const next = event.target.value;
@@ -136,16 +143,19 @@ export function PaintEditor({
               }
               setMediaDraft(null);
               onChange(
-                next === 'original'
-                  ? undefined
-                  : next === 'shader'
-                    ? createShaderPaint()
-                    : next === 'solid'
-                      ? '#3b3f4a'
-                      : createDefaultGradient(next as GradientPaint['type']),
+                next === 'none'
+                  ? 'transparent'
+                  : next === 'original'
+                    ? undefined
+                    : next === 'shader'
+                      ? createShaderPaint()
+                      : next === 'solid'
+                        ? '#3b3f4a'
+                        : createDefaultGradient(next as GradientPaint['type']),
               );
             }}
           >
+            {!media && <option value="none">None</option>}
             {media && <option value="original">Original pixels</option>}
             {!media && (
               <>
@@ -200,13 +210,15 @@ export function PaintEditor({
           )}
           <ShaderSourceEditor
             element={value}
+            showSourceEditor={false}
+            onEditShader={onEditShader}
             labelPrefix={label === 'Fill' ? 'Shader' : `${label} shader`}
             onChange={(patch) => onChange(shaderPaintWithPatch(value, patch))}
             onParameterChange={onShaderParameterChange}
             onParameterPreview={onShaderParameterPreview}
           />
         </>
-      ) : typeof value === 'string' ? (
+      ) : typeof value === 'string' && selectedKind !== 'none' ? (
         <PropertyRow
           help={
             'Solid fill color inside the shape. For multiple colors or moving highlights, switch the fill type to a gradient.'
@@ -240,60 +252,72 @@ export function PaintEditor({
           <div className="paint-stops">
             {value.stops.map((stop, index) => (
               <div className="paint-stop" key={index}>
-                <input
-                  aria-label={`Stop ${index + 1} color`}
-                  type="color"
-                  value={asColor(stop.color)}
-                  onInput={(event) =>
-                    updateGradient({
-                      stops: value.stops.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, color: event.currentTarget.value } : item,
-                      ),
-                    })
-                  }
-                />
-                <input
-                  aria-label={`Stop ${index + 1} offset`}
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={Math.round(stop.offset * 100)}
-                  onChange={(event) =>
-                    updateGradient({
-                      stops: value.stops.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? {
-                              ...item,
-                              offset: Math.max(0, Math.min(1, Number(event.target.value) / 100)),
-                            }
-                          : item,
-                      ),
-                    })
-                  }
-                />
-                <span>%</span>
-                <input
-                  aria-label={`Stop ${index + 1} opacity`}
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={Math.round(stop.opacity * 100)}
-                  onChange={(event) =>
-                    updateGradient({
-                      stops: value.stops.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? {
-                              ...item,
-                              opacity: Math.max(0, Math.min(1, Number(event.target.value) / 100)),
-                            }
-                          : item,
-                      ),
-                    })
-                  }
-                />
-                <span>% alpha</span>
+                <label className="paint-stop-control">
+                  <span>Color</span>
+                  <input
+                    aria-label={`Stop ${index + 1} color`}
+                    type="color"
+                    value={asColor(stop.color)}
+                    onInput={(event) =>
+                      updateGradient({
+                        stops: value.stops.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, color: event.currentTarget.value }
+                            : item,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+                <label className="paint-stop-control">
+                  <span>Position %</span>
+                  <input
+                    aria-label={`Stop ${index + 1} offset`}
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={Math.round(stop.offset * 100)}
+                    onChange={(event) =>
+                      updateGradient({
+                        stops: value.stops.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? {
+                                ...item,
+                                offset: Math.max(0, Math.min(1, Number(event.target.value) / 100)),
+                              }
+                            : item,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+                <label className="paint-stop-control">
+                  <span>Alpha %</span>
+                  <input
+                    aria-label={`Stop ${index + 1} alpha`}
+                    title="100% is opaque; 0% is transparent. Each gradient stop has its own alpha."
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={Math.round(stop.opacity * 100)}
+                    onChange={(event) =>
+                      updateGradient({
+                        stops: value.stops.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? {
+                                ...item,
+                                opacity: Math.max(0, Math.min(1, Number(event.target.value) / 100)),
+                              }
+                            : item,
+                        ),
+                      })
+                    }
+                  />
+                </label>
                 <button
                   type="button"
+                  aria-label={`Delete stop ${index + 1}`}
+                  title={`Delete stop ${index + 1}`}
                   disabled={value.stops.length <= 2}
                   onClick={() =>
                     updateGradient({
@@ -301,22 +325,40 @@ export function PaintEditor({
                     })
                   }
                 >
-                  Delete
+                  ×
                 </button>
               </div>
             ))}
-            <button
-              type="button"
-              onClick={() =>
-                updateGradient({
-                  stops: [...value.stops, { offset: 0.5, color: '#ffffff', opacity: 1 }].sort(
-                    (a, b) => a.offset - b.offset,
-                  ),
-                })
-              }
-            >
-              + Stop
-            </button>
+            <div className="paint-gradient-actions">
+              <button
+                type="button"
+                onClick={() =>
+                  updateGradient({
+                    stops: [...value.stops, { offset: 0.5, color: '#ffffff', opacity: 1 }].sort(
+                      (a, b) => a.offset - b.offset,
+                    ),
+                  })
+                }
+              >
+                + Stop
+              </button>
+              <button
+                type="button"
+                title="Fade the first stop's color and alpha to a fully transparent endpoint."
+                onClick={() => {
+                  const first = value.stops[0]!;
+                  updateGradient({
+                    stops: [
+                      { ...first, offset: 0 },
+                      { offset: 1, color: first.color, opacity: 0 },
+                    ],
+                  });
+                }}
+              >
+                Fade to transparent
+              </button>
+            </div>
+            <p className="paint-alpha-hint">Alpha: 100% opaque · 0% transparent</p>
           </div>
         </>
       ) : null}

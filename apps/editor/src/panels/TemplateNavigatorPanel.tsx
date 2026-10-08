@@ -574,22 +574,25 @@ export function TemplateNavigatorPanel() {
             {projectSet.templates.length === 1 ? 'template' : 'templates'}
           </span>
         </div>
-        <button
-          type="button"
-          aria-label="Template set settings"
-          title="Template set settings"
-          onClick={() => useTemplateSetSettingsStore.getState().show()}
-        >
-          ⚙
-        </button>
-        <button
-          type="button"
-          onClick={() => void addTemplate(activeTemplateId)}
-          disabled={busy}
-          title="Add an .ogs template"
-        >
-          ＋
-        </button>
+        <div className="template-navigator-actions" role="group" aria-label="Template set actions">
+          <button
+            type="button"
+            onClick={() => void addTemplate(activeTemplateId)}
+            disabled={busy}
+            aria-label="Add an .ogs template"
+            title="Add an .ogs template"
+          >
+            ＋
+          </button>
+          <button
+            type="button"
+            aria-label="Template set settings"
+            title="Template set settings"
+            onClick={() => useTemplateSetSettingsStore.getState().show()}
+          >
+            ⚙
+          </button>
+        </div>
       </header>
       <div
         ref={templatesListRef}

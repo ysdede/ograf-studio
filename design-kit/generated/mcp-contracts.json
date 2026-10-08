@@ -749,6 +749,7 @@
                       "type": "string",
                       "enum": [
                         "blur",
+                        "backdrop-blur",
                         "drop-shadow",
                         "box-shadow",
                         "glow",

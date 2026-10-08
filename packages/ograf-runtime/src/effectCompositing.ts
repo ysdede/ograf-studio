@@ -13,6 +13,7 @@ import {
   removeShaderEffectStack,
   waitForShaderEffectStacksReady,
 } from './shaderEffectCompositing';
+import { applyLayerBackdropFilter, disposeLayerBackdropFilter } from './backdropEffectRendering';
 
 const mounted = new WeakMap<
   HTMLElement,
@@ -27,6 +28,7 @@ export function applyLayerEffectsFilter(
   effects: LayerEffects,
   elapsedMs = 0,
 ): void {
+  applyLayerBackdropFilter(host, effects);
   const boxShadow = effectStackBoxShadowCss(effects);
   const contentRoot =
     host.dataset?.ografRenderedElement !== undefined
@@ -101,6 +103,7 @@ export function applyLayerEffectsFilter(
 export { waitForShaderEffectStacksReady as waitForLayerEffectsReady };
 
 export function disposeLayerEffects(host: HTMLElement): void {
+  disposeLayerBackdropFilter(host);
   removeShaderEffectStack(host);
   const target = boxShadowTargets.get(host);
   if (target) target.style.boxShadow = '';

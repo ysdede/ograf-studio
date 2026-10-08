@@ -5,6 +5,7 @@ import {
   createRendererPluginSnapshot,
   createLayerOfKind,
   createMediaPaint,
+  createShaderPaint,
 } from '@ograf-editor/scene-model';
 
 const mocks = vi.hoisted(() => ({
@@ -71,6 +72,8 @@ class Node extends EventTarget {
 class Canvas extends Node {
   width = 0;
   height = 0;
+  compositeOperations: string[] = [];
+  drawStates: Array<{ input: unknown; opacity: number; operation: string }> = [];
   context = {
     filter: 'none',
     globalAlpha: 1,
@@ -79,12 +82,26 @@ class Canvas extends Node {
     restore: vi.fn(),
     translate: vi.fn(),
     scale: vi.fn(),
-    drawImage: vi.fn(),
+    drawImage: vi.fn((...args: unknown[]) => {
+      this.drawStates.push({
+        input: args[0],
+        opacity: this.context.globalAlpha,
+        operation: this.context.globalCompositeOperation,
+      });
+    }),
     clearRect: vi.fn(),
   };
   constructor() {
     super();
     this.dataset.kind = 'canvas';
+    let operation = 'source-over';
+    Object.defineProperty(this.context, 'globalCompositeOperation', {
+      get: () => operation,
+      set: (value: string) => {
+        operation = value;
+        this.compositeOperations.push(value);
+      },
+    });
   }
   getContext() {
     return this.context;
@@ -179,6 +196,145 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('shader effect compositing', () => {
+  it.each([1, 0.5])(
+    'composites a transparent generated shader over the incoming image at Normal opacity %s',
+    async (blendOpacity) => {
+      const { host, content } = fixture();
+      const layer = createLayerOfKind('image');
+      layer.effects.stack = [];
+      addEffect(layer, 'shader', {
+        blendMode: 'normal',
+        blendOpacity,
+        shader: createShaderPaint({
+          fragmentSource:
+            'void mainImage(out vec4 color, in vec2 fragCoord) { color = vec4(1.0, 0.5, 0.0, 0.25); }',
+        }),
+      });
+
+      applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+      const renderer = mocks.createRenderer.mock.results[0]!.value;
+      const input = renderer.setInput.mock.calls[0]![0] as Canvas;
+      const shaderOutput = mocks.createRenderer.mock.calls[0]![0] as Canvas;
+      const output = host.children.find(
+        (node) => node.dataset.ografShaderEffectOutput === 'true',
+      ) as Canvas;
+      const blended = output.context.drawImage.mock.calls[0]![0] as Canvas;
+      expect(blended.drawStates).toEqual([
+        { input, opacity: 1, operation: 'source-over' },
+        { input: shaderOutput, opacity: blendOpacity, operation: 'source-atop' },
+      ]);
+      // source-atop preserves the incoming coverage, including partially transparent edges.
+      // Applying destination-in again would multiply that alpha a second time.
+      expect(blended.compositeOperations).not.toContain('destination-in');
+      expect(blended.context.globalCompositeOperation).toBe('source-over');
+      expect(blended.context.globalAlpha).toBe(1);
+      expect(content.style.opacity).toBe('0');
+      expect(output.style.mixBlendMode).toBe('normal');
+      expect(output.style.opacity).toBe('1');
+      disposeLayerEffects(host as unknown as HTMLElement);
+    },
+  );
+
+  it('keeps the incoming image when a generated Normal shader is fully transparent', async () => {
+    const { host } = fixture();
+    const layer = createLayerOfKind('image');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', {
+      blendMode: 'normal',
+      shader: createShaderPaint({
+        fragmentSource: 'void mainImage(out vec4 color, in vec2 fragCoord) { color = vec4(0.0); }',
+      }),
+    });
+
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    const input = renderer.setInput.mock.calls[0]![0] as Canvas;
+    const shaderOutput = mocks.createRenderer.mock.calls[0]![0] as Canvas;
+    const output = host.children.find(
+      (node) => node.dataset.ografShaderEffectOutput === 'true',
+    ) as Canvas;
+    const blended = output.context.drawImage.mock.calls[0]![0] as Canvas;
+    expect(blended.drawStates).toEqual([
+      { input, opacity: 1, operation: 'source-over' },
+      { input: shaderOutput, opacity: 1, operation: 'source-atop' },
+    ]);
+    expect(blended.compositeOperations).not.toContain('destination-in');
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
+  it('ignores input-channel identifiers in comments when identifying generated overlays', async () => {
+    const { host } = fixture();
+    const layer = createLayerOfKind('image');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', {
+      blendMode: 'normal',
+      shader: createShaderPaint({
+        fragmentSource: `// No iChannel0 input is required for this overlay.
+          /* iChannelResolution is not sampled either. */
+          void mainImage(out vec4 color, in vec2 fragCoord) { color = vec4(0.7, 0.2, 0.0, 0.4); }`,
+      }),
+    });
+
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+    const input = mocks.createRenderer.mock.results[0]!.value.setInput.mock.calls[0]![0] as Canvas;
+    const output = host.children.find(
+      (node) => node.dataset.ografShaderEffectOutput === 'true',
+    ) as Canvas;
+    const blended = output.context.drawImage.mock.calls[0]![0] as Canvas;
+    expect(blended.drawStates[0]).toEqual({ input, opacity: 1, operation: 'source-over' });
+    expect(blended.drawStates[1]!.operation).toBe('source-atop');
+    expect(blended.compositeOperations).not.toContain('destination-in');
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
+  it.each([
+    {
+      name: 'iChannel0',
+      fragmentSource:
+        'void mainImage(out vec4 color, in vec2 fragCoord) { color = texture(iChannel0, fragCoord / iResolution.xy); color.a = 0.0; }',
+    },
+    {
+      name: 'iChannelResolution',
+      fragmentSource:
+        'void mainImage(out vec4 color, in vec2 fragCoord) { color = vec4(fragCoord / iChannelResolution[0].xy, 0.0, 0.0); }',
+    },
+  ])(
+    'keeps Normal post-process replacement for a shader using $name',
+    async ({ fragmentSource }) => {
+      const { host } = fixture();
+      const layer = createLayerOfKind('image');
+      layer.effects.stack = [];
+      addEffect(layer, 'shader', {
+        blendMode: 'normal',
+        shader: createShaderPaint({ fragmentSource }),
+      });
+
+      applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+      await waitForLayerEffectsReady(host as unknown as HTMLElement);
+
+      const input = mocks.createRenderer.mock.results[0]!.value.setInput.mock
+        .calls[0]![0] as Canvas;
+      const shaderOutput = mocks.createRenderer.mock.calls[0]![0] as Canvas;
+      const output = host.children.find(
+        (node) => node.dataset.ografShaderEffectOutput === 'true',
+      ) as Canvas;
+      const blended = output.context.drawImage.mock.calls[0]![0] as Canvas;
+      expect(blended.drawStates).toEqual([
+        { input: shaderOutput, opacity: 1, operation: 'source-over' },
+        { input, opacity: 1, operation: 'destination-in' },
+      ]);
+      expect(blended.compositeOperations).not.toContain('source-atop');
+      expect(blended.context.globalCompositeOperation).toBe('source-over');
+      disposeLayerEffects(host as unknown as HTMLElement);
+    },
+  );
+
   it('creates WebGL-oriented Media bitmaps before supplying live input to a shader', async () => {
     const { host, media } = mediaFixture();
     const bitmap = new Bitmap();

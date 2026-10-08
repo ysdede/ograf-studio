@@ -12,9 +12,13 @@ function colorWithOpacity(color: string, opacity: number): string {
 export function effectStackToCss(effects: LayerEffects): string {
   const filters: string[] = [];
   for (const effect of getEffectStack(effects)) {
-    if (!effectEnabled(effect, effects) || effect.blendOpacity === 0) continue;
-    // Box shadows are a CSS paint stage on the layer border box, not an image filter.
-    if (effect.type === 'box-shadow') continue;
+    if (
+      !effectEnabled(effect, effects) ||
+      effect.blendOpacity === 0 ||
+      effect.type === 'box-shadow' ||
+      effect.type === 'backdrop-blur'
+    )
+      continue;
     const p = effectParams(effect, effects);
     switch (effect.type) {
       case 'blur':
@@ -88,6 +92,7 @@ export function effectStackBoxShadowSvg(
 export function effectStackNeedsCompositing(effects: LayerEffects): boolean {
   return getEffectStack(effects).some(
     (effect) =>
+      effect.type !== 'backdrop-blur' &&
       effectEnabled(effect, effects) &&
       effect.blendOpacity !== 0 &&
       effect.type !== 'box-shadow' &&
@@ -98,7 +103,8 @@ export function effectStackNeedsCompositing(effects: LayerEffects): boolean {
 export function effectStackPadding(effects: LayerEffects): number {
   return Math.ceil(
     getEffectStack(effects).reduce((padding, e) => {
-      if (!effectEnabled(e, effects) || e.blendOpacity === 0) return padding;
+      if (!effectEnabled(e, effects) || e.blendOpacity === 0 || e.type === 'backdrop-blur')
+        return padding;
       const p = effectParams(e, effects);
       if (e.type === 'box-shadow')
         return (
@@ -120,10 +126,13 @@ export function effectStackToSvg(effects: LayerEffects): string {
   const nodes: string[] = [];
   let previous = 'SourceGraphic';
   for (const effect of getEffectStack(effects)) {
-    if (!effectEnabled(effect, effects) || effect.blendOpacity === 0) continue;
-    // The renderer inserts the native CSS stage with `effectStackBoxShadowSvg`, where the exact
-    // authored box geometry and corner radii are available.
-    if (effect.type === 'box-shadow') continue;
+    if (
+      !effectEnabled(effect, effects) ||
+      effect.blendOpacity === 0 ||
+      effect.type === 'box-shadow' ||
+      effect.type === 'backdrop-blur'
+    )
+      continue;
     const p = effectParams(effect, effects),
       result = `fx-${nodes.length}`,
       input = `in="${previous}" result="${result}"`;

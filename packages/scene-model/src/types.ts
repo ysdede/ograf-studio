@@ -733,6 +733,7 @@ export interface LayerEffects {
 
 export type EffectType =
   | 'blur'
+  | 'backdrop-blur'
   | 'drop-shadow'
   | 'box-shadow'
   | 'glow'

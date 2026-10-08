@@ -660,6 +660,18 @@ export function Menubar({
                   Export All Templates…
                 </button>
               ) : null}
+              <div className="menubar-menu-separator" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenus();
+                  useTemplateSetSettingsStore.getState().show();
+                }}
+              >
+                <span aria-hidden="true" />
+                Preferences
+              </button>
             </div>
           ) : null}
         </div>
@@ -684,6 +696,7 @@ export function Menubar({
                 role="menuitem"
                 disabled={!history.canUndo}
                 onClick={() => applyUndo()}
+                title={history.canUndo ? `Undo ${history.past.at(-1)?.label}` : undefined}
               >
                 <span>{history.canUndo ? `Undo ${history.past.at(-1)?.label}` : 'Undo'}</span>
                 <kbd>Ctrl+Z</kbd>
@@ -693,6 +706,7 @@ export function Menubar({
                 role="menuitem"
                 disabled={!history.canRedo}
                 onClick={() => applyRedo()}
+                title={history.canRedo ? `Redo ${history.future[0]?.label}` : undefined}
               >
                 <span>{history.canRedo ? `Redo ${history.future[0]?.label}` : 'Redo'}</span>
                 <kbd>Ctrl+Y</kbd>
@@ -795,17 +809,17 @@ export function Menubar({
                     type="button"
                     className="menubar-history-item"
                     role="menuitem"
-                    title={`Undo ${index + 1} ${index === 0 ? 'action' : 'actions'}`}
+                    title={`Undo ${index + 1} ${index === 0 ? 'action' : 'actions'} — ${item.label}`}
                     onClick={() => applyUndo(index + 1)}
                   >
                     <span aria-hidden="true">↶</span>
-                    <span>{item.label}</span>
+                    <span className="menubar-history-label">{item.label}</span>
                     <time>{historyTime(item.timestamp)}</time>
                   </button>
                 ))}
                 <div className="menubar-history-current" aria-current="step">
                   <span aria-hidden="true">●</span>
-                  <span>Current state</span>
+                  <span className="menubar-history-label">Current state</span>
                 </div>
                 {history.future.map((item, index) => (
                   <button
@@ -813,11 +827,11 @@ export function Menubar({
                     type="button"
                     className="menubar-history-item is-future"
                     role="menuitem"
-                    title={`Redo ${index + 1} ${index === 0 ? 'action' : 'actions'}`}
+                    title={`Redo ${index + 1} ${index === 0 ? 'action' : 'actions'} — ${item.label}`}
                     onClick={() => applyRedo(index + 1)}
                   >
                     <span aria-hidden="true">↷</span>
-                    <span>{item.label}</span>
+                    <span className="menubar-history-label">{item.label}</span>
                     <time>{historyTime(item.timestamp)}</time>
                   </button>
                 ))}
@@ -877,15 +891,6 @@ export function Menubar({
             </div>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            closeMenus();
-            useTemplateSetSettingsStore.getState().show();
-          }}
-        >
-          Settings
-        </button>
         <div className="menubar-window-control" ref={helpMenuRef}>
           <button
             type="button"

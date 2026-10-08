@@ -128,7 +128,7 @@ const SHADER_PAINT_CAPABILITIES = {
     shape: '{id,paint:ShaderPaint}',
     read: 'ograf_get_project include:["shaders"]',
     semantics:
-      'Saved unused shaders are authoring resources, with no layer or OGraf data fields. Applying a library shader copies its paint independently into an object.',
+      'project.shaders stores saved library resources, with no layer or OGraf data fields. Applied shader paints remain independent copies in layer fills, text outlines or effect entries; the Resources UI also lists these usages without adding library copies.',
     authoring:
       'Read project.shaders, then copy resource.paint into update_element.patch.fill, text strokePaint, or add_effect/update_effect patch.shader. Remove inputImage when copying into an effect because its iChannel0 is the incoming stack image. New Shader, rename, Load GLSL, Save shader and library removal are editor UI actions; no dedicated shader-library mutation operation is exposed.',
   },
@@ -151,7 +151,7 @@ const SHADER_PAINT_CAPABILITIES = {
   shape:
     'Shader RGBA is multiplied by the object shape or source alpha; original media colors are replaced. Text outlines can use an independent strokePaint shader clipped by native glyph stroke alpha. One independent embedded image may be sampled through iChannel0; the shader cannot sample the painted object, lower layers or external broadcast video.',
   editor:
-    'Resources > Shaders provides saved shaders with previews, Edit/Load/remove and drag to Fill or text Outline. Applied copies are edited on the object in Properties and do not appear as duplicate resources. Shader source edits use Save shader; copying a resource creates an independent paint. Auto-keyframe and Timeline + Property expose declared channels; local loops have their own preview.',
+    'Resources > Shaders lists saved library shaders and applied Fill, Outline and shader Effect usages, including bypassed effects and component definitions. Edit/Load opens the dedicated shader editor; Properties retains parameter controls and an Edit shader action. Applied edits change only the identified layer slot or effect. Removing a library entry keeps applied copies; removing an applied entry detaches that paint or removes that effect. Dragging copies independently. Shader source edits use Save shader. Auto-keyframe and Timeline + Property expose declared channels; local loops have their own preview.',
   animation:
     'Use set_property_track for lifecycle keys, or set_layer_loop plus set_loop_property_track for ambient motion. Inspect shaderAnimationProperties for exact paths and limits. Float channels interpolate; int/bool hold (bool keys are 0/1), vec2 uses .x/.y, colors .r/.g/.b/.a. Active keyed channels override data only for those channels; loop-only channels return to data when inactive. iTime continues independently. Keep loop endpoints equal and exposed symbol names stable.',
   fragmentSource: {
@@ -2444,7 +2444,7 @@ export function createOGrafToolRecords(
         composableEffects: {
           blendModes: EFFECT_BLEND_MODES,
           blending:
-            'Normal preserves legacy filtering. Other modes combine each effect with its input; glow/shadow blend their generated contribution only. blendOpacity mixes the result with the input. Blend settings are static; numeric effect params retain their tracks. All bypassed skips filters; normal/full-strength uses CSS, mixed effects use an sRGB SVG filter graph shared with masks and captures.',
+            'Normal preserves legacy foreground filtering. Other modes combine each foreground effect with its input; glow/shadow blend their generated contribution only. blendOpacity mixes the foreground result with its input. Blend settings are static; numeric effect params retain their tracks. All bypassed skips filters; normal/full-strength uses CSS, mixed foreground effects use an sRGB SVG filter graph shared with masks and captures.',
           operations: [
             'add_effect',
             'update_effect',
@@ -2463,7 +2463,18 @@ export function createOGrafToolRecords(
           animation:
             'Use effects.ID.PARAM for new numeric tracks/local loops, color/number Brand Kit tokens and OGraf data bindings. Runtime data overrides the sampled parameter. Effect IDs are scoped to a layer and survive reorder. Legacy slots keep their original property names.',
           rendering:
-            'One ordered chain powers Studio and export. Shader is a WebGL2 post-process: iChannel0 receives preceding output; GPU Blend/Opacity feeds later effects. inputImage and alpha-mask sourcing are rejected. SVG projections omit GLSL pixels; use browser certification. Path masks ignore effects. Catalog values clamp overshoot.',
+            'One ordered foreground chain powers Studio and export. Shader is a WebGL2 post-process: iChannel0 receives preceding output; GPU Blend/Opacity feeds later effects. inputImage and alpha-mask sourcing are rejected. SVG projections omit GLSL pixels; use browser certification. Path masks ignore effects. Catalog values clamp overshoot.',
+          backdropBlur: {
+            contract:
+              'Use add_effect effectType:"backdrop-blur", patch.blendMode:"normal" and params.radius on rectangle or ellipse layers. It blurs earlier layers inside the same composition, clipped to the object geometry; it does not sample external video or the editor checkerboard.',
+            fill: 'UI Fill None stores the canonical fill string "transparent"; use update_element.patch.fill:"transparent" for shape fills. Gradient stops use opacity 0..1, displayed as Alpha % 0..100. Fade to transparent replaces the gradient stops with first-stop color/alpha at 0 and that color at opacity 0 at 1.',
+            strength:
+              'blendOpacity scales the backdrop radius: effective radius = params.radius * blendOpacity. Only Normal blending is supported. Animate radius through the returned effects.ID.radius path.',
+            limits:
+              'Rectangles and ellipses only. Shader fills are supported; active backdrop blur and an active shader effect cannot share a layer. Backdrop-blurred alpha-mask sources are unsupported; geometric path masks remain available.',
+            verification:
+              'Pure SVG diagnostics omit backdrop blur. Inspect the actual browser viewport; PNG capture through serialized SVG foreignObject has not established backdrop-filter parity.',
+          },
           shaderEffect: {
             contract:
               'Use add_effect with effectType:"shader" or update_effect with the returned effectId. patch.shader is a complete ShaderPaint: type, fragmentSource, speed, resolutionScale and parameters. Do not set inputImage.',
@@ -2572,7 +2583,7 @@ export function createOGrafToolRecords(
             'Same composition. No self/cycles, guide sources or cross-runtime-collection references. Source tracks/loops are sampled independently. Include sources when saving components; duplication remaps internal references. Detach consumers before deleting a source.',
           unsupportedSources: ['text', 'image-sequence', 'lottie', 'shader'],
           dynamicPaint:
-            'Shader- or media-painted layers may receive masks and provide geometric path masks; alpha-mask sourcing is unsupported.',
+            'Shader- or media-painted layers, and layers with active backdrop blur, may receive masks and provide geometric path masks; alpha-mask sourcing is unsupported.',
           conicAlpha:
             'SVG alpha masks tessellate conic paint at half-degree intervals; visible path paint uses native CSS gradients.',
         },

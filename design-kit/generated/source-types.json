@@ -466,377 +466,377 @@
       "file": "packages/scene-model/src/types.ts",
       "line": 734,
       "name": "EffectType",
-      "declaration": "export type EffectType =\n  | 'blur'\n  | 'drop-shadow'\n  | 'box-shadow'\n  | 'glow'\n  | 'brightness'\n  | 'contrast'\n  | 'saturate'\n  | 'hue-rotate'\n  | 'shader';"
+      "declaration": "export type EffectType =\n  | 'blur'\n  | 'backdrop-blur'\n  | 'drop-shadow'\n  | 'box-shadow'\n  | 'glow'\n  | 'brightness'\n  | 'contrast'\n  | 'saturate'\n  | 'hue-rotate'\n  | 'shader';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 744,
+      "line": 745,
       "name": "LayerEffect",
       "declaration": "export interface LayerEffect {\n  id: string;\n  name: string;\n  type: EffectType;\n  enabled: boolean;\n  /** Omitted on existing documents: normal compositing at full strength. */\n  blendMode?: EffectBlendMode;\n  blendOpacity?: number;\n  params: Record<string, number | string>;\n  /** Present only for a true post-process shader effect; iChannel0 is the incoming stack image. */\n  shader?: ShaderPaint;\n  /** Compatibility adapter for pre-stack property tracks and color bindings. */\n  legacy?: 'blur' | 'drop-shadow';\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 758,
+      "line": 759,
       "name": "EffectBlendMode",
       "declaration": "export type EffectBlendMode =\n  'normal' | 'screen' | 'add' | 'multiply' | 'overlay' | 'darken' | 'lighten';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 760,
+      "line": 761,
       "name": "EffectParameterProperty",
       "declaration": "export type EffectParameterProperty = `effects.${string}.${string}`;"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 763,
+      "line": 764,
       "name": "BlendMode",
       "declaration": "/** Static composition-local CSS blending; never blends against the external video bed. */\nexport type BlendMode =\n  | 'normal'\n  | 'multiply'\n  | 'screen'\n  | 'overlay'\n  | 'darken'\n  | 'lighten'\n  | 'color-dodge'\n  | 'color-burn'\n  | 'hard-light'\n  | 'soft-light'\n  | 'difference'\n  | 'exclusion';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 778,
+      "line": 779,
       "name": "SemanticLayerRole",
       "declaration": "/** Authoring-time meaning used by humans and agents; never required by an OGraf renderer. */\nexport type SemanticLayerRole =\n  | 'none'\n  | 'background'\n  | 'container'\n  | 'accent'\n  | 'headline'\n  | 'subheadline'\n  | 'label'\n  | 'value'\n  | 'logo'\n  | 'image'\n  | 'icon'\n  | 'mask'\n  | 'decorative'\n  | 'ticker'\n  | 'score'\n  | 'custom';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 796,
+      "line": 797,
       "name": "LayerSemantics",
       "declaration": "export interface LayerSemantics {\n  role: SemanticLayerRole;\n  /** Stable, model-readable labels such as \"breaking-news\", \"team-home\", or \"primary\". */\n  tags: string[];\n  /** Optional design intent that is more durable than a layer name. */\n  description: string;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 804,
+      "line": 805,
       "name": "DesignTokenType",
       "declaration": "export type DesignTokenType = 'color' | 'number' | 'text' | 'font-family' | 'font-weight';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 805,
+      "line": 806,
       "name": "DesignTokenValue",
       "declaration": "export type DesignTokenValue = string | number;"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 806,
+      "line": 807,
       "name": "DesignTokenTargetProperty",
       "declaration": "export type DesignTokenTargetProperty =\n  | EffectParameterProperty\n  | 'fill'\n  | `fill.stops[${number}].color`\n  | 'dropShadowColor'\n  | 'strokeColor'\n  | 'strokeWidth'\n  | 'borderRadius'\n  | 'borderRadiusTopLeft'\n  | 'borderRadiusTopRight'\n  | 'borderRadiusBottomRight'\n  | 'borderRadiusBottomLeft'\n  | 'color'\n  | 'fontFamily'\n  | 'fontSize'\n  | 'fontWeight';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 824,
+      "line": 825,
       "name": "DesignToken",
       "declaration": "/** Portable authoring token. Operations materialize its value into ordinary OGraf element data. */\nexport interface DesignToken {\n  id: string;\n  key: string;\n  name: string;\n  type: DesignTokenType;\n  value: DesignTokenValue;\n  description: string;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 833,
+      "line": 834,
       "name": "DesignTokenBinding",
       "declaration": "export interface DesignTokenBinding {\n  tokenId: string;\n  targetProperty: DesignTokenTargetProperty;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 838,
+      "line": 839,
       "name": "DesignSystem",
       "declaration": "export interface DesignSystem {\n  name: string;\n  tokens: DesignToken[];\n  /** Authoring-only values replaced by the first applied pack, retained across pack switches. */\n  stylePackRestore?: StylePackRestoreState;\n  /** Active pack palette links to existing color controls and their authored consumers. */\n  stylePackColors?: StylePackColorLink[];\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 847,
+      "line": 848,
       "name": "StylePackColorLink",
       "declaration": "export interface StylePackColorLink {\n  sourceTokenId: string;\n  targetTokenId?: string;\n  targetFieldId?: string;\n  targets: Array<{ layerId: string; property: DesignTokenTargetProperty }>;\n  factor: number;\n  alpha: number;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 856,
+      "line": 857,
       "name": "StylePackPropertyRestore",
       "declaration": "export interface StylePackPropertyRestore {\n  property: DesignTokenTargetProperty;\n  value: Paint | CornerRadii | number;\n  minFontSize?: number;\n  bindings: DesignTokenBinding[];\n  constantKey?: { id: string; value: number };\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 863,
+      "line": 864,
       "name": "StylePackRestoreState",
       "declaration": "export interface StylePackRestoreState {\n  name: string;\n  updateTransitionFrames: number;\n  tokens: Array<{ index: number; token: DesignToken }>;\n  layers: Array<{\n    layerId: string;\n    elementType: Element['type'];\n    properties: StylePackPropertyRestore[];\n    bindingOrder?: DesignTokenTargetProperty[];\n  }>;\n  fields: Array<{ fieldId: string; defaultValue: FieldValue; defaultTokenId?: string }>;\n  colorFieldIds?: string[];\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 878,
+      "line": 879,
       "name": "ComponentLink",
       "declaration": "/** Optional authoring link back to a reusable component snapshot. */\nexport interface ComponentLink {\n  componentId: string;\n  instanceId: string;\n  sourceLayerId: string;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 885,
+      "line": 886,
       "name": "LayerRevealProperty",
       "declaration": "/** Track-only display properties: uniform scale (1 = authored size) and edge insets (0..1). */\nexport type LayerRevealProperty = 'scale' | 'clipLeft' | 'clipRight' | 'clipTop' | 'clipBottom';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 888,
+      "line": 889,
       "name": "GradientStopOffsetProperty",
       "declaration": "/** A normalized gradient-stop offset track, where N is the zero-based stop index. */\nexport type GradientStopOffsetProperty = `fill.stops[${number}].offset`;"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 889,
+      "line": 890,
       "name": "ShaderAnimationProperty",
       "declaration": "export type ShaderAnimationProperty =\n  `fill.parameters.${string}` | `strokePaint.parameters.${string}`;"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 893,
+      "line": 894,
       "name": "AnimatableLayerProperty",
       "declaration": "/** Numeric properties that can own keys independently on a layer's shared frame ruler. */\nexport type AnimatableLayerProperty =\n  | EffectParameterProperty\n  | keyof LayerTransform\n  | 'strokeWidth'\n  | 'blur'\n  | 'dropShadowOpacity'\n  | 'dropShadowOffsetX'\n  | 'dropShadowOffsetY'\n  | 'dropShadowBlur'\n  | 'motionPathProgress'\n  | LayerRevealProperty\n  | GradientStopOffsetProperty\n  | ShaderAnimationProperty;"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 907,
+      "line": 908,
       "name": "EasingPreset",
       "declaration": "export type EasingPreset =\n  | 'linear'\n  | 'ease-in'\n  | 'ease-out'\n  | 'ease-in-out'\n  | 'quad-in'\n  | 'quad-out'\n  | 'quad-in-out'\n  | 'cubic-in'\n  | 'cubic-out'\n  | 'cubic-in-out'\n  | 'quart-in'\n  | 'quart-out'\n  | 'quart-in-out'\n  | 'quint-in'\n  | 'quint-out'\n  | 'quint-in-out'\n  | 'sine-in'\n  | 'sine-out'\n  | 'sine-in-out'\n  | 'expo-in'\n  | 'expo-out'\n  | 'expo-in-out'\n  | 'circ-in'\n  | 'circ-out'\n  | 'circ-in-out'\n  | 'back-in'\n  | 'back-out'\n  | 'back-in-out'\n  | 'bounce-in'\n  | 'bounce-out'\n  | 'bounce-in-out'\n  | 'elastic-in'\n  | 'elastic-out'\n  | 'elastic-in-out';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 943,
+      "line": 944,
       "name": "CubicBezierCurve",
       "declaration": "export interface CubicBezierCurve {\n  x1: number;\n  y1: number;\n  x2: number;\n  y2: number;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 951,
+      "line": 952,
       "name": "LayerKeyframe",
       "declaration": "/** One independently timed transform key on a layer's own animation track. */\nexport interface LayerKeyframe {\n  id: string;\n  frame: number;\n  transform: LayerTransform;\n  /** Interpolation used while approaching this key from the preceding key. */\n  easing: EasingPreset;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 960,
+      "line": 961,
       "name": "LayerPropertyKeyframe",
       "declaration": "/** One value key on one property track. Interpolation uses this key's incoming easing. */\nexport interface LayerPropertyKeyframe {\n  id: string;\n  frame: number;\n  value: number;\n  easing: EasingPreset;\n  /** When present, this editable curve overrides the named easing preset. */\n  curve?: CubicBezierCurve;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 969,
+      "line": 970,
       "name": "LayerAnimationTracks",
       "declaration": "export type LayerAnimationTracks = Partial<\n  Record<AnimatableLayerProperty, LayerPropertyKeyframe[]>\n>;"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 974,
+      "line": 975,
       "name": "LayerLoopActivation",
       "declaration": "/** When a local property clip is active relative to the OGraf lifecycle or a custom action. */\nexport type LayerLoopActivation =\n  | { type: 'step'; stepKeyframeId: string }\n  | { type: 'lifecycle' }\n  | { type: 'customAction'; customActionId: string };"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 984,
+      "line": 985,
       "name": "LayerLoopClip",
       "declaration": "/**\n * A layer-local animation clip. Its keys use a local 0..durationFrames ruler and never become\n * composition keys or OGraf lifecycle markers. All properties share the clip duration while\n * retaining independent keys, easing, and curves.\n */\nexport interface LayerLoopClip {\n  id: string;\n  name: string;\n  activation: LayerLoopActivation;\n  durationFrames: number;\n  phaseOffsetFrames: number;\n  /** null repeats indefinitely; a positive integer plays that many cycles and holds the end. */\n  repeatCount: number | null;\n  tracks: LayerAnimationTracks;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1001,
+      "line": 1002,
       "name": "LayerMotionStyle",
       "declaration": "/** A same-composition matte. Path mode uses geometry; alpha mode uses painted transparency. */\n/**\n * Fade; Slide moves a short distance while fading; Fly enters from off-canvas; Focus un-blurs;\n * Wipe reveals from an edge or the centre; Scale grows from half size while fading; Pop springs\n * from nothing; Grow opens width/height from an edge; Spin turns in while fading; Drop falls in.\n */\nexport type LayerMotionStyle =\n  'fade' | 'slide' | 'fly' | 'focus' | 'wipe' | 'scale' | 'pop' | 'grow' | 'spin' | 'drop';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1004,
+      "line": 1005,
       "name": "LayerMotionDirection",
       "declaration": "/** Where an entrance comes from, or where an exit goes. `center` is Wipe and Grow only. */\nexport type LayerMotionDirection = 'left' | 'right' | 'up' | 'down' | 'center';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1006,
+      "line": 1007,
       "name": "LayerMotionSpec",
       "declaration": "export interface LayerMotionSpec {\n  style: LayerMotionStyle;\n  /** Slide, Fly, Wipe, Grow and Spin (left = counter-clockwise, right = clockwise). */\n  direction?: LayerMotionDirection;\n  /** Frames of motion, finishing at the first Step (in) or End (out), minus offsetFrames. */\n  durationFrames: number;\n  /** Slide only: travel in composition pixels. */\n  distance?: number;\n  easing?: EasingPreset;\n  /** Stagger: finish this many frames before the first Step (in) or End (out). */\n  offsetFrames?: number;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1019,
+      "line": 1020,
       "name": "LayerMotion",
       "declaration": "export interface LayerMotion {\n  in: LayerMotionSpec | null;\n  out: LayerMotionSpec | null;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1024,
+      "line": 1025,
       "name": "LayerMask",
       "declaration": "export interface LayerMask {\n  sourceLayerId: string;\n  mode: 'alpha' | 'path';\n  inverted: boolean;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1030,
+      "line": 1031,
       "name": "LayerCrop",
       "declaration": "export interface LayerCrop {\n  /** Clockwise corners of the retained rectangle, expressed relative to the layer's full box. */\n  points: Array<{ x: number; y: number }>;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1035,
+      "line": 1036,
       "name": "Layer",
       "declaration": "export interface Layer {\n  id: string;\n  name: string;\n  isVisible: boolean;\n  isGuide: boolean;\n  /** Static blend against earlier layers inside the isolated OGraf composition only. */\n  blendMode: BlendMode;\n  /** Prevents direct authoring edits while retaining normal render/export behavior. */\n  isLocked: boolean;\n  /** Persistent editor grouping; grouped layers remain independent OGraf layers. */\n  groupId: string | null;\n  /** Authoring-time transform parent. Parent translation edits cascade into descendants. */\n  parentId: string | null;\n  /** Clip direct children to this layer's animated, rotation-aware bounds and rectangle radius. */\n  clipChildren: boolean;\n  /** Non-destructive crop in normalized layer coordinates; group crops may cross its bounds. */\n  crop?: LayerCrop;\n  /** A mask-only layer remains available to matte consumers without painting on air. */\n  isMaskOnly: boolean;\n  mask: LayerMask | null;\n  /** Rules applied when the composition dimensions change; results are baked into layer tracks. */\n  constraints: LayerConstraints;\n  /** Optional runtime flow for direct children; ordinary parent constraints remain independent. */\n  autoLayout: LayerAutoLayout;\n  updateTransition: LayerUpdateTransition;\n  motionPath: LayerMotionPath | null;\n  /**\n   * Authoring-only Animate In/Out choice. Its keys are baked into ordinary tracks, so exports and\n   * other tools see plain animation; this only lets Studio show and re-apply the choice.\n   */\n  motion?: LayerMotion | null;\n  /** Authoring provenance only; compiled graphics use the baked ordinary property tracks. */\n  animationPresets?: { in?: AnimationPresetApplication; out?: AnimationPresetApplication };\n  /** Independent animation keys on the composition frame ruler, sorted by frame. */\n  keyframes: LayerKeyframe[];\n  /** Canonical per-property animation tracks. Legacy full-pose keys remain as an aggregate view. */\n  animationTracks: LayerAnimationTracks;\n  /** Optional deterministic local clip sampled while its OGraf lifecycle activation is current. */\n  loop: LayerLoopClip | null;\n  /** Shares light-loop timing and strength without rewriting authored keys or paint. */\n  lighting?: PatternLightingLink | null;\n  element: Element;\n  /** Static CSS effects shared by editor preview and the exported runtime. */\n  effects: LayerEffects;\n  /** Authoring-only semantic meaning for design recipes, querying, QA, and agent collaboration. */\n  semantics: LayerSemantics;\n  /** Authoring-only links whose current values are materialized into standard element properties. */\n  designTokenBindings: DesignTokenBinding[];\n  /** Explicitly refreshable authoring link; compiled output still contains only this normal layer. */\n  componentLink: ComponentLink | null;\n  /** Ordered data bindings applied to independent element properties at runtime. */\n  bindings: LayerBinding[];\n  /** Ordered no-code conditions evaluated after ordinary bindings. */\n  visualRules: LayerVisualRule[];\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1091,
+      "line": 1092,
       "name": "KeyframeRole",
       "declaration": "export type KeyframeRole = 'start' | 'step' | 'end';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1098,
+      "line": 1099,
       "name": "Keyframe",
       "declaration": "/**\n * A named pose of the whole Composition. Only `step` keyframes are pausable OGraf steps; `start`\n * and `end` are explicit lifecycle states that make first-play, stop, and play-past-last behavior\n * unambiguous.\n */\nexport interface Keyframe {\n  id: string;\n  name: string;\n  role: KeyframeRole;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1105,
+      "line": 1106,
       "name": "Transition",
       "declaration": "/** How the Composition animates from one Keyframe's poses to another's. */\nexport interface Transition {\n  id: string;\n  fromKeyframeId: string;\n  toKeyframeId: string;\n  durationFrames: number;\n  easing: EasingPreset;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1113,
+      "line": 1114,
       "name": "FieldType",
       "declaration": "export type FieldType =\n  | 'text'\n  | 'textarea'\n  | 'number'\n  | 'integer'\n  | 'duration-ms'\n  | 'percentage'\n  | 'boolean'\n  | 'color'\n  | 'gradient'\n  | 'image-url'\n  | 'file-path'\n  | 'select'\n  | 'select-multiple'\n  | 'object'\n  | 'array';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1129,
+      "line": 1130,
       "name": "FieldObjectValue",
       "declaration": "export type FieldObjectValue = { [key: string]: FieldValue };"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1130,
+      "line": 1131,
       "name": "FieldValue",
       "declaration": "export type FieldValue =\n  string | number | boolean | null | FieldValue[] | FieldObjectValue | GradientPaint;"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1133,
+      "line": 1134,
       "name": "FieldOption",
       "declaration": "export interface FieldOption {\n  value: string;\n  label: string;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1138,
+      "line": 1139,
       "name": "FieldConstraints",
       "declaration": "export interface FieldConstraints {\n  maxLength?: number;\n  minLength?: number;\n  minimum?: number;\n  maximum?: number;\n  pattern?: string;\n  step?: number;\n  minItems?: number;\n  maxItems?: number;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1150,
+      "line": 1151,
       "name": "FieldDefinition",
       "declaration": "/** One dynamic input the Composition accepts at runtime — compiles into the OGraf manifest's `schema`. */\nexport interface FieldDefinition {\n  id: string;\n  /** Unique property name — used as the JSON Schema key and the runtime data payload key. */\n  key: string;\n  label: string;\n  /** Operator-facing help text emitted as JSON Schema description. */\n  description: string;\n  type: FieldType;\n  defaultValue: FieldValue;\n  /** Authoring-only link: a color Brand Kit token materializes this field's default. */\n  defaultTokenId?: string | null;\n  /** Identifies fields generated from explicitly annotated shader parameters. */\n  generatedShaderParameter?: {\n    layerId: string;\n    name: string;\n    glslType: ShaderParameterDefinition['glslType'];\n    control: ShaderParameterDefinition['control'];\n    value?: ShaderParameterValue;\n    paintSlot?: ShaderPaintSlot;\n  };\n  required: boolean;\n  /** Ordered values/labels for select and select-multiple controls. */\n  options: FieldOption[];\n  /** JSON Schema validation communicated to playout/operator form builders. */\n  constraints: FieldConstraints;\n  /** Optional extension allowlist for file-path and image-path controls. */\n  fileExtensions: string[];\n  /** Ordered nested properties when type is object. */\n  properties: FieldDefinition[];\n  /** One recursive item schema when type is array. */\n  items: FieldDefinition | null;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1184,
+      "line": 1185,
       "name": "FieldSchemaInput",
       "declaration": "/** ID-optional recursive input used by editor/MCP authoring operations. */\nexport interface FieldSchemaInput {\n  id?: string;\n  key: string;\n  label?: string;\n  description?: string;\n  fieldType: FieldType;\n  defaultValue?: FieldValue;\n  required?: boolean;\n  options?: FieldOption[];\n  constraints?: FieldConstraints;\n  fileExtensions?: string[];\n  properties?: FieldSchemaInput[];\n  items?: FieldSchemaInput | null;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1199,
+      "line": 1200,
       "name": "RuntimeCollectionDefinition",
       "declaration": "export interface RuntimeCollectionDefinition {\n  id: string;\n  name: string;\n  /** Array field whose object items populate the prototype. */\n  fieldId: string;\n  /** Contiguous paint-ordered layers authored as one grouped item prototype. */\n  prototypeLayerIds: string[];\n  /** Deterministic translation added for each subsequent item index. */\n  offsetPerItem: { x: number; y: number };\n  /** Hard authored/rendered item limit; W12b.1 supports 1..100. */\n  capacity: number;\n  overflow: 'truncate';\n  /** Stable object key used to identify items across reordered snapshots. */\n  itemKeyPath?: string[];\n  sortPath?: string[];\n  sortDirection?: 'none' | 'ascending' | 'descending';\n  /** Zero uses capacity. */\n  pageSize?: number;\n  page?: number;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1220,
+      "line": 1221,
       "name": "DataConnectionMapping",
       "declaration": "export interface DataConnectionMapping {\n  fieldId: string;\n  /** Dot-separated JSON path or CSV column name. */\n  sourcePath: string;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1227,
+      "line": 1228,
       "name": "DataConnectionDefinition",
       "declaration": "/** Editor-side preview connector; exported OGraf still receives ordinary GDD data. */\nexport interface DataConnectionDefinition {\n  id: string;\n  name: string;\n  format: 'json' | 'csv';\n  source: 'url' | 'embedded';\n  url: string;\n  embeddedText: string;\n  refreshMs: number;\n  missing: 'default' | 'empty' | 'keep-last';\n  enabled: boolean;\n  mappings: DataConnectionMapping[];\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1240,
+      "line": 1241,
       "name": "MediaCueClipType",
       "declaration": "export type MediaCueClipType = 'audio' | 'video';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1242,
+      "line": 1243,
       "name": "MediaCueSource",
       "declaration": "export type MediaCueSource =\n  | {\n      id: string;\n      name: string;\n      kind: 'clip';\n      mediaType: MediaCueClipType;\n      /** URL, data URI, or asset:<id> reference. */\n      src: string;\n    }\n  | {\n      id: string;\n      name: string;\n      kind: 'live';\n      tag: string;\n      /** Optional image or video fallback URL/data URI/asset reference. */\n      fallback?: string;\n    };"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1260,
+      "line": 1261,
       "name": "MediaCueTrigger",
       "declaration": "export type MediaCueTrigger =\n  | { type: 'timeline'; startFrame: number }\n  | { type: 'lifecycle'; keyframeId: string }\n  | { type: 'customAction'; actionId: string }\n  | { type: 'manual' };"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1266,
+      "line": 1267,
       "name": "MediaCueTransition",
       "declaration": "export interface MediaCueTransition {\n  type: 'cut' | 'crossfade';\n  durationFrames: number;\n  audio: 'follow-picture' | 'cut' | 'crossfade';\n  onFailure: 'keep-current' | 'fallback' | 'transparent';\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1274,
+      "line": 1275,
       "name": "MediaCue",
       "declaration": "/** Shared nonvisual transport for playable audio/video and renderer-provided live sources. */\nexport interface MediaCue {\n  id: string;\n  name: string;\n  sources: MediaCueSource[];\n  activeSourceId: string | null;\n  trigger: MediaCueTrigger;\n  trimStartMs: number;\n  trimEndMs: number | null;\n  /** Authored Timeline block length; null derives it from trim/source duration. */\n  durationFrames: number | null;\n  loop: boolean;\n  speed: number;\n  volume: number;\n  muted: boolean;\n  retrigger: 'restart' | 'resume' | 'ignore';\n  transition: MediaCueTransition;\n  visual: {\n    targetLayerId: string | null;\n    fit: MediaPaintFit;\n    crop?: SourceCrop;\n    positionX: number;\n    positionY: number;\n  };\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1300,
+      "line": 1301,
       "name": "CustomActionDefinition",
       "declaration": "/** An author-defined `customAction` the Composition responds to — compiles into `manifest.customActions[]`. */\nexport interface CustomActionDefinition {\n  id: string;\n  /** Unique slug — the OGraf `customAction` id. */\n  actionId: string;\n  name: string;\n  description: string;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1313,
+      "line": 1314,
       "name": "Asset",
       "declaration": "/**\n * An imported binary image stored once as a data URI. Elements and image-url field defaults may\n * refer to it as `asset:<id>`; editor rendering resolves that reference and package export writes\n * the asset once as a relative resource.\n */\nexport interface Asset {\n  id: string;\n  name: string;\n  kind: 'image' | 'media' | 'audio' | 'font' | 'source';\n  dataUri: string;\n  mimeType: string;\n  /** Original local filename retained for traceability after package-path normalization. */\n  originalFileName?: string;\n  /** Imported byte count, used for resource reporting without decoding the data URI. */\n  byteSize?: number;\n  /** Decoded duration for playable audio/video, captured at import time. */\n  durationMs?: number;\n  /** Optional validated relative package path. Defaults to assets/<asset-id>.<extension>. */\n  packagePath?: string;\n  /** CSS family name registered by the exported runtime when kind is font. */\n  fontFamily?: string;\n  /** CSS FontFace descriptors for a packaged font. */\n  fontWeight?: string;\n  fontStyle?: 'normal' | 'italic' | 'oblique';\n  /** Optional licensing metadata distributed with the editable project. */\n  licenseName?: string;\n  licenseUrl?: string;\n  licenseText?: string;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1338,
+      "line": 1339,
       "name": "CanvasGuide",
       "declaration": "export interface CanvasGuide {\n  id: string;\n  axis: 'vertical' | 'horizontal';\n  position: number;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1345,
+      "line": 1346,
       "name": "TimelineFolder",
       "declaration": "/** Editor-only timeline organization. Members remain independent layers in paint and runtime order. */\nexport interface TimelineFolder {\n  id: string;\n  name: string;\n  color: string;\n  layerIds: string[];\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1356,
+      "line": 1357,
       "name": "ComponentDefinition",
       "declaration": "/**\n * An authoring-only reusable snapshot. Instantiation materializes ordinary independent layers and\n * data fields, so exported OGraf packages never depend on a proprietary component runtime.\n */\nexport interface ComponentDefinition {\n  id: string;\n  name: string;\n  layers: Layer[];\n  dataFields: FieldDefinition[];\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1363,
+      "line": 1364,
       "name": "CanvasPresentationBackground",
       "declaration": "export type CanvasPresentationBackground = 'none' | 'big-buck-bunny' | 'still-image' | 'webcam';"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1365,
+      "line": 1366,
       "name": "CompositionLayout",
       "declaration": "export interface CompositionLayout {\n  showRulers: boolean;\n  showActionSafe: boolean;\n  showTitleSafe: boolean;\n  showCenterMarker: boolean;\n  dimOutsideCanvas: boolean;\n  presentationBackground: CanvasPresentationBackground;\n  /** Editor-only remote URL or embedded image data URL. Never compiled into playout output. */\n  presentationBackgroundImageSource: string;\n  /** Display name retained for an embedded local image. */\n  presentationBackgroundImageName: string;\n  snappingEnabled: boolean;\n  snapToGrid: boolean;\n  snapToGuides: boolean;\n  snapToLayers: boolean;\n  gridSize: number;\n  snapThreshold: number;\n  boundsMode: 'allow' | 'contain';\n  overflowPreview: 'visible' | 'clip';\n  guides: CanvasGuide[];\n  timelineFolders: TimelineFolder[];\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1388,
+      "line": 1389,
       "name": "Composition",
       "declaration": "export interface Composition {\n  id: string;\n  name: string;\n  width: number;\n  height: number;\n  /** Output viewport in canvas pixels; authored positions and canvas dimensions remain unchanged. */\n  crop?: CropRect;\n  backgroundColor: string;\n  /** Frames per second the timeline is authored/scrubbed against (transition durations are in frames at this rate). */\n  frameRate: number;\n  /** Crossfade duration for updateAction, authored in composition frames. */\n  updateTransitionFrames: number;\n  updateInterruption: 'queue' | 'replace';\n  /** Persistent authoring layout controls; excluded from compiled OGraf output. */\n  layout: CompositionLayout;\n  layers: Layer[];\n  keyframes: Keyframe[];\n  transitions: Transition[];\n  dataFields: FieldDefinition[];\n  /** Runtime-expanded GDD array prototypes. */\n  runtimeCollections: RuntimeCollectionDefinition[];\n  dataConnections: DataConnectionDefinition[];\n  /** Composition-level audio/video/live transports. They are timeline tracks, not canvas layers. */\n  mediaCues: MediaCue[];\n  patterns: TilingPattern[];\n  rendererPlugins?: RendererPluginSnapshot[];\n  animationPresetPlugins?: AnimationPresetPluginSnapshot[];\n  customActions: CustomActionDefinition[];\n  assets: Asset[];\n  /** Brand kit and reusable style decisions; omitted from compiled OGraf output. */\n  designSystem: DesignSystem;\n  /** Reusable authoring snapshots; omitted from compiled OGraf output. */\n  components: ComponentDefinition[];\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1423,
+      "line": 1424,
       "name": "ProjectAuthor",
       "declaration": "export interface ProjectAuthor {\n  name: string;\n  email?: string;\n  url?: string;\n}"
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "line": 1429,
+      "line": 1430,
       "name": "Project",
       "declaration": "export interface Project {\n  /** Authoring thumbnail frame; absent/null follows the first OGraf step. */\n  thumbnailFrame?: number | null;\n  /** Version of the editor document shape, independent from the exported Graphic version. */\n  documentVersion: number;\n  id: string;\n  name: string;\n  description: string;\n  version: string;\n  author: ProjectAuthor;\n  supportsRealTime: boolean;\n  supportsNonRealTime: boolean;\n  mainCompositionId: string;\n  compositions: Composition[];\n  shaders: ShaderResource[];\n}"
     },

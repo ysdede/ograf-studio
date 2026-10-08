@@ -1,6 +1,8 @@
 import {
   getElementShaderPaint,
   getElementShaderPaints,
+  getEffectStack,
+  effectEnabled,
   inspectShaderElement,
   inspectShaderResourcePaint,
   inspectShaderSource,
@@ -22,11 +24,16 @@ export interface ShaderUsageTarget {
   slot: ShaderPaintSlot;
   componentId?: string;
 }
+export interface ShaderEffectUsageTarget extends Omit<ShaderUsageTarget, 'slot'> {
+  slot: 'effect';
+  effectId: string;
+}
+export type AppliedShaderResourceTarget = ShaderUsageTarget | ShaderEffectUsageTarget;
 
 export interface StoredShaderResourceTarget {
   shaderId: string;
 }
-export type ShaderResourceTarget = ShaderUsageTarget | StoredShaderResourceTarget;
+export type ShaderResourceTarget = AppliedShaderResourceTarget | StoredShaderResourceTarget;
 
 export function isStoredShaderResourceTarget(
   target: ShaderResourceTarget,
@@ -36,14 +43,15 @@ export function isStoredShaderResourceTarget(
 
 /** Drop display metadata when retaining or transferring a resource identity. */
 export function shaderResourceTarget(target: ShaderResourceTarget): ShaderResourceTarget {
-  return isStoredShaderResourceTarget(target)
-    ? { shaderId: target.shaderId }
-    : {
-        compositionId: target.compositionId,
-        layerId: target.layerId,
-        slot: target.slot,
-        ...(target.componentId === undefined ? {} : { componentId: target.componentId }),
-      };
+  if (isStoredShaderResourceTarget(target)) return { shaderId: target.shaderId };
+  const identity = {
+    compositionId: target.compositionId,
+    layerId: target.layerId,
+    ...(target.componentId === undefined ? {} : { componentId: target.componentId }),
+  };
+  return target.slot === 'effect'
+    ? { ...identity, slot: 'effect', effectId: target.effectId }
+    : { ...identity, slot: target.slot };
 }
 
 export type ShaderResourcePatch = Partial<Omit<ShaderPaint, 'type' | 'packProvenance'>>;
@@ -60,12 +68,9 @@ export type ShaderResourceUsage = ShaderResourceTarget & {
 
 export function shaderResourceKey(target: ShaderResourceTarget): string {
   if (isStoredShaderResourceTarget(target)) return JSON.stringify(['library', target.shaderId]);
-  return JSON.stringify([
-    target.compositionId,
-    target.componentId ?? null,
-    target.layerId,
-    target.slot,
-  ]);
+  const identity = [target.compositionId, target.componentId ?? null, target.layerId, target.slot];
+  if (target.slot === 'effect') identity.push(target.effectId);
+  return JSON.stringify(identity);
 }
 
 /** An effect-only shader needs the preceding stack image rather than a stored image input. */
@@ -94,7 +99,7 @@ export function shaderResourcePreviewPaint(paint: ShaderPaint): ShaderPaint {
   };
 }
 
-/** Saved project shaders shown in Resources. Applied object paints are edited in Properties. */
+/** Saved project library shaders, independent of their applied copies. */
 export function collectStoredShaderResources(project: Project): ShaderResourceUsage[] {
   return (project.shaders ?? []).map((resource) => ({
     shaderId: resource.id,
@@ -115,27 +120,46 @@ export function collectShaderResources(project: Project): ShaderResourceUsage[] 
     ...collectStoredShaderResources(project),
     ...project.compositions.flatMap((composition) => {
       const collect = (layers: Layer[], component?: ComponentDefinition) =>
-        layers.flatMap((layer) =>
-          getElementShaderPaints(layer.element).map(({ slot, paint }) => {
+        layers.flatMap((layer) => {
+          const usage = (
+            target: AppliedShaderResourceTarget,
+            paint: ShaderPaint,
+            usageLabel: string,
+          ) => ({
+            ...target,
+            key: shaderResourceKey(target),
+            label: (typeof paint.name === 'string' ? paint.name.trim() : '') || usageLabel,
+            usageLabel,
+            paint,
+            locked: layer.isLocked,
+            compositionName: composition.name,
+            ...(component ? { componentName: component.name } : {}),
+          });
+          const scope = {
+            compositionId: composition.id,
+            layerId: layer.id,
+            ...(component ? { componentId: component.id } : {}),
+          };
+          const paints = getElementShaderPaints(layer.element).map(({ slot, paint }) => {
             const target: ShaderResourceTarget = {
-              compositionId: composition.id,
-              layerId: layer.id,
+              ...scope,
               slot,
-              ...(component ? { componentId: component.id } : {}),
             };
             const usageLabel = `${layer.name} · ${slot === 'stroke' ? 'Outline' : 'Fill'}`;
-            return {
-              ...target,
-              key: shaderResourceKey(target),
-              label: (typeof paint.name === 'string' ? paint.name.trim() : '') || usageLabel,
-              usageLabel,
-              paint,
-              locked: layer.isLocked,
-              compositionName: composition.name,
-              ...(component ? { componentName: component.name } : {}),
+            return usage(target, paint, usageLabel);
+          });
+          const effects = getEffectStack(layer.effects).flatMap((effect) => {
+            if (effect.type !== 'shader' || !effect.shader) return [];
+            const target: ShaderEffectUsageTarget = {
+              ...scope,
+              slot: 'effect',
+              effectId: effect.id,
             };
-          }),
-        );
+            const usageLabel = `${layer.name} · Effect: ${effect.name}${effectEnabled(effect, layer.effects) ? '' : ' (Bypassed)'}`;
+            return [usage(target, effect.shader, usageLabel)];
+          });
+          return [...paints, ...effects];
+        });
       return [
         ...collect(composition.layers),
         ...composition.components.flatMap((component) => collect(component.layers, component)),
@@ -177,7 +201,7 @@ export function resolveShaderResource(
 ): ResolvedStoredShader;
 export function resolveShaderResource(
   project: Project,
-  target: ShaderUsageTarget,
+  target: AppliedShaderResourceTarget,
 ): ResolvedShaderUsage;
 export function resolveShaderResource(
   project: Project,
@@ -192,7 +216,7 @@ export function resolveShaderResource(
     if (!resource) throw new Error('The project shader resource no longer exists.');
     return { scope: 'library', resource, paint: resource.paint };
   }
-  if (target.slot !== 'fill' && target.slot !== 'stroke')
+  if (target.slot !== 'fill' && target.slot !== 'stroke' && target.slot !== 'effect')
     throw new Error('Unknown shader paint slot.');
   const composition = project.compositions.find((item) => item.id === target.compositionId);
   if (!composition) throw new Error('The shader resource composition no longer exists.');
@@ -206,7 +230,12 @@ export function resolveShaderResource(
     (item) => item.id === target.layerId,
   );
   if (!layer) throw new Error('The shader resource object no longer exists.');
-  const paint = getElementShaderPaint(layer.element, target.slot);
+  const paint =
+    target.slot === 'effect'
+      ? getEffectStack(layer.effects).find(
+          (effect) => effect.id === target.effectId && effect.type === 'shader',
+        )?.shader
+      : getElementShaderPaint(layer.element, target.slot);
   if (!paint) throw new Error('This object no longer uses a shader in the selected paint slot.');
   return { scope: 'usage', composition, component, layer, paint };
 }

@@ -8,11 +8,11 @@
     "offlineVerified": true,
     "historicalImportCommit": null
   },
-  "repositoryPath": "N:\\github\\ysdede\\ograf-studio-dev",
-  "generatedAt": "2026-10-07T23:11:36.834Z",
-  "commit": "1b57a5a1dbfb3b8fe06a5a0443aec72b66ebc759",
+  "repositoryPath": "D:\\ograf-workspace\\yd-zd\\ograf-studio",
+  "generatedAt": "2026-10-08T15:01:40.887Z",
+  "commit": "153801b19722f81ce036e5944d2ae51c58eb6499",
   "provenance": "git-worktree",
-  "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79",
+  "sourceDigest": "cab59fb48cf8435f5166694c848137abb087a997ffa7846f88edd8312e77d0e9",
   "sources": [
     {
       "file": "apps/editor/package.json",
@@ -88,7 +88,7 @@
     },
     {
       "file": "apps/editor/src/canvas/Stage.tsx",
-      "sha256": "bc485979e97ac026813c60b16dfc4e3c814aec7396f4c7f63f469a97d4ba9927"
+      "sha256": "288f5ed18e07ee7141986cb59b0def75982b5ce412f89928e31eb14717edc6fd"
     },
     {
       "file": "apps/editor/src/canvas/axisConstrainedDrag.ts",
@@ -344,7 +344,7 @@
     },
     {
       "file": "apps/editor/src/layout/AppShell.tsx",
-      "sha256": "7f2d9584c0220be719bf6b60a5cad4c58cf89d0d1c28ef6d9b1e71c18bd20d42"
+      "sha256": "160d6eaa01fc282ba96a1312b8a36afb1b709e8b74850305859772585037a99a"
     },
     {
       "file": "apps/editor/src/layout/DetachedWindows.css",
@@ -480,7 +480,7 @@
     },
     {
       "file": "apps/editor/src/panels/EffectStackEditor.tsx",
-      "sha256": "a0bccd68e46f7d6f289c27a07c539f793181c3b17d5e9db61a687aabcd33c5fe"
+      "sha256": "1c23bc81999af5f513f1922be24d5b343907d03d139db800d9d62d47969f7f74"
     },
     {
       "file": "apps/editor/src/panels/FrameDurationControl.css",
@@ -489,6 +489,14 @@
     {
       "file": "apps/editor/src/panels/FrameDurationControl.tsx",
       "sha256": "a7721bc87b6df36efea1f1e2a7415369bda01e74346081e668ed534075409261"
+    },
+    {
+      "file": "apps/editor/src/panels/GlslSourceEditor.css",
+      "sha256": "16b02ad33bd67f94508e06ca7e68814756c16478cc764c12bf5c0739222a7dc7"
+    },
+    {
+      "file": "apps/editor/src/panels/GlslSourceEditor.tsx",
+      "sha256": "47773620371be558b215f2934c8d0712d9030349187f88f35bdffefb31d891fd"
     },
     {
       "file": "apps/editor/src/panels/ImageSourceEditor.tsx",
@@ -500,7 +508,7 @@
     },
     {
       "file": "apps/editor/src/panels/InspectorPanel.tsx",
-      "sha256": "b3c50d393d42a38d0655394802921277f12bf498a0326b83cf85f50aadac0699"
+      "sha256": "694ed427660b99a5d01e64002d04bfd0fcc965d202747dbd106a5f27b4f4e323"
     },
     {
       "file": "apps/editor/src/panels/LayerCropEditor.tsx",
@@ -540,19 +548,19 @@
     },
     {
       "file": "apps/editor/src/panels/Menubar.css",
-      "sha256": "7067129647e5188f425bf3307b1474f191dc9682c22403dca367881f7a983c6a"
+      "sha256": "68f0fc4aecba2a74621aa59fe7006191a5db76fe8425c2468d35b106fd616fec"
     },
     {
       "file": "apps/editor/src/panels/Menubar.tsx",
-      "sha256": "a5e4714d8fc913a955207407010bedb1a958543fcfaeef2f31d37dae80a37482"
+      "sha256": "b6fba9bf5fc0a645df0365a123bb2e0adfd1e0081396b97e248e3f5dc4982b26"
     },
     {
       "file": "apps/editor/src/panels/PaintEditor.css",
-      "sha256": "123d7d80db6b1ad1aec2879f0ac212ba236dbac72b48c57b850028aca6a70a2f"
+      "sha256": "dc4f10ae97f51bfed0cc049c62880e320406b5fb0547ec425a00d6875dc0756c"
     },
     {
       "file": "apps/editor/src/panels/PaintEditor.tsx",
-      "sha256": "3cb40ba0dce851c4af7f93ef28f1fddc1530899c9207df3b68efe24a5e6822f2"
+      "sha256": "e4d5ba8516384af8e5bd86b613e02fdf57af419e9633a8bfc4010c8e4dbe294e"
     },
     {
       "file": "apps/editor/src/panels/Panel.css",
@@ -660,19 +668,19 @@
     },
     {
       "file": "apps/editor/src/panels/ShaderResources.css",
-      "sha256": "1d71ebfeb4595367a3a9e738d422bceec286e2fdf86e0c4fd978199727d13189"
+      "sha256": "b80ace5fdfd7eee5810a29895c6b61c2c21f3e313ddcb90563f4cb9d4c76e856"
     },
     {
       "file": "apps/editor/src/panels/ShaderResources.tsx",
-      "sha256": "a2f020a4b7eebec9cee21228f7f1a287ea92432e70697a7cc33dbf439a2ecb23"
+      "sha256": "e88b3411534e07eabdabe2fceed997f0f054955028dc10fd7aa1f142fc90f457"
     },
     {
       "file": "apps/editor/src/panels/ShaderSourceEditor.css",
-      "sha256": "1c047e5387c79321af127eab4c71b575cc361b1e7379444caa800fa44c48480e"
+      "sha256": "f506bb9309d2399e8ba83012a77a185a112c63947a70e15c0fb04ed2f302e926"
     },
     {
       "file": "apps/editor/src/panels/ShaderSourceEditor.tsx",
-      "sha256": "f5456d22166b1b838e26a0049e2b2a4bf65f99be74547a7cf18faf627d368310"
+      "sha256": "26a434ea6cd24a736981b8c1c21eeca5ccfb3efd4d4477011212c3d53213b910"
     },
     {
       "file": "apps/editor/src/panels/ShaderThumbnail.css",
@@ -696,11 +704,11 @@
     },
     {
       "file": "apps/editor/src/panels/TemplateNavigatorPanel.css",
-      "sha256": "d5ebb695ff30a92dbc2768aece189a52560d4ca45a713f0d236d89cdd782a176"
+      "sha256": "7c185e9c8b697dbd04da84076090eb872a9c1cd36fa8ada79e811f77c1a992ae"
     },
     {
       "file": "apps/editor/src/panels/TemplateNavigatorPanel.tsx",
-      "sha256": "4e932fbdedc61236a4784c5957374c9e6da4c20e54c865a422d56d8b4654fcf0"
+      "sha256": "488d33004c35702b152912caa0263eb622921f72b4a4883ee3a4f4c00bbb37f3"
     },
     {
       "file": "apps/editor/src/panels/TextAnimationEditor.tsx",
@@ -755,6 +763,10 @@
       "sha256": "6d59311a42a11b480fd80987b63209f345ae13466978fe989a08a019860eb953"
     },
     {
+      "file": "apps/editor/src/panels/glslHighlight.ts",
+      "sha256": "f70525db8b7e9714116bb549835698e301a19c3b49bfc84eafaea8436200c8ab"
+    },
+    {
       "file": "apps/editor/src/panels/layerListHierarchy.ts",
       "sha256": "bd50ce4e25618404d419ffb547dd61c1f913558e05865f24e39a5638cf118315"
     },
@@ -780,7 +792,7 @@
     },
     {
       "file": "apps/editor/src/panels/propertyHelp.ts",
-      "sha256": "8f0f5bf354a82034a6dd4394da8b6e6f7f25fd1aa80fb752abb48d2b93f050b7"
+      "sha256": "31e40d31ad4b0da14de507323f5260503e81d3e0ddc32268ed085e5224922d15"
     },
     {
       "file": "apps/editor/src/panels/resourceTree.ts",
@@ -852,7 +864,7 @@
     },
     {
       "file": "apps/editor/src/state/agentCapture.ts",
-      "sha256": "0eb265a93aa38ccf9cd02aab5712fe44cf6cd48b05394230ab05bdc6998b72cc"
+      "sha256": "c3ffa8d0d8d5e83cd2c42edf9c9e6e5a016460d6a73feda665bb02a8786075bb"
     },
     {
       "file": "apps/editor/src/state/agentLayerReference.ts",
@@ -1012,7 +1024,7 @@
     },
     {
       "file": "apps/editor/src/state/projectStore.ts",
-      "sha256": "40846840146cbd0a0f914d758fd50b826bd8544df1eb4b1ee944e63c73dc4761"
+      "sha256": "d355a4bd2b54d39363f6574b521b3ef80bd3b96a335734bf8d0385ce54500e27"
     },
     {
       "file": "apps/editor/src/state/rendererPluginBundles.ts",
@@ -1040,7 +1052,11 @@
     },
     {
       "file": "apps/editor/src/state/shaderDrag.ts",
-      "sha256": "588f20128aa64b71d168a3911c3598ca89e1341fbcca92e8b5c1ce1191790225"
+      "sha256": "ed62cc259eb960e8f727eafae2414fa443a35aafd4a6e156e25bc83ca62be2d1"
+    },
+    {
+      "file": "apps/editor/src/state/shaderEditorRequest.ts",
+      "sha256": "90e8e68904f6fd699a3140d2dd1d34db373a69ea60023cdf7957b1e51421325d"
     },
     {
       "file": "apps/editor/src/state/shaderParameterPreviewStore.ts",
@@ -1052,7 +1068,7 @@
     },
     {
       "file": "apps/editor/src/state/shaderResources.ts",
-      "sha256": "ee01f58949b9f37d4fa22471ca7b122365808df69b59b73e1310702dd0a4d918"
+      "sha256": "ef16fe960c1aa3af8c6c85bb71564bfe9f181b3344a69ef00224d4d4073edbb9"
     },
     {
       "file": "apps/editor/src/state/soundEventSelectionStore.ts",
@@ -1256,7 +1272,7 @@
     },
     {
       "file": "packages/agent-tools/src/generatedInAppPrompt.ts",
-      "sha256": "3bb54b2be0128f102866d86f9984ab8eb80b85b3b8e5edf02570081abbbfc39d"
+      "sha256": "367288c197d5dbd07072c9c0d3d89483964964f82fbe55f2c12fcd0ecdddb8ee"
     },
     {
       "file": "packages/agent-tools/src/inAppPromptProjection.ts",
@@ -1288,7 +1304,7 @@
     },
     {
       "file": "packages/agent-tools/src/toolRecords.ts",
-      "sha256": "dd282b11937f7bee03f69ed3ae183eaf072cb71a836e76ef4a278c9c73424b1e"
+      "sha256": "602b43070ab52fcbb542e6d830d45526225b194612d01cd75419a7be0e591fd8"
     },
     {
       "file": "packages/authoring-core/package.json",
@@ -1352,11 +1368,15 @@
     },
     {
       "file": "packages/ograf-runtime/src/GraphicElement.ts",
-      "sha256": "0c45d578192066f6dbc6908c49ed00dee37b25ebf0b6f8cca67cfb6474a08945"
+      "sha256": "09e64004d01ad5d20a3b83af9f363e5f8494284879ae8afdbcf8f515db762f3a"
     },
     {
       "file": "packages/ograf-runtime/src/autoLayoutRendering.ts",
       "sha256": "0f2dee02ef2a69f6ea44cc91a5427cc6bc1617e12572d566d9ba6b9718794bc2"
+    },
+    {
+      "file": "packages/ograf-runtime/src/backdropEffectRendering.ts",
+      "sha256": "43914cd29e42bd4a4cefe2c810f37162d91bb21fe163bfeb418d683dab754109"
     },
     {
       "file": "packages/ograf-runtime/src/buildRuntimeTimeline.ts",
@@ -1384,7 +1404,7 @@
     },
     {
       "file": "packages/ograf-runtime/src/effectCompositing.ts",
-      "sha256": "fa917dadfecd431532a21af331d58ac2158766711907fb8f391e7385f22d679d"
+      "sha256": "faa22c8ebc13e4a77c5b26293955ca2f5a1cac8362202ce295569bb62e901698"
     },
     {
       "file": "packages/ograf-runtime/src/fontFamily.ts",
@@ -1392,7 +1412,7 @@
     },
     {
       "file": "packages/ograf-runtime/src/index.ts",
-      "sha256": "8dd933e1460f722c8f44703da88ddfeea66e7fdd83a73de95a7a6816f3551494"
+      "sha256": "3a69e4d5df57fe1e249b940c60c64a71ef001718f57dc1c76dea68912d6d2800"
     },
     {
       "file": "packages/ograf-runtime/src/lifecycle.ts",
@@ -1400,11 +1420,11 @@
     },
     {
       "file": "packages/ograf-runtime/src/loopRendering.ts",
-      "sha256": "91c62a57214624765526476f28982d3587245e35268cfccef8ced513eddc3596"
+      "sha256": "ad1b2e858de4203d9e484aedd5f078de88f1bd7056cc12d8342c1fcfeb4879ae"
     },
     {
       "file": "packages/ograf-runtime/src/maskRendering.ts",
-      "sha256": "70e37c75d672aa58c9973a41834e22f9b4cc5bcc3676ecf2d5be6ae6bc34281d"
+      "sha256": "dbefc7cf4190fae0e7f5e9a0e14aa69c9b3c0fd2bb782438e351ed193b452778"
     },
     {
       "file": "packages/ograf-runtime/src/mediaCueRuntime.ts",
@@ -1428,7 +1448,7 @@
     },
     {
       "file": "packages/ograf-runtime/src/renderElement.ts",
-      "sha256": "edfefaf5b63d6b27bf68cb081302f0711feb81df8552b4e5c111ba0f52408218"
+      "sha256": "198d4ca573b0a34ff29141109eb56a43d3660a6e0e613a4fd9131049df936c9b"
     },
     {
       "file": "packages/ograf-runtime/src/revealPresentation.ts",
@@ -1452,7 +1472,7 @@
     },
     {
       "file": "packages/ograf-runtime/src/shaderEffectCompositing.ts",
-      "sha256": "9f9fb5876152908f6d954fa5a32eadc38be83eb9c15ce0247f0385695fc5be59"
+      "sha256": "74f1e1b1223f357708a802e125b8768d9c9442d974b3c7b285687637d37b70c3"
     },
     {
       "file": "packages/ograf-runtime/src/shaderPaintMask.ts",
@@ -1568,11 +1588,11 @@
     },
     {
       "file": "packages/scene-model/src/effectRendering.ts",
-      "sha256": "ed212448696a65dc2476bae06a9e476ba3bae92c28c7bce49c8ef6eaa4f568c0"
+      "sha256": "12daa69cce4eea8d441deafe4ac5ee722c30e9d7f24e23ad5629bf100f2a5cf7"
     },
     {
       "file": "packages/scene-model/src/effectStack.ts",
-      "sha256": "92fe2e02ac11cfe1dd59ac7e346037b25cfac6f58515fc520ed1bc9498fc0714"
+      "sha256": "a53ee2dc90f9dedeab234149c548272084cd3a11087be37d3e60668e7f051225"
     },
     {
       "file": "packages/scene-model/src/factory.ts",
@@ -1628,7 +1648,7 @@
     },
     {
       "file": "packages/scene-model/src/masking.ts",
-      "sha256": "3982e5ab8267de5ad8cf2e94ab366b9ac1ce1cca0a94261a37631f03f87cf509"
+      "sha256": "0a4af3f55f400f5c5d1f79e19bcda121bbd5fc63121fe8833e5c7a9502c899b4"
     },
     {
       "file": "packages/scene-model/src/mediaCue.ts",
@@ -1764,7 +1784,7 @@
     },
     {
       "file": "packages/scene-model/src/types.ts",
-      "sha256": "98fe6d19f89fee2560282c222e1d09e63db717b1cb5dcb2f12904ba78f4779f2"
+      "sha256": "b1feb6a34ea9ba0bdb096cb288b1675ccca80d28fe885997bfa1b4b9f93fe28d"
     },
     {
       "file": "packages/scene-model/src/visualRules.ts",
@@ -1796,7 +1816,7 @@
     },
     {
       "file": "packages/validation/src/validateProject.ts",
-      "sha256": "0be59f3c20a411a30065b6c63e052f9895245aced1dd1d6c27627155978af964"
+      "sha256": "b175603ce4fa48a803930d4d1950b0da0ac93ee93397aea3716df24de632d2e5"
     },
     {
       "file": "scripts/design-kit/acceptance-ledger.ts",
@@ -2016,7 +2036,7 @@
     },
     {
       "file": "skills/ograf-authoring/SKILL.md",
-      "sha256": "b7852b9ab399688da81b19228772ca201eab76478b831accd79f5c836dc68856"
+      "sha256": "dfa3ed8075a085db1c081046c56913740fa60f075b487901928c20f378531230"
     },
     {
       "file": "skills/ograf-authoring/references/animation-plugins.md",
@@ -2032,7 +2052,7 @@
     },
     {
       "file": "skills/ograf-authoring/references/effects-stack.md",
-      "sha256": "73d2a40857f5f2fbd7f3de79f06160418d5b94b695250c02dfa87f3375bc05b4"
+      "sha256": "ed835e6b9b6c0eb34508489689ba41d9b18f0897884c681979988e5b7fdda994"
     },
     {
       "file": "skills/ograf-authoring/references/examples.md",
@@ -2064,11 +2084,11 @@
     },
     {
       "file": "skills/ograf-authoring/references/shader-plugins.md",
-      "sha256": "bb6b0fa7eb20e5501920a95851770ccbe54be626a99a677d488db1755dae27ea"
+      "sha256": "8f18ae4f37ca2644e44fb688abd9dc0407a0361fefd8e48d6b7bc3f3dd5bf78a"
     },
     {
       "file": "skills/ograf-authoring/references/shaders-and-patterns.md",
-      "sha256": "7d0659622b8ff5de5068232f53d4a614d35758dc18c541c82fba7917dad7638a"
+      "sha256": "0f70bf77fa5dd40a2bbe80efbcc845eefdef2f0cd289f6033926dbeda8039b8b"
     },
     {
       "file": "skills/ograf-authoring/references/shared-lighting.md",
