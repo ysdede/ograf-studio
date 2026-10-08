@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { access, readFile, realpath } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AuthoringSession } from '@ograf-editor/authoring-core';
 import {
   createProject,
@@ -18,6 +18,95 @@ export class AuthoringWorkspace {
   ) {
     this.root = resolve(root);
     this.sessions.set('editor', new AuthoringSession(createProject(), 'editor'));
+  }
+
+  /** Create a design workspace using the canonical, source-locked design-kit scaffold. */
+  async bootstrapDesignWorkspace(name: string) {
+    if (
+      !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(name) ||
+      /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(name)
+    ) {
+      throw new Error('Use a simple lowercase workspace name (letters, numbers, hyphens).');
+    }
+    const sourceRoot = await realpath(
+      process.env.OGRAF_STUDIO_SOURCE ?? fileURLToPath(new URL('../../../', import.meta.url)),
+    ).catch(() => {
+      throw new Error(
+        'OGraf design-workspace bootstrap requires a full source checkout. Set OGRAF_STUDIO_SOURCE to the reviewed source repository; the standalone server bundle does not include the design kit.',
+      );
+    });
+    const required = [
+      'scripts/design-kit/kit.ts',
+      'scripts/design-kit/workspace.ts',
+      'design-kit/generated/source-lock.json',
+      'design-kit/templates/graphic.template.json',
+      'skills/ograf-authoring/SKILL.md',
+      'design-kit/AUTHORING_PROTOCOL.md',
+      'design-kit/CREATIVE_AGENT_PROMPT.md',
+      'design-kit/DESIGN_REVIEW_CHECKLIST.md',
+    ];
+    try {
+      await Promise.all(required.map((file) => access(join(sourceRoot, file))));
+    } catch {
+      throw new Error(
+        `OGraf design-workspace bootstrap could not find the complete source authoring kit under ${sourceRoot}. Use the source checkout or set OGRAF_STUDIO_SOURCE to it.`,
+      );
+    }
+    const projectsRoot = await realpath(this.root);
+    if (relative(sourceRoot, projectsRoot) === '') {
+      throw new Error(
+        'Design-workspace bootstrap requires a separate projects root. Set OGRAF_WORKSPACE_ROOT to your projects directory before starting MCP.',
+      );
+    }
+
+    // Resolve and verify the current source contract before the scaffold can write anything.
+    try {
+      const kit = await import(pathToFileURL(join(sourceRoot, 'scripts/design-kit/kit.ts')).href);
+      const current = await kit.sourceIdentity();
+      const lock = JSON.parse(
+        await readFile(join(sourceRoot, 'design-kit/generated/source-lock.json'), 'utf8'),
+      );
+      if (
+        current.sourceDigest !== lock.sourceDigest ||
+        current.studioVersion !== lock.studioVersion
+      ) {
+        throw new Error(
+          'OGraf authoring source lock is stale. Review source changes and regenerate the design-kit snapshot before bootstrapping.',
+        );
+      }
+      const template = JSON.parse(
+        await readFile(join(sourceRoot, 'design-kit/templates/graphic.template.json'), 'utf8'),
+      );
+      const scaffold = await import(
+        pathToFileURL(join(sourceRoot, 'scripts/design-kit/workspace.ts')).href
+      );
+      const created = await scaffold.createDesignWorkspace({
+        repoRoot: sourceRoot,
+        projectRoot: projectsRoot,
+        name,
+        template,
+        source: current,
+      });
+      return {
+        ...created,
+        status: 'UNREVIEWED_STARTER' as const,
+        sourceRoot,
+        projectsRoot,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (
+        message.includes('stale') ||
+        message.includes('workspace name') ||
+        message.includes('linked directory') ||
+        message.includes('Starter template') ||
+        message.includes('already exists')
+      )
+        throw error;
+      throw new Error(
+        `OGraf design-workspace bootstrap needs the source development runtime and canonical authoring kit: ${message}`,
+      );
+    }
   }
 
   list(): Array<{ sessionId: string; revision: number; projectName: string; valid: boolean }> {

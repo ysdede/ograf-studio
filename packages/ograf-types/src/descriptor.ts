@@ -61,10 +61,16 @@ export interface CompiledFontResource {
   mimeType: string;
   weight?: string;
   style?: 'normal' | 'italic' | 'oblique';
+  /** Local package path for this font's exact license resource. */
+  licenseSource?: string;
+  /** License label retained with the font when available. */
+  licenseName?: string;
 }
 
 export interface CompiledLayer {
   id: string;
+  /** Optional authoring label retained for editable import; older descriptors may omit it. */
+  name?: string;
   isVisible: boolean;
   blendMode?: BlendMode;
   element: Element;

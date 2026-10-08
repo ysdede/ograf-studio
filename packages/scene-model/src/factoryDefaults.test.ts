@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createTextElement,
   createDefaultTransform,
   createComposition,
   defaultTransformFor,
@@ -10,6 +11,9 @@ import {
 } from './factory';
 
 describe('authoring factory defaults', () => {
+  it('defaults numeric shaping to normal for legacy visual behavior', () => {
+    expect(createTextElement().fontVariantNumeric).toBe('normal');
+  });
   it('uses neutral linear easing for newly authored keys and transitions', () => {
     expect(createLayerKeyframe(12, createDefaultTransform()).easing).toBe('linear');
     expect(createLayerPropertyKeyframe(12, 100).easing).toBe('linear');

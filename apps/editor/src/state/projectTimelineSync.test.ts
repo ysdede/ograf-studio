@@ -75,10 +75,10 @@ describe('project and timeline synchronization', () => {
     ).toBe('start');
   });
 
-  it('resets a reused editor session before mounting when no autosave exists', () => {
+  it('resets a reused editor session before mounting when no autosave exists', async () => {
     const controller = installTimelineAtFrame(17);
 
-    initializeEditorSession(null);
+    await initializeEditorSession(null);
 
     expect(controller.stop).toHaveBeenCalledOnce();
     expect(useTimelineStore.getState()).toMatchObject({
@@ -90,11 +90,11 @@ describe('project and timeline synchronization', () => {
     });
   });
 
-  it('loads an autosave at frame zero before mounting the editor', () => {
+  it('loads an autosave at frame zero before mounting the editor', async () => {
     const controller = installTimelineAtFrame(17);
     const autosaved = createProject({ name: 'Autosaved project' });
 
-    initializeEditorSession(autosaved);
+    await initializeEditorSession(autosaved);
 
     expect(controller.stop).toHaveBeenCalledOnce();
     expect(useProjectStore.getState().project.name).toBe('Autosaved project');

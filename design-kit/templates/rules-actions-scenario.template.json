@@ -1,0 +1,77 @@
+[
+  { "type": "add_layer", "kind": "rectangle", "name": "Rules Owner" },
+  { "type": "add_layer", "kind": "rectangle", "name": "Rules Panel" },
+  {
+    "type": "add_data_field",
+    "fieldType": "integer",
+    "key": "home",
+    "label": "Home score",
+    "defaultValue": 0
+  },
+  {
+    "type": "add_data_field",
+    "fieldType": "integer",
+    "key": "away",
+    "label": "Away score",
+    "defaultValue": 0
+  },
+  {
+    "type": "add_data_field",
+    "fieldType": "text",
+    "key": "status",
+    "label": "Status",
+    "defaultValue": "LIVE"
+  },
+  { "type": "add_custom_action", "actionId": "refresh-board", "name": "Refresh board" },
+  {
+    "type": "set_layer_visual_rules",
+    "layerName": "Rules Owner",
+    "rules": [
+      {
+        "id": "home-leads-live",
+        "name": "Highlight live leader",
+        "enabled": true,
+        "trigger": "data",
+        "fieldId": "<home-field-id-created-earlier>",
+        "sourcePath": [],
+        "operator": "greater-than",
+        "compareFieldId": "<away-field-id-created-earlier>",
+        "conditions": [
+          {
+            "fieldId": "<status-field-id-created-earlier>",
+            "sourcePath": [],
+            "operator": "one-of",
+            "value": ["LIVE", "HT"],
+            "ignoreCase": true
+          }
+        ],
+        "match": "all",
+        "actions": [
+          {
+            "type": "property",
+            "targetProperty": "fill",
+            "value": "#D4AF37",
+            "targetLayerId": "<rules-panel-layer-id-created-earlier>",
+            "transitionFrames": 8
+          }
+        ]
+      },
+      {
+        "id": "refresh-event",
+        "name": "Refresh event",
+        "enabled": true,
+        "trigger": "custom-action",
+        "eventId": "refresh-board",
+        "delayFrames": 2,
+        "actions": [
+          {
+            "type": "visibility",
+            "visible": true,
+            "targetLayerId": "<rules-panel-layer-id-created-earlier>",
+            "transitionFrames": 4
+          }
+        ]
+      }
+    ]
+  }
+]

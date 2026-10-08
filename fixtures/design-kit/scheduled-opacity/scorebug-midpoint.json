@@ -1,0 +1,186 @@
+{
+  "runtime": {
+    "nonRealtime": {
+      "samples": [
+        {
+          "path": "non-realtime-update-midpoint-frame-28.png",
+          "metrics": {
+            "layers": [
+              {
+                "id": "layer-6e79a45e-b3a1-4c68-8ecd-91e98c9505df",
+                "name": "scorebug-shadow-underlay",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-0fc1d5ae-7ee8-4035-b499-7762247f5c79",
+                "name": "scorebug-shadow-silhouette",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-520fdd43-6819-4f34-b165-f49738d6e616",
+                "name": "home-panel",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-bf638d84-2920-4049-a0a6-971c2bbf8a51",
+                "name": "home-rail",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-19901581-11b6-47ca-a979-ade7a46efb80",
+                "name": "home-code",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-d547fc71-353f-40f4-b598-3c0c9e0c981a",
+                "name": "home-name",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-5dfc8e31-999b-4736-a432-26c67f4a2762",
+                "name": "home-score",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-d30fbcfe-abc0-45fb-bdbb-81925e456375",
+                "name": "center-panel",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-d1b3a1b0-28d0-4a5f-aefc-af49525a38b5",
+                "name": "center-divider-left",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-de83df06-f053-4638-a798-cd42dcd95537",
+                "name": "center-divider-right",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-20bee38c-1bc3-442d-98e8-fc569e0dba64",
+                "name": "period",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-03d15437-56ee-4346-86d7-db8b158f2729",
+                "name": "status",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-d066f9a1-979a-4ab5-a260-121bdc03e70a",
+                "name": "clock",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-d2f8950b-a913-474d-abdf-47890b5defb6",
+                "name": "possession-home",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-8fae75d0-5a5d-4cbd-b1e1-056e3d9e0420",
+                "name": "possession-none",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-aaca99e7-c836-461e-90f5-60390fd1278e",
+                "name": "possession-away",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-7b013874-d6b6-44bd-9038-38f2bdedfe82",
+                "name": "away-panel",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-e30042e0-ec45-4de1-8b60-9718a2e7cc36",
+                "name": "away-rail",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-dcb81123-140b-4656-8ae6-52fd36ff6888",
+                "name": "away-code",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-ad1db724-5786-4f50-a7e7-5b26222d42db",
+                "name": "away-name",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-83c99a0a-5f6b-4219-9004-2a2acc47e722",
+                "name": "away-score",
+                "content": {
+                  "inlineOpacity": "0.111111",
+                  "opacity": "1"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "boundDataAssertions": {
+        "status": "pass"
+      }
+    }
+  }
+}

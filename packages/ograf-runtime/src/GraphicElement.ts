@@ -123,6 +123,7 @@ interface LoopExitCorrection {
       paint: Partial<Record<AnimatableLayerProperty, number>>;
       discreteShader: Partial<Record<AnimatableLayerProperty, number>>;
       stack: Record<string, number>;
+      authoredPhases: Record<string, [number, number]>;
     }
   >;
 }
@@ -211,6 +212,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #ruleFadingLayers = new Set<string>();
   #clickTimers = new Map<string, ReturnType<typeof setTimeout>>();
   #schedule: ScheduledAction[] = [];
+  /** Child-opacity layers last written by deterministic scheduled update sampling. */
+  #scheduledContentOpacityLayers = new Set<string>();
   /** Snapshot of `#lastData` taken when `setActionsSchedule` is called — the baseline `goToTime`
    * replays scheduled `updateAction` entries on top of, so scrubbing backward past a scheduled
    * update correctly reverts keys that update doesn't touch, instead of leaving them stuck. */
@@ -230,7 +233,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #loopAnimationFrame: number | null = null;
   #loopExitCorrection: LoopExitCorrection | null = null;
   #directLifecycleTransition: DirectLifecycleTransition | null = null;
-  #updateAnimations: Animation[] = [];
+  #updateAnimations: Array<{ animation: Animation; phase: 'out' | 'in' }> = [];
   #updateGeneration = 0;
 
   private get descriptor(): CompiledGraphicDescriptor {
@@ -357,6 +360,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   disconnectedCallback(): void {
     queueMicrotask(() => {
       if (this.isConnected) return;
+      this.#updateGeneration += 1;
       this.#activeTween?.kill();
       this.#timeline?.kill();
       this.#clearContentAnimationFrames();
@@ -521,13 +525,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   #cancelUpdateAnimations(): void {
-    for (const animation of this.#updateAnimations) animation.cancel();
+    for (const { animation } of this.#updateAnimations) animation.cancel();
     this.#updateAnimations = [];
-    for (const layer of this.activeDescriptor.layers) {
-      const content = this.#layerEls.get(layer.id)?.firstElementChild as HTMLElement | null;
-      if (content) content.style.opacity = '';
-      if (content) content.style.transform = '';
-    }
+    // WAAPI cancellation reveals the underlying rule/schedule-owned inline styles. Do not
+    // clear every child style here: opacity and transform may belong to other runtime systems.
+    this.#clearScheduledContentOpacity();
   }
 
   #changedBindingKeys(data: unknown): Set<string> {
@@ -557,7 +559,23 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     });
   }
 
-  /** Deterministic scheduled-update opacity used by non-realtime goToTime replay. */
+  /** Clears scheduled opacity on the prior sample, restoring a current rule fade if one owns it. */
+  #clearScheduledContentOpacity(): void {
+    for (const layerId of this.#scheduledContentOpacityLayers) {
+      const layer = this.activeDescriptor.layers.find((candidate) => candidate.id === layerId);
+      const content = this.#layerEls.get(layerId)?.firstElementChild as HTMLElement | null;
+      if (!content) continue;
+      // Rule fades share this child opacity today. Restore their current contribution rather than
+      // clearing it with the scheduled-update contribution.
+      const ruleOpacity = layer
+        ? visualRuleEffectFor(layer, this.#lastData)?.contentOpacity
+        : undefined;
+      content.style.opacity = ruleOpacity === undefined ? '' : String(ruleOpacity);
+    }
+    this.#scheduledContentOpacityLayers.clear();
+  }
+
+  /** Applies deterministic scheduled-update opacity and remembers exactly which layers it touched. */
   #setBoundContentOpacity(dataKeys: Set<string>, opacity: number): void {
     for (const layer of this.activeDescriptor.layers) {
       const bindings = layer.bindings ?? (layer.binding ? [layer.binding] : []);
@@ -568,13 +586,18 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       )
         continue;
       const content = this.#layerEls.get(layer.id)?.firstElementChild as HTMLElement | null;
-      if (content) content.style.opacity = String(opacity);
+      if (content) {
+        // Compose with a current rule fade instead of replacing the other opacity owner.
+        const ruleOpacity = visualRuleEffectFor(layer, this.#lastData)?.contentOpacity ?? 1;
+        content.style.opacity = String(opacity * ruleOpacity);
+        this.#scheduledContentOpacityLayers.add(layer.id);
+      }
     }
   }
 
   async #animateBoundContent(dataKeys: Set<string>, phase: 'out' | 'in'): Promise<void> {
     if (dataKeys.size === 0) return;
-    const animations: Animation[] = [];
+    const animations: Array<{ animation: Animation; phase: 'out' | 'in' }> = [];
     for (const layer of this.activeDescriptor.layers) {
       const bindings = layer.bindings ?? (layer.binding ? [layer.binding] : []);
       if (
@@ -606,7 +629,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
               : style === 'slide-down'
                 ? [0, distance]
                 : [0, 0];
-      const resting = { opacity: 1, transform: 'translate(0px, 0px)' };
+      const ruleOpacity = visualRuleEffectFor(layer, this.#lastData)?.contentOpacity ?? 1;
+      const resting = { opacity: ruleOpacity, transform: 'translate(0px, 0px)' };
       const shifted = {
         opacity: 0,
         transform: `translate(${vector[0]}px, ${vector[1]}px)`,
@@ -614,13 +638,27 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       const animation = content.animate(phase === 'out' ? [resting, shifted] : [shifted, resting], {
         duration: durationMs,
         easing: 'ease-in-out',
-        fill: 'forwards',
+        // The incoming effect must apply before its first active sample as it replaces the
+        // outgoing fill effect, avoiding a frame that exposes the underlying base style.
+        fill: phase === 'in' ? 'both' : 'forwards',
       });
-      animations.push(animation);
+      animations.push({ animation, phase });
     }
-    this.#updateAnimations = animations;
-    await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
-    if (this.#updateAnimations === animations) this.#updateAnimations = [];
+    if (phase === 'in') {
+      // Attach the incoming effect first, then remove the outgoing fill effect so rule opacity
+      // remains continuous while the replacement content becomes visible.
+      for (const previous of this.#updateAnimations.filter((entry) => entry.phase === 'out')) {
+        previous.animation.cancel();
+      }
+      this.#updateAnimations = this.#updateAnimations.filter((entry) => entry.phase !== 'out');
+    }
+    this.#updateAnimations.push(...animations);
+    await Promise.all(animations.map(({ animation }) => animation.finished.catch(() => undefined)));
+    if (phase === 'in') {
+      const completed = new Set(animations);
+      for (const entry of animations) entry.animation.cancel();
+      this.#updateAnimations = this.#updateAnimations.filter((entry) => !completed.has(entry));
+    }
   }
 
   #stopLoopRendering(): void {
@@ -668,34 +706,47 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
             ? 1
             : Math.min(1, Math.abs(baseFrame - this.#loopExitCorrection.startFrame) / distance);
         const remaining = 1 - progress;
+        const propertyRemaining = (property: string, current: number): number => {
+          const phase = correction.authoredPhases[property];
+          return !phase || phase[0] === phase[1]
+            ? remaining
+            : (phase[1] - current) / (phase[1] - phase[0]);
+        };
         for (const [property, delta] of Object.entries(correction.transform) as [
           keyof LayerTransform,
           number,
         ][]) {
-          state.transform[property] += delta * remaining;
+          state.transform[property] +=
+            delta * propertyRemaining(property, state.transform[property]);
         }
         for (const [property, delta] of Object.entries(correction.effects) as [
           (typeof EFFECT_ANIMATION_PROPERTIES)[number],
           number,
         ][]) {
-          state.effects[property] += delta * remaining;
+          state.effects[property] += delta * propertyRemaining(property, state.effects[property]);
         }
         for (const [property, delta] of Object.entries(correction.stack))
           state.effects = withEffectParameter(
             state.effects,
             property,
-            Number(effectParameterValue(state.effects, property)) + delta * remaining,
+            Number(effectParameterValue(state.effects, property)) +
+              delta *
+                propertyRemaining(property, Number(effectParameterValue(state.effects, property))),
           );
         for (const [property, delta] of Object.entries(correction.paint) as [
           AnimatableLayerProperty,
           number,
         ][]) {
           const sampled = state.paintTracks[property]?.[0];
-          if (sampled) sampled.value += delta * remaining;
+          if (sampled) sampled.value += delta * propertyRemaining(property, sampled.value);
           else if (remaining > 0 && parseShaderAnimationProperty(property)) {
             const value =
               getShaderAnimationValue(this.#resolveLayerElement(layer), property) +
-              delta * remaining;
+              delta *
+                propertyRemaining(
+                  property,
+                  getShaderAnimationValue(this.#resolveLayerElement(layer), property),
+                );
             state.paintTracks[property] = [
               { id: `${layer.id}:${property}:loop-exit`, frame: 0, value, easing: 'linear' },
             ];
@@ -778,8 +829,26 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     applyCompiledMasks(this.activeDescriptor, this.#layerEls, states, this.#lastData);
   }
 
+  // The final Step's forward tail contains authored per-property OUT phases.
+  // Earlier-Step exits must still skip intervening Step states directly.
+  #usesAuthoredExit(startFrame: number, targetFrame: number): boolean {
+    const end = this.descriptor.keyframes.find((key) => key.id === this.descriptor.endKeyframeId);
+    const lastStepFrame = Math.max(
+      this.descriptor.keyframes.find((key) => key.id === this.descriptor.startKeyframeId)?.frame ??
+        0,
+      ...this.descriptor.keyframes
+        .filter((key) => this.descriptor.stepKeyframeIds.includes(key.id))
+        .map((key) => key.frame),
+    );
+    return targetFrame === end?.frame && targetFrame > startFrame && startFrame >= lastStepFrame;
+  }
+
   #beginDirectLifecycleTransition(targetFrame: number, clockMs: number): void {
     const startFrame = (this.#timeline?.time() ?? 0) * this.descriptor.frameRate;
+    if (this.#usesAuthoredExit(startFrame, targetFrame)) {
+      this.#beginLoopExit(targetFrame, clockMs, () => true);
+      return;
+    }
     this.#loopExitCorrection = null;
     this.#directLifecycleTransition = this.#createDirectLifecycleTransition(
       startFrame,
@@ -842,7 +911,31 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           stack[property] =
             Number(effectParameterValue(looped.effects, property)) -
             Number(effectParameterValue(base.effects, property));
-      layers.set(layer.id, { transform, effects, paint, stack, discreteShader });
+      const authoredPhases: Record<string, [number, number]> = {};
+      if (this.#usesAuthoredExit(baseFrame, targetFrame)) {
+        const target = sampleCompiledLayerVisualState(layer, targetFrame, undefined, data);
+        for (const property of Object.keys(transform) as (keyof LayerTransform)[])
+          authoredPhases[property] = [base.transform[property], target.transform[property]];
+        for (const property of Object.keys(
+          effects,
+        ) as (typeof EFFECT_ANIMATION_PROPERTIES)[number][])
+          authoredPhases[property] = [base.effects[property], target.effects[property]];
+        for (const property of Object.keys(stack))
+          authoredPhases[property] = [
+            Number(effectParameterValue(base.effects, property)),
+            Number(effectParameterValue(target.effects, property)),
+          ];
+        for (const property of Object.keys(paint) as AnimatableLayerProperty[]) {
+          const fallback = parseShaderAnimationProperty(property)
+            ? getShaderAnimationValue(boundElement, property)
+            : 0;
+          authoredPhases[property] = [
+            base.paintTracks[property]?.[0]?.value ?? fallback,
+            target.paintTracks[property]?.[0]?.value ?? fallback,
+          ];
+        }
+      }
+      layers.set(layer.id, { transform, effects, paint, stack, discreteShader, authoredPhases });
     }
     this.#loopExitCorrection =
       layers.size > 0 ? { startFrame: baseFrame, targetFrame, layers } : null;
@@ -1464,6 +1557,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   async #loadUnlocked(params: LoadParams): Promise<ReturnPayload | undefined> {
     try {
+      // Loading new content supersedes any replace-style update that is still awaiting content.
+      this.#updateGeneration += 1;
       for (const timer of this.#clickTimers.values()) clearTimeout(timer);
       this.#clickTimers.clear();
       this.#clearRuleTimers();
@@ -1502,6 +1597,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   async #disposeUnlocked(): Promise<ReturnPayload | undefined> {
     try {
+      this.#updateGeneration += 1;
       this.#timeline?.kill();
       this.#timeline = null;
       this.#activeTween?.kill();
@@ -1544,6 +1640,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   ): Promise<ReturnPayload | undefined> {
     try {
       await this.#awaitContentReady();
+      if (generation !== this.#updateGeneration) return { statusCode: 200 };
       if (params.data && typeof params.data === 'object') {
         this.#validateShaderData({
           ...this.#lastData,
@@ -1572,6 +1669,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         if (!params.skipAnimation) this.#replayUpdatedText(changedTextKeys);
         this.#startChartAnimations(Boolean(params.skipAnimation), changedTextKeys);
         await this.#awaitContentReady();
+        if (generation !== this.#updateGeneration) return { statusCode: 200 };
         return { statusCode: 200 };
       }
       await this.#animateBoundContent(keys, 'out');
@@ -1580,11 +1678,14 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#replayUpdatedText(changedTextKeys);
       this.#startChartAnimations(false, changedTextKeys);
       await this.#awaitContentReady();
+      if (generation !== this.#updateGeneration) return { statusCode: 200 };
       await this.#animateBoundContent(keys, 'in');
       if (generation !== this.#updateGeneration) return { statusCode: 200 };
       await this.#awaitContentReady();
+      if (generation !== this.#updateGeneration) return { statusCode: 200 };
       return { statusCode: 200 };
     } catch (err) {
+      if (generation === this.#updateGeneration) this.#cancelUpdateAnimations();
       return errorPayload(err);
     }
   }
@@ -1786,6 +1887,9 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
    * out of the qualifying prefix reverts to the baseline instead of staying stuck at its old value.
    */
   #applySchedule(timestamp: number): void {
+    // Each seek rebuilds the scheduled state from its baseline. Remove the previous sample's
+    // opacity contribution before applying the new one, including when its update is no longer due.
+    this.#clearScheduledContentOpacity();
     const due = this.#schedule.filter((a) => a.timestamp <= timestamp);
     this.#directLifecycleTransition = null;
     this.#loopExitCorrection = null;
@@ -2072,7 +2176,13 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
               this.descriptor.frameRate) *
             1000
           : Math.abs(targetSeconds - positionSeconds) * 1000;
-        if (!exitsToEnd) {
+        const authoredExit =
+          exitsToEnd &&
+          this.#usesAuthoredExit(
+            positionSeconds * this.descriptor.frameRate,
+            targetSeconds * this.descriptor.frameRate,
+          );
+        if (!exitsToEnd || authoredExit) {
           this.#beginLoopExit(
             targetSeconds * this.descriptor.frameRate,
             scheduled.timestamp,
@@ -2090,7 +2200,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
                 startSeconds: positionSeconds,
                 targetSeconds,
                 durationMs,
-                ...(exitsToEnd
+                ...(exitsToEnd && !authoredExit
                   ? {
                       directTransition: this.#createDirectLifecycleTransition(
                         positionSeconds * this.descriptor.frameRate,
@@ -2105,6 +2215,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         directSample = undefined;
         if (!animation) positionSeconds = targetSeconds;
         if (target.currentStep === undefined) {
+          customActionEpochs.clear();
           lifecycleEpoch = undefined;
           stepArrivalTimestamp = undefined;
           queueRuleWork(scheduled.timestamp, { kind: 'event', trigger: 'stop' });
@@ -2134,6 +2245,19 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           )?.durationFrames ?? 0) /
             this.descriptor.frameRate) *
           1000;
+        const authoredExit = this.#usesAuthoredExit(
+          positionSeconds * this.descriptor.frameRate,
+          targetSeconds * this.descriptor.frameRate,
+        );
+        if (authoredExit)
+          this.#beginLoopExit(
+            targetSeconds * this.descriptor.frameRate,
+            scheduled.timestamp,
+            () => true,
+            positionSeconds * this.descriptor.frameRate,
+            outgoingEpochs,
+            displayData,
+          );
         animation =
           stopParams.skipAnimation || durationMs === 0
             ? undefined
@@ -2142,16 +2266,21 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
                 startSeconds: positionSeconds,
                 targetSeconds,
                 durationMs,
-                directTransition: this.#createDirectLifecycleTransition(
-                  positionSeconds * this.descriptor.frameRate,
-                  targetSeconds * this.descriptor.frameRate,
-                  scheduled.timestamp,
-                  outgoingEpochs,
-                  displayData,
-                ),
+                ...(authoredExit
+                  ? {}
+                  : {
+                      directTransition: this.#createDirectLifecycleTransition(
+                        positionSeconds * this.descriptor.frameRate,
+                        targetSeconds * this.descriptor.frameRate,
+                        scheduled.timestamp,
+                        outgoingEpochs,
+                        displayData,
+                      ),
+                    }),
               };
         directSample = undefined;
         if (!animation) positionSeconds = targetSeconds;
+        customActionEpochs.clear();
         lifecycleEpoch = undefined;
         stepArrivalTimestamp = undefined;
         queueRuleWork(scheduled.timestamp, { kind: 'event', trigger: 'stop' });

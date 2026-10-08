@@ -8,6 +8,7 @@ import {
   getElementFill,
   getElementShaderPaint,
   getElementShaderPaints,
+  getElementMediaPaint,
   migrateShaderBindingTarget,
   parseShaderAnimationProperty,
   shaderAnimationPropertySpec,
@@ -552,6 +553,39 @@ function validateComposition(composition: Composition, errors: string[], warning
     for (const layer of component.layers) {
       const owner = `${prefix}: component "${component.name}" layer "${layer.name}"`;
       if (layer.element.type === 'text') {
+        if (
+          layer.element.overflowWrap !== undefined &&
+          !['normal', 'anywhere'].includes(layer.element.overflowWrap)
+        ) {
+          errors.push(`${owner} has an invalid text overflow wrap mode.`);
+        }
+        if (
+          layer.element.overflowWrap === 'anywhere' &&
+          (layer.element.runs.length > 0 ||
+            normalizeTextAnimation(layer.element.textAnimation).type !== 'none') &&
+          (getElementShaderPaints(layer.element).length > 0 || getElementMediaPaint(layer.element))
+        ) {
+          errors.push(
+            `${owner} cannot use emergency wrapping with nested Canvas text (rich runs or animation); use plain static text or normal wrapping.`,
+          );
+        }
+        if (
+          layer.element.fontVariantNumeric !== undefined &&
+          !new Set(['normal', 'tabular-nums', 'proportional-nums']).has(
+            layer.element.fontVariantNumeric,
+          )
+        ) {
+          errors.push(`${owner} has an invalid numeric font variant.`);
+        }
+        if (
+          layer.element.fontVariantNumeric !== undefined &&
+          layer.element.fontVariantNumeric !== 'normal' &&
+          (getElementShaderPaints(layer.element).length > 0 || getElementMediaPaint(layer.element))
+        ) {
+          errors.push(
+            `${owner} cannot use a non-normal numeric font variant with Canvas-masked text paint (shader or media); use normal or omit fontVariantNumeric.`,
+          );
+        }
         if (!Number.isFinite(layer.element.strokeWidth) || layer.element.strokeWidth < 0) {
           errors.push(`${owner} text stroke width must be finite and non-negative.`);
         }
@@ -1668,6 +1702,41 @@ function validateComposition(composition: Composition, errors: string[], warning
         errors.push(`${prefix}: audio layer "${layer.name}" has invalid trim/timeline values.`);
     } else if (layer.element.type === 'text') {
       const textAnimation = normalizeTextAnimation(layer.element.textAnimation);
+      if (
+        layer.element.overflowWrap === 'anywhere' &&
+        (layer.element.runs.length > 0 || textAnimation.type !== 'none') &&
+        (getElementShaderPaints(layer.element).length > 0 || getElementMediaPaint(layer.element))
+      ) {
+        errors.push(
+          `${prefix}: text layer "${layer.name}" cannot use emergency wrapping with nested Canvas text (rich runs or animation); use plain static text or normal wrapping.`,
+        );
+      }
+
+      if (
+        layer.element.overflowWrap !== undefined &&
+        !['normal', 'anywhere'].includes(layer.element.overflowWrap)
+      ) {
+        errors.push(
+          `${prefix}: text layer "${layer.name}" has an invalid text overflow wrap mode.`,
+        );
+      }
+      if (
+        layer.element.fontVariantNumeric !== undefined &&
+        !new Set(['normal', 'tabular-nums', 'proportional-nums']).has(
+          layer.element.fontVariantNumeric,
+        )
+      ) {
+        errors.push(`${prefix}: text layer "${layer.name}" has an invalid numeric font variant.`);
+      }
+      if (
+        layer.element.fontVariantNumeric !== undefined &&
+        layer.element.fontVariantNumeric !== 'normal' &&
+        (getElementShaderPaints(layer.element).length > 0 || getElementMediaPaint(layer.element))
+      ) {
+        errors.push(
+          `${prefix}: text layer "${layer.name}" cannot use a non-normal numeric font variant with Canvas-masked text paint (shader or media); use normal or omit fontVariantNumeric.`,
+        );
+      }
       if (
         !(['auto-size', 'shrink-to-fit', 'fit-to-width', 'squeeze', 'fixed'] as const).includes(
           layer.element.autoFit,

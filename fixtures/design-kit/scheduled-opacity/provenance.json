@@ -1,0 +1,16 @@
+[
+  {
+    "originalPath": "design-workspaces/team-pulse-scorebug-pilot-20261001/evidence/score-only-update-2026-10-01T22-00-53-831Z-9562e46f-51bc-4946-980d-4ec1b6a95191/runtime-roundtrip-report.json",
+    "originalSha256": "1a1adec9595526af0d894e82374f2f7ede31cc5c747357bc55a013a0c32e06f2",
+    "fixture": "fixtures/design-kit/scheduled-opacity/scorebug-midpoint.json",
+    "fixtureSha256": "0fdc43d0de00120d8fe0e308b5b87438875e00b208ab30b6deea2f32139e1295",
+    "scope": "Exact sampled id/name/computed/inline opacity values; not a complete runtime acceptance report"
+  },
+  {
+    "originalPath": "design-kit/reports/native-design-probe/2026-10-03T08-05-12-358Z-Editorial-Paper---LIVE-Bulletin-Lower-Overlay-aa8d81f5-f841-4436-b749-0427935c4903/runtime-roundtrip-report.json",
+    "originalSha256": "ed45599f8d4a00dbf2f41e6ecc9efc8e0c3215e7c128205e9a1d84dcfc88b646",
+    "fixture": "fixtures/design-kit/scheduled-opacity/scientific-midpoint.json",
+    "fixtureSha256": "1d36cc7c608e3b8ef0565a02a14d81a1feb60a0f3a770e3b36f80bd6c30c6dd2",
+    "scope": "Exact sampled id/name/computed/inline opacity values; not a complete runtime acceptance report"
+  }
+]

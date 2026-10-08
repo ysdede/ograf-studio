@@ -204,17 +204,17 @@ function packageDescriptorResources(
     const existingPath = pathByDataUri.get(asset.dataUri);
     if (existingPath) {
       pathByAssetId.set(asset.id, existingPath);
-      continue;
+    } else {
+      const path = asset.packagePath?.trim() || `assets/${asset.id}.${extension}`;
+      resources.push({
+        path,
+        data: parsed.data,
+        base64: parsed.base64,
+        mimeType: asset.mimeType || parsed.mimeType,
+      });
+      pathByAssetId.set(asset.id, path);
+      pathByDataUri.set(asset.dataUri, path);
     }
-    const path = asset.packagePath?.trim() || `assets/${asset.id}.${extension}`;
-    resources.push({
-      path,
-      data: parsed.data,
-      base64: parsed.base64,
-      mimeType: asset.mimeType || parsed.mimeType,
-    });
-    pathByAssetId.set(asset.id, path);
-    pathByDataUri.set(asset.dataUri, path);
     if (asset.licenseText?.trim()) {
       resources.push({
         path: `licenses/${asset.id}-LICENSE.txt`,
@@ -292,7 +292,15 @@ function packageDescriptorResources(
     );
   }
   for (const font of packaged.fonts ?? []) {
+    const sourceAssetId = font.source.startsWith('asset:')
+      ? font.source.slice('asset:'.length)
+      : undefined;
     font.source = packageUri(font.source);
+    const asset = composition.assets.find((candidate) => candidate.id === sourceAssetId);
+    if (asset?.kind === 'font' && asset.licenseText?.trim()) {
+      font.licenseSource = `licenses/${asset.id}-LICENSE.txt`;
+      if (asset.licenseName) font.licenseName = asset.licenseName;
+    }
   }
   const packageFieldValue = (
     field: Composition['dataFields'][number],

@@ -143,6 +143,7 @@ export function compileDescriptor(
         : layer.element;
     return {
       id: layer.id,
+      name: layer.name,
       isVisible: layer.isVisible,
       blendMode: layer.blendMode,
       element: resolvePatternElement(
@@ -335,6 +336,12 @@ export function compileDescriptor(
         mimeType: asset.mimeType,
         weight: asset.fontWeight || '100 900',
         style: asset.fontStyle || 'normal',
+        ...(asset.licenseText?.trim()
+          ? {
+              licenseSource: `licenses/${asset.id}-LICENSE.txt`,
+              ...(asset.licenseName ? { licenseName: asset.licenseName } : {}),
+            }
+          : {}),
       })),
     mediaCues: composition.mediaCues.map((cue) => ({
       ...structuredClone(cue),

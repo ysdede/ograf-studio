@@ -1,0 +1,2258 @@
+{
+  "protocolVersion": 1,
+  "defaultSessionId": "editor",
+  "cropping": {
+    "layer": "set_layer_crop: crop {x,y,width,height} in normalized layer coordinates (0..1); null resets. All visual layers, including shaders/patterns. coordinateSpace:composition uses canvas pixels at frame; repeat one rectangle across grouped layer IDs.",
+    "source": "update_element.patch.crop for image/image-sequence: normalized fractions, optional positive sourceAspectRatio; fit contain/cover/fill. Media Cue visual.crop uses the same source units.",
+    "canvas": "set_composition.crop: whole canvas pixels, non-empty and inside the authored canvas; null resets. Output dimensions change; authored layer coordinates and animation stay intact."
+  },
+  "elementTypes": [
+    "rectangle",
+    "ellipse",
+    "chart",
+    "text",
+    "image",
+    "path",
+    "pattern",
+    "image-sequence",
+    "lottie"
+  ],
+  "paintSchemas": {
+    "shader": {
+      "type": "shader",
+      "library": {
+        "storage": "project.shaders",
+        "shape": "{id,paint:ShaderPaint}",
+        "read": "ograf_get_project include:[\"shaders\"]",
+        "semantics": "Saved unused shaders are authoring resources, with no layer or OGraf data fields. Applying a library shader copies its paint independently into an object.",
+        "authoring": "Read project.shaders, then copy resource.paint into update_element.patch.fill, text strokePaint, or add_effect/update_effect patch.shader. Remove inputImage when copying into an effect because its iChannel0 is the incoming stack image. New Shader, rename, Load GLSL, Save shader and library removal are editor UI actions; no dedicated shader-library mutation operation is exposed."
+      },
+      "slots": {
+        "fill": "All listed elements",
+        "stroke": "Text only, stored in element.strokePaint; absent uses strokeColor.",
+        "effect": "Post-process stack entry via add_effect/update_effect patch.shader; iChannel0 is reserved for preceding stack output."
+      },
+      "supportedElements": [
+        "rectangle",
+        "ellipse",
+        "path",
+        "pattern",
+        "text",
+        "image",
+        "image-sequence",
+        "lottie"
+      ],
+      "shape": "Shader RGBA is multiplied by the object shape or source alpha; original media colors are replaced. Text outlines can use an independent strokePaint shader clipped by native glyph stroke alpha. One independent embedded image may be sampled through iChannel0; the shader cannot sample the painted object, lower layers or external broadcast video.",
+      "editor": "Resources > Shaders provides saved shaders with previews, Edit/Load/remove and drag to Fill or text Outline. Applied copies are edited on the object in Properties and do not appear as duplicate resources. Shader source edits use Save shader; copying a resource creates an independent paint. Auto-keyframe and Timeline + Property expose declared channels; local loops have their own preview.",
+      "animation": "Use set_property_track for lifecycle keys, or set_layer_loop plus set_loop_property_track for ambient motion. Inspect shaderAnimationProperties for exact paths and limits. Float channels interpolate; int/bool hold (bool keys are 0/1), vec2 uses .x/.y, colors .r/.g/.b/.a. Active keyed channels override data only for those channels; loop-only channels return to data when inactive. iTime continues independently. Keep loop endpoints equal and exposed symbol names stable.",
+      "fragmentSource": {
+        "type": "string",
+        "maximumBytes": 262144,
+        "description": "Self-contained GLSL Image pass defining mainImage(out vec4 fragColor, in vec2 fragCoord), preserved verbatim. The runtime supplies main, version, iTime, iResolution, optional iChannel0 and iChannelResolution. Mark literal global constants with #pragma ograf NAME CONTROL options to generate controls and OGraf fields automatically; omit custom uniform declarations."
+      },
+      "speed": {
+        "type": "number",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 10
+      },
+      "resolutionScale": {
+        "type": "number",
+        "default": 1,
+        "minimum": 0.25,
+        "maximum": 1
+      },
+      "parameters": {
+        "type": "object",
+        "default": {},
+        "values": "number, boolean, or numeric vector, keyed by a marked source symbol",
+        "pragma": "#pragma ograf NAME slider|color|toggle|vector2 min(N) max(N) step(N)",
+        "declarations": "Literal global float/int/bool/vec2/vec3/vec4 constants or object-like #define constants. slider: float/int; color: vec3/vec4; toggle: bool; vector2: vec2.",
+        "exposure": "Every marked parameter automatically gets an ordinary typed OGraf data field and fill.parameters.NAME or strokePaint.parameters.NAME binding. Identical parameter names in fill and outline remain independent. No separate expose option or manual field creation is needed. Removed symbols remove only unused generated fields; copies get independent fields.",
+        "dataTypes": "float: number; int: integer; bool: boolean; vec3/vec4 colors: #rrggbb/#rrggbbaa; vec2: object with numeric x and y properties."
+      },
+      "inputImage": {
+        "optional": true,
+        "shape": "{source,name?,wrap:\"repeat\"|\"clamp\",filter:\"linear\"|\"nearest\"}",
+        "source": "Embedded PNG or JPEG data URI",
+        "maximumBytes": 10485760,
+        "uniforms": [
+          "sampler2D iChannel0",
+          "vec3 iChannelResolution[4]"
+        ],
+        "semantics": "One portable static image copied with the shader paint. It is independent of the painted object and external video."
+      },
+      "runtimeProfile": {
+        "renderer": "WebGL2",
+        "passes": 1,
+        "supportedInputs": [
+          "iTime",
+          "iResolution",
+          "iChannel0",
+          "iChannelResolution[0]"
+        ],
+        "unsupported": [
+          "iChannel1–3",
+          "video textures",
+          "audio",
+          "buffer passes",
+          "feedback",
+          "mouse",
+          "date",
+          "frame counters",
+          "custom uniforms"
+        ],
+        "timing": "iTime is absolute composition elapsed seconds multiplied by speed; deterministic backward and repeated seeking.",
+        "portability": "The target renderer must support WebGL2. Source inspection is not a GLSL compile or rendering check. SVG-only previews cannot render shader pixels.",
+        "editing": "Set element.fill to {type:shader, fragmentSource, speed:1, resolutionScale:1, parameters:{}, inputImage?} on an existing shape, text, or media layer. Use update_element.patch.fill for fill edits; text also accepts independent strokePaint with the same shape. Set strokePaint:null to restore its solid strokeColor. inputImage.source is an embedded PNG/JPEG data URI sampled as iChannel0. Source pragmas define editable parameters and automatically exposed typed runtime bindings. Exposed controls support numeric lifecycle and loop tracks. Scalars use fill.parameters.NAME or strokePaint.parameters.NAME; vec2 uses .x/.y, colors .r/.g/.b/.a. Integer/toggle keys hold until the next key (toggle values0/1). Only keyed channels override data; unkeyed channels retain data/defaults.",
+        "verification": "Inspect shaderPaintInspections.fill and shaderPaintInspections.stroke, then render and certify the exported package in a browser with WebGL2; test representative timestamps and backward seeks."
+      }
+    },
+    "media": {
+      "type": "media",
+      "authoring": "Use add_media_cue/update_media_cue and cue.visual.targetLayerId.",
+      "semantics": "Runtime materialization of a Media Cue video/live source clipped by its target layer geometry. Audio stays on the nonvisual cue track. Do not author a standalone media paint.",
+      "assetImport": "Import MP4/WebM or MP3/WAV/OGG through Resources > Media or ograf_import_asset, then use asset:<id> in a cue clip source.",
+      "timing": "Media Cue owns trigger, trim, loop, speed, volume, mute, retrigger and source transition. Initial runtime is real-time-only.",
+      "liveTag": {
+        "element": "zd-ograf-media",
+        "version": 1,
+        "sourceAttribute": "data-source-tag",
+        "manifestEngineRequirement": "ZeroDensityHTML >= 1.0"
+      }
+    }
+  },
+  "elementSchemas": {
+    "chart": {
+      "renderer": "Pinned chart renderer plugin (HTML Canvas)",
+      "provider": "Required {id,version,sha256} reference to a matching snapshot in composition.rendererPlugins. Chart creation has no integrated renderer or implicit default.",
+      "preset": [
+        "bar",
+        "horizontal-bar",
+        "stacked-bar",
+        "line",
+        "area",
+        "pie",
+        "doughnut",
+        "radar",
+        "polar-area"
+      ],
+      "data": "{ labels: string[], datasets: [{ label, data: number[], backgroundColor, borderColor }] }",
+      "binding": "Bind data to a textarea GDD field containing validated JSON.",
+      "fontSize": {
+        "type": "number",
+        "default": 28,
+        "minimum": 8,
+        "maximum": 96
+      },
+      "textColor": {
+        "type": "hex-color",
+        "default": "#e5e7eb"
+      },
+      "showLegend": {
+        "type": "boolean",
+        "default": false
+      },
+      "showGrid": {
+        "type": "boolean",
+        "default": true
+      },
+      "animation": {
+        "type": [
+          "none",
+          "grow",
+          "reveal",
+          "fade"
+        ],
+        "default": "grow",
+        "durationFrames": {
+          "type": "integer",
+          "default": 25,
+          "minimum": 1,
+          "maximum": 1500
+        },
+        "delayFrames": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1500
+        },
+        "staggerFrames": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "easing": {
+          "type": "EasingPreset",
+          "default": "cubic-out"
+        },
+        "replayOnUpdate": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "timing": "Frame-sampled animation from lifecycle Start; deterministic under OGraf seeks."
+    },
+    "rectangle": {
+      "defaultTransform": {
+        "width": 200,
+        "height": 200,
+        "shape": "square"
+      },
+      "fill": {
+        "type": "paint",
+        "values": [
+          "solid-color-string",
+          "linear-gradient",
+          "radial-gradient",
+          "conic-gradient",
+          "shader",
+          "media"
+        ],
+        "default": "#3b3f4a",
+        "gradientShape": {
+          "type": "linear | radial | conic",
+          "angle": "finite degrees",
+          "stops": "[{ offset: 0..1, color: string, opacity: 0..1 }], minimum 2"
+        }
+      },
+      "strokeColor": {
+        "type": "color",
+        "default": "transparent"
+      },
+      "strokeWidth": {
+        "type": "number",
+        "default": 0,
+        "minimum": 0
+      },
+      "borderRadius": {
+        "type": "corner-radii",
+        "shape": "{ topLeft, topRight, bottomRight, bottomLeft }",
+        "shorthand": "A non-negative number applies the same radius to all four corners.",
+        "default": {
+          "topLeft": 0,
+          "topRight": 0,
+          "bottomRight": 0,
+          "bottomLeft": 0
+        },
+        "minimum": 0
+      }
+    },
+    "ellipse": {
+      "defaultTransform": {
+        "width": 200,
+        "height": 200,
+        "shape": "circle"
+      },
+      "fill": {
+        "type": "paint",
+        "values": [
+          "solid-color-string",
+          "linear-gradient",
+          "radial-gradient",
+          "conic-gradient",
+          "shader",
+          "media"
+        ],
+        "default": "#3b3f4a",
+        "gradientShape": {
+          "type": "linear | radial | conic",
+          "angle": "finite degrees",
+          "stops": "[{ offset: 0..1, color: string, opacity: 0..1 }], minimum 2"
+        }
+      },
+      "strokeColor": {
+        "type": "color",
+        "default": "transparent"
+      },
+      "strokeWidth": {
+        "type": "number",
+        "default": 0,
+        "minimum": 0
+      }
+    },
+    "text": {
+      "strokePaint": {
+        "type": "shader-or-media-or-omitted",
+        "description": "Independent shader outline on editable text, using strokeWidth and glyph stroke alpha. Omitted uses strokeColor."
+      },
+      "fill": {
+        "type": "paint-or-omitted",
+        "description": "Solid, gradient, shader, or media clipped by glyph alpha; omitted uses color."
+      },
+      "content": {
+        "type": "string",
+        "default": "Text"
+      },
+      "color": {
+        "type": "color",
+        "default": "#ffffff"
+      },
+      "strokeColor": {
+        "type": "color",
+        "default": "transparent"
+      },
+      "strokeWidth": {
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "animatable": true
+      },
+      "fontFamily": {
+        "type": "string",
+        "default": "system-ui, sans-serif"
+      },
+      "fontSize": {
+        "type": "number",
+        "default": 48,
+        "exclusiveMinimum": 0
+      },
+      "fontWeight": {
+        "type": "number",
+        "default": 600
+      },
+      "textAlign": {
+        "type": "enum",
+        "values": [
+          "left",
+          "center",
+          "right"
+        ],
+        "default": "left"
+      },
+      "lineHeight": {
+        "type": "number",
+        "minimum": 0.5,
+        "default": 1.2
+      },
+      "letterSpacing": {
+        "type": "number",
+        "default": 0
+      },
+      "textTransform": {
+        "type": "enum",
+        "values": [
+          "none",
+          "uppercase",
+          "lowercase",
+          "capitalize"
+        ],
+        "default": "none"
+      },
+      "verticalAlign": {
+        "type": "enum",
+        "values": [
+          "top",
+          "middle",
+          "bottom"
+        ],
+        "default": "top"
+      },
+      "baselineShift": {
+        "type": "number",
+        "default": 0
+      },
+      "minFontSize": {
+        "type": "number",
+        "minimum": 1,
+        "default": 24
+      },
+      "overflowPolicy": {
+        "type": "enum",
+        "values": [
+          "visible",
+          "clip",
+          "ellipsis"
+        ],
+        "default": "visible"
+      },
+      "autoFit": {
+        "type": "enum",
+        "values": [
+          "auto-size",
+          "shrink-to-fit",
+          "fit-to-width",
+          "squeeze",
+          "fixed"
+        ],
+        "default": "auto-size"
+      },
+      "textAnimation": {
+        "type": "object",
+        "description": "Deterministic text reveal sampled from the OGraf frame clock. Patch through update_element.patch.textAnimation.",
+        "shape": {
+          "type": "none | typewriter | fade | rise | pop | word-reveal",
+          "split": "grapheme | word",
+          "durationFrames": "positive integer",
+          "cursor": "none | bar | block (Typewriter only)",
+          "cursorBlinkFrames": "positive integer (Typewriter only)",
+          "replayOnUpdate": "boolean",
+          "customActionId": "existing custom action id or null"
+        }
+      }
+    },
+    "image": {
+      "fill": {
+        "type": "shader-or-media-or-omitted"
+      },
+      "src": {
+        "type": "string-or-null",
+        "default": null,
+        "description": "Image URL, data URI, or asset:<id> reference returned by add_asset; null renders no image."
+      }
+    },
+    "pattern": {
+      "patternId": {
+        "type": "string",
+        "description": "Shared tiling definition ID returned by set_tiling_pattern."
+      },
+      "fill": {
+        "type": "paint",
+        "default": "#252b32"
+      },
+      "strokeColor": {
+        "type": "color",
+        "default": "transparent"
+      },
+      "strokeWidth": {
+        "type": "number",
+        "default": 0
+      }
+    },
+    "path": {
+      "editing": {
+        "operation": "edit_path",
+        "editor": "Blank-canvas clicks keep point editing active and preserve keyboard nudging. Done or Escape exits the mode.",
+        "inputs": "layerId or layerName; optional frame for conversion; edit contains action and action-specific fields.",
+        "actions": {
+          "convert": "Rectangle/ellipse to path at frame (default 0); existing path unchanged. Preserves layer identity/tracks. Corner tokens and rounded child clipping must be unlinked first.",
+          "move": "expectedD, contour, node, x, y; moves anchor and attached handles.",
+          "handles": "expectedD, contour, node, incoming/outgoing: {x,y} or null; omitted handles unchanged.",
+          "insert": "expectedD, contour, node, optional t in (0,1), default .5; splits following segment without changing its curve.",
+          "remove": "expectedD, contour, node; keeps at least 3 closed or 2 open anchors.",
+          "smooth": "expectedD, contour, node; creates aligned handles.",
+          "corner": "expectedD, contour, node; removes handles."
+        },
+        "coordinates": "Local viewBox units. Zero-based contour/node indices come from inspect_scene.pathEditing.contours; re-read after insert/remove. expectedD rejects stale geometry.",
+        "limits": "4096 anchors, 500000 SVG characters. Static geometry only; arcs normalize to cubic approximations. Resize scales path corners/strokes; no point morphing."
+      },
+      "d": {
+        "type": "string",
+        "default": "M50,0 L100,100 L0,100 Z"
+      },
+      "fill": {
+        "type": "paint",
+        "default": "#3b3f4a",
+        "values": [
+          "solid-color-string",
+          "linear-gradient",
+          "radial-gradient",
+          "conic-gradient",
+          "shader",
+          "media"
+        ],
+        "gradientShape": {
+          "type": "linear | radial | conic",
+          "angle": "finite degrees",
+          "stops": "[{offset:0..1,color:string,opacity:0..1}], minimum 2"
+        }
+      },
+      "fillRule": {
+        "type": "enum",
+        "values": [
+          "nonzero",
+          "evenodd"
+        ],
+        "default": "nonzero"
+      },
+      "strokeColor": {
+        "type": "color",
+        "default": "transparent"
+      },
+      "strokeWidth": {
+        "type": "number",
+        "default": 0,
+        "minimum": 0
+      },
+      "viewBoxWidth": {
+        "type": "number",
+        "default": 100,
+        "exclusiveMinimum": 0
+      },
+      "viewBoxHeight": {
+        "type": "number",
+        "default": 100,
+        "exclusiveMinimum": 0
+      }
+    },
+    "image-sequence": {
+      "fill": {
+        "type": "shader-or-media-or-omitted"
+      },
+      "frames": {
+        "type": "string-array",
+        "default": [],
+        "description": "Ordered image URLs, data URIs, or asset:<id> references."
+      },
+      "fps": {
+        "type": "number",
+        "default": 12,
+        "exclusiveMinimum": 0
+      },
+      "loop": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "lottie": {
+      "fill": {
+        "type": "shader-or-media-or-omitted",
+        "description": "Shader paint replaces color through source alpha; omitted preserves original pixels."
+      },
+      "animationData": {
+        "type": "object-or-null",
+        "default": null,
+        "description": "Self-contained Bodymovin/Lottie JSON preserved as imported. External image/font paths, segmented documents, and luma mattes are rejected; alpha mattes are supported; expressions are ignored with a validation warning."
+      },
+      "speed": {
+        "type": "number",
+        "default": 1,
+        "minimum": 0
+      },
+      "runtimeProfile": {
+        "renderer": "lottie-web light Canvas",
+        "canvas": "Positive adapter-owned backing canvas; CSS reframes later layer-size changes, and a DPR/display change rebuilds the backing without calling the player resize API.",
+        "backingLimits": {
+          "maximumAxisPixels": 8192,
+          "maximumTotalPixels": 16777216,
+          "detail": "Persistent players allocate from the maximum authored layer bounds, then reduce logical size as needed so DPR-adjusted backing stays within both limits."
+        },
+        "readiness": "load() predecodes embedded images and waits for Lottie DOMLoaded, including footage, fonts, item construction, and the initial Canvas frame.",
+        "readinessBudgetMs": 2500,
+        "sourceInPoint": "Elapsed time maps to an absolute source frame; the adapter subtracts animationData.ip before calling the relative player seek API.",
+        "realtime": "Persistent player driven from absolute elapsed time for efficient continuous playback.",
+        "editor": "Timeline playback uses the persistent player; paused scrubbing rebuilds changed frames for settled pixel repeatability.",
+        "nonRealtime": "A changed goToTime target rebuilds and awaits the player so repeated timestamps produce byte-identical Canvas pixels in the regression corpus.",
+        "verification": "Inspect lottieInspection warnings, capture representative frames, test backward seeks, and certify the exported package. Canvas results do not prove SVG, original After Effects, HbbTV, or arbitrary target-renderer parity."
+      }
+    }
+  },
+  "animatableProperties": [
+    "x",
+    "y",
+    "width",
+    "height",
+    "rotation",
+    "opacity",
+    "transformOriginX",
+    "transformOriginY",
+    "strokeWidth",
+    "blur",
+    "dropShadowOpacity",
+    "dropShadowOffsetX",
+    "dropShadowOffsetY",
+    "dropShadowBlur",
+    "motionPathProgress",
+    "scale",
+    "clipLeft",
+    "clipRight",
+    "clipTop",
+    "clipBottom"
+  ],
+  "animatablePropertyPatterns": {
+    "fill.parameters.NAME / strokePaint.parameters.NAME": "Exposed float/int/bool scalar; int/bool hold outgoing values until next key. Bool keys are0/1.",
+    "fill.parameters.NAME.CHANNEL / strokePaint.parameters.NAME.CHANNEL": "Exposed vector/color channels: vec2 x/y; color r/g/b/a. Ease numeric channels and clamp declared limits. Existing keyframe and loop operations apply. Only keyed channels override data; empty tracks do not override.",
+    "effects.ID.PARAM": "Stable per-effect numeric target, independent of stack order; add_effect results and inspect_scene return exact property paths.",
+    "fill.stops[N].offset": "Normalized 0..1 position of gradient stop N (zero-based) on rectangle/ellipse layers. Each stop owns an independent numeric track with incoming easing."
+  },
+  "easingPresets": [
+    "linear",
+    "ease-in",
+    "ease-out",
+    "ease-in-out",
+    "quad-in",
+    "quad-out",
+    "quad-in-out",
+    "cubic-in",
+    "cubic-out",
+    "cubic-in-out",
+    "quart-in",
+    "quart-out",
+    "quart-in-out",
+    "quint-in",
+    "quint-out",
+    "quint-in-out",
+    "sine-in",
+    "sine-out",
+    "sine-in-out",
+    "expo-in",
+    "expo-out",
+    "expo-in-out",
+    "circ-in",
+    "circ-out",
+    "circ-in-out",
+    "back-in",
+    "back-out",
+    "back-in-out",
+    "bounce-in",
+    "bounce-out",
+    "bounce-in-out",
+    "elastic-in",
+    "elastic-out",
+    "elastic-in-out"
+  ],
+  "layerMotion": {
+    "operation": "set_layer_motion",
+    "sides": [
+      "in",
+      "out"
+    ],
+    "styles": [
+      "fade",
+      "slide",
+      "fly",
+      "focus",
+      "wipe",
+      "scale",
+      "pop",
+      "grow",
+      "spin",
+      "drop"
+    ],
+    "directions": [
+      "left",
+      "right",
+      "up",
+      "down",
+      "center"
+    ],
+    "specFields": [
+      "style",
+      "durationFrames",
+      "direction?",
+      "distance?",
+      "easing?",
+      "offsetFrames?"
+    ],
+    "semantics": "Bakes an entrance or exit into ordinary keys in the Start-to-first-Step or last-Step-to-End window. Needs a Step; focus needs built-in blur; grow is not for text; center is wipe/grow only; spin turns right (clockwise) or left. offsetFrames ends the motion early, for stagger. null holds the on-air pose. Duration plus offset must fit the window."
+  },
+  "blendModes": [
+    "normal",
+    "multiply",
+    "screen",
+    "overlay",
+    "darken",
+    "lighten",
+    "color-dodge",
+    "color-burn",
+    "hard-light",
+    "soft-light",
+    "difference",
+    "exclusion"
+  ],
+  "semantics": {
+    "layerPaintOrder": "ascending-index-paints-later",
+    "layerPaintOrderDetail": "composition.layers[0] is the bottom layer; each higher index paints later and appears above lower indexes.",
+    "easingApplies": "incoming",
+    "easingAppliesDetail": "A property key easing and optional cubic-bezier curve control interpolation from the previous key into that key.",
+    "textOrigin": "top-left",
+    "rectOrigin": "top-left",
+    "transformOrigin": "Rotation origin uses normalized transformOriginX/transformOriginY within top-left-positioned layer bounds.",
+    "childClipping": "set_layer_layout clipChildren=true makes that layer an animated, rotation-aware rectangular mask for direct children whose parentId points to it. Rectangle borderRadius rounds the transformed mask and accepts independent topLeft, topRight, bottomRight, and bottomLeft values; a number applies uniformly. Children keep their own world-space rotation; rotate the parent mask to create a diagonal wipe. Clipping is deterministic and compiled; ordinary parent translation remains baked.",
+    "layerBlending": "blendMode is static and composition-local. Editor, capture, SVG diagnostics, and runtime isolate the composition so layers blend only with earlier OGraf layers, never the external video bed or editor checkerboard.",
+    "runtimeCollections": "A runtime collection expands one contiguous grouped prototype from an object-item GDD array. Capacity is bounded to 1..100, overflow truncates, index offsets are explicit, updates replace snapshots atomically, and realtime/non-realtime sampling never depends on arrival order or item count.",
+    "localLoops": "One layer-local property clip may use lifecycle, Step, or customAction activation. Custom-action clips require finite repeats, apply the payload as a partial data update, and settle afterward. Other clips may repeat infinitely. Phase follows the OGraf timestamp/action schedule; clips never invoke lifecycle actions.",
+    "semanticAuthoring": "Layer roles, tags, and descriptions are authoring-only intent used by recipes, queries, QA, and review. They never enter the compiled OGraf runtime.",
+    "textStroke": "Text strokeColor is static and strokeWidth is an independent numeric track. Browser/runtime rendering and SVG diagnostics paint the outline behind the glyph fill."
+  },
+  "semanticAuthoring": {
+    "roles": [
+      "none",
+      "background",
+      "container",
+      "accent",
+      "headline",
+      "subheadline",
+      "label",
+      "value",
+      "logo",
+      "image",
+      "icon",
+      "mask",
+      "decorative",
+      "ticker",
+      "score",
+      "custom"
+    ],
+    "operations": [
+      "set_layer_semantics",
+      "create_lower_third",
+      "create_bug",
+      "create_ticker",
+      "create_scoreboard",
+      "create_clock",
+      "create_repeater"
+    ],
+    "recipes": {
+      "lowerThird": "Creates a grouped four-layer/two-field lower third with semantic roles. The default wipe uses a deterministic clipChildren mask, cubic-out entrance, and cubic-in exit; stagger, slide, and none remain explicit alternatives. The result remains ordinary editable OGraf layers.",
+      "repeater": "Materializes a horizontal or vertical data collection as grouped ordinary layers with independent field mappings and semantic item/index tags.",
+      "bug": "Creates a compact grouped bug/DOG with one editable label and style-pack-aware motion.",
+      "ticker": "Creates a clipped ticker window, editable label/crawl fields, and a deterministic layer-local crawl loop rather than a lifecycle-long translation.",
+      "scoreboard": "Creates a grouped two-team/four-field scoreboard with outlined score values and portable semantic layers.",
+      "clock": "Creates a grouped two-field 24-hour clock with static punctuation and validated hour/minute controls."
+    },
+    "motionPresets": [
+      "wipe-reveal",
+      "stagger-cascade",
+      "directional-slide"
+    ]
+  },
+  "designSystem": {
+    "operations": [
+      "apply_style_pack",
+      "remove_style_pack",
+      "set_design_system_name",
+      "upsert_design_token",
+      "remove_design_token",
+      "bind_design_token",
+      "unbind_design_token"
+    ],
+    "targetProperties": [
+      "fill",
+      "fill.stops[N].color",
+      "dropShadowColor",
+      "strokeColor",
+      "strokeWidth",
+      "borderRadius",
+      "borderRadiusTopLeft",
+      "borderRadiusTopRight",
+      "borderRadiusBottomRight",
+      "borderRadiusBottomLeft",
+      "color",
+      "fontFamily",
+      "fontSize",
+      "fontWeight"
+    ],
+    "portability": "Token links are authoring metadata; current values are materialized into normal element properties for standard OGraf output.",
+    "gradientColors": "bind_design_token targetProperty fill.stops[N].color links one existing zero-based gradient stop to a color token, preserving opacity, offsets, angle and motion. Link every stop to the same token for a tinted transparent glint. dropShadowColor links effect color without changing blur or shadow opacity. A whole fill token replaces the gradient with a solid color.",
+    "effectParameters": "New effect params use effects.ID.PARAM targets for color/number tokens. Compatibility blur/shadow slots retain their previous properties. Inspect the stack or use add_effect result properties for exact paths.",
+    "stylePacks": [
+      {
+        "id": "news",
+        "name": "News",
+        "description": "Authoritative navy/red editorial system with compact, rapid motion.",
+        "tokens": [
+          {
+            "key": "brand.pack.id",
+            "name": "Style pack",
+            "type": "text",
+            "valueAt1080": "news",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.background",
+            "name": "Background",
+            "type": "color",
+            "valueAt1080": "#081A33",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.surface",
+            "name": "Surface",
+            "type": "color",
+            "valueAt1080": "#123A63",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.accent",
+            "name": "Accent",
+            "type": "color",
+            "valueAt1080": "#E11D2E",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.primary",
+            "name": "Primary text",
+            "type": "color",
+            "valueAt1080": "#FFFFFF",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.secondary",
+            "name": "Secondary text",
+            "type": "color",
+            "valueAt1080": "#C7D5EA",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.outline",
+            "name": "Text outline",
+            "type": "color",
+            "valueAt1080": "#020617",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.font.family",
+            "name": "Font family",
+            "type": "font-family",
+            "valueAt1080": "Arial, Helvetica, sans-serif",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.type.display",
+            "name": "Display size",
+            "type": "number",
+            "valueAt1080": 96,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.headline",
+            "name": "Headline size",
+            "type": "number",
+            "valueAt1080": 64,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.subheadline",
+            "name": "Subheadline size",
+            "type": "number",
+            "valueAt1080": 38,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.label",
+            "name": "Label size",
+            "type": "number",
+            "valueAt1080": 26,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.value",
+            "name": "Value size",
+            "type": "number",
+            "valueAt1080": 72,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.weight.display",
+            "name": "Display weight",
+            "type": "font-weight",
+            "valueAt1080": 800,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.weight.headline",
+            "name": "Headline weight",
+            "type": "font-weight",
+            "valueAt1080": 700,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.weight.body",
+            "name": "Body weight",
+            "type": "font-weight",
+            "valueAt1080": 500,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.shape.radius",
+            "name": "Corner radius",
+            "type": "number",
+            "valueAt1080": 10,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.text.strokeWidth",
+            "name": "Text stroke width",
+            "type": "number",
+            "valueAt1080": 3,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "motion.entrance.frames",
+            "name": "Entrance frames",
+            "type": "number",
+            "valueAt1080": 10,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.exit.frames",
+            "name": "Exit frames",
+            "type": "number",
+            "valueAt1080": 8,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.update.frames",
+            "name": "Update frames",
+            "type": "number",
+            "valueAt1080": 6,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.stagger.frames",
+            "name": "Stagger frames",
+            "type": "number",
+            "valueAt1080": 2,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.entrance.easing",
+            "name": "Entrance easing",
+            "type": "text",
+            "valueAt1080": "cubic-out",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.exit.easing",
+            "name": "Exit easing",
+            "type": "text",
+            "valueAt1080": "cubic-in",
+            "scaleWithComposition": false
+          }
+        ],
+        "motion": {
+          "entranceFrames": 10,
+          "exitFrames": 8,
+          "updateFrames": 6,
+          "staggerFrames": 2,
+          "entranceEasing": "cubic-out",
+          "exitEasing": "cubic-in"
+        }
+      },
+      {
+        "id": "sports",
+        "name": "Sports",
+        "description": "High-contrast charcoal/cyan system with condensed, emphatic values.",
+        "tokens": [
+          {
+            "key": "brand.pack.id",
+            "name": "Style pack",
+            "type": "text",
+            "valueAt1080": "sports",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.background",
+            "name": "Background",
+            "type": "color",
+            "valueAt1080": "#071014",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.surface",
+            "name": "Surface",
+            "type": "color",
+            "valueAt1080": "#13232A",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.accent",
+            "name": "Accent",
+            "type": "color",
+            "valueAt1080": "#00E5FF",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.primary",
+            "name": "Primary text",
+            "type": "color",
+            "valueAt1080": "#FFFFFF",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.secondary",
+            "name": "Secondary text",
+            "type": "color",
+            "valueAt1080": "#B8C7CC",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.outline",
+            "name": "Text outline",
+            "type": "color",
+            "valueAt1080": "#000000",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.font.family",
+            "name": "Font family",
+            "type": "font-family",
+            "valueAt1080": "Arial Narrow, Arial, sans-serif",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.type.display",
+            "name": "Display size",
+            "type": "number",
+            "valueAt1080": 112,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.headline",
+            "name": "Headline size",
+            "type": "number",
+            "valueAt1080": 68,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.subheadline",
+            "name": "Subheadline size",
+            "type": "number",
+            "valueAt1080": 40,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.label",
+            "name": "Label size",
+            "type": "number",
+            "valueAt1080": 26,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.value",
+            "name": "Value size",
+            "type": "number",
+            "valueAt1080": 88,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.weight.display",
+            "name": "Display weight",
+            "type": "font-weight",
+            "valueAt1080": 900,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.weight.headline",
+            "name": "Headline weight",
+            "type": "font-weight",
+            "valueAt1080": 800,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.weight.body",
+            "name": "Body weight",
+            "type": "font-weight",
+            "valueAt1080": 600,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.shape.radius",
+            "name": "Corner radius",
+            "type": "number",
+            "valueAt1080": 6,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.text.strokeWidth",
+            "name": "Text stroke width",
+            "type": "number",
+            "valueAt1080": 4,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "motion.entrance.frames",
+            "name": "Entrance frames",
+            "type": "number",
+            "valueAt1080": 8,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.exit.frames",
+            "name": "Exit frames",
+            "type": "number",
+            "valueAt1080": 6,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.update.frames",
+            "name": "Update frames",
+            "type": "number",
+            "valueAt1080": 5,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.stagger.frames",
+            "name": "Stagger frames",
+            "type": "number",
+            "valueAt1080": 2,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.entrance.easing",
+            "name": "Entrance easing",
+            "type": "text",
+            "valueAt1080": "expo-out",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.exit.easing",
+            "name": "Exit easing",
+            "type": "text",
+            "valueAt1080": "cubic-in",
+            "scaleWithComposition": false
+          }
+        ],
+        "motion": {
+          "entranceFrames": 8,
+          "exitFrames": 6,
+          "updateFrames": 5,
+          "staggerFrames": 2,
+          "entranceEasing": "expo-out",
+          "exitEasing": "cubic-in"
+        }
+      },
+      {
+        "id": "entertainment",
+        "name": "Entertainment",
+        "description": "Violet/magenta system with expressive scale and softer timing.",
+        "tokens": [
+          {
+            "key": "brand.pack.id",
+            "name": "Style pack",
+            "type": "text",
+            "valueAt1080": "entertainment",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.background",
+            "name": "Background",
+            "type": "color",
+            "valueAt1080": "#160B2B",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.surface",
+            "name": "Surface",
+            "type": "color",
+            "valueAt1080": "#351B59",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.accent",
+            "name": "Accent",
+            "type": "color",
+            "valueAt1080": "#FF3CAC",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.primary",
+            "name": "Primary text",
+            "type": "color",
+            "valueAt1080": "#FFFFFF",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.secondary",
+            "name": "Secondary text",
+            "type": "color",
+            "valueAt1080": "#E7D9FF",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.outline",
+            "name": "Text outline",
+            "type": "color",
+            "valueAt1080": "#120018",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.font.family",
+            "name": "Font family",
+            "type": "font-family",
+            "valueAt1080": "Trebuchet MS, Arial, sans-serif",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.type.display",
+            "name": "Display size",
+            "type": "number",
+            "valueAt1080": 104,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.headline",
+            "name": "Headline size",
+            "type": "number",
+            "valueAt1080": 66,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.subheadline",
+            "name": "Subheadline size",
+            "type": "number",
+            "valueAt1080": 40,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.label",
+            "name": "Label size",
+            "type": "number",
+            "valueAt1080": 28,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.value",
+            "name": "Value size",
+            "type": "number",
+            "valueAt1080": 78,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.weight.display",
+            "name": "Display weight",
+            "type": "font-weight",
+            "valueAt1080": 800,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.weight.headline",
+            "name": "Headline weight",
+            "type": "font-weight",
+            "valueAt1080": 700,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.weight.body",
+            "name": "Body weight",
+            "type": "font-weight",
+            "valueAt1080": 500,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.shape.radius",
+            "name": "Corner radius",
+            "type": "number",
+            "valueAt1080": 18,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.text.strokeWidth",
+            "name": "Text stroke width",
+            "type": "number",
+            "valueAt1080": 3,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "motion.entrance.frames",
+            "name": "Entrance frames",
+            "type": "number",
+            "valueAt1080": 12,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.exit.frames",
+            "name": "Exit frames",
+            "type": "number",
+            "valueAt1080": 10,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.update.frames",
+            "name": "Update frames",
+            "type": "number",
+            "valueAt1080": 8,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.stagger.frames",
+            "name": "Stagger frames",
+            "type": "number",
+            "valueAt1080": 3,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.entrance.easing",
+            "name": "Entrance easing",
+            "type": "text",
+            "valueAt1080": "back-out",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.exit.easing",
+            "name": "Exit easing",
+            "type": "text",
+            "valueAt1080": "quart-in",
+            "scaleWithComposition": false
+          }
+        ],
+        "motion": {
+          "entranceFrames": 12,
+          "exitFrames": 10,
+          "updateFrames": 8,
+          "staggerFrames": 3,
+          "entranceEasing": "back-out",
+          "exitEasing": "quart-in"
+        }
+      },
+      {
+        "id": "documentary",
+        "name": "Documentary",
+        "description": "Warm charcoal/ivory system with restrained serif typography and deliberate motion.",
+        "tokens": [
+          {
+            "key": "brand.pack.id",
+            "name": "Style pack",
+            "type": "text",
+            "valueAt1080": "documentary",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.background",
+            "name": "Background",
+            "type": "color",
+            "valueAt1080": "#171714",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.surface",
+            "name": "Surface",
+            "type": "color",
+            "valueAt1080": "#302F28",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.accent",
+            "name": "Accent",
+            "type": "color",
+            "valueAt1080": "#D6A85F",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.primary",
+            "name": "Primary text",
+            "type": "color",
+            "valueAt1080": "#F4F0E6",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.secondary",
+            "name": "Secondary text",
+            "type": "color",
+            "valueAt1080": "#C9C1B2",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.color.text.outline",
+            "name": "Text outline",
+            "type": "color",
+            "valueAt1080": "#11110F",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.font.family",
+            "name": "Font family",
+            "type": "font-family",
+            "valueAt1080": "Georgia, Times New Roman, serif",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.type.display",
+            "name": "Display size",
+            "type": "number",
+            "valueAt1080": 92,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.headline",
+            "name": "Headline size",
+            "type": "number",
+            "valueAt1080": 58,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.subheadline",
+            "name": "Subheadline size",
+            "type": "number",
+            "valueAt1080": 36,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.label",
+            "name": "Label size",
+            "type": "number",
+            "valueAt1080": 24,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.type.value",
+            "name": "Value size",
+            "type": "number",
+            "valueAt1080": 70,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.weight.display",
+            "name": "Display weight",
+            "type": "font-weight",
+            "valueAt1080": 700,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.weight.headline",
+            "name": "Headline weight",
+            "type": "font-weight",
+            "valueAt1080": 700,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.weight.body",
+            "name": "Body weight",
+            "type": "font-weight",
+            "valueAt1080": 400,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "brand.shape.radius",
+            "name": "Corner radius",
+            "type": "number",
+            "valueAt1080": 4,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "brand.text.strokeWidth",
+            "name": "Text stroke width",
+            "type": "number",
+            "valueAt1080": 2,
+            "scaleWithComposition": true
+          },
+          {
+            "key": "motion.entrance.frames",
+            "name": "Entrance frames",
+            "type": "number",
+            "valueAt1080": 12,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.exit.frames",
+            "name": "Exit frames",
+            "type": "number",
+            "valueAt1080": 12,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.update.frames",
+            "name": "Update frames",
+            "type": "number",
+            "valueAt1080": 10,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.stagger.frames",
+            "name": "Stagger frames",
+            "type": "number",
+            "valueAt1080": 4,
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.entrance.easing",
+            "name": "Entrance easing",
+            "type": "text",
+            "valueAt1080": "sine-out",
+            "scaleWithComposition": false
+          },
+          {
+            "key": "motion.exit.easing",
+            "name": "Exit easing",
+            "type": "text",
+            "valueAt1080": "sine-in",
+            "scaleWithComposition": false
+          }
+        ],
+        "motion": {
+          "entranceFrames": 12,
+          "exitFrames": 12,
+          "updateFrames": 10,
+          "staggerFrames": 4,
+          "entranceEasing": "sine-out",
+          "exitEasing": "sine-in"
+        }
+      }
+    ],
+    "stylePackSemantics": "apply_style_pack maps colors through existing Brand Kit tokens and root color-field bindings, including gradients and shared lights. Gradient topology, alpha, tonal ratios and motion survive. Parent palette edits propagate through stylePackColors links. Shared color fields use one consistent palette role, preferring accents over surfaces. remove_style_pack restores recorded fonts, colors, bindings/tokens/defaults and timing; pack switches retain the original baseline. Legacy sources without a baseline can only detach. Runtime data still overrides defaults."
+  },
+  "loopAnimation": {
+    "operations": [
+      "set_layer_loop",
+      "set_loop_property_track",
+      "remove_layer_loop"
+    ],
+    "activations": [
+      "lifecycle",
+      "step"
+    ],
+    "repeatCount": "null means infinite; positive integers play a finite number of cycles",
+    "clock": "Layer-local editing timelines share the deterministic composition/OGraf clock; they are not autonomous timers.",
+    "easing": "Each loop property key owns its incoming easing and optional cubic-bezier curve independently."
+  },
+  "bindings": {
+    "operations": [
+      "set_layer_bindings",
+      "set_layer_binding (legacy single-binding replace)"
+    ],
+    "designerEdits": "Properties, inline text, update_element and effect edits synchronize the bound default or active mapping while preserving the binding. Nested edits preserve sibling values. Runtime data still overrides authored defaults.",
+    "semantics": "A layer may bind multiple independent element properties. Bindings are applied in order and a target property may appear only once. sourcePath is a segment array for nested object leaves; array paths are item-relative inside a registered runtime collection prototype.",
+    "visualRules": {
+      "operation": "set_layer_visual_rules",
+      "triggers": [
+        "data",
+        "hover",
+        "click",
+        "double-click",
+        "pointer-enter",
+        "pointer-leave",
+        "play",
+        "step",
+        "stop",
+        "custom-action"
+      ],
+      "operators": [
+        "equals",
+        "not-equals",
+        "greater-than",
+        "greater-or-equal",
+        "less-than",
+        "less-or-equal",
+        "between",
+        "contains",
+        "not-contains",
+        "starts-with",
+        "ends-with",
+        "one-of",
+        "not-one-of",
+        "empty",
+        "not-empty",
+        "changed",
+        "increased",
+        "decreased"
+      ],
+      "semantics": "data and hover rules are states: their show/hide and property actions hold while the conditions (or the pointer) hold and revert afterwards. Every other trigger, and data rules using changed/increased/decreased, is an event whose show/hide/property results persist until a later rule replaces them; a state rule that starts matching takes its properties back. Data rules require fieldId; conditions[] add more comparisons combined by match all/any, and on non-data triggers act as a guard. compareFieldId compares with another field instead of value; equality coerces numbers and booleans. Inside a runtime collection prototype the collection field reads the current row item.",
+      "targets": "visibility, toggle-visibility and property actions take optional targetLayerId to drive another layer (tabs, reveal panels, winner highlights); omit it for the owning layer. A target inside the same collection prototype resolves to the same row. toggle-visibility needs an event trigger.",
+      "timing": "play fires when the first step is reached, step when a step keyframe is reached (eventId = step keyframe id, omit for any), stop when the graphic starts leaving, custom-action when the named custom actionId runs. delayFrames delays event actions; transitionFrames fades visibility or animates numeric/colour property values. Both replay deterministically in non-real-time schedules. Pointer triggers need interactive real-time HTML playback; use a custom action for remote playout."
+    },
+    "fieldTypes": [
+      "text",
+      "textarea",
+      "number",
+      "integer",
+      "duration-ms",
+      "percentage",
+      "boolean",
+      "color",
+      "gradient",
+      "image-url",
+      "file-path",
+      "select",
+      "select-multiple",
+      "object",
+      "array"
+    ],
+    "gdd": "Every compiled field emits gddType plus operator description, select labels, file extensions, JSON Schema constraints, recursive object properties, and array item schemas when authored.",
+    "runtimeCollections": {
+      "operations": [
+        "create_runtime_collection",
+        "update_runtime_collection",
+        "remove_runtime_collection"
+      ],
+      "itemType": "array field with object items",
+      "capacity": "1..100; default 12; emitted as maxItems",
+      "overflow": [
+        "truncate"
+      ],
+      "identity": "stable array index; no inferred keyed move animation"
+    },
+    "gradient": "Gradient fields bind the complete rectangle/ellipse/path/pattern fill. Color fields bind fill.stops[N].color for existing zero-based stops, preserving transparency and offsets. strokeColor and dropShadowColor accept colors. Runtime updateAction recolors without restarting motion.",
+    "brandDefaults": "Top-level color fields may set defaultTokenId to a color Brand Kit token ID. Token edits materialize the field default; runtime data overrides it. Set defaultTokenId:null to detach; explicitly editing defaultValue also detaches.",
+    "effectParameters": "Color/number fields may bind effects.ID.PARAM from the effect catalog. Live values override the sampled parameter; updating data does not restart an effect loop.",
+    "targetProperties": {
+      "rectangle": [
+        "fill",
+        "fill.stops[N].color",
+        "fill.parameters.NAME",
+        "strokeColor",
+        "dropShadowColor"
+      ],
+      "ellipse": [
+        "fill",
+        "fill.stops[N].color",
+        "fill.parameters.NAME",
+        "strokeColor",
+        "dropShadowColor"
+      ],
+      "text": [
+        "content",
+        "color",
+        "fill",
+        "fill.parameters.NAME",
+        "strokePaint.parameters.NAME",
+        "strokeColor",
+        "dropShadowColor"
+      ],
+      "image": [
+        "src",
+        "fill.parameters.NAME",
+        "dropShadowColor"
+      ],
+      "path": [
+        "fill",
+        "fill.stops[N].color",
+        "fill.parameters.NAME",
+        "strokeColor",
+        "dropShadowColor"
+      ],
+      "pattern": [
+        "fill",
+        "fill.stops[N].color",
+        "fill.parameters.NAME",
+        "strokeColor",
+        "dropShadowColor"
+      ],
+      "image-sequence": [
+        "fill.parameters.NAME",
+        "dropShadowColor"
+      ],
+      "lottie": [
+        "fill.parameters.NAME",
+        "dropShadowColor"
+      ]
+    }
+  },
+  "composableEffects": {
+    "blendModes": [
+      "normal",
+      "screen",
+      "add",
+      "multiply",
+      "overlay",
+      "darken",
+      "lighten"
+    ],
+    "blending": "Normal preserves legacy filtering. Other modes combine each effect with its input; glow/shadow blend their generated contribution only. blendOpacity mixes the result with the input. Blend settings are static; numeric effect params retain their tracks. All bypassed skips filters; normal/full-strength uses CSS, mixed effects use an sRGB SVG filter graph shared with masks and captures.",
+    "operations": [
+      "add_effect",
+      "update_effect",
+      "duplicate_effect",
+      "remove_effect",
+      "reorder_effects"
+    ],
+    "order": "Top to bottom. Repeated types are allowed; each effect has a stable ID. Reorder supplies every ID exactly once. Maximum 16 effects including compatibility slots.",
+    "editing": "New effects start bypassed; blendMode enables them. update_effect accepts name, enabled, blendMode, blendOpacity, params and a complete paint for shader. Numeric catalog params use authored or frame scope. Rename/bypass/reorder preserve keys. Duplicate copies owned tracks, bindings and shader; remove clears owned links.",
+    "groups": "The same effect operations accept groupId instead of layerId/layerName. They materialize one synchronized effect ID on every unlocked member layer. Member-only effects remain independent; group reorder changes only shared entries. Export uses ordinary per-layer OGraf effects.",
+    "compatibility": "Old blur and shadow remain reorderable base-blur/base-shadow slots backed by existing numeric tracks and dropShadowColor bindings. inspect_scene resolves virtual slots on old documents. Existing appearance and data keys are preserved.",
+    "animation": "Use effects.ID.PARAM for new numeric tracks/local loops, color/number Brand Kit tokens and OGraf data bindings. Runtime data overrides the sampled parameter. Effect IDs are scoped to a layer and survive reorder. Legacy slots keep their original property names.",
+    "rendering": "One ordered chain powers Studio and export. Shader is a WebGL2 post-process: iChannel0 receives preceding output; GPU Blend/Opacity feeds later effects. inputImage and alpha-mask sourcing are rejected. SVG projections omit GLSL pixels; use browser certification. Path masks ignore effects. Catalog values clamp overshoot.",
+    "shaderEffect": {
+      "contract": "Use add_effect with effectType:\"shader\" or update_effect with the returned effectId. patch.shader is a complete ShaderPaint: type, fragmentSource, speed, resolutionScale and parameters. Do not set inputImage.",
+      "input": "iChannel0 is the flattened layer result after preceding effects; iResolution and iChannelResolution[0] are the padded effect buffer.",
+      "controls": "#pragma ograf declarations populate shader.parameters and remain static effect controls; effect-track/runtime binding is not yet supported for those controls.",
+      "example": {
+        "type": "add_effect",
+        "layerName": "Layer name",
+        "effectType": "shader",
+        "patch": {
+          "name": "Invert incoming layer",
+          "blendMode": "normal",
+          "blendOpacity": 1,
+          "shader": {
+            "type": "shader",
+            "fragmentSource": "void mainImage(out vec4 c, in vec2 p) { vec4 s = texture(iChannel0, p / iResolution.xy); c = vec4(1.0 - s.rgb, s.a); }",
+            "speed": 1,
+            "resolutionScale": 1,
+            "parameters": {}
+          }
+        }
+      }
+    },
+    "catalog": {
+      "blur": {
+        "label": "Blur",
+        "params": {
+          "radius": {
+            "label": "Radius",
+            "default": 8,
+            "min": 0,
+            "max": 256,
+            "step": 0.5
+          }
+        }
+      },
+      "drop-shadow": {
+        "label": "Drop shadow",
+        "params": {
+          "offsetX": {
+            "label": "Offset X",
+            "default": 8,
+            "min": -2048,
+            "max": 2048
+          },
+          "offsetY": {
+            "label": "Offset Y",
+            "default": 8,
+            "min": -2048,
+            "max": 2048
+          },
+          "radius": {
+            "label": "Softness",
+            "default": 12,
+            "min": 0,
+            "max": 256,
+            "step": 0.5
+          },
+          "color": {
+            "label": "Color",
+            "default": "#000000"
+          },
+          "opacity": {
+            "label": "Opacity",
+            "default": 0.65,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          }
+        }
+      },
+      "box-shadow": {
+        "label": "Box shadow",
+        "params": {
+          "offsetX": {
+            "label": "Offset X",
+            "default": 0,
+            "min": -2048,
+            "max": 2048
+          },
+          "offsetY": {
+            "label": "Offset Y",
+            "default": 5,
+            "min": -2048,
+            "max": 2048
+          },
+          "blur": {
+            "label": "Blur",
+            "default": 18,
+            "min": 0,
+            "max": 256,
+            "step": 0.5
+          },
+          "spread": {
+            "label": "Spread",
+            "default": 0,
+            "min": -256,
+            "max": 256,
+            "step": 0.5
+          },
+          "color": {
+            "label": "Color",
+            "default": "#000000"
+          },
+          "opacity": {
+            "label": "Opacity",
+            "default": 0.14,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          }
+        }
+      },
+      "glow": {
+        "label": "Glow",
+        "params": {
+          "radius": {
+            "label": "Radius",
+            "default": 12,
+            "min": 0,
+            "max": 256,
+            "step": 0.5
+          },
+          "color": {
+            "label": "Color",
+            "default": "#a8d8ff"
+          },
+          "opacity": {
+            "label": "Intensity",
+            "default": 0.5,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          }
+        }
+      },
+      "brightness": {
+        "label": "Brightness",
+        "params": {
+          "amount": {
+            "label": "Amount",
+            "default": 1,
+            "min": 0,
+            "max": 4,
+            "step": 0.05
+          }
+        }
+      },
+      "contrast": {
+        "label": "Contrast",
+        "params": {
+          "amount": {
+            "label": "Amount",
+            "default": 1,
+            "min": 0,
+            "max": 4,
+            "step": 0.05
+          }
+        }
+      },
+      "saturate": {
+        "label": "Saturation",
+        "params": {
+          "amount": {
+            "label": "Amount",
+            "default": 1,
+            "min": 0,
+            "max": 4,
+            "step": 0.05
+          }
+        }
+      },
+      "hue-rotate": {
+        "label": "Hue rotation",
+        "params": {
+          "angle": {
+            "label": "Angle",
+            "default": 0,
+            "min": -3600,
+            "max": 3600,
+            "step": 1
+          }
+        }
+      },
+      "shader": {
+        "label": "Shader",
+        "params": {}
+      }
+    }
+  },
+  "tiling": {
+    "operations": [
+      "set_tiling_pattern",
+      "remove_tiling_pattern",
+      "set_layer_lighting",
+      "add_layer kind=pattern"
+    ],
+    "lighting": {
+      "settings": "set_tiling_pattern.patch.lighting merges a partial settings object: {enabled,cycleFrames:1..1000000,phase:0..1,intensity:0..4,glow:0..4,softness:0..4}. Independent of row motion; defaults are enabled, one eighth of the row cycle, phase 0, multipliers 1.",
+      "linking": "set_layer_lighting takes layerId or exact layerName and link:{patternId,role:light|glow,phaseOffset:0..1,gain:0..4,cyclesPerLoop:1..64}. link:null detaches. Create the controller first; source layers may be any kind.",
+      "sampling": "Existing infinite lifecycle loop curves are sampled over the shared light cycle without retiming keys. Static light layers are also supported. Intensity multiplies sampled layer opacity; glow multiplies glow-role opacity, softness scales their existing blur/shadow/glow radius. Colors and pattern row clocks remain independent. Disable bypasses the controller. Unlink before removing its pattern."
+    },
+    "creation": "Copy a presets.entries[].patch into set_tiling_pattern.patch and adapt width/height/cycleFrames to the target composition. Set createLayer:false for a resource only. Returns pattern/layer IDs. There is no presetId operation argument. An empty patch still creates the legacy O/D motif; use an explicit preset for the new visual workflow.",
+    "presets": {
+      "referenceComposition": {
+        "width": 1920,
+        "height": 1080,
+        "frameRate": 25
+      },
+      "defaultId": "dots",
+      "motion": "Presets start static. Use cyclesPerLoop:1 (or another whole number), cycleFrames:round(seconds*frameRate), and direction:left|right|alternate to animate. Clear per-row cycles overrides when toggling all rows.",
+      "entries": [
+        {
+          "id": "dots",
+          "name": "Dots",
+          "description": "Small circles in an even grid.",
+          "patch": {
+            "width": 1920,
+            "height": 1080,
+            "rows": 12,
+            "rowHeight": 90,
+            "fitRows": true,
+            "rowGap": 0,
+            "gap": 0,
+            "spacingVariation": 0,
+            "seed": 1,
+            "offsetX": 0,
+            "offsetY": 0,
+            "direction": "right",
+            "cycleFrames": 200,
+            "cyclesPerLoop": 0,
+            "speedVariation": 0,
+            "phase": 0,
+            "rowPhaseStep": 0,
+            "rowOverrides": [],
+            "name": "Dots",
+            "symbols": [
+              {
+                "key": "dots",
+                "d": "M68 50 A18 18 0 1 1 32 50 A18 18 0 1 1 68 50 Z",
+                "viewBoxWidth": 100,
+                "viewBoxHeight": 100,
+                "width": 100,
+                "height": 100,
+                "fillRule": "nonzero"
+              }
+            ],
+            "sequence": [
+              {
+                "symbolKey": "dots",
+                "gapScale": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "stripes",
+          "name": "Stripes",
+          "description": "Continuous diagonal bands.",
+          "patch": {
+            "width": 1920,
+            "height": 1080,
+            "rows": 12,
+            "rowHeight": 90,
+            "fitRows": true,
+            "rowGap": 0,
+            "gap": 0,
+            "spacingVariation": 0,
+            "seed": 1,
+            "offsetX": 0,
+            "offsetY": 0,
+            "direction": "right",
+            "cycleFrames": 200,
+            "cyclesPerLoop": 0,
+            "speedVariation": 0,
+            "phase": 0,
+            "rowPhaseStep": 0,
+            "rowOverrides": [],
+            "name": "Stripes",
+            "symbols": [
+              {
+                "key": "stripes",
+                "d": "M0 0 H18 L100 82 V100 H82 L0 18 Z M82 0 H100 V18 Z M0 82 V100 H18 Z",
+                "viewBoxWidth": 100,
+                "viewBoxHeight": 100,
+                "width": 100,
+                "height": 100,
+                "fillRule": "nonzero"
+              }
+            ],
+            "sequence": [
+              {
+                "symbolKey": "stripes",
+                "gapScale": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "chevrons",
+          "name": "Chevrons",
+          "description": "Repeating zigzag bands.",
+          "patch": {
+            "width": 1920,
+            "height": 1080,
+            "rows": 12,
+            "rowHeight": 90,
+            "fitRows": true,
+            "rowGap": 0,
+            "gap": 0,
+            "spacingVariation": 0,
+            "seed": 1,
+            "offsetX": 0,
+            "offsetY": 0,
+            "direction": "right",
+            "cycleFrames": 200,
+            "cyclesPerLoop": 0,
+            "speedVariation": 0,
+            "phase": 0,
+            "rowPhaseStep": 0,
+            "rowOverrides": [],
+            "name": "Chevrons",
+            "symbols": [
+              {
+                "key": "chevrons",
+                "d": "M0 15 L50 65 L100 15 V35 L50 85 L0 35 Z",
+                "viewBoxWidth": 100,
+                "viewBoxHeight": 100,
+                "width": 100,
+                "height": 100,
+                "fillRule": "nonzero"
+              }
+            ],
+            "sequence": [
+              {
+                "symbolKey": "chevrons",
+                "gapScale": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "diamonds",
+          "name": "Diamonds",
+          "description": "An evenly spaced diamond grid.",
+          "patch": {
+            "width": 1920,
+            "height": 1080,
+            "rows": 12,
+            "rowHeight": 90,
+            "fitRows": true,
+            "rowGap": 0,
+            "gap": 0,
+            "spacingVariation": 0,
+            "seed": 1,
+            "offsetX": 0,
+            "offsetY": 0,
+            "direction": "right",
+            "cycleFrames": 200,
+            "cyclesPerLoop": 0,
+            "speedVariation": 0,
+            "phase": 0,
+            "rowPhaseStep": 0,
+            "rowOverrides": [],
+            "name": "Diamonds",
+            "symbols": [
+              {
+                "key": "diamonds",
+                "d": "M50 10 L90 50 L50 90 L10 50 Z",
+                "viewBoxWidth": 100,
+                "viewBoxHeight": 100,
+                "width": 100,
+                "height": 100,
+                "fillRule": "nonzero"
+              }
+            ],
+            "sequence": [
+              {
+                "symbolKey": "diamonds",
+                "gapScale": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "checkerboard",
+          "name": "Checkerboard",
+          "description": "Alternating filled and transparent squares.",
+          "patch": {
+            "width": 1920,
+            "height": 1080,
+            "rows": 12,
+            "rowHeight": 90,
+            "fitRows": true,
+            "rowGap": 0,
+            "gap": 0,
+            "spacingVariation": 0,
+            "seed": 1,
+            "offsetX": 0,
+            "offsetY": 0,
+            "direction": "right",
+            "cycleFrames": 200,
+            "cyclesPerLoop": 0,
+            "speedVariation": 0,
+            "phase": 0,
+            "rowPhaseStep": 0,
+            "rowOverrides": [],
+            "name": "Checkerboard",
+            "symbols": [
+              {
+                "key": "checkerboard",
+                "d": "M0 0 H50 V50 H0 Z M50 50 H100 V100 H50 Z",
+                "viewBoxWidth": 100,
+                "viewBoxHeight": 100,
+                "width": 100,
+                "height": 100,
+                "fillRule": "nonzero"
+              }
+            ],
+            "sequence": [
+              {
+                "symbolKey": "checkerboard",
+                "gapScale": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "monogram",
+          "name": "Monogram",
+          "description": "The original O/D motif.",
+          "patch": {
+            "width": 1920,
+            "height": 1080,
+            "rows": 12,
+            "rowHeight": 90,
+            "fitRows": true,
+            "rowGap": 0,
+            "gap": 0,
+            "spacingVariation": 0,
+            "seed": 1,
+            "offsetX": 0,
+            "offsetY": 0,
+            "direction": "right",
+            "cycleFrames": 200,
+            "cyclesPerLoop": 0,
+            "speedVariation": 0,
+            "phase": 0,
+            "rowPhaseStep": 0,
+            "rowOverrides": [],
+            "name": "Monogram",
+            "symbols": [
+              {
+                "key": "O",
+                "d": "M50 0 A50 50 0 1 1 49.99 0 Z M50 25 A25 25 0 1 1 49.99 25 Z",
+                "viewBoxWidth": 100,
+                "viewBoxHeight": 100,
+                "width": 138,
+                "height": 144,
+                "fillRule": "evenodd"
+              },
+              {
+                "key": "D",
+                "d": "M0 0 H35 A73 72 0 0 1 35 144 H0 Z",
+                "viewBoxWidth": 108,
+                "viewBoxHeight": 144,
+                "width": 108,
+                "height": 144,
+                "fillRule": "nonzero"
+              }
+            ],
+            "sequence": [
+              {
+                "symbolKey": "O",
+                "gapScale": 1
+              },
+              {
+                "symbolKey": "D",
+                "gapScale": 1
+              },
+              {
+                "symbolKey": "O",
+                "gapScale": 1
+              },
+              {
+                "symbolKey": "D",
+                "gapScale": 1
+              },
+              {
+                "symbolKey": "O",
+                "gapScale": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "editor": "Resources > Patterns > Add pattern opens visual presets or Use selected shapes (rectangle/ellipse/path silhouettes). Edit has a local Play/Pause preview, layout, motion in seconds, shape replacement, SVG import and sequence ordering; precision source/row/lighting controls are under Advanced. Resources shows usage, Duplicate and Add to canvas; Properties > Make independent copies the shared resource for one layer.",
+    "sourceImport": "MCP accepts explicit symbols/sequence in set_tiling_pattern.patch, not SVG filenames, arbitrary selected-layer groups, or an importPatternSvg operation. The editor SVG picker imports filled vector silhouettes with supported affine transforms; strokes/text need conversion to outlines. Clips, masks, images, external content and ambiguous overlapping separate shapes are rejected. Imported colors are replaced by the layer paint.",
+    "duplication": "Read the definition, copy its authored fields without id into set_tiling_pattern.patch with a new name and createLayer:false. Use the returned patternId in update_element.patch.patternId for the chosen layer, preserving its other properties; leave other references unchanged. Inspect and deliberately preserve or relink any separate layer.lighting controller.",
+    "editing": "Pass patternId or exact patternName to update shared controls; omitted fields stay unchanged. Sources are named vector paths, sequence entries reference symbolKey and scale the shared gap. Seeded spacing repeats identically in every tile.",
+    "motion": "cycleFrames is the common master period; integer row cycles guarantee an exact seamless cycle. Shortening cycleFrames increases all row speeds. phase shifts all rows; rowPhaseStep and rowOverrides provide deterministic variation. Zero cycles pauses a row.",
+    "sharing": "Multiple pattern layers reference the same patternId for fills/outlines/glows/masks. Their geometry uses one lifecycle clock even when numeric effect loops have other durations. Per-step activation is disallowed on pattern layers.",
+    "limits": {
+      "rows": 32,
+      "symbols": 32,
+      "sequence": 64,
+      "sourceTypes": [
+        "SVG path"
+      ]
+    },
+    "symbolShape": {
+      "required": [
+        "key",
+        "d",
+        "viewBoxWidth",
+        "viewBoxHeight",
+        "width",
+        "height",
+        "fillRule"
+      ],
+      "types": "key/d: string; dimensions: positive finite numbers; fillRule: nonzero|evenodd"
+    },
+    "sequenceShape": {
+      "symbolKey": "existing symbol key",
+      "gapScale": "required number 0..100; use 1 for the shared gap"
+    },
+    "rowOverrideShape": {
+      "row": "required zero-based integer less than rows",
+      "direction": "optional left|right",
+      "cycles": "optional integer 0..64; zero pauses",
+      "phase": "optional finite number; replaces rowPhaseStep, master phase remains additive",
+      "widthScale": "optional number 0.05..20",
+      "blur": "optional number 0..100",
+      "opacity": "optional number 0..1"
+    },
+    "layout": "fitRows:true derives rowHeight from height, rowGap and offsetY. fitRows:false uses explicit rowHeight. Shrinking rows drops inactive overrides unless rowOverrides is explicitly supplied. Clear overrides to restore shared direction/speed/phase defaults.",
+    "paint": "Pattern layers accept solid/linear/radial/conic or shader fill, color outlines and effects. Gradient paint repeats with each motif; a shader fills the pattern layer through the moving geometry alpha mask. Shader outlines are text-only. Do not author element.definition; compilation resolves it from composition.patterns.",
+    "deletion": "Remove or relink pattern layers and component references before removing a definition."
+  },
+  "masking": {
+    "operation": "set_layer_mask",
+    "selectors": "layerId or exact layerName; sourceLayerId or exact sourceLayerName. Names resolve earlier creations in the same batch. sourceLayerId:null detaches.",
+    "modes": {
+      "alpha": "Painted source transparency, opacity, blur and shadow; sources: rectangle, ellipse, path, pattern, image.",
+      "path": "Filled vector geometry and fillRule only; sources: rectangle, ellipse, path, pattern. Paint, stroke, opacity and effects do not change coverage."
+    },
+    "inverted": "true reveals the complement inside the target bounds.",
+    "sourceVisibility": "hideSource defaults true and sets source.isMaskOnly. This suppresses source output without disabling masks; isVisible:false disables the source. set_layer_flags isMaskOnly:false shows the source again. Detaching does not change source visibility.",
+    "dependencies": "Same composition. No self/cycles, guide sources or cross-runtime-collection references. Source tracks/loops are sampled independently. Include sources when saving components; duplication remaps internal references. Detach consumers before deleting a source.",
+    "unsupportedSources": [
+      "text",
+      "image-sequence",
+      "lottie",
+      "shader"
+    ],
+    "dynamicPaint": "Shader- or media-painted layers may receive masks and provide geometric path masks; alpha-mask sourcing is unsupported.",
+    "conicAlpha": "SVG alpha masks tessellate conic paint at half-degree intervals; visible path paint uses native CSS gradients."
+  },
+  "assets": {
+    "operations": [
+      "add_asset",
+      "remove_asset"
+    ],
+    "importTools": [
+      "ograf_import_asset",
+      "ograf_import_svg_bundle"
+    ],
+    "referenceSyntax": "asset:<id>",
+    "semantics": "Assets persist once in composition.assets; editor/capture resolve references and certified package export writes each registry entry once. remove_asset refuses referenced image sources unless force=true, which clears those references; removing an in-use font reports a fallback warning."
+  },
+  "mediaCues": {
+    "operations": [
+      "add_media_cue",
+      "update_media_cue",
+      "remove_media_cue"
+    ],
+    "sources": [
+      "audio clip",
+      "video clip",
+      "renderer live input"
+    ],
+    "triggers": [
+      "timeline frame",
+      "lifecycle state",
+      "customAction",
+      "manual preview"
+    ],
+    "retrigger": [
+      "restart",
+      "resume",
+      "ignore"
+    ],
+    "transitions": [
+      "cut",
+      "crossfade"
+    ],
+    "customActionPayload": "{source: SOURCE_ID_OR_NAME} selects a named cue source before triggering playback.",
+    "semantics": "Media Cues are composition-level Timeline tracks, not canvas objects. Audio is nonvisual. Video/live cues optionally paint one target layer while sharing trim, speed, loop, volume, mute, trigger and source-transition controls.",
+    "audioCustomAction": "For action-triggered sound, add_media_cue with an audio clip source and trigger:{type:\"customAction\",actionId}. In Studio, Audio -> Create Playback Cue creates a Manual advanced cue; Add at Playhead creates a timeline Sound Event.",
+    "runtime": "Initial profile is real-time-only. Crossfade double-buffers audio/video sources; live inputs require the zd-ograf-media renderer hook and target readiness verification."
+  },
+  "reusableComponents": {
+    "operations": [
+      "save_component",
+      "instantiate_component",
+      "update_component_from_layers",
+      "refresh_component_instances",
+      "rename_component",
+      "remove_component"
+    ],
+    "semantics": "A saved component snapshots selected layers and their bound fields. Independent instances remain detached; linked instances carry authoring-only source metadata and refresh explicitly with complete replacement mappings. Every instance is still ordinary grouped OGraf layers, and component/link metadata never enters compiled output."
+  }
+}

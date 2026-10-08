@@ -1,0 +1,207 @@
+{
+  "formatVersion": 1,
+  "provenance": "Reviewed source/schema declarations and source-test references (test execution is not implied); editor, persistence, export, runtime and re-import remain unverified until hashed, identity-bound execution evidence is attached.",
+  "domains": [
+    {
+      "domain": "visualStructure",
+      "capabilities": [
+        "add_canvas_guide",
+        "set_composition",
+        "set_composition_layout",
+        "set_layer_layout",
+        "update_transform",
+        "group_layers",
+        "reorder_layers",
+        "create_timeline_group",
+        "remove_canvas_guide",
+        "remove_layer",
+        "rename_layer",
+        "rename_timeline_group",
+        "set_layer_flags",
+        "set_layer_semantics",
+        "set_timeline_group_color",
+        "ungroup_layers",
+        "ungroup_timeline_group",
+        "update_canvas_guide"
+      ],
+      "sourceTest": "scripts/design-kit/visual-structure-elements.test.ts"
+    },
+    {
+      "domain": "elements",
+      "capabilities": [
+        "add_layer",
+        "update_element",
+        "create_lower_third",
+        "create_scoreboard",
+        "create_ticker",
+        "create_bug",
+        "create_clock"
+      ],
+      "sourceTest": "scripts/design-kit/visual-structure-elements.test.ts"
+    },
+    {
+      "domain": "typography",
+      "capabilities": [
+        "add_layer",
+        "update_element"
+      ],
+      "sourceTest": "scripts/design-kit/typography.test.ts"
+    },
+    {
+      "domain": "paintEffects",
+      "capabilities": [
+        "add_effect",
+        "update_effect",
+        "update_effects",
+        "add_layer",
+        "update_element",
+        "duplicate_effect",
+        "remove_effect",
+        "reorder_effects"
+      ],
+      "sourceTest": "scripts/design-kit/paint-effects.test.ts"
+    },
+    {
+      "domain": "brandKit",
+      "capabilities": [
+        "upsert_design_token",
+        "bind_design_token",
+        "apply_style_pack",
+        "set_design_system_name",
+        "unbind_design_token",
+        "remove_design_token",
+        "remove_style_pack"
+      ],
+      "sourceTest": "scripts/design-kit/brand-kit.test.ts"
+    },
+    {
+      "domain": "data",
+      "capabilities": [
+        "add_data_field",
+        "set_layer_binding",
+        "set_layer_bindings",
+        "remove_data_field",
+        "update_data_field"
+      ],
+      "sourceTest": "scripts/design-kit/data-bindings.test.ts"
+    },
+    {
+      "domain": "repeatedData",
+      "capabilities": [
+        "create_repeater",
+        "create_runtime_collection",
+        "save_component",
+        "instantiate_component",
+        "duplicate_group",
+        "refresh_component_instances",
+        "remove_component",
+        "remove_runtime_collection",
+        "rename_component",
+        "update_component_from_layers",
+        "update_runtime_collection"
+      ],
+      "sourceTest": "scripts/design-kit/repetition-layout.test.ts"
+    },
+    {
+      "domain": "timelineMotion",
+      "capabilities": [
+        "add_lifecycle_step",
+        "set_transition",
+        "set_property_track",
+        "set_layer_loop",
+        "set_layer_motion",
+        "set_composition",
+        "set_layer_layout",
+        "set_property_key",
+        "set_property_key_easing",
+        "remove_property_key",
+        "set_loop_property_track",
+        "remove_layer_loop",
+        "stagger_property_track",
+        "duplicate_group",
+        "move_lifecycle_keyframe",
+        "move_property_key",
+        "remove_lifecycle_step",
+        "rename_lifecycle_keyframe",
+        "retime_animation_phase",
+        "apply_animation_preset"
+      ],
+      "sourceTest": "scripts/design-kit/timeline-motion.test.ts"
+    },
+    {
+      "domain": "rulesActions",
+      "capabilities": [
+        "set_layer_visual_rules",
+        "add_custom_action",
+        "update_custom_action",
+        "remove_custom_action"
+      ],
+      "sourceTest": "scripts/design-kit/rules-actions.test.ts"
+    },
+    {
+      "domain": "assetsMedia",
+      "capabilities": [
+        "add_asset",
+        "add_media_cue",
+        "update_media_cue",
+        "remove_media_cue",
+        "remove_asset",
+        "update_asset",
+        "set_layer_crop"
+      ],
+      "sourceTest": "scripts/design-kit/assets-media.test.ts"
+    },
+    {
+      "domain": "advancedRendering",
+      "capabilities": [
+        "edit_path",
+        "set_layer_mask",
+        "set_tiling_pattern",
+        "set_layer_lighting",
+        "remove_tiling_pattern",
+        "remove_renderer_plugin",
+        "remove_animation_preset_plugin"
+      ],
+      "sourceTest": "scripts/design-kit/advanced-rendering.test.ts"
+    },
+    {
+      "domain": "delivery",
+      "capabilities": [
+        "set_project_metadata"
+      ],
+      "sourceTest": "scripts/design-kit/delivery.test.ts"
+    }
+  ],
+  "stages": {
+    "source": {
+      "status": "source-backed",
+      "evidence": "packages/scene-model/src/types.ts plus a relevant test-file reference; test execution is not implied"
+    },
+    "mcp": {
+      "status": "schema-exposed",
+      "evidence": "packages/agent-tools/src/schemas.ts; schema exposure is not live MCP reachability"
+    },
+    "editor": {
+      "status": "unverified",
+      "evidence": null
+    },
+    "persistence": {
+      "status": "unverified",
+      "evidence": null
+    },
+    "compileExport": {
+      "status": "unverified",
+      "evidence": null
+    },
+    "runtime": {
+      "status": "unverified",
+      "evidence": null
+    },
+    "reimport": {
+      "status": "unverified",
+      "evidence": null
+    }
+  },
+  "sourceTestMeaning": "Each sourceTest is a repository reference only. The source stage stays source-backed until a hashed structured test execution record is supplied.",
+  "guideExampleTestGaps": "Computed at integration time from repository paths. Candidate matches are not coverage proof; explicitly review family guide, example and test assertions."
+}

@@ -1,0 +1,53 @@
+{
+  "status": "raw-native-operation-template",
+  "reason": "Resolve names and IDs from the live project and import actual approved media before applying. Playback requires runtime review.",
+  "applyOperations": [
+    {
+      "type": "add_media_cue",
+      "compositionId": "REPLACE",
+      "cue": {
+        "name": "REPLACE",
+        "sources": [
+          {
+            "id": "REPLACE stable source ID",
+            "name": "REPLACE",
+            "kind": "clip",
+            "mediaType": "audio",
+            "src": "asset:REPLACE_IMPORTED_ASSET_ID"
+          }
+        ],
+        "activeSourceId": "REPLACE_SOURCE_ID",
+        "trigger": {
+          "type": "lifecycle",
+          "keyframeId": "REPLACE_NATIVE_KEYFRAME_ID"
+        },
+        "trimStartMs": 0,
+        "trimEndMs": null,
+        "durationFrames": null,
+        "loop": false,
+        "speed": 1,
+        "volume": 1,
+        "muted": false,
+        "retrigger": "restart",
+        "transition": {
+          "type": "cut",
+          "durationFrames": 0,
+          "audio": "follow-picture",
+          "onFailure": "keep-current"
+        },
+        "visual": {
+          "targetLayerId": null,
+          "fit": "cover",
+          "positionX": 0.5,
+          "positionY": 0.5
+        }
+      }
+    }
+  ],
+  "operationNotes": [
+    "Resolve placeholders from a real project. Import actual media before using a clip asset reference.",
+    "Use update_media_cue with cueId and a strict partial patch; nested objects supplied in a patch replace the whole nested value.",
+    "Use remove_media_cue with cueId to remove the cue.",
+    "Media Cues currently mark the project realtime-only. Live hook and actual playback require target runtime verification."
+  ]
+}

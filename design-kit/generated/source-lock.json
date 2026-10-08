@@ -1,0 +1,2094 @@
+{
+  "studioVersion": "0.23.0-rc.1",
+  "officialSchema": {
+    "sourceRepo": "https://github.com/ebu/ograf.git",
+    "comparisonCommit": "8a74757bc4919fd898db1f562b14ad18fe22bc77",
+    "accessedOn": "2026-10-01",
+    "canonicalClosureSha256": "73b1b3fa5dcad789f8b51a9e8013d64719e5b7b25207afe2bdc464e114fc855d",
+    "offlineVerified": true,
+    "historicalImportCommit": null
+  },
+  "repositoryPath": "N:\\github\\ysdede\\ograf-studio-dev",
+  "generatedAt": "2026-10-07T23:11:36.834Z",
+  "commit": "1b57a5a1dbfb3b8fe06a5a0443aec72b66ebc759",
+  "provenance": "git-worktree",
+  "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79",
+  "sources": [
+    {
+      "file": "apps/editor/package.json",
+      "sha256": "cb3e71332ea8da05d29fe97af6acb6c3bc9cc81cf2987f1d52def514f834bf2c"
+    },
+    {
+      "file": "apps/editor/src/App.tsx",
+      "sha256": "3500a4b3ea1c1e04a9a3d184da8c22d0b1d8bf9dd14737d8dad8b52911e1f531"
+    },
+    {
+      "file": "apps/editor/src/canvas/AddElementToolbar.css",
+      "sha256": "b9afdc9f21c5d1ff5cd84d18033a029d2b20da933bb97d64857f59a6015e291a"
+    },
+    {
+      "file": "apps/editor/src/canvas/AddElementToolbar.tsx",
+      "sha256": "c1d9a4b4079a94895c3813ca44ba1fd5c543aeb51b31f6806ddb6fdf801a3d4f"
+    },
+    {
+      "file": "apps/editor/src/canvas/AgentProposalCanvas.css",
+      "sha256": "89a699462e5d72102458ec8bbdb46c5275c4b8f6f53ca1c0a964e1addb85d331"
+    },
+    {
+      "file": "apps/editor/src/canvas/AgentProposalCanvas.tsx",
+      "sha256": "f77eb8a2f948c41304919d3770a85cdd436a4062172db2cc3a607375514ef38e"
+    },
+    {
+      "file": "apps/editor/src/canvas/CanvasCropEditor.tsx",
+      "sha256": "50d0aa6f2a832abee8d15f10023f2b3bd451d9f2241e9c2113dfdf00ea7d822a"
+    },
+    {
+      "file": "apps/editor/src/canvas/CanvasLayoutOverlay.tsx",
+      "sha256": "ff940ff177b5393a818b0941631b7d3e96c28e9804f78f7c9bb03e627dac26f8"
+    },
+    {
+      "file": "apps/editor/src/canvas/CanvasOutsideDimmer.tsx",
+      "sha256": "d59351df5c669a1edec3572083774b8c0dd176cd3dcc7d302161b0794f0db41b"
+    },
+    {
+      "file": "apps/editor/src/canvas/CanvasPresentationBackground.tsx",
+      "sha256": "925839c7beb624dccbaf43a09e45404fdf16dbccbff383ef6e7c5c5bd3c0bafd"
+    },
+    {
+      "file": "apps/editor/src/canvas/CanvasRulers.tsx",
+      "sha256": "444266bbdb0c3f1345806558718c86380a87138ec18321753dd1f5785e440e3b"
+    },
+    {
+      "file": "apps/editor/src/canvas/LayerNode.css",
+      "sha256": "1d18294651fa1bc74963d3d4e6c4ffb9097192e72dab46f93ced19ed057fe7e2"
+    },
+    {
+      "file": "apps/editor/src/canvas/LayerNode.tsx",
+      "sha256": "dd1309836b15d5b1abc59edc2c4278493abc2f55f5a2dc830140064ae11d3be0"
+    },
+    {
+      "file": "apps/editor/src/canvas/PathEditor.css",
+      "sha256": "1adc8d071751102d0f00809ffe140ab739152b3396f66d67a592bd21121a6c90"
+    },
+    {
+      "file": "apps/editor/src/canvas/PathEditor.tsx",
+      "sha256": "9c86c0c988d7a627f6efad59287a724eec95007c734e4bcb15437f73219c57df"
+    },
+    {
+      "file": "apps/editor/src/canvas/PluginsToolbar.css",
+      "sha256": "1b6495fd9132d3507ef0d42db6871d72ee0c356cba99939813a660ff2da60136"
+    },
+    {
+      "file": "apps/editor/src/canvas/PluginsToolbar.tsx",
+      "sha256": "3a1a9b321f4319135e2ab3ffcc940b77169b739f5b7dcaaca8a2e147efbec18c"
+    },
+    {
+      "file": "apps/editor/src/canvas/Stage.css",
+      "sha256": "4117be7529c702f23df182a71e3be01fd2d300e258d9de25f126777f42376b1a"
+    },
+    {
+      "file": "apps/editor/src/canvas/Stage.tsx",
+      "sha256": "bc485979e97ac026813c60b16dfc4e3c814aec7396f4c7f63f469a97d4ba9927"
+    },
+    {
+      "file": "apps/editor/src/canvas/axisConstrainedDrag.ts",
+      "sha256": "bfdf32dac7a199212ea0cf6e0b5f5785a0d7b4c6fe189d31e100fdf40e288580"
+    },
+    {
+      "file": "apps/editor/src/canvas/canvasRuler.ts",
+      "sha256": "65027db87a4bc8d7f831c6a182f35e67993acb6e13f7a3428a3164aab5b83dc6"
+    },
+    {
+      "file": "apps/editor/src/canvas/compositionBackground.ts",
+      "sha256": "db3e97925a5a497f6a2bd3e52dc584a27e0489c553bd48a6b6a79f33e5fcc0db"
+    },
+    {
+      "file": "apps/editor/src/canvas/cropSelectionGeometry.ts",
+      "sha256": "eec465f6d47a8af0432e0998dfddb68553b786a14877066a00cf08bfae6850d4"
+    },
+    {
+      "file": "apps/editor/src/canvas/groupSelection.ts",
+      "sha256": "3842826a398baf9ee74fb82afacad09c58f2605a78152f9f0199289becb82fcc"
+    },
+    {
+      "file": "apps/editor/src/canvas/inlineTextEditing.ts",
+      "sha256": "0c498d3ca7c5ddba0d1be502116ad34856a26194aca758e3a6b7e8f254de67fc"
+    },
+    {
+      "file": "apps/editor/src/canvas/layoutGeometry.ts",
+      "sha256": "ed9f5f67edb8334209e767af172bf67f2feddb6ebcedd536ab838da36104209c"
+    },
+    {
+      "file": "apps/editor/src/canvas/masterTimeline.ts",
+      "sha256": "6f8ab1c76917b6853be37d549441729ba6b931719dcb5ee2997b6ce8de507cd8"
+    },
+    {
+      "file": "apps/editor/src/canvas/ografStepPlayback.ts",
+      "sha256": "4e9f0692f6d808d56d0b7a56d919ae73f70d105b8c5cb870a6e2483572154b1d"
+    },
+    {
+      "file": "apps/editor/src/canvas/pluginTools.ts",
+      "sha256": "9d7fe98694252db52c93272e5b3de66528ca453c0c96b4734fda2cab416484e3"
+    },
+    {
+      "file": "apps/editor/src/canvas/shaderDropTargets.ts",
+      "sha256": "3af534102f71f8f9d18484ab8c60e55a817268a655e33198437decf553b26ae9"
+    },
+    {
+      "file": "apps/editor/src/canvas/shaderPreviewClock.ts",
+      "sha256": "2bb39738e1f185bb2c2c9cda2d63ca33498b3b237c353525ac2ee5e29ce6f0a0"
+    },
+    {
+      "file": "apps/editor/src/canvas/stageLoopPreviewClock.ts",
+      "sha256": "ef46163475a49f71b85b50419b1eabdb909c78558fdd93041d8c642b15950a2e"
+    },
+    {
+      "file": "apps/editor/src/canvas/stagePasteboard.ts",
+      "sha256": "fb26fa1985776848eacccc3b0d3bd63f580fe765dbd66c71a6901fefb4f41c1d"
+    },
+    {
+      "file": "apps/editor/src/canvas/stageZoom.ts",
+      "sha256": "cc96311cb0f763104b2eeb27b63f3dd0c22bcb45d18b5b48c8f04e5f82494a92"
+    },
+    {
+      "file": "apps/editor/src/canvas/transformGeometry.ts",
+      "sha256": "b4ab0fc5392f32fc070c297faa8077532ba3534413545c0a59a178fdc35c71d1"
+    },
+    {
+      "file": "apps/editor/src/canvas/useFitZoom.ts",
+      "sha256": "bda8ffd50dada9ab594d53bb5e5c80d832e0cbe84c7521b5713b067238a57bf3"
+    },
+    {
+      "file": "apps/editor/src/canvas/viewportPan.ts",
+      "sha256": "9c1a3b0e3705d22685621080430731a8214401f888fdb27f716a6c802315f3c9"
+    },
+    {
+      "file": "apps/editor/src/components/ApplicationBundleDetails.tsx",
+      "sha256": "fc5c5f9201115baee2d643bccc4554311320d813caaa614d6d25aaf0f95cfd88"
+    },
+    {
+      "file": "apps/editor/src/components/AreaReferenceCapture.css",
+      "sha256": "7aa357034a4bb1c5fb8161fa3482626fabb6e3c01d80b4b85de6894818f0d62e"
+    },
+    {
+      "file": "apps/editor/src/components/AreaReferenceCapture.tsx",
+      "sha256": "6ef0623ef25cd05c0e7cf1f09aa1285cceea4fdcddc3e2532981f6334c73d517"
+    },
+    {
+      "file": "apps/editor/src/components/CollapsibleSection.css",
+      "sha256": "04d19f8a1a3c1ae697c81a3cd628c89dc9431c07d28cf2a35233435388450a48"
+    },
+    {
+      "file": "apps/editor/src/components/CollapsibleSection.tsx",
+      "sha256": "430342c2338245841c28142dd9c4fe1dcf307ba81d9526deeb7c5b783793b5e1"
+    },
+    {
+      "file": "apps/editor/src/components/ConfigurationDialog.css",
+      "sha256": "c567b2338a99ef6a2b78c87522bea0a4a6e7d07d7ced14a985320d15f945df62"
+    },
+    {
+      "file": "apps/editor/src/components/ConfigurationDialog.tsx",
+      "sha256": "a7c73c37fc06e6262684f32f4ef18c4225160348ee92d2ec53575f0e35552be0"
+    },
+    {
+      "file": "apps/editor/src/components/ContextMenu.css",
+      "sha256": "4418678c7c07f86ee85a8752dbfe181cd4b54568405558ecd583f070b38a0a2a"
+    },
+    {
+      "file": "apps/editor/src/components/ContextMenu.tsx",
+      "sha256": "a5eac9c9d16d3ee59d07f2e10df7d1bc4a9c661e05e3e330b10c0fa9e75906c8"
+    },
+    {
+      "file": "apps/editor/src/components/CropDialog.css",
+      "sha256": "b262fd8b49cc5c65efbc2f197b4bfa66a838fedfb3c1290348525d0f31784fa5"
+    },
+    {
+      "file": "apps/editor/src/components/CropDialog.tsx",
+      "sha256": "7a1a29caf786322390cf65e8eb3b8bddfd0ad4e44f19230b98ee8c5bad8eb9e6"
+    },
+    {
+      "file": "apps/editor/src/components/ImagePicker.css",
+      "sha256": "c0f2a0450c77fd903ba77976d239ac14abee091d9d24667af444cd7098c80a70"
+    },
+    {
+      "file": "apps/editor/src/components/ImagePicker.tsx",
+      "sha256": "ad1cda6fe2f6d243e8ae3ab5b405da4ed4619ada2f34deb665d34077299f328f"
+    },
+    {
+      "file": "apps/editor/src/components/KeyboardShortcutsDialog.css",
+      "sha256": "fb908166dbec9e5b68e5aa40cec8a4f0b28d29ab3abc76d2a2feec2edfc9c855"
+    },
+    {
+      "file": "apps/editor/src/components/KeyboardShortcutsDialog.tsx",
+      "sha256": "caa35086db163041fcfc4ecff89d976ceef14507926a327f292a863d7c4f185e"
+    },
+    {
+      "file": "apps/editor/src/components/LayerCropContextMenu.tsx",
+      "sha256": "efab331142d416b4fff56354f1e7acae3936742501337c258eec86c953cb360b"
+    },
+    {
+      "file": "apps/editor/src/components/LayerCropDialog.tsx",
+      "sha256": "315f5ad98b0a51b7efc9c59b62088a01bcfb5f32cb672fd74fa3f3f508c5a8c1"
+    },
+    {
+      "file": "apps/editor/src/components/NumericScrubController.css",
+      "sha256": "f8a8cb86fc8e1926eeb73e503565dc954a6c80ba3156874354194fe4a87e2960"
+    },
+    {
+      "file": "apps/editor/src/components/NumericScrubController.tsx",
+      "sha256": "ccfcc1a21c27704c360b3f26e2713bdd94ebe141edecaebe46e17c05464bfee1"
+    },
+    {
+      "file": "apps/editor/src/components/OgrafLogo.css",
+      "sha256": "0dbb1e701c6491129dcea86bae3c93ef3d2bdf9e3d1080ada1747173d050eb92"
+    },
+    {
+      "file": "apps/editor/src/components/OgrafLogo.tsx",
+      "sha256": "0fcec424c917b1e4970ead53046d0c240979aaa0def0fa786dc352b9680b7b24"
+    },
+    {
+      "file": "apps/editor/src/components/PluginCard.tsx",
+      "sha256": "8888ba7d9c88ac423c9701f56d5644493b9d149238eb58a3c98f33727cd72d41"
+    },
+    {
+      "file": "apps/editor/src/components/PluginTemplateGallery.css",
+      "sha256": "4f5ac15a6f18baa5ee42de5a81f32bf6b356f7e620122e58e9868d5c84f2cccf"
+    },
+    {
+      "file": "apps/editor/src/components/PluginTemplateGallery.tsx",
+      "sha256": "bcacb0c6ca8b45e595839057cd780ccb040b2442282d1b4e4598f605f36b925c"
+    },
+    {
+      "file": "apps/editor/src/components/PropertyRow.css",
+      "sha256": "1af27ee146f37cb6ca90f4474f0b6382c23340b4dc8e3e07cff6d5f04748f263"
+    },
+    {
+      "file": "apps/editor/src/components/PropertyRow.tsx",
+      "sha256": "1b63ef915fe97c63ef5f66f776db76d1aaaa784efadb267d36814c11e32179ad"
+    },
+    {
+      "file": "apps/editor/src/components/ShaderPresetIcon.tsx",
+      "sha256": "1b68709fc1b0a5f5b1b05ccfb7671eb20f38917a5fca68ebc6481c39f9f74c07"
+    },
+    {
+      "file": "apps/editor/src/components/TemplateSaveDialog.css",
+      "sha256": "adc9914753dbfdbfeb4052c82cb083254fe870a2ec7b36c349f32b39cb21c92c"
+    },
+    {
+      "file": "apps/editor/src/components/TemplateSaveDialog.tsx",
+      "sha256": "a72062d876f90100730d142e873d6aa509935b5bce91eb2bbe3702e602172dcb"
+    },
+    {
+      "file": "apps/editor/src/components/TemplateSetSettingsDialog.css",
+      "sha256": "56270c6169dacfa4fc535116483d3079266483359d546afb1f8975f5c059157d"
+    },
+    {
+      "file": "apps/editor/src/components/TemplateSetSettingsDialog.tsx",
+      "sha256": "970a4b92ff4334a51d5b7801bd64485186b51c79fee0cc2cee36d47a4b53211c"
+    },
+    {
+      "file": "apps/editor/src/components/VoiceDictationButton.css",
+      "sha256": "f58c763df22bf5260e0d16fdeee71a98e5a2d5838153ad67df9447473ff229ab"
+    },
+    {
+      "file": "apps/editor/src/components/VoiceDictationButton.tsx",
+      "sha256": "66f12d1ea5338ad2f4f85c9009fce2d0ef9813e722d356e43e583dee81f9629e"
+    },
+    {
+      "file": "apps/editor/src/components/WarningBadge.css",
+      "sha256": "ec8a6b43987092755efb381b97f4d523843b3d68ae84237a9bfb9a86e9ee50ed"
+    },
+    {
+      "file": "apps/editor/src/components/WarningBadge.tsx",
+      "sha256": "5fee381bef942f8eb608a0828c2aef3e5523d76ab20d136dde19faf817fe5a41"
+    },
+    {
+      "file": "apps/editor/src/components/WebcamPreviewControls.css",
+      "sha256": "43eb6fc4fd0993b1562b1804f733a6eabb76a2130eecf69a7f984bf4273a1f15"
+    },
+    {
+      "file": "apps/editor/src/components/WebcamPreviewControls.tsx",
+      "sha256": "36b700e22a979361afe622abcfa22c41a0657392bbbc8cefbb06a056cc5ebdfe"
+    },
+    {
+      "file": "apps/editor/src/components/configurationApplications.ts",
+      "sha256": "4acd4686c446c844c0f18e41a68bdc5d503c8ed990fa27f00380f50bf4fbc710"
+    },
+    {
+      "file": "apps/editor/src/components/configurationPlugins.ts",
+      "sha256": "64a40807195a899de3ba34b6272238bde55425721149dc2e5ab7b2edaa2eba5b"
+    },
+    {
+      "file": "apps/editor/src/components/numericScrub.ts",
+      "sha256": "a14a618b033e141d58ac2fb9613ebdea96a2dc445af2fd6482c1a8237ef88574"
+    },
+    {
+      "file": "apps/editor/src/components/pluginTemplateFilter.ts",
+      "sha256": "25e3d21441a292c51dfb42869c12955d04be23ba9ffaff92c1a0b20ab8cf5efb"
+    },
+    {
+      "file": "apps/editor/src/components/pluginTemplateResize.ts",
+      "sha256": "70efd9949c61a2aa21bf2363c998db61f3b96f46be77c2ccde1f3ad52fcda28e"
+    },
+    {
+      "file": "apps/editor/src/examples/lowerThirdExample.ts",
+      "sha256": "ddd47ad360659ea8abea4dd28b916a674209c4a2b2dae0cd3ff25ca9a21283d3"
+    },
+    {
+      "file": "apps/editor/src/index.css",
+      "sha256": "6221847eec09d1f10affd681fee347b5659429287c12cebd0538a6c58589b1f1"
+    },
+    {
+      "file": "apps/editor/src/layout/AppShell.css",
+      "sha256": "9aa3cd2891d5076ce9f5ed0a0bb34dbbd12f566e46061b5e0d21b9940eef62a2"
+    },
+    {
+      "file": "apps/editor/src/layout/AppShell.tsx",
+      "sha256": "7f2d9584c0220be719bf6b60a5cad4c58cf89d0d1c28ef6d9b1e71c18bd20d42"
+    },
+    {
+      "file": "apps/editor/src/layout/DetachedWindows.css",
+      "sha256": "bbc763f7948f7110a20f197b9fe2bbda27be5485ba841eb6a1720da49d1e33c9"
+    },
+    {
+      "file": "apps/editor/src/layout/DetachedWindows.tsx",
+      "sha256": "e9ea4b10c394158ce8d73df65e4c0e70410c5efc4ecd3c10b39f3edfe4013c01"
+    },
+    {
+      "file": "apps/editor/src/layout/DockWorkspace.css",
+      "sha256": "699131617af2ab01a860889f20ccc5ce29b79b44ee3fa0418337655720da4d2e"
+    },
+    {
+      "file": "apps/editor/src/layout/DockWorkspace.tsx",
+      "sha256": "dfbfd170c1dda617b876df6c7882e24f838e83bd9c74d60f25190293850da413"
+    },
+    {
+      "file": "apps/editor/src/layout/EditorWindow.tsx",
+      "sha256": "b8e0651e8b18db85c3b67d9d28a72541d1443472ff9f3af7b1fd0e9920abd29f"
+    },
+    {
+      "file": "apps/editor/src/layout/LeftSidebar.css",
+      "sha256": "64a0d266cd75c7f6cc38248c852fe9532e866631f0762a655ce892b7a2cb2391"
+    },
+    {
+      "file": "apps/editor/src/layout/LeftSidebar.tsx",
+      "sha256": "1a51faa6e0f24ed7278e5621397811160b92eb7bfc86d1689ebc1081dbcde367"
+    },
+    {
+      "file": "apps/editor/src/layout/PaneVisibilityContext.tsx",
+      "sha256": "3a682b787ca43bc5dca0b957d1ab35251f08a37a9c46be4753e88c7fa72f9aa5"
+    },
+    {
+      "file": "apps/editor/src/layout/ResizeHandle.css",
+      "sha256": "52872ff443e9c1782cfb51343bfd7a94cf417835e751c5b92fd5aaad5b4c6c8a"
+    },
+    {
+      "file": "apps/editor/src/layout/ResizeHandle.tsx",
+      "sha256": "68816a350e909c312221d3d3fd26f6f605f5c20076e99499921a1941b6bbfdca"
+    },
+    {
+      "file": "apps/editor/src/layout/detachedWindowContext.ts",
+      "sha256": "4b6dc7f3676fdbf78af3382fdb2c96f9e195ed617b0e0730474de4324f81fc0f"
+    },
+    {
+      "file": "apps/editor/src/layout/dockModel.ts",
+      "sha256": "816c9dead29faf5109d51125e6d1179b13c99887e8dc4b4684249730e1151121"
+    },
+    {
+      "file": "apps/editor/src/layout/useResizable.ts",
+      "sha256": "981e172d27b217e8f0312c2c0e21ea368f0d211bef2d6441ac713064c7030283"
+    },
+    {
+      "file": "apps/editor/src/main.tsx",
+      "sha256": "2f03ed51790b44a4fe3ecbe435bb116e9c3d4c41adfcce40f44797ca59c68975"
+    },
+    {
+      "file": "apps/editor/src/panels/AgentChatPanel.css",
+      "sha256": "f62e511d66fe30f266750da30081ee955f487be36723eaffb73cad804da973ba"
+    },
+    {
+      "file": "apps/editor/src/panels/AgentChatPanel.tsx",
+      "sha256": "7de4d5a49d2ae5e47d2de3b9647dfd7eb8f9ac796dba42426bd4cd1c4c7ef9b8"
+    },
+    {
+      "file": "apps/editor/src/panels/AgentReviewPanel.css",
+      "sha256": "bbe02c5f0749396684e1afb60ee92ccc3bd697394c6dc1ce07f819557c47d3d0"
+    },
+    {
+      "file": "apps/editor/src/panels/AgentReviewPanel.tsx",
+      "sha256": "85a522b2ab313dab088cf8c18ee7331920e0cc5427ddb5c7b53a6a4dd739ce95"
+    },
+    {
+      "file": "apps/editor/src/panels/AnimationGraphEditor.css",
+      "sha256": "d8d095ec1d72b1e5566526fb77285dc31d042e43ca82ddc1c40ae421cd57e6ca"
+    },
+    {
+      "file": "apps/editor/src/panels/AnimationGraphEditor.tsx",
+      "sha256": "917a3c2a46966057fbccde644f8f1c6cd4ec0c86b154d4160a244966950ff30a"
+    },
+    {
+      "file": "apps/editor/src/panels/AnimationPresetGallery.css",
+      "sha256": "a03ff76acc56990a1737a78c913c44e2f213eb914871776b430ebdc5035060f2"
+    },
+    {
+      "file": "apps/editor/src/panels/AnimationPresetGallery.tsx",
+      "sha256": "aca51520ed05b96f49cb2d89961af797319d0156f1f83089b44b8fe40abe2d63"
+    },
+    {
+      "file": "apps/editor/src/panels/BrandKitPanel.css",
+      "sha256": "dd0583a3fdf7afad8bc7ff70e735ffafbde49b44c6c7feaabdd1f0b7b3bbcf57"
+    },
+    {
+      "file": "apps/editor/src/panels/BrandKitPanel.tsx",
+      "sha256": "35b0eb08726e94fea7b8238f7c4f0ad7e08dd06a242ab26f9ff3c9fe7c0e329e"
+    },
+    {
+      "file": "apps/editor/src/panels/ChartEditor.css",
+      "sha256": "30f82c6d817237f8f2086a395d20851b66667b50fa183f6d842a4c9e0fef8157"
+    },
+    {
+      "file": "apps/editor/src/panels/ChartEditor.tsx",
+      "sha256": "90a63498feb32697b55cad04cb3921819fb0fd5ed1d8f0d4f5d10fd59db39664"
+    },
+    {
+      "file": "apps/editor/src/panels/ChartPresetGallery.tsx",
+      "sha256": "fa87022ca45c28b593518ed017b61b1901f49b00faa0d823981b65933fe7dbc4"
+    },
+    {
+      "file": "apps/editor/src/panels/CompositionSettings.tsx",
+      "sha256": "ee1b17b7bde78e49e44de1432ce63f7239f6d82d9c36bc0b4f0911d704c97aa1"
+    },
+    {
+      "file": "apps/editor/src/panels/DataConnectionsSection.tsx",
+      "sha256": "567330d7b2c447e8ec6f7c2e97c8172b50376afea7948cfc1e102ff57192a39b"
+    },
+    {
+      "file": "apps/editor/src/panels/DataPanel.css",
+      "sha256": "b9b1f66ae108c4ad5987be9ed5867aca9d925146649817c76362350991f74dd9"
+    },
+    {
+      "file": "apps/editor/src/panels/DataPanel.tsx",
+      "sha256": "f0ce25ca67dff53aad1bac88425d1b929bca6c36a582c535fbd9c916e3ed9c8f"
+    },
+    {
+      "file": "apps/editor/src/panels/EasingCurveEditor.tsx",
+      "sha256": "a3f57bdc192dc9b51285860efe7a1acb7f2a12667e8981a28d7ed3fca5200d6c"
+    },
+    {
+      "file": "apps/editor/src/panels/EffectStackEditor.css",
+      "sha256": "11d066edbe2f769ea7a224341c2462b565315ad9e0138521ce266e3852c1ffa8"
+    },
+    {
+      "file": "apps/editor/src/panels/EffectStackEditor.tsx",
+      "sha256": "a0bccd68e46f7d6f289c27a07c539f793181c3b17d5e9db61a687aabcd33c5fe"
+    },
+    {
+      "file": "apps/editor/src/panels/FrameDurationControl.css",
+      "sha256": "af6ebf662f393a60e368c421b8ed8671f3f081aadd3d27c2c0090cc6fa75240e"
+    },
+    {
+      "file": "apps/editor/src/panels/FrameDurationControl.tsx",
+      "sha256": "a7721bc87b6df36efea1f1e2a7415369bda01e74346081e668ed534075409261"
+    },
+    {
+      "file": "apps/editor/src/panels/ImageSourceEditor.tsx",
+      "sha256": "005f588d46263f2cb572b1d88b83f4bcd719be4a19f389fd86f93194c4389f35"
+    },
+    {
+      "file": "apps/editor/src/panels/InspectorPanel.css",
+      "sha256": "ce646f50863e82b435b3bc0710cfd6df91d5580dc2c528518a56c97f94cbe954"
+    },
+    {
+      "file": "apps/editor/src/panels/InspectorPanel.tsx",
+      "sha256": "b3c50d393d42a38d0655394802921277f12bf498a0326b83cf85f50aadac0699"
+    },
+    {
+      "file": "apps/editor/src/panels/LayerCropEditor.tsx",
+      "sha256": "17a32ef8a83587ac5b9cc7db611080cf70fe44c1c6026c3926061bc87602bd70"
+    },
+    {
+      "file": "apps/editor/src/panels/LayerLightingEditor.tsx",
+      "sha256": "09a3c88f69440519bf4b25bd0b5e79134e447359b99e9c79c8323f7566592c9e"
+    },
+    {
+      "file": "apps/editor/src/panels/LayerListPanel.css",
+      "sha256": "8189317cbf2069703fe985bbb43e29ec98074fe0e65c7662c925dcea00943f72"
+    },
+    {
+      "file": "apps/editor/src/panels/LayerListPanel.tsx",
+      "sha256": "a2da4000c2fd20f46169b6f77a7d3a380066a57d5db6a6d22a29338813c3989c"
+    },
+    {
+      "file": "apps/editor/src/panels/LayerMaskEditor.tsx",
+      "sha256": "e7afcff79a0e15fd51aed04260083b212692a81db943ef1219aa812d2d881c4d"
+    },
+    {
+      "file": "apps/editor/src/panels/LayerMotionEditor.css",
+      "sha256": "c2a21b0cd934f675c67bce39968aaa3df679de76e9af75445761291d953e827f"
+    },
+    {
+      "file": "apps/editor/src/panels/LayerMotionEditor.tsx",
+      "sha256": "da50f4417f9858889fbc7328050c81bab86fb66c8687e0c0def8e364c0cf8f81"
+    },
+    {
+      "file": "apps/editor/src/panels/MediaCueEditor.css",
+      "sha256": "46a5ee14c46467aa752108a746826c61b17f041fa551fc8fdd6400c546c69af0"
+    },
+    {
+      "file": "apps/editor/src/panels/MediaCueEditor.tsx",
+      "sha256": "8c051d77f05c0c0d6878eaf1deb7fab3c962d171ab4ec54849fd7935fbb6586d"
+    },
+    {
+      "file": "apps/editor/src/panels/Menubar.css",
+      "sha256": "7067129647e5188f425bf3307b1474f191dc9682c22403dca367881f7a983c6a"
+    },
+    {
+      "file": "apps/editor/src/panels/Menubar.tsx",
+      "sha256": "a5e4714d8fc913a955207407010bedb1a958543fcfaeef2f31d37dae80a37482"
+    },
+    {
+      "file": "apps/editor/src/panels/PaintEditor.css",
+      "sha256": "123d7d80db6b1ad1aec2879f0ac212ba236dbac72b48c57b850028aca6a70a2f"
+    },
+    {
+      "file": "apps/editor/src/panels/PaintEditor.tsx",
+      "sha256": "3cb40ba0dce851c4af7f93ef28f1fddc1530899c9207df3b68efe24a5e6822f2"
+    },
+    {
+      "file": "apps/editor/src/panels/Panel.css",
+      "sha256": "7e0b1eeb06fad0723d3c4880412301c5d5c9f01d5c4a6266a12f4e88da20d8d1"
+    },
+    {
+      "file": "apps/editor/src/panels/Panel.tsx",
+      "sha256": "78c759d22cf2b70c34bb0ccb8d61e1429c01cb708d8d8eaba26832f6bfc9013a"
+    },
+    {
+      "file": "apps/editor/src/panels/PatternLightingEditor.tsx",
+      "sha256": "7b0d0f0fbe1ee0f30e038ae8e14298082faf338fd347ed2a94e3abd87fe28b2b"
+    },
+    {
+      "file": "apps/editor/src/panels/PatternPreview.css",
+      "sha256": "3c91f6f46a9eabcb555760b25744efb01fee6dab14ae3529218916095d5e9830"
+    },
+    {
+      "file": "apps/editor/src/panels/PatternPreview.tsx",
+      "sha256": "25aba2e6f26a07678d0af09a2e137a694de73279f22e572aa057933dfdb5f693"
+    },
+    {
+      "file": "apps/editor/src/panels/PatternResources.css",
+      "sha256": "c84ac0244de17c5027387f6cb4f6cf715892bd94e26a20c895bad5517fb627d1"
+    },
+    {
+      "file": "apps/editor/src/panels/PatternResources.tsx",
+      "sha256": "782f27ca17eb0684a30313cf491c71d0a7cfe4af332bf5fa05c910a5612577c2"
+    },
+    {
+      "file": "apps/editor/src/panels/PluginsPanel.css",
+      "sha256": "56e7b29c94ad9f69e4b2d5fb1b4f7f38cc10a15742c777946010220977000430"
+    },
+    {
+      "file": "apps/editor/src/panels/PluginsPanel.tsx",
+      "sha256": "b812ee3625fa1eb577782edde7dcd3cdaafa1f9371c3987beb4063752b124223"
+    },
+    {
+      "file": "apps/editor/src/panels/PreviewExportPanel.css",
+      "sha256": "8a87db9565e8ebf3a8c0a55d8eb8f9242ddffcf23052050fe8ed67a07afdf926"
+    },
+    {
+      "file": "apps/editor/src/panels/PreviewExportPanel.tsx",
+      "sha256": "adf83858cde6748f06b4a621a051a58f3302afe590c86c3f0e20d077bef69470"
+    },
+    {
+      "file": "apps/editor/src/panels/ProjectSetControlsPanel.css",
+      "sha256": "3044d3a1e396f5f29ba9f9a0bf6f53d5e0f2b8666526318e9ba8401e69a86a31"
+    },
+    {
+      "file": "apps/editor/src/panels/ProjectSetControlsPanel.tsx",
+      "sha256": "7b20b3b161c0d103ecee7d491cc6b74cb173a816db5805f820287c5404c983ad"
+    },
+    {
+      "file": "apps/editor/src/panels/PropertiesFilter.tsx",
+      "sha256": "2bddea7282aaa10fc895055f0fcfcaff6c86d53d406bd0046280f4a52c71d936"
+    },
+    {
+      "file": "apps/editor/src/panels/ResourceTreeComponents.tsx",
+      "sha256": "90d368a396297aca1499aefe6c51acea10ecda3de5c5025cabf19946e1476ad8"
+    },
+    {
+      "file": "apps/editor/src/panels/ResourcesPanel.css",
+      "sha256": "46e33f81a7d0cb6e16befa077da1f89c1aaa51cff89abae7c355540fa4e4cf96"
+    },
+    {
+      "file": "apps/editor/src/panels/ResourcesPanel.tsx",
+      "sha256": "57c6dcc269b111a00e02f76b306e78965eabe14eb76dd0045d59c33963977110"
+    },
+    {
+      "file": "apps/editor/src/panels/RulesPanel.css",
+      "sha256": "745b73405e5390cf767a08e4910cb89a3d6e5e5dd5428604eca3fa769caf0dd4"
+    },
+    {
+      "file": "apps/editor/src/panels/RulesPanel.tsx",
+      "sha256": "e4209d38cce7999e7cc30054a9f6751db1ee591caa6e48c523a083c27151d696"
+    },
+    {
+      "file": "apps/editor/src/panels/SceneTreeExplorer.css",
+      "sha256": "02b516f7648456869d6f69aedbced796f715b9cf9d6b000dc2f5f619ab1c3d6e"
+    },
+    {
+      "file": "apps/editor/src/panels/SceneTreeExplorer.tsx",
+      "sha256": "36b171583c2f23c1db742c803283354578b9633a9eba4f0eaf1991c996d1ed65"
+    },
+    {
+      "file": "apps/editor/src/panels/SceneTreePanel.tsx",
+      "sha256": "95f329af9e11c88148e3e5d4618b47b5c3eae573cd925a01c5c0ff5f9327ffb5"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderLivePreview.css",
+      "sha256": "5ec57821d3dfaa8aa85a9808889cf341f3099e92e42220856d68d9653c63f9a2"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderLivePreview.tsx",
+      "sha256": "37eb6a7ea1dd3f4d4d508f779093e33c82a4d2d420e65aef594d3d9670d53d5f"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderPackGallery.css",
+      "sha256": "992f57c15b811411a80bb2e8205d4240031c0e06a7e9d029f4d30a2120cc2d34"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderPackGallery.tsx",
+      "sha256": "8e89f2c03ea6f7b868ed9ec9b8c364568eb781b0fb3a5dc0e7d7c6264adaac57"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderResources.css",
+      "sha256": "1d71ebfeb4595367a3a9e738d422bceec286e2fdf86e0c4fd978199727d13189"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderResources.tsx",
+      "sha256": "a2f020a4b7eebec9cee21228f7f1a287ea92432e70697a7cc33dbf439a2ecb23"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderSourceEditor.css",
+      "sha256": "1c047e5387c79321af127eab4c71b575cc361b1e7379444caa800fa44c48480e"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderSourceEditor.tsx",
+      "sha256": "f5456d22166b1b838e26a0049e2b2a4bf65f99be74547a7cf18faf627d368310"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderThumbnail.css",
+      "sha256": "2d408bdd02461505d2ae621d24442d6551153b21ab906143880286e32d275c04"
+    },
+    {
+      "file": "apps/editor/src/panels/ShaderThumbnail.tsx",
+      "sha256": "b8be01c535c2d0e33eda95c3918534900e31ac9cd594995a91e443e2b12f598d"
+    },
+    {
+      "file": "apps/editor/src/panels/SoundEventEditor.css",
+      "sha256": "48410298d3f4d7d7adfa6b61169542202cab008e56c3a8fbc41d18f28f108f5f"
+    },
+    {
+      "file": "apps/editor/src/panels/SoundEventEditor.tsx",
+      "sha256": "696a7c875df66c9019be53f988b95ab3b07bab9e3ad579637abbfd4615492e13"
+    },
+    {
+      "file": "apps/editor/src/panels/SourceCropEditor.tsx",
+      "sha256": "be3c9371a589434d15e6d67117061fe98c51171d5ae8db189dfffb9e3dba8876"
+    },
+    {
+      "file": "apps/editor/src/panels/TemplateNavigatorPanel.css",
+      "sha256": "d5ebb695ff30a92dbc2768aece189a52560d4ca45a713f0d236d89cdd782a176"
+    },
+    {
+      "file": "apps/editor/src/panels/TemplateNavigatorPanel.tsx",
+      "sha256": "4e932fbdedc61236a4784c5957374c9e6da4c20e54c865a422d56d8b4654fcf0"
+    },
+    {
+      "file": "apps/editor/src/panels/TextAnimationEditor.tsx",
+      "sha256": "1a3c5de350d18dd6028aeeb5a50c7a8d9f9ceb646312a53b402409cd84446a5d"
+    },
+    {
+      "file": "apps/editor/src/panels/TilingPatternAdvancedEditor.tsx",
+      "sha256": "64965414f90f5ae8f7dda578c8a8526c34a580ad17b8aa7ba2a95a8e65a73971"
+    },
+    {
+      "file": "apps/editor/src/panels/TilingPatternEditor.css",
+      "sha256": "c6abaf5f7cee65446337130ed2ff498053d53c4d970a1199ff930b167f13fca8"
+    },
+    {
+      "file": "apps/editor/src/panels/TilingPatternEditor.tsx",
+      "sha256": "fb1fb1d367a3e4d89acd23bea8a6ef9fe0a19f829551db01c3186104a2f06a92"
+    },
+    {
+      "file": "apps/editor/src/panels/TimelineHoverDetails.tsx",
+      "sha256": "d33a1bf7ee1758b53eb65973c78a7366b3734be9e1c768247f7c4cdd83cddade"
+    },
+    {
+      "file": "apps/editor/src/panels/TimelinePanel.css",
+      "sha256": "1266a154a7e47aef0e7bc79af1b0770e1063f4fee3513168b2f17953fc9c5523"
+    },
+    {
+      "file": "apps/editor/src/panels/TimelinePanel.tsx",
+      "sha256": "0a924cb75356ddc9f4137733be47886ee7cd1c683f494ea0cee59047718ec8e7"
+    },
+    {
+      "file": "apps/editor/src/panels/alphaControl.ts",
+      "sha256": "467e2d0b7f8250aa219063491aee4a6f544f91389655866dc5ec56bc920c23b8"
+    },
+    {
+      "file": "apps/editor/src/panels/animationGraph.ts",
+      "sha256": "336b5b42a1c4fab6be5c2fa985bbe532b0d77ac2900b70dda69516929ac2c975"
+    },
+    {
+      "file": "apps/editor/src/panels/animationPresetGalleryHelpers.ts",
+      "sha256": "62675464251047d6e96efcd2bd84cd2a6a2265243dd81a97444ea4e96c5527e3"
+    },
+    {
+      "file": "apps/editor/src/panels/compositionPresets.ts",
+      "sha256": "b4222ca32e4af70cb2f49f0b8623306a4f6889c803fe2f41ef42275c44a69fd9"
+    },
+    {
+      "file": "apps/editor/src/panels/easingOptions.ts",
+      "sha256": "ec49e259e63a71aaae5424ae34bf22471e364517e09465e9099c89882e542ee2"
+    },
+    {
+      "file": "apps/editor/src/panels/fontOptions.ts",
+      "sha256": "6d59311a42a11b480fd80987b63209f345ae13466978fe989a08a019860eb953"
+    },
+    {
+      "file": "apps/editor/src/panels/layerListHierarchy.ts",
+      "sha256": "bd50ce4e25618404d419ffb547dd61c1f913558e05865f24e39a5638cf118315"
+    },
+    {
+      "file": "apps/editor/src/panels/mediaExportProfile.ts",
+      "sha256": "a71b1f98404bb5e888b7e97d9af71735048773a3791b84b557b23d77d61af53b"
+    },
+    {
+      "file": "apps/editor/src/panels/mediaFileImport.ts",
+      "sha256": "68ee6d59160f7e150c92e38f68d4af312b9c1bf044b55aad9da9a81025299973"
+    },
+    {
+      "file": "apps/editor/src/panels/mediaPaintDraft.ts",
+      "sha256": "977887176bb3ef492ae47164df92d6cceb7ae5669504655ca5ee472221d1bd6a"
+    },
+    {
+      "file": "apps/editor/src/panels/pluginPanelSelection.ts",
+      "sha256": "413cf5b12ef4e0e23685fe2d2789cbab00c75934910babb3f15f6d3db7633b62"
+    },
+    {
+      "file": "apps/editor/src/panels/propertiesFilterLogic.ts",
+      "sha256": "121a00566270ff17c0b043733e39e891e367fa7eec6814b037f7b9a69dcc4507"
+    },
+    {
+      "file": "apps/editor/src/panels/propertyHelp.ts",
+      "sha256": "8f0f5bf354a82034a6dd4394da8b6e6f7f25fd1aa80fb752abb48d2b93f050b7"
+    },
+    {
+      "file": "apps/editor/src/panels/resourceTree.ts",
+      "sha256": "17b5779db06aed12e23711b280f21479d000c5d3210bdef3c09fc498429a6e0a"
+    },
+    {
+      "file": "apps/editor/src/panels/shaderLivePreviewController.ts",
+      "sha256": "3962cefb753cec9aa64f1aa66b25c977f16f6adb7969d5c68e411e43f0ee616d"
+    },
+    {
+      "file": "apps/editor/src/panels/shaderPackGalleryHelpers.ts",
+      "sha256": "bc915a3c24792b71d4f786fc0c1c3e9490f2458d227cbe9e0c33295017070ba8"
+    },
+    {
+      "file": "apps/editor/src/panels/shaderThumbnailCache.ts",
+      "sha256": "4b913904952a8fca6aac9a6bf529e9f7e4106239255bd7210ec729e70026a1fe"
+    },
+    {
+      "file": "apps/editor/src/panels/sourceOverlay.ts",
+      "sha256": "1880273be4f90d7671c41d442ab26df3cf3d18f3dd271f9307811dab983cd435"
+    },
+    {
+      "file": "apps/editor/src/panels/textAutoSize.ts",
+      "sha256": "0b31c12e798619b364f8a43045e7b077c7c35736af873975605826b352ee98f2"
+    },
+    {
+      "file": "apps/editor/src/panels/timelineFolders.ts",
+      "sha256": "9e2697685450f4baf9c06e83587ff38f485b0464a89d99858e980d71dc2410af"
+    },
+    {
+      "file": "apps/editor/src/panels/timelineFormatting.ts",
+      "sha256": "4406553d8e1e070a60fc25577d50d27c2720cc6c133b43af5f5aefb8c38ca053"
+    },
+    {
+      "file": "apps/editor/src/panels/timelineFrameNavigation.ts",
+      "sha256": "5b8fe4d02f6df3ee37d5709393017f7f04b5e550557a5e6de2ff4d954a5c53da"
+    },
+    {
+      "file": "apps/editor/src/panels/timelineGutterResize.ts",
+      "sha256": "1bbdd836603b00744a228aa9d155e9f2651cd37a2cb65b21c978fef20309547d"
+    },
+    {
+      "file": "apps/editor/src/panels/timelineLoopBadges.ts",
+      "sha256": "5ae70ee4a2368c9f9dc8c8e3549671262240b9ccc057bdcc980dc21abd67e3ed"
+    },
+    {
+      "file": "apps/editor/src/panels/timelinePointerIntent.ts",
+      "sha256": "0aab64d2ba75ccacf5c48cbc1aad4a865f9fa33eba386e7098ec3c52eda976ad"
+    },
+    {
+      "file": "apps/editor/src/panels/timelinePropertyVisibility.ts",
+      "sha256": "217992970eff6480060b80a8e440745936ae195526e62895c0b0a495a5e942f1"
+    },
+    {
+      "file": "apps/editor/src/panels/timelineTrackColors.ts",
+      "sha256": "52a4808d8a7fe5c2d3521a4a114f3f93fd08b5d75bfcada5bd4943210ce9f883"
+    },
+    {
+      "file": "apps/editor/src/state/agentAreaReference.ts",
+      "sha256": "5441eb47915c9bb6fcd8b6dd990d73f77be3aa8029fbb0011f9805750c6465dc"
+    },
+    {
+      "file": "apps/editor/src/state/agentBridge.ts",
+      "sha256": "e97bcaad32fd2e9173918a2298df95297bcb869c2ea73ef21ae2b9722ea8d28b"
+    },
+    {
+      "file": "apps/editor/src/state/agentBridgeUrl.ts",
+      "sha256": "630463ef28725c8436089344120fe0feabd27f0304ece8c6d58fdd71bd4bd931"
+    },
+    {
+      "file": "apps/editor/src/state/agentCapture.ts",
+      "sha256": "0eb265a93aa38ccf9cd02aab5712fe44cf6cd48b05394230ab05bdc6998b72cc"
+    },
+    {
+      "file": "apps/editor/src/state/agentLayerReference.ts",
+      "sha256": "93a6876983530c5c833a6aead73c906888cc7443a91aa07ffee86dbf698f182d"
+    },
+    {
+      "file": "apps/editor/src/state/agentReviewStore.ts",
+      "sha256": "654667973fc65bdd895cc326b806b208ef2cf4410c28a77594b2cc3393b59050"
+    },
+    {
+      "file": "apps/editor/src/state/bindingFieldCreation.ts",
+      "sha256": "a756f5c4756f01bf15d6151340423755db1ae3fb70a622a150b22b1eabe92f4b"
+    },
+    {
+      "file": "apps/editor/src/state/buildInfo.ts",
+      "sha256": "827ac7db788888d9873cbc98e721ef939e5726682784f1f76431581771cdd293"
+    },
+    {
+      "file": "apps/editor/src/state/certificationResources.ts",
+      "sha256": "4cc1d7b3a23371abe1ef28e472ca7c04aad7c1f1c0c0b0824c8bbaebb0e8ce73"
+    },
+    {
+      "file": "apps/editor/src/state/configurationRequestStore.ts",
+      "sha256": "3944d1bfb35b1b684a86c05a070a2fb40b17ebae2f595c8283b06e3b874ab2cc"
+    },
+    {
+      "file": "apps/editor/src/state/dataBinding.ts",
+      "sha256": "d3a4cc7f90d1ebcbee16fa0294a43c3f3683d2c136f95c68e1e174de14c86bc2"
+    },
+    {
+      "file": "apps/editor/src/state/dataConnections.ts",
+      "sha256": "cf3de98f34d34335702fb6532be7eaf5c5454dbe7a0fbb2b94b55cb2232b7307"
+    },
+    {
+      "file": "apps/editor/src/state/editorShortcuts.ts",
+      "sha256": "92f4e269aa25d2b9720080c96a3f2dab1225f5451c560c9d59515f80d3709159"
+    },
+    {
+      "file": "apps/editor/src/state/editorStartup.ts",
+      "sha256": "68e4e396546a355bc64d916ec2c65dbb025e72060fad0087e702c01dbf9ca5a9"
+    },
+    {
+      "file": "apps/editor/src/state/exportPackage.ts",
+      "sha256": "9d99d25d3cc52f99a75ce8a03493e0d59702a3387f8164ba5362c49adcb7a7cf"
+    },
+    {
+      "file": "apps/editor/src/state/fileIO.ts",
+      "sha256": "7b896f3713ada9ce45674e47004197be842690183dc339ca9e18980b0e72f518"
+    },
+    {
+      "file": "apps/editor/src/state/historyLabels.ts",
+      "sha256": "257e45ee51885daaee4d9100722818e2226652ad34d1d9786cb6b1603c9f55ba"
+    },
+    {
+      "file": "apps/editor/src/state/historyStore.ts",
+      "sha256": "acf3997c2693fb2d000d0a0b82997ce2f343590a1cd14b7c35c0b2a0d3b363ff"
+    },
+    {
+      "file": "apps/editor/src/state/imageImport.ts",
+      "sha256": "6a59c5e4d18d62ba8b2e3fb81e2ffe6f1ef6c4707f8948f58b80e7141e82c741"
+    },
+    {
+      "file": "apps/editor/src/state/importOgraf.ts",
+      "sha256": "7ac16420cb0fb3ca60b0b4d828256116536dd2a57f793ce0bbb79921aab0a5ee"
+    },
+    {
+      "file": "apps/editor/src/state/keyboardShortcuts.ts",
+      "sha256": "afac19432c1dac626af10c732a33ebaed09a864eb76a6bdcacec1892f4e203f9"
+    },
+    {
+      "file": "apps/editor/src/state/layerClipboardStore.ts",
+      "sha256": "934e91769b3da08300bab894f28b58388a4bf8e253b76af82f6895d84fddb692"
+    },
+    {
+      "file": "apps/editor/src/state/layerCommands.ts",
+      "sha256": "5b5710836b4b75078be5c1663bdc53aa1ce92ef02155e112a4c7c9961ad125f9"
+    },
+    {
+      "file": "apps/editor/src/state/layerCropStore.ts",
+      "sha256": "1f36d1c1a226e77459d2a3de4c7b147ff26ac00a6ef4114eb5769999d77affff"
+    },
+    {
+      "file": "apps/editor/src/state/layerZOrder.ts",
+      "sha256": "528025eb96aa875952a0dc0b4e1b57cf15a279f0571ed6c73fbcfde4a06cd00d"
+    },
+    {
+      "file": "apps/editor/src/state/lifecycleRetime.ts",
+      "sha256": "fbbaaaf7396878214cbba2be78fca71ab13e7533cb297536917df31c0a64e6ae"
+    },
+    {
+      "file": "apps/editor/src/state/maskedCapture.ts",
+      "sha256": "bed53079664b78f3b82a1816a130b625491d315de01ea41e747eb7af755da5a8"
+    },
+    {
+      "file": "apps/editor/src/state/ografCompatibility.ts",
+      "sha256": "b03fc70db7a51cdf1b8fa7fbb0087737d89e25459c084dfc63da05bb5018d5f5"
+    },
+    {
+      "file": "apps/editor/src/state/paneRequestStore.ts",
+      "sha256": "299a396762ea1dde83a04de0c48de9c06ad1d9decec9f2fb4e04e96d07bd7db5"
+    },
+    {
+      "file": "apps/editor/src/state/pathEditStore.ts",
+      "sha256": "f88531ff53e3a650381a057ff3fc8558a9313c6ac66e79cc4c5b3d88067bd12a"
+    },
+    {
+      "file": "apps/editor/src/state/patternDialogStore.ts",
+      "sha256": "f3c0fed36b293eb7a1aa6694b00617d2d1088bd69f13985b80eefb282b2c24cb"
+    },
+    {
+      "file": "apps/editor/src/state/patternSymbols.ts",
+      "sha256": "510c34618f67e2197cebd25faa2cc81adcb1d98476c1d94d738117e2cf584a94"
+    },
+    {
+      "file": "apps/editor/src/state/pluginApplicationUpdates.ts",
+      "sha256": "588b5ae96f6d5781cba2591b55270bac71a7426ca28afe8ee214b99c00698acf"
+    },
+    {
+      "file": "apps/editor/src/state/pluginSettingsStore.ts",
+      "sha256": "2e2f3c0211728c0dba04df339f1e0343fbd6ac9a79a920090100856a74d86d41"
+    },
+    {
+      "file": "apps/editor/src/state/previewData.ts",
+      "sha256": "8842152fc49c46e3e1763af218be10ab5e9b6b6c167210eaa825a0c9caae8585"
+    },
+    {
+      "file": "apps/editor/src/state/previewDescriptor.ts",
+      "sha256": "b16949b0ea9d2e1ac3e1bb46a165dc24ccaee8aad9782a3ab858f75231e22fd3"
+    },
+    {
+      "file": "apps/editor/src/state/previewFieldValue.ts",
+      "sha256": "78c83daf492b6664996d1bed57a9483572ab80bb35e2de579c321fc64809f094"
+    },
+    {
+      "file": "apps/editor/src/state/previewPresentation.ts",
+      "sha256": "baa83b1cea4e181159b5f8811d5eb08882c8dff3dd09ab44ffdfeb346f7d734e"
+    },
+    {
+      "file": "apps/editor/src/state/projectFonts.ts",
+      "sha256": "1670eb740456790a7ed333f8ef430d6758d13d2647c691c4990437071ba35530"
+    },
+    {
+      "file": "apps/editor/src/state/projectSet.ts",
+      "sha256": "7414bdfbfd0f03708f0e3090488378ec7b2d4764894593eb6b3f783a9576248d"
+    },
+    {
+      "file": "apps/editor/src/state/projectSetExport.ts",
+      "sha256": "555d097664283977015701669cbcdc1046c0509e5a6393e319d0d59ca45b4589"
+    },
+    {
+      "file": "apps/editor/src/state/projectSetSession.ts",
+      "sha256": "92e258d0fcd1a10716710971d3bab10b3de37f59e3e51c968b12b4f507b55b70"
+    },
+    {
+      "file": "apps/editor/src/state/projectSetStore.ts",
+      "sha256": "77f8b14e35ec2d8fef4bfec61150f96fc0b329ccfb18668c92259972e54cf842"
+    },
+    {
+      "file": "apps/editor/src/state/projectStore.ts",
+      "sha256": "40846840146cbd0a0f914d758fd50b826bd8544df1eb4b1ee944e63c73dc4761"
+    },
+    {
+      "file": "apps/editor/src/state/rendererPluginBundles.ts",
+      "sha256": "0f9ef8bb850137872e4566cd77a66d4eb7f02d3e22e668b8948ddb0ab82325e2"
+    },
+    {
+      "file": "apps/editor/src/state/sceneTreeModel.ts",
+      "sha256": "373f8b01db8ebab568b751f97dc6196ce7c1b7c1bf942dd47e07828b328cbe2e"
+    },
+    {
+      "file": "apps/editor/src/state/selectAllLayers.ts",
+      "sha256": "3e24a42090367ba0ed4bace5cc1998e22275f2dbad90636971b1529dd718b86a"
+    },
+    {
+      "file": "apps/editor/src/state/selectionStore.ts",
+      "sha256": "ada966aab07e80346069a6e18c946f82289d0df65848b79071b0c41772334fcd"
+    },
+    {
+      "file": "apps/editor/src/state/shaderCanvasDrag.ts",
+      "sha256": "a5374e9e23f8e631e5e100c2e56282d38ffc354100cf722265f0588586db70eb"
+    },
+    {
+      "file": "apps/editor/src/state/shaderCanvasDrop.ts",
+      "sha256": "2dfff11dd6f3ed64d1698205baf4f3d3b8d37e1af60d3776c43f92d6a1335c04"
+    },
+    {
+      "file": "apps/editor/src/state/shaderDrag.ts",
+      "sha256": "588f20128aa64b71d168a3911c3598ca89e1341fbcca92e8b5c1ce1191790225"
+    },
+    {
+      "file": "apps/editor/src/state/shaderParameterPreviewStore.ts",
+      "sha256": "27ae531765faef453395de4e572c7b994f8b8f40ad8235e23f698bb3cd22b7d1"
+    },
+    {
+      "file": "apps/editor/src/state/shaderPreviewReuse.ts",
+      "sha256": "a3cc44bb8ec77afb98cc31851f32913989d67e155b7ec418b700d64a089986bb"
+    },
+    {
+      "file": "apps/editor/src/state/shaderResources.ts",
+      "sha256": "ee01f58949b9f37d4fa22471ca7b122365808df69b59b73e1310702dd0a4d918"
+    },
+    {
+      "file": "apps/editor/src/state/soundEventSelectionStore.ts",
+      "sha256": "8ea3b27ceab6c722e957e25e60f71fc9bf753ed3a7cee836e8a5cb3134d43a00"
+    },
+    {
+      "file": "apps/editor/src/state/soundEvents.ts",
+      "sha256": "bb25c39757b667d8eecaab62a9180a9dad97e97cf058d6c74bed452d5afbd26c"
+    },
+    {
+      "file": "apps/editor/src/state/speechDictation.ts",
+      "sha256": "7658a9dc5ae6a9ccc15c87f6a84385c41b062aef133bce13a5c4ddf14ab94ee9"
+    },
+    {
+      "file": "apps/editor/src/state/svgBundleImport.ts",
+      "sha256": "1d34c5776a91a936f78203243a931ac04a41ffc4579d47a809ec7358e7f53a62"
+    },
+    {
+      "file": "apps/editor/src/state/templateCommands.ts",
+      "sha256": "acecd05caf3d543020254341b3cc0215b8719a8b9b6f566e5aab8c85b694e6c8"
+    },
+    {
+      "file": "apps/editor/src/state/templateSetBridge.ts",
+      "sha256": "75dc279ec4fb6e5e1f9c097dcac33f2215d7fd664f9fcf324bff3837f26f5060"
+    },
+    {
+      "file": "apps/editor/src/state/templateSetSettings.ts",
+      "sha256": "0e99d7773ca0af272a618135c52cb2fb867dc6bcd02abdc69ae040172758949c"
+    },
+    {
+      "file": "apps/editor/src/state/templateSetSettingsStore.ts",
+      "sha256": "e724f9099b42621d826a2f9b68fce67fac1d0d70957657c4dff9ec99b8d7b0e7"
+    },
+    {
+      "file": "apps/editor/src/state/templateThumbnail.ts",
+      "sha256": "4747111a91e355625c712aa9d33b1551b78ba2f984cd88a02932cc2395bcb09a"
+    },
+    {
+      "file": "apps/editor/src/state/testDataStore.ts",
+      "sha256": "4f70ccb12c804b5c2e58b1a50e03078a45438644f84137a263117b64952775f0"
+    },
+    {
+      "file": "apps/editor/src/state/timelineStore.ts",
+      "sha256": "1dfabb14259de24c3e95f902c0f688d808b6d35ed04bfacf3a56282d0ed5393d"
+    },
+    {
+      "file": "apps/editor/src/state/useAutosave.ts",
+      "sha256": "d8ecf14d661b803f68eaf2ab7596af7a0786d3dce856b8d5ed4dea39f49168b4"
+    },
+    {
+      "file": "apps/editor/src/state/useImagePlacement.ts",
+      "sha256": "7ad853e781be8e3cafcf3c1d980b69ddbc89eba3c9d650a1a710cf87116dc0b8"
+    },
+    {
+      "file": "apps/editor/src/state/useProjectFonts.ts",
+      "sha256": "2dc4a3591f3ab0219f689462397793d8a7bb497ca46ea3ff2c981efd6a9f175e"
+    },
+    {
+      "file": "apps/editor/src/state/webcamPreview.ts",
+      "sha256": "89d4e4cd577eec56086d384aeee85a05ad52a7d58a207433f0693c611520a922"
+    },
+    {
+      "file": "apps/editor/src/types/build-info.d.ts",
+      "sha256": "55cdca94affebdf6ec77ef4a09b42f27c0cb077c3e8bdf7b7ec06bf1ed8515d8"
+    },
+    {
+      "file": "apps/editor/src/types/file-system-access.d.ts",
+      "sha256": "ac7935f5dfc599e9ab7e74d95eb959248d203dd31a29197c4e25ddea01c4ef9b"
+    },
+    {
+      "file": "apps/mcp-server/package.json",
+      "sha256": "fe35d66117454d3789f66e61f07d529d831594911820d45ef55585833aa5a77a"
+    },
+    {
+      "file": "apps/mcp-server/src/agent/areaReference.ts",
+      "sha256": "eaed48ecd0c044f4366e0250b186075ac301f55e707d909164ff19fb90b35472"
+    },
+    {
+      "file": "apps/mcp-server/src/agent/chatAgent.ts",
+      "sha256": "99d5fe7428d58a147bfbc0b4b0f316928f7ac5fb46ca2e9fb39de40992c77c6f"
+    },
+    {
+      "file": "apps/mcp-server/src/agent/codexAdapter.ts",
+      "sha256": "5ff744d3d1ec14acd96102572a232675f0fffadf8d67b91f4a02cedbb1e11449"
+    },
+    {
+      "file": "apps/mcp-server/src/agent/config.ts",
+      "sha256": "cbcdca1153f13466550e4085c0bcbbba5ae130b2eaaf1ff7ee214acb92bebf29"
+    },
+    {
+      "file": "apps/mcp-server/src/agent/providerAdapters.ts",
+      "sha256": "9305fbdfebd0d063a3db1aa5794e97ec72b261483dc408cd54c37b5a043528a5"
+    },
+    {
+      "file": "apps/mcp-server/src/agent/types.ts",
+      "sha256": "4e43cf5c3561a442672bd09ae3d40ab98a4e68f158dfb8be6dd1f3b8c19b8437"
+    },
+    {
+      "file": "apps/mcp-server/src/editorBridge.ts",
+      "sha256": "4e46c5b853673af282e502593d2c85d8cd0cda93a1bf0aef11970f40c3473103"
+    },
+    {
+      "file": "apps/mcp-server/src/index.ts",
+      "sha256": "4e29583f37d7447fea214a63b5150a2828f06e74661514589ef3e8b79ba38fe9"
+    },
+    {
+      "file": "apps/mcp-server/src/mcpMain.ts",
+      "sha256": "7bf5a736d2f8caa8ea98a01834390981c1e616641e7856714c819a6dffb3a46d"
+    },
+    {
+      "file": "apps/mcp-server/src/mcpServer.ts",
+      "sha256": "94a9212787c6699ead6f9007d90210c57db13bcdfede1f4bf7c86b36e696dead"
+    },
+    {
+      "file": "apps/mcp-server/src/schemas.ts",
+      "sha256": "547560788b209bb8b85e21a55d80311d24aa4e69ed4adb685edc0b12d33189b1"
+    },
+    {
+      "file": "apps/mcp-server/src/standalone.ts",
+      "sha256": "1c87c55f5ddb81a2b75310dedb61c446f7dcf3dcca12f1ea166be6d6db7dfaa4"
+    },
+    {
+      "file": "apps/mcp-server/src/standaloneConfig.ts",
+      "sha256": "0bf80f3499240c73494e6325a4a4c1e8cda695e892ef9c0e520292829bcd2820"
+    },
+    {
+      "file": "apps/mcp-server/src/staticEditor.ts",
+      "sha256": "f0ab2c102ac77930d64f9c1735a8a229cbc96920cdf66f05858ac34a78c50b17"
+    },
+    {
+      "file": "apps/mcp-server/src/workspace.ts",
+      "sha256": "bbdedcafd166722eaafeed591bcacab7fc76c9f2c62092cd37d8a4dc34fab083"
+    },
+    {
+      "file": "design-kit/compiled-field-baseline.json",
+      "sha256": "f6759e840421df01055c1daa8a1786389a39e8a32f3d6f988242ed9311d9fd28"
+    },
+    {
+      "file": "design-kit/compiled-field-decisions.json",
+      "sha256": "031b2258d7a14eb90736a304768c47f9b12897557b5998a5c3e83bdc36df699f"
+    },
+    {
+      "file": "design-kit/evidence-decisions.json",
+      "sha256": "347fc42002403cd4d6db65bff675c4247b6b021c4f124fa842ee3d33666753a8"
+    },
+    {
+      "file": "fixtures/ograf-schema/README.md",
+      "sha256": "d4f0fff7e33e09de98c097adab68b44a19d72c1b69bf6739cfed578a07aca670"
+    },
+    {
+      "file": "fixtures/ograf-schema/action.json",
+      "sha256": "de584407b40ca0ce4b040d8ab7c9bfa4e72476fab3c00e0323be13857a7b9125"
+    },
+    {
+      "file": "fixtures/ograf-schema/boolean.json",
+      "sha256": "8bc62e2dd405e473da39b726235330aea71232a4fe49b202de2c771fe0aa29fc"
+    },
+    {
+      "file": "fixtures/ograf-schema/comparison-evidence.json",
+      "sha256": "41437498e99c0e092bc1a9192001571ec1fb79dd5a92a8d0519bd996a3c0a161"
+    },
+    {
+      "file": "fixtures/ograf-schema/gdd-basic-types.json",
+      "sha256": "676f7acf7dfaaf6d1f63f124dee23c64f5f38051154d5a5740fe9f0224d47b03"
+    },
+    {
+      "file": "fixtures/ograf-schema/gdd-object.json",
+      "sha256": "f839710108843b71c446ddc73587a2ea0b10623c6a3bb2339456c37e22df2078"
+    },
+    {
+      "file": "fixtures/ograf-schema/gdd-types.json",
+      "sha256": "a8efad17c0a05b6443d229242cbe642b40aa3ab89b56b52d1c9352546e1978c6"
+    },
+    {
+      "file": "fixtures/ograf-schema/graphics-schema.json",
+      "sha256": "2a26408fe36c1e6d77f9fd0b059401260ae442b769da2ea99023c29bdbf3a98f"
+    },
+    {
+      "file": "fixtures/ograf-schema/number.json",
+      "sha256": "0afc5ac3cc861112b0e43a6df77372bea974623dcf274f11f430a02dc262467f"
+    },
+    {
+      "file": "fixtures/ograf-schema/provenance.json",
+      "sha256": "7a60b6e6f4ef57bc10b24660182be75b64f092173ec14aa5ce9916ef908fc1db"
+    },
+    {
+      "file": "package-lock.json",
+      "sha256": "721d86dc4acff5a8cb057dd5819aaa0d4a6a4c4036c3f1e367898358d2a8add7"
+    },
+    {
+      "file": "package.json",
+      "sha256": "d672975a3dd2282a3f1ec5890b52610d778d027dbb370fc35f1b1aff3185d90d"
+    },
+    {
+      "file": "packages/agent-tools/package.json",
+      "sha256": "4448492d31b2445dfe7fa7d3044a221ff5939896c64b06e8f7975f52698f1b98"
+    },
+    {
+      "file": "packages/agent-tools/src/chatReferences.ts",
+      "sha256": "97c08032e883c14291aa81ed4c2abe6e74b1f2096ba95134f60b3f323d38e9e0"
+    },
+    {
+      "file": "packages/agent-tools/src/generatedInAppPrompt.ts",
+      "sha256": "3bb54b2be0128f102866d86f9984ab8eb80b85b3b8e5edf02570081abbbfc39d"
+    },
+    {
+      "file": "packages/agent-tools/src/inAppPromptProjection.ts",
+      "sha256": "62f40e7b28563b681dc41cfb7d7fc6f03b57dd55c3ae5a17c861b1c27f225fd7"
+    },
+    {
+      "file": "packages/agent-tools/src/inAppTools.ts",
+      "sha256": "3f6afc48f8955496373418c111ec5f014cb936bea6ed4ec926ec5804c135be3e"
+    },
+    {
+      "file": "packages/agent-tools/src/index.ts",
+      "sha256": "497c108ea4ab551990d0f8f279d09d820ba3b12fdfaf13db0c7b942f014026ba"
+    },
+    {
+      "file": "packages/agent-tools/src/ports.ts",
+      "sha256": "f67b6383d846fb25e29e44416eb59964b9547eb6a9c6c76094ab07ac125c647f"
+    },
+    {
+      "file": "packages/agent-tools/src/projectFiles.ts",
+      "sha256": "057c67892dc9f18cec3fafb0ad8fa4b9588f19f00a5c2c3206e88c3dca1554b7"
+    },
+    {
+      "file": "packages/agent-tools/src/schemas.ts",
+      "sha256": "c2a8d845751c0d9f35a9bdc3d87cdc5f1c39b4a3b6243352445eca79f23ab837"
+    },
+    {
+      "file": "packages/agent-tools/src/templateSetSchemas.ts",
+      "sha256": "59599a3eb9759518186afaafc8502937b7e5faea669dbef662b30f88d910d7a4"
+    },
+    {
+      "file": "packages/agent-tools/src/toolRecords.ts",
+      "sha256": "dd282b11937f7bee03f69ed3ae183eaf072cb71a836e76ef4a278c9c73424b1e"
+    },
+    {
+      "file": "packages/authoring-core/package.json",
+      "sha256": "fa3fef4830ec0c49464f464cfdaeac94a4704a0d0c4569325ef1c3c9f0bc17dd"
+    },
+    {
+      "file": "packages/authoring-core/src/index.ts",
+      "sha256": "e090b932dc27310f438aac4195c4f58d8822b2a675097b8137a78343925cf952"
+    },
+    {
+      "file": "packages/authoring-core/src/operations.ts",
+      "sha256": "edf76454c32f17835acd5d903f7cad9dc4b93d495f71a89cb7c52c5e97a2360d"
+    },
+    {
+      "file": "packages/authoring-core/src/renderFrame.ts",
+      "sha256": "0087d7c612bb6f87ba9db689dd3832ea41507acd99d8077bbbe8426b7c04f307"
+    },
+    {
+      "file": "packages/authoring-core/src/session.ts",
+      "sha256": "204c336d6a27b53ed3115a09019dbfcda580e715bdc3b7804d37b5da5fb7e2b7"
+    },
+    {
+      "file": "packages/authoring-core/src/types.ts",
+      "sha256": "fbe0f2dd06bd4ffb0b2229572e46796aaaebcd77c867c9ea1df6f37271bb683f"
+    },
+    {
+      "file": "packages/codegen/package.json",
+      "sha256": "a10402857b0f8bab2b326fb20690024740aa69189f8f510a008cfb104fee9fda"
+    },
+    {
+      "file": "packages/codegen/src/assembleManifest.ts",
+      "sha256": "76524acfd4708344e67e1402292fc41fd29d9d0e38615269b9b09682a66fac03"
+    },
+    {
+      "file": "packages/codegen/src/buildExportArtifacts.ts",
+      "sha256": "77ae48d9636d398321f0aea04b99cd8047e472528ac9b2bb38f4522e7d159e46"
+    },
+    {
+      "file": "packages/codegen/src/compileDataSchema.ts",
+      "sha256": "8a7422ad9e60ff7f34ae606cad19dbf1dccc3acabd1676ff5529a0c6ff99671e"
+    },
+    {
+      "file": "packages/codegen/src/compileDescriptor.ts",
+      "sha256": "0a1fb4bd269b4ddfeb62296cb7d84ddba65629a069d9099e6198276fe88c145f"
+    },
+    {
+      "file": "packages/codegen/src/exportProfiles.ts",
+      "sha256": "eeda2cc87cbe95ad92bf572535700c1e9f5ef66c85934807b40741e43bf76374"
+    },
+    {
+      "file": "packages/codegen/src/index.ts",
+      "sha256": "d2e2c1f6da0ce1f77fb0388403f73b08afad962ca168535f2e71dd094ac1879b"
+    },
+    {
+      "file": "packages/codegen/src/runtimeLicenses.ts",
+      "sha256": "6a03338772bf66d1404e09220d60e7a6b81a7196783817c0e58153bd662f5e0a"
+    },
+    {
+      "file": "packages/ograf-runtime/package.json",
+      "sha256": "c101e9cfd3747876959650922d8632f52fd40703dced0c7bdfc84f9f6e21ec07"
+    },
+    {
+      "file": "packages/ograf-runtime/src/GraphicElement.ts",
+      "sha256": "0c45d578192066f6dbc6908c49ed00dee37b25ebf0b6f8cca67cfb6474a08945"
+    },
+    {
+      "file": "packages/ograf-runtime/src/autoLayoutRendering.ts",
+      "sha256": "0f2dee02ef2a69f6ea44cc91a5427cc6bc1617e12572d566d9ba6b9718794bc2"
+    },
+    {
+      "file": "packages/ograf-runtime/src/buildRuntimeTimeline.ts",
+      "sha256": "500d65c5e6d2e1b63aa2d94f3bf8c3ace22b9ea6731d791ce4ecc699f82af4e4"
+    },
+    {
+      "file": "packages/ograf-runtime/src/chartPresentation.ts",
+      "sha256": "06bb79d4a383d3a0dda622f6c275e63b88042f6680d2a1c08006768a8c5f2182"
+    },
+    {
+      "file": "packages/ograf-runtime/src/chartProviderTypes.ts",
+      "sha256": "f23a275baefdd4bad44173b0a1c85f5d18b73f8ccd2cb1969661dc877fcc7da7"
+    },
+    {
+      "file": "packages/ograf-runtime/src/chartRendering.ts",
+      "sha256": "9d70d989cbb48e9fc669f15dca9287b564e531ca812e6710f9e2fc42dd8d9309"
+    },
+    {
+      "file": "packages/ograf-runtime/src/documentFonts.ts",
+      "sha256": "3f2cbda71cfac7caf52802f2f6840b8b9302ae8468d5b319464c0cb14b92b38d"
+    },
+    {
+      "file": "packages/ograf-runtime/src/easing.ts",
+      "sha256": "df962814902b9ea66e7ce039763b3a0e2160bf0abfdc6c40d0f5625e6d46d47c"
+    },
+    {
+      "file": "packages/ograf-runtime/src/effectCompositing.ts",
+      "sha256": "fa917dadfecd431532a21af331d58ac2158766711907fb8f391e7385f22d679d"
+    },
+    {
+      "file": "packages/ograf-runtime/src/fontFamily.ts",
+      "sha256": "6dc78dbca6361fd67eadd9c9e9249a4f7c2b9a8bdf56771a696114a58f09c1d8"
+    },
+    {
+      "file": "packages/ograf-runtime/src/index.ts",
+      "sha256": "8dd933e1460f722c8f44703da88ddfeea66e7fdd83a73de95a7a6816f3551494"
+    },
+    {
+      "file": "packages/ograf-runtime/src/lifecycle.ts",
+      "sha256": "633fd9c7edf72fff19e55186a76a8921a0bce1fe01ca20c843e8695ce4be644a"
+    },
+    {
+      "file": "packages/ograf-runtime/src/loopRendering.ts",
+      "sha256": "91c62a57214624765526476f28982d3587245e35268cfccef8ced513eddc3596"
+    },
+    {
+      "file": "packages/ograf-runtime/src/maskRendering.ts",
+      "sha256": "70e37c75d672aa58c9973a41834e22f9b4cc5bcc3676ecf2d5be6ae6bc34281d"
+    },
+    {
+      "file": "packages/ograf-runtime/src/mediaCueRuntime.ts",
+      "sha256": "403e57bafc0a659a0d422f99c7c314f0234a1b53110dec8597db7493195381a6"
+    },
+    {
+      "file": "packages/ograf-runtime/src/mediaPaintRendering.ts",
+      "sha256": "6cc60b1873fcfb29100af2a8ebf861afb8c538d080f340b8a24fb70f8511507c"
+    },
+    {
+      "file": "packages/ograf-runtime/src/mediaTimeline.ts",
+      "sha256": "895c5e504f12fcd0ed7d3fadc43409b6c08e7ec940b230750193050fc67f3139"
+    },
+    {
+      "file": "packages/ograf-runtime/src/motionPathRendering.ts",
+      "sha256": "3176eacbe71bbc89fbbf321789b25c55d56eb0a73e9f3e85d2155f88118deb79"
+    },
+    {
+      "file": "packages/ograf-runtime/src/patternRendering.ts",
+      "sha256": "bfd6694549c2ef1472a885687c2da08664fc10f0f18ca82097d6d4f598471d5c"
+    },
+    {
+      "file": "packages/ograf-runtime/src/renderElement.ts",
+      "sha256": "edfefaf5b63d6b27bf68cb081302f0711feb81df8552b4e5c111ba0f52408218"
+    },
+    {
+      "file": "packages/ograf-runtime/src/revealPresentation.ts",
+      "sha256": "24437ebd04dd9e03d94f3f98ec1599bfac437831a33c48cb770495c82e96491c"
+    },
+    {
+      "file": "packages/ograf-runtime/src/runtimeBindings.ts",
+      "sha256": "b2bba4158c581f05769a25bbe7c821e1644ee566ad1b2bd3a8aec7189aa3e6fc"
+    },
+    {
+      "file": "packages/ograf-runtime/src/runtimeCollections.ts",
+      "sha256": "d89252cc8a5d18a62a40e5ca54bc107f9b8f6a95556dd23eeb4371c3c04bca55"
+    },
+    {
+      "file": "packages/ograf-runtime/src/runtimeVisualRules.ts",
+      "sha256": "f35cdbdab69f7924e8d0387b827009afa01314817ae06c67fc132c0d63bb71e1"
+    },
+    {
+      "file": "packages/ograf-runtime/src/shaderAnimationRendering.ts",
+      "sha256": "cf05129642161a756520065e11fd0aa157720bd5c9d8cd3ec3daacfc20393b98"
+    },
+    {
+      "file": "packages/ograf-runtime/src/shaderEffectCompositing.ts",
+      "sha256": "9f9fb5876152908f6d954fa5a32eadc38be83eb9c15ce0247f0385695fc5be59"
+    },
+    {
+      "file": "packages/ograf-runtime/src/shaderPaintMask.ts",
+      "sha256": "7cf139a79f01b71fda5745b259650ebdc322234c18c574806082c19bd211c12b"
+    },
+    {
+      "file": "packages/ograf-runtime/src/shaderPaintRendering.ts",
+      "sha256": "dfd3e5dfd5abef855bf4fda502d1b80360df953459d79fea35cc5d712c5d7596"
+    },
+    {
+      "file": "packages/ograf-runtime/src/shaderRendering.ts",
+      "sha256": "27b909ca91637a55fd434b722a4296f2665d7d27f0359ffa4ad05b8925efdf8e"
+    },
+    {
+      "file": "packages/ograf-runtime/src/sourceCropRendering.ts",
+      "sha256": "a6d67c6c9c50675476d1069adf93afa10ea43f365c26f1dcf9e86c3d3be02125"
+    },
+    {
+      "file": "packages/ograf-runtime/src/textAnimationRendering.ts",
+      "sha256": "5890b4803a4828a301fad7e8cf365ea4700646ca17a007e78318a48d41e9b2c0"
+    },
+    {
+      "file": "packages/ograf-runtime/src/textLayout.ts",
+      "sha256": "805b13dbea420f4ffca1ff0861b1c731f76121b35e3b75bd1354558e85111255"
+    },
+    {
+      "file": "packages/ograf-types/package.json",
+      "sha256": "0e8f69e07be854e0c7ee44d4130df3e679deda15294bf6b416b4f0c9d938fc41"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "sha256": "84987e5db9f201bc5d3fd587f29293717b9238ff4fd855917818fbb743206c84"
+    },
+    {
+      "file": "packages/ograf-types/src/index.ts",
+      "sha256": "f42e1685ff583f7348ca8ed66be5ac6f18cca77ba9ac12fe174866f2be4c04c2"
+    },
+    {
+      "file": "packages/scene-model/package.json",
+      "sha256": "a6c24f65ef9685816173e55dec5f3d79afd87a4106d4ba1ad21325f94d821387"
+    },
+    {
+      "file": "packages/scene-model/src/animationPresetPlugins.ts",
+      "sha256": "dd7cb63a588c1b5ac643d0e609a14c46e19d8e1c4899a4ad37dbfc76a1e350fe"
+    },
+    {
+      "file": "packages/scene-model/src/animationRetime.ts",
+      "sha256": "99fa30fc123fdb605928adaab75c38dda8ef6250fbca667d528c681f03eb015a"
+    },
+    {
+      "file": "packages/scene-model/src/assets.ts",
+      "sha256": "85c0e7e8f79710b1e8f3ae4723a97bf2b73ee873b0e5bcce14619de623e14be9"
+    },
+    {
+      "file": "packages/scene-model/src/authoredTransform.ts",
+      "sha256": "b586da7244b6917f6072eec76190f3554e10f3090dce21cbc08cad547125b0bb"
+    },
+    {
+      "file": "packages/scene-model/src/autoLayout.ts",
+      "sha256": "332735964a4092871304cff51fa5ce5d51bcad7a668f5c6c2c14de91caa3716d"
+    },
+    {
+      "file": "packages/scene-model/src/blendModes.ts",
+      "sha256": "2e0d232214bcc8acbd9f5666d3e9bed29d907e47a762ca659ea0f0f32926c50a"
+    },
+    {
+      "file": "packages/scene-model/src/boundPaint.ts",
+      "sha256": "77b070e77c085d8b91e9b736eab643b16ff4a8ceac38f2c464381b2708551367"
+    },
+    {
+      "file": "packages/scene-model/src/broadcastQa.ts",
+      "sha256": "9a0cccd7b955f4a18ad353c0387065b251e394c3631ef72aba55b3cacdd19105"
+    },
+    {
+      "file": "packages/scene-model/src/broadcastRecipes.ts",
+      "sha256": "97c37c68a62d09a1ae9f792f0cb33c0ad8ae4c0e4dd9caddc6071a9af6e555c3"
+    },
+    {
+      "file": "packages/scene-model/src/chartAnimation.ts",
+      "sha256": "36236ba65dbe2e30702baa9a9f17ee8f58e5bcacd9915bd1464c959dbd054036"
+    },
+    {
+      "file": "packages/scene-model/src/chartData.ts",
+      "sha256": "65fc5f35f80b9f003e9cc1bf87818db38bb4868b027b93c0a258f03152bde72a"
+    },
+    {
+      "file": "packages/scene-model/src/clipping.ts",
+      "sha256": "c3e982eb16581a2098d8a7d64b8cfb2dc8bb72d31c419b80c019f2ba48d8d387"
+    },
+    {
+      "file": "packages/scene-model/src/components.ts",
+      "sha256": "92c1ed2ffe15e8baedb8852cfd43bb6b35a01d68a8db906e32f85b95f6dff037"
+    },
+    {
+      "file": "packages/scene-model/src/cornerRadii.ts",
+      "sha256": "dad3551373fc0416452787b4cd01dc34acd75703045db8a5e1415405118a41ab"
+    },
+    {
+      "file": "packages/scene-model/src/crop.ts",
+      "sha256": "e08b53257f58eb608799fe80c43f9eee8d98a38fbe49ee29e06830518f372f35"
+    },
+    {
+      "file": "packages/scene-model/src/designQa.ts",
+      "sha256": "4a45a1677afd285dd287cb3c5072121e8330fcd63408540445088f374b39edb8"
+    },
+    {
+      "file": "packages/scene-model/src/designSystem.ts",
+      "sha256": "5fdb3db068d6c80a09ac70ce7b2131f0ee71f88d037ecf5c2d947e004cfee104"
+    },
+    {
+      "file": "packages/scene-model/src/designerBindings.ts",
+      "sha256": "f06923722ee31de83660db65413e413c099efb0f01cbf5ff3711c6f57947bb6b"
+    },
+    {
+      "file": "packages/scene-model/src/effectRendering.ts",
+      "sha256": "ed212448696a65dc2476bae06a9e476ba3bae92c28c7bce49c8ef6eaa4f568c0"
+    },
+    {
+      "file": "packages/scene-model/src/effectStack.ts",
+      "sha256": "92fe2e02ac11cfe1dd59ac7e346037b25cfac6f58515fc520ed1bc9498fc0714"
+    },
+    {
+      "file": "packages/scene-model/src/factory.ts",
+      "sha256": "20e92399a2b938bbe3c1ecc743f6296588bd981099baf2e60ee6a5a3fc73f62b"
+    },
+    {
+      "file": "packages/scene-model/src/fieldSchema.ts",
+      "sha256": "114538638f46a1423c2971b4749eed847bfce82437c502aa058b452384a0cc53"
+    },
+    {
+      "file": "packages/scene-model/src/id.ts",
+      "sha256": "65fbaccf6a2b3a24d619d5fc149cf55ace9c740df1f350a326e5983feecf95ba"
+    },
+    {
+      "file": "packages/scene-model/src/index.ts",
+      "sha256": "329b42b13d0af588855b4253fc47b281afa20df39d0ded2a28397f6ef8818557"
+    },
+    {
+      "file": "packages/scene-model/src/keyframeTiming.ts",
+      "sha256": "792ce8d982437bc94af8bf892e86622f058622395877aaad07e1be5cc75e4140"
+    },
+    {
+      "file": "packages/scene-model/src/layerAnimation.ts",
+      "sha256": "c29a1bac8254d6746c2b11338783dd2c422e7a2aea0f4da5c1a4f27d068d4a0f"
+    },
+    {
+      "file": "packages/scene-model/src/layerCrop.ts",
+      "sha256": "d5fad0abb278d86e50f0cf79ffff23d4b894b1c6cf0077f5ac107881440ab5bf"
+    },
+    {
+      "file": "packages/scene-model/src/layerEffects.ts",
+      "sha256": "490b160940bec74e6d1ef6f58a13ae5d7c14d74f580d131f0b6f58f1ba2a0f44"
+    },
+    {
+      "file": "packages/scene-model/src/layerMotion.ts",
+      "sha256": "7d0fca4c3a113f4948ab8a87e873437751401084a01f03714eb4e1cb3a330476"
+    },
+    {
+      "file": "packages/scene-model/src/layout.ts",
+      "sha256": "5b4a71b6c21f2498595bf863d85cc964c32d93f7562a093609f31a7cecc141a1"
+    },
+    {
+      "file": "packages/scene-model/src/lifecycleRetime.ts",
+      "sha256": "04b0716f8d72826e9cdc32d7d21ba2adab8b7ea623c1a24576be730fefeaff73"
+    },
+    {
+      "file": "packages/scene-model/src/loopAnimation.ts",
+      "sha256": "bf26b1ceac9278ad56af0149bcb41d714a8da04b5f830fe68b13d5843ae4d685"
+    },
+    {
+      "file": "packages/scene-model/src/lottie.ts",
+      "sha256": "e2486440c9f1e86a9a5064e14111c8612be5bc4ffe3c6aa951d5e3a719877c33"
+    },
+    {
+      "file": "packages/scene-model/src/masking.ts",
+      "sha256": "3982e5ab8267de5ad8cf2e94ab366b9ac1ce1cca0a94261a37631f03f87cf509"
+    },
+    {
+      "file": "packages/scene-model/src/mediaCue.ts",
+      "sha256": "533f982f4b7a9554dd90887b2e75af859f5a6b6dd6503c7cdbbb9a8d12191fb2"
+    },
+    {
+      "file": "packages/scene-model/src/mediaPaint.ts",
+      "sha256": "0b4574ab4cb3b7c7da624466e23620a960448d05d756015785319145f9c4fe7e"
+    },
+    {
+      "file": "packages/scene-model/src/migrations.ts",
+      "sha256": "7c847289dd4640bf6bbad8ac68fa2401ec5bef5ed8031384ffdd653be990c8e9"
+    },
+    {
+      "file": "packages/scene-model/src/motionPath.ts",
+      "sha256": "2d1122a93c707b15c33d50814431681fbf7f626cda24c938bbd020f39270ca33"
+    },
+    {
+      "file": "packages/scene-model/src/motionPresets.ts",
+      "sha256": "70ecf13365b424de04ffe84df8d4caa4dd85ca5b0f5c9a76a054bacfa964c97b"
+    },
+    {
+      "file": "packages/scene-model/src/paint.ts",
+      "sha256": "9ea0eb4bfeab2520df1cef64dbdf6e832c5094cb9d3d0acb7605ebf286aca873"
+    },
+    {
+      "file": "packages/scene-model/src/pathEditing.ts",
+      "sha256": "569d610ea0abfaaf9a6ad7fa0a44ca6a1b4e3cfbd1cee689dff3936a9f3d0622"
+    },
+    {
+      "file": "packages/scene-model/src/pathStretch.ts",
+      "sha256": "fbc87057d74527b9c8c77ee427aa3ddf938e8e44007d3475c83279d525720cb8"
+    },
+    {
+      "file": "packages/scene-model/src/patternLighting.ts",
+      "sha256": "191fece4dbd25d93c4de8daf2d948e2a569b514173e3a85fed33ab6dbc48ffa9"
+    },
+    {
+      "file": "packages/scene-model/src/patternPresets.ts",
+      "sha256": "fc58c3eea469d3e40741ad5a8783e89ee1e83373b4aa311decc3d683e36587ba"
+    },
+    {
+      "file": "packages/scene-model/src/playoutCompatibility.ts",
+      "sha256": "1df606f0fac732752c51d20c39d35ce8a1a388ceb46bd45c26352f73e79dafa4"
+    },
+    {
+      "file": "packages/scene-model/src/projectSource.ts",
+      "sha256": "7cd92e4b4ede259116e871baa6a83a852a0ea2225985f378aea008266df7c737"
+    },
+    {
+      "file": "packages/scene-model/src/projectThumbnail.ts",
+      "sha256": "522d2e2525a2fef9373916b31f425a443307dcd8fb3d8cf0b7e932f5e7926b67"
+    },
+    {
+      "file": "packages/scene-model/src/rendererPluginModule.ts",
+      "sha256": "abb7e5cf93a6ff6ea10837d07b204740d7327a43f283887068b88a39ea350e0c"
+    },
+    {
+      "file": "packages/scene-model/src/rendererPlugins.ts",
+      "sha256": "aa633b0b7130da1ae68faeeb51fcb5cdee5e7b165cefab1d25f38968b03c0da5"
+    },
+    {
+      "file": "packages/scene-model/src/repeaterRecipes.ts",
+      "sha256": "1551fdaa3b5ad4154b33b1302a6c3ff993271d6941f74e53285806863c446f6b"
+    },
+    {
+      "file": "packages/scene-model/src/safeAreas.ts",
+      "sha256": "4d206e25d5b9e313e63d099c3fc64411b5eb5740cac6b38e73447d7e374a14fa"
+    },
+    {
+      "file": "packages/scene-model/src/semanticRecipes.ts",
+      "sha256": "660be42a0dd6fad5fb9fcafb3b85ecc9af54d58ae674cace987fa15fd6651df4"
+    },
+    {
+      "file": "packages/scene-model/src/shader.ts",
+      "sha256": "8720cb7b8e628e21c33214e485f269e6cab985c76c7f2435611053112ebaf60f"
+    },
+    {
+      "file": "packages/scene-model/src/shaderAnimation.ts",
+      "sha256": "2826449e313daa60d032f858c19d9730adc8afd451e26518b925f0657d776ca5"
+    },
+    {
+      "file": "packages/scene-model/src/shaderFields.ts",
+      "sha256": "dffb0b577f31e048d2780d9cb7a844cfe37bd052e8e392ffd18c7aaf2c462a5b"
+    },
+    {
+      "file": "packages/scene-model/src/shaderPackPlugins.ts",
+      "sha256": "fdd31f82372ff8277c7f6a29cafe03e6404740ab2bd68950ebc23dfab242aaa8"
+    },
+    {
+      "file": "packages/scene-model/src/shaderParameters.ts",
+      "sha256": "d9303f08f8d95bfce5b8f0cfb7e14eab1a9af794f598fe74883ab4a2b2bb3269"
+    },
+    {
+      "file": "packages/scene-model/src/stylePackColorLinks.ts",
+      "sha256": "33eddc5ef0dd4068db9c4588ffd729672363a3e8216dc1937eaf5a87b4595f20"
+    },
+    {
+      "file": "packages/scene-model/src/stylePackPalette.ts",
+      "sha256": "6a78754152076caf95bcada2f9d564c9badcb51a935c1630f68e2743eeef86a0"
+    },
+    {
+      "file": "packages/scene-model/src/stylePackRestore.ts",
+      "sha256": "471f76aadd9f2787288a262c6b93b3add5e1aa7ec93b88894f63cf1982cc8eef"
+    },
+    {
+      "file": "packages/scene-model/src/stylePacks.ts",
+      "sha256": "a345c1b21a570999a0a7cc4ba9b380d6c648d2150b1b8e88c7cfadce4614dd5a"
+    },
+    {
+      "file": "packages/scene-model/src/svgBundleImport.ts",
+      "sha256": "8b716b845d954afc0fbdec6e266cb6f2459c49001281fb533c42b1228758a088"
+    },
+    {
+      "file": "packages/scene-model/src/svgMask.ts",
+      "sha256": "7a10910f3555c396cc3b983615087a3779bfb768c0209c9bf28ec0343a7f951c"
+    },
+    {
+      "file": "packages/scene-model/src/svgPaint.ts",
+      "sha256": "e318a2cf041261fb744499d75c6690a17cfb0e0088b870037a81ff1b027c4c0b"
+    },
+    {
+      "file": "packages/scene-model/src/textAnimation.ts",
+      "sha256": "013e8eaf1203789fb56bd492c4a802b0f98b489252de05d883749486c7a18683"
+    },
+    {
+      "file": "packages/scene-model/src/tiling.ts",
+      "sha256": "3e5c6dd24fbbd3c408f974a36ad33c599144e360fe30b9d7e888786245c78d15"
+    },
+    {
+      "file": "packages/scene-model/src/tilingSvg.ts",
+      "sha256": "7da964c6b1c05ff98656e8a02609196176be42cb33293dfb881170a2aab886c4"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "sha256": "98fe6d19f89fee2560282c222e1d09e63db717b1cb5dcb2f12904ba78f4779f2"
+    },
+    {
+      "file": "packages/scene-model/src/visualRules.ts",
+      "sha256": "8228ad471060a14f7dc977501fca69ccf3979454c75bc6ab575adba6041ca894"
+    },
+    {
+      "file": "packages/ui-kit/package.json",
+      "sha256": "78bbd65764f0294d7c14ceba7b64d9ece8b4d02c70e7a54485c3a1e2a9c9609e"
+    },
+    {
+      "file": "packages/ui-kit/src/index.ts",
+      "sha256": "fd3f5a074c613c610133044ea266dda2120b498ae5222e8a703eca927be4e4bf"
+    },
+    {
+      "file": "packages/validation/package.json",
+      "sha256": "09f8a019b29a4ba05b9744372e2936b38ada2e0df0b20b514a06741d4ce75d11"
+    },
+    {
+      "file": "packages/validation/src/index.ts",
+      "sha256": "9d7534381c88ce02063e01e547b61b78b2e2c6b0631061305b9bfa0257dace5f"
+    },
+    {
+      "file": "packages/validation/src/officialSchemas.ts",
+      "sha256": "10738a869f631c54cced28800c2e6307d3d39d210390080cab6c79aa4433806f"
+    },
+    {
+      "file": "packages/validation/src/validateManifest.ts",
+      "sha256": "66dea279f7504312878e155daeabf563679d7f720c4e96ea31b270040a5e9887"
+    },
+    {
+      "file": "packages/validation/src/validateProject.ts",
+      "sha256": "0be59f3c20a411a30065b6c63e052f9895245aced1dd1d6c27627155978af964"
+    },
+    {
+      "file": "scripts/design-kit/acceptance-ledger.ts",
+      "sha256": "0c25a86d91614322b4ff7ca138dc463260a5ad5f01e533095a36d6d8b0cb1ea7"
+    },
+    {
+      "file": "scripts/design-kit/asset-kinds.ts",
+      "sha256": "bf0a940de5b7d7e1349973f96c4202d03cb09bc93b1d38911a50de26316d31e5"
+    },
+    {
+      "file": "scripts/design-kit/bound-fill-audit.ts",
+      "sha256": "f1d1299a88d24ed042b9d74166f8e1a61845007c16e2fb848aaa8679c277ef1f"
+    },
+    {
+      "file": "scripts/design-kit/browser-layout-audit.ts",
+      "sha256": "75bb751687cc808560f92c524afdb91d6d41b30d2084f29d6c5034330d5c162c"
+    },
+    {
+      "file": "scripts/design-kit/canonical-runner-inputs.ts",
+      "sha256": "61bc13505367b595761d65d92699a881b6fff3ef41eb3d6b6abe9f2e4df0bb10"
+    },
+    {
+      "file": "scripts/design-kit/cli.ts",
+      "sha256": "5e76ad998d9b2ed4c744b78da05292e23517bf7ad3e5344b21b83951a27e8320"
+    },
+    {
+      "file": "scripts/design-kit/compiled-field-coverage.ts",
+      "sha256": "497c1197f2b0f5b939b3933908180f4b1c263d68b3b875fa8d1d2351d336d35d"
+    },
+    {
+      "file": "scripts/design-kit/connected-workspace.ts",
+      "sha256": "0afdf020f7e6d31c9313f29b2879a2aace9a6fc9301c2b466967bc42feeea837"
+    },
+    {
+      "file": "scripts/design-kit/coverage.ts",
+      "sha256": "f74a8d80026d9e8bda6d4f7a224a7c838262c98e82e05b785556eb7c26f8b1e8"
+    },
+    {
+      "file": "scripts/design-kit/design-input-archive.ts",
+      "sha256": "4f65be41aeb0771fac4d34f9d8fe2370ad43bfc0ce595da47a65756641ae91c1"
+    },
+    {
+      "file": "scripts/design-kit/diagnostics.ts",
+      "sha256": "661c01620f5f3a4bef8f5b8a233d2bda8f6b0dff6d4658c1c2b9f70865b72c23"
+    },
+    {
+      "file": "scripts/design-kit/evidence-matrix.ts",
+      "sha256": "05ea3e9822e306b95a33e92242a88c4dd525ecc6b988d12a62a69a236de876e6"
+    },
+    {
+      "file": "scripts/design-kit/examples.ts",
+      "sha256": "74f2e57c8ffcc930586b59408b178db7972ba1a769c4231f5f3aa88dee40f1b2"
+    },
+    {
+      "file": "scripts/design-kit/feature-runtime-evidence-probe.ts",
+      "sha256": "ac2fd853cfc4c0ad524d6bef610d88e1f7405e0fa67488521e8156d2b4e2b842"
+    },
+    {
+      "file": "scripts/design-kit/field-contracts.ts",
+      "sha256": "407c9b23f49c0b2ed70b979a77ec4ba454ece8919734fd721d43014e7c95d5ad"
+    },
+    {
+      "file": "scripts/design-kit/headless-probe.ts",
+      "sha256": "d474076643ce7029006765f146c56bb71606faa416c6e2f6c16481bb090aa545"
+    },
+    {
+      "file": "scripts/design-kit/imported-render-probe.ts",
+      "sha256": "862a940d817d6a0424fd792c0bb463aa35408a56f7d7094f42a8f6b189151642"
+    },
+    {
+      "file": "scripts/design-kit/imported-render-roundtrip.ts",
+      "sha256": "5c38a464ffca6bb1a02ff1fa08ca2881b74ce55d42c9ab33bd09da7df573defc"
+    },
+    {
+      "file": "scripts/design-kit/intent-contracts.ts",
+      "sha256": "8326116e3760c4e27fd2122096980a2bdc989c92201f25a9abc5103130e480ab"
+    },
+    {
+      "file": "scripts/design-kit/kit.ts",
+      "sha256": "7001dd0c23c687a13840e715692e453b27e5115c29f387d8ede29329cfae8d82"
+    },
+    {
+      "file": "scripts/design-kit/live-connection.ts",
+      "sha256": "e949b0d72ad51a31543fb0ab53ca4ae1696a538e7a743145dd2feeb656a39b3d"
+    },
+    {
+      "file": "scripts/design-kit/matte-probe-storage.ts",
+      "sha256": "a48daec2f37040bca988e37f29ba4a4dd949108f99872c4aec17ee4ee2e8f33e"
+    },
+    {
+      "file": "scripts/design-kit/metric-units.ts",
+      "sha256": "32291ec5f50a0ed9390d4d7cf6a6d2c3cebff60c14e8588b0df078dc08037bc5"
+    },
+    {
+      "file": "scripts/design-kit/native-design-probe.ts",
+      "sha256": "00ec8b2b097323e66bd278e339019424c80013fd195406fb2841a4b103fe4e83"
+    },
+    {
+      "file": "scripts/design-kit/native-probe-args.ts",
+      "sha256": "3cafff3cd6e7236f42d29c4adadcc1c87710938f22f23be7ee7ef74ffe781add"
+    },
+    {
+      "file": "scripts/design-kit/non-realtime-probe-plan.ts",
+      "sha256": "aef950ca304a10c0b5b493add5dd34374c10a7ea77e68c3a66376a06c0509f8f"
+    },
+    {
+      "file": "scripts/design-kit/overflow-wrap-browser-probe.ts",
+      "sha256": "cd4e419aa9a7f89809bd19f6cd09e6a621cab710b148e1393a75f4793feb4212"
+    },
+    {
+      "file": "scripts/design-kit/probe-launcher.ts",
+      "sha256": "559b2d0a9aa61813fadc4b09aa22e1c631c42240c9c1dd3b55b9effc6db8580f"
+    },
+    {
+      "file": "scripts/design-kit/probe-script-arguments.ts",
+      "sha256": "430e547222fbed505f1875c9748b319a9a70ab6feb28ae6b975ce2826d53e29c"
+    },
+    {
+      "file": "scripts/design-kit/project-root.ts",
+      "sha256": "4780dd639cc7e2ccc864ab35d49b8b5a81563eae16bf92fff3b2aa65fb83d4c1"
+    },
+    {
+      "file": "scripts/design-kit/realtime-matte-probe.ts",
+      "sha256": "009edcb03bd48bac1ff356f9c2b1ec6c1b7e341fc24da425b383733b42a6490e"
+    },
+    {
+      "file": "scripts/design-kit/realtime-style-observer-contract.ts",
+      "sha256": "d63b005998263fc0b9edb066a50c059d29bb35c0e60449b6dfa768ab83a86272"
+    },
+    {
+      "file": "scripts/design-kit/runtime-cases.ts",
+      "sha256": "7df910b813f4003105c49a783c12f2b02390f8ebddf92387145566f17e26247f"
+    },
+    {
+      "file": "scripts/design-kit/runtime-roundtrip-probe.ts",
+      "sha256": "a03940492474e8e2714890e66592cf3ae999629fe63c384322754605734374dc"
+    },
+    {
+      "file": "scripts/design-kit/runtime-update-payload-state.ts",
+      "sha256": "daf16c710c7327d6999b3be16be30a954ce4c334cb0c541d43e9fe1c4254d3bc"
+    },
+    {
+      "file": "scripts/design-kit/scheduled-opacity-audit.ts",
+      "sha256": "1bd9b9bd16e32d3f1b2dd0e083e99ccf5792c2241010e40f508c34b4810cbba0"
+    },
+    {
+      "file": "scripts/design-kit/schema.ts",
+      "sha256": "d368b85eccd4a8b8e49c68f1160ac60d776f681e09653bbcc3e56d7fc84e04a7"
+    },
+    {
+      "file": "scripts/design-kit/semantic-resource-normalizer.ts",
+      "sha256": "4cead30b071c4026e8de13fa006491f15abe7e500b7646b5f04901c8ed4c86ae"
+    },
+    {
+      "file": "scripts/design-kit/shader-parameter-evidence-assertions.ts",
+      "sha256": "79a9af5e2cada745dd85c18f9a742937b94521bea197059c25c2c97fa1414b8b"
+    },
+    {
+      "file": "scripts/design-kit/source-types.ts",
+      "sha256": "92f6e31cb7f02f68be5fb83bc4435413068147d8e3abbfe8d1e988d0abf8a136"
+    },
+    {
+      "file": "scripts/design-kit/standard-provenance.ts",
+      "sha256": "23f487fc5b00a9a5c5c8f0b66894451ae1ca6f2faf5d817b0205e74c7d8ba3e3"
+    },
+    {
+      "file": "scripts/design-kit/submission-cleanup.ts",
+      "sha256": "65b9c966ee2a82d1b5de4a7ab2aa93ae53548bb0b30ea293977624753cad3242"
+    },
+    {
+      "file": "scripts/design-kit/text-boundary-coverage.ts",
+      "sha256": "25ec1d8840dc0d3c18455728d42cc67b269e2b481114c1787eb2af720c860de8"
+    },
+    {
+      "file": "scripts/design-kit/text-layout-probe.ts",
+      "sha256": "450cd4f56306c4c9f2e46995adda697a38d0d0a9c7b9538b1463e56649f8a6a5"
+    },
+    {
+      "file": "scripts/design-kit/transparent-runtime-audit.ts",
+      "sha256": "2d164b5a8aa6caed86e70844a47cee9cecbbf9147874fa93937cc70d18aa8a08"
+    },
+    {
+      "file": "scripts/design-kit/tsconfig.json",
+      "sha256": "4e0cc621d98d317c5fd934403373ac5ee9f6af01c123c69db82de0a1d1e21706"
+    },
+    {
+      "file": "scripts/design-kit/ui-adopted-project-inputs.ts",
+      "sha256": "21f24f22052d8e9969bfcafd26f6955a504c5681c0092a9f6c092b7db40fe584"
+    },
+    {
+      "file": "scripts/design-kit/ui-import-adoption-inputs.ts",
+      "sha256": "52e98659ca46e447fc1b91561cea48bb7b3093460280fa7c310c201cc0d2864b"
+    },
+    {
+      "file": "scripts/design-kit/ui-import-adoption-probe.ts",
+      "sha256": "d80fffb16aac33a0c23944979009e4cbcb38e80e1d84ab3ed5e4b06c324bb6f7"
+    },
+    {
+      "file": "scripts/design-kit/visual-review-gallery-cli.ts",
+      "sha256": "ec61f39fbbf705fbbf5d00d1a8242a8c9da51d7709d139cb90e3329994382f0e"
+    },
+    {
+      "file": "scripts/design-kit/visual-review-gallery.ts",
+      "sha256": "c97abd237b56b4770a14fe574cd1bdd713d4951c4ff6f0f954eca693ae9d94e5"
+    },
+    {
+      "file": "scripts/design-kit/vitest.config.ts",
+      "sha256": "6a76b0b72e31ef4b1c6619d6ca717e2f8292fcca4feda4204d6b71f3b3432b56"
+    },
+    {
+      "file": "scripts/design-kit/workspace-cli.ts",
+      "sha256": "afd07a7d2e76df845b95ee09389123c2bdf314321664de954248804cfc0fc3a0"
+    },
+    {
+      "file": "scripts/design-kit/workspace.ts",
+      "sha256": "65b775d9dc25e3acbb16388ce7036187d8c90a1e36e8417aa40ab6cc3c96ef9e"
+    },
+    {
+      "file": "skills/ograf-authoring/SKILL.md",
+      "sha256": "b7852b9ab399688da81b19228772ca201eab76478b831accd79f5c836dc68856"
+    },
+    {
+      "file": "skills/ograf-authoring/references/animation-plugins.md",
+      "sha256": "d4295e43be7f4e850a7e2bbd66ca42c2ea6c9263a67352e58aec915bae32920d"
+    },
+    {
+      "file": "skills/ograf-authoring/references/charts.md",
+      "sha256": "cc9b0dff7c959f43c1c71360a8aba5b5c60bf94dbfcd062a204240ac861d65d9"
+    },
+    {
+      "file": "skills/ograf-authoring/references/detached-windows.md",
+      "sha256": "c63b3cd9c50ee096dad7966b3c6d26b90cfebb56f756e51bb150374b7921d2d4"
+    },
+    {
+      "file": "skills/ograf-authoring/references/effects-stack.md",
+      "sha256": "73d2a40857f5f2fbd7f3de79f06160418d5b94b695250c02dfa87f3375bc05b4"
+    },
+    {
+      "file": "skills/ograf-authoring/references/examples.md",
+      "sha256": "4bfd8fcd3f062e808a781889cd9872f8a778eaf9e55eaaab2051546e74d83bde"
+    },
+    {
+      "file": "skills/ograf-authoring/references/layer-motion.md",
+      "sha256": "3cc640831dd84b29373215dbd4f2322cdd315353614ea08958b9e0de7f41db92"
+    },
+    {
+      "file": "skills/ograf-authoring/references/media-paints.md",
+      "sha256": "dc36070d2483a304f723b742761643aa8d89bda83b50bd10dfc49992490bd33e"
+    },
+    {
+      "file": "skills/ograf-authoring/references/ograf-invariants.md",
+      "sha256": "2c848c605697fd08dc6acdd87ca704e400661542a16c38d525d88dc34422a8bf"
+    },
+    {
+      "file": "skills/ograf-authoring/references/path-editing.md",
+      "sha256": "b28bd6641f2e13d4b5ae71c9d2fde11aaa0b6b4e880f72ddc7e5988ba744e109"
+    },
+    {
+      "file": "skills/ograf-authoring/references/renderer-plugins.md",
+      "sha256": "d55976090cee02b14efd989fdb8649dff4938e12d8ed56369512dc68ddd70ef4"
+    },
+    {
+      "file": "skills/ograf-authoring/references/setup.md",
+      "sha256": "9c4d3a131e715040fdb7716495e9466ad825aaa4e1692bcb2b21487e34b959b6"
+    },
+    {
+      "file": "skills/ograf-authoring/references/shader-plugins.md",
+      "sha256": "bb6b0fa7eb20e5501920a95851770ccbe54be626a99a677d488db1755dae27ea"
+    },
+    {
+      "file": "skills/ograf-authoring/references/shaders-and-patterns.md",
+      "sha256": "7d0659622b8ff5de5068232f53d4a614d35758dc18c541c82fba7917dad7638a"
+    },
+    {
+      "file": "skills/ograf-authoring/references/shared-lighting.md",
+      "sha256": "3bd827c07cc804718060e75670228d6803c5bf761402c6ff70c77e06f0a3f38e"
+    },
+    {
+      "file": "skills/ograf-authoring/references/style-packs.md",
+      "sha256": "1356bfa53a58b8883a5cefcc86035e12b49e0c9f92c12a9818e518dd1c23e44e"
+    },
+    {
+      "file": "skills/ograf-authoring/references/template-sets-and-crops.md",
+      "sha256": "cb12d68e3ce88373c963129b12a79937c6b9fde65385b8734d5a821ddd98fe8a"
+    },
+    {
+      "file": "skills/ograf-authoring/references/tool-workflows.md",
+      "sha256": "2163adc9c712b2189d65eec8c7a022067d74d4bb817fb0968d7369c2662deba9"
+    },
+    {
+      "file": "skills/ograf-authoring/references/visual-rules.md",
+      "sha256": "076d95c484a05ecc9e9273a53c28cb639397d46e63e9ab7e2b7f55a2a3dc480e"
+    }
+  ]
+}

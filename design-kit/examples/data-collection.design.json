@@ -1,0 +1,450 @@
+{
+  "formatVersion": 2,
+  "stage": "example",
+  "delivery": {
+    "profile": "dual",
+    "renderer": "Studio generated Web Component; browser validation pending",
+    "operatorNotes": [
+      "Contract demonstration; apply complete operator payloads to native fields."
+    ]
+  },
+  "target": {
+    "studioVersion": "0.23.0-rc.1",
+    "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79"
+  },
+  "brief": {
+    "name": "Contract example — bounded object-array collection",
+    "intent": "A small functional example demonstrating native structure, tokens, nested data and measurable motion; no reference-board fidelity claim.",
+    "hierarchy": [
+      "Headline",
+      "Supporting role",
+      "Signal edge"
+    ],
+    "references": [],
+    "visualReview": [
+      "Verify hierarchy over bright and dark video.",
+      "Verify actual loaded font, long Turkish text and clipping during entrance.",
+      "Verify update readability without unrelated layer flashes."
+    ],
+    "limitations": [
+      "Uses an explicit system font for a dependency-free example; production fonts should be packaged.",
+      "Numeric passing does not certify font rendering, visual design, or playout.",
+      "Metrics below measure the authored prototype; runtime-expanded instances and active-item counts need playback checks."
+    ]
+  },
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 60,
+    "backgroundColor": "transparent",
+    "updateTransitionFrames": 9
+  },
+  "lifecycle": {
+    "steps": [
+      "On air"
+    ],
+    "transitions": [
+      {
+        "durationFrames": 28,
+        "easing": "cubic-out"
+      },
+      {
+        "durationFrames": 18,
+        "easing": "cubic-in"
+      }
+    ]
+  },
+  "assets": [],
+  "batches": [
+    {
+      "name": "Prototype",
+      "operations": [
+        {
+          "type": "add_data_field",
+          "fieldType": "array",
+          "key": "rows",
+          "required": true,
+          "defaultValue": [
+            {
+              "label": "HOME",
+              "value": 0
+            },
+            {
+              "label": "AWAY",
+              "value": 12
+            }
+          ],
+          "constraints": {
+            "maxItems": 3
+          },
+          "items": {
+            "key": "row",
+            "fieldType": "object",
+            "defaultValue": {
+              "label": "TEAM",
+              "value": 0
+            },
+            "properties": [
+              {
+                "key": "label",
+                "fieldType": "text",
+                "required": true,
+                "defaultValue": "TEAM",
+                "constraints": {
+                  "maxLength": 20
+                }
+              },
+              {
+                "key": "value",
+                "fieldType": "integer",
+                "required": true,
+                "defaultValue": 0
+              }
+            ]
+          }
+        },
+        {
+          "type": "add_layer",
+          "kind": "text",
+          "name": "row-label",
+          "transform": {
+            "x": 96,
+            "y": 120,
+            "width": 320,
+            "height": 50
+          },
+          "element": {
+            "content": "TEAM",
+            "color": "#14243a",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": 32,
+            "minFontSize": 24,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "verticalAlign": "middle",
+            "autoFit": "shrink-to-fit",
+            "overflowPolicy": "ellipsis"
+          }
+        },
+        {
+          "type": "add_layer",
+          "kind": "text",
+          "name": "row-value",
+          "transform": {
+            "x": 430,
+            "y": 120,
+            "width": 100,
+            "height": 50
+          },
+          "element": {
+            "content": "0",
+            "color": "#14243a",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": 40,
+            "minFontSize": 30,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "verticalAlign": "middle",
+            "autoFit": "shrink-to-fit",
+            "overflowPolicy": "ellipsis"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bind grouped collection",
+      "operations": [
+        {
+          "type": "group_layers",
+          "layerIds": [
+            "$layer:row-label",
+            "$layer:row-value"
+          ]
+        },
+        {
+          "type": "set_layer_bindings",
+          "layerName": "row-label",
+          "bindings": [
+            {
+              "fieldKey": "rows",
+              "sourcePath": [
+                "label"
+              ],
+              "targetProperty": "content"
+            }
+          ]
+        },
+        {
+          "type": "set_layer_bindings",
+          "layerName": "row-value",
+          "bindings": [
+            {
+              "fieldKey": "rows",
+              "sourcePath": [
+                "value"
+              ],
+              "targetProperty": "content"
+            }
+          ]
+        },
+        {
+          "type": "create_runtime_collection",
+          "name": "Score rows",
+          "fieldKey": "rows",
+          "layerNames": [
+            "row-label",
+            "row-value"
+          ],
+          "capacity": 3,
+          "offsetPerItem": {
+            "x": 0,
+            "y": 64
+          },
+          "overflow": "truncate"
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "row-label",
+          "property": "opacity",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0,
+              "easing": "linear"
+            },
+            {
+              "frame": 28,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 46,
+              "value": 0,
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "row-value",
+          "property": "opacity",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0,
+              "easing": "linear"
+            },
+            {
+              "frame": 28,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 46,
+              "value": 0,
+              "easing": "linear"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dataCases": [
+    {
+      "name": "Two rows",
+      "payload": {
+        "rows": [
+          {
+            "label": "HOME",
+            "value": 0
+          },
+          {
+            "label": "AWAY",
+            "value": 999
+          }
+        ]
+      },
+      "expectedSchema": "valid",
+      "bindings": [
+        {
+          "layer": "row-value",
+          "itemIndex": 0,
+          "property": "content",
+          "expected": "0"
+        },
+        {
+          "layer": "row-value",
+          "itemIndex": 1,
+          "property": "content",
+          "expected": "999"
+        }
+      ],
+      "collections": [
+        {
+          "name": "Score rows",
+          "activeItems": 2
+        }
+      ]
+    },
+    {
+      "name": "Empty collection",
+      "payload": {
+        "rows": []
+      },
+      "expectedSchema": "valid",
+      "collections": [
+        {
+          "name": "Score rows",
+          "activeItems": 0
+        }
+      ]
+    },
+    {
+      "name": "Over capacity",
+      "payload": {
+        "rows": [
+          {
+            "label": "TEAM",
+            "value": 0
+          },
+          {
+            "label": "TEAM",
+            "value": 0
+          },
+          {
+            "label": "TEAM",
+            "value": 0
+          },
+          {
+            "label": "TEAM",
+            "value": 0
+          }
+        ]
+      },
+      "expectedSchema": "invalid",
+      "collections": [
+        {
+          "name": "Score rows",
+          "activeItems": 3
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "row-baseline-alignment",
+      "layer": "row-label",
+      "frames": [
+        28
+      ],
+      "metric": "y",
+      "operator": "eq",
+      "expected": {
+        "layer": "row-value",
+        "metric": "y",
+        "offset": 0
+      },
+      "tolerance": 0.001
+    },
+    {
+      "id": "column-gap",
+      "layer": "row-value",
+      "frames": [
+        28
+      ],
+      "metric": "x",
+      "operator": "eq",
+      "expected": {
+        "layer": "row-label",
+        "metric": "right",
+        "offset": 14
+      },
+      "tolerance": 0.001
+    },
+    {
+      "id": "row-out",
+      "layer": "row-label",
+      "frames": [
+        46
+      ],
+      "metric": "opacity",
+      "operator": "eq",
+      "expected": 0,
+      "tolerance": 0.001
+    }
+  ],
+  "domains": {
+    "visualStructure": {
+      "status": "used",
+      "plan": "Demonstrate the native visualStructure operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "elements": {
+      "status": "used",
+      "plan": "Demonstrate the native elements operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "typography": {
+      "status": "used",
+      "plan": "Demonstrate the native typography operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "paintEffects": {
+      "status": "used",
+      "plan": "Demonstrate the native paintEffects operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "brandKit": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise brandKit; it is not a complete production design."
+    },
+    "data": {
+      "status": "used",
+      "plan": "Demonstrate the native data operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "repeatedData": {
+      "status": "used",
+      "plan": "Demonstrate the native repeatedData operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "timelineMotion": {
+      "status": "used",
+      "plan": "Demonstrate the native timelineMotion operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "rulesActions": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise rulesActions; it is not a complete production design."
+    },
+    "assetsMedia": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise assetsMedia; it is not a complete production design."
+    },
+    "advancedRendering": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise advancedRendering; it is not a complete production design."
+    },
+    "delivery": {
+      "status": "used",
+      "plan": "Demonstrate the native delivery operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    }
+  }
+}

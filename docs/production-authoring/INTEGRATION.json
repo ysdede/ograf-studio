@@ -1,0 +1,46 @@
+{
+  "format": "ograf-fork-integration/v1",
+  "upstreamRepository": "https://github.com/savasalkim/ograf-studio",
+  "upstreamBranch": "dev",
+  "upstreamCommit": "bb584b006b3bddd3f5433d46775970b4a34778da",
+  "forkRepository": "https://github.com/yd-zd/ograf-studio",
+  "integrationBranch": "integration/production-authoring",
+  "originalDistributionSnapshot": "0f83c5ca36aa66258cf1d23a1ca4622a36bcac13",
+  "preservedCustomizedSnapshot": "efd3c8853864205e5972edc7efdbfc26a4672a52",
+  "strategy": "Port reviewed changes onto upstream dev; the unrelated local snapshot history is not an ancestor.",
+  "retained": [
+    "Upstream 0.23 template sets, charts, crop, plugins and scene tree",
+    "Authoring skill, source-derived design contracts, validators and bounded fixtures",
+    "Text layout, numeric fonts, font metadata, box-shadow and scheduled runtime fixes",
+    "MCP capture resilience, external-root support and export/import resource contracts",
+    "Reusable project-root adapter templates and source-locked MCP design workspace bootstrap"
+  ],
+  "excluded": [
+    "Personal creative workspaces and reference designs",
+    "Large footage and showcase videos",
+    "Historical execution reports, local diaries and migration logs",
+    "Installed dependencies, build outputs and private machine settings"
+  ],
+  "verification": {
+    "coreTests": "1890 passed across 273 files",
+    "agentToolsAfterSchemaRestoration": "49 passed",
+    "mcpTests": "60 passed; catalogue transport timeout excluded and investigated separately",
+    "workspaceTypecheck": "passed",
+    "runtimeBuild": "passed",
+    "editorBuild": "passed",
+    "lint": "passed with warnings",
+    "nativeSmoke": "Numeric/data passed; native project certification, captures, save and export observed. Visual and complete runtime acceptance remain partial.",
+    "designKitTests": "330 passed across 52 files",
+    "designKitTypecheck": "passed",
+    "compiledFieldReview": "107 of 107 fields reviewed; zero missing operation decisions",
+    "workspaceBootstrap": "Live SDK create and duplicate rejection passed; filesystem root/linked-path guards tested; five adapter relocation tests passed",
+    "inAppPrompt": "Deterministic projection ~9618 estimated tokens under an explicit 9700-token budget; source-only bootstrap guidance excluded"
+  },
+  "knownLimitations": [
+    "DesignPackage batches do not envelop template-set get/update MCP commands.",
+    "Source-derived coverage is not proof of visual fidelity or all-feature production acceptance.",
+    "Generated repositoryPath fields retain snapshot provenance; portable bootstraps must resolve the actual physical checkout.",
+    "Inherited HTTP/SSE catalogue transport issue: raw catalogue response succeeds, while SDK listTools can fail with malformed chunk framing on this Windows environment. The failing baseline test is recorded, not made passing by increasing timeouts."
+  ],
+  "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79"
+}

@@ -1,0 +1,74 @@
+{
+  "runtime": {
+    "nonRealtime": {
+      "samples": [
+        {
+          "path": "non-realtime-update-midpoint-frame-28.png",
+          "metrics": {
+            "layers": [
+              {
+                "id": "layer-7073a4ca-f4d0-4697-ba24-88d3fb0d0963",
+                "name": "panel",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-90135b53-3a8b-497e-99a5-bd913e2c7196",
+                "name": "signal-rail",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-772160ff-0ef9-48e3-9ba3-b9fc3ad9fcc4",
+                "name": "live-flag",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-a9d6f089-05fa-4690-be43-e7af5349046a",
+                "name": "live-dot",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-515aff55-ea61-48b9-b809-6f561a1d4698",
+                "name": "live-label",
+                "content": {
+                  "inlineOpacity": "",
+                  "opacity": "1"
+                }
+              },
+              {
+                "id": "layer-20ebdfda-8e6a-4623-aec0-cd621dfa87ef",
+                "name": "headline",
+                "content": {
+                  "inlineOpacity": "2.22045e-16",
+                  "opacity": "2.22045e-16"
+                }
+              },
+              {
+                "id": "layer-0368d5e1-b463-4520-98aa-a1cee545ea67",
+                "name": "source",
+                "content": {
+                  "inlineOpacity": "2.22045e-16",
+                  "opacity": "2.22045e-16"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "boundDataAssertions": {
+        "status": "pass"
+      }
+    }
+  }
+}

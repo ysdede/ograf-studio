@@ -209,6 +209,29 @@ describe('exported package resource resolution', () => {
     expect(artifacts.mainJs).toContain('artwork/custom.resource');
   });
 
+  it('continues packaging license text attached to non-font assets', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const licenseText = 'Licensed asset terms\nExact non-font license bytes.';
+    composition.assets.push(
+      createAsset({
+        id: 'licensed-artwork',
+        name: 'Licensed artwork',
+        kind: 'image',
+        mimeType: 'image/png',
+        dataUri: 'data:image/png;base64,aGVsbG8=',
+        licenseText,
+      }),
+    );
+
+    const artifacts = buildExportArtifactsWithRuntime(project, composition, runtime);
+    expect(artifacts.resources).toContainEqual({
+      path: 'licenses/licensed-artwork-LICENSE.txt',
+      data: licenseText,
+      base64: false,
+    });
+  });
+
   it('packages media paint clips once and resolves them relative to normal and blob modules', () => {
     const project = createProject();
     const composition = project.compositions[0]!;

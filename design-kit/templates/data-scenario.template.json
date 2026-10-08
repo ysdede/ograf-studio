@@ -1,0 +1,103 @@
+[
+  {
+    "type": "add_data_field",
+    "fieldType": "object",
+    "key": "presenter",
+    "label": "Presenter",
+    "description": "Presenter identity; send the complete object when updating.",
+    "required": true,
+    "defaultValue": { "name": "HOST NAME", "role": "Presenter" },
+    "properties": [
+      {
+        "key": "name",
+        "fieldType": "text",
+        "label": "Name",
+        "required": true,
+        "defaultValue": "HOST NAME",
+        "constraints": { "minLength": 1, "maxLength": 32 }
+      },
+      {
+        "key": "role",
+        "fieldType": "text",
+        "label": "Role",
+        "required": false,
+        "defaultValue": "Presenter",
+        "constraints": { "maxLength": 48 }
+      }
+    ]
+  },
+  {
+    "type": "add_data_field",
+    "fieldType": "integer",
+    "key": "score",
+    "label": "Score",
+    "required": true,
+    "defaultValue": 0,
+    "constraints": { "minimum": 0, "maximum": 999, "step": 1 }
+  },
+  {
+    "type": "add_data_field",
+    "fieldType": "boolean",
+    "key": "enabled",
+    "label": "On air",
+    "required": true,
+    "defaultValue": false
+  },
+  {
+    "type": "add_layer",
+    "kind": "text",
+    "name": "Presenter name",
+    "transform": { "x": 100, "y": 100, "width": 480, "height": 64 },
+    "element": {
+      "content": "Authored fallback",
+      "fontFamily": "Arial, sans-serif",
+      "fontSize": 48,
+      "color": "#ffffff"
+    }
+  },
+  {
+    "type": "add_layer",
+    "kind": "text",
+    "name": "Score value",
+    "transform": { "x": 100, "y": 180, "width": 120, "height": 64 },
+    "element": {
+      "content": "—",
+      "fontFamily": "Arial, sans-serif",
+      "fontSize": 48,
+      "color": "#ffffff"
+    }
+  },
+  {
+    "type": "add_layer",
+    "kind": "text",
+    "name": "On-air state",
+    "transform": { "x": 100, "y": 260, "width": 180, "height": 48 },
+    "element": {
+      "content": "OFF",
+      "fontFamily": "Arial, sans-serif",
+      "fontSize": 28,
+      "color": "#ffffff"
+    }
+  },
+  {
+    "type": "set_layer_bindings",
+    "layerName": "Presenter name",
+    "bindings": [{ "fieldKey": "presenter", "targetProperty": "content", "sourcePath": ["name"] }]
+  },
+  {
+    "type": "set_layer_bindings",
+    "layerName": "Score value",
+    "bindings": [{ "fieldKey": "score", "targetProperty": "content" }]
+  },
+  {
+    "type": "set_layer_bindings",
+    "layerName": "On-air state",
+    "bindings": [
+      {
+        "fieldKey": "enabled",
+        "targetProperty": "content",
+        "valueMap": { "false": "OFF", "true": "ON" }
+      }
+    ]
+  }
+]

@@ -1,0 +1,20 @@
+# OGraf project workspace instructions
+
+Find the repository root containing `ograf-projects.json`. Start with:
+
+```text
+node tools/ograf.mjs info
+node tools/ograf.mjs doctor
+```
+
+After cloning or moving either repository, bind the actual Studio checkout:
+
+```text
+node tools/ograf.mjs bootstrap --studio-source <actual Studio checkout>
+```
+
+Open the canonical source `skills/ograf-authoring/SKILL.md` and linked design-kit workflow at the physical paths printed by `info` or `.ograf/agent-context.md`. The tracked workspace skill adapters point agents there; do not duplicate or infer the source authoring contract here.
+
+The configured projects repository root is the MCP workspace root for assets, references, designs, outputs, and evidence. Individual design workspaces live below `design-workspaces/<name>`. Before editing or using MCP tools, confirm the intended project path and confirm MCP health reports the projects root. Use the source workspace/bootstrap operation to select a design workspace if available; verify its resolved path before authoring. Keep the root binding intact.
+
+Use `node tools/ograf.mjs` for init, validation, diagnostics, apply, probes, evidence, and acceptance checks. Read source guides for image/video, motion, and delivery requirements. Never hand-write native `.ogs` or `.ograf.zip` files; save/export through certified Studio operations. A source check or successful test does not establish visual approval.

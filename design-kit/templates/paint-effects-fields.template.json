@@ -1,0 +1,154 @@
+{
+  "templateKind": "human-fillable-paint-effects-input-card",
+  "nativeSchema": false,
+  "purpose": "Capture paint and effect decisions for translation into native OGraf Studio operations. This card is not an operation payload, scene schema, or second DSL.",
+  "sourceRelativeReferences": [
+    "design-kit/generated/FIELD_GUIDE.md",
+    "design-kit/generated/source-types.json",
+    "packages/agent-tools/src/schemas.ts",
+    "packages/scene-model/src/effectStack.ts",
+    "skills/ograf-authoring/references/effects-stack.md",
+    "skills/ograf-authoring/references/shaders-and-patterns.md",
+    "packages/scene-model/src/effectRendering.ts",
+    "design-kit/PAINT_AND_EFFECTS_GUIDE.md",
+    "design-kit/reports/lower-box-shadow-route-20261002.json",
+    "design-kit/reports/native-box-shadow-mask-feasibility-20261002.json"
+  ],
+  "sampleValuesAreExamples": true,
+  "inputs": {
+    "targetLayer": {
+      "requiredWhen": "Any paint/effect change is requested.",
+      "type": "exact existing native layer ID or unique name",
+      "sampleValue": "Replace with the ID or exact unique name returned by get_project/inspect_scene",
+      "nativeMapping": "operation.layerId or operation.layerName",
+      "dependency": "Never invent a layer ID. Confirm the target element kind supports the intended paint slot."
+    },
+    "fillPaint": {
+      "requiredWhen": "A fill change is requested.",
+      "type": "solid color string or strict native gradient object; specialized shader/media forms only where elementSchemas permit them",
+      "sampleValue": {
+        "type": "linear",
+        "angle": 20,
+        "stops": [
+          {
+            "offset": 0,
+            "color": "#123456",
+            "opacity": 1
+          },
+          {
+            "offset": 1,
+            "color": "#89ABCD",
+            "opacity": 0.8
+          }
+        ]
+      },
+      "nativeMapping": "update_element.patch.fill",
+      "dependency": "Gradient stop offsets and opacity are 0..1; at least two stops. Read elementSchemas and current layer state before selecting shader/media paint."
+    },
+    "textOutline": {
+      "requiredWhen": "A text outline change is requested.",
+      "type": "solid stroke color/width, or separate shader stroke paint where explicitly intended",
+      "sampleValue": {
+        "strokeColor": "#FFFFFF",
+        "strokeWidth": 2
+      },
+      "nativeMapping": "update_element.patch.strokeColor, strokeWidth; shader outline uses strokePaint",
+      "dependency": "A shader outline needs nonzero strokeWidth. Absent strokePaint uses strokeColor; ordinary gradient outlines are not represented by strokePaint."
+    },
+    "layerBlend": {
+      "requiredWhen": "A composition-local layer blend is requested.",
+      "type": "native layer blend enum from generated operation contract",
+      "sampleValue": "screen",
+      "nativeMapping": "native layer blend property through its declared operation",
+      "dependency": "Static blend against lower composition layers; does not blend against the external video bed. Effect blend has a different enum."
+    },
+    "effects": {
+      "requiredWhen": "When one or more ordered per-layer effects are requested.",
+      "type": "ordered decisions: effect type, enabled/bypass choice, blend mode/opacity, catalog parameters",
+      "sampleValue": [
+        {
+          "effectType": "glow",
+          "name": "Accent halo",
+          "enabled": true,
+          "blendMode": "screen",
+          "blendOpacity": 0.6,
+          "params": {
+            "radius": 12,
+            "color": "#A8D8FF",
+            "opacity": 0.35
+          }
+        }
+      ],
+      "nativeMapping": "add_effect, then update_effect/reorder_effects using returned effect IDs",
+      "dependency": "New effects default bypassed. Resolve generated ID and supported properties from add_effect results/native state before further operations. Maximum stack is 16."
+    },
+    "bindingsAndTracks": {
+      "requiredWhen": "An operator field binding, lifecycle key, or local loop is requested.",
+      "type": "existing field reference plus exact returned/declared target path and values",
+      "sampleValue": "Use effects.<returned-effect-id>.radius for a supported numeric effect parameter",
+      "nativeMapping": "set_layer_bindings, set_property_track, or set_loop_property_track",
+      "dependency": "Confirm the field/property exists and type/range matches. Shader-effect controls are not effect-track/runtime-binding targets."
+    },
+    "maskBoundary": {
+      "requiredWhen": "A mask relationship is relevant to the requested paint/effects.",
+      "type": "source layer and native mask intent",
+      "sampleValue": "Use the native set_layer_mask contract after verifying the source layer",
+      "nativeMapping": "set_layer_mask",
+      "dependency": "Separate advanced-rendering operation. Path masks ignore paint/effects; enabled shader-effect layers cannot source alpha masks."
+    },
+    "shadowReference": {
+      "requiredWhen": "A supplied reference or creative brief requests a shadow. Complete this before selecting native effects.",
+      "type": "Reference and review metadata only; not a native operation payload.",
+      "allowedReferenceKinds": [
+        "css-box-shadow",
+        "alpha-drop-shadow",
+        "other-documented-shadow"
+      ],
+      "sampleValue": {
+        "referenceKind": "css-box-shadow",
+        "referencePath": "REPLACE with authoritative source file/reference ID and its SHA-256",
+        "targetLayer": "REPLACE with exact existing native ID/name",
+        "geometrySource": "REPLACE with native bounds or source CSS bounds and units",
+        "offsetXPx": 0,
+        "offsetYPx": 5,
+        "blurPx": 18,
+        "spreadPx": 0,
+        "inset": false,
+        "color": "#000000",
+        "opacity": 0.14,
+        "shape": "rectangular element box",
+        "nativeSupport": "used",
+        "reason": "Native box-shadow candidate; supply exact authoring and artifact acceptance evidence before reporting production readiness."
+      },
+      "units": "Offsets, blur and spread are reference canvas pixels; opacity is 0..1. Record source semantics: CSS box-shadow blur and native drop-shadow radius are not guaranteed equivalent.",
+      "nativeMapping": "CSS border box: add_effect effectType box-shadow at index0 with enabled:true, normal blend and catalog params offsetX/offsetY/blur/spread/color/opacity. Alpha silhouette: drop-shadow uses radius rather than blur/spread. Resolve returned IDs/paths before tracks/bindings; this reference metadata is not an operation.",
+      "dependency": "Choose used or blocked with exact gap. Enabled box-shadow must be the first stack entry and the only enabled box-shadow; non-normal effect blend and enabled shader coexistence reject. Inset is unsupported. Do not substitute alpha drop-shadow or a DOM override for a CSS box-shadow requirement.",
+      "enforcement": "Human input/review card. RequiredWhen text is not enforced by the design-package validator. Carry the support decision into the existing paintEffects domain plan, acceptance requirements and operatorNotes. A blocked field must not be reported production-ready."
+    },
+    "shadowAcceptance": {
+      "requiredWhen": "A shadow is requested by a reference, or a proposed shadow mapping differs from source semantics.",
+      "type": "Artifact-specific rendered comparison and separate review decision; not native scene data.",
+      "sampleValue": {
+        "referenceArtifact": "REPLACE path and SHA-256",
+        "nativeMaster": "REPLACE .ogs path and SHA-256",
+        "nativeExport": "REPLACE certified ZIP path and SHA-256",
+        "renderer": "REPLACE executable/version, viewport, DPR and loaded resources",
+        "context": "REPLACE frame/schedule, payload, layer state and background",
+        "measurements": "REPLACE measured alpha/RGBA deltas, shadow extents, tolerances and comparison-region definition",
+        "diagnosticControls": "REPLACE baseline-repeat and separately labelled effect-isolation evidence if needed",
+        "decision": "pending",
+        "reason": "REPLACE reviewer decision or exact unresolved mismatch"
+      },
+      "nativeMapping": "Evidence envelope and existing domain acceptance/browser/runtime/visual/certification gates. No operation is created from this record.",
+      "dependency": "Numerically matching shadow parameters do not establish pixels. Compare unchanged full outputs; retain any no-shadow or DOM override controls as diagnostics only. A corrected candidate must be authored natively, saved/exported/certified and checked again. Static alpha or exterior pixels alone do not approve full RGBA, text fit, motion, video legibility or production.",
+      "enforcement": "Human review requirement. Machine checks can verify available measured evidence; this card itself is not a validated submission schema and cannot certify a reviewer decision."
+    }
+  },
+  "executionDependencies": [
+    "Read current capabilities and scene/project state; preserve its revision and stable layer identifiers.",
+    "Confirm the exact native paint/effect/property contracts in generated FIELD_GUIDE.md and the running MCP schema.",
+    "Create an effect before referencing its generated ID or properties; keep operation batches revision checked.",
+    "Inspect committed native state. Distinguish authoring/style evidence from browser pixel and runtime/certification evidence.",
+    "When a reference requests a shadow, fill shadowReference/shadowAcceptance and resolve support before applying native operations. Preserve blocked decisions; do not convert diagnostic DOM overrides into deliverables."
+  ]
+}

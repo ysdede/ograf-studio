@@ -1,0 +1,91 @@
+{
+  "title": "Assets and Media human input card",
+  "status": "human-input-required",
+  "instructions": "Replace REPLACE values. This card records decisions; it is not executable scene syntax.",
+  "project": {
+    "purpose": "REPLACE",
+    "targetRenderer": "REPLACE",
+    "runtimeProfile": "realtime",
+    "visualEvidenceReviewer": "REPLACE"
+  },
+  "resources": [
+    {
+      "sourceFile": "REPLACE",
+      "intendedUse": "REPLACE",
+      "formatOrMime": "REPLACE",
+      "nativeKind": "image | media | audio | font | source",
+      "expectedPackagePath": "REPLACE",
+      "licenseName": "REPLACE or unknown",
+      "licenseUrl": "REPLACE or unknown",
+      "licenseTextOrEvidenceReference": "REPLACE or unknown",
+      "redistributionAndEmbeddingAllowed": "yes | no | unknown",
+      "fontFamily": "REPLACE or not-applicable",
+      "fontWeight": "REPLACE or not-applicable",
+      "fontStyle": "normal | italic | oblique | not-applicable",
+      "durationMsFromImport": "REPLACE or not-applicable",
+      "notes": "REPLACE"
+    }
+  ],
+  "imageSequence": {
+    "needed": "yes | no",
+    "frameAssetIdsInOrder": ["REPLACE"],
+    "fps": "REPLACE frames per second",
+    "loop": "REPLACE boolean"
+  },
+  "lottie": {
+    "needed": "yes | no",
+    "completeSelfContainedJsonSupplied": "yes | no | not-applicable",
+    "embeddedImagesAndFontsReviewed": "yes | no | not-applicable",
+    "profileWarningsReviewed": "yes | no | not-applicable"
+  },
+  "mediaCue": {
+    "needed": "yes | no",
+    "name": "REPLACE",
+    "sources": [
+      {
+        "id": "REPLACE",
+        "name": "REPLACE",
+        "kind": "clip | live",
+        "mediaType": "audio | video | not-applicable",
+        "assetIdOrLiveTag": "REPLACE",
+        "fallbackAssetId": "REPLACE or none"
+      }
+    ],
+    "activeSourceId": "REPLACE",
+    "trigger": {
+      "type": "timeline | lifecycle | customAction | manual",
+      "frameZeroBased": "REPLACE or not-applicable",
+      "keyframeId": "REPLACE or not-applicable",
+      "actionId": "REPLACE or not-applicable"
+    },
+    "trimStartMs": "REPLACE milliseconds",
+    "trimEndMs": "REPLACE milliseconds or null",
+    "durationFrames": "REPLACE positive integer or null for derived",
+    "loop": "REPLACE boolean",
+    "speed": "REPLACE multiplier from 0.1 to 16",
+    "volume": "REPLACE linear value from 0 to 1",
+    "muted": "REPLACE boolean",
+    "retrigger": "restart | resume | ignore",
+    "transition": {
+      "type": "cut | crossfade",
+      "durationFrames": "REPLACE nonnegative integer",
+      "audio": "follow-picture | cut | crossfade",
+      "onFailure": "keep-current | fallback | transparent"
+    },
+    "visual": {
+      "targetLayerId": "REPLACE existing paintable layer ID or null for audio",
+      "fit": "cover | contain | fill",
+      "positionX": "REPLACE normalized 0 to 1",
+      "positionY": "REPLACE normalized 0 to 1"
+    }
+  },
+  "evidenceGates": {
+    "resourceBytesAndPackageManifest": "unverified",
+    "licenseAndRedistribution": "unverified",
+    "decodeAndFontGlyphFit": "unverified",
+    "realtimePlaybackAndAudioTiming": "unverified",
+    "liveRendererHookAndFallback": "unverified",
+    "visualReview": "unverified",
+    "nonRealtimePlayback": "unsupported-by-current-media-cue-profile"
+  }
+}

@@ -1,0 +1,638 @@
+{
+  "formatVersion": 2,
+  "stage": "example",
+  "delivery": {
+    "profile": "dual",
+    "renderer": "Studio generated Web Component; browser validation pending",
+    "operatorNotes": [
+      "Contract demonstration; apply complete operator payloads to native fields."
+    ]
+  },
+  "target": {
+    "studioVersion": "0.23.0-rc.1",
+    "sourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79"
+  },
+  "brief": {
+    "name": "Contract example — data-bound lower third",
+    "intent": "A small functional example demonstrating native structure, tokens, nested data and measurable motion; no reference-board fidelity claim.",
+    "hierarchy": [
+      "Headline",
+      "Supporting role",
+      "Signal edge"
+    ],
+    "references": [],
+    "visualReview": [
+      "Verify hierarchy over bright and dark video.",
+      "Verify actual loaded font, long Turkish text and clipping during entrance.",
+      "Verify update readability without unrelated layer flashes."
+    ],
+    "limitations": [
+      "Uses an explicit system font for a dependency-free example; production fonts should be packaged.",
+      "Numeric passing does not certify font rendering, visual design, or playout."
+    ]
+  },
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 60,
+    "backgroundColor": "transparent",
+    "updateTransitionFrames": 9
+  },
+  "lifecycle": {
+    "steps": [
+      "On air"
+    ],
+    "transitions": [
+      {
+        "durationFrames": 28,
+        "easing": "cubic-out"
+      },
+      {
+        "durationFrames": 18,
+        "easing": "cubic-in"
+      }
+    ]
+  },
+  "assets": [],
+  "batches": [
+    {
+      "name": "Brand and data",
+      "operations": [
+        {
+          "type": "set_design_system_name",
+          "name": "Example Paper"
+        },
+        {
+          "type": "upsert_design_token",
+          "key": "surface",
+          "tokenType": "color",
+          "value": "#f3f0e8"
+        },
+        {
+          "type": "upsert_design_token",
+          "key": "ink",
+          "tokenType": "color",
+          "value": "#14243a"
+        },
+        {
+          "type": "upsert_design_token",
+          "key": "signal",
+          "tokenType": "color",
+          "value": "#d62839"
+        },
+        {
+          "type": "add_data_field",
+          "fieldType": "object",
+          "key": "identity",
+          "required": true,
+          "description": "Send the whole object on update to preserve siblings.",
+          "defaultValue": {
+            "name": "DENİZ YILMAZ",
+            "role": "Senior Correspondent"
+          },
+          "properties": [
+            {
+              "key": "name",
+              "fieldType": "text",
+              "required": true,
+              "defaultValue": "DENİZ YILMAZ",
+              "constraints": {
+                "maxLength": 32
+              }
+            },
+            {
+              "key": "role",
+              "fieldType": "text",
+              "required": true,
+              "defaultValue": "Senior Correspondent",
+              "constraints": {
+                "maxLength": 48
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Native elements",
+      "operations": [
+        {
+          "type": "add_layer",
+          "kind": "rectangle",
+          "name": "surface",
+          "transform": {
+            "x": 96,
+            "y": 820,
+            "width": 1050,
+            "height": 156
+          },
+          "element": {
+            "fill": "#f3f0e8"
+          }
+        },
+        {
+          "type": "add_layer",
+          "kind": "rectangle",
+          "name": "edge",
+          "transform": {
+            "x": 96,
+            "y": 820,
+            "width": 10,
+            "height": 156
+          },
+          "element": {
+            "fill": "#d62839"
+          }
+        },
+        {
+          "type": "add_layer",
+          "kind": "text",
+          "name": "headline",
+          "transform": {
+            "x": 138,
+            "y": 845,
+            "width": 750,
+            "height": 58
+          },
+          "element": {
+            "content": "DENİZ YILMAZ",
+            "color": "#14243a",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": 48,
+            "minFontSize": 36,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "verticalAlign": "middle",
+            "autoFit": "shrink-to-fit",
+            "overflowPolicy": "ellipsis"
+          }
+        },
+        {
+          "type": "add_layer",
+          "kind": "text",
+          "name": "role",
+          "transform": {
+            "x": 140,
+            "y": 911,
+            "width": 740,
+            "height": 32
+          },
+          "element": {
+            "content": "Senior Correspondent",
+            "color": "#14243a",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": 26,
+            "minFontSize": 19.5,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "verticalAlign": "middle",
+            "autoFit": "shrink-to-fit",
+            "overflowPolicy": "ellipsis"
+          }
+        },
+        {
+          "type": "set_layer_bindings",
+          "layerName": "headline",
+          "bindings": [
+            {
+              "fieldKey": "identity",
+              "sourcePath": [
+                "name"
+              ],
+              "targetProperty": "content"
+            }
+          ]
+        },
+        {
+          "type": "set_layer_bindings",
+          "layerName": "role",
+          "bindings": [
+            {
+              "fieldKey": "identity",
+              "sourcePath": [
+                "role"
+              ],
+              "targetProperty": "content"
+            }
+          ]
+        },
+        {
+          "type": "bind_design_token",
+          "layerName": "surface",
+          "tokenKey": "surface",
+          "targetProperty": "fill"
+        },
+        {
+          "type": "bind_design_token",
+          "layerName": "edge",
+          "tokenKey": "signal",
+          "targetProperty": "fill"
+        },
+        {
+          "type": "bind_design_token",
+          "layerName": "headline",
+          "tokenKey": "ink",
+          "targetProperty": "color"
+        },
+        {
+          "type": "bind_design_token",
+          "layerName": "role",
+          "tokenKey": "ink",
+          "targetProperty": "color"
+        }
+      ]
+    },
+    {
+      "name": "Grouping clipping and animation",
+      "operations": [
+        {
+          "type": "group_layers",
+          "layerIds": [
+            "$layer:surface",
+            "$layer:edge",
+            "$layer:headline",
+            "$layer:role"
+          ]
+        },
+        {
+          "type": "create_timeline_group",
+          "name": "Example lower third",
+          "layerIds": [
+            "$layer:surface",
+            "$layer:edge",
+            "$layer:headline",
+            "$layer:role"
+          ]
+        },
+        {
+          "type": "set_layer_layout",
+          "layerName": "surface",
+          "clipChildren": true
+        },
+        {
+          "type": "set_layer_layout",
+          "layerName": "headline",
+          "parentId": "$layer:surface"
+        },
+        {
+          "type": "set_layer_layout",
+          "layerName": "role",
+          "parentId": "$layer:surface"
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "surface",
+          "property": "width",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 4,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 18,
+              "value": 1050,
+              "easing": "cubic-out"
+            },
+            {
+              "frame": 36,
+              "value": 1050,
+              "easing": "linear"
+            },
+            {
+              "frame": 46,
+              "value": 1,
+              "easing": "cubic-in"
+            }
+          ]
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "surface",
+          "property": "opacity",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0,
+              "easing": "linear"
+            },
+            {
+              "frame": 8,
+              "value": 1,
+              "easing": "cubic-out"
+            },
+            {
+              "frame": 28,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 46,
+              "value": 0,
+              "easing": "cubic-in"
+            }
+          ]
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "edge",
+          "property": "opacity",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0,
+              "easing": "linear"
+            },
+            {
+              "frame": 8,
+              "value": 1,
+              "easing": "cubic-out"
+            },
+            {
+              "frame": 28,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 46,
+              "value": 0,
+              "easing": "cubic-in"
+            }
+          ]
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "headline",
+          "property": "opacity",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0,
+              "easing": "linear"
+            },
+            {
+              "frame": 24,
+              "value": 1,
+              "easing": "cubic-out"
+            },
+            {
+              "frame": 28,
+              "value": 1,
+              "easing": "linear"
+            },
+            {
+              "frame": 46,
+              "value": 0,
+              "easing": "cubic-in"
+            }
+          ]
+        },
+        {
+          "type": "set_property_track",
+          "layerName": "role",
+          "property": "opacity",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0,
+              "easing": "linear"
+            },
+            {
+              "frame": 28,
+              "value": 1,
+              "easing": "cubic-out"
+            },
+            {
+              "frame": 46,
+              "value": 0,
+              "easing": "cubic-in"
+            }
+          ]
+        },
+        {
+          "type": "set_layer_semantics",
+          "layerName": "headline",
+          "patch": {
+            "role": "headline",
+            "tags": [
+              "example",
+              "primary"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "dataCases": [
+    {
+      "name": "Turkish Unicode",
+      "payload": {
+        "identity": {
+          "name": "ÇAĞRI ŞİMŞEK",
+          "role": "İstanbul — Canlı"
+        }
+      },
+      "expectedSchema": "valid",
+      "bindings": [
+        {
+          "layer": "headline",
+          "property": "content",
+          "expected": "ÇAĞRI ŞİMŞEK"
+        }
+      ]
+    },
+    {
+      "name": "Reject overlong name",
+      "payload": {
+        "identity": {
+          "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+          "role": "Reporter"
+        }
+      },
+      "expectedSchema": "invalid"
+    }
+  ],
+  "checks": [
+    {
+      "id": "panel-left-fixed",
+      "layer": "surface",
+      "frames": [
+        0,
+        4,
+        8,
+        18,
+        28,
+        36,
+        46
+      ],
+      "metric": "x",
+      "operator": "eq",
+      "expected": 96,
+      "tolerance": 0.001
+    },
+    {
+      "id": "hold-right",
+      "layer": "surface",
+      "frames": [
+        28
+      ],
+      "metric": "right",
+      "operator": "eq",
+      "expected": 1146,
+      "tolerance": 0.001
+    },
+    {
+      "id": "hold-width",
+      "layer": "surface",
+      "frames": [
+        28
+      ],
+      "metric": "width",
+      "operator": "eq",
+      "expected": 1050,
+      "tolerance": 0.001
+    },
+    {
+      "id": "headline-inset",
+      "layer": "headline",
+      "frames": [
+        28
+      ],
+      "metric": "x",
+      "operator": "eq",
+      "expected": {
+        "layer": "surface",
+        "metric": "x",
+        "offset": 42
+      },
+      "tolerance": 0.001
+    },
+    {
+      "id": "headline-font",
+      "layer": "headline",
+      "frames": [
+        28
+      ],
+      "metric": "element.fontSize",
+      "operator": "eq",
+      "expected": 48,
+      "tolerance": 0.001
+    },
+    {
+      "id": "headline-onair",
+      "layer": "headline",
+      "frames": [
+        28
+      ],
+      "metric": "opacity",
+      "operator": "eq",
+      "expected": 1,
+      "tolerance": 0.001
+    },
+    {
+      "id": "end-hidden",
+      "layer": "headline",
+      "frames": [
+        46
+      ],
+      "metric": "opacity",
+      "operator": "eq",
+      "expected": 0,
+      "tolerance": 0.001
+    },
+    {
+      "id": "collapsed-mask",
+      "layer": "surface",
+      "frames": [
+        0,
+        46
+      ],
+      "metric": "width",
+      "operator": "eq",
+      "expected": 1,
+      "tolerance": 0.001
+    }
+  ],
+  "domains": {
+    "visualStructure": {
+      "status": "used",
+      "plan": "Demonstrate the native visualStructure operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "elements": {
+      "status": "used",
+      "plan": "Demonstrate the native elements operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "typography": {
+      "status": "used",
+      "plan": "Demonstrate the native typography operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "paintEffects": {
+      "status": "used",
+      "plan": "Demonstrate the native paintEffects operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "brandKit": {
+      "status": "used",
+      "plan": "Demonstrate the native brandKit operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "data": {
+      "status": "used",
+      "plan": "Demonstrate the native data operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "repeatedData": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise repeatedData; it is not a complete production design."
+    },
+    "timelineMotion": {
+      "status": "used",
+      "plan": "Demonstrate the native timelineMotion operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "rulesActions": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise rulesActions; it is not a complete production design."
+    },
+    "assetsMedia": {
+      "status": "not-needed",
+      "reason": "This bounded example does not exercise assetsMedia; it is not a complete production design."
+    },
+    "advancedRendering": {
+      "status": "used",
+      "plan": "Demonstrate the native advancedRendering operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    },
+    "delivery": {
+      "status": "used",
+      "plan": "Demonstrate the native delivery operations in this bounded example.",
+      "acceptance": [
+        "Run the native numeric/data checks; retain browser/runtime/visual/certification gates as pending."
+      ]
+    }
+  }
+}

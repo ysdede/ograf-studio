@@ -1,0 +1,22 @@
+{
+  "browserLayoutChecks": [
+    {
+      "id": "check-id",
+      "dataCase": "expected-valid-data-case-name",
+      "phase": "updated-HOLD-settled",
+      "side": "imported",
+      "from": {
+        "layer": "from-layer-name",
+        "box": "textRange",
+        "edge": "right"
+      },
+      "to": {
+        "layer": "to-layer-name",
+        "box": "textRange",
+        "edge": "left"
+      },
+      "minimumGapPx": 0,
+      "tolerancePx": 0.001
+    }
+  ]
+}

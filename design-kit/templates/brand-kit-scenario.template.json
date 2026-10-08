@@ -1,0 +1,31 @@
+[
+  {
+    "type": "apply_style_pack",
+    "stylePack": "news",
+    "bindLayers": true
+  },
+  {
+    "type": "set_design_system_name",
+    "name": "Harbor News Brand Kit"
+  },
+  {
+    "type": "upsert_design_token",
+    "key": "station.brand.alert",
+    "name": "Alert accent",
+    "tokenType": "color",
+    "value": "#F04438",
+    "description": "Team supplied alert accent; replace with approved brand value"
+  },
+  {
+    "type": "bind_design_token",
+    "layerName": "Brand panel",
+    "tokenKey": "station.brand.alert",
+    "targetProperty": "fill"
+  },
+  {
+    "type": "bind_design_token",
+    "layerName": "Brand headline",
+    "tokenKey": "station.brand.alert",
+    "targetProperty": "color"
+  }
+]

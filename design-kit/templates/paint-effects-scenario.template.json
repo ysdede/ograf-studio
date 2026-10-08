@@ -1,0 +1,61 @@
+[
+  {
+    "type": "update_element",
+    "layerId": "$layer:paint-target",
+    "patch": {
+      "fill": {
+        "type": "linear",
+        "angle": 20,
+        "stops": [
+          {
+            "offset": 0,
+            "color": "#123456",
+            "opacity": 1
+          },
+          {
+            "offset": 1,
+            "color": "#89ABCD",
+            "opacity": 0.8
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "update_element",
+    "layerId": "$layer:text-target",
+    "patch": {
+      "strokeColor": "#FFFFFF",
+      "strokeWidth": 2
+    }
+  },
+  {
+    "type": "add_effect",
+    "layerId": "$layer:paint-target",
+    "effectType": "glow",
+    "patch": {
+      "name": "Accent halo",
+      "enabled": true,
+      "blendMode": "screen",
+      "blendOpacity": 0.6,
+      "params": {
+        "radius": 12,
+        "color": "#A8D8FF",
+        "opacity": 0.35
+      }
+    }
+  },
+  {
+    "type": "update_effect",
+    "layerId": "$layer:paint-target",
+    "effectId": "$effect:accent-halo",
+    "patch": {
+      "enabled": false
+    }
+  },
+  {
+    "type": "set_layer_flags",
+    "layerId": "$layer:paint-target",
+    "blendMode": "multiply"
+  }
+]

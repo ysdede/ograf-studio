@@ -16,6 +16,29 @@ Detached panes share one session; keep Studio open. See [multi-window guidance](
 For numbered canvas references, match each annotation to its rectangle or freehand outline. See
 [area references and operator review](./references/tool-workflows.md#canvas-area-references).
 
+## Full source design-kit workflow
+
+When working in the full Studio source checkout or a bound projects workspace, read the
+[source-derived design kit](../../design-kit/README.md),
+[authoring protocol](../../design-kit/AUTHORING_PROTOCOL.md),
+[creative-agent prompt](../../design-kit/CREATIVE_AGENT_PROMPT.md), and
+[output quality workflow](../../design-kit/OUTPUT_QUALITY_WORKFLOW.md) before porting a reference.
+They provide source-grounded fields, Brand Kit/data/motion requirements, operation templates,
+asset checksums, numeric/data checks and separate visual/runtime acceptance gates. Use native
+coordinates and frame values as the numeric authority; full-size visual review remains required.
+
+For an external projects root, follow the
+[external projects guide](../../design-kit/EXTERNAL_PROJECTS_GUIDE.md) and
+[workspace bootstrap guide](../../design-kit/PROJECT_WORKSPACE_BOOTSTRAP.md).
+Open these files by their physical source paths printed by the workspace adapter; do not traverse
+outside a confined `skill://` URI. The packaged skill archive does not contain the source kit.
+The full source workflow requires the source checkout and its installed dependencies.
+
+If the server advertises `ograf_bootstrap_workspace`, use it to create an unreviewed starter
+under its configured projects root. Open the returned instructions and change the calling
+agent's working directory to `recommendedCwd`. MCP cannot change the caller's cwd and does not
+switch the live editor's project. Creation does not certify the design or produce native exports.
+
 ## Required workflow
 
 1. Call `ograf_get_capabilities` with only the `sections` needed for the task. Include `editor` to
@@ -23,10 +46,14 @@ For numbered canvas references, match each annotation to its rectangle or freeha
    `designSystem`, `loops`, or `bindings` only when that domain is relevant. Use `shaders` or
    `tiling` for compact shader/pattern discovery; both are also included in `elements`. Omit `sections` only
    when the complete compatibility payload is genuinely required.
-   Read `editor.connected`, `editor.responsive`, and `editor.latencyMs` separately. Do not call a
-   browser-dependent tool while the socket is open but the editor is unresponsive; bring the editor
-   tab to the foreground first. Require `editor.certificationReady` before certification or file
-   output; follow `certificationLikelyCause` recovery guidance. `liveEditorConnected` is deprecated.
+   Read `editor.connected`, `editor.responsive`, and `editor.latencyMs` separately. Require a
+   connected editor for browser-dependent tools. Heartbeat responsiveness and latency are advisory:
+   a slow heartbeat alone does not predict whether a capture or certification will complete within
+   its actual operation deadline. When connected, attempt one bounded operation; upon an actual
+   timeout, inspect renderer load (headless) or foreground the visible editor before retrying.
+   Inspect `certificationReady` and `certificationLikelyCause`; resolve disconnection, editor sync
+   conflicts or an unhealthy custom-element registry before output. An advisory responsiveness
+   failure alone is not a blanket prohibition. `liveEditorConnected` is deprecated.
 2. Call `ograf_query_scene`, `ograf_get_project`, or `ograf_inspect_scene` before editing. Prefer
    the semantic query when roles, tags, names, bindings, element kinds, or animation status can
    identify the intended layers compactly. Preserve returned stable IDs and `revision`. For routine
@@ -168,6 +195,14 @@ pixels, so use browser capture/certification. Shader layers cannot be alpha-mask
 
 A complete persistent-group selection exposes a synchronized Group effects stack. Studio
 materializes shared entries onto ordinary member layers, preserving standard OGraf export.
+
+A native `box-shadow` paints the element box. Insert it at `index:0`, enable it explicitly, and use `offsetX/Y`, `blur`, `spread`, `color`, `opacity`. One enabled box shadow is allowed; its effect blend must be Normal and it cannot coexist with an enabled shader effect. Numeric parameters use returned track/binding paths. Inset shadows are unsupported. Chromium component checks cover rectangle paint and alpha/inverse masks; inspect the actual target renderer and certify each final artifact.
+
+## Numeric figure styles
+
+Native text exposes static `fontVariantNumeric`: `normal` (font default), `tabular-nums`, or `proportional-nums`. Set it through `add_layer.element` or `update_element.patch`; omission remains compatible with older documents. It is not an animation track or data-binding target. Use exact packaged fonts and browser glyph measurements; a requested variant does not prove the font supplies distinct figures.
+
+Non-normal figure styles are supported on ordinary DOM text, including solid/gradient paint. Shader-filled, shader-stroked and Media-filled text use Canvas glyph masks and cannot preserve these styles. Native operation guards, project validation and the runtime mask reject that combination; Inspector disables it. Choose `normal` or remove the Canvas paint. Keep the actual fit floor and remeasure after changing figure style.
 
 ## Shader paints and animation
 
@@ -313,6 +348,14 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
   defaults valid. A runtime collection requires array `items.fieldType: "object"`, and its capacity
   is emitted as `maxItems`. Use `itemKeyPath`, sorting, and page/pageSize for ranking tables whose
   stable items must animate between ordered slots.
+  For production design-kit submissions, supply a complete schema-valid payload with an exact
+  `maxLength` case for every string leaf bound to editable text content, including nested object
+  fields and explicitly mapped collection item paths. Invalid overlong cases do not cover that
+  boundary. The compiled-schema audit reports numeric/boolean/select content separately. An array
+  item maximum case proves data coverage only; separately verify sorting, paging, source index
+  and displayed slot with the native collection and browser probes. Collection prototypes use
+  their explicit layer ID list; a group root does not imply unlisted descendants. Measure actual
+  fitted glyphs at the required readable floor and apply the agreed overflow policy.
 - Use `duplicate_group` for independent repeated cells. Animate the source before duplication if
   its animation must be copied. A positive `frameOffset` shifts non-lifecycle authored keys only;
   Start/Step/End compatibility keys remain anchored. Ensure headroom for the shifted authored keys;

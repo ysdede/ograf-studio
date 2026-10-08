@@ -277,6 +277,8 @@ export interface TextAnimation {
   customActionId: string | null;
 }
 
+export type FontVariantNumeric = 'normal' | 'tabular-nums' | 'proportional-nums';
+
 export interface TextElement {
   type: 'text';
   content: string;
@@ -292,6 +294,8 @@ export interface TextElement {
   fontFamily: string;
   fontSize: number;
   fontWeight: number;
+  /** Static CSS numeric glyph shaping; independent of rich TextRuns and TextAnimation. */
+  fontVariantNumeric?: FontVariantNumeric;
   textAlign: 'left' | 'center' | 'right';
   /** Unitless line-height multiplier retained across font-size changes. */
   lineHeight: number;
@@ -304,6 +308,8 @@ export interface TextElement {
   /** Absolute legibility floor used by shrink-to-fit. */
   minFontSize: number;
   overflowPolicy: 'visible' | 'clip' | 'ellipsis';
+  /** Emergency intra-word breaks in wrapping DOM text; normal preserves legacy behavior. */
+  overflowWrap?: 'normal' | 'anywhere';
   /** Squeeze deliberately scales glyph width and height independently to fill the authored box. */
   autoFit: 'auto-size' | 'shrink-to-fit' | 'fit-to-width' | 'squeeze' | 'fixed';
   runs: TextRun[];
@@ -728,6 +734,7 @@ export interface LayerEffects {
 export type EffectType =
   | 'blur'
   | 'drop-shadow'
+  | 'box-shadow'
   | 'glow'
   | 'brightness'
   | 'contrast'

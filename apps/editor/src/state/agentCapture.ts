@@ -12,16 +12,21 @@ import {
   applyCompiledClipPaths,
   applyCompiledMasks,
   applyCompiledLayerVisualState,
+  applyCompiledAutoLayout,
   disposeElementContent,
   expandRuntimeCollections,
   isRuntimeCollectionLayerActive,
   renderAnimatedElementAtTime,
   renderElementContent,
+  createFullTextLayoutProbe,
+  textLayoutFitsBox,
   resolveBoundElement,
   setLottieDeterministicRendering,
   shaderBackingSizeForLayer,
   shaderStrokePaddingForLayer,
   sampleCompiledLayerVisualState,
+  RuntimeVisualRules,
+  visualRuleLayerVisible,
   waitForElementContentReady,
   compiledLoopElapsedFrames,
   renderPatternAtElapsed,
@@ -32,7 +37,7 @@ import {
   getLayerPropertyValueAtFrame,
   getTotalFrames,
   isTransformClippedBy,
-  valueAtSourcePath,
+  applyElementDataValue,
   type Asset,
   type Composition,
   type Element,
@@ -49,6 +54,122 @@ export function resolveCaptureElement(
   composition: Composition,
 ): Element {
   return resolveElementAssetReferences(resolveBoundElement(layer, data), composition.assets);
+}
+
+/** Publishes current data-rule state for a capture with no preceding interaction history. */
+export function settleCaptureVisualRules(
+  layers: readonly CompiledLayer[],
+  frameRate: number,
+  data: Record<string, unknown>,
+): void {
+  const rules = new RuntimeVisualRules(layers, frameRate);
+  rules.update(data, 0);
+  // Capture represents the requested data snapshot, not a simulated field-update animation.
+  rules.publish(Number.POSITIVE_INFINITY);
+}
+
+/** Shares runtime content sizing and hierarchy transforms before capture or text measurement. */
+export function applyCaptureAutoLayout(
+  descriptor: ReturnType<typeof compileDescriptor>,
+  states: Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>,
+  data: Record<string, unknown>,
+  rendered: Map<string, HTMLElement>,
+  keepVisibleLayerId?: string,
+  applyClipsAndMasks = true,
+): void {
+  applyCompiledAutoLayout(descriptor, states, data, rendered);
+  for (const layer of descriptor.layers) {
+    const element = rendered.get(layer.id);
+    const state = states.get(layer.id);
+    if (!element || !state) continue;
+    const { transform } = state;
+    Object.assign(element.style, {
+      width: `${transform.width}px`,
+      height: `${transform.height}px`,
+      opacity: String(transform.opacity),
+      transform: `translate(${transform.x}px, ${transform.y}px) rotate(${transform.rotation}deg)`,
+      transformOrigin: `${transform.transformOriginX * 100}% ${transform.transformOriginY * 100}%`,
+      display: layer.id === keepVisibleLayerId || visualRuleLayerVisible(layer, data) ? '' : 'none',
+    });
+  }
+  if (applyClipsAndMasks) {
+    applyCompiledClipPaths(descriptor, rendered, states);
+    applyCompiledMasks(descriptor, rendered, states, data);
+  }
+}
+
+export function frameTextForMeasurement(
+  layer: Composition['layers'][number],
+  element: TextElement,
+  frame: number,
+): TextElement {
+  return {
+    ...element,
+    strokeWidth: getLayerPropertyValueAtFrame(layer, 'strokeWidth', frame),
+  };
+}
+
+/** Layers needed to compute this text's authored layout and any ancestor hug/flow transforms. */
+export function captureMeasurementLayerIds(
+  layers: readonly CompiledLayer[],
+  targetLayerId: string,
+): ReadonlySet<string> {
+  const byId = new Map(layers.map((layer) => [layer.id, layer]));
+  const target = byId.get(targetLayerId);
+  const included = new Set<string>(target ? [targetLayerId] : []);
+  if (!target) return included;
+
+  const queue: CompiledLayer[] = [target];
+  const queued = new Set<string>([targetLayerId]);
+  const enqueue = (layer: CompiledLayer | undefined) => {
+    if (!layer || queued.has(layer.id)) return;
+    queued.add(layer.id);
+    included.add(layer.id);
+    queue.push(layer);
+  };
+  while (queue.length) {
+    const layer = queue.shift()!;
+    enqueue(layer.layoutParentId ? byId.get(layer.layoutParentId) : undefined);
+    enqueue(layer.clipParentId ? byId.get(layer.clipParentId) : undefined);
+    if (layer.autoLayout && layer.autoLayout.direction !== 'none') {
+      for (const child of layers) if (child.layoutParentId === layer.id) enqueue(child);
+    }
+  }
+  return included;
+}
+
+/** Content that must be mounted for a capture; hidden non-text layers stay geometry-only. */
+export function captureContentLayerIds(
+  layers: readonly CompiledLayer[],
+  data: Record<string, unknown>,
+): ReadonlySet<string> {
+  const byId = new Map(layers.map((layer) => [layer.id, layer]));
+  const content = new Set<string>();
+  for (const layer of layers) {
+    // Rule output is the effective runtime visibility and may explicitly show an authored-hidden layer.
+    const visible = visualRuleLayerVisible(layer, data);
+    if (visible) {
+      content.add(layer.id);
+      continue;
+    }
+    if (layer.element.type !== 'text' || layer.element.autoFit !== 'auto-size') continue;
+    const parent = layer.layoutParentId ? byId.get(layer.layoutParentId) : undefined;
+    // The shared solver includes hidden children when collapseHidden is false. Their natural
+    // text size is needed for deterministic flow geometry, but their pixels remain display:none.
+    if (parent?.autoLayout?.direction !== 'none' && parent?.autoLayout?.collapseHidden === false)
+      content.add(layer.id);
+  }
+  return content;
+}
+
+export function measuredTextStrokeWidth(content: HTMLElement, fallback: number): number {
+  const inline = Number.parseFloat(content.style.webkitTextStrokeWidth || '');
+  if (Number.isFinite(inline) && inline >= 0) return inline;
+  if (typeof getComputedStyle === 'function') {
+    const computed = Number.parseFloat(getComputedStyle(content).webkitTextStrokeWidth || '');
+    if (Number.isFinite(computed) && computed >= 0) return computed;
+  }
+  return Math.max(0, fallback);
 }
 
 export interface AgentCaptureRequest {
@@ -114,6 +235,8 @@ export interface AgentMeasureTextRequest {
 }
 
 export interface AgentMeasureTextResult {
+  /** Full completed text layout; entrance visibility/transforms and cursor are excluded. */
+  measurementScope: 'full-text-layout';
   layerId: string;
   layerName: string;
   frame: number;
@@ -124,7 +247,7 @@ export interface AgentMeasureTextResult {
   boxHeight: number;
   lines: number;
   overflowsParent: boolean;
-  /** Distinguishes text-box overflow from intentional ancestor masking. */
+  /** Distinguishes text-box overflow from intentional direct-parent masking. */
   clippedBy: 'parent' | 'own-box' | null;
   appliedFontSize: number;
   appliedFitRatio: number;
@@ -292,49 +415,25 @@ function fitPrefixIndex(
   text: string,
   width: number,
   height: number,
-  strokeExpansion = 0,
+  strokeWidth = 0,
+  scaleX = 1,
+  scaleY = 1,
 ): number {
-  let lower = 0;
-  let upper = text.length;
-  while (lower < upper) {
-    const candidate = Math.ceil((lower + upper) / 2);
-    content.textContent = text.slice(0, candidate);
-    const measured = renderedTextMetrics(content);
-    if (
-      measured.width + strokeExpansion <= width + 0.5 &&
-      measured.height + strokeExpansion <= height + 0.5
-    ) {
-      lower = candidate;
-    } else {
-      upper = candidate - 1;
+  const probe = createFullTextLayoutProbe(content, width, height);
+  try {
+    let lower = 0,
+      upper = text.length;
+    while (lower < upper) {
+      const candidate = Math.ceil((lower + upper) / 2);
+      probe.prefix(candidate);
+      if (textLayoutFitsBox(probe.measure(), width, height, strokeWidth, scaleX, scaleY))
+        lower = candidate;
+      else upper = candidate - 1;
     }
+    return lower;
+  } finally {
+    probe.remove();
   }
-  content.textContent = text;
-  return lower;
-}
-
-function renderedTextMetrics(content: HTMLElement): {
-  width: number;
-  height: number;
-  lines: number;
-} {
-  const rectangles: DOMRect[] = [];
-  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    rectangles.push(...range.getClientRects());
-    range.detach();
-  }
-  if (rectangles.length === 0) return { width: 0, height: 0, lines: 1 };
-  const top = Math.min(...rectangles.map((rectangle) => rectangle.top));
-  const bottom = Math.max(...rectangles.map((rectangle) => rectangle.bottom));
-  const lineTops = new Set(rectangles.map((rectangle) => Math.round(rectangle.top * 10) / 10));
-  return {
-    width: Math.max(...rectangles.map((rectangle) => rectangle.width)),
-    height: bottom - top,
-    lines: Math.max(1, lineTops.size),
-  };
 }
 
 export async function rasterize(
@@ -382,7 +481,17 @@ function buildCompositionDom(
   frame: number,
   matte: string,
   dataOverrides?: Record<string, FieldValue>,
-): HTMLDivElement {
+  textOverrides?: ReadonlyMap<string, string>,
+  renderLayerIds?: ReadonlySet<string>,
+  renderContentLayerIds?: ReadonlySet<string>,
+): {
+  root: HTMLDivElement;
+  descriptor: ReturnType<typeof compileDescriptor>;
+  rendered: Map<string, HTMLElement>;
+  states: Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>;
+  elements: Map<string, Element>;
+  data: Record<string, unknown>;
+} {
   const data = {
     ...Object.fromEntries(composition.dataFields.map((field) => [field.key, field.defaultValue])),
     ...dataOverrides,
@@ -417,20 +526,42 @@ function buildCompositionDom(
   const descriptor = expandRuntimeCollections(compileDescriptor(composition));
   const rendered = new Map<string, HTMLElement>();
   const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
+  const elements = new Map<string, Element>();
+  const authoredLayerNames = new Map(composition.layers.map((layer) => [layer.id, layer.name]));
   try {
+    // Capture has no prior interaction history. Resolve data rules to their settled state at
+    // the requested data snapshot; lifecycle/property animation is still sampled at `frame`.
+    settleCaptureVisualRules(descriptor.layers, composition.frameRate, data);
+    const actualContentLayerIds =
+      renderContentLayerIds ?? captureContentLayerIds(descriptor.layers, data);
+
     for (const layer of descriptor.layers) {
-      if (!layer.isVisible || !isRuntimeCollectionLayerActive(layer, data)) {
+      states.set(
+        layer.id,
+        sampleCompiledLayerVisualState(
+          layer,
+          frame,
+          compiledLoopElapsedFrames(descriptor, layer, frame),
+          data,
+        ),
+      );
+    }
+    for (const layer of descriptor.layers) {
+      if (
+        !isRuntimeCollectionLayerActive(layer, data) ||
+        (renderLayerIds && !renderLayerIds.has(layer.id))
+      ) {
         continue;
       }
-      const state = sampleCompiledLayerVisualState(
-        layer,
-        frame,
-        compiledLoopElapsedFrames(descriptor, layer, frame),
-        data,
-      );
+      const state = states.get(layer.id)!;
       const transform = state.transform;
       const layerRoot = document.createElement('div');
       layerRoot.dataset.agentCaptureLayer = 'true';
+      layerRoot.dataset.agentCaptureLayerId = layer.id;
+      layerRoot.dataset.agentCaptureLayerName =
+        authoredLayerNames.get(layer.id) ??
+        authoredLayerNames.get(layer.collectionItem?.prototypeLayerId ?? '') ??
+        layer.id;
       Object.assign(layerRoot.style, {
         position: 'absolute',
         left: '0',
@@ -443,27 +574,35 @@ function buildCompositionDom(
         transform: `translate(${transform.x}px, ${transform.y}px) rotate(${transform.rotation}deg)`,
         transformOrigin: `${transform.transformOriginX * 100}% ${transform.transformOriginY * 100}%`,
       });
-      const element = resolveCaptureElement(layer, data, composition);
+      let element = resolveCaptureElement(layer, data, composition);
+      const textOverride = textOverrides?.get(layer.id);
+      if (textOverride !== undefined && element.type === 'text')
+        element = applyElementDataValue(element, 'content', textOverride);
+      elements.set(layer.id, element);
       compositionRoot.appendChild(layerRoot);
-      renderElementContent(
-        layerRoot,
-        element,
-        sequenceFrame(element, frame, composition.frameRate),
-        {
-          frameRate: composition.frameRate,
-          rendererPlugins: composition.rendererPlugins,
-          shaderBackingSize: shaderBackingSizeForLayer(layer),
-          shaderStrokePadding: shaderStrokePaddingForLayer(layer),
-        },
-      );
-      renderCaptureElementFrame(layerRoot, element, state, (frame / composition.frameRate) * 1000);
-      applyLayerEffectsFilter(layerRoot, state.effects, (frame / composition.frameRate) * 1000);
+      if (actualContentLayerIds.has(layer.id)) {
+        renderElementContent(
+          layerRoot,
+          element,
+          sequenceFrame(element, frame, composition.frameRate),
+          {
+            frameRate: composition.frameRate,
+            rendererPlugins: composition.rendererPlugins,
+            shaderBackingSize: shaderBackingSizeForLayer(layer),
+            shaderStrokePadding: shaderStrokePaddingForLayer(layer),
+          },
+        );
+        renderCaptureElementFrame(
+          layerRoot,
+          element,
+          state,
+          (frame / composition.frameRate) * 1000,
+        );
+        applyLayerEffectsFilter(layerRoot, state.effects, (frame / composition.frameRate) * 1000);
+      }
       rendered.set(layer.id, layerRoot);
-      states.set(layer.id, state);
     }
-    applyCompiledClipPaths(descriptor, rendered, states);
-    applyCompiledMasks(descriptor, rendered, states, data);
-    return root;
+    return { root, descriptor, rendered, states, elements, data };
   } catch (error) {
     // Shader compilation/drawing can fail before the detached capture tree is returned.
     // Release every context mounted so far, including the layer that failed to render.
@@ -483,16 +622,19 @@ async function captureComposition(request: AgentCaptureRequest): Promise<AgentCa
     );
   }
 
-  let wrapper = buildCompositionDom(
+  let frameDom = buildCompositionDom(
     composition,
     request.frame,
     request.matte,
     request.dataOverrides,
   );
+  let wrapper = frameDom.root;
   document.body.appendChild(wrapper);
   const output = getCompositionOutputRect(composition);
 
   try {
+    await settleCaptureContent(wrapper);
+    applyCaptureAutoLayout(frameDom.descriptor, frameDom.states, frameDom.data, frameDom.rendered);
     await settleCaptureContent(wrapper);
     let raster = await rasterize(
       wrapper,
@@ -510,13 +652,21 @@ async function captureComposition(request: AgentCaptureRequest): Promise<AgentCa
         disposeElementContent(layer);
       }
       wrapper.remove();
-      wrapper = buildCompositionDom(
+      frameDom = buildCompositionDom(
         composition,
         request.frame,
         request.matte,
         request.dataOverrides,
       );
+      wrapper = frameDom.root;
       document.body.appendChild(wrapper);
+      await settleCaptureContent(wrapper);
+      applyCaptureAutoLayout(
+        frameDom.descriptor,
+        frameDom.states,
+        frameDom.data,
+        frameDom.rendered,
+      );
       await settleCaptureContent(wrapper);
       raster = await rasterize(
         wrapper,
@@ -676,6 +826,33 @@ export async function renderAgentStripPng(request: AgentStripRequest): Promise<A
   };
 }
 
+/** Resolve the same default bindings as native capture; explicit operator text clears rich runs. */
+export function resolveTextMeasurementElement(
+  composition: Composition,
+  layerId: string,
+  frame: number,
+  textOverride?: string,
+): TextElement {
+  const layer = composition.layers.find((candidate) => candidate.id === layerId);
+  if (!layer) throw new Error(`Layer not found: ${layerId}`);
+  if (layer.element.type !== 'text') throw new Error(`Layer ${layerId} is not a text layer.`);
+  const descriptor = compileDescriptor(composition);
+  const compiled =
+    descriptor.layers.find((candidate) => candidate.id === layerId) ??
+    descriptor.collections
+      ?.flatMap((collection) => collection.prototypeLayers)
+      .find((candidate) => candidate.id === layerId);
+  if (!compiled) throw new Error(`Compiled layer not found: ${layerId}`);
+  const defaults = Object.fromEntries(
+    composition.dataFields.map((field) => [field.key, field.defaultValue]),
+  );
+  const bound = resolveCaptureElement(compiled, defaults, composition);
+  const resolved =
+    textOverride === undefined ? bound : applyElementDataValue(bound, 'content', textOverride);
+  if (resolved.type !== 'text') throw new Error(`Layer ${layerId} did not resolve to text.`);
+  return frameTextForMeasurement(layer, resolved, frame);
+}
+
 /** Measures text with the real browser font and runtime text renderer without touching project state. */
 async function measureTextWithRegisteredFonts(
   request: AgentMeasureTextRequest,
@@ -686,47 +863,87 @@ async function measureTextWithRegisteredFonts(
   if (layer.element.type !== 'text')
     throw new Error(`Layer ${request.layerId} is not a text layer.`);
   const frame = Math.max(0, Math.min(getTotalFrames(composition), Math.round(request.frame)));
-  const transform = getLayerTransformAtFrame(layer, frame);
-  const contentBinding = layer.bindings.find((binding) => binding.targetProperty === 'content');
-  const boundField = contentBinding
-    ? composition.dataFields.find((field) => field.id === contentBinding.fieldId)
-    : undefined;
-  const rootDefault =
-    boundField?.type === 'array' && Array.isArray(boundField.defaultValue)
-      ? boundField.defaultValue[0]
-      : boundField?.defaultValue;
-  const defaultValue = valueAtSourcePath(rootDefault, contentBinding?.sourcePath);
-  const text = request.text ?? String(defaultValue ?? layer.element.content);
-  const element: TextElement = {
-    ...layer.element,
-    content: text,
-    strokeWidth: getLayerPropertyValueAtFrame(layer, 'strokeWidth', frame),
-  };
-  const host = document.createElement('div');
-  Object.assign(host.style, {
-    position: 'fixed',
-    left: '-100000px',
-    top: '0',
-    width: `${transform.width}px`,
-    height: `${transform.height}px`,
-    boxSizing: 'border-box',
-    pointerEvents: 'none',
-  });
-  renderElementContent(host, element);
-  document.body.appendChild(host);
+  const measurementDescriptor = expandRuntimeCollections(compileDescriptor(composition));
+  const renderLayerIds = captureMeasurementLayerIds(measurementDescriptor.layers, layer.id);
+  const renderContentLayerIds = new Set(
+    measurementDescriptor.layers
+      .filter(
+        (candidate) =>
+          renderLayerIds.has(candidate.id) &&
+          candidate.element.type === 'text' &&
+          candidate.element.autoFit === 'auto-size',
+      )
+      .map((candidate) => candidate.id),
+  );
+  renderContentLayerIds.add(layer.id);
+  const frameDom = buildCompositionDom(
+    composition,
+    frame,
+    'transparent',
+    undefined,
+    request.text === undefined ? undefined : new Map([[layer.id, request.text]]),
+    renderLayerIds,
+    renderContentLayerIds,
+  );
+  let host = frameDom.rendered.get(layer.id);
+  let element = frameDom.elements.get(layer.id);
+  let transform = frameDom.states.get(layer.id)?.transform;
+  let standaloneTarget = false;
+  if (!host || !element || element.type !== 'text' || !transform) {
+    // Keep collection prototypes measurable even when their data currently selects no row.
+    element = resolveTextMeasurementElement(composition, layer.id, frame, request.text);
+    transform = getLayerTransformAtFrame(layer, frame);
+    host = document.createElement('div');
+    Object.assign(host.style, {
+      position: 'fixed',
+      left: '-100000px',
+      top: '0',
+      width: `${transform.width}px`,
+      height: `${transform.height}px`,
+      boxSizing: 'border-box',
+      pointerEvents: 'none',
+    });
+    renderElementContent(host, element, frame, { frameRate: composition.frameRate });
+    standaloneTarget = true;
+  }
+  element = frameTextForMeasurement(layer, element as TextElement, frame);
+  const text = element.content;
+  document.body.appendChild(frameDom.root);
+  if (standaloneTarget) document.body.appendChild(host);
   try {
-    await waitForElementContentReady(host);
-    await waitForRenderableDom(host);
+    await settleCaptureContent(standaloneTarget ? host : frameDom.root);
+    if (!standaloneTarget) {
+      applyCaptureAutoLayout(
+        frameDom.descriptor,
+        frameDom.states,
+        frameDom.data,
+        frameDom.rendered,
+        layer.id,
+        false,
+      );
+      await settleCaptureContent(frameDom.root);
+    }
     const nativeHost = host.querySelector<HTMLElement>('[data-ograf-shader-base]') ?? host;
     const content = nativeHost.firstElementChild as HTMLElement | null;
     if (!content) throw new Error('Browser text renderer produced no measurable content.');
-    const layout = renderedTextMetrics(content);
-    const strokeExpansion = Math.max(0, element.strokeWidth);
-    const overflowsParent =
-      element.autoFit === 'squeeze'
-        ? false
-        : layout.width + strokeExpansion > host.clientWidth + 0.5 ||
-          layout.height + strokeExpansion > host.clientHeight + 0.5;
+    const probe = createFullTextLayoutProbe(content, host.clientWidth, host.clientHeight);
+    let layout;
+    try {
+      layout = probe.measure();
+    } finally {
+      probe.remove();
+    }
+    const strokeExpansion = measuredTextStrokeWidth(content, element.strokeWidth);
+    const scaleX = Number(content.dataset.ografSqueezeScaleX ?? 1);
+    const scaleY = Number(content.dataset.ografSqueezeScaleY ?? 1);
+    const overflowsParent = !textLayoutFitsBox(
+      layout,
+      host.clientWidth,
+      host.clientHeight,
+      strokeExpansion,
+      scaleX,
+      scaleY,
+    );
     const appliedFontSize = Number(content.dataset.ografAppliedFontSize ?? element.fontSize);
     const appliedFitRatio = Number(content.dataset.ografFitRatio ?? 1);
     const appliedShrinkRatio =
@@ -740,16 +957,20 @@ async function measureTextWithRegisteredFonts(
           (candidate) => candidate.id === layer.parentId && candidate.clipChildren,
         )
       : undefined;
-    const clippedByParent = clippingParent
-      ? isTransformClippedBy(transform, getLayerTransformAtFrame(clippingParent, frame))
-      : false;
+    const parentTransform = clippingParent
+      ? (frameDom.states.get(clippingParent.id)?.transform ??
+        getLayerTransformAtFrame(clippingParent, frame))
+      : undefined;
+    const clippedByParent =
+      clippingParent && parentTransform ? isTransformClippedBy(transform, parentTransform) : false;
     return {
+      measurementScope: 'full-text-layout',
       layerId: layer.id,
       layerName: layer.name,
       frame,
       text,
-      width: layout.width + strokeExpansion,
-      height: layout.height + strokeExpansion,
+      width: layout.width + strokeExpansion * scaleX,
+      height: layout.height + strokeExpansion * scaleY,
       boxWidth: host.clientWidth,
       boxHeight: host.clientHeight,
       lines: layout.lines,
@@ -765,12 +986,25 @@ async function measureTextWithRegisteredFonts(
         resolution: 'inferred',
       },
       clippedAt: overflowsParent
-        ? fitPrefixIndex(content, text, host.clientWidth, host.clientHeight, strokeExpansion)
+        ? fitPrefixIndex(
+            content,
+            text,
+            host.clientWidth,
+            host.clientHeight,
+            strokeExpansion,
+            scaleX,
+            scaleY,
+          )
         : null,
     };
   } finally {
-    disposeElementContent(host);
-    host.remove();
+    for (const mounted of frameDom.root.querySelectorAll<HTMLElement>('[data-agent-capture-layer]'))
+      disposeElementContent(mounted);
+    frameDom.root.remove();
+    if (standaloneTarget) {
+      disposeElementContent(host);
+      host.remove();
+    }
   }
 }
 

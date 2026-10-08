@@ -1,0 +1,1934 @@
+{
+  "declarations": [
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1,
+      "name": "LayerTransform",
+      "declaration": "export interface LayerTransform {\n  x: number;\n  y: number;\n  width: number;\n  height: number;\n  rotation: number;\n  opacity: number;\n  transformOriginX: number;\n  transformOriginY: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 12,
+      "name": "GradientStop",
+      "declaration": "export interface GradientStop {\n  /** Normalized position along the gradient, from 0 to 1. */\n  offset: number;\n  color: string;\n  opacity: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 19,
+      "name": "GradientPaint",
+      "declaration": "export interface GradientPaint {\n  type: 'linear' | 'radial' | 'conic';\n  /** CSS degrees. Used by linear and conic gradients; ignored by radial gradients. */\n  angle: number;\n  stops: GradientStop[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 26,
+      "name": "Paint",
+      "declaration": "export type Paint = string | GradientPaint | ShaderPaint | MediaPaint;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 28,
+      "name": "CornerRadii",
+      "declaration": "export interface CornerRadii {\n  topLeft: number;\n  topRight: number;\n  bottomRight: number;\n  bottomLeft: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 35,
+      "name": "RectangleElement",
+      "declaration": "export interface RectangleElement {\n  type: 'rectangle';\n  fill: Paint;\n  strokeColor: string;\n  strokeWidth: number;\n  borderRadius: CornerRadii;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 43,
+      "name": "EllipseElement",
+      "declaration": "export interface EllipseElement {\n  type: 'ellipse';\n  fill: Paint;\n  strokeColor: string;\n  strokeWidth: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 50,
+      "name": "ChartPreset",
+      "declaration": "export type ChartPreset =\n  | 'bar'\n  | 'horizontal-bar'\n  | 'stacked-bar'\n  | 'line'\n  | 'area'\n  | 'pie'\n  | 'doughnut'\n  | 'radar'\n  | 'polar-area';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 61,
+      "name": "ChartAnimation",
+      "declaration": "export interface ChartAnimation {\n  /** Frame-sampled entrance, shared by timeline playback and OGraf seeking. */\n  type: 'none' | 'grow' | 'reveal' | 'fade';\n  durationFrames: number;\n  delayFrames: number;\n  /** Additional start delay per label or data point. */\n  staggerFrames: number;\n  easing: EasingPreset;\n  /** Replay the entrance when bound chart data changes through updateAction. */\n  replayOnUpdate: boolean;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 74,
+      "name": "RendererPluginReference",
+      "declaration": "/** Exact local renderer identity; charts without this reference need an assigned provider. */\nexport interface RendererPluginReference {\n  id: string;\n  version: string;\n  sha256: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 80,
+      "name": "RendererPluginManifest",
+      "declaration": "export interface RendererPluginManifest {\n  schemaVersion: 1;\n  apiVersion: 1;\n  kind: 'chart';\n  id: string;\n  version: string;\n  name: string;\n  presets: ChartPreset[];\n  /** Optional embedded PNG/WebP toolbar icon, limited to 32 KiB of decoded bytes. */\n  icon?: string;\n  description?: string;\n  author?: string;\n  /** Provider-declared library attribution; separate from the adapter/bundle license. */\n  library?: {\n    name: string;\n    version: string;\n    license?: string;\n    author?: string;\n    homepage?: string;\n  };\n  license: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 104,
+      "name": "RendererPluginSnapshot",
+      "declaration": "/** Immutable installed bytes copied into the composition for portable preview and export. */\nexport interface RendererPluginSnapshot {\n  manifest: RendererPluginManifest;\n  source: string;\n  licenseText: string;\n  sha256: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 111,
+      "name": "StudioPluginReference",
+      "declaration": "export type StudioPluginReference = RendererPluginReference;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 113,
+      "name": "AnimationPresetPluginManifest",
+      "declaration": "export interface AnimationPresetPluginManifest {\n  schemaVersion: 1;\n  apiVersion: 1;\n  kind: 'animation-presets';\n  id: string;\n  version: string;\n  name: string;\n  license: string;\n  author?: string;\n  icon?: string;\n  description?: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 126,
+      "name": "AnimationPluginParameter",
+      "declaration": "export interface AnimationPluginParameter {\n  id: string;\n  label: string;\n  default: number;\n  min: number;\n  max: number;\n  step: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 135,
+      "name": "AnimationPresetTrackProperty",
+      "declaration": "export type AnimationPresetTrackProperty =\n  | 'x'\n  | 'y'\n  | 'rotation'\n  | 'opacity'\n  | 'scale'\n  | 'clipLeft'\n  | 'clipRight'\n  | 'clipTop'\n  | 'clipBottom'\n  | 'blur';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 147,
+      "name": "AnimationPresetKey",
+      "declaration": "export interface AnimationPresetKey {\n  at: number;\n  value: number | 'on-air' | { parameter: string; multiplier?: number; offset?: number };\n  easing?: EasingPreset;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 153,
+      "name": "AnimationPresetTrack",
+      "declaration": "export interface AnimationPresetTrack {\n  property: AnimationPresetTrackProperty;\n  mode: 'absolute' | 'offset' | 'factor';\n  keys: AnimationPresetKey[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 159,
+      "name": "AnimationPluginPreset",
+      "declaration": "export interface AnimationPluginPreset {\n  id: string;\n  name: string;\n  description?: string;\n  targetKinds?: Element['type'][];\n  parameters?: AnimationPluginParameter[];\n  tracks: { in?: AnimationPresetTrack[]; out?: AnimationPresetTrack[] };\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 168,
+      "name": "AnimationPresetPluginSnapshot",
+      "declaration": "export interface AnimationPresetPluginSnapshot {\n  manifest: AnimationPresetPluginManifest;\n  presets: AnimationPluginPreset[];\n  licenseText: string;\n  sha256: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 175,
+      "name": "ShaderPackPluginManifest",
+      "declaration": "export interface ShaderPackPluginManifest {\n  schemaVersion: 1;\n  apiVersion: 1;\n  kind: 'shader-pack';\n  id: string;\n  version: string;\n  name: string;\n  license: string;\n  author?: string;\n  description?: string;\n  icon?: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 188,
+      "name": "ShaderPackPresetTarget",
+      "declaration": "export type ShaderPackPresetTarget = 'fill' | 'outline' | 'effect';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 190,
+      "name": "ShaderPackPreset",
+      "declaration": "export interface ShaderPackPreset {\n  id: string;\n  name: string;\n  description?: string;\n  targets: ShaderPackPresetTarget[];\n  paint: ShaderPaint;\n  license?: string;\n  author?: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 200,
+      "name": "ShaderPackPluginSnapshot",
+      "declaration": "export interface ShaderPackPluginSnapshot {\n  manifest: ShaderPackPluginManifest;\n  shaders: ShaderPackPreset[];\n  licenseText: string;\n  sha256: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 207,
+      "name": "StudioPluginSnapshot",
+      "declaration": "export type StudioPluginSnapshot =\n  RendererPluginSnapshot | AnimationPresetPluginSnapshot | ShaderPackPluginSnapshot;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 211,
+      "name": "ShaderPackProvenance",
+      "declaration": "/** Last copied pack attribution; this is not an execution pin and edited paints keep it. */\nexport interface ShaderPackProvenance {\n  reference: StudioPluginReference;\n  presetId: string;\n  packName: string;\n  license: string;\n  licenseText: string;\n  author?: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 220,
+      "name": "AnimationPresetApplyOptions",
+      "declaration": "export interface AnimationPresetApplyOptions {\n  durationFrames: number;\n  offsetFrames?: number;\n  parameters?: Record<string, number>;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 226,
+      "name": "AnimationPresetApplication",
+      "declaration": "export interface AnimationPresetApplication {\n  reference: StudioPluginReference;\n  presetId: string;\n  durationFrames: number;\n  offsetFrames?: number;\n  parameters: Record<string, number>;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 235,
+      "name": "ChartElement",
+      "declaration": "/** JSON-only chart input; executable renderer code belongs in a separately pinned plugin. */\nexport interface ChartElement {\n  type: 'chart';\n  provider?: RendererPluginReference | null;\n  preset: ChartPreset;\n  data: {\n    labels: string[];\n    datasets: Array<{\n      label: string;\n      data: number[];\n      backgroundColor: string | string[];\n      borderColor: string;\n    }>;\n  };\n  textColor: string;\n  fontSize: number;\n  showLegend: boolean;\n  showGrid: boolean;\n  /** Absent preserves the static rendering of charts authored before animation support. */\n  animation?: ChartAnimation;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 256,
+      "name": "TextRun",
+      "declaration": "export interface TextRun {\n  text: string;\n  color?: string;\n  fontWeight?: number;\n  fontStyle?: 'normal' | 'italic';\n  fontFamily?: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 264,
+      "name": "TextAnimation",
+      "declaration": "export interface TextAnimation {\n  /** Frame-sampled segment preset, starting at the lifecycle Start frame. */\n  type: 'none' | 'typewriter' | 'fade' | 'rise' | 'pop' | 'word-reveal';\n  /** Unicode grapheme clusters keep emoji/combining marks intact; word mode reveals whole tokens. */\n  split: 'grapheme' | 'word';\n  /** Fixed OGraf-frame duration keeps realtime playback and non-realtime seeking deterministic. */\n  durationFrames: number;\n  cursor: 'none' | 'bar' | 'block';\n  /** Deterministic cursor blink period in OGraf frames. */\n  cursorBlinkFrames: number;\n  /** Replay after a content-bound data value changes through updateAction. */\n  replayOnUpdate: boolean;\n  /** Optional public OGraf customAction id that replays this text animation. */\n  customActionId: string | null;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 280,
+      "name": "FontVariantNumeric",
+      "declaration": "export type FontVariantNumeric = 'normal' | 'tabular-nums' | 'proportional-nums';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 282,
+      "name": "TextElement",
+      "declaration": "export interface TextElement {\n  type: 'text';\n  content: string;\n  color: string;\n  /** Absent retains the legacy solid text color. */\n  fill?: Paint;\n  /** Glyph outline colour; transparent with zero width preserves legacy rendering. */\n  strokeColor: string;\n  /** Independent procedural glyph outline; absent uses strokeColor. */\n  strokePaint?: ShaderPaint;\n  /** Full CSS/SVG text-stroke width in authored composition pixels. */\n  strokeWidth: number;\n  fontFamily: string;\n  fontSize: number;\n  fontWeight: number;\n  /** Static CSS numeric glyph shaping; independent of rich TextRuns and TextAnimation. */\n  fontVariantNumeric?: FontVariantNumeric;\n  textAlign: 'left' | 'center' | 'right';\n  /** Unitless line-height multiplier retained across font-size changes. */\n  lineHeight: number;\n  /** Additional tracking in authored composition pixels. */\n  letterSpacing: number;\n  textTransform: 'none' | 'uppercase' | 'lowercase' | 'capitalize';\n  verticalAlign: 'top' | 'middle' | 'bottom';\n  /** Positive values move the first baseline down inside the authored box. */\n  baselineShift: number;\n  /** Absolute legibility floor used by shrink-to-fit. */\n  minFontSize: number;\n  overflowPolicy: 'visible' | 'clip' | 'ellipsis';\n  /** Emergency intra-word breaks in wrapping DOM text; normal preserves legacy behavior. */\n  overflowWrap?: 'normal' | 'anywhere';\n  /** Squeeze deliberately scales glyph width and height independently to fill the authored box. */\n  autoFit: 'auto-size' | 'shrink-to-fit' | 'fit-to-width' | 'squeeze' | 'fixed';\n  runs: TextRun[];\n  direction: 'auto' | 'ltr' | 'rtl';\n  language: string;\n  textAnimation: TextAnimation;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 321,
+      "name": "CropRect",
+      "declaration": "export interface CropRect {\n  x: number;\n  y: number;\n  width: number;\n  height: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 329,
+      "name": "SourceCrop",
+      "declaration": "/** Source-space fractions; optional aspect ratio assists static authoring previews. */\nexport interface SourceCrop extends CropRect {\n  sourceAspectRatio?: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 333,
+      "name": "ImageElement",
+      "declaration": "export interface ImageElement {\n  type: 'image';\n  src: string | null;\n  fit?: MediaPaintFit;\n  crop?: SourceCrop;\n  /** Procedural paint clipped by the source image alpha; absent retains source pixels. */\n  fill?: ShaderPaint | MediaPaint;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 347,
+      "name": "PathElement",
+      "declaration": "/**\n * SVG path data authored through canvas point editing or pasted commands.\n * Renders as an inline `<svg viewBox=\"0 0 viewBoxWidth viewBoxHeight\">` filling the\n * layer's full bounds, matching every other element type's 100%/100%-fill content pattern.\n */\nexport interface PathElement {\n  type: 'path';\n  /** Point-edited paths may extend beyond their original viewBox. Older paths stay clipped. */\n  overflow?: 'visible';\n  d: string;\n  fill: Paint;\n  fillRule: 'nonzero' | 'evenodd';\n  strokeColor: string;\n  strokeWidth: number;\n  viewBoxWidth: number;\n  viewBoxHeight: number;\n  /** Optional nine-slice source insets; destination edge bands retain these pixel sizes. */\n  stretchInsets?: { left: number; right: number; top: number; bottom: number };\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 363,
+      "name": "PatternSymbol",
+      "declaration": "/** Editable vector sources shared by every instance of a procedural pattern. */\nexport interface PatternSymbol {\n  key: string;\n  d: string;\n  viewBoxWidth: number;\n  viewBoxHeight: number;\n  width: number;\n  height: number;\n  fillRule: 'nonzero' | 'evenodd';\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 372,
+      "name": "PatternEntry",
+      "declaration": "export interface PatternEntry {\n  symbolKey: string;\n  gapScale: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 376,
+      "name": "PatternRowOverride",
+      "declaration": "export interface PatternRowOverride {\n  row: number;\n  direction?: 'left' | 'right';\n  cycles?: number;\n  phase?: number;\n  widthScale?: number;\n  blur?: number;\n  opacity?: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 385,
+      "name": "TilingPattern",
+      "declaration": "export interface TilingPattern {\n  id: string;\n  name: string;\n  width: number;\n  height: number;\n  rows: number;\n  rowHeight: number;\n  fitRows: boolean;\n  rowGap: number;\n  gap: number;\n  spacingVariation: number;\n  seed: number;\n  offsetX: number;\n  offsetY: number;\n  direction: 'left' | 'right' | 'alternate';\n  cycleFrames: number;\n  cyclesPerLoop: number;\n  speedVariation: number;\n  phase: number;\n  rowPhaseStep: number;\n  symbols: PatternSymbol[];\n  sequence: PatternEntry[];\n  rowOverrides: PatternRowOverride[];\n  /** Optional shared light-loop clock and multipliers; absent preserves legacy rendering. */\n  lighting?: PatternLighting | null;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 412,
+      "name": "PatternLighting",
+      "declaration": "export interface PatternLighting {\n  enabled: boolean;\n  cycleFrames: number;\n  phase: number;\n  intensity: number;\n  glow: number;\n  softness: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 420,
+      "name": "PatternLightingLink",
+      "declaration": "export interface PatternLightingLink {\n  patternId: string;\n  role: 'light' | 'glow';\n  phaseOffset: number;\n  gain: number;\n  /** Whole sweeps per shared cycle, retaining deliberate speed differences. */\n  cyclesPerLoop: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 428,
+      "name": "PatternElement",
+      "declaration": "export interface PatternElement {\n  type: 'pattern';\n  patternId: string;\n  /** Resolved by the compiler/preview; never an independent authoring copy. */\n  definition?: TilingPattern;\n  fill: Paint;\n  strokeColor: string;\n  strokeWidth: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 446,
+      "name": "ImageSequenceElement",
+      "declaration": "/**\n * A self-playing looped flipbook — unlike every other element type, this one animates on its own\n * independent of the Keyframe/Transition system (the invariant that \"element content is not\n * keyframe-varying\" still holds; the frame-advance is a self-contained loop, analogous to an\n * embedded looping video, not a keyframe-driven property change). `frames` stores resolved\n * `data:` URIs directly (same \"no asset-id indirection\" pattern as `ImageElement.src`), so the\n * runtime never needs to know assets exist.\n */\nexport interface ImageSequenceElement {\n  type: 'image-sequence';\n  frames: string[];\n  fps: number;\n  loop: boolean;\n  fit?: MediaPaintFit;\n  crop?: SourceCrop;\n  fill?: ShaderPaint | MediaPaint;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 457,
+      "name": "LottieAnimationData",
+      "declaration": "/** A self-contained Bodymovin/Lottie document rendered from the composition's absolute clock. */\nexport interface LottieAnimationData extends Record<string, unknown> {\n  fr: number;\n  ip: number;\n  op: number;\n  w: number;\n  h: number;\n  layers: unknown[];\n  assets?: unknown[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 472,
+      "name": "LottieElement",
+      "declaration": "/**\n * A deterministic, continuously-looping Lottie animation. The JSON is embedded directly so the\n * exported OGraf package never depends on a CDN or a sidecar file. The first implementation uses\n * the canvas renderer and deliberately excludes expressions and external asset/font paths.\n */\nexport interface LottieElement {\n  type: 'lottie';\n  animationData: LottieAnimationData | null;\n  speed: number;\n  fill?: ShaderPaint | MediaPaint;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 480,
+      "name": "ShaderParameterValue",
+      "declaration": "/** Self-contained single-pass GLSL mainImage, driven by the composition clock in WebGL2. */\nexport type ShaderParameterValue = number | boolean | number[];"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 482,
+      "name": "ShaderParameterDefinition",
+      "declaration": "export interface ShaderParameterDefinition {\n  name: string;\n  glslType: 'float' | 'int' | 'bool' | 'vec2' | 'vec3' | 'vec4';\n  control: 'slider' | 'color' | 'toggle' | 'vector2';\n  defaultValue: ShaderParameterValue;\n  min?: number;\n  max?: number;\n  step?: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 492,
+      "name": "ShaderPaintSlot",
+      "declaration": "export type ShaderPaintSlot = 'fill' | 'stroke';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 495,
+      "name": "ShaderImageInput",
+      "declaration": "/** One portable static texture exposed to Image-pass GLSL as iChannel0. */\nexport interface ShaderImageInput {\n  source: string;\n  name?: string;\n  wrap: 'clamp' | 'repeat';\n  filter: 'linear' | 'nearest';\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 502,
+      "name": "ShaderPaint",
+      "declaration": "export interface ShaderPaint {\n  type: 'shader';\n  /** Optional author-facing resource name; absent uses the object and paint slot. */\n  name?: string;\n  fragmentSource: string;\n  speed: number;\n  resolutionScale: number;\n  parameters: Record<string, ShaderParameterValue>;\n  inputImage?: ShaderImageInput;\n  packProvenance?: ShaderPackProvenance;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 514,
+      "name": "MediaPaintFit",
+      "declaration": "export type MediaPaintFit = 'cover' | 'contain' | 'fill';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 516,
+      "name": "MediaPaintSource",
+      "declaration": "export type MediaPaintSource =\n  { kind: 'clip'; src: string } | { kind: 'live'; tag: string; fallback?: string };"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 520,
+      "name": "MediaPaint",
+      "declaration": "/** Moving-image paint clipped by the object's native geometry or alpha. Audio is never emitted. */\nexport interface MediaPaint {\n  type: 'media';\n  source: MediaPaintSource;\n  fit: MediaPaintFit;\n  crop?: SourceCrop;\n  /** Normalized focal point used by cover/contain placement. */\n  positionX: number;\n  positionY: number;\n  loop: boolean;\n  speed: number;\n  offsetMs: number;\n  trimEndMs: number | null;\n  timelineStartMs: number;\n  muted: true;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 536,
+      "name": "AudioElement",
+      "declaration": "export interface AudioElement {\n  type: 'audio';\n  src: string | null;\n  volume: number;\n  loop: boolean;\n  trimStartMs: number;\n  trimEndMs: number | null;\n  timelineStartMs: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 547,
+      "name": "ShaderElement",
+      "declaration": "/** @deprecated Import compatibility only; current scenes use a rectangle with ShaderPaint. */\nexport type ShaderElement = ShaderPaint;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 550,
+      "name": "ShaderResource",
+      "declaration": "/** An authoring-only reusable shader; applying it creates an independent inline paint copy. */\nexport interface ShaderResource {\n  id: string;\n  paint: ShaderPaint;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 555,
+      "name": "Element",
+      "declaration": "export type Element =\n  | RectangleElement\n  | EllipseElement\n  | ChartElement\n  | TextElement\n  | ImageElement\n  | PathElement\n  | PatternElement\n  | ImageSequenceElement\n  | LottieElement\n  | AudioElement\n  | ShaderElement;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 567,
+      "name": "ElementType",
+      "declaration": "export type ElementType = Element['type'];"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 570,
+      "name": "LayerBinding",
+      "declaration": "/** Which data Field drives a property of this layer, and which property. */\nexport interface LayerBinding {\n  fieldId: string;\n  targetProperty: string;\n  /** Nested object path. Collection-prototype bindings resolve it relative to the current item. */\n  sourcePath?: string[];\n  /** Optional data-value mapping applied before assigning the bound element property. */\n  valueMap?: Record<string, string | number | boolean | GradientPaint>;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 579,
+      "name": "VisualRuleOperator",
+      "declaration": "export type VisualRuleOperator =\n  | 'equals'\n  | 'not-equals'\n  | 'empty'\n  | 'not-empty'\n  | 'greater-than'\n  | 'less-than'\n  | 'greater-or-equal'\n  | 'less-or-equal'\n  /** Inclusive numeric range; `value` is a `[min, max]` pair. */\n  | 'between'\n  | 'contains'\n  | 'not-contains'\n  | 'starts-with'\n  | 'ends-with'\n  /** `value` is a list, or a comma-separated string. */\n  | 'one-of'\n  | 'not-one-of'\n  | 'changed'\n  | 'increased'\n  | 'decreased';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 605,
+      "name": "VisualRuleTrigger",
+      "declaration": "/**\n * `data` and `hover` are states: their actions apply while the condition holds and revert when it\n * stops. Every other trigger is an event whose actions persist until a later rule replaces them.\n */\nexport type VisualRuleTrigger =\n  | 'data'\n  | 'hover'\n  | 'click'\n  | 'double-click'\n  | 'pointer-enter'\n  | 'pointer-leave'\n  /** The graphic reached its first step from the Start state. */\n  | 'play'\n  /** A step was reached; `eventId` names the step keyframe, empty means any step. */\n  | 'step'\n  /** The graphic started leaving towards its End state. */\n  | 'stop'\n  /** A custom action ran; `eventId` names the public custom action id. */\n  | 'custom-action';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 621,
+      "name": "VisualRuleMatch",
+      "declaration": "export type VisualRuleMatch = 'all' | 'any';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 624,
+      "name": "VisualRuleCondition",
+      "declaration": "/** One comparison against runtime data. */\nexport interface VisualRuleCondition {\n  fieldId: string;\n  sourcePath: string[];\n  operator: VisualRuleOperator;\n  /** Literal comparison value; `[min, max]` for `between`, a list for `one-of`. */\n  value?: unknown;\n  /** Compare against another data field instead of the literal `value`. */\n  compareFieldId?: string;\n  compareSourcePath?: string[];\n  /** Text comparisons ignore letter case. */\n  ignoreCase?: boolean;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 638,
+      "name": "VisualRuleAction",
+      "declaration": "/** Absent `targetLayerId` means the layer that owns the rule. */\nexport type VisualRuleAction =\n  | { type: 'visibility'; visible: boolean; targetLayerId?: string; transitionFrames?: number }\n  /** Event triggers only: flips the target's current visibility. */\n  | { type: 'toggle-visibility'; targetLayerId?: string; transitionFrames?: number }\n  | {\n      type: 'property';\n      targetProperty: string;\n      value: unknown;\n      targetLayerId?: string;\n      /** Numeric and colour values animate over this many frames; other values switch. */\n      transitionFrames?: number;\n    }\n  | { type: 'custom-action'; actionId: string }\n  | { type: 'play-sound'; cueId: string }\n  | { type: 'take-media'; cueId: string; sourceId?: string }\n  | { type: 'shader-animation'; actionId: string };"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 660,
+      "name": "LayerVisualRule",
+      "declaration": "/**\n * The inherited condition is the primary data condition of a `data` rule. `conditions` add more\n * data conditions, combined with the primary one by `match`; on every other trigger they act as a\n * guard that must also hold when the event fires.\n */\nexport interface LayerVisualRule extends VisualRuleCondition {\n  id: string;\n  name: string;\n  enabled: boolean;\n  /** Missing in older projects means a data condition. */\n  trigger?: VisualRuleTrigger;\n  conditions?: VisualRuleCondition[];\n  /** How the conditions combine; absent means `all`. */\n  match?: VisualRuleMatch;\n  /** Step keyframe id for `step`, public custom action id for `custom-action`. */\n  eventId?: string;\n  /** Event triggers only: wait this many frames before running the actions. */\n  delayFrames?: number;\n  actions: VisualRuleAction[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 676,
+      "name": "HorizontalConstraint",
+      "declaration": "export type HorizontalConstraint = 'left' | 'right' | 'left-right' | 'center' | 'scale';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 677,
+      "name": "VerticalConstraint",
+      "declaration": "export type VerticalConstraint = 'top' | 'bottom' | 'top-bottom' | 'center' | 'scale';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 679,
+      "name": "LayerConstraints",
+      "declaration": "export interface LayerConstraints {\n  horizontal: HorizontalConstraint;\n  vertical: VerticalConstraint;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 684,
+      "name": "AutoLayoutDirection",
+      "declaration": "export type AutoLayoutDirection = 'none' | 'horizontal' | 'vertical';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 685,
+      "name": "AutoLayoutAlignment",
+      "declaration": "export type AutoLayoutAlignment = 'start' | 'center' | 'end' | 'stretch';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 688,
+      "name": "LayerAutoLayout",
+      "declaration": "/** Flow layout applied to this layer's direct children in paint order. */\nexport interface LayerAutoLayout {\n  direction: AutoLayoutDirection;\n  gap: number;\n  paddingTop: number;\n  paddingRight: number;\n  paddingBottom: number;\n  paddingLeft: number;\n  align: AutoLayoutAlignment;\n  hugWidth: boolean;\n  hugHeight: boolean;\n  /** Zero disables the corresponding authored clamp. */\n  minWidth: number;\n  maxWidth: number;\n  collapseHidden: boolean;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 704,
+      "name": "LayerUpdateTransitionStyle",
+      "declaration": "export type LayerUpdateTransitionStyle =\n  'inherit' | 'none' | 'crossfade' | 'slide-left' | 'slide-right' | 'slide-up' | 'slide-down';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 707,
+      "name": "LayerUpdateTransition",
+      "declaration": "export interface LayerUpdateTransition {\n  style: LayerUpdateTransitionStyle;\n  /** Zero inherits the composition update duration. */\n  durationFrames: number;\n  distance: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 714,
+      "name": "LayerMotionPath",
+      "declaration": "export interface LayerMotionPath {\n  sourceLayerId: string;\n  progress: number;\n  orientToPath: boolean;\n  offsetX: number;\n  offsetY: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 722,
+      "name": "LayerEffects",
+      "declaration": "export interface LayerEffects {\n  /** Ordered filters; omitted legacy documents resolve blur then shadow. IDs survive reordering. */\n  stack?: LayerEffect[];\n  blur: number;\n  dropShadowEnabled: boolean;\n  dropShadowColor: string;\n  dropShadowOpacity: number;\n  dropShadowOffsetX: number;\n  dropShadowOffsetY: number;\n  dropShadowBlur: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 734,
+      "name": "EffectType",
+      "declaration": "export type EffectType =\n  | 'blur'\n  | 'drop-shadow'\n  | 'box-shadow'\n  | 'glow'\n  | 'brightness'\n  | 'contrast'\n  | 'saturate'\n  | 'hue-rotate'\n  | 'shader';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 744,
+      "name": "LayerEffect",
+      "declaration": "export interface LayerEffect {\n  id: string;\n  name: string;\n  type: EffectType;\n  enabled: boolean;\n  /** Omitted on existing documents: normal compositing at full strength. */\n  blendMode?: EffectBlendMode;\n  blendOpacity?: number;\n  params: Record<string, number | string>;\n  /** Present only for a true post-process shader effect; iChannel0 is the incoming stack image. */\n  shader?: ShaderPaint;\n  /** Compatibility adapter for pre-stack property tracks and color bindings. */\n  legacy?: 'blur' | 'drop-shadow';\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 758,
+      "name": "EffectBlendMode",
+      "declaration": "export type EffectBlendMode =\n  'normal' | 'screen' | 'add' | 'multiply' | 'overlay' | 'darken' | 'lighten';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 760,
+      "name": "EffectParameterProperty",
+      "declaration": "export type EffectParameterProperty = `effects.${string}.${string}`;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 763,
+      "name": "BlendMode",
+      "declaration": "/** Static composition-local CSS blending; never blends against the external video bed. */\nexport type BlendMode =\n  | 'normal'\n  | 'multiply'\n  | 'screen'\n  | 'overlay'\n  | 'darken'\n  | 'lighten'\n  | 'color-dodge'\n  | 'color-burn'\n  | 'hard-light'\n  | 'soft-light'\n  | 'difference'\n  | 'exclusion';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 778,
+      "name": "SemanticLayerRole",
+      "declaration": "/** Authoring-time meaning used by humans and agents; never required by an OGraf renderer. */\nexport type SemanticLayerRole =\n  | 'none'\n  | 'background'\n  | 'container'\n  | 'accent'\n  | 'headline'\n  | 'subheadline'\n  | 'label'\n  | 'value'\n  | 'logo'\n  | 'image'\n  | 'icon'\n  | 'mask'\n  | 'decorative'\n  | 'ticker'\n  | 'score'\n  | 'custom';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 796,
+      "name": "LayerSemantics",
+      "declaration": "export interface LayerSemantics {\n  role: SemanticLayerRole;\n  /** Stable, model-readable labels such as \"breaking-news\", \"team-home\", or \"primary\". */\n  tags: string[];\n  /** Optional design intent that is more durable than a layer name. */\n  description: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 804,
+      "name": "DesignTokenType",
+      "declaration": "export type DesignTokenType = 'color' | 'number' | 'text' | 'font-family' | 'font-weight';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 805,
+      "name": "DesignTokenValue",
+      "declaration": "export type DesignTokenValue = string | number;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 806,
+      "name": "DesignTokenTargetProperty",
+      "declaration": "export type DesignTokenTargetProperty =\n  | EffectParameterProperty\n  | 'fill'\n  | `fill.stops[${number}].color`\n  | 'dropShadowColor'\n  | 'strokeColor'\n  | 'strokeWidth'\n  | 'borderRadius'\n  | 'borderRadiusTopLeft'\n  | 'borderRadiusTopRight'\n  | 'borderRadiusBottomRight'\n  | 'borderRadiusBottomLeft'\n  | 'color'\n  | 'fontFamily'\n  | 'fontSize'\n  | 'fontWeight';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 824,
+      "name": "DesignToken",
+      "declaration": "/** Portable authoring token. Operations materialize its value into ordinary OGraf element data. */\nexport interface DesignToken {\n  id: string;\n  key: string;\n  name: string;\n  type: DesignTokenType;\n  value: DesignTokenValue;\n  description: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 833,
+      "name": "DesignTokenBinding",
+      "declaration": "export interface DesignTokenBinding {\n  tokenId: string;\n  targetProperty: DesignTokenTargetProperty;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 838,
+      "name": "DesignSystem",
+      "declaration": "export interface DesignSystem {\n  name: string;\n  tokens: DesignToken[];\n  /** Authoring-only values replaced by the first applied pack, retained across pack switches. */\n  stylePackRestore?: StylePackRestoreState;\n  /** Active pack palette links to existing color controls and their authored consumers. */\n  stylePackColors?: StylePackColorLink[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 847,
+      "name": "StylePackColorLink",
+      "declaration": "export interface StylePackColorLink {\n  sourceTokenId: string;\n  targetTokenId?: string;\n  targetFieldId?: string;\n  targets: Array<{ layerId: string; property: DesignTokenTargetProperty }>;\n  factor: number;\n  alpha: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 856,
+      "name": "StylePackPropertyRestore",
+      "declaration": "export interface StylePackPropertyRestore {\n  property: DesignTokenTargetProperty;\n  value: Paint | CornerRadii | number;\n  minFontSize?: number;\n  bindings: DesignTokenBinding[];\n  constantKey?: { id: string; value: number };\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 863,
+      "name": "StylePackRestoreState",
+      "declaration": "export interface StylePackRestoreState {\n  name: string;\n  updateTransitionFrames: number;\n  tokens: Array<{ index: number; token: DesignToken }>;\n  layers: Array<{\n    layerId: string;\n    elementType: Element['type'];\n    properties: StylePackPropertyRestore[];\n    bindingOrder?: DesignTokenTargetProperty[];\n  }>;\n  fields: Array<{ fieldId: string; defaultValue: FieldValue; defaultTokenId?: string }>;\n  colorFieldIds?: string[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 878,
+      "name": "ComponentLink",
+      "declaration": "/** Optional authoring link back to a reusable component snapshot. */\nexport interface ComponentLink {\n  componentId: string;\n  instanceId: string;\n  sourceLayerId: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 885,
+      "name": "LayerRevealProperty",
+      "declaration": "/** Track-only display properties: uniform scale (1 = authored size) and edge insets (0..1). */\nexport type LayerRevealProperty = 'scale' | 'clipLeft' | 'clipRight' | 'clipTop' | 'clipBottom';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 888,
+      "name": "GradientStopOffsetProperty",
+      "declaration": "/** A normalized gradient-stop offset track, where N is the zero-based stop index. */\nexport type GradientStopOffsetProperty = `fill.stops[${number}].offset`;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 889,
+      "name": "ShaderAnimationProperty",
+      "declaration": "export type ShaderAnimationProperty =\n  `fill.parameters.${string}` | `strokePaint.parameters.${string}`;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 893,
+      "name": "AnimatableLayerProperty",
+      "declaration": "/** Numeric properties that can own keys independently on a layer's shared frame ruler. */\nexport type AnimatableLayerProperty =\n  | EffectParameterProperty\n  | keyof LayerTransform\n  | 'strokeWidth'\n  | 'blur'\n  | 'dropShadowOpacity'\n  | 'dropShadowOffsetX'\n  | 'dropShadowOffsetY'\n  | 'dropShadowBlur'\n  | 'motionPathProgress'\n  | LayerRevealProperty\n  | GradientStopOffsetProperty\n  | ShaderAnimationProperty;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 907,
+      "name": "EasingPreset",
+      "declaration": "export type EasingPreset =\n  | 'linear'\n  | 'ease-in'\n  | 'ease-out'\n  | 'ease-in-out'\n  | 'quad-in'\n  | 'quad-out'\n  | 'quad-in-out'\n  | 'cubic-in'\n  | 'cubic-out'\n  | 'cubic-in-out'\n  | 'quart-in'\n  | 'quart-out'\n  | 'quart-in-out'\n  | 'quint-in'\n  | 'quint-out'\n  | 'quint-in-out'\n  | 'sine-in'\n  | 'sine-out'\n  | 'sine-in-out'\n  | 'expo-in'\n  | 'expo-out'\n  | 'expo-in-out'\n  | 'circ-in'\n  | 'circ-out'\n  | 'circ-in-out'\n  | 'back-in'\n  | 'back-out'\n  | 'back-in-out'\n  | 'bounce-in'\n  | 'bounce-out'\n  | 'bounce-in-out'\n  | 'elastic-in'\n  | 'elastic-out'\n  | 'elastic-in-out';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 943,
+      "name": "CubicBezierCurve",
+      "declaration": "export interface CubicBezierCurve {\n  x1: number;\n  y1: number;\n  x2: number;\n  y2: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 951,
+      "name": "LayerKeyframe",
+      "declaration": "/** One independently timed transform key on a layer's own animation track. */\nexport interface LayerKeyframe {\n  id: string;\n  frame: number;\n  transform: LayerTransform;\n  /** Interpolation used while approaching this key from the preceding key. */\n  easing: EasingPreset;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 960,
+      "name": "LayerPropertyKeyframe",
+      "declaration": "/** One value key on one property track. Interpolation uses this key's incoming easing. */\nexport interface LayerPropertyKeyframe {\n  id: string;\n  frame: number;\n  value: number;\n  easing: EasingPreset;\n  /** When present, this editable curve overrides the named easing preset. */\n  curve?: CubicBezierCurve;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 969,
+      "name": "LayerAnimationTracks",
+      "declaration": "export type LayerAnimationTracks = Partial<\n  Record<AnimatableLayerProperty, LayerPropertyKeyframe[]>\n>;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 974,
+      "name": "LayerLoopActivation",
+      "declaration": "/** When a local property clip is active relative to the OGraf lifecycle or a custom action. */\nexport type LayerLoopActivation =\n  | { type: 'step'; stepKeyframeId: string }\n  | { type: 'lifecycle' }\n  | { type: 'customAction'; customActionId: string };"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 984,
+      "name": "LayerLoopClip",
+      "declaration": "/**\n * A layer-local animation clip. Its keys use a local 0..durationFrames ruler and never become\n * composition keys or OGraf lifecycle markers. All properties share the clip duration while\n * retaining independent keys, easing, and curves.\n */\nexport interface LayerLoopClip {\n  id: string;\n  name: string;\n  activation: LayerLoopActivation;\n  durationFrames: number;\n  phaseOffsetFrames: number;\n  /** null repeats indefinitely; a positive integer plays that many cycles and holds the end. */\n  repeatCount: number | null;\n  tracks: LayerAnimationTracks;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1001,
+      "name": "LayerMotionStyle",
+      "declaration": "/** A same-composition matte. Path mode uses geometry; alpha mode uses painted transparency. */\n/**\n * Fade; Slide moves a short distance while fading; Fly enters from off-canvas; Focus un-blurs;\n * Wipe reveals from an edge or the centre; Scale grows from half size while fading; Pop springs\n * from nothing; Grow opens width/height from an edge; Spin turns in while fading; Drop falls in.\n */\nexport type LayerMotionStyle =\n  'fade' | 'slide' | 'fly' | 'focus' | 'wipe' | 'scale' | 'pop' | 'grow' | 'spin' | 'drop';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1004,
+      "name": "LayerMotionDirection",
+      "declaration": "/** Where an entrance comes from, or where an exit goes. `center` is Wipe and Grow only. */\nexport type LayerMotionDirection = 'left' | 'right' | 'up' | 'down' | 'center';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1006,
+      "name": "LayerMotionSpec",
+      "declaration": "export interface LayerMotionSpec {\n  style: LayerMotionStyle;\n  /** Slide, Fly, Wipe, Grow and Spin (left = counter-clockwise, right = clockwise). */\n  direction?: LayerMotionDirection;\n  /** Frames of motion, finishing at the first Step (in) or End (out), minus offsetFrames. */\n  durationFrames: number;\n  /** Slide only: travel in composition pixels. */\n  distance?: number;\n  easing?: EasingPreset;\n  /** Stagger: finish this many frames before the first Step (in) or End (out). */\n  offsetFrames?: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1019,
+      "name": "LayerMotion",
+      "declaration": "export interface LayerMotion {\n  in: LayerMotionSpec | null;\n  out: LayerMotionSpec | null;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1024,
+      "name": "LayerMask",
+      "declaration": "export interface LayerMask {\n  sourceLayerId: string;\n  mode: 'alpha' | 'path';\n  inverted: boolean;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1030,
+      "name": "LayerCrop",
+      "declaration": "export interface LayerCrop {\n  /** Clockwise corners of the retained rectangle, expressed relative to the layer's full box. */\n  points: Array<{ x: number; y: number }>;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1035,
+      "name": "Layer",
+      "declaration": "export interface Layer {\n  id: string;\n  name: string;\n  isVisible: boolean;\n  isGuide: boolean;\n  /** Static blend against earlier layers inside the isolated OGraf composition only. */\n  blendMode: BlendMode;\n  /** Prevents direct authoring edits while retaining normal render/export behavior. */\n  isLocked: boolean;\n  /** Persistent editor grouping; grouped layers remain independent OGraf layers. */\n  groupId: string | null;\n  /** Authoring-time transform parent. Parent translation edits cascade into descendants. */\n  parentId: string | null;\n  /** Clip direct children to this layer's animated, rotation-aware bounds and rectangle radius. */\n  clipChildren: boolean;\n  /** Non-destructive crop in normalized layer coordinates; group crops may cross its bounds. */\n  crop?: LayerCrop;\n  /** A mask-only layer remains available to matte consumers without painting on air. */\n  isMaskOnly: boolean;\n  mask: LayerMask | null;\n  /** Rules applied when the composition dimensions change; results are baked into layer tracks. */\n  constraints: LayerConstraints;\n  /** Optional runtime flow for direct children; ordinary parent constraints remain independent. */\n  autoLayout: LayerAutoLayout;\n  updateTransition: LayerUpdateTransition;\n  motionPath: LayerMotionPath | null;\n  /**\n   * Authoring-only Animate In/Out choice. Its keys are baked into ordinary tracks, so exports and\n   * other tools see plain animation; this only lets Studio show and re-apply the choice.\n   */\n  motion?: LayerMotion | null;\n  /** Authoring provenance only; compiled graphics use the baked ordinary property tracks. */\n  animationPresets?: { in?: AnimationPresetApplication; out?: AnimationPresetApplication };\n  /** Independent animation keys on the composition frame ruler, sorted by frame. */\n  keyframes: LayerKeyframe[];\n  /** Canonical per-property animation tracks. Legacy full-pose keys remain as an aggregate view. */\n  animationTracks: LayerAnimationTracks;\n  /** Optional deterministic local clip sampled while its OGraf lifecycle activation is current. */\n  loop: LayerLoopClip | null;\n  /** Shares light-loop timing and strength without rewriting authored keys or paint. */\n  lighting?: PatternLightingLink | null;\n  element: Element;\n  /** Static CSS effects shared by editor preview and the exported runtime. */\n  effects: LayerEffects;\n  /** Authoring-only semantic meaning for design recipes, querying, QA, and agent collaboration. */\n  semantics: LayerSemantics;\n  /** Authoring-only links whose current values are materialized into standard element properties. */\n  designTokenBindings: DesignTokenBinding[];\n  /** Explicitly refreshable authoring link; compiled output still contains only this normal layer. */\n  componentLink: ComponentLink | null;\n  /** Ordered data bindings applied to independent element properties at runtime. */\n  bindings: LayerBinding[];\n  /** Ordered no-code conditions evaluated after ordinary bindings. */\n  visualRules: LayerVisualRule[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1091,
+      "name": "KeyframeRole",
+      "declaration": "export type KeyframeRole = 'start' | 'step' | 'end';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1098,
+      "name": "Keyframe",
+      "declaration": "/**\n * A named pose of the whole Composition. Only `step` keyframes are pausable OGraf steps; `start`\n * and `end` are explicit lifecycle states that make first-play, stop, and play-past-last behavior\n * unambiguous.\n */\nexport interface Keyframe {\n  id: string;\n  name: string;\n  role: KeyframeRole;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1105,
+      "name": "Transition",
+      "declaration": "/** How the Composition animates from one Keyframe's poses to another's. */\nexport interface Transition {\n  id: string;\n  fromKeyframeId: string;\n  toKeyframeId: string;\n  durationFrames: number;\n  easing: EasingPreset;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1113,
+      "name": "FieldType",
+      "declaration": "export type FieldType =\n  | 'text'\n  | 'textarea'\n  | 'number'\n  | 'integer'\n  | 'duration-ms'\n  | 'percentage'\n  | 'boolean'\n  | 'color'\n  | 'gradient'\n  | 'image-url'\n  | 'file-path'\n  | 'select'\n  | 'select-multiple'\n  | 'object'\n  | 'array';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1129,
+      "name": "FieldObjectValue",
+      "declaration": "export type FieldObjectValue = { [key: string]: FieldValue };"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1130,
+      "name": "FieldValue",
+      "declaration": "export type FieldValue =\n  string | number | boolean | null | FieldValue[] | FieldObjectValue | GradientPaint;"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1133,
+      "name": "FieldOption",
+      "declaration": "export interface FieldOption {\n  value: string;\n  label: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1138,
+      "name": "FieldConstraints",
+      "declaration": "export interface FieldConstraints {\n  maxLength?: number;\n  minLength?: number;\n  minimum?: number;\n  maximum?: number;\n  pattern?: string;\n  step?: number;\n  minItems?: number;\n  maxItems?: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1150,
+      "name": "FieldDefinition",
+      "declaration": "/** One dynamic input the Composition accepts at runtime — compiles into the OGraf manifest's `schema`. */\nexport interface FieldDefinition {\n  id: string;\n  /** Unique property name — used as the JSON Schema key and the runtime data payload key. */\n  key: string;\n  label: string;\n  /** Operator-facing help text emitted as JSON Schema description. */\n  description: string;\n  type: FieldType;\n  defaultValue: FieldValue;\n  /** Authoring-only link: a color Brand Kit token materializes this field's default. */\n  defaultTokenId?: string | null;\n  /** Identifies fields generated from explicitly annotated shader parameters. */\n  generatedShaderParameter?: {\n    layerId: string;\n    name: string;\n    glslType: ShaderParameterDefinition['glslType'];\n    control: ShaderParameterDefinition['control'];\n    value?: ShaderParameterValue;\n    paintSlot?: ShaderPaintSlot;\n  };\n  required: boolean;\n  /** Ordered values/labels for select and select-multiple controls. */\n  options: FieldOption[];\n  /** JSON Schema validation communicated to playout/operator form builders. */\n  constraints: FieldConstraints;\n  /** Optional extension allowlist for file-path and image-path controls. */\n  fileExtensions: string[];\n  /** Ordered nested properties when type is object. */\n  properties: FieldDefinition[];\n  /** One recursive item schema when type is array. */\n  items: FieldDefinition | null;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1184,
+      "name": "FieldSchemaInput",
+      "declaration": "/** ID-optional recursive input used by editor/MCP authoring operations. */\nexport interface FieldSchemaInput {\n  id?: string;\n  key: string;\n  label?: string;\n  description?: string;\n  fieldType: FieldType;\n  defaultValue?: FieldValue;\n  required?: boolean;\n  options?: FieldOption[];\n  constraints?: FieldConstraints;\n  fileExtensions?: string[];\n  properties?: FieldSchemaInput[];\n  items?: FieldSchemaInput | null;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1199,
+      "name": "RuntimeCollectionDefinition",
+      "declaration": "export interface RuntimeCollectionDefinition {\n  id: string;\n  name: string;\n  /** Array field whose object items populate the prototype. */\n  fieldId: string;\n  /** Contiguous paint-ordered layers authored as one grouped item prototype. */\n  prototypeLayerIds: string[];\n  /** Deterministic translation added for each subsequent item index. */\n  offsetPerItem: { x: number; y: number };\n  /** Hard authored/rendered item limit; W12b.1 supports 1..100. */\n  capacity: number;\n  overflow: 'truncate';\n  /** Stable object key used to identify items across reordered snapshots. */\n  itemKeyPath?: string[];\n  sortPath?: string[];\n  sortDirection?: 'none' | 'ascending' | 'descending';\n  /** Zero uses capacity. */\n  pageSize?: number;\n  page?: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1220,
+      "name": "DataConnectionMapping",
+      "declaration": "export interface DataConnectionMapping {\n  fieldId: string;\n  /** Dot-separated JSON path or CSV column name. */\n  sourcePath: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1227,
+      "name": "DataConnectionDefinition",
+      "declaration": "/** Editor-side preview connector; exported OGraf still receives ordinary GDD data. */\nexport interface DataConnectionDefinition {\n  id: string;\n  name: string;\n  format: 'json' | 'csv';\n  source: 'url' | 'embedded';\n  url: string;\n  embeddedText: string;\n  refreshMs: number;\n  missing: 'default' | 'empty' | 'keep-last';\n  enabled: boolean;\n  mappings: DataConnectionMapping[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1240,
+      "name": "MediaCueClipType",
+      "declaration": "export type MediaCueClipType = 'audio' | 'video';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1242,
+      "name": "MediaCueSource",
+      "declaration": "export type MediaCueSource =\n  | {\n      id: string;\n      name: string;\n      kind: 'clip';\n      mediaType: MediaCueClipType;\n      /** URL, data URI, or asset:<id> reference. */\n      src: string;\n    }\n  | {\n      id: string;\n      name: string;\n      kind: 'live';\n      tag: string;\n      /** Optional image or video fallback URL/data URI/asset reference. */\n      fallback?: string;\n    };"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1260,
+      "name": "MediaCueTrigger",
+      "declaration": "export type MediaCueTrigger =\n  | { type: 'timeline'; startFrame: number }\n  | { type: 'lifecycle'; keyframeId: string }\n  | { type: 'customAction'; actionId: string }\n  | { type: 'manual' };"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1266,
+      "name": "MediaCueTransition",
+      "declaration": "export interface MediaCueTransition {\n  type: 'cut' | 'crossfade';\n  durationFrames: number;\n  audio: 'follow-picture' | 'cut' | 'crossfade';\n  onFailure: 'keep-current' | 'fallback' | 'transparent';\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1274,
+      "name": "MediaCue",
+      "declaration": "/** Shared nonvisual transport for playable audio/video and renderer-provided live sources. */\nexport interface MediaCue {\n  id: string;\n  name: string;\n  sources: MediaCueSource[];\n  activeSourceId: string | null;\n  trigger: MediaCueTrigger;\n  trimStartMs: number;\n  trimEndMs: number | null;\n  /** Authored Timeline block length; null derives it from trim/source duration. */\n  durationFrames: number | null;\n  loop: boolean;\n  speed: number;\n  volume: number;\n  muted: boolean;\n  retrigger: 'restart' | 'resume' | 'ignore';\n  transition: MediaCueTransition;\n  visual: {\n    targetLayerId: string | null;\n    fit: MediaPaintFit;\n    crop?: SourceCrop;\n    positionX: number;\n    positionY: number;\n  };\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1300,
+      "name": "CustomActionDefinition",
+      "declaration": "/** An author-defined `customAction` the Composition responds to — compiles into `manifest.customActions[]`. */\nexport interface CustomActionDefinition {\n  id: string;\n  /** Unique slug — the OGraf `customAction` id. */\n  actionId: string;\n  name: string;\n  description: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1313,
+      "name": "Asset",
+      "declaration": "/**\n * An imported binary image stored once as a data URI. Elements and image-url field defaults may\n * refer to it as `asset:<id>`; editor rendering resolves that reference and package export writes\n * the asset once as a relative resource.\n */\nexport interface Asset {\n  id: string;\n  name: string;\n  kind: 'image' | 'media' | 'audio' | 'font' | 'source';\n  dataUri: string;\n  mimeType: string;\n  /** Original local filename retained for traceability after package-path normalization. */\n  originalFileName?: string;\n  /** Imported byte count, used for resource reporting without decoding the data URI. */\n  byteSize?: number;\n  /** Decoded duration for playable audio/video, captured at import time. */\n  durationMs?: number;\n  /** Optional validated relative package path. Defaults to assets/<asset-id>.<extension>. */\n  packagePath?: string;\n  /** CSS family name registered by the exported runtime when kind is font. */\n  fontFamily?: string;\n  /** CSS FontFace descriptors for a packaged font. */\n  fontWeight?: string;\n  fontStyle?: 'normal' | 'italic' | 'oblique';\n  /** Optional licensing metadata distributed with the editable project. */\n  licenseName?: string;\n  licenseUrl?: string;\n  licenseText?: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1338,
+      "name": "CanvasGuide",
+      "declaration": "export interface CanvasGuide {\n  id: string;\n  axis: 'vertical' | 'horizontal';\n  position: number;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1345,
+      "name": "TimelineFolder",
+      "declaration": "/** Editor-only timeline organization. Members remain independent layers in paint and runtime order. */\nexport interface TimelineFolder {\n  id: string;\n  name: string;\n  color: string;\n  layerIds: string[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1356,
+      "name": "ComponentDefinition",
+      "declaration": "/**\n * An authoring-only reusable snapshot. Instantiation materializes ordinary independent layers and\n * data fields, so exported OGraf packages never depend on a proprietary component runtime.\n */\nexport interface ComponentDefinition {\n  id: string;\n  name: string;\n  layers: Layer[];\n  dataFields: FieldDefinition[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1363,
+      "name": "CanvasPresentationBackground",
+      "declaration": "export type CanvasPresentationBackground = 'none' | 'big-buck-bunny' | 'still-image' | 'webcam';"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1365,
+      "name": "CompositionLayout",
+      "declaration": "export interface CompositionLayout {\n  showRulers: boolean;\n  showActionSafe: boolean;\n  showTitleSafe: boolean;\n  showCenterMarker: boolean;\n  dimOutsideCanvas: boolean;\n  presentationBackground: CanvasPresentationBackground;\n  /** Editor-only remote URL or embedded image data URL. Never compiled into playout output. */\n  presentationBackgroundImageSource: string;\n  /** Display name retained for an embedded local image. */\n  presentationBackgroundImageName: string;\n  snappingEnabled: boolean;\n  snapToGrid: boolean;\n  snapToGuides: boolean;\n  snapToLayers: boolean;\n  gridSize: number;\n  snapThreshold: number;\n  boundsMode: 'allow' | 'contain';\n  overflowPreview: 'visible' | 'clip';\n  guides: CanvasGuide[];\n  timelineFolders: TimelineFolder[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1388,
+      "name": "Composition",
+      "declaration": "export interface Composition {\n  id: string;\n  name: string;\n  width: number;\n  height: number;\n  /** Output viewport in canvas pixels; authored positions and canvas dimensions remain unchanged. */\n  crop?: CropRect;\n  backgroundColor: string;\n  /** Frames per second the timeline is authored/scrubbed against (transition durations are in frames at this rate). */\n  frameRate: number;\n  /** Crossfade duration for updateAction, authored in composition frames. */\n  updateTransitionFrames: number;\n  updateInterruption: 'queue' | 'replace';\n  /** Persistent authoring layout controls; excluded from compiled OGraf output. */\n  layout: CompositionLayout;\n  layers: Layer[];\n  keyframes: Keyframe[];\n  transitions: Transition[];\n  dataFields: FieldDefinition[];\n  /** Runtime-expanded GDD array prototypes. */\n  runtimeCollections: RuntimeCollectionDefinition[];\n  dataConnections: DataConnectionDefinition[];\n  /** Composition-level audio/video/live transports. They are timeline tracks, not canvas layers. */\n  mediaCues: MediaCue[];\n  patterns: TilingPattern[];\n  rendererPlugins?: RendererPluginSnapshot[];\n  animationPresetPlugins?: AnimationPresetPluginSnapshot[];\n  customActions: CustomActionDefinition[];\n  assets: Asset[];\n  /** Brand kit and reusable style decisions; omitted from compiled OGraf output. */\n  designSystem: DesignSystem;\n  /** Reusable authoring snapshots; omitted from compiled OGraf output. */\n  components: ComponentDefinition[];\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1423,
+      "name": "ProjectAuthor",
+      "declaration": "export interface ProjectAuthor {\n  name: string;\n  email?: string;\n  url?: string;\n}"
+    },
+    {
+      "file": "packages/scene-model/src/types.ts",
+      "line": 1429,
+      "name": "Project",
+      "declaration": "export interface Project {\n  /** Authoring thumbnail frame; absent/null follows the first OGraf step. */\n  thumbnailFrame?: number | null;\n  /** Version of the editor document shape, independent from the exported Graphic version. */\n  documentVersion: number;\n  id: string;\n  name: string;\n  description: string;\n  version: string;\n  author: ProjectAuthor;\n  supportsRealTime: boolean;\n  supportsNonRealTime: boolean;\n  mainCompositionId: string;\n  compositions: Composition[];\n  shaders: ShaderResource[];\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 25,
+      "name": "CompiledLayerBinding",
+      "declaration": "export interface CompiledLayerBinding {\n  dataKey: string;\n  targetProperty: string;\n  sourcePath?: string[];\n  /** Runtime-expanded collection item index; absent for ordinary/object bindings. */\n  itemIndex?: number;\n  valueMap?: Record<string, string | number | boolean | GradientPaint>;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 35,
+      "name": "CompiledVisualRuleCondition",
+      "declaration": "/** A data comparison with field ids resolved to the runtime data keys. */\nexport interface CompiledVisualRuleCondition {\n  dataKey: string;\n  sourcePath: string[];\n  operator: import('@ograf-editor/scene-model').VisualRuleOperator;\n  value?: unknown;\n  compareDataKey?: string;\n  compareSourcePath?: string[];\n  ignoreCase?: boolean;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 45,
+      "name": "CompiledLayerVisualRule",
+      "declaration": "export interface CompiledLayerVisualRule extends CompiledVisualRuleCondition {\n  id: string;\n  name: string;\n  enabled: boolean;\n  trigger?: import('@ograf-editor/scene-model').VisualRuleTrigger;\n  conditions?: CompiledVisualRuleCondition[];\n  match?: import('@ograf-editor/scene-model').VisualRuleMatch;\n  eventId?: string;\n  delayFrames?: number;\n  /** Action targets are compiled layer ids; guide and other omitted targets are dropped. */\n  actions: import('@ograf-editor/scene-model').VisualRuleAction[];\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 58,
+      "name": "CompiledFontResource",
+      "declaration": "export interface CompiledFontResource {\n  family: string;\n  source: string;\n  mimeType: string;\n  weight?: string;\n  style?: 'normal' | 'italic' | 'oblique';\n  /** Local package path for this font's exact license resource. */\n  licenseSource?: string;\n  /** License label retained with the font when available. */\n  licenseName?: string;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 70,
+      "name": "CompiledLayer",
+      "declaration": "export interface CompiledLayer {\n  id: string;\n  /** Optional authoring label retained for editable import; older descriptors may omit it. */\n  name?: string;\n  isVisible: boolean;\n  blendMode?: BlendMode;\n  element: Element;\n  effects: LayerEffects;\n  /** Independently timed transform keys on the shared composition frame ruler. */\n  keyframes: CompiledLayerKeyframe[];\n  animationTracks: Partial<Record<AnimatableLayerProperty, CompiledLayerPropertyKeyframe[]>>;\n  /** Deterministic local property clip; authoring IDs are retained only for source correlation. */\n  loop?: LayerLoopClip | null;\n  /** Resolved shared controller; source curves and paint remain independent. */\n  lighting?:\n    | (import('@ograf-editor/scene-model').PatternLightingLink & {\n        definition: import('@ograf-editor/scene-model').TilingPattern;\n      })\n    | null;\n  /** Ordered bindings; each target property may appear at most once. */\n  bindings: CompiledLayerBinding[];\n  /** Legacy editor-generated descriptors before document v11. */\n  binding?: CompiledLayerBinding | null;\n  visualRules?: CompiledLayerVisualRule[];\n  /** Runtime-only clipping relation; general authoring parent metadata remains compiled away. */\n  clipParentId?: string | null;\n  crop?: import('@ograf-editor/scene-model').LayerCrop;\n  /** Runtime flow relation retained only when the parent owns Auto layout. */\n  layoutParentId?: string | null;\n  autoLayout?: import('@ograf-editor/scene-model').LayerAutoLayout;\n  updateTransition?: import('@ograf-editor/scene-model').LayerUpdateTransition;\n  motionPath?: import('@ograf-editor/scene-model').LayerMotionPath | null;\n  isMaskOnly?: boolean;\n  mask?: import('@ograf-editor/scene-model').LayerMask | null;\n  /** Runtime-only visibility/data identity for one bounded collection slot. */\n  collectionItem?: {\n    collectionId: string;\n    dataKey: string;\n    slot: number;\n    capacity: number;\n    itemKeyPath: string[];\n    sortPath: string[];\n    sortDirection: 'none' | 'ascending' | 'descending';\n    pageSize: number;\n    page: number;\n    offsetPerItem: { x: number; y: number };\n    /** Authored layer this row copies; rules aimed at the prototype drive every row. */\n    prototypeLayerId?: string;\n  };\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 121,
+      "name": "CompiledRuntimeCollection",
+      "declaration": "export interface CompiledRuntimeCollection {\n  id: string;\n  name: string;\n  dataKey: string;\n  prototypeGroupId?: string | null;\n  prototypeLayers: CompiledLayer[];\n  offsetPerItem: { x: number; y: number };\n  capacity: number;\n  overflow: 'truncate';\n  itemKeyPath: string[];\n  sortPath: string[];\n  sortDirection: 'none' | 'ascending' | 'descending';\n  pageSize: number;\n  page: number;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 137,
+      "name": "CompiledPaintOrderEntry",
+      "declaration": "export type CompiledPaintOrderEntry =\n  { type: 'layer'; id: string } | { type: 'collection'; id: string };"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 140,
+      "name": "CompiledLayerPropertyKeyframe",
+      "declaration": "export interface CompiledLayerPropertyKeyframe {\n  id: string;\n  frame: number;\n  value: number;\n  easing: EasingPreset;\n  curve?: CubicBezierCurve;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 148,
+      "name": "CompiledLayerKeyframe",
+      "declaration": "export interface CompiledLayerKeyframe {\n  id: string;\n  frame: number;\n  transform: LayerTransform;\n  easing: EasingPreset;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 155,
+      "name": "CompiledKeyframe",
+      "declaration": "export interface CompiledKeyframe {\n  id: string;\n  /** Precomputed cumulative frame position — the runtime never re-derives this. */\n  frame: number;\n  role: KeyframeRole;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 162,
+      "name": "CompiledTransition",
+      "declaration": "export interface CompiledTransition {\n  fromKeyframeId: string;\n  toKeyframeId: string;\n  durationFrames: number;\n  easing: EasingPreset;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 169,
+      "name": "CompiledCustomActionRef",
+      "declaration": "export interface CompiledCustomActionRef {\n  /** The OGraf customAction id (FieldDefinition/CustomActionDefinition's `actionId`, resolved). */\n  id: string;\n  name: string;\n  /** Longest authored custom-action clip, used for manifest scheduling metadata. */\n  durationFrames: number;\n}"
+    },
+    {
+      "file": "packages/ograf-types/src/descriptor.ts",
+      "line": 178,
+      "name": "CompiledGraphicDescriptor",
+      "declaration": "/** A flattened, runtime-ready representation of a Composition — what `GraphicElement` interprets. */\nexport interface CompiledGraphicDescriptor {\n  width: number;\n  height: number;\n  crop?: import('@ograf-editor/scene-model').CropRect;\n  backgroundColor: string;\n  frameRate: number;\n  updateTransitionFrames?: number;\n  updateInterruption?: 'queue' | 'replace';\n  fonts?: CompiledFontResource[];\n  rendererPlugins?: Array<RendererPluginSnapshot & { moduleUrl?: string }>;\n  mediaCues?: MediaCue[];\n  layers: CompiledLayer[];\n  /** Bounded array-driven prototypes expanded by the packaged runtime. */\n  collections?: CompiledRuntimeCollection[];\n  /** Stable interleaving of ordinary layers and runtime collections. */\n  paintOrder?: CompiledPaintOrderEntry[];\n  keyframes: CompiledKeyframe[];\n  transitions: CompiledTransition[];\n  /** The pausable states `playAction` navigates, in order. */\n  stepKeyframeIds: string[];\n  /** `stepKeyframeIds.length` — mirrored here because it is what the manifest publishes. */\n  stepCount: number;\n  startKeyframeId: string;\n  endKeyframeId: string;\n  /** Valid `customAction(id)` targets — GraphicElement rejects anything not in this list. */\n  customActions: CompiledCustomActionRef[];\n}"
+    },
+    {
+      "file": "packages/authoring-core/src/types.ts",
+      "line": 40,
+      "name": "AuthoringOperation",
+      "declaration": "export type AuthoringOperation =\n  | {\n      type: 'set_layer_lighting';\n      compositionId?: string;\n      layerId: string;\n      link: PatternLightingLink | null;\n    }\n  | {\n      type: 'add_effect';\n      compositionId?: string;\n      layerId?: string;\n      groupId?: string;\n      effectType: import('@ograf-editor/scene-model').EffectType;\n      patch?: import('@ograf-editor/scene-model').EffectPatch;\n      index?: number;\n      id?: string;\n    }\n  | {\n      type: 'update_effect';\n      compositionId?: string;\n      layerId?: string;\n      groupId?: string;\n      effectId: string;\n      patch: import('@ograf-editor/scene-model').EffectPatch;\n      scope?: 'authored' | 'frame';\n      frame?: number;\n    }\n  | {\n      type: 'remove_effect';\n      compositionId?: string;\n      layerId?: string;\n      groupId?: string;\n      effectId: string;\n    }\n  | {\n      type: 'duplicate_effect';\n      compositionId?: string;\n      layerId?: string;\n      groupId?: string;\n      effectId: string;\n      id?: string;\n    }\n  | {\n      type: 'reorder_effects';\n      compositionId?: string;\n      layerId?: string;\n      groupId?: string;\n      effectIds: string[];\n    }\n  | {\n      type: 'set_tiling_pattern';\n      compositionId?: string;\n      patternId?: string;\n      id?: string;\n      patch: TilingPatternPatch;\n      createLayer?: boolean;\n    }\n  | { type: 'remove_tiling_pattern'; compositionId?: string; patternId: string }\n  | {\n      type: 'remove_renderer_plugin';\n      compositionId?: string;\n      /** Remove only this unused pinned snapshot; installed trust/settings are unaffected. */\n      reference: RendererPluginReference;\n    }\n  | { type: 'remove_style_pack'; compositionId?: string }\n  | {\n      type: 'set_project_metadata';\n      thumbnailFrame?: number | null;\n      id?: string;\n      name?: string;\n      description?: string;\n      version?: string;\n      author?: { name: string; email?: string; url?: string };\n      supportsRealTime?: boolean;\n      supportsNonRealTime?: boolean;\n    }\n  | {\n      type: 'set_composition';\n      compositionId?: string;\n      name?: string;\n      width?: number;\n      height?: number;\n      frameRate?: number;\n      updateTransitionFrames?: number;\n      updateInterruption?: 'queue' | 'replace';\n      backgroundColor?: string;\n      crop?: CropRect | null;\n    }\n  | {\n      type: 'set_composition_layout';\n      compositionId?: string;\n      patch: Partial<Omit<CompositionLayout, 'guides'>>;\n    }\n  | {\n      type: 'set_design_system_name';\n      compositionId?: string;\n      name: string;\n    }\n  | {\n      type: 'upsert_design_token';\n      compositionId?: string;\n      id?: string;\n      tokenId?: string;\n      key: string;\n      name?: string;\n      tokenType: DesignTokenType;\n      value: DesignTokenValue;\n      description?: string;\n    }\n  | {\n      type: 'remove_design_token';\n      compositionId?: string;\n      tokenId: string;\n      force?: boolean;\n    }\n  | {\n      type: 'bind_design_token';\n      compositionId?: string;\n      layerId: string;\n      tokenId?: string;\n      tokenKey?: string;\n      targetProperty: DesignTokenTargetProperty;\n    }\n  | {\n      type: 'unbind_design_token';\n      compositionId?: string;\n      layerId: string;\n      targetProperty: DesignTokenTargetProperty;\n    }\n  | {\n      type: 'add_lifecycle_step';\n      compositionId?: string;\n      name?: string;\n    }\n  | {\n      type: 'rename_lifecycle_keyframe';\n      compositionId?: string;\n      keyframeId: string;\n      name: string;\n    }\n  | {\n      type: 'move_lifecycle_keyframe';\n      compositionId?: string;\n      keyframeId: string;\n      frame: number;\n    }\n  | { type: 'remove_lifecycle_step'; compositionId?: string; keyframeId: string }\n  | {\n      type: 'retime_animation_phase';\n      compositionId?: string;\n      phase: 'in' | 'on-air' | 'out' | 'entire';\n      targetFrames: number;\n    }\n  | {\n      type: 'add_canvas_guide';\n      compositionId?: string;\n      axis: 'vertical' | 'horizontal';\n      position: number;\n    }\n  | {\n      type: 'update_canvas_guide';\n      compositionId?: string;\n      guideId: string;\n      position: number;\n    }\n  | { type: 'remove_canvas_guide'; compositionId?: string; guideId: string }\n  | {\n      type: 'create_timeline_group';\n      compositionId?: string;\n      /** Internally preallocated so the generated group ID is stable in the result. */\n      id?: string;\n      layerIds: string[];\n      name?: string;\n      color?: string;\n    }\n  | {\n      type: 'rename_timeline_group';\n      compositionId?: string;\n      groupId: string;\n      name: string;\n    }\n  | {\n      type: 'set_timeline_group_color';\n      compositionId?: string;\n      groupId: string;\n      color: string;\n    }\n  | { type: 'ungroup_timeline_group'; compositionId?: string; groupId: string }\n  | {\n      type: 'group_layers';\n      compositionId?: string;\n      id?: string;\n      layerIds: string[];\n    }\n  | {\n      type: 'ungroup_layers';\n      compositionId?: string;\n      layerIds?: string[];\n      groupId?: string;\n    }\n  | {\n      type: 'save_component';\n      compositionId?: string;\n      id?: string;\n      layerIds: string[];\n      name: string;\n    }\n  | {\n      type: 'instantiate_component';\n      compositionId?: string;\n      componentId: string;\n      offset?: { x?: number; y?: number };\n      linked?: boolean;\n    }\n  | {\n      type: 'update_component_from_layers';\n      compositionId?: string;\n      componentId: string;\n      layerIds: string[];\n    }\n  | {\n      type: 'refresh_component_instances';\n      compositionId?: string;\n      componentId: string;\n      instanceIds?: string[];\n    }\n  | {\n      type: 'rename_component';\n      compositionId?: string;\n      componentId: string;\n      name: string;\n    }\n  | { type: 'remove_component'; compositionId?: string; componentId: string }\n  | {\n      type: 'add_asset';\n      compositionId?: string;\n      name: string;\n      mimeType: string;\n      fontFamily?: string;\n      fontWeight?: string;\n      fontStyle?: 'normal' | 'italic' | 'oblique';\n      packagePath?: string;\n      licenseName?: string;\n      licenseUrl?: string;\n      licenseText?: string;\n      /** Base64 payload without a data-URI prefix. */\n      data: string;\n    }\n  | {\n      type: 'update_asset';\n      compositionId?: string;\n      assetId: string;\n      name?: string;\n      fontFamily?: string;\n      fontWeight?: string;\n      fontStyle?: 'normal' | 'italic' | 'oblique';\n      packagePath?: string | null;\n      licenseName?: string;\n      licenseUrl?: string;\n      licenseText?: string;\n    }\n  | {\n      type: 'remove_asset';\n      compositionId?: string;\n      assetId: string;\n      force?: boolean;\n    }\n  | {\n      type: 'add_media_cue';\n      compositionId?: string;\n      cue: Omit<MediaCue, 'id'> & { id?: string };\n    }\n  | {\n      type: 'update_media_cue';\n      compositionId?: string;\n      cueId: string;\n      patch: Partial<Omit<MediaCue, 'id'>>;\n    }\n  | {\n      type: 'remove_media_cue';\n      compositionId?: string;\n      cueId: string;\n    }\n  | {\n      type: 'add_layer';\n      compositionId?: string;\n      /** Internally preallocated so later operations in the same atomic batch can resolve it. */\n      id?: string;\n      kind: NewLayerKind;\n      name?: string;\n      transform?: Partial<LayerTransform>;\n      element?: Record<string, unknown>;\n      effects?: Partial<LayerEffects>;\n      index?: number;\n    }\n  | {\n      type: 'set_layer_semantics';\n      compositionId?: string;\n      layerId: string;\n      patch: Partial<LayerSemantics>;\n    }\n  | {\n      type: 'apply_style_pack';\n      compositionId?: string;\n      stylePack: StylePackId;\n      bindLayers?: boolean;\n      /** Preallocated transport IDs for deterministic create-then-target batches. */\n      tokenIds?: Partial<Record<StyleTokenKey, string>>;\n    }\n  | ({\n      type: 'create_lower_third';\n      compositionId?: string;\n    } & LowerThirdRecipeOptions)\n  | ({\n      type: 'create_repeater';\n      compositionId?: string;\n    } & RepeaterRecipeOptions)\n  | ({\n      type: 'create_bug';\n      compositionId?: string;\n    } & BugRecipeOptions)\n  | ({\n      type: 'create_ticker';\n      compositionId?: string;\n    } & TickerRecipeOptions)\n  | ({\n      type: 'create_scoreboard';\n      compositionId?: string;\n    } & ScoreboardRecipeOptions)\n  | ({\n      type: 'create_clock';\n      compositionId?: string;\n    } & ClockRecipeOptions)\n  | {\n      type: 'duplicate_group';\n      compositionId?: string;\n      source:\n        | { groupId: string; parentId?: never; layerIds?: never }\n        | { parentId: string; groupId?: never; layerIds?: never }\n        | { layerIds: string[]; groupId?: never; parentId?: never };\n      count: number;\n      transformOffset?: { x?: number; y?: number };\n      frameOffset?: number;\n      namePattern?: string;\n      bindings?: 'share' | 'clone' | 'clear';\n      fieldKeyRewrite?: { from: string; to: string };\n      labelRewrite?: { from: string; to: string };\n    }\n  | { type: 'remove_layer'; compositionId?: string; layerId: string }\n  | { type: 'rename_layer'; compositionId?: string; layerId: string; name: string }\n  | {\n      type: 'set_layer_flags';\n      compositionId?: string;\n      layerId: string;\n      isVisible?: boolean;\n      isGuide?: boolean;\n      isMaskOnly?: boolean;\n      blendMode?: BlendMode;\n    }\n  | {\n      type: 'set_layer_crop';\n      compositionId?: string;\n      layerId: string;\n      crop: CropRect | null;\n      coordinateSpace?: 'layer' | 'composition';\n      frame?: number;\n    }\n  | {\n      type: 'set_layer_mask';\n      compositionId?: string;\n      layerId: string;\n      sourceLayerId: string | null;\n      mode?: 'alpha' | 'path';\n      inverted?: boolean;\n      hideSource?: boolean;\n    }\n  | {\n      type: 'set_layer_layout';\n      compositionId?: string;\n      layerId: string;\n      isLocked?: boolean;\n      /** Clip direct children to this layer's animated rectangular bounds. */\n      clipChildren?: boolean;\n      groupId?: string | null;\n      parentId?: string | null;\n      constraints?: Partial<LayerConstraints>;\n      autoLayout?: Partial<import('@ograf-editor/scene-model').LayerAutoLayout>;\n      updateTransition?: Partial<import('@ograf-editor/scene-model').LayerUpdateTransition>;\n      motionPath?: import('@ograf-editor/scene-model').LayerMotionPath | null;\n    }\n  | {\n      type: 'set_layer_motion';\n      compositionId?: string;\n      layerId: string;\n      side: 'in' | 'out';\n      /** null clears the preset and holds the on-air pose through that window. */\n      spec: import('@ograf-editor/scene-model').LayerMotionSpec | null;\n    }\n  | {\n      type: 'apply_animation_preset';\n      compositionId?: string;\n      layerId: string;\n      reference: RendererPluginReference;\n      presetId: string;\n      side: 'in' | 'out';\n      durationFrames: number;\n      offsetFrames?: number;\n      parameters?: Record<string, number>;\n    }\n  | {\n      type: 'remove_animation_preset_plugin';\n      compositionId?: string;\n      reference: RendererPluginReference;\n    }\n  | {\n      type: 'set_layer_visual_rules';\n      compositionId?: string;\n      layerId: string;\n      rules: import('@ograf-editor/scene-model').LayerVisualRule[];\n    }\n  | {\n      type: 'update_element';\n      compositionId?: string;\n      layerId: string;\n      patch: Record<string, unknown>;\n    }\n  | {\n      type: 'edit_path';\n      compositionId?: string;\n      layerId: string;\n      frame?: number;\n      edit: PathEdit;\n    }\n  | {\n      type: 'update_transform';\n      compositionId?: string;\n      layerId: string;\n      scope?: 'authored' | 'frame';\n      frame?: number;\n      patch: Partial<LayerTransform>;\n    }\n  | {\n      type: 'update_effects';\n      compositionId?: string;\n      layerId: string;\n      scope?: 'authored' | 'frame';\n      frame?: number;\n      patch: Partial<LayerEffects>;\n    }\n  | {\n      type: 'set_property_key';\n      compositionId?: string;\n      layerId: string;\n      property: AnimatableLayerProperty;\n      frame: number;\n      value: number;\n      easing?: EasingPreset;\n      curve?: CubicBezierCurve | null;\n    }\n  | {\n      type: 'set_property_track';\n      compositionId?: string;\n      layerId: string;\n      property: AnimatableLayerProperty;\n      keys: Array<{\n        frame: number;\n        value: number;\n        easing?: EasingPreset;\n        curve?: CubicBezierCurve | null;\n      }>;\n      replace?: boolean;\n    }\n  | {\n      type: 'set_layer_loop';\n      compositionId?: string;\n      layerId: string;\n      /** Preallocated by transports so the returned loop id is stable within an atomic batch. */\n      id?: string;\n      name?: string;\n      activation?: LayerLoopActivation;\n      durationFrames?: number;\n      phaseOffsetFrames?: number;\n      repeatCount?: number | null;\n    }\n  | {\n      type: 'set_loop_property_track';\n      compositionId?: string;\n      layerId: string;\n      property: AnimatableLayerProperty;\n      keys: Array<{\n        frame: number;\n        value: number;\n        easing?: EasingPreset;\n        curve?: CubicBezierCurve | null;\n      }>;\n      replace?: boolean;\n    }\n  | { type: 'remove_layer_loop'; compositionId?: string; layerId: string }\n  | {\n      type: 'stagger_property_track';\n      compositionId?: string;\n      layerIds: string[];\n      property: AnimatableLayerProperty;\n      keys: Array<{\n        frame: number;\n        value: number;\n        easing?: EasingPreset;\n        curve?: CubicBezierCurve | null;\n      }>;\n      frameOffset: number;\n      replace?: boolean;\n    }\n  | {\n      type: 'move_property_key';\n      compositionId?: string;\n      layerId: string;\n      property: AnimatableLayerProperty;\n      keyframeId: string;\n      frame: number;\n    }\n  | {\n      type: 'remove_property_key';\n      compositionId?: string;\n      layerId: string;\n      property: AnimatableLayerProperty;\n      keyframeId: string;\n    }\n  | {\n      type: 'set_property_key_easing';\n      compositionId?: string;\n      layerId: string;\n      property: AnimatableLayerProperty;\n      keyframeId: string;\n      easing: EasingPreset;\n      curve?: CubicBezierCurve | null;\n    }\n  | {\n      type: 'reorder_layers';\n      compositionId?: string;\n      layerIds: string[];\n    }\n  | {\n      type: 'add_data_field';\n      defaultTokenId?: string | null;\n      compositionId?: string;\n      /** Internally preallocated so later operations in the same atomic batch can resolve it. */\n      id?: string;\n      fieldType: FieldType;\n      key: string;\n      label?: string;\n      description?: string;\n      defaultValue?: FieldValue;\n      required?: boolean;\n      options?: FieldOption[];\n      constraints?: FieldConstraints;\n      fileExtensions?: string[];\n      properties?: FieldSchemaInput[];\n      items?: FieldSchemaInput | null;\n    }\n  | {\n      type: 'update_data_field';\n      defaultTokenId?: string | null;\n      compositionId?: string;\n      fieldId: string;\n      fieldType?: FieldType;\n      key?: string;\n      label?: string;\n      description?: string;\n      defaultValue?: FieldValue;\n      required?: boolean;\n      options?: FieldOption[];\n      constraints?: FieldConstraints;\n      fileExtensions?: string[];\n      properties?: FieldSchemaInput[];\n      items?: FieldSchemaInput | null;\n    }\n  | {\n      type: 'remove_data_field';\n      compositionId?: string;\n      fieldId: string;\n      force?: boolean;\n    }\n  | {\n      type: 'set_layer_binding';\n      compositionId?: string;\n      layerId: string;\n      binding: LayerBinding | null;\n    }\n  | {\n      type: 'set_layer_bindings';\n      compositionId?: string;\n      layerId: string;\n      bindings: LayerBinding[];\n    }\n  | {\n      type: 'create_runtime_collection';\n      compositionId?: string;\n      id?: string;\n      name?: string;\n      fieldId: string;\n      prototypeLayerIds: string[];\n      offsetPerItem: { x: number; y: number };\n      capacity?: number;\n      overflow?: 'truncate';\n      itemKeyPath?: string[];\n      sortPath?: string[];\n      sortDirection?: 'none' | 'ascending' | 'descending';\n      pageSize?: number;\n      page?: number;\n    }\n  | {\n      type: 'update_runtime_collection';\n      compositionId?: string;\n      collectionId: string;\n      name?: string;\n      fieldId?: string;\n      prototypeLayerIds?: string[];\n      offsetPerItem?: { x: number; y: number };\n      capacity?: number;\n      overflow?: 'truncate';\n      itemKeyPath?: string[];\n      sortPath?: string[];\n      sortDirection?: 'none' | 'ascending' | 'descending';\n      pageSize?: number;\n      page?: number;\n    }\n  | {\n      type: 'remove_runtime_collection';\n      compositionId?: string;\n      collectionId: string;\n    }\n  | {\n      type: 'add_custom_action';\n      compositionId?: string;\n      id?: string;\n      actionId: string;\n      name?: string;\n      description?: string;\n    }\n  | {\n      type: 'update_custom_action';\n      compositionId?: string;\n      actionId: string;\n      nextActionId?: string;\n      name?: string;\n      description?: string;\n    }\n  | { type: 'remove_custom_action'; compositionId?: string; actionId: string }\n  | {\n      type: 'set_transition';\n      compositionId?: string;\n      transitionId: string;\n      durationFrames?: number;\n      easing?: EasingPreset;\n    };"
+    },
+    {
+      "file": "packages/authoring-core/src/types.ts",
+      "line": 696,
+      "name": "AuthoringChangeSummary",
+      "declaration": "export interface AuthoringChangeSummary {\n  operationCount: number;\n  operationTypes: string[];\n  affectedCompositionIds: string[];\n  affectedLayerIds: string[];\n  affectedFrames: number[];\n  generatedIds: Array<{\n    operationIndex: number;\n    kind:\n      | 'layer'\n      | 'pattern'\n      | 'effect'\n      | 'property-key'\n      | 'lifecycle-keyframe'\n      | 'field'\n      | 'guide'\n      | 'asset'\n      | 'timeline-group'\n      | 'canvas-group'\n      | 'custom-action'\n      | 'component'\n      | 'loop'\n      | 'design-token'\n      | 'runtime-collection'\n      | 'media-cue';\n    id: string;\n  }>;\n  clearedBindings: Array<{ layerId: string; layerName: string; fieldId: string }>;\n  warnings: string[];\n  duplicateGroups: Array<{\n    operationIndex: number;\n    copies: Array<{\n      n: number;\n      groupId: string;\n      layers: Record<string, string>;\n      fields: Record<string, string>;\n    }>;\n  }>;\n  componentInstances: Array<{\n    operationIndex: number;\n    componentId: string;\n    instanceId: string;\n    groupId: string;\n    linked: boolean;\n    layers: Record<string, string>;\n    fields: Record<string, string>;\n  }>;\n  semanticBlocks: Array<{\n    operationIndex: number;\n    recipe: 'lower-third' | 'bug' | 'ticker' | 'scoreboard' | 'clock';\n    name: string;\n    groupId: string;\n    timelineGroupId: string;\n    layers: Record<string, string>;\n    fields: Record<string, string>;\n    stylePack?: StylePackId;\n  }>;\n  stylePacks: Array<{\n    operationIndex: number;\n    packId: StylePackId;\n    name: string;\n    tokenIds: Record<string, string>;\n    affectedLayerIds: string[];\n  }>;\n  repeaters: Array<{\n    operationIndex: number;\n    name: string;\n    direction: 'horizontal' | 'vertical';\n    gap: number;\n    items: Array<{\n      index: number;\n      label: string;\n      groupId: string;\n      layers: Record<string, string>;\n      fields: Record<string, string>;\n    }>;\n  }>;\n}"
+    },
+    {
+      "file": "packages/authoring-core/src/types.ts",
+      "line": 775,
+      "name": "ApplyOperationsRequest",
+      "declaration": "export interface ApplyOperationsRequest {\n  expectedRevision: number;\n  operations: AuthoringOperation[];\n  dryRun?: boolean;\n  reason?: string;\n}"
+    },
+    {
+      "file": "packages/authoring-core/src/types.ts",
+      "line": 782,
+      "name": "AuthoringMutationResult",
+      "declaration": "export interface AuthoringMutationResult {\n  sessionId: string;\n  revision: number;\n  previousRevision: number;\n  dryRun: boolean;\n  undoToken?: string;\n  summary: AuthoringChangeSummary;\n  validation: ProjectValidationResult;\n  project: Project;\n}"
+    },
+    {
+      "file": "packages/authoring-core/src/types.ts",
+      "line": 793,
+      "name": "AuthoringSessionSnapshot",
+      "declaration": "export interface AuthoringSessionSnapshot {\n  sessionId: string;\n  revision: number;\n  project: Project;\n  validation: ProjectValidationResult;\n}"
+    },
+    {
+      "file": "packages/authoring-core/src/types.ts",
+      "line": 800,
+      "name": "AuthoringSessionChange",
+      "declaration": "export interface AuthoringSessionChange {\n  sessionId: string;\n  revision: number;\n  source: 'agent' | 'editor' | 'undo' | 'redo' | 'system';\n  reason?: string;\n  project: Project;\n  summary?: AuthoringChangeSummary;\n}"
+    },
+    {
+      "file": "packages/authoring-core/src/types.ts",
+      "line": 809,
+      "name": "AuthoringChangeRecord",
+      "declaration": "export interface AuthoringChangeRecord {\n  revision: number;\n  source: AuthoringSessionChange['source'];\n  timestamp: string;\n  reason?: string;\n  summary?: AuthoringChangeSummary;\n  affectedLayerIds: string[];\n}"
+    }
+  ],
+  "elementKeys": {
+    "rectangle": [
+      "type",
+      "fill",
+      "strokeColor",
+      "strokeWidth",
+      "borderRadius"
+    ],
+    "ellipse": [
+      "type",
+      "fill",
+      "strokeColor",
+      "strokeWidth"
+    ],
+    "chart": [
+      "type",
+      "provider",
+      "preset",
+      "data",
+      "textColor",
+      "fontSize",
+      "showLegend",
+      "showGrid",
+      "animation"
+    ],
+    "text": [
+      "type",
+      "content",
+      "color",
+      "fill",
+      "strokeColor",
+      "strokePaint",
+      "strokeWidth",
+      "fontFamily",
+      "fontSize",
+      "fontWeight",
+      "fontVariantNumeric",
+      "textAlign",
+      "lineHeight",
+      "letterSpacing",
+      "textTransform",
+      "verticalAlign",
+      "baselineShift",
+      "minFontSize",
+      "overflowPolicy",
+      "overflowWrap",
+      "autoFit",
+      "runs",
+      "direction",
+      "language",
+      "textAnimation"
+    ],
+    "image": [
+      "type",
+      "src",
+      "fit",
+      "crop",
+      "fill"
+    ],
+    "path": [
+      "type",
+      "overflow",
+      "d",
+      "fill",
+      "fillRule",
+      "strokeColor",
+      "strokeWidth",
+      "viewBoxWidth",
+      "viewBoxHeight",
+      "stretchInsets"
+    ],
+    "pattern": [
+      "type",
+      "patternId",
+      "definition",
+      "fill",
+      "strokeColor",
+      "strokeWidth"
+    ],
+    "image-sequence": [
+      "type",
+      "frames",
+      "fps",
+      "loop",
+      "fit",
+      "crop",
+      "fill"
+    ],
+    "lottie": [
+      "type",
+      "animationData",
+      "speed",
+      "fill"
+    ],
+    "shader": [
+      "type",
+      "name",
+      "fragmentSource",
+      "speed",
+      "resolutionScale",
+      "parameters",
+      "inputImage",
+      "packProvenance"
+    ],
+    "media": [
+      "type",
+      "source",
+      "fit",
+      "crop",
+      "positionX",
+      "positionY",
+      "loop",
+      "speed",
+      "offsetMs",
+      "trimEndMs",
+      "timelineStartMs",
+      "muted"
+    ],
+    "audio": [
+      "type",
+      "src",
+      "volume",
+      "loop",
+      "trimStartMs",
+      "trimEndMs",
+      "timelineStartMs"
+    ]
+  },
+  "elementFields": {
+    "rectangle": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'rectangle'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 36
+      },
+      {
+        "name": "fill",
+        "optional": false,
+        "type": "Paint",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 37
+      },
+      {
+        "name": "strokeColor",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 38
+      },
+      {
+        "name": "strokeWidth",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 39
+      },
+      {
+        "name": "borderRadius",
+        "optional": false,
+        "type": "CornerRadii",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 40
+      }
+    ],
+    "ellipse": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'ellipse'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 44
+      },
+      {
+        "name": "fill",
+        "optional": false,
+        "type": "Paint",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 45
+      },
+      {
+        "name": "strokeColor",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 46
+      },
+      {
+        "name": "strokeWidth",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 47
+      }
+    ],
+    "chart": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'chart'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 236
+      },
+      {
+        "name": "provider",
+        "optional": true,
+        "type": "RendererPluginReference | null",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 237
+      },
+      {
+        "name": "preset",
+        "optional": false,
+        "type": "ChartPreset",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 238
+      },
+      {
+        "name": "data",
+        "optional": false,
+        "type": "{\n    labels: string[];\n    datasets: Array<{\n      label: string;\n      data: number[];\n      backgroundColor: string | string[];\n      borderColor: string;\n    }>;\n  }",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 239
+      },
+      {
+        "name": "textColor",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 248
+      },
+      {
+        "name": "fontSize",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 249
+      },
+      {
+        "name": "showLegend",
+        "optional": false,
+        "type": "boolean",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 250
+      },
+      {
+        "name": "showGrid",
+        "optional": false,
+        "type": "boolean",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 251
+      },
+      {
+        "name": "animation",
+        "optional": true,
+        "type": "ChartAnimation",
+        "comment": "/** Absent preserves the static rendering of charts authored before animation support. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 253
+      }
+    ],
+    "text": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'text'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 283
+      },
+      {
+        "name": "content",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 284
+      },
+      {
+        "name": "color",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 285
+      },
+      {
+        "name": "fill",
+        "optional": true,
+        "type": "Paint",
+        "comment": "/** Absent retains the legacy solid text color. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 287
+      },
+      {
+        "name": "strokeColor",
+        "optional": false,
+        "type": "string",
+        "comment": "/** Glyph outline colour; transparent with zero width preserves legacy rendering. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 289
+      },
+      {
+        "name": "strokePaint",
+        "optional": true,
+        "type": "ShaderPaint",
+        "comment": "/** Independent procedural glyph outline; absent uses strokeColor. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 291
+      },
+      {
+        "name": "strokeWidth",
+        "optional": false,
+        "type": "number",
+        "comment": "/** Full CSS/SVG text-stroke width in authored composition pixels. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 293
+      },
+      {
+        "name": "fontFamily",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 294
+      },
+      {
+        "name": "fontSize",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 295
+      },
+      {
+        "name": "fontWeight",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 296
+      },
+      {
+        "name": "fontVariantNumeric",
+        "optional": true,
+        "type": "FontVariantNumeric",
+        "comment": "/** Static CSS numeric glyph shaping; independent of rich TextRuns and TextAnimation. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 298
+      },
+      {
+        "name": "textAlign",
+        "optional": false,
+        "type": "'left' | 'center' | 'right'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 299
+      },
+      {
+        "name": "lineHeight",
+        "optional": false,
+        "type": "number",
+        "comment": "/** Unitless line-height multiplier retained across font-size changes. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 301
+      },
+      {
+        "name": "letterSpacing",
+        "optional": false,
+        "type": "number",
+        "comment": "/** Additional tracking in authored composition pixels. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 303
+      },
+      {
+        "name": "textTransform",
+        "optional": false,
+        "type": "'none' | 'uppercase' | 'lowercase' | 'capitalize'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 304
+      },
+      {
+        "name": "verticalAlign",
+        "optional": false,
+        "type": "'top' | 'middle' | 'bottom'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 305
+      },
+      {
+        "name": "baselineShift",
+        "optional": false,
+        "type": "number",
+        "comment": "/** Positive values move the first baseline down inside the authored box. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 307
+      },
+      {
+        "name": "minFontSize",
+        "optional": false,
+        "type": "number",
+        "comment": "/** Absolute legibility floor used by shrink-to-fit. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 309
+      },
+      {
+        "name": "overflowPolicy",
+        "optional": false,
+        "type": "'visible' | 'clip' | 'ellipsis'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 310
+      },
+      {
+        "name": "overflowWrap",
+        "optional": true,
+        "type": "'normal' | 'anywhere'",
+        "comment": "/** Emergency intra-word breaks in wrapping DOM text; normal preserves legacy behavior. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 312
+      },
+      {
+        "name": "autoFit",
+        "optional": false,
+        "type": "'auto-size' | 'shrink-to-fit' | 'fit-to-width' | 'squeeze' | 'fixed'",
+        "comment": "/** Squeeze deliberately scales glyph width and height independently to fill the authored box. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 314
+      },
+      {
+        "name": "runs",
+        "optional": false,
+        "type": "TextRun[]",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 315
+      },
+      {
+        "name": "direction",
+        "optional": false,
+        "type": "'auto' | 'ltr' | 'rtl'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 316
+      },
+      {
+        "name": "language",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 317
+      },
+      {
+        "name": "textAnimation",
+        "optional": false,
+        "type": "TextAnimation",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 318
+      }
+    ],
+    "image": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'image'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 334
+      },
+      {
+        "name": "src",
+        "optional": false,
+        "type": "string | null",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 335
+      },
+      {
+        "name": "fit",
+        "optional": true,
+        "type": "MediaPaintFit",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 336
+      },
+      {
+        "name": "crop",
+        "optional": true,
+        "type": "SourceCrop",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 337
+      },
+      {
+        "name": "fill",
+        "optional": true,
+        "type": "ShaderPaint | MediaPaint",
+        "comment": "/** Procedural paint clipped by the source image alpha; absent retains source pixels. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 339
+      }
+    ],
+    "path": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'path'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 348
+      },
+      {
+        "name": "overflow",
+        "optional": true,
+        "type": "'visible'",
+        "comment": "/** Point-edited paths may extend beyond their original viewBox. Older paths stay clipped. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 350
+      },
+      {
+        "name": "d",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 351
+      },
+      {
+        "name": "fill",
+        "optional": false,
+        "type": "Paint",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 352
+      },
+      {
+        "name": "fillRule",
+        "optional": false,
+        "type": "'nonzero' | 'evenodd'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 353
+      },
+      {
+        "name": "strokeColor",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 354
+      },
+      {
+        "name": "strokeWidth",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 355
+      },
+      {
+        "name": "viewBoxWidth",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 356
+      },
+      {
+        "name": "viewBoxHeight",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 357
+      },
+      {
+        "name": "stretchInsets",
+        "optional": true,
+        "type": "{ left: number; right: number; top: number; bottom: number }",
+        "comment": "/** Optional nine-slice source insets; destination edge bands retain these pixel sizes. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 359
+      }
+    ],
+    "pattern": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'pattern'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 429
+      },
+      {
+        "name": "patternId",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 430
+      },
+      {
+        "name": "definition",
+        "optional": true,
+        "type": "TilingPattern",
+        "comment": "/** Resolved by the compiler/preview; never an independent authoring copy. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 432
+      },
+      {
+        "name": "fill",
+        "optional": false,
+        "type": "Paint",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 433
+      },
+      {
+        "name": "strokeColor",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 434
+      },
+      {
+        "name": "strokeWidth",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 435
+      }
+    ],
+    "image-sequence": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'image-sequence'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 447
+      },
+      {
+        "name": "frames",
+        "optional": false,
+        "type": "string[]",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 448
+      },
+      {
+        "name": "fps",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 449
+      },
+      {
+        "name": "loop",
+        "optional": false,
+        "type": "boolean",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 450
+      },
+      {
+        "name": "fit",
+        "optional": true,
+        "type": "MediaPaintFit",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 451
+      },
+      {
+        "name": "crop",
+        "optional": true,
+        "type": "SourceCrop",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 452
+      },
+      {
+        "name": "fill",
+        "optional": true,
+        "type": "ShaderPaint | MediaPaint",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 453
+      }
+    ],
+    "lottie": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'lottie'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 473
+      },
+      {
+        "name": "animationData",
+        "optional": false,
+        "type": "LottieAnimationData | null",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 474
+      },
+      {
+        "name": "speed",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 475
+      },
+      {
+        "name": "fill",
+        "optional": true,
+        "type": "ShaderPaint | MediaPaint",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 476
+      }
+    ],
+    "shader": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'shader'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 503
+      },
+      {
+        "name": "name",
+        "optional": true,
+        "type": "string",
+        "comment": "/** Optional author-facing resource name; absent uses the object and paint slot. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 505
+      },
+      {
+        "name": "fragmentSource",
+        "optional": false,
+        "type": "string",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 506
+      },
+      {
+        "name": "speed",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 507
+      },
+      {
+        "name": "resolutionScale",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 508
+      },
+      {
+        "name": "parameters",
+        "optional": false,
+        "type": "Record<string, ShaderParameterValue>",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 509
+      },
+      {
+        "name": "inputImage",
+        "optional": true,
+        "type": "ShaderImageInput",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 510
+      },
+      {
+        "name": "packProvenance",
+        "optional": true,
+        "type": "ShaderPackProvenance",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 511
+      }
+    ],
+    "media": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'media'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 521
+      },
+      {
+        "name": "source",
+        "optional": false,
+        "type": "MediaPaintSource",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 522
+      },
+      {
+        "name": "fit",
+        "optional": false,
+        "type": "MediaPaintFit",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 523
+      },
+      {
+        "name": "crop",
+        "optional": true,
+        "type": "SourceCrop",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 524
+      },
+      {
+        "name": "positionX",
+        "optional": false,
+        "type": "number",
+        "comment": "/** Normalized focal point used by cover/contain placement. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 526
+      },
+      {
+        "name": "positionY",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 527
+      },
+      {
+        "name": "loop",
+        "optional": false,
+        "type": "boolean",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 528
+      },
+      {
+        "name": "speed",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 529
+      },
+      {
+        "name": "offsetMs",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 530
+      },
+      {
+        "name": "trimEndMs",
+        "optional": false,
+        "type": "number | null",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 531
+      },
+      {
+        "name": "timelineStartMs",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 532
+      },
+      {
+        "name": "muted",
+        "optional": false,
+        "type": "true",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 533
+      }
+    ],
+    "audio": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'audio'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 537
+      },
+      {
+        "name": "src",
+        "optional": false,
+        "type": "string | null",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 538
+      },
+      {
+        "name": "volume",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 539
+      },
+      {
+        "name": "loop",
+        "optional": false,
+        "type": "boolean",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 540
+      },
+      {
+        "name": "trimStartMs",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 541
+      },
+      {
+        "name": "trimEndMs",
+        "optional": false,
+        "type": "number | null",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 542
+      },
+      {
+        "name": "timelineStartMs",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 543
+      }
+    ]
+  }
+}
