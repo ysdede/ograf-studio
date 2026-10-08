@@ -11,6 +11,7 @@ import { installEmbeddedEditor, installStaticEditor } from './staticEditor';
 
 export interface OGrafAuthoringHostOptions {
   workspaceRoot?: string;
+  sourceRoot?: string;
   editorRoot?: string;
   embeddedEditorAssets?: Readonly<Record<string, string>>;
 }
@@ -69,7 +70,12 @@ export function createOGrafAuthoringHost(options: OGrafAuthoringHostOptions = {}
     response.status(405).json({ error: 'Method not allowed.' }),
   );
   app.get('/health', (_request: Request, response: Response) =>
-    response.json({ ok: true, editorConnected: bridge.connected, workspaceRoot: workspace.root }),
+    response.json({
+      ok: true,
+      editorConnected: bridge.connected,
+      workspaceRoot: workspace.root,
+      ...(options.sourceRoot ? { sourceRoot: options.sourceRoot } : {}),
+    }),
   );
   app.get('/captures/:token', (request: Request, response: Response) => {
     const token = request.params.token;

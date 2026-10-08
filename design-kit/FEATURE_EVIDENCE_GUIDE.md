@@ -12,13 +12,26 @@ Integration sketch (adapt paths to the caller's package module convention):
 import { sourceIdentity } from './kit';
 import { overlayFromDecisionFile } from './evidence-matrix';
 const actualIdentity = await sourceIdentity();
-const featureIndex = JSON.parse(readFileSync(`${root}/design-kit/generated/feature-index.json`, 'utf8'));
-const capabilities = JSON.parse(readFileSync(`${root}/design-kit/generated/capabilities.json`, 'utf8'));
-const nativeTypes = JSON.parse(readFileSync(`${root}/design-kit/generated/source-types.json`, 'utf8'));
+const featureIndex = JSON.parse(
+  readFileSync(`${root}/design-kit/generated/feature-index.json`, 'utf8'),
+);
+const capabilities = JSON.parse(
+  readFileSync(`${root}/design-kit/generated/capabilities.json`, 'utf8'),
+);
+const nativeTypes = JSON.parse(
+  readFileSync(`${root}/design-kit/generated/source-types.json`, 'utf8'),
+);
 const decisionFile = JSON.parse(readFileSync(`${root}/design-kit/evidence-decisions.json`, 'utf8'));
 const inventory = inventoryFromGenerated(featureIndex, capabilities, nativeTypes, actualIdentity);
-const { json, markdown } = generateEvidenceMatrix({ root, inventory, overlay: overlayFromDecisionFile(decisionFile) });
-writeFileSync(`${root}/design-kit/generated/evidence-matrix.json`, JSON.stringify(json, null, 2) + '\n');
+const { json, markdown } = generateEvidenceMatrix({
+  root,
+  inventory,
+  overlay: overlayFromDecisionFile(decisionFile),
+});
+writeFileSync(
+  `${root}/design-kit/generated/evidence-matrix.json`,
+  JSON.stringify(json, null, 2) + '\n',
+);
 writeFileSync(`${root}/design-kit/generated/EVIDENCE_MATRIX.md`, markdown);
 ```
 
@@ -30,20 +43,20 @@ The seven stages are independent. `source-backed` means a native declaration is 
 
 ## Fillable family guidance
 
-| Family | What the designer fills | Native source route | Boundaries to review |
-| --- | --- | --- | --- |
-| `visualStructure` | Canvas width, height, frame rate, safe areas, layer roles/order, grouping, anchors, layout constraints and intended coordinates. | `set_composition`, `set_composition_layout`, `set_layer_layout`, `update_transform`, guide/group operations. | Logical composition pixels differ from screenshot pixels. Verify responsive/fitted geometry at actual frames. |
-| `elements` | One element kind per layer, stable role/name, bounds and source-specific properties; recipe input fields and style choices. | `add_layer`/`update_element` and semantic recipes (`create_lower_third`, scoreboard, ticker, bug, clock). | Recipes materialize editable layers. Text/data/effects/motion dependencies should be reviewed as separate families. |
-| `typography` | Font family/weight, size, tracking, line height, alignment, baseline, runs, case, fitting mode, min size, overflow and representative longest values. | Text element properties on `add_layer`/`update_element`; measure actual values with the authoring workflow. | Model font size is not proof of rendered size. Package licensed fonts and inspect Turkish glyphs, clipping and fitted bounds in browser. |
-| `paintEffects` | Fill/stroke paints, color tokens, effect order, enabled state, blend mode/opacity and animation scope. | Element paint fields plus `add_effect`, `update_effect`, `update_effects`, reorder/duplicate/remove operations. | Effects change painted bounds and can affect readability. Source contracts do not establish shader or renderer parity. |
-| `brandKit` | Token names/types/values, bindings, style-pack choice and exceptions to the palette. | `upsert_design_token`, bind/unbind, apply/remove style pack. | Record asset/font provenance and ensure token links survive the intended authoring/export path before claiming that they do. |
-| `data` | Field key/type, requiredness, defaults, options/constraints and element-property binding; include realistic, maximum and empty values. | `add_data_field`, `set_layer_binding(s)` and update operations. | Validate complete nested payloads and measure data-bound text for every stress value; schema validity is not visual fit. |
-| `repeatedData` | Repeater source, item fields, bounds/count limits, collection identity and component mappings/independence. | Repeater, runtime collection and save/instantiate/update/refresh component operations. | Runtime-expanded geometry and active counts require playback evidence. Keep ordinary layers editable and resolve component references deliberately. |
-| `timelineMotion` | Lifecycle states, transition durations, keyframes, property paths, easing, loop period/phase, stagger and update behavior. | Lifecycle, transition, property-track/key, loop and motion operations. | Use integral frames with declared frame rate. Inspect start, transition midpoints, hold, update, out, end, seek and loop seam. |
-| `rulesActions` | Rule selectors/conditions, action IDs/payloads, trigger and expected state change. | `set_layer_visual_rules`, custom-action operations and native bindings. | Source tests do not prove event wiring or runtime action results. Exercise trigger and re-entry cases in the intended renderer. |
-| `assetsMedia` | Asset bytes/path, MIME/license/provenance, image crop, sequence frames/rate, complete Lottie data or cue source/trigger. | Asset/media operations and workspace-confined import tools. | An image/SVG bundle remains one image layer. Lottie expressions and external assets have renderer limits; test seeking and cues on target profile. |
-| `advancedRendering` | Editable path geometry, mask source/mode, pattern symbols/layout, lighting/shader choice and fallback/profile. | `edit_path`, `set_layer_mask`, tiling and lighting operations; native element fields. | Masks have source-type constraints. Pattern controls have finite limits. Shader/media support may depend on renderer hooks and must be verified there. |
-| `delivery` | Intended renderer/profile, editable `.ogs` identity, output name, operator notes, certification profile and evidence artifact IDs. | Metadata, validation, certification, save and export tools. | Certification applies to exact compiled bytes and profile. Save/export requires live responsive editor readiness. Re-import must be checked separately. |
+| Family              | What the designer fills                                                                                                                               | Native source route                                                                                             | Boundaries to review                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `visualStructure`   | Canvas width, height, frame rate, safe areas, layer roles/order, grouping, anchors, layout constraints and intended coordinates.                      | `set_composition`, `set_composition_layout`, `set_layer_layout`, `update_transform`, guide/group operations.    | Logical composition pixels differ from screenshot pixels. Verify responsive/fitted geometry at actual frames.                                           |
+| `elements`          | One element kind per layer, stable role/name, bounds and source-specific properties; recipe input fields and style choices.                           | `add_layer`/`update_element` and semantic recipes (`create_lower_third`, scoreboard, ticker, bug, clock).       | Recipes materialize editable layers. Text/data/effects/motion dependencies should be reviewed as separate families.                                     |
+| `typography`        | Font family/weight, size, tracking, line height, alignment, baseline, runs, case, fitting mode, min size, overflow and representative longest values. | Text element properties on `add_layer`/`update_element`; measure actual values with the authoring workflow.     | Model font size is not proof of rendered size. Package licensed fonts and inspect Turkish glyphs, clipping and fitted bounds in browser.                |
+| `paintEffects`      | Fill/stroke paints, color tokens, effect order, enabled state, blend mode/opacity and animation scope.                                                | Element paint fields plus `add_effect`, `update_effect`, `update_effects`, reorder/duplicate/remove operations. | Effects change painted bounds and can affect readability. Source contracts do not establish shader or renderer parity.                                  |
+| `brandKit`          | Token names/types/values, bindings, style-pack choice and exceptions to the palette.                                                                  | `upsert_design_token`, bind/unbind, apply/remove style pack.                                                    | Record asset/font provenance and ensure token links survive the intended authoring/export path before claiming that they do.                            |
+| `data`              | Field key/type, requiredness, defaults, options/constraints and element-property binding; include realistic, maximum and empty values.                | `add_data_field`, `set_layer_binding(s)` and update operations.                                                 | Validate complete nested payloads and measure data-bound text for every stress value; schema validity is not visual fit.                                |
+| `repeatedData`      | Repeater source, item fields, bounds/count limits, collection identity and component mappings/independence.                                           | Repeater, runtime collection and save/instantiate/update/refresh component operations.                          | Runtime-expanded geometry and active counts require playback evidence. Keep ordinary layers editable and resolve component references deliberately.     |
+| `timelineMotion`    | Lifecycle states, transition durations, keyframes, property paths, easing, loop period/phase, stagger and update behavior.                            | Lifecycle, transition, property-track/key, loop and motion operations.                                          | Use integral frames with declared frame rate. Inspect start, transition midpoints, hold, update, out, end, seek and loop seam.                          |
+| `rulesActions`      | Rule selectors/conditions, action IDs/payloads, trigger and expected state change.                                                                    | `set_layer_visual_rules`, custom-action operations and native bindings.                                         | Source tests do not prove event wiring or runtime action results. Exercise trigger and re-entry cases in the intended renderer.                         |
+| `assetsMedia`       | Asset bytes/path, MIME/license/provenance, image crop, sequence frames/rate, complete Lottie data or cue source/trigger.                              | Asset/media operations and workspace-confined import tools.                                                     | An image/SVG bundle remains one image layer. Lottie expressions and external assets have renderer limits; test seeking and cues on target profile.      |
+| `advancedRendering` | Editable path geometry, mask source/mode, pattern symbols/layout, lighting/shader choice and fallback/profile.                                        | `edit_path`, `set_layer_mask`, tiling and lighting operations; native element fields.                           | Masks have source-type constraints. Pattern controls have finite limits. Shader/media support may depend on renderer hooks and must be verified there.  |
+| `delivery`          | Intended renderer/profile, editable `.ogs` identity, output name, operator notes, certification profile and evidence artifact IDs.                    | Metadata, validation, certification, save and export tools.                                                     | Certification applies to exact compiled bytes and profile. Save/export requires live responsive editor readiness. Re-import must be checked separately. |
 
 ## Source support references and concrete starter artifacts
 

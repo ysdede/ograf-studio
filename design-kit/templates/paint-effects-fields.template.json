@@ -99,11 +99,7 @@
     "shadowReference": {
       "requiredWhen": "A supplied reference or creative brief requests a shadow. Complete this before selecting native effects.",
       "type": "Reference and review metadata only; not a native operation payload.",
-      "allowedReferenceKinds": [
-        "css-box-shadow",
-        "alpha-drop-shadow",
-        "other-documented-shadow"
-      ],
+      "allowedReferenceKinds": ["css-box-shadow", "alpha-drop-shadow", "other-documented-shadow"],
       "sampleValue": {
         "referenceKind": "css-box-shadow",
         "referencePath": "REPLACE with authoritative source file/reference ID and its SHA-256",

@@ -15,7 +15,11 @@ afterEach(async () => {
   for (const root of roots.splice(0)) {
     const target = path.resolve(root);
     const relative = path.relative(tempRoot, target);
-    if (relative.startsWith('..') || path.isAbsolute(relative) || !path.basename(target).startsWith('ograf-matte-storage-'))
+    if (
+      relative.startsWith('..') ||
+      path.isAbsolute(relative) ||
+      !path.basename(target).startsWith('ograf-matte-storage-')
+    )
       throw new Error('Refusing to remove a test directory outside the owned temporary prefix.');
     await fs.rm(target, { recursive: true, force: true });
   }
@@ -27,7 +31,9 @@ describe('realtime matte evidence storage', () => {
     const attempt = await createExclusiveDirectory(root, 'realtime-mattes-attempt-1');
     const matte = await createExclusiveDirectory(attempt, 'black');
     await fs.writeFile(path.join(matte, 'existing.png'), 'preserve');
-    await expect(createExclusiveDirectory(root, 'realtime-mattes-attempt-1')).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(createExclusiveDirectory(root, 'realtime-mattes-attempt-1')).rejects.toMatchObject(
+      { code: 'EEXIST' },
+    );
     await expect(fs.readFile(path.join(matte, 'existing.png'), 'utf8')).resolves.toBe('preserve');
   });
 
@@ -41,7 +47,9 @@ describe('realtime matte evidence storage', () => {
 
   it('rejects unsafe evidence names and non-absolute file destinations', async () => {
     const root = await temp();
-    await expect(createExclusiveDirectory(root, '../collision')).rejects.toThrow('single safe child name');
+    await expect(createExclusiveDirectory(root, '../collision')).rejects.toThrow(
+      'single safe child name',
+    );
     await expect(writeExclusive('relative.png', 'new')).rejects.toThrow('absolute');
   });
 });

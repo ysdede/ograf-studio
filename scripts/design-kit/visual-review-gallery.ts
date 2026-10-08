@@ -84,8 +84,16 @@ export async function createVisualReviewGallery(options: {
     throw new Error('Expected report SHA-256 is malformed.');
 
   const projectRoot = await fs.realpath(options.repoRoot);
-  const designKitRoot = await assertCanonicalChildDirectory(projectRoot, path.join(projectRoot, 'design-kit'), 'Project design-kit');
-  const reportsRoot = await assertCanonicalChildDirectory(designKitRoot, path.join(designKitRoot, 'reports'), 'Project design-kit/reports');
+  const designKitRoot = await assertCanonicalChildDirectory(
+    projectRoot,
+    path.join(projectRoot, 'design-kit'),
+    'Project design-kit',
+  );
+  const reportsRoot = await assertCanonicalChildDirectory(
+    designKitRoot,
+    path.join(designKitRoot, 'reports'),
+    'Project design-kit/reports',
+  );
   const reportRealPath = await fs.realpath(options.reportPath);
   if (!within(reportsRoot, reportRealPath))
     throw new Error('Report must be inside project design-kit/reports.');

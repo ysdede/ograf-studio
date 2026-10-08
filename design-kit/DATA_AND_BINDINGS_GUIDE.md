@@ -108,10 +108,13 @@ For a scorebug, separate independently changing scores from identity/game data:
 
 ```json
 {
-  "scoreHome": {"value": 68},
-  "scoreAway": {"value": 62},
-  "teams": {"home": {"code": "RIV", "name": "Riverton"}, "away": {"code": "LAK", "name": "Lakeside"}},
-  "game": {"period": "4TH", "clock": "6:32"}
+  "scoreHome": { "value": 68 },
+  "scoreAway": { "value": 62 },
+  "teams": {
+    "home": { "code": "RIV", "name": "Riverton" },
+    "away": { "code": "LAK", "name": "Lakeside" }
+  },
+  "game": { "period": "4TH", "clock": "6:32" }
 }
 ```
 
@@ -120,7 +123,7 @@ This is an illustration of domain structure, not a substitute for the actual com
 After a complete initial load, send only the complete changed root:
 
 ```json
-{"scoreHome": {"value": 69}}
+{ "scoreHome": { "value": 69 } }
 ```
 
 The runtime shallow-merges root values. Omitted roots survive; supplied object roots replace the entire previous object. Sending only `teams.home` inside `teams` loses omitted siblings. Do not duplicate scores inside the identity object or promise locality when sending every root. Root packets are not complete GDD initial payloads. Validate either the changed root against its canonical compiled property schema or the merged complete state against the canonical compiled GDD schema before calling a bare runtime API; native updateAction is not a general GDD validator.

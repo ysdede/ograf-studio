@@ -22,7 +22,11 @@ describe('compiled lifecycle contract', () => {
         createTransition(step.id, end.id, { durationFrames: 23, easing: 'ease-out' }),
       ],
       customActions: [
-        createCustomActionDefinition({ id: 'editor-action-1', actionId: 'take-live', name: 'Take live' }),
+        createCustomActionDefinition({
+          id: 'editor-action-1',
+          actionId: 'take-live',
+          name: 'Take live',
+        }),
       ],
     });
 
@@ -34,8 +38,18 @@ describe('compiled lifecycle contract', () => {
       { id: 'native-end', frame: 34, role: 'end' },
     ]);
     expect(descriptor.transitions).toEqual([
-      { fromKeyframeId: 'native-start', toKeyframeId: 'native-step', durationFrames: 11, easing: 'ease-in' },
-      { fromKeyframeId: 'native-step', toKeyframeId: 'native-end', durationFrames: 23, easing: 'ease-out' },
+      {
+        fromKeyframeId: 'native-start',
+        toKeyframeId: 'native-step',
+        durationFrames: 11,
+        easing: 'ease-in',
+      },
+      {
+        fromKeyframeId: 'native-step',
+        toKeyframeId: 'native-end',
+        durationFrames: 23,
+        easing: 'ease-out',
+      },
     ]);
     expect(descriptor.customActions).toEqual([
       { id: 'take-live', name: 'Take live', durationFrames: 0 },
@@ -44,18 +58,39 @@ describe('compiled lifecycle contract', () => {
 
   it('projects pose and property keys independently of lifecycle frames', () => {
     const layer = createLayerOfKind('rectangle');
-    const earlyPose = createLayerKeyframe(3, {
-      x: 17, y: 9, width: 240, height: 80, rotation: -4, opacity: 0.9,
-      transformOriginX: 0.5, transformOriginY: 0.5,
-    }, { id: 'pose-early', easing: 'quad-in' });
-    const latePose = createLayerKeyframe(21, {
-      x: 420, y: 36, width: 300, height: 100, rotation: 6, opacity: 0.7,
-      transformOriginX: 0.25, transformOriginY: 0.75,
-    }, { id: 'pose-late', easing: 'ease-out' });
+    const earlyPose = createLayerKeyframe(
+      3,
+      {
+        x: 17,
+        y: 9,
+        width: 240,
+        height: 80,
+        rotation: -4,
+        opacity: 0.9,
+        transformOriginX: 0.5,
+        transformOriginY: 0.5,
+      },
+      { id: 'pose-early', easing: 'quad-in' },
+    );
+    const latePose = createLayerKeyframe(
+      21,
+      {
+        x: 420,
+        y: 36,
+        width: 300,
+        height: 100,
+        rotation: 6,
+        opacity: 0.7,
+        transformOriginX: 0.25,
+        transformOriginY: 0.75,
+      },
+      { id: 'pose-late', easing: 'ease-out' },
+    );
     // Layer pose keys remain in authored order; property tracks are resolved and sorted.
     layer.keyframes = [latePose, earlyPose];
     const lateProperty = createLayerPropertyKeyframe(24, 640, {
-      id: 'x-late', easing: 'linear',
+      id: 'x-late',
+      easing: 'linear',
       curve: { x1: 0.2, y1: 0.8, x2: 0.7, y2: 0.1 },
     });
     const earlyProperty = createLayerPropertyKeyframe(5, 33, { id: 'x-early', easing: 'quad-out' });
@@ -82,11 +117,16 @@ describe('compiled lifecycle contract', () => {
     expect(compiledLayer.animationTracks.x).toEqual([
       { id: 'x-early', frame: 5, value: 33, easing: 'quad-out' },
       {
-        id: 'x-late', frame: 24, value: 640, easing: 'linear',
+        id: 'x-late',
+        frame: 24,
+        value: 640,
+        easing: 'linear',
         curve: { x1: 0.2, y1: 0.8, x2: 0.7, y2: 0.1 },
       },
     ]);
     expect(compiledLayer.keyframes.every((key) => ![0, 12, 30].includes(key.frame))).toBe(true);
-    expect(compiledLayer.animationTracks.x!.every((key) => ![0, 12, 30].includes(key.frame))).toBe(true);
+    expect(compiledLayer.animationTracks.x!.every((key) => ![0, 12, 30].includes(key.frame))).toBe(
+      true,
+    );
   });
 });

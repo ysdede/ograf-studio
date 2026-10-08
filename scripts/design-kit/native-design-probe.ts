@@ -2,14 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import {
-  buildPackage,
-  call,
-  connection,
-  inspectPackage,
-  repo,
-  sourceIdentity,
-} from './kit';
+import { buildPackage, call, connection, inspectPackage, repo, sourceIdentity } from './kit';
 import { parseDesignPackage } from './schema';
 import {
   computeKeyframeFrames,
@@ -17,6 +10,7 @@ import {
 } from '../../packages/scene-model/src/keyframeTiming';
 import { parseNativeProbeArgs } from './native-probe-args';
 import { runRuntimeRoundTripProbe } from './runtime-roundtrip-probe';
+import { aggregateRuntimeGates, outerRuntimeGate } from './runtime-gate-aggregation';
 import { retainDesignInput } from './design-input-archive';
 import { assertCanonicalChildDirectory, getProjectsRoot } from './project-root';
 
@@ -204,11 +198,15 @@ async function saveCapture(
 
 const initialArgs = parseNativeProbeArgs(argv);
 const projectRoot = await getProjectsRoot(repo);
-const designRoot = await assertCanonicalChildDirectory(projectRoot, path.join(projectRoot, 'design-workspaces'), 'Project design-workspaces');
+const designRoot = await assertCanonicalChildDirectory(
+  projectRoot,
+  path.join(projectRoot, 'design-workspaces'),
+  'Project design-workspaces',
+);
 const designPath = await fs.realpath(initialArgs.design);
 const designRelative = path.relative(designRoot, designPath);
 if (designRelative.startsWith('..') || path.isAbsolute(designRelative))
-  throw new Error("--design must resolve inside OGRAF_PROJECTS_ROOT/design-workspaces.");
+  throw new Error('--design must resolve inside OGRAF_PROJECTS_ROOT/design-workspaces.');
 const mcpUrl = localUrl(initialArgs.mcp, 'MCP');
 const editorUrl = localUrl(initialArgs.editor, 'Editor');
 const source = await sourceIdentity();
@@ -239,17 +237,35 @@ if (badCheckFrame !== undefined)
   );
 const playwrightModule = path.resolve(options.playwrightModule);
 const executablePath = path.resolve(options.executable);
-const designKitRoot = await assertCanonicalChildDirectory(projectRoot, path.join(projectRoot, 'design-kit'), 'Project design-kit');
+// Raw report directories are ignored by Git and therefore absent from a fresh clone.
+const designKitPath = path.join(projectRoot, 'design-kit');
+try {
+  await fs.lstat(designKitPath);
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  await fs.mkdir(designKitPath);
+}
+const designKitRoot = await assertCanonicalChildDirectory(
+  projectRoot,
+  designKitPath,
+  'Project design-kit',
+);
 const reportsPath = path.join(designKitRoot, 'reports');
-try { await fs.lstat(reportsPath); }
-catch (error) {
+try {
+  await fs.lstat(reportsPath);
+} catch (error) {
   if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   await fs.mkdir(reportsPath);
 }
-const reportsRoot = await assertCanonicalChildDirectory(designKitRoot, reportsPath, 'Project design-kit/reports');
+const reportsRoot = await assertCanonicalChildDirectory(
+  designKitRoot,
+  reportsPath,
+  'Project design-kit/reports',
+);
 const outputParent = path.join(reportsRoot, 'native-design-probe');
-try { await fs.lstat(outputParent); }
-catch (error) {
+try {
+  await fs.lstat(outputParent);
+} catch (error) {
   if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   await fs.mkdir(outputParent);
 }
@@ -293,17 +309,18 @@ let conn: Awaited<ReturnType<typeof connection>> | undefined;
 let sessionId: string | undefined;
 try {
   const retainedDesign = await retainDesignInput(outputDirectory, designPath, designBytes);
-  report.design.inputArtifact = { path: retainedDesign.path, sha256: retainedDesign.sha256, bytes: retainedDesign.bytes };
+  report.design.inputArtifact = {
+    path: retainedDesign.path,
+    sha256: retainedDesign.sha256,
+    bytes: retainedDesign.bytes,
+  };
   report.artifacts.push(retainedDesign);
   const healthResponse = await fetch(new URL('/health', mcpUrl), {
     signal: AbortSignal.timeout(5000),
   });
   if (!healthResponse.ok) throw new Error(`MCP health returned HTTP ${healthResponse.status}.`);
   const health = (await healthResponse.json()) as { workspaceRoot?: string };
-  if (
-    !health.workspaceRoot ||
-    (await fs.realpath(health.workspaceRoot)) !== projectRoot
-  )
+  if (!health.workspaceRoot || (await fs.realpath(health.workspaceRoot)) !== projectRoot)
     throw new Error(`MCP workspace identity mismatch (${health.workspaceRoot ?? 'missing root'}).`);
   report.health = health;
   const playwright = createRequire(import.meta.url)(playwrightModule);
@@ -594,7 +611,9 @@ try {
     report.certification = await call(conn.client, 'certify_project', {
       sessionId,
       profile: pack.delivery.profile,
+      expectedRevision: built.revision,
     });
+    const certificationReceipt = report.certification.deliveryReceipt;
     if (report.certification.certification?.valid !== true) {
       report.gates.certification = 'fail';
       throw new Error('Explicit Studio certification did not return certification.valid=true.');
@@ -607,6 +626,7 @@ try {
       path: path.join(relativeDirectory, `${base}.ogs`),
       confirm: true,
       thumbnailFrame: holdFrame,
+      expectedRevision: built.revision,
     });
     report.export = await call(conn.client, 'export_package', {
       sessionId,
@@ -614,7 +634,22 @@ try {
       confirm: true,
       profile: pack.delivery.profile,
       thumbnailFrame: holdFrame,
+      expectedRevision: built.revision,
     });
+    const saveReceipt = report.save.deliveryReceipt;
+    const exportReceipt = report.export.deliveryReceipt;
+    const deliveryReceipts = [certificationReceipt, saveReceipt, exportReceipt];
+    const receiptRevisionConsistent = deliveryReceipts.every(
+      (receipt) => receipt?.revision === built.revision,
+    );
+    const sceneIdentities = new Set(
+      deliveryReceipts.map((receipt) => receipt?.sceneIdentity?.sha256),
+    );
+    const receiptSceneConsistent = sceneIdentities.size === 1 && !sceneIdentities.has(undefined);
+    if (!receiptRevisionConsistent || !receiptSceneConsistent)
+      throw new Error(
+        'Delivery receipts disagree on revision or scene identity; refusing to certify a different master/export pair.',
+      );
     for (const filename of [`${base}.ogs`, `${base}.ograf.zip`]) {
       const bytes = await fs.readFile(path.join(outputDirectory, filename));
       report.artifacts.push({
@@ -624,6 +659,59 @@ try {
         kind: filename.endsWith('.ogs') ? 'editable-master' : 'Studio-exported-package',
       });
     }
+    const artifactByKind = (kind: string) =>
+      report.artifacts.find((artifact: { kind?: string }) => artifact.kind === kind);
+    const receiptArtifact = (
+      receipt:
+        | { artifacts?: Array<{ kind?: string; path?: string; sha256?: string; bytes?: number }> }
+        | undefined,
+      kind: string,
+    ) => receipt?.artifacts?.find((artifact) => artifact.kind === kind);
+    const masterArtifact = artifactByKind('editable-master');
+    const exportArtifact = artifactByKind('Studio-exported-package');
+    const receiptMaster = receiptArtifact(saveReceipt, 'editable-master');
+    const receiptExport = receiptArtifact(exportReceipt, 'Studio-exported-package');
+    const thumbnailReceipt = receiptArtifact(saveReceipt, 'thumbnail');
+    const masterHashMatchesReceipt = Boolean(
+      masterArtifact &&
+      receiptMaster &&
+      masterArtifact.sha256 === receiptMaster.sha256 &&
+      masterArtifact.bytes === receiptMaster.bytes,
+    );
+    const exportHashMatchesReceipt = Boolean(
+      exportArtifact &&
+      receiptExport &&
+      exportArtifact.sha256 === receiptExport.sha256 &&
+      exportArtifact.bytes === receiptExport.bytes,
+    );
+    if (!masterHashMatchesReceipt || !exportHashMatchesReceipt)
+      throw new Error(
+        'Saved/exported bytes do not match the delivery receipt hashes for this revision.',
+      );
+    report.delivery = {
+      designSourceDigest: pack.target.sourceDigest,
+      studioVersion: pack.target.studioVersion,
+      profile: pack.delivery.profile,
+      revision: built.revision,
+      sceneIdentitySha256: certificationReceipt.sceneIdentity.sha256,
+      sceneIdentityScope: certificationReceipt.sceneIdentity.scope,
+      masterPath: masterArtifact.path,
+      masterSha256: masterArtifact.sha256,
+      masterBytes: masterArtifact.bytes,
+      exportPath: exportArtifact.path,
+      exportSha256: exportArtifact.sha256,
+      exportBytes: exportArtifact.bytes,
+      thumbnailPath: thumbnailReceipt?.path ?? null,
+      thumbnailSha256: thumbnailReceipt?.sha256 ?? null,
+      thumbnailBytes: thumbnailReceipt?.bytes ?? null,
+      runtimeBundleSha256: runtimeBundleHash,
+      runtimeBundleBytes: runtimeBundle.length,
+      masterHashMatchesReceipt,
+      exportHashMatchesReceipt,
+      identityConsistent: receiptRevisionConsistent && receiptSceneConsistent,
+      scope:
+        'designSourceDigest is the design package target source identity. sceneIdentitySha256 is the shared certified/saved/exported scene hash (thumbnailFrame delivery metadata excluded); masterSha256/exportSha256 are exact written bytes re-read from disk and matched to the tool receipts.',
+    };
     try {
       report.runtimeRoundTrip = await runRuntimeRoundTripProbe({
         context,
@@ -637,14 +725,26 @@ try {
         ...(pack.runtimeCases ? { runtimeCases: pack.runtimeCases } : {}),
         holdFrame,
         lifecycleFrames: frames,
-        ...(options.expectTransparent ? { expectedTransparentPhases: options.expectTransparent } : {}),
+        ...(options.expectTransparent
+          ? { expectedTransparentPhases: options.expectTransparent }
+          : {}),
       });
     } catch (error) {
       report.gates.runtime = 'fail';
       throw error;
     }
-    report.gates.runtime = report.runtimeRoundTrip.gates.declaredRuntimeCases === 'fail'
-      ? 'fail' : 'methods-executed-roundtrip-review-required';
+    const declaredRuntimeCaseResults = (
+      report.runtimeRoundTrip.runtime?.realtime?.declaredCases?.results ?? []
+    ).map((result: { audit?: { name?: string; status?: string }; row?: { name?: string } }) => ({
+      name: result.audit?.name ?? result.row?.name ?? 'unnamed-runtime-case',
+      status: result.audit?.status ?? 'not-tested',
+    }));
+    report.runtimeEvidence = aggregateRuntimeGates(report.runtimeRoundTrip.gates, {
+      transparencyRequested: Boolean(options.expectTransparent),
+      declaredRuntimeCases: declaredRuntimeCaseResults,
+    });
+    report.gates.runtime = outerRuntimeGate(report.runtimeEvidence);
+    report.transparencyEvidence = report.runtimeRoundTrip.transparencyAcceptance;
     report.gates.transparency = report.runtimeRoundTrip.gates.wholeOutputTransparency;
     report.runtimeRoundTripScope =
       'Exact exported-runtime methods and native ZIP import/recompile were exercised; frame accuracy, render parity and visual approval require separate review.';

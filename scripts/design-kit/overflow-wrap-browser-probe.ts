@@ -56,8 +56,7 @@ try {
   }
   report.mcpIdentity = { workspaceRoot: await fs.realpath(health.workspaceRoot) };
 
-  const relative =
-    'fixtures/ograf-fonts/source-serif-4/SourceSerif4opszwght.ttf';
+  const relative = 'fixtures/ograf-fonts/source-serif-4/SourceSerif4opszwght.ttf';
   const fontBytes = await fs.readFile(path.join(repo, relative));
   const fonts = [
     {

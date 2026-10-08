@@ -53,7 +53,13 @@ describe('probe launcher script-specific argument routing', () => {
 });
 
 it('routes transparency expectations only to the native design probe', () => {
-  expect(() => assertProbeScriptArguments(nativeProbe, ['--expect-transparent', 'start,end'])).not.toThrow();
-  expect(() => assertProbeScriptArguments(uiImportProbe, ['--expect-transparent', 'end'])).toThrow('requires the native');
-  expect(() => assertProbeScriptArguments(headlessProbe, ['--expect-transparent', 'end'])).toThrow('requires the native');
+  expect(() =>
+    assertProbeScriptArguments(nativeProbe, ['--expect-transparent', 'start,end']),
+  ).not.toThrow();
+  expect(() => assertProbeScriptArguments(uiImportProbe, ['--expect-transparent', 'end'])).toThrow(
+    'requires the native',
+  );
+  expect(() => assertProbeScriptArguments(headlessProbe, ['--expect-transparent', 'end'])).toThrow(
+    'requires the native',
+  );
 });

@@ -41,10 +41,7 @@
     },
     {
       "domain": "typography",
-      "capabilities": [
-        "add_layer",
-        "update_element"
-      ],
+      "capabilities": ["add_layer", "update_element"],
       "sourceTest": "scripts/design-kit/typography.test.ts"
     },
     {
@@ -166,9 +163,7 @@
     },
     {
       "domain": "delivery",
-      "capabilities": [
-        "set_project_metadata"
-      ],
+      "capabilities": ["set_project_metadata"],
       "sourceTest": "scripts/design-kit/delivery.test.ts"
     }
   ],

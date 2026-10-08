@@ -4,24 +4,16 @@
     "signatureHash": "7b4f383b8976055d601d1c697a54400dc52e0a9569f18d89037d186282c27ef8",
     "status": "compiler-managed-output",
     "reason": "Compiler emits an explicit font license resource association only when native font license text exists; the actual importer/export round-trip test asserts the path and exact license name. Authors fill asset licenseText/licenseName, not this compiled output.",
-    "guideRefs": [
-      "design-kit/ASSETS_AND_MEDIA_GUIDE.md"
-    ],
-    "testRefs": [
-      "apps/editor/src/state/importOgraf.test.ts"
-    ]
+    "guideRefs": ["design-kit/ASSETS_AND_MEDIA_GUIDE.md"],
+    "testRefs": ["apps/editor/src/state/importOgraf.test.ts"]
   },
   {
     "identity": "CompiledFontResource.licenseName",
     "signatureHash": "acb0df6185289c764c9d5e68ee42146b0ecef3864cfc76fb88771c049c6d2a5a",
     "status": "compiler-managed-output",
     "reason": "Compiler emits an explicit font license resource association only when native font license text exists; the actual importer/export round-trip test asserts the path and exact license name. Authors fill asset licenseText/licenseName, not this compiled output.",
-    "guideRefs": [
-      "design-kit/ASSETS_AND_MEDIA_GUIDE.md"
-    ],
-    "testRefs": [
-      "apps/editor/src/state/importOgraf.test.ts"
-    ]
+    "guideRefs": ["design-kit/ASSETS_AND_MEDIA_GUIDE.md"],
+    "testRefs": ["apps/editor/src/state/importOgraf.test.ts"]
   },
   {
     "identity": "CompiledLayerPropertyKeyframe.id",
@@ -587,9 +579,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledVisualRuleCondition.sourcePath",
@@ -600,9 +590,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledVisualRuleCondition.operator",
@@ -613,9 +601,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledVisualRuleCondition.value",
@@ -626,9 +612,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledVisualRuleCondition.compareDataKey",
@@ -639,9 +623,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledVisualRuleCondition.compareSourcePath",
@@ -652,9 +634,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledVisualRuleCondition.ignoreCase",
@@ -665,9 +645,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.id",
@@ -678,9 +656,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.name",
@@ -691,9 +667,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.enabled",
@@ -704,9 +678,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.trigger",
@@ -717,9 +689,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.conditions",
@@ -730,9 +700,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.match",
@@ -743,9 +711,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.eventId",
@@ -756,9 +722,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.delayFrames",
@@ -769,9 +733,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledLayerVisualRule.actions",
@@ -782,9 +744,7 @@
       "design-kit/VISUAL_RULE_FIELD_DECISION_DRAFT.md",
       "design-kit/RULES_AND_ACTIONS_GUIDE.md"
     ],
-    "testRefs": [
-      "packages/codegen/src/compiledVisualRulesContract.test.ts"
-    ]
+    "testRefs": ["packages/codegen/src/compiledVisualRulesContract.test.ts"]
   },
   {
     "identity": "CompiledGraphicDescriptor.width",
@@ -1629,50 +1589,31 @@
     "signatureHash": "af6d48b3ae19a3e0200a954ba0b8ffc65e07b22a88d7f8523d4bafd2fe4fa24d",
     "status": "compiler-managed-output",
     "reason": "Native Layer.name is authored through add_layer name or native rename and now emitted as optional compiled metadata. The real compiled ZIP import regression preserves Turkish/descriptive names and safely falls back for legacy/malformed names. This source regression is not fresh browser pilot acceptance.",
-    "guideRefs": [
-      "design-kit/VISUAL_STRUCTURE_GUIDE.md"
-    ],
-    "testRefs": [
-      "apps/editor/src/state/importOgraf.test.ts"
-    ]
+    "guideRefs": ["design-kit/VISUAL_STRUCTURE_GUIDE.md"],
+    "testRefs": ["apps/editor/src/state/importOgraf.test.ts"]
   },
   {
     "identity": "CompiledLayer.crop",
     "signatureHash": "d0719d17279d1715baa0588d58e7d1d35934b94740f6c5396d9ea01c09f5335e",
     "status": "compiler-managed-output",
     "reason": "Compiler-managed descriptor projection of the source layer crop viewport. The focused codegen crop test asserts the emitted source crop, canvas crop, frame SVG viewBox, and render resolution metadata. This is source-level compilation evidence; it does not establish browser crop appearance or an imported export round-trip.",
-    "guideRefs": [
-      "design-kit/ASSETS_AND_MEDIA_GUIDE.md",
-      "design-kit/VISUAL_STRUCTURE_GUIDE.md"
-    ],
-    "testRefs": [
-      "packages/codegen/src/crop.test.ts"
-    ]
+    "guideRefs": ["design-kit/ASSETS_AND_MEDIA_GUIDE.md", "design-kit/VISUAL_STRUCTURE_GUIDE.md"],
+    "testRefs": ["packages/codegen/src/crop.test.ts"]
   },
   {
     "identity": "CompiledGraphicDescriptor.crop",
     "signatureHash": "59ee7c18a1b4308e341289352eba0fab2d1208ba233e58df1ab1f9767ae2c02f",
     "status": "compiler-managed-output",
     "reason": "Compiler-managed descriptor projection of the composition crop rectangle. The focused codegen crop test asserts the emitted crop, SVG viewBox, and manifest resolution metadata. This is source-level compilation evidence; it does not establish browser viewport fidelity or rendered-video quality.",
-    "guideRefs": [
-      "design-kit/VISUAL_STRUCTURE_GUIDE.md",
-      "design-kit/OUTPUT_QUALITY_WORKFLOW.md"
-    ],
-    "testRefs": [
-      "packages/codegen/src/crop.test.ts"
-    ]
+    "guideRefs": ["design-kit/VISUAL_STRUCTURE_GUIDE.md", "design-kit/OUTPUT_QUALITY_WORKFLOW.md"],
+    "testRefs": ["packages/codegen/src/crop.test.ts"]
   },
   {
     "identity": "CompiledGraphicDescriptor.rendererPlugins",
     "signatureHash": "e9e52a444c2e0703c7d990a579f951f695b9a2618fd35085d56c391b9c32b42a",
     "status": "compiler-managed-output",
     "reason": "Compiler-managed snapshot list of renderer plugins selected by authored chart/provider references. Focused codegen tests assert selected-version filtering, resource sidecars, and descriptor URLs. They do not establish plugin rendering in the live editor or released runtime.",
-    "guideRefs": [
-      "design-kit/ADVANCED_RENDERING_GUIDE.md",
-      "design-kit/ASSETS_AND_MEDIA_GUIDE.md"
-    ],
-    "testRefs": [
-      "packages/codegen/src/rendererPlugins.test.ts"
-    ]
+    "guideRefs": ["design-kit/ADVANCED_RENDERING_GUIDE.md", "design-kit/ASSETS_AND_MEDIA_GUIDE.md"],
+    "testRefs": ["packages/codegen/src/rendererPlugins.test.ts"]
   }
 ]

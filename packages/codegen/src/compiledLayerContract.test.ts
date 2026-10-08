@@ -50,9 +50,18 @@ describe('compiled layer contract', () => {
     guide.isGuide = true;
     const composition = createComposition({
       layers: [
-        ordinaryParent, ordinaryChild, clippingParent, clippedChild,
-        flowParent, flowChild, noFlowParent, noFlowChild,
-        pathSource, pathTarget, orphanPathTarget, guide,
+        ordinaryParent,
+        ordinaryChild,
+        clippingParent,
+        clippedChild,
+        flowParent,
+        flowChild,
+        noFlowParent,
+        noFlowChild,
+        pathSource,
+        pathTarget,
+        orphanPathTarget,
+        guide,
       ],
     });
     // Exercise the compiler's documented compatibility fallback for absent authored value.
@@ -82,7 +91,9 @@ describe('compiled layer contract', () => {
       mask: { sourceLayerId: clippingParent.id, mode: 'alpha', inverted: true },
     });
     expect(byId.get(flowParent.id)?.autoLayout).toMatchObject({
-      direction: 'horizontal', gap: 3, paddingLeft: 3,
+      direction: 'horizontal',
+      gap: 3,
+      paddingLeft: 3,
     });
     expect(byId.get(flowChild.id)?.layoutParentId).toBe(flowParent.id);
     expect(byId.get(noFlowChild.id)?.layoutParentId).toBeNull();

@@ -14,20 +14,20 @@ lifecycle/seek diagnostics. Source: `runtime-cases.ts` cumulative `current` payl
 
 ## Fill these fields
 
-| Field | Meaning / boundary |
-|---|---|
-| `version` | Required literal `1`. |
-| `updates` | Required ordered array, 1–16 uniquely named cases. |
-| `name` | Unique descriptive case name. Replace template placeholders. |
-| `patches` | One or two nonempty raw root update objects. Omitted roots are retained; supplied root objects replace their old values. Use two patches for an overlapping update. Unknown roots and schema-invalid resulting data fail before any matrix action. |
-| `gapMs` | Integer 0–500; default 0. Only valid with two patches. Wall-clock delay before issuing the second patch; not a frame timing guarantee. |
-| `settleMs` | Integer 0–1000; default 32. Observation wait after the public promises resolve. |
-| `timeoutMs` | Integer 100–5000; default 3000. Timeout fails and aborts the page; it does not cancel a public runtime promise or permit continuation on that graphic. |
-| `affectedLayers` | Unique native layer names allowed to change. Every other mapped layer's observed host/descendant text, geometry and computed styles must stay exactly equal to the pre-update baseline. Include all fields selected by the changed root, even when some leaf values stay equal. |
-| `expect` | At least one layer expectation. Unique names; declare one or more of `text`, `visible`, `backgroundColor`. |
-| `text` | Exact concatenated descendant leaf text after settlement; not glyph-ink or legibility approval. |
-| `visible` | Host display/visibility/opacity and nonzero layout bounds. Does not prove unclipped or painted visibility. Use render/visual checks for masks and ancestor clipping. |
-| `backgroundColor` | Exact CSS `rgb(r, g, b)` expected on at least one host/descendant node. Example: `rgb(23, 105, 170)`. Not a shader/gradient/effects pixel check. |
+| Field             | Meaning / boundary                                                                                                                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`         | Required literal `1`.                                                                                                                                                                                                                                                           |
+| `updates`         | Required ordered array, 1–16 uniquely named cases.                                                                                                                                                                                                                              |
+| `name`            | Unique descriptive case name. Replace template placeholders.                                                                                                                                                                                                                    |
+| `patches`         | One or two nonempty raw root update objects. Omitted roots are retained; supplied root objects replace their old values. Use two patches for an overlapping update. Unknown roots and schema-invalid resulting data fail before any matrix action.                              |
+| `gapMs`           | Integer 0–500; default 0. Only valid with two patches. Wall-clock delay before issuing the second patch; not a frame timing guarantee.                                                                                                                                          |
+| `settleMs`        | Integer 0–1000; default 32. Observation wait after the public promises resolve.                                                                                                                                                                                                 |
+| `timeoutMs`       | Integer 100–5000; default 3000. Timeout fails and aborts the page; it does not cancel a public runtime promise or permit continuation on that graphic.                                                                                                                          |
+| `affectedLayers`  | Unique native layer names allowed to change. Every other mapped layer's observed host/descendant text, geometry and computed styles must stay exactly equal to the pre-update baseline. Include all fields selected by the changed root, even when some leaf values stay equal. |
+| `expect`          | At least one layer expectation. Unique names; declare one or more of `text`, `visible`, `backgroundColor`.                                                                                                                                                                      |
+| `text`            | Exact concatenated descendant leaf text after settlement; not glyph-ink or legibility approval.                                                                                                                                                                                 |
+| `visible`         | Host display/visibility/opacity and nonzero layout bounds. Does not prove unclipped or painted visibility. Use render/visual checks for masks and ancestor clipping.                                                                                                            |
+| `backgroundColor` | Exact CSS `rgb(r, g, b)` expected on at least one host/descendant node. Example: `rgb(23, 105, 170)`. Not a shader/gradient/effects pixel check.                                                                                                                                |
 
 Example (assumes an authored `scoreHome` field and native `home-score` layer):
 

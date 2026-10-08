@@ -6,11 +6,7 @@
     "boundTextMaximumCoverage": "For every native text content binding, resolve its actual fieldId/sourcePath to the compiled schema leaf, record finite maxLength, and provide a complete schema-valid payload with that exact leaf at maxLength Unicode code points (Array.from(value).length). The compiled pattern must also pass. A default, omitted/empty optional leaf, over-limit invalid payload, or another leaf's maximum does not count. Array item data-length coverage requires exactly one runtime collection explicitly listing the text layer in prototypeLayerIds, a matching fieldId, a text/string item leaf, and a complete schema-valid exact-maximum item; preserve its itemIndex. Runtime selection, slot visibility, caller ordering or paging, rendering, and font fit remain unevaluated and are reported separately.",
     "numericFigures": {
       "status": "optional static native text field; make a deliberate choice for score/clock roles",
-      "values": [
-        "normal",
-        "tabular-nums",
-        "proportional-nums"
-      ],
+      "values": ["normal", "tabular-nums", "proportional-nums"],
       "default": "normal",
       "unsupported": "Non-normal variants with shader fill/stroke or Media fill; native operation, validation and runtime reject.",
       "evidence": "Exact packaged face, browser glyph widths and actual fit; no animation/binding target."
@@ -18,10 +14,7 @@
     "overflowFitBoundary": "Read TYPOGRAPHY_GUIDE.md Fit modes and overflow before selecting a pair: shrink-to-fit and fit-to-width force content clipping even with visible; ellipsis also clips an inner flow. Check glyph ink, negative bearings, descenders, baselineShift and all clipping ancestors; Text-node Range equality alone is insufficient. Fixed visible changes whitespace/wrapping and is not an automatically approved overflow workaround.",
     "emergencyWrap": {
       "status": "optional static native text field; decide deliberately for long unbroken tokens",
-      "values": [
-        "normal",
-        "anywhere"
-      ],
+      "values": ["normal", "anywhere"],
       "default": "normal",
       "wrappingModes": "Emergency breaks require wrapping whitespace; ellipsis and natural-size modes remain non-wrapping.",
       "unsupported": "anywhere with rich or animated Canvas shader/media masks rejects; SVG preview does not establish browser wrapping; atomic animated word boxes require specific browser evidence.",
@@ -35,9 +28,7 @@
     "transformBounds": {
       "width": 720,
       "height": 56,
-      "frames": [
-        28
-      ],
+      "frames": [28],
       "units": "composition-px"
     },
     "element": {
@@ -145,12 +136,7 @@
     "binaryMetadataVerified": false,
     "glyphVerification": {
       "status": "pending-target-browser",
-      "strings": [
-        "ÇAĞRI ŞİMŞEK",
-        "İstanbul, Türkiye",
-        "Ä",
-        "👨‍👩‍👧‍👦"
-      ],
+      "strings": ["ÇAĞRI ŞİMŞEK", "İstanbul, Türkiye", "Ä", "👨‍👩‍👧‍👦"],
       "evidence": "Hash and metadata do not prove glyph coverage or target selection. Wait for FontFaceSet readiness, check availability/computed rendering, inspect missing-glyph substitutions and remeasure."
     }
   }

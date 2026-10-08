@@ -16,7 +16,8 @@ const STARTUP_TIMEOUT_MS = 60_000;
 const repo = path.resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
 const mcpPath = process.env.OGRAF_MCP_PATH ?? '/mcp';
-if (!['/mcp', '/authoring'].includes(mcpPath)) throw new Error('OGRAF_MCP_PATH must be /mcp or /authoring.');
+if (!['/mcp', '/authoring'].includes(mcpPath))
+  throw new Error('OGRAF_MCP_PATH must be /mcp or /authoring.');
 let interrupted: NodeJS.Signals | undefined;
 const stops = new WeakMap<ChildProcess, Promise<void>>();
 
@@ -224,7 +225,8 @@ async function main() {
   const requestedFrames = option('--frames');
   const certifyRequested = args.includes('--certify');
   const expectedTransparent = option('--expect-transparent');
-  if (expectedTransparent !== undefined && (!designArgument || !certifyRequested)) throw new Error('--expect-transparent requires --design and --certify.');
+  if (expectedTransparent !== undefined && (!designArgument || !certifyRequested))
+    throw new Error('--expect-transparent requires --design and --certify.');
   if ((requestedFrames !== undefined || certifyRequested) && designArgument === undefined)
     throw new Error('--frames and --certify require --design.');
   const excludedPorts = new Set<number>([4318, 5173]);
@@ -237,11 +239,15 @@ async function main() {
   if (designArgument !== undefined) {
     if (!path.isAbsolute(designArgument) || !designArgument.toLowerCase().endsWith('.json'))
       throw new Error('--design must be an absolute JSON path.');
-    const designRoot = await assertCanonicalChildDirectory(projectRoot, path.join(projectRoot, 'design-workspaces'), 'Project design-workspaces');
+    const designRoot = await assertCanonicalChildDirectory(
+      projectRoot,
+      path.join(projectRoot, 'design-workspaces'),
+      'Project design-workspaces',
+    );
     designPath = await fs.realpath(designArgument);
     const relativeDesign = path.relative(designRoot, designPath);
     if (relativeDesign.startsWith('..') || path.isAbsolute(relativeDesign))
-      throw new Error("--design must resolve inside OGRAF_PROJECTS_ROOT/design-workspaces.");
+      throw new Error('--design must resolve inside OGRAF_PROJECTS_ROOT/design-workspaces.');
     const stat = await fs.stat(designPath);
     if (!stat.isFile()) throw new Error('--design must name a file.');
     const rawDesign = parseDesignPackage(JSON.parse(await fs.readFile(designPath, 'utf8')));
@@ -272,12 +278,17 @@ async function main() {
       const isolated = await connection();
       try {
         const built = await buildPackage(isolated.client, rawDesign);
-        const composition = built.project.compositions.find((item: any) => item.id === built.project.mainCompositionId);
+        const composition = built.project.compositions.find(
+          (item: any) => item.id === built.project.mainCompositionId,
+        );
         if (!composition) throw new Error('Transparency preflight has no native main composition.');
         const nativeTotal = getTotalFrames(composition);
-        if (nativeTotal !== totalFrames) throw new Error('Final native lifecycle differs from the declared duration.');
+        if (nativeTotal !== totalFrames)
+          throw new Error('Final native lifecycle differs from the declared duration.');
         parseNativeProbeArgs(probeArgs, nativeTotal);
-      } finally { await isolated.close(); }
+      } finally {
+        await isolated.close();
+      }
     }
   }
   await fs.access(playwrightModule);
@@ -405,10 +416,7 @@ async function main() {
     await writeMetadata();
     await waitReady(mcp, `${mcpUrl}/health`, 'MCP', async (response) => {
       const health = (await response.json()) as { workspaceRoot?: string };
-      if (
-        !health.workspaceRoot ||
-        (await fs.realpath(health.workspaceRoot)) !== projectRoot
-      )
+      if (!health.workspaceRoot || (await fs.realpath(health.workspaceRoot)) !== projectRoot)
         throw new Error(`MCP workspace root mismatch: ${health.workspaceRoot}`);
     });
 
@@ -416,7 +424,12 @@ async function main() {
     await releaseEditor!();
     const editor = nodeChild(
       [vite, 'apps/editor', '--host', '127.0.0.1', '--port', String(editorPort), '--strictPort'],
-      { ...process.env, OGRAF_PROJECTS_ROOT: projectRoot, OGRAF_WORKSPACE_ROOT: projectRoot, VITE_OGRAF_AGENT_BRIDGE_URL: bridgeUrl },
+      {
+        ...process.env,
+        OGRAF_PROJECTS_ROOT: projectRoot,
+        OGRAF_WORKSPACE_ROOT: projectRoot,
+        VITE_OGRAF_AGENT_BRIDGE_URL: bridgeUrl,
+      },
       'vite',
       editorLog,
     );
@@ -443,7 +456,7 @@ async function main() {
         ...(designPath ? ['--design', designPath] : []),
         ...(requestedFrames ? ['--frames', requestedFrames] : []),
         ...(certifyRequested ? ['--certify'] : []),
-      ...(expectedTransparent !== undefined ? ['--expect-transparent', expectedTransparent] : []),
+        ...(expectedTransparent !== undefined ? ['--expect-transparent', expectedTransparent] : []),
         ...args.flatMap((value, index) =>
           [
             '--saved-package',

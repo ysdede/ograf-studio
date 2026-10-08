@@ -312,6 +312,15 @@
         "type": "number",
         "default": 600
       },
+      "fontVariantNumeric": {
+        "type": "enum",
+        "values": [
+          "normal",
+          "tabular-nums",
+          "proportional-nums"
+        ],
+        "default": "normal"
+      },
       "textAlign": {
         "type": "enum",
         "values": [
@@ -357,6 +366,15 @@
         "type": "number",
         "minimum": 1,
         "default": 24
+      },
+      "overflowWrap": {
+        "type": "enum",
+        "values": [
+          "normal",
+          "anywhere"
+        ],
+        "default": "normal",
+        "description": "Emergency breaks inside long tokens when the text sizing/overflow mode permits wrapping. Does not enable wrapping for nowrap, fit-to-width, auto-size or squeeze."
       },
       "overflowPolicy": {
         "type": "enum",

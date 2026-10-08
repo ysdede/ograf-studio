@@ -279,7 +279,10 @@ export async function generateContract() {
       'feature-index.json': featureIndex,
       'mcp-contracts.json': { server: conn.client.getServerVersion(), tools },
       'design-package.schema.json': schema,
-      'acceptance-ledger.schema.json': z.toJSONSchema(acceptanceLedgerSchema, { io: 'input', unrepresentable: 'any' }),
+      'acceptance-ledger.schema.json': z.toJSONSchema(acceptanceLedgerSchema, {
+        io: 'input',
+        unrepresentable: 'any',
+      }),
       'source-types.json': nativeTypes,
       'compiled-field-coverage.json': {
         sourceDigest: identity.sourceDigest,
@@ -622,10 +625,27 @@ export async function inspectPackage(
         frame: sample.frame,
         layer: left.name,
         metric: check.metric,
-        expectedContext: typeof check.expected === 'number' ? { kind: 'literal', unit: check.unit ?? numericMeasurementContext(check.metric, check.unit, comp.frameRate, sample.frame).unit } : {
-          layer: right!.name, metric: check.expected.metric, offset: check.expected.offset,
-          ...numericMeasurementContext(check.expected.metric, check.expected.unit, comp.frameRate, sample.frame, check.loopElapsedFrame),
-        },
+        expectedContext:
+          typeof check.expected === 'number'
+            ? {
+                kind: 'literal',
+                unit:
+                  check.unit ??
+                  numericMeasurementContext(check.metric, check.unit, comp.frameRate, sample.frame)
+                    .unit,
+              }
+            : {
+                layer: right!.name,
+                metric: check.expected.metric,
+                offset: check.expected.offset,
+                ...numericMeasurementContext(
+                  check.expected.metric,
+                  check.expected.unit,
+                  comp.frameRate,
+                  sample.frame,
+                  check.loopElapsedFrame,
+                ),
+              },
         ...numericMeasurementContext(
           check.metric,
           check.unit,
@@ -767,7 +787,7 @@ export async function inspectPackage(
   });
   const textBoundaryCoverage = inspectTextBoundaryCoverage(comp, dataSchema, boundaryCases);
   const productionBoundaryIssues = pack.stage === 'production' ? textBoundaryCoverage.issues : [];
-  const qa = await call(client, 'review_design', { sessionId: built.sessionId });
+  const qa = await call(client, 'review_design', { sessionId: built.sessionId, stressText: true });
   return {
     status:
       built.validation.valid &&

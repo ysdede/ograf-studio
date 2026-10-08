@@ -1,10 +1,10 @@
 {
   "format": "ograf-projects-monorepo/v1",
-  "studioSource": "../ograf-studio-dev",
+  "studioSource": "../ograf-studio",
   "projectsRoot": ".",
   "workspaces": "design-workspaces",
   "mockups": "mockups",
   "runEvidence": "design-kit/reports",
-  "endpoint": "http://127.0.0.1:4318/authoring",
-  "expectedSourceDigest": "be9677d9903de5d30ea3c663ac16bb09967e1cc69309436b7a513b825f054e79"
+  "endpoint": "http://127.0.0.1:4318/mcp",
+  "expectedSourceDigest": "7968ce424b8dc6b10d249f8ee00b112a5a950ef264c8accd176dba75ca74e6c8"
 }

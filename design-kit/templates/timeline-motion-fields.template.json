@@ -64,11 +64,7 @@
         "keyframeId": "string, native ID",
         "role": {
           "type": "enum",
-          "options": [
-            "start",
-            "step",
-            "end"
-          ]
+          "options": ["start", "step", "end"]
         }
       },
       "dependency": "required for lifecycle, in/out, or step-activated loop work"
@@ -136,28 +132,15 @@
       "properties": {
         "side": {
           "type": "enum",
-          "options": [
-            "in",
-            "out"
-          ]
+          "options": ["in", "out"]
         },
         "style": {
           "type": "enum",
-          "options": [
-            "fade",
-            "slide",
-            "fly",
-            "focus"
-          ]
+          "options": ["fade", "slide", "fly", "focus"]
         },
         "direction": {
           "type": "enum",
-          "options": [
-            "left",
-            "right",
-            "up",
-            "down"
-          ],
+          "options": ["left", "right", "up", "down"],
           "dependency": "Slide and Fly only"
         },
         "distance": "number, composition pixels, Slide only",
@@ -188,10 +171,7 @@
         "updateTransitionFrames": "integer >= 0, composition frames",
         "interruption": {
           "type": "enum",
-          "options": [
-            "queue",
-            "replace"
-          ]
+          "options": ["queue", "replace"]
         },
         "layerStyle": {
           "type": "enum",
@@ -253,10 +233,7 @@
         "interruption-locality",
         "export-reimport"
       ],
-      "default": [
-        "native-atomic-authoring",
-        "numeric-sampling"
-      ]
+      "default": ["native-atomic-authoring", "numeric-sampling"]
     },
     {
       "id": "scheduledStopIntent",

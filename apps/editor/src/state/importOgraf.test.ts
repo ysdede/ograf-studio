@@ -1218,7 +1218,6 @@ it('keeps license ambiguity when decoded text is equal but packaged bytes differ
   ).toBe(true);
 });
 
-
 describe('authored names across compiled export/import', () => {
   it('preserves Turkish and descriptive names for text and non-text layers', async () => {
     const project = createProject();
@@ -1230,20 +1229,36 @@ describe('authored names across compiled export/import', () => {
     composition.layers = [text, rectangle];
     const descriptor = compileDescriptor(composition);
     const manifest = assembleManifest(project, composition, descriptor);
-    const result = await importOgrafData('names.ograf.zip', await packageBytes({
-      [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
-      'main.js': generateMainJs(descriptor, ''),
-    }));
+    const result = await importOgrafData(
+      'names.ograf.zip',
+      await packageBytes({
+        [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+        'main.js': generateMainJs(descriptor, ''),
+      }),
+    );
     expect(result.mode).toBe('compiled-descriptor');
-    expect(result.warnings.some((warning) => warning.includes('layer names were absent'))).toBe(false);
-    expect(result.project.compositions[0]!.layers.map((layer) => layer.name)).toEqual([text.name, rectangle.name]);
+    expect(result.warnings.some((warning) => warning.includes('layer names were absent'))).toBe(
+      false,
+    );
+    expect(result.project.compositions[0]!.layers.map((layer) => layer.name)).toEqual([
+      text.name,
+      rectangle.name,
+    ]);
     for (const layer of descriptor.layers) delete layer.name;
     (descriptor.layers[0] as unknown as { name: unknown }).name = 123;
-    const legacy = await importOgrafData('legacy-names.ograf.zip', await packageBytes({
-      [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
-      'main.js': generateMainJs(descriptor, ''),
-    }));
-    expect(legacy.project.compositions[0]!.layers.map((layer) => layer.name)).toEqual(['Text', 'Rectangle 2']);
-    expect(legacy.warnings).toContain('Some layer names were absent from compiled OGraf output and were reconstructed with defaults.');
+    const legacy = await importOgrafData(
+      'legacy-names.ograf.zip',
+      await packageBytes({
+        [`${manifest.id}.ograf.json`]: JSON.stringify(manifest),
+        'main.js': generateMainJs(descriptor, ''),
+      }),
+    );
+    expect(legacy.project.compositions[0]!.layers.map((layer) => layer.name)).toEqual([
+      'Text',
+      'Rectangle 2',
+    ]);
+    expect(legacy.warnings).toContain(
+      'Some layer names were absent from compiled OGraf output and were reconstructed with defaults.',
+    );
   });
 });

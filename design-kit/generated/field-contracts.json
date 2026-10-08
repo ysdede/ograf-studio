@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "sourceDigest": "cab59fb48cf8435f5166694c848137abb087a997ffa7846f88edd8312e77d0e9",
+  "sourceDigest": "7968ce424b8dc6b10d249f8ee00b112a5a950ef264c8accd176dba75ca74e6c8",
   "scope": "Native input fields and source types, not runtime/visual/artifact verification. Element patch records require the source-type and semantic validators.",
   "schemaReference": "design-package.schema.json",
   "definitions": {

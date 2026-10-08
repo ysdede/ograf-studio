@@ -16,3 +16,5 @@ design-workspaces/*/evidence/*
 *.mov
 *.mkv
 *.webm
+
+/.runtime/

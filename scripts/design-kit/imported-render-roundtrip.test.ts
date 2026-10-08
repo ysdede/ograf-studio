@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { selectPairedRenderScenarios, attachBrowserLayoutAudit, compareNativeResourceDescriptors, buildRuntimeSamplePlan, compareFullJson, compareRgbaPixels, createOwnedPagePair, runImportedRenderRoundTrip, stableJson, summarizeAlpha, verifyRuntimePrefixBytes } from './imported-render-roundtrip';
+import {
+  selectPairedRenderScenarios,
+  attachBrowserLayoutAudit,
+  compareNativeResourceDescriptors,
+  buildRuntimeSamplePlan,
+  compareFullJson,
+  compareRgbaPixels,
+  createOwnedPagePair,
+  runImportedRenderRoundTrip,
+  stableJson,
+  summarizeAlpha,
+  verifyRuntimePrefixBytes,
+} from './imported-render-roundtrip';
 import { browserLayoutChecksSchema } from './browser-layout-audit';
 
 describe('imported render round-trip evidence helpers', () => {
   it('requires byte exact runtime provenance, not text or metadata identity', () => {
     const runtime = Uint8Array.from([0x61, 0x0a, 0x62]);
     expect(verifyRuntimePrefixBytes(Uint8Array.from([0x61, 0x0a, 0x62, 0x7b]), runtime)).toBe(true);
-    expect(verifyRuntimePrefixBytes(Uint8Array.from([0x61, 0x0d, 0x62, 0x7b]), runtime)).toBe(false);
+    expect(verifyRuntimePrefixBytes(Uint8Array.from([0x61, 0x0d, 0x62, 0x7b]), runtime)).toBe(
+      false,
+    );
     expect(verifyRuntimePrefixBytes(Uint8Array.from([0x61, 0x0a]), runtime)).toBe(false);
   });
 
@@ -18,22 +32,53 @@ describe('imported render round-trip evidence helpers', () => {
 
   it('does not ignore descriptor fields outside the former selected-field projection', () => {
     const baseline = {
-      backgroundColor: '#101820', updateInterruption: 'queue', mediaCues: [{ id: 'cue-a', source: 'clip-a' }],
-      collections: [{ id: 'collection-a', capacity: 2 }], paintOrder: ['layer-a', 'layer-b'],
-      stepKeyframeIds: ['step-a'], endKeyframeId: 'end-a', customActions: [{ id: 'action-a' }],
-      layers: [{ id: 'layer-a', keyframes: [{ frame: 8, easing: 'cubic-in' }], effects: [{ type: 'blur', radius: 2 }] }],
+      backgroundColor: '#101820',
+      updateInterruption: 'queue',
+      mediaCues: [{ id: 'cue-a', source: 'clip-a' }],
+      collections: [{ id: 'collection-a', capacity: 2 }],
+      paintOrder: ['layer-a', 'layer-b'],
+      stepKeyframeIds: ['step-a'],
+      endKeyframeId: 'end-a',
+      customActions: [{ id: 'action-a' }],
+      layers: [
+        {
+          id: 'layer-a',
+          keyframes: [{ frame: 8, easing: 'cubic-in' }],
+          effects: [{ type: 'blur', radius: 2 }],
+        },
+      ],
     };
     const omittedFields: Array<(candidate: typeof baseline) => void> = [
-      (candidate) => { candidate.backgroundColor = '#ffffff'; },
-      (candidate) => { candidate.updateInterruption = 'replace'; },
-      (candidate) => { candidate.mediaCues[0]!.source = 'clip-b'; },
-      (candidate) => { candidate.collections[0]!.capacity = 3; },
-      (candidate) => { candidate.paintOrder.reverse(); },
-      (candidate) => { candidate.stepKeyframeIds[0] = 'step-b'; },
-      (candidate) => { candidate.endKeyframeId = 'end-b'; },
-      (candidate) => { candidate.customActions[0]!.id = 'action-b'; },
-      (candidate) => { candidate.layers[0]!.keyframes[0]!.easing = 'linear'; },
-      (candidate) => { candidate.layers[0]!.effects[0]!.radius = 3; },
+      (candidate) => {
+        candidate.backgroundColor = '#ffffff';
+      },
+      (candidate) => {
+        candidate.updateInterruption = 'replace';
+      },
+      (candidate) => {
+        candidate.mediaCues[0]!.source = 'clip-b';
+      },
+      (candidate) => {
+        candidate.collections[0]!.capacity = 3;
+      },
+      (candidate) => {
+        candidate.paintOrder.reverse();
+      },
+      (candidate) => {
+        candidate.stepKeyframeIds[0] = 'step-b';
+      },
+      (candidate) => {
+        candidate.endKeyframeId = 'end-b';
+      },
+      (candidate) => {
+        candidate.customActions[0]!.id = 'action-b';
+      },
+      (candidate) => {
+        candidate.layers[0]!.keyframes[0]!.easing = 'linear';
+      },
+      (candidate) => {
+        candidate.layers[0]!.effects[0]!.radius = 3;
+      },
     ];
     for (const mutate of omittedFields) {
       const changed = structuredClone(baseline);
@@ -44,7 +89,9 @@ describe('imported render round-trip evidence helpers', () => {
   });
 
   it('maps authored OUT and End positions after the settled update and scheduled stop', () => {
-    expect(buildRuntimeSamplePlan({ start: 0, preHold: 14, hold: 28, midOut: 40, end: 46 }, 9)).toEqual([
+    expect(
+      buildRuntimeSamplePlan({ start: 0, preHold: 14, hold: 28, midOut: 40, end: 46 }, 9),
+    ).toEqual([
       { phase: 'IN-start', timestampFrame: 0, compositionFrame: 0 },
       { phase: 'IN-preHOLD', timestampFrame: 14, compositionFrame: 14 },
       { phase: 'update-start-at-HOLD', timestampFrame: 28, compositionFrame: 28 },
@@ -57,12 +104,7 @@ describe('imported render round-trip evidence helpers', () => {
   });
 
   it('counts transparent, partial-alpha, and opaque pixels with visible alpha bounds', () => {
-    const rgba = Uint8Array.from([
-      0, 0, 0, 0,
-      10, 20, 30, 64,
-      40, 50, 60, 255,
-      0, 0, 0, 0,
-    ]);
+    const rgba = Uint8Array.from([0, 0, 0, 0, 10, 20, 30, 64, 40, 50, 60, 255, 0, 0, 0, 0]);
     expect(summarizeAlpha(rgba, 2, 2)).toEqual({
       transparentPixels: 2,
       partialAlphaPixels: 1,
@@ -80,7 +122,11 @@ describe('imported render round-trip evidence helpers', () => {
       newPage: async () => {
         creationCount += 1;
         if (creationCount === 1) {
-          return { close: async () => { closeCount += 1; } };
+          return {
+            close: async () => {
+              closeCount += 1;
+            },
+          };
         }
         throw failure;
       },
@@ -115,7 +161,9 @@ describe('imported render round-trip evidence helpers', () => {
   });
 
   it('rejects pixel buffers that do not fit the declared raster size', () => {
-    expect(() => compareRgbaPixels(new Uint8Array(3), new Uint8Array(3), 1, 1)).toThrow(/dimensions/);
+    expect(() => compareRgbaPixels(new Uint8Array(3), new Uint8Array(3), 1, 1)).toThrow(
+      /dimensions/,
+    );
   });
 });
 
@@ -123,12 +171,28 @@ describe('paired raster evidence filenames', () => {
   it('keeps the observed Windows pilot evidence paths below MAX_PATH', async () => {
     const { pairedRasterFilename } = await import('./imported-render-roundtrip');
     const cases = [
-      { pilot: 'editorial-paper-lower-third-pilot-20261001', name: 'Turkish representative with accent override', frame: 14, phase: 'IN-preHOLD' },
-      { pilot: 'editorial-paper-breaking-news-pilot-20261001', name: 'Schema-valid maximum strings for every rendered text leaf timestamp format is not constrained', frame: 37, phase: 'updated-HOLD-settled' },
+      {
+        pilot: 'editorial-paper-lower-third-pilot-20261001',
+        name: 'Turkish representative with accent override',
+        frame: 14,
+        phase: 'IN-preHOLD',
+      },
+      {
+        pilot: 'editorial-paper-breaking-news-pilot-20261001',
+        name: 'Schema-valid maximum strings for every rendered text leaf timestamp format is not constrained',
+        frame: 37,
+        phase: 'updated-HOLD-settled',
+      },
     ];
     for (const example of cases) {
       const directory = `N:/github/ysdede/ograf-studio-dev/design-workspaces/${example.pilot}/evidence/imported-render-2026-10-02T05-06-33-112Z-4dfe2f37-85e8-4f2b-82cd-97c8aeb4bda4`;
-      const filename = pairedRasterFilename(6, example.name, 'imported', example.frame, example.phase);
+      const filename = pairedRasterFilename(
+        6,
+        example.name,
+        'imported',
+        example.frame,
+        example.phase,
+      );
       // Git on Windows rejected a 260-character path in this real workflow.
       expect((directory + '/' + filename).length).toBeLessThan(260);
       expect(filename).not.toMatch(/[\\/]/);
@@ -137,53 +201,115 @@ describe('paired raster evidence filenames', () => {
 
   it('confines authored labels to a single filename component', async () => {
     const { pairedRasterFilename } = await import('./imported-render-roundtrip');
-    expect(pairedRasterFilename(0, '../another-design/unsafe', 'source', 28)).toBe('0--another-design-unsafe-source-frame-28.png');
+    expect(pairedRasterFilename(0, '../another-design/unsafe', 'source', 28)).toBe(
+      '0--another-design-unsafe-source-frame-28.png',
+    );
   });
   it('keeps normalized label collisions distinct by scenario index', async () => {
     const { pairedRasterFilename } = await import('./imported-render-roundtrip');
-    expect(pairedRasterFilename(0, 'Turkish / empty', 'source', 28)).not.toBe(pairedRasterFilename(1, 'Turkish ? empty', 'source', 28));
+    expect(pairedRasterFilename(0, 'Turkish / empty', 'source', 28)).not.toBe(
+      pairedRasterFilename(1, 'Turkish ? empty', 'source', 28),
+    );
   });
 });
 
 describe('actual imported-render native descriptor comparison', () => {
-  const face=(id:string,licenseName='OFL 1.1')=>({fonts:[{family:'Face',source:'asset:'+id,licenseSource:'licenses/'+id+'-LICENSE.txt',licenseName}]});
-  const assets=(id:string,licenseText='\uFEFFExact license\n')=>[{id,kind:'font' as const,dataUri:'data:font/woff2;base64,AAAA',licenseText}];
+  const face = (id: string, licenseName = 'OFL 1.1') => ({
+    fonts: [
+      {
+        family: 'Face',
+        source: 'asset:' + id,
+        licenseSource: 'licenses/' + id + '-LICENSE.txt',
+        licenseName,
+      },
+    ],
+  });
+  const assets = (id: string, licenseText = '\uFEFFExact license\n') => [
+    { id, kind: 'font' as const, dataUri: 'data:font/woff2;base64,AAAA', licenseText },
+  ];
   it('distinguishes strict package paths from semantically identical imported license resources', () => {
-    const left=face('old'),right=face('new');
-    expect(compareFullJson(left,right).equal).toBe(false);
-    expect(compareNativeResourceDescriptors(left,assets('old'),right,assets('new')).equal).toBe(true);
+    const left = face('old'),
+      right = face('new');
+    expect(compareFullJson(left, right).equal).toBe(false);
+    expect(compareNativeResourceDescriptors(left, assets('old'), right, assets('new')).equal).toBe(
+      true,
+    );
   });
   it('keeps exact license text, BOM, name and descriptor differences visible', () => {
-    const left=face('old');
-    expect(compareNativeResourceDescriptors(left,assets('old'),face('new'),assets('new','Exact license\n')).equal).toBe(false);
-    expect(compareNativeResourceDescriptors(left,assets('old'),face('new','OFL 1.1.'),assets('new')).equal).toBe(false);
-    expect(compareNativeResourceDescriptors({...left,width:1920},assets('old'),{...face('new'),width:1919},assets('new')).equal).toBe(false);
+    const left = face('old');
+    expect(
+      compareNativeResourceDescriptors(
+        left,
+        assets('old'),
+        face('new'),
+        assets('new', 'Exact license\n'),
+      ).equal,
+    ).toBe(false);
+    expect(
+      compareNativeResourceDescriptors(left, assets('old'), face('new', 'OFL 1.1.'), assets('new'))
+        .equal,
+    ).toBe(false);
+    expect(
+      compareNativeResourceDescriptors(
+        { ...left, width: 1920 },
+        assets('old'),
+        { ...face('new'), width: 1919 },
+        assets('new'),
+      ).equal,
+    ).toBe(false);
   });
 });
 
 describe('optional browser layout result attachment', () => {
   const hostLayer = (name: string, x: number) => ({
-    id: `id-${name}`, name,
+    id: `id-${name}`,
+    name,
     bounds: { x, y: 0, width: 20, height: 20, right: x + 20, bottom: 20 },
-    hostStyle: { opacity: '1', display: 'block', visibility: 'visible', clipPath: 'none', maskImage: 'none', overflow: 'visible' },
+    hostStyle: {
+      opacity: '1',
+      display: 'block',
+      visibility: 'visible',
+      clipPath: 'none',
+      maskImage: 'none',
+      overflow: 'visible',
+    },
     content: null,
   });
   const retainedReport = (): any => ({
     status: 'PAIRED_RASTER_EQUAL_SAMPLED_FRAMES',
     gates: { rasterParity: 'paired pixels equal', browserLayout: 'not-declared/not-run' },
-    comparisons: [{
-      scenario: 'scheduled-update', phase: 'updated-HOLD-settled', timestampFrame: 37,
-      compositionFrame: 28, compositionFrameScope: 'nominal-plan-not-observed',
-      pixelComparison: { exactDecodedRgbaEquality: true },
-      imported: { metrics: { side: 'imported', fontsStatus: 'loaded', fonts: [], layers: [hostLayer('left', 0), hostLayer('right', 10)] } },
-      source: null,
-    }],
+    comparisons: [
+      {
+        scenario: 'scheduled-update',
+        phase: 'updated-HOLD-settled',
+        timestampFrame: 37,
+        compositionFrame: 28,
+        compositionFrameScope: 'nominal-plan-not-observed',
+        pixelComparison: { exactDecodedRgbaEquality: true },
+        imported: {
+          metrics: {
+            side: 'imported',
+            fontsStatus: 'loaded',
+            fonts: [],
+            layers: [hostLayer('left', 0), hostLayer('right', 10)],
+          },
+        },
+        source: null,
+      },
+    ],
   });
-  const checkFor = (dataCase: string) => browserLayoutChecksSchema.parse([{
-    id: 'host-spacing', dataCase, phase: 'updated-HOLD-settled', side: 'imported',
-    from: { layer: 'left', box: 'host', edge: 'right' },
-    to: { layer: 'right', box: 'host', edge: 'left' }, minimumGapPx: 0,
-  }]);
+  const checkFor = (dataCase: string) =>
+    browserLayoutChecksSchema.parse([
+      {
+        id: 'host-spacing',
+        dataCase,
+        phase: 'updated-HOLD-settled',
+        side: 'imported',
+        from: { layer: 'left', box: 'host', edge: 'right' },
+        to: { layer: 'right', box: 'host', edge: 'left' },
+        minimumGapPx: 0,
+      },
+    ]);
 
   it('attaches a separate failed DOM check without changing exact raster parity state', () => {
     const report = retainedReport();
@@ -191,8 +317,17 @@ describe('optional browser layout result attachment', () => {
     report.provenance = { zipSha256: 'b'.repeat(64), editableMasterSha256Before: 'a'.repeat(64) };
     const result = attachBrowserLayoutAudit(report, checkFor('scheduled-update'));
     expect(result).toMatchObject({ status: 'FAIL', productionAccepted: false });
-    expect(result?.results[0]).toMatchObject({ status: 'FAIL', actual: -10, expected: 0, delta: -10 });
-    expect(result?.bindings).toMatchObject({ sourceDesignSha256: 'd'.repeat(64), editableMasterSha256: 'a'.repeat(64), exportedZipSha256: 'b'.repeat(64) });
+    expect(result?.results[0]).toMatchObject({
+      status: 'FAIL',
+      actual: -10,
+      expected: 0,
+      delta: -10,
+    });
+    expect(result?.bindings).toMatchObject({
+      sourceDesignSha256: 'd'.repeat(64),
+      editableMasterSha256: 'a'.repeat(64),
+      exportedZipSha256: 'b'.repeat(64),
+    });
     expect(report.status).toBe('PAIRED_RASTER_EQUAL_SAMPLED_FRAMES');
     expect(report.gates.browserLayout).toBe('FAIL');
     expect(report.comparisons[0]?.pixelComparison.exactDecodedRgbaEquality).toBe(true);
@@ -212,7 +347,9 @@ describe('optional browser layout result attachment', () => {
   });
 
   it('rejects a malformed caller supplied source design digest before reading artifacts', async () => {
-    await expect(runImportedRenderRoundTrip({ sourceDesignSha256: 'not-a-sha256' } as any)).rejects.toThrow(/sourceDesignSha256/);
+    await expect(
+      runImportedRenderRoundTrip({ sourceDesignSha256: 'not-a-sha256' } as any),
+    ).rejects.toThrow(/sourceDesignSha256/);
   });
 });
 
@@ -226,12 +363,17 @@ describe('paired rendering scenario coverage', () => {
     expect(selected).toEqual([baseline, update]);
     expect(selected[0]).toBe(baseline);
     expect(cases).toEqual(before);
-    expect(buildRuntimeSamplePlan({ start: 0, preHold: 12, hold: 24, midOut: 36, end: 42 }, 6)
-      .some((sample) => sample.phase === 'updated-HOLD-settled')).toBe(true);
+    expect(
+      buildRuntimeSamplePlan({ start: 0, preHold: 12, hold: 24, midOut: 36, end: 42 }, 6).some(
+        (sample) => sample.phase === 'updated-HOLD-settled',
+      ),
+    ).toBe(true);
   });
   it('keeps the existing update scenarios when no baseline check is declared', () => {
     expect(selectPairedRenderScenarios([baseline, update])).toEqual([update]);
-    expect(selectPairedRenderScenarios([baseline, update], [{ dataCase: 'Turkish' }])).toEqual([update]);
+    expect(selectPairedRenderScenarios([baseline, update], [{ dataCase: 'Turkish' }])).toEqual([
+      update,
+    ]);
   });
   it('keeps a real baseline-only schedule and rejects a missing baseline', () => {
     expect(selectPairedRenderScenarios([baseline])).toEqual([baseline]);

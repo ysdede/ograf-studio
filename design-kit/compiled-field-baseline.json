@@ -24,9 +24,7 @@
       "source": "packages/ograf-types/src/descriptor.ts",
       "line": 45,
       "signatureHash": "e471d4c96de030beeb86b42937d619351826df9a406131c703b53213081a0362",
-      "heritage": [
-        "extends CompiledVisualRuleCondition"
-      ],
+      "heritage": ["extends CompiledVisualRuleCondition"],
       "unsupported": []
     },
     {

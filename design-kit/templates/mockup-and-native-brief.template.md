@@ -33,17 +33,17 @@ prompt, dimensions, hash and source path in the workspace. An exact original rec
 
 ## 3. Native build sheet — fill existing design-package fields
 
-| Domain | Fill / decide | Existing destination |
-| --- | --- | --- |
-| Canvas | width, height, FPS, alpha, intended renderer/profile | canvas, delivery |
-| Brand | tokens, actual linked values, style decisions | domains.brandKit, native operations |
-| Geometry | semantic role/name, kind, z-order, x/y/w/h, parent/clip, path and constraints | batches, checks |
-| Typography | real face bytes/license, family/weight/style, size/floor, runs, fit/alignment | assets, native text operations, browserLayoutChecks |
-| Data | root/leaf key, type, default, limits, binding, missing/invalid behavior | native field/binding operations, fieldIntents, dataCases |
-| Motion | Start/IN/HOLD/UPDATE/OUT/End, per-layer property keys and easing | lifecycle, native tracks, runtimeCases |
-| Assets/media | actual file/hash/provenance, crop/alpha; source/trigger/fallback | assets, domains.assetsMedia |
-| Rules/collections/advanced | used, not needed with reason, or exact blocked requirement | all required domain decisions and native operations |
-| Acceptance | measured targets/tolerances, renderer/frame/data, expected visible parts | checks, browserLayoutChecks, runtimeCases, brief.visualReview |
+| Domain                     | Fill / decide                                                                 | Existing destination                                          |
+| -------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Canvas                     | width, height, FPS, alpha, intended renderer/profile                          | canvas, delivery                                              |
+| Brand                      | tokens, actual linked values, style decisions                                 | domains.brandKit, native operations                           |
+| Geometry                   | semantic role/name, kind, z-order, x/y/w/h, parent/clip, path and constraints | batches, checks                                               |
+| Typography                 | real face bytes/license, family/weight/style, size/floor, runs, fit/alignment | assets, native text operations, browserLayoutChecks           |
+| Data                       | root/leaf key, type, default, limits, binding, missing/invalid behavior       | native field/binding operations, fieldIntents, dataCases      |
+| Motion                     | Start/IN/HOLD/UPDATE/OUT/End, per-layer property keys and easing              | lifecycle, native tracks, runtimeCases                        |
+| Assets/media               | actual file/hash/provenance, crop/alpha; source/trigger/fallback              | assets, domains.assetsMedia                                   |
+| Rules/collections/advanced | used, not needed with reason, or exact blocked requirement                    | all required domain decisions and native operations           |
+| Acceptance                 | measured targets/tolerances, renderer/frame/data, expected visible parts      | checks, browserLayoutChecks, runtimeCases, brief.visualReview |
 
 Each numeric choice: [written-exact / native-measured / newly-authored, with path/hash/rationale].
 Initial authored boxes, fitted glyph size, hug-width HOLD bounds and painted extents are distinct.

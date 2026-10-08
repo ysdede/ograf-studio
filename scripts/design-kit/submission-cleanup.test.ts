@@ -11,9 +11,15 @@ describe('rejected apply build-session cleanup', () => {
   });
 
   it('preserves deletion failure details so the CLI can fail explicitly', async () => {
-    const remove = vi.fn(async (_id: string) => { throw new Error('delete denied'); });
+    const remove = vi.fn(async (_id: string) => {
+      throw new Error('delete denied');
+    });
     const outcome = await deleteRejectedBuiltSession('design-kit-fresh-456', remove);
     expect(remove).toHaveBeenCalledWith('design-kit-fresh-456');
-    expect(outcome).toEqual({ sessionId: 'design-kit-fresh-456', status: 'failed', error: 'delete denied' });
+    expect(outcome).toEqual({
+      sessionId: 'design-kit-fresh-456',
+      status: 'failed',
+      error: 'delete denied',
+    });
   });
 });

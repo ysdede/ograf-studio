@@ -333,8 +333,7 @@ describe('migrateProject', () => {
       const project = createProject();
       const layer = createLayerOfKind('text');
       if (layer.element.type !== 'text') throw new Error('Expected text layer.');
-      (layer.element as unknown as Record<string, unknown>).fontVariantNumeric =
-        fontVariantNumeric;
+      (layer.element as unknown as Record<string, unknown>).fontVariantNumeric = fontVariantNumeric;
       project.compositions[0]!.layers = [layer];
 
       const migrated = migrateProject(project);

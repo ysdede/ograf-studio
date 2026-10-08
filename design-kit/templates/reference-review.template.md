@@ -18,17 +18,17 @@ Replace every bracketed instruction. Copy final choices into `brief.references`,
 For every required visible part, including logos and small labels, supply a row. A schema
 field or a reference image containing it does not prove a resource or rendered layer exists.
 
-| Part / role | Visible image treatment | Written/CSS definition | Native element / layer | Real resource / data field | Used / not needed with reason / blocked |
-| --- | --- | --- | --- | --- | --- |
-| [part] | [appearance] | [source values or missing] | [actual kind and selector] | [existing asset hash or field key] | [decision] |
+| Part / role | Visible image treatment | Written/CSS definition     | Native element / layer     | Real resource / data field         | Used / not needed with reason / blocked |
+| ----------- | ----------------------- | -------------------------- | -------------------------- | ---------------------------------- | --------------------------------------- |
+| [part]      | [appearance]            | [source values or missing] | [actual kind and selector] | [existing asset hash or field key] | [decision]                              |
 
 ## Conflict decisions
 
 Do this per feature; a single package-wide priority must not hide a missing visible part.
 
-| Feature | Conflicting source values/treatments | Selected authority and rationale | Exact native values, units and provenance | Native operations required | Acceptance evidence and unresolved gap |
-| --- | --- | --- | --- | --- | --- |
-| [feature] | [all conflicting sources] | [choice tied to user intent] | [known x/y/size/face/frame from source/model; new choices explicitly authored] | [real current MCP operation IDs/selectors] | [numeric check plus rendered review] |
+| Feature   | Conflicting source values/treatments | Selected authority and rationale | Exact native values, units and provenance                                      | Native operations required                 | Acceptance evidence and unresolved gap |
+| --------- | ------------------------------------ | -------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------ | -------------------------------------- |
+| [feature] | [all conflicting sources]            | [choice tied to user intent]     | [known x/y/size/face/frame from source/model; new choices explicitly authored] | [real current MCP operation IDs/selectors] | [numeric check plus rendered review]   |
 
 Do not measure a known coordinate/font/timing value from an image. Where a required visual
 treatment lacks a numerical definition, record a deliberate new authored value and rationale;

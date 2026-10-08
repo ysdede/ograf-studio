@@ -168,7 +168,10 @@ export function PreviewExportPanel() {
   const [renderType, setRenderType] = useState<RenderType>('realtime');
   const [isPreviewLoaded, setIsPreviewLoaded] = useState(false);
   const dataFormScope = JSON.stringify([project.id, composition.id]);
-  const [scopedDataForm, setScopedDataForm] = useState<{ scope: string; values: Record<string, TestValue> }>({ scope: '', values: {} });
+  const [scopedDataForm, setScopedDataForm] = useState<{
+    scope: string;
+    values: Record<string, TestValue>;
+  }>({ scope: '', values: {} });
   const dataForm = previewDataFormForScope(dataFormScope, scopedDataForm);
   const [exportStatus, setExportStatus] = useState('');
   const [isExporting, setIsExporting] = useState(false);
@@ -846,14 +849,20 @@ export function PreviewExportPanel() {
                         type={field.type}
                         value={dataForm[field.key] ?? field.defaultValue}
                         onValidChange={(value) =>
-                          setScopedDataForm({ scope: dataFormScope, values: { ...dataForm, [field.key]: value } })
+                          setScopedDataForm({
+                            scope: dataFormScope,
+                            values: { ...dataForm, [field.key]: value },
+                          })
                         }
                       />
                     ) : field.type === 'select' ? (
                       <select
                         value={String(dataForm[field.key] ?? field.defaultValue)}
                         onChange={(event) =>
-                          setScopedDataForm({ scope: dataFormScope, values: { ...dataForm, [field.key]: event.target.value } })
+                          setScopedDataForm({
+                            scope: dataFormScope,
+                            values: { ...dataForm, [field.key]: event.target.value },
+                          })
                         }
                       >
                         {field.options.map((option) => (
@@ -867,7 +876,10 @@ export function PreviewExportPanel() {
                         type="text"
                         value={String(dataForm[field.key] ?? '')}
                         onChange={(event) =>
-                          setScopedDataForm({ scope: dataFormScope, values: { ...dataForm, [field.key]: event.target.value } })
+                          setScopedDataForm({
+                            scope: dataFormScope,
+                            values: { ...dataForm, [field.key]: event.target.value },
+                          })
                         }
                       />
                     )}

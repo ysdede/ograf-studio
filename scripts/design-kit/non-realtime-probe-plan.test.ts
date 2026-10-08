@@ -128,13 +128,16 @@ describe('non-realtime runtime probe plan', () => {
 });
 
 describe('backward repeat baseline selection', () => {
-  it.each([0, 1, 9])('selects actual plan samples for a %i-frame update', duration => {
-    const plan = buildNonRealtimeProbePlan({ start: 0, preHold: 6, hold: 12, midOut: 18, end: 24 }, duration);
+  it.each([0, 1, 9])('selects actual plan samples for a %i-frame update', (duration) => {
+    const plan = buildNonRealtimeProbePlan(
+      { start: 0, preHold: 6, hold: 12, midOut: 18, end: 24 },
+      duration,
+    );
     const pairs = buildBackwardRepeatPairs(plan);
     expect(pairs).toHaveLength(4);
     for (const [expectedPhase, observedPhase] of pairs) {
-      const expected = plan.samples.find(sample => sample.phase === expectedPhase)!;
-      const observed = plan.backwardRepeat.find(sample => sample.phase === observedPhase)!;
+      const expected = plan.samples.find((sample) => sample.phase === expectedPhase)!;
+      const observed = plan.backwardRepeat.find((sample) => sample.phase === observedPhase)!;
       expect(expected).toBeDefined();
       expect(expected.timestampFrame).toBe(observed.timestampFrame);
       expect(expected.compositionFrame).toBe(observed.compositionFrame);
@@ -143,8 +146,11 @@ describe('backward repeat baseline selection', () => {
     expect(pairs[1]?.[0]).toBe(duration === 0 ? 'update-start-at-HOLD' : 'updated-HOLD-settled');
   });
   it('rejects a missing baseline rather than claiming equality', () => {
-    const plan = buildNonRealtimeProbePlan({ start: 0, preHold: 6, hold: 12, midOut: 18, end: 24 }, 0);
-    plan.samples = plan.samples.filter(sample => sample.phase !== 'update-start-at-HOLD');
+    const plan = buildNonRealtimeProbePlan(
+      { start: 0, preHold: 6, hold: 12, midOut: 18, end: 24 },
+      0,
+    );
+    plan.samples = plan.samples.filter((sample) => sample.phase !== 'update-start-at-HOLD');
     expect(() => buildBackwardRepeatPairs(plan)).toThrow(/Missing forward baseline/);
   });
 });

@@ -23,8 +23,10 @@ export async function getProjectsRoot(
 
 export function isPathInside(root: string, target: string): boolean {
   const relative = path.relative(root, target);
-  return relative === '' ||
-    (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
+  return (
+    relative === '' ||
+    (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative))
+  );
 }
 
 /** Require a real, direct child directory; symlink/junction roots are not accepted. */
@@ -44,8 +46,7 @@ export async function assertCanonicalChildDirectory(
   const childReal = await fs.realpath(childAbsolute);
   if (!same(childReal, childAbsolute) || !isPathInside(rootReal, childReal))
     throw new Error(`${label} must not be a linked directory or escape the configured root.`);
-  if (!(await fs.stat(childReal)).isDirectory())
-    throw new Error(`${label} must be a directory.`);
+  if (!(await fs.stat(childReal)).isDirectory()) throw new Error(`${label} must be a directory.`);
   return childReal;
 }
 
@@ -55,6 +56,7 @@ export async function resolveProjectFile(projectRoot: string, inputPath: string)
   const target = await fs.realpath(path.resolve(rootReal, inputPath));
   if (!isPathInside(rootReal, target))
     throw new Error(`Project file escapes OGRAF_PROJECTS_ROOT: ${inputPath}`);
-  if (!(await fs.stat(target)).isFile()) throw new Error(`Project input is not a file: ${inputPath}`);
+  if (!(await fs.stat(target)).isFile())
+    throw new Error(`Project input is not a file: ${inputPath}`);
   return target;
 }

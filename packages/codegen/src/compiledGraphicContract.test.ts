@@ -48,15 +48,17 @@ describe('compiled graphic descriptor contract', () => {
       frameRate: 30,
       updateTransitionFrames: 9,
       updateInterruption: 'queue',
-      fonts: [{
-        family: 'Northstar Sans',
-        source: 'asset:brand-font',
-        mimeType: 'font/woff2',
-        weight: '600',
-        style: 'italic',
-        licenseSource: 'licenses/brand-font-LICENSE.txt',
-        licenseName: 'Northstar Font License',
-      }],
+      fonts: [
+        {
+          family: 'Northstar Sans',
+          source: 'asset:brand-font',
+          mimeType: 'font/woff2',
+          weight: '600',
+          style: 'italic',
+          licenseSource: 'licenses/brand-font-LICENSE.txt',
+          licenseName: 'Northstar Font License',
+        },
+      ],
       mediaCues: [],
       layers: [],
       collections: [],
@@ -70,11 +72,19 @@ describe('compiled graphic descriptor contract', () => {
         role: keyframe.role,
       })),
     );
-    expect(descriptor.transitions.map(({ fromKeyframeId, toKeyframeId, durationFrames }) => ({
-      fromKeyframeId, toKeyframeId, durationFrames,
-    }))).toEqual(composition.transitions.map(({ fromKeyframeId, toKeyframeId, durationFrames }) => ({
-      fromKeyframeId, toKeyframeId, durationFrames,
-    })));
+    expect(
+      descriptor.transitions.map(({ fromKeyframeId, toKeyframeId, durationFrames }) => ({
+        fromKeyframeId,
+        toKeyframeId,
+        durationFrames,
+      })),
+    ).toEqual(
+      composition.transitions.map(({ fromKeyframeId, toKeyframeId, durationFrames }) => ({
+        fromKeyframeId,
+        toKeyframeId,
+        durationFrames,
+      })),
+    );
     expect({
       stepKeyframeIds: descriptor.stepKeyframeIds,
       stepCount: descriptor.stepCount,

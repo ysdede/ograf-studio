@@ -6,11 +6,16 @@ import { parseDesignPackage } from './schema';
 import { browserLayoutChecksSchema } from './browser-layout-audit';
 
 async function packageExample() {
-  return JSON.parse(await fs.readFile(path.join(kitDirectory, 'examples/lower-third.design.json'), 'utf8'));
+  return JSON.parse(
+    await fs.readFile(path.join(kitDirectory, 'examples/lower-third.design.json'), 'utf8'),
+  );
 }
 
 const layoutCheck = (dataCase: string) => ({
-  id: 'headline-clearance', dataCase, phase: 'updated-HOLD-settled', side: 'imported',
+  id: 'headline-clearance',
+  dataCase,
+  phase: 'updated-HOLD-settled',
+  side: 'imported',
   from: { layer: 'guest-name', box: 'textRange', edge: 'right' },
   to: { layer: 'live-status', box: 'textRange', edge: 'left' },
   minimumGapPx: 4,
@@ -31,17 +36,31 @@ describe('optional browser layout checks in v2 packages', () => {
   it('accepts minimum font size only on textRange anchors in the existing check format', async () => {
     const raw = await packageExample();
     const expectedValid = raw.dataCases.find((item: any) => item.expectedSchema === 'valid');
-    raw.browserLayoutChecks = [{
-      ...layoutCheck(expectedValid.name),
-      from: { layer: 'guest-name', box: 'textRange', edge: 'right', minimumFontSizePx: 64 },
-    }];
-    expect(parseDesignPackage(raw).browserLayoutChecks?.[0]?.from).toMatchObject({ minimumFontSizePx: 64 });
-    raw.browserLayoutChecks[0].from = { layer: 'guest-name', box: 'host', edge: 'right', minimumFontSizePx: 64 };
+    raw.browserLayoutChecks = [
+      {
+        ...layoutCheck(expectedValid.name),
+        from: { layer: 'guest-name', box: 'textRange', edge: 'right', minimumFontSizePx: 64 },
+      },
+    ];
+    expect(parseDesignPackage(raw).browserLayoutChecks?.[0]?.from).toMatchObject({
+      minimumFontSizePx: 64,
+    });
+    raw.browserLayoutChecks[0].from = {
+      layer: 'guest-name',
+      box: 'host',
+      edge: 'right',
+      minimumFontSizePx: 64,
+    };
     expect(() => parseDesignPackage(raw)).toThrow(/textRange anchors/);
   });
 
   it('keeps the fillable template within the same strict check schema', async () => {
-    const template = JSON.parse(await fs.readFile(path.join(kitDirectory, 'templates/browser-layout-checks.template.json'), 'utf8'));
+    const template = JSON.parse(
+      await fs.readFile(
+        path.join(kitDirectory, 'templates/browser-layout-checks.template.json'),
+        'utf8',
+      ),
+    );
     expect(() => browserLayoutChecksSchema.parse(template.browserLayoutChecks)).not.toThrow();
   });
 
@@ -62,8 +81,13 @@ describe('optional browser layout checks in v2 packages', () => {
     expect(() => parseDesignPackage(extraKey)).toThrow();
 
     const duplicateIds = await packageExample();
-    const duplicateCase = duplicateIds.dataCases.find((item: any) => item.expectedSchema === 'valid');
-    duplicateIds.browserLayoutChecks = [layoutCheck(duplicateCase.name), { ...layoutCheck(duplicateCase.name), from: { layer: 'other', box: 'host', edge: 'left' } }];
+    const duplicateCase = duplicateIds.dataCases.find(
+      (item: any) => item.expectedSchema === 'valid',
+    );
+    duplicateIds.browserLayoutChecks = [
+      layoutCheck(duplicateCase.name),
+      { ...layoutCheck(duplicateCase.name), from: { layer: 'other', box: 'host', edge: 'left' } },
+    ];
     expect(() => parseDesignPackage(duplicateIds)).toThrow(/unique/);
   });
 });

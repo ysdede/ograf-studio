@@ -1,6 +1,5 @@
 export type BuiltSessionCleanup =
-  | { sessionId: string; status: 'deleted' }
-  | { sessionId: string; status: 'failed'; error: string };
+  { sessionId: string; status: 'deleted' } | { sessionId: string; status: 'failed'; error: string };
 
 /** Attempts deletion only for the fresh session ID owned by this build invocation. */
 export async function deleteRejectedBuiltSession(

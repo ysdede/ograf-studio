@@ -90,9 +90,7 @@
         "layer": "Presenter name",
         "field": "presenter",
         "targetProperty": "content",
-        "sourcePath": [
-          "name"
-        ],
+        "sourcePath": ["name"],
         "valueMap": null
       },
       "nativeMapping": "set_layer_binding or set_layer_bindings; choose exactly one layer selector and fieldId/fieldKey",
@@ -139,22 +137,14 @@
       "requiredWhen": "Operator data can update while the graphic is on air",
       "type": "Declare which root keys update independently, packet examples and unchanged-layer acceptance",
       "sampleValue": {
-        "independentRoots": [
-          "scoreHome",
-          "scoreAway"
-        ],
+        "independentRoots": ["scoreHome", "scoreAway"],
         "homeOnlyUpdate": {
           "scoreHome": {
             "value": 69
           }
         },
         "initialPayload": "Provide every required root using the actual compiled schema.",
-        "expectedUnchangedLayers": [
-          "away-score",
-          "team names/codes",
-          "clock",
-          "period"
-        ],
+        "expectedUnchangedLayers": ["away-score", "team names/codes", "clock", "period"],
         "validation": "Validate each complete changed root against its compiled property schema or validate the merged complete state against compiled GDD. The raw partial packet is not a complete GDD initial payload."
       },
       "nativeMapping": "add_data_field root keys plus set_layer_bindings fieldKey/sourcePath; GraphicElement updateAction selects supplied root keys and replaces each supplied root value.",

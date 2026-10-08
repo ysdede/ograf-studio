@@ -22,9 +22,7 @@ describe('compiled binding contract', () => {
       },
     ];
 
-    const compiled = compileDescriptor(
-      createComposition({ layers: [layer], dataFields: [field] }),
-    );
+    const compiled = compileDescriptor(createComposition({ layers: [layer], dataFields: [field] }));
     const binding = compiled.layers[0]!.bindings[0]!;
 
     expect(binding).toEqual({
@@ -43,9 +41,8 @@ describe('compiled binding contract', () => {
     const layer = createLayerOfKind('text');
     layer.bindings = [{ fieldId: field.id, targetProperty: 'content' }];
 
-    const binding = compileDescriptor(
-      createComposition({ layers: [layer], dataFields: [field] }),
-    ).layers[0]!.bindings[0]!;
+    const binding = compileDescriptor(createComposition({ layers: [layer], dataFields: [field] }))
+      .layers[0]!.bindings[0]!;
 
     expect(binding).toEqual({ dataKey: 'headline', targetProperty: 'content' });
     expect(binding).not.toHaveProperty('itemIndex');

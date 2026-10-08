@@ -24,9 +24,22 @@ import {
 } from './non-realtime-probe-plan';
 import { assertObserverMapping, normalizeObserverResult } from './realtime-style-observer-contract';
 import { auditScheduledContentOpacity, scheduledOpacityLayerIds } from './scheduled-opacity-audit';
-import { exportedManifestDefaults, findDistinctValidUpdateCase, mergeRuntimeUpdateRoots } from './runtime-update-payload-state';
-import { auditBoundFills, boundFillExpectations, boundUpdateStatus, unsupportedChangedBindings } from './bound-fill-audit';
-import { auditTransparentRuntimePngs, assertTransparentEndpointFrames, type TransparentPhase } from './transparent-runtime-audit';
+import {
+  exportedManifestDefaults,
+  findDistinctValidUpdateCase,
+  mergeRuntimeUpdateRoots,
+} from './runtime-update-payload-state';
+import {
+  auditBoundFills,
+  boundFillExpectations,
+  boundUpdateStatus,
+  unsupportedChangedBindings,
+} from './bound-fill-audit';
+import {
+  auditTransparentRuntimePngs,
+  assertTransparentEndpointFrames,
+  type TransparentPhase,
+} from './transparent-runtime-audit';
 import { getTotalFrames } from '../../packages/scene-model/src/keyframeTiming';
 
 type AnyRecord = Record<string, any>;
@@ -496,14 +509,17 @@ export async function runRuntimeRoundTripProbe(
 
   const composition = mainComposition(options.nativeProject);
   const trueLifecycleEnd = getTotalFrames(composition as Composition);
-  assertTransparentEndpointFrames(options.expectedTransparentPhases, options.lifecycleFrames, trueLifecycleEnd);
+  assertTransparentEndpointFrames(
+    options.expectedTransparentPhases,
+    options.lifecycleFrames,
+    trueLifecycleEnd,
+  );
   const originalDescriptor = compileDescriptor(
     structuredClone(composition) as unknown as Composition,
   );
   const sourcePayload = exportedManifestDefaults(manifest.schema, composition.dataFields?.length);
   const alternate =
-    options.updatePayload ??
-    findDistinctValidUpdateCase(options.dataCases, sourcePayload)?.payload;
+    options.updatePayload ?? findDistinctValidUpdateCase(options.dataCases, sourcePayload)?.payload;
   const updatePayload = alternate ?? structuredClone(sourcePayload);
   const updateName =
     options.updateName ??
@@ -734,7 +750,7 @@ export async function runRuntimeRoundTripProbe(
                         backgroundImage: contentStyle.backgroundImage,
                         // Ordinary content only: exclude host mask-source auxiliary siblings.
                         svgPathFills: [...content.querySelectorAll('path')].map(
-                          pathElement => getComputedStyle(pathElement).fill,
+                          (pathElement) => getComputedStyle(pathElement).fill,
                         ),
                         fontFamily: contentStyle.fontFamily,
                         fontSize: contentStyle.fontSize,
@@ -755,8 +771,22 @@ export async function runRuntimeRoundTripProbe(
       const screenshotBytes = await locator.screenshot({ timeout: 20000, omitBackground: true });
       const screenshotFinishedAtHostMs = performance.now();
       const metrics = await readMetrics();
-      const { width, height, totalPixelCount, transparentPixelCount, opaquePixelCount, partialPixelCount } = await inspectPngAlpha(page, screenshotBytes);
-      const pngAlpha = { width, height, totalPixelCount, transparentPixelCount, opaquePixelCount, partialPixelCount };
+      const {
+        width,
+        height,
+        totalPixelCount,
+        transparentPixelCount,
+        opaquePixelCount,
+        partialPixelCount,
+      } = await inspectPngAlpha(page, screenshotBytes);
+      const pngAlpha = {
+        width,
+        height,
+        totalPixelCount,
+        transparentPixelCount,
+        opaquePixelCount,
+        partialPixelCount,
+      };
       await fs.writeFile(path.join(outputDirectory, filename), screenshotBytes, { flag: 'wx' });
       const bytes = await fs.readFile(path.join(outputDirectory, filename));
       artifacts.push({
@@ -976,15 +1006,23 @@ export async function runRuntimeRoundTripProbe(
       addFormats(ajv);
       const validate = ajv.compile(manifest.schema);
       runtimeResults.realtime.declaredCases = await runDeclaredRuntimeCases(
-        page, options.runtimeCases, sourcePayload, (data) => validate(data) === true,
+        page,
+        options.runtimeCases,
+        sourcePayload,
+        (data) => validate(data) === true,
       );
       forceClosePage = runtimeResults.realtime.declaredCases.unsafeToContinue;
       // Persist raw failed expectations before continuing legacy diagnostics.
-      await fs.writeFile(path.join(outputDirectory, 'declared-runtime-cases-report.json'),
-        `${JSON.stringify(runtimeResults.realtime.declaredCases, null, 2)}\n`, { flag: 'wx' });
+      await fs.writeFile(
+        path.join(outputDirectory, 'declared-runtime-cases-report.json'),
+        `${JSON.stringify(runtimeResults.realtime.declaredCases, null, 2)}\n`,
+        { flag: 'wx' },
+      );
       if (runtimeResults.realtime.declaredCases.unsafeToContinue) {
         forceClosePage = true;
-        throw new Error('Declared runtime action timed out/rejected; trace retained; owned page will close without further diagnostics.');
+        throw new Error(
+          'Declared runtime action timed out/rejected; trace retained; owned page will close without further diagnostics.',
+        );
       }
       const reset = await page.evaluate(async (data: any) => {
         const graphic = document.querySelector('[data-ograf-roundtrip="true"]') as any;
@@ -1014,7 +1052,8 @@ export async function runRuntimeRoundTripProbe(
       completedAtBrowserPerformanceMs: updated.completedAtPerformanceMs,
       payloadName: updateName,
       payload: updatePayload,
-      payloadMerge: 'omitted roots are retained from current runtime data; supplied roots replace prior roots',
+      payloadMerge:
+        'omitted roots are retained from current runtime data; supplied roots replace prior roots',
       expectedAfterUpdate,
     };
     runtimeResults.realtime.samples.push(
@@ -1062,7 +1101,8 @@ export async function runRuntimeRoundTripProbe(
         firstPayload: updatePayload,
         secondPayloadName: secondCase.name,
         secondPayload: secondCase.payload,
-        payloadMerge: 'supplied roots replace prior roots; these action packets are not asserted GDD-valid',
+        payloadMerge:
+          'supplied roots replace prior roots; these action packets are not asserted GDD-valid',
         ...overlap,
       };
       runtimeResults.realtime.samples.push(
@@ -1205,9 +1245,10 @@ export async function runRuntimeRoundTripProbe(
     runtimeResults.nonRealtime.schedule = nonRealtimePlan.schedule.map((item) => ({
       ...item,
       timestampMs: frameToMs(item.frame),
-      payloadMerge: item.action === 'updateAction'
-        ? 'omitted roots are retained from current runtime data; supplied roots replace prior roots'
-        : undefined,
+      payloadMerge:
+        item.action === 'updateAction'
+          ? 'omitted roots are retained from current runtime data; supplied roots replace prior roots'
+          : undefined,
       payloadName: item.action === 'updateAction' ? updateName : undefined,
     }));
     const initialExpectedText = expectedBoundText(originalDescriptor, sourcePayload);
@@ -1219,8 +1260,21 @@ export async function runRuntimeRoundTripProbe(
     ).length;
     const initialExpectedFills = boundFillExpectations(originalDescriptor, sourcePayload);
     const updatedExpectedFills = boundFillExpectations(originalDescriptor, expectedAfterUpdate);
-    const changedSolidFillCount = updatedExpectedFills.filter(updated => updated.measurable && initialExpectedFills.some(initial => initial.layerId === updated.layerId && initial.measurable && initial.expectedColor !== updated.expectedColor)).length;
-    const unsupportedBindings = unsupportedChangedBindings(originalDescriptor, sourcePayload, expectedAfterUpdate);
+    const changedSolidFillCount = updatedExpectedFills.filter(
+      (updated) =>
+        updated.measurable &&
+        initialExpectedFills.some(
+          (initial) =>
+            initial.layerId === updated.layerId &&
+            initial.measurable &&
+            initial.expectedColor !== updated.expectedColor,
+        ),
+    ).length;
+    const unsupportedBindings = unsupportedChangedBindings(
+      originalDescriptor,
+      sourcePayload,
+      expectedAfterUpdate,
+    );
     const nonRealtimePaintAssertions: AnyRecord[] = [];
     const nonRealtimeAssertions: AnyRecord[] = [];
     const scheduledOpacityAssertions: AnyRecord[] = [];
@@ -1259,12 +1313,30 @@ export async function runRuntimeRoundTripProbe(
         expectedData: sample.expectedData,
       });
       runtimeResults.nonRealtime.samples.push(snapshot);
-      scheduledOpacityAssertions.push({ phase: sample.phase, timestampFrame: sample.timestampFrame, ...auditScheduledContentOpacity(snapshot.metrics, sample.timestampFrame >= options.holdFrame && sample.timestampFrame < options.holdFrame + (originalDescriptor.updateTransitionFrames ?? 0) ? expectedOpacityLayerIds : []) });
+      scheduledOpacityAssertions.push({
+        phase: sample.phase,
+        timestampFrame: sample.timestampFrame,
+        ...auditScheduledContentOpacity(
+          snapshot.metrics,
+          sample.timestampFrame >= options.holdFrame &&
+            sample.timestampFrame <
+              options.holdFrame + (originalDescriptor.updateTransitionFrames ?? 0)
+            ? expectedOpacityLayerIds
+            : [],
+        ),
+      });
       nonRealtimeSnapshots.set(sample.phase, snapshot);
       const expected =
         sample.expectedData === 'updated' ? updatedExpectedText : initialExpectedText;
-      const paintAudit = auditBoundFills(sample.expectedData === 'updated' ? updatedExpectedFills : initialExpectedFills, snapshot.metrics);
-      nonRealtimePaintAssertions.push({ phase: sample.phase, expectedData: sample.expectedData, ...paintAudit });
+      const paintAudit = auditBoundFills(
+        sample.expectedData === 'updated' ? updatedExpectedFills : initialExpectedFills,
+        snapshot.metrics,
+      );
+      nonRealtimePaintAssertions.push({
+        phase: sample.phase,
+        expectedData: sample.expectedData,
+        ...paintAudit,
+      });
       const actualById = new Map(
         (snapshot.metrics?.layers ?? []).map((layer: AnyRecord) => [layer.id, layer.text]),
       );
@@ -1283,11 +1355,15 @@ export async function runRuntimeRoundTripProbe(
         mismatches,
       });
     }
-    const opacityFailures = scheduledOpacityAssertions.filter(check => check.status === 'fail' || check.status === 'not-measurable');
+    const opacityFailures = scheduledOpacityAssertions.filter(
+      (check) => check.status === 'fail' || check.status === 'not-measurable',
+    );
     runtimeResults.nonRealtime.scheduledOpacityAssertions = {
       status: opacityFailures.length ? 'fail' : 'pass',
-      checks: scheduledOpacityAssertions, failures: opacityFailures,
-      scope: 'Native scheduled numeric inline opacity must agree with browser computed content opacity; no realtime timing or raster claim.',
+      checks: scheduledOpacityAssertions,
+      failures: opacityFailures,
+      scope:
+        'Native scheduled numeric inline opacity must agree with browser computed content opacity; no realtime timing or raster claim.',
     };
     const backwardPairs = buildBackwardRepeatPairs(nonRealtimePlan);
     const semanticRepeatChecks = backwardPairs.map(([expectedPhase, observedPhase]) => {
@@ -1318,13 +1394,19 @@ export async function runRuntimeRoundTripProbe(
         'semantic DOM layer state; transform normalization equates only none and exact numeric identity matrix/matrix3d values. Raw transform spellings remain in snapshots and rawTransformDifferences; no tolerance is applied. Screenshot byte identity is reported separately and not asserted',
     };
     runtimeResults.nonRealtime.boundDataAssertions = {
-      status: boundUpdateStatus({ changedTextCount: changedBoundTextCount, changedFillCount: changedSolidFillCount,
-        textFailures: assertionFailures.length, paintFailures: nonRealtimePaintAssertions.flatMap(check => check.failures).length,
-        repeatFailures: repeatFailures.length, unsupportedCount: unsupportedBindings.length }),
+      status: boundUpdateStatus({
+        changedTextCount: changedBoundTextCount,
+        changedFillCount: changedSolidFillCount,
+        textFailures: assertionFailures.length,
+        paintFailures: nonRealtimePaintAssertions.flatMap((check) => check.failures).length,
+        repeatFailures: repeatFailures.length,
+        unsupportedCount: unsupportedBindings.length,
+      }),
       changedSolidFillCount,
       unsupportedChangedBindings: unsupportedBindings,
       solidFillAssertions: nonRealtimePaintAssertions,
-      paintScope: 'Exact computed backgroundColor and backgroundImage=none on bound rectangle/ellipse six-digit solid fills, or every observed ordinary-content SVG path fill on solid path elements, across initial, updated and backward samples. Nonempty SVG observations are required; auxiliary mask-source siblings are excluded. This checks fill properties, not slice count, geometry, masks, effects or painted pixels. DOM paint does not establish raster/reference fidelity; other changed targets fail closed; no-op payloads do not prove a visual change.',
+      paintScope:
+        'Exact computed backgroundColor and backgroundImage=none on bound rectangle/ellipse six-digit solid fills, or every observed ordinary-content SVG path fill on solid path elements, across initial, updated and backward samples. Nonempty SVG observations are required; auxiliary mask-source siblings are excluded. This checks fill properties, not slice count, geometry, masks, effects or painted pixels. DOM paint does not establish raster/reference fidelity; other changed targets fail closed; no-op payloads do not prove a visual change.',
       initialBoundTextCount: initialExpectedText.length,
       updatedBoundTextCount: updatedExpectedText.length,
       changedBoundTextCount,
@@ -1365,10 +1447,14 @@ export async function runRuntimeRoundTripProbe(
     };
     imported.liveEditorProjectAdoption = 'not-tested';
 
-    const transparencyAcceptance = options.expectedTransparentPhases ? auditTransparentRuntimePngs({
-      phases: options.expectedTransparentPhases, width: originalDescriptor.width, height: originalDescriptor.height,
-      samples: [...runtimeResults.nonRealtime.samples, ...runtimeResults.realtime.samples],
-    }) : { status: 'not-requested' };
+    const transparencyAcceptance = options.expectedTransparentPhases
+      ? auditTransparentRuntimePngs({
+          phases: options.expectedTransparentPhases,
+          width: originalDescriptor.width,
+          height: originalDescriptor.height,
+          samples: [...runtimeResults.nonRealtime.samples, ...runtimeResults.realtime.samples],
+        })
+      : { status: 'not-requested' };
     const report = {
       schemaVersion: 'ograf-native-runtime-roundtrip/v1',
       status: 'ROUNDTRIP_PARTIAL',
@@ -1409,7 +1495,8 @@ export async function runRuntimeRoundTripProbe(
         initial: sourcePayload,
         updateName,
         update: updatePayload,
-        updateSemantics: 'raw runtime update packet; the runtime replaces supplied root values and retains omitted roots',
+        updateSemantics:
+          'raw runtime update packet; the runtime replaces supplied root values and retains omitted roots',
         expectedAfterUpdate,
       },
       transparencyAcceptance,

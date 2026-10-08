@@ -1,4 +1,8 @@
-import { parseTransparentPhases, assertTransparentEndpointFrames, type TransparentPhase } from './transparent-runtime-audit';
+import {
+  parseTransparentPhases,
+  assertTransparentEndpointFrames,
+  type TransparentPhase,
+} from './transparent-runtime-audit';
 export interface NativeProbeArgs {
   design: string;
   mcp: string;
@@ -59,7 +63,8 @@ export function parseNativeProbeArgs(argv: string[], totalFrames?: number): Nati
   }
   const expectTransparent = parseTransparentPhases(get('--expect-transparent'));
   if (expectTransparent && !certify) throw new Error('--expect-transparent requires --certify.');
-  if (expectTransparent && totalFrames !== undefined) assertTransparentEndpointFrames(expectTransparent, frames, totalFrames);
+  if (expectTransparent && totalFrames !== undefined)
+    assertTransparentEndpointFrames(expectTransparent, frames, totalFrames);
   return {
     design,
     mcp: get('--mcp')!,

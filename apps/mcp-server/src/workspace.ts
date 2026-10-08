@@ -1,5 +1,6 @@
+import { lstatSync, realpathSync } from 'node:fs';
 import { access, readFile, realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AuthoringSession } from '@ograf-editor/authoring-core';
 import {
@@ -8,6 +9,16 @@ import {
   migrateProject,
   type Project,
 } from '@ograf-editor/scene-model';
+
+/** One message for all three rejection sites; callers and tests match on its stable wording. */
+function outsideRootError(root: string): Error {
+  return new Error(`Path must remain inside the configured workspace root: ${root}`);
+}
+
+/** A relative path leaves its base only via a whole `..` segment, never a name like `..assets`. */
+function escapesBase(rel: string): boolean {
+  return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+}
 
 export class AuthoringWorkspace {
   readonly root: string;
@@ -162,8 +173,44 @@ export class AuthoringWorkspace {
     const rel = relative(this.root, target);
     if (rel === '' || rel === '.')
       throw new Error('The workspace root itself is not a file target.');
-    if (rel.startsWith('..') || isAbsolute(rel)) {
-      throw new Error(`Path must remain inside the configured workspace root: ${this.root}`);
+    if (escapesBase(rel)) throw outsideRootError(this.root);
+
+    // The root itself may be reached through a link, so compare against its canonical path.
+    let realRoot: string;
+    try {
+      realRoot = realpathSync(this.root);
+    } catch {
+      realRoot = this.root;
+    }
+
+    let cursor = this.root;
+    for (const segment of rel.split(sep)) {
+      const next = join(cursor, segment);
+      // Only a genuinely absent path is treated as a new segment; other stat
+      // failures (permissions, I/O) surface instead of silently allowing a path.
+      const stats = lstatSync(next, { throwIfNoEntry: false });
+      if (!stats) {
+        // Remaining segments do not exist yet and are plain names, so the verified
+        // prefix already bounds where the caller can read or write.
+        return target;
+      }
+      if (!stats.isSymbolicLink()) {
+        cursor = next;
+        continue;
+      }
+      let real: string;
+      try {
+        real = realpathSync(next);
+      } catch {
+        // A dangling link cannot be proven contained; refuse it.
+        throw outsideRootError(this.root);
+      }
+      const realRel = relative(realRoot, real);
+      if (!escapesBase(realRel)) {
+        cursor = real;
+        continue;
+      }
+      throw outsideRootError(this.root);
     }
     return target;
   }

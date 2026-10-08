@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { exportedManifestDefaults, findDistinctValidUpdateCase, mergeRuntimeUpdateRoots } from './runtime-update-payload-state';
+import {
+  exportedManifestDefaults,
+  findDistinctValidUpdateCase,
+  mergeRuntimeUpdateRoots,
+} from './runtime-update-payload-state';
 import { resolveBoundElement } from '../../packages/ograf-runtime/src/renderElement';
 
 describe('runtime update expected state', () => {
@@ -92,9 +96,26 @@ describe('runtime update expected state', () => {
 
 describe('exported manifest defaults', () => {
   it('uses public packaged image paths and preserves falsy, null, nested and absent defaults', () => {
-    const schema = { properties: { logo: { default: 'images/home.svg' }, score: { default: 0 }, enabled: { default: false }, empty: { default: '' }, nullable: { default: null }, team: { default: { name: 'RIV' } }, absent: { type: 'string' } } };
+    const schema = {
+      properties: {
+        logo: { default: 'images/home.svg' },
+        score: { default: 0 },
+        enabled: { default: false },
+        empty: { default: '' },
+        nullable: { default: null },
+        team: { default: { name: 'RIV' } },
+        absent: { type: 'string' },
+      },
+    };
     const actual = exportedManifestDefaults(schema);
-    expect(actual).toEqual({ logo: 'images/home.svg', score: 0, enabled: false, empty: '', nullable: null, team: { name: 'RIV' } });
+    expect(actual).toEqual({
+      logo: 'images/home.svg',
+      score: 0,
+      enabled: false,
+      empty: '',
+      nullable: null,
+      team: { name: 'RIV' },
+    });
     (actual.team as any).name = 'changed';
     expect(schema.properties.team.default.name).toBe('RIV');
   });

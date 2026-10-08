@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/can1357/oh-my-pi/main/packages/coding-agent/src/config/mcp-schema.json",
+  "mcpServers": {
+    "ograf-studio": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["../ograf-projects/tools/mcp-bootstrap.mjs"],
+      "timeout": 300000
+    }
+  }
+}

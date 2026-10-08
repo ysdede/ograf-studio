@@ -123,12 +123,16 @@ export function buildNonRealtimeProbePlan(
 }
 
 /** Match repeat checks to the actual forward schedule, including immediate updates. */
-export function buildBackwardRepeatPairs(plan: NonRealtimeProbePlan): Array<readonly [string, string]> {
-  return plan.backwardRepeat.map(observed => {
-    const expected = plan.samples.find(sample =>
-      sample.timestampFrame === observed.timestampFrame &&
-      sample.compositionFrame === observed.compositionFrame &&
-      sample.expectedData === observed.expectedData);
+export function buildBackwardRepeatPairs(
+  plan: NonRealtimeProbePlan,
+): Array<readonly [string, string]> {
+  return plan.backwardRepeat.map((observed) => {
+    const expected = plan.samples.find(
+      (sample) =>
+        sample.timestampFrame === observed.timestampFrame &&
+        sample.compositionFrame === observed.compositionFrame &&
+        sample.expectedData === observed.expectedData,
+    );
     if (!expected) throw new Error(`Missing forward baseline for ${observed.phase}.`);
     return [expected.phase, observed.phase] as const;
   });

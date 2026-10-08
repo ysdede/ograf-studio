@@ -78,14 +78,26 @@ describe('preview data', () => {
 it('resolves new imported defaults before the old form reset effect runs', () => {
   const old = createProject().compositions[0]!;
   const current = createProject().compositions[0]!;
-  const oldMark = createAsset({ name: 'Old', mimeType: 'image/svg+xml', dataUri: 'data:image/svg+xml,old' });
-  const newMark = createAsset({ name: 'New', mimeType: 'image/svg+xml', dataUri: 'data:image/svg+xml,new' });
+  const oldMark = createAsset({
+    name: 'Old',
+    mimeType: 'image/svg+xml',
+    dataUri: 'data:image/svg+xml,old',
+  });
+  const newMark = createAsset({
+    name: 'New',
+    mimeType: 'image/svg+xml',
+    dataUri: 'data:image/svg+xml,new',
+  });
   old.assets.push(oldMark);
   current.assets.push(newMark);
-  current.dataFields.push(createFieldDefinition('image-url', { key: 'logo', defaultValue: assetReference(newMark.id) }));
+  current.dataFields.push(
+    createFieldDefinition('image-url', { key: 'logo', defaultValue: assetReference(newMark.id) }),
+  );
   const stale = { scope: old.id, values: { logo: assetReference(oldMark.id) } };
   expect(() => resolvePreviewDataRecord(current, stale.values)).toThrow(/unknown asset/);
-  expect(resolvePreviewDataRecord(current, previewDataFormForScope(current.id, stale))).toEqual({ logo: newMark.dataUri });
+  expect(resolvePreviewDataRecord(current, previewDataFormForScope(current.id, stale))).toEqual({
+    logo: newMark.dataUri,
+  });
   expect(stale.values.logo).toBe(assetReference(oldMark.id));
 });
 
@@ -93,6 +105,13 @@ it('keeps current-scope edits and falsy values without masking an invalid curren
   const values = { label: '', score: 0, active: false, nullable: null };
   expect(previewDataFormForScope('current', { scope: 'current', values })).toBe(values);
   const composition = createProject().compositions[0]!;
-  composition.dataFields.push(createFieldDefinition('image-url', { key: 'logo', defaultValue: '' }));
-  expect(() => resolvePreviewDataRecord(composition, previewDataFormForScope('current', { scope: 'current', values: { logo: 'asset:missing' } }))).toThrow(/unknown asset/);
+  composition.dataFields.push(
+    createFieldDefinition('image-url', { key: 'logo', defaultValue: '' }),
+  );
+  expect(() =>
+    resolvePreviewDataRecord(
+      composition,
+      previewDataFormForScope('current', { scope: 'current', values: { logo: 'asset:missing' } }),
+    ),
+  ).toThrow(/unknown asset/);
 });

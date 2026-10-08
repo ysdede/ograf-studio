@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -13,7 +14,7 @@ const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex
 const roots: string[] = [];
 
 async function fixture() {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ograf-gallery-test-'));
+  const root = await fs.mkdtemp(path.join(realpathSync.native(os.tmpdir()), 'ograf-gallery-test-'));
   roots.push(root);
   const evidence = path.join(root, 'design-kit', 'reports', 'runtime-roundtrip', 'pilot');
   await fs.mkdir(evidence, { recursive: true });

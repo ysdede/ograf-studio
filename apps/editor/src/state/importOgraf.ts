@@ -1334,7 +1334,9 @@ async function importEntries(entries: Map<string, Uint8Array>): Promise<OgrafImp
       ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
     ];
     if (importedLayers.some((layer) => typeof layer.name !== 'string' || !layer.name.trim())) {
-      warnings.push('Some layer names were absent from compiled OGraf output and were reconstructed with defaults.');
+      warnings.push(
+        'Some layer names were absent from compiled OGraf output and were reconstructed with defaults.',
+      );
     }
     warnings.push(
       'Authoring-only groups, guides, constraints, and unlocked state are not present in compiled OGraf output and were reconstructed with defaults.',

@@ -21,5 +21,5 @@ are prerequisites, not a visual-quality PASS. Require a matching source lock, nu
 verification, rendered visual/motion inspection, runtime checks and certified native save/export.
 Keep the six gate claims separate. Never hand-write `.ogs` or playout ZIPs.
 
-For Oh My Pi use `/mcp list` and `/mcp test ograf` to confirm `.omp/mcp.json` discovery.
-The live editor must connect for capture/certification; an owned probe can create its own editor.
+For Oh My Pi use `/mcp list` and `/mcp test ograf-studio` to confirm `.omp/mcp.json` discovery.
+Use prepare/start for automatic source-checked service and browser readiness. The shared stdio bootstrap connects the owned editor before native tool discovery. Read the sibling ograf-project-workflow skill for orchestration.

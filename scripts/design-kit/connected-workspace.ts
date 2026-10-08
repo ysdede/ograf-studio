@@ -50,7 +50,9 @@ export async function createConnectedWorkspace(options: {
   const root = await fs.realpath(options.repoRoot);
   const projectsRoot = await getProjectsRoot(
     root,
-    options.projectRoot ? { ...process.env, OGRAF_PROJECTS_ROOT: options.projectRoot } : process.env,
+    options.projectRoot
+      ? { ...process.env, OGRAF_PROJECTS_ROOT: options.projectRoot }
+      : process.env,
   );
   const endpoint = localMcpEndpoint(options.endpoint).mcpUrl.toString();
   const bootstrap = path.resolve(options.bootstrapDirectory);
@@ -191,9 +193,7 @@ export async function resolveConnectedWorkspace(options: {
   const endpoint = localMcpEndpoint(binding.endpoint).mcpUrl.toString();
   const configuredRoot =
     options.projectRoot ??
-    (binding.projectsRoot
-      ? process.env.OGRAF_PROJECTS_ROOT ?? binding.projectsRoot
-      : root);
+    (binding.projectsRoot ? (process.env.OGRAF_PROJECTS_ROOT ?? binding.projectsRoot) : root);
   const projectsRoot = await getProjectsRoot(root, {
     ...process.env,
     OGRAF_PROJECTS_ROOT: configuredRoot,
@@ -203,7 +203,9 @@ export async function resolveConnectedWorkspace(options: {
   const expectedFile = path.resolve(projectsRoot, binding.designPath);
   const designFile = await fs.realpath(expectedFile);
   if (!isPathInside(projectsRoot, designFile) || !samePath(designFile, expectedFile))
-    throw new Error('Connected design must retain its own native path inside the configured projects root.');
+    throw new Error(
+      'Connected design must retain its own native path inside the configured projects root.',
+    );
   if (!(await fs.stat(designFile)).isFile()) throw new Error('Connected design is not a file.');
   return {
     binding,

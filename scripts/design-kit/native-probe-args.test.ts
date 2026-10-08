@@ -50,17 +50,46 @@ describe('native design probe arguments', () => {
 
 describe('native transparency request arguments', () => {
   it('requires certification and preserves supported phase expectations', () => {
-    expect(() => parseNativeProbeArgs([...base, '--expect-transparent', 'start,end'], 42)).toThrow('requires --certify');
-    expect(parseNativeProbeArgs([...base, '--certify', '--expect-transparent', 'start,end'], 42).expectTransparent).toEqual(['start', 'end']);
+    expect(() => parseNativeProbeArgs([...base, '--expect-transparent', 'start,end'], 42)).toThrow(
+      'requires --certify',
+    );
+    expect(
+      parseNativeProbeArgs([...base, '--certify', '--expect-transparent', 'start,end'], 42)
+        .expectTransparent,
+    ).toEqual(['start', 'end']);
   });
   it('rejects custom frames that omit the actual native endpoints', () => {
-    expect(() => parseNativeProbeArgs([...base, '--certify', '--expect-transparent', 'end', '--frames', '0,40'], 42)).toThrow('true End 42');
-    expect(() => parseNativeProbeArgs([...base, '--certify', '--expect-transparent', 'start', '--frames', '4,42'], 42)).toThrow('Start 0');
-    expect(parseNativeProbeArgs([...base, '--certify', '--expect-transparent', 'start,end', '--frames', '0,24,42'], 42).frames).toEqual([0,24,42]);
+    expect(() =>
+      parseNativeProbeArgs(
+        [...base, '--certify', '--expect-transparent', 'end', '--frames', '0,40'],
+        42,
+      ),
+    ).toThrow('true End 42');
+    expect(() =>
+      parseNativeProbeArgs(
+        [...base, '--certify', '--expect-transparent', 'start', '--frames', '4,42'],
+        42,
+      ),
+    ).toThrow('Start 0');
+    expect(
+      parseNativeProbeArgs(
+        [...base, '--certify', '--expect-transparent', 'start,end', '--frames', '0,24,42'],
+        42,
+      ).frames,
+    ).toEqual([0, 24, 42]);
   });
   it('rejects duplicate flags, missing values and unsupported phase labels', () => {
-    expect(() => parseNativeProbeArgs([...base, '--certify', '--expect-transparent', 'end', '--expect-transparent', 'start'], 42)).toThrow('only once');
-    expect(() => parseNativeProbeArgs([...base, '--certify', '--expect-transparent'], 42)).toThrow('requires a value');
-    expect(() => parseNativeProbeArgs([...base, '--certify', '--expect-transparent', 'all'], 42)).toThrow('requires start');
+    expect(() =>
+      parseNativeProbeArgs(
+        [...base, '--certify', '--expect-transparent', 'end', '--expect-transparent', 'start'],
+        42,
+      ),
+    ).toThrow('only once');
+    expect(() => parseNativeProbeArgs([...base, '--certify', '--expect-transparent'], 42)).toThrow(
+      'requires a value',
+    );
+    expect(() =>
+      parseNativeProbeArgs([...base, '--certify', '--expect-transparent', 'all'], 42),
+    ).toThrow('requires start');
   });
 });

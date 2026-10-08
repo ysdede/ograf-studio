@@ -630,9 +630,10 @@ export function generateEvidenceMatrix(args: {
     args.inventory,
     normalized,
     (relativePath) => {
-      const fileRoot = args.projectsRoot && relativePath.replaceAll('\\', '/').startsWith('design-workspaces/')
-        ? args.projectsRoot
-        : args.root;
+      const fileRoot =
+        args.projectsRoot && relativePath.replaceAll('\\', '/').startsWith('design-workspaces/')
+          ? args.projectsRoot
+          : args.root;
       const absolute = path.resolve(fileRoot, relativePath);
       const relative = path.relative(fileRoot, absolute);
       if (relative.startsWith('..') || path.isAbsolute(relative))

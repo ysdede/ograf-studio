@@ -34,9 +34,24 @@ describe('explicit native metric unit and context contract', () => {
     expect(() => numericMeasurementContext('x', 'seconds', 25, 8)).toThrow(/uses px/);
   });
   it('rejects unknown reference dimensions and accepts explicitly compatible reference units', () => {
-    expect(() => numericCheckSchema.parse({ ...check, expected: { layer: 'Other', metric: 'element.customGain' } })).toThrow(/reference metric/);
-    expect(numericCheckSchema.parse({ ...check, expected: { layer: 'Other', metric: 'element.customDistance', unit: 'px' } }).expected).toMatchObject({ unit: 'px' });
-    expect(() => numericCheckSchema.parse({ ...check, expected: { layer: 'Other', metric: 'x', unit: 'seconds' } })).toThrow(/contradicts/);
+    expect(() =>
+      numericCheckSchema.parse({
+        ...check,
+        expected: { layer: 'Other', metric: 'element.customGain' },
+      }),
+    ).toThrow(/reference metric/);
+    expect(
+      numericCheckSchema.parse({
+        ...check,
+        expected: { layer: 'Other', metric: 'element.customDistance', unit: 'px' },
+      }).expected,
+    ).toMatchObject({ unit: 'px' });
+    expect(() =>
+      numericCheckSchema.parse({
+        ...check,
+        expected: { layer: 'Other', metric: 'x', unit: 'seconds' },
+      }),
+    ).toThrow(/contradicts/);
   });
   it('requires an explicit unit for custom numeric properties without guessing physical units', () => {
     expect(() => numericCheckSchema.parse({ ...check, metric: 'shaderParams.customGain' })).toThrow(

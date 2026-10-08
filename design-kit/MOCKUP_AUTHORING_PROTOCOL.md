@@ -13,14 +13,14 @@ implementation. An image prompt alone cannot guarantee pixel-exact fonts, geomet
 
 ## Authority and handoff
 
-| Topic | Authority | Required handoff |
-| --- | --- | --- |
-| Art direction and hierarchy | Identified generated concept, selected by the designer/agent | Full-frame PNG, prompt, hash, visible-part inventory and review notes |
-| Canvas, geometry, palette and typography | Written authored values/current native operations | Actual coordinates, units, font bytes/metadata, tokens, clipping and z-order |
-| Fitted text and hugged geometry | Actual loaded-font/native browser measurements | Frame/data, measured bounds, applied size and failure scope |
-| Data and updates | Compiled native schema and observed runtime | Complete initial data, root-replacement packets, selected cases and affected layers |
-| Motion | Explicit authored tracks/lifecycle | FPS, IN/HOLD/UPDATE/OUT, per-property easing and timeline samples |
-| Pixels and delivery | Identified native renders and certified artifact bytes | Renderer, payload/frame, visual review and .ogs/.ograf.zip identities |
+| Topic                                    | Authority                                                    | Required handoff                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Art direction and hierarchy              | Identified generated concept, selected by the designer/agent | Full-frame PNG, prompt, hash, visible-part inventory and review notes               |
+| Canvas, geometry, palette and typography | Written authored values/current native operations            | Actual coordinates, units, font bytes/metadata, tokens, clipping and z-order        |
+| Fitted text and hugged geometry          | Actual loaded-font/native browser measurements               | Frame/data, measured bounds, applied size and failure scope                         |
+| Data and updates                         | Compiled native schema and observed runtime                  | Complete initial data, root-replacement packets, selected cases and affected layers |
+| Motion                                   | Explicit authored tracks/lifecycle                           | FPS, IN/HOLD/UPDATE/OUT, per-property easing and timeline samples                   |
+| Pixels and delivery                      | Identified native renders and certified artifact bytes       | Renderer, payload/frame, visual review and .ogs/.ograf.zip identities               |
 
 Generated concepts may propose art that needs a deliberate numeric design decision. Record each
 new choice as **authored**, then implement it with supported native operations. Known written/model

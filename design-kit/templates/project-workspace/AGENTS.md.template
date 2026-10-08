@@ -1,20 +1,36 @@
-# OGraf project workspace instructions
+# OGraf projects: required entry point
 
-Find the repository root containing `ograf-projects.json`. Start with:
+This repository owns personal design workspaces. The maintained authoring skill, contracts,
+source code and dependencies live in a separate Studio checkout; do not assume fixed drive paths.
+Read `.omp/skills/ograf-workspace/SKILL.md` (or the identical `.agents` adapter).
+
+Before authoring, from this repository root run:
 
 ```text
 node tools/ograf.mjs info
 node tools/ograf.mjs doctor
 ```
 
-After cloning or moving either repository, bind the actual Studio checkout:
+After copying/cloning to another machine, bind the actual Studio checkout with
+`node tools/ograf.mjs bootstrap --studio-source <path>`. Open the printed physical source paths
+for `skills/ograf-authoring/SKILL.md` and the linked design-kit guides. Read `PORTABILITY.md`.
+A sibling `../ograf-studio-dev` is the default, not a required folder name. No Codex session
+history, user-home runtime or Windows junction is required by the adapter.
 
-```text
-node tools/ograf.mjs bootstrap --studio-source <actual Studio checkout>
-```
+Author under `design-workspaces/<name>` and keep supplied references under `mockups/`.
+Use `tools/ograf.mjs` for init/validate/apply/probe; asset paths resolve in this projects root.
+Use the real native operation schemas, coordinate values, frames, data fields, Brand Kit and
+checks. Never hand-write `.ogs` or `.ograf.zip`. Save/export through certified Studio operations.
 
-Open the canonical source `skills/ograf-authoring/SKILL.md` and linked design-kit workflow at the physical paths printed by `info` or `.ograf/agent-context.md`. The tracked workspace skill adapters point agents there; do not duplicate or infer the source authoring contract here.
+Read the source OUTPUT_QUALITY_WORKFLOW before raster/video work. Require used-crop resolution,
+numeric/data checks, full-size visual/motion review, runtime and certified save/export evidence.
+A test passing or package certification alone does not establish reference fidelity or approval.
+Historical evidence and source targets remain immutable; review a new working version deliberately.
 
-The configured projects repository root is the MCP workspace root for assets, references, designs, outputs, and evidence. Individual design workspaces live below `design-workspaces/<name>`. Before editing or using MCP tools, confirm the intended project path and confirm MCP health reports the projects root. Use the source workspace/bootstrap operation to select a design workspace if available; verify its resolved path before authoring. Keep the root binding intact.
+Large media/raw evidence remains local and Git-ignored. Preserve user work and unrelated editor
+layers. Verify MCP health workspaceRoot matches this repository and editor connection before
+browser-dependent calls. Use the owned probe if a persistent editor is unavailable.
 
-Use `node tools/ograf.mjs` for init, validation, diagnostics, apply, probes, evidence, and acceptance checks. Read source guides for image/video, motion, and delivery requirements. Never hand-write native `.ogs` or `.ograf.zip` files; save/export through certified Studio operations. A source check or successful test does not establish visual approval.
+Existing project-specific briefs and constraints remain applicable. Paths in historical README,
+reports or old agent instructions may describe the pre-migration roots; use current `info` paths
+for executable tooling and preserve old report paths as provenance.

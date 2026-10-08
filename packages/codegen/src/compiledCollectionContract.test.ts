@@ -25,11 +25,37 @@ describe('compiled runtime collection contract', () => {
     const composition = createComposition({
       layers: [background, plate, label, foreground],
       dataFields: [field],
-      runtimeCollections: [{
+      runtimeCollections: [
+        {
+          id: 'ranked-collection',
+          name: 'Ranked rows',
+          fieldId: field.id,
+          prototypeLayerIds: [plate.id, label.id],
+          offsetPerItem: { x: 8, y: 32 },
+          capacity: 4,
+          overflow: 'truncate',
+          itemKeyPath: ['id'],
+          sortPath: ['score', 'current'],
+          sortDirection: 'descending',
+          pageSize: 2,
+          page: 1,
+        },
+      ],
+    });
+
+    const descriptor = compileDescriptor(composition);
+
+    expect(descriptor.layers.map((layer) => layer.id)).toEqual([background.id, foreground.id]);
+    expect(descriptor.collections).toEqual([
+      {
         id: 'ranked-collection',
         name: 'Ranked rows',
-        fieldId: field.id,
-        prototypeLayerIds: [plate.id, label.id],
+        dataKey: 'rankedRows',
+        prototypeGroupId: 'row-prototype',
+        prototypeLayers: [
+          expect.objectContaining({ id: plate.id }),
+          expect.objectContaining({ id: label.id }),
+        ],
         offsetPerItem: { x: 8, y: 32 },
         capacity: 4,
         overflow: 'truncate',
@@ -38,27 +64,8 @@ describe('compiled runtime collection contract', () => {
         sortDirection: 'descending',
         pageSize: 2,
         page: 1,
-      }],
-    });
-
-    const descriptor = compileDescriptor(composition);
-
-    expect(descriptor.layers.map((layer) => layer.id)).toEqual([background.id, foreground.id]);
-    expect(descriptor.collections).toEqual([{
-      id: 'ranked-collection',
-      name: 'Ranked rows',
-      dataKey: 'rankedRows',
-      prototypeGroupId: 'row-prototype',
-      prototypeLayers: [expect.objectContaining({ id: plate.id }), expect.objectContaining({ id: label.id })],
-      offsetPerItem: { x: 8, y: 32 },
-      capacity: 4,
-      overflow: 'truncate',
-      itemKeyPath: ['id'],
-      sortPath: ['score', 'current'],
-      sortDirection: 'descending',
-      pageSize: 2,
-      page: 1,
-    }]);
+      },
+    ]);
     expect(descriptor.paintOrder).toEqual([
       { type: 'layer', id: background.id },
       { type: 'collection', id: 'ranked-collection' },
@@ -73,12 +80,22 @@ describe('compiled runtime collection contract', () => {
     const composition = createComposition({
       layers: [prototype],
       dataFields: [field],
-      runtimeCollections: [{
-        id: 'rows-collection', name: 'Rows', fieldId: field.id,
-        prototypeLayerIds: [prototype.id], offsetPerItem: { x: 0, y: 20 },
-        capacity: 2, overflow: 'truncate', itemKeyPath: [], sortPath: [],
-        sortDirection: 'none', pageSize: 0, page: 0,
-      }],
+      runtimeCollections: [
+        {
+          id: 'rows-collection',
+          name: 'Rows',
+          fieldId: field.id,
+          prototypeLayerIds: [prototype.id],
+          offsetPerItem: { x: 0, y: 20 },
+          capacity: 2,
+          overflow: 'truncate',
+          itemKeyPath: [],
+          sortPath: [],
+          sortDirection: 'none',
+          pageSize: 0,
+          page: 0,
+        },
+      ],
     });
     const missingField = structuredClone(composition);
     missingField.runtimeCollections[0]!.fieldId = 'missing-array-field';

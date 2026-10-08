@@ -96,6 +96,7 @@ Treat these as independent measurements:
 3. Compare rendered pixels against a source-authorized reference. Matching glyph bounds or paint extents does not prove identical raster output. Use regions that isolate the actual text rows; overlapping regions cannot attribute a difference to one layer.
 
 For capacity tests, exercise a live update from a representative payload to the schema maximum. Retain complete strings, fitted font, glyph Range, available box, clipping/ellipsis evidence, API results and matte captures. The independent trial W×64 source occupied1297.84375px of1300px after realtime update; this is a measured2.15625px clearance for the identified package and renderer, not a generic capacity guarantee.
+
 ## Integer layer geometry and fractional glyph placement
 
 Studio normalizes authored x, y, width and height to integer pixels (`packages/scene-model/src/authoredTransform.ts`). Reading a fractional input in an operation does not prove that the native model retained it: measure the returned keyframes and compiled result. Keep geometry tolerances strict and report normalization explicitly. The scorebug fractional-y candidate reproduced ten failures rather than silently accepting a half-pixel difference.

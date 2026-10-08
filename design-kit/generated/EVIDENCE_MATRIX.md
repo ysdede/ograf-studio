@@ -1,6 +1,6 @@
 # OGraf Studio feature evidence matrix
 
-Studio 0.23.0-rc.1 · commit 153801b19722f81ce036e5944d2ae51c58eb6499 · source digest cab59fb48cf8435f5166694c848137abb087a997ffa7846f88edd8312e77d0e9
+Studio 0.23.0-rc.1 · commit 202c34d138ae50b6a67321b63629bf56a7f58932 · source digest 7968ce424b8dc6b10d249f8ee00b112a5a950ef264c8accd176dba75ca74e6c8
 
 Generated declarations describe source/schema shape only. They do not establish editor, persistence, export, playback, certification or round-trip behavior.
 

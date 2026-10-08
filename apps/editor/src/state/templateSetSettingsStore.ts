@@ -58,14 +58,12 @@ export function setTemplateSettingsInheritance(templateId: string, inherit: bool
   if (!set.templates.some((template) => template.id === templateId))
     throw new Error('Template not found.');
   if (!set.settings) {
-    useProjectSetStore
-      .getState()
-      .setProjectSet({
-        ...set,
-        templates: set.templates.map((template) =>
-          template.id === templateId ? { ...template, inheritSettings: inherit } : template,
-        ),
-      });
+    useProjectSetStore.getState().setProjectSet({
+      ...set,
+      templates: set.templates.map((template) =>
+        template.id === templateId ? { ...template, inheritSettings: inherit } : template,
+      ),
+    });
     return;
   }
   saveTemplateSetSettings(set.settings, { [templateId]: inherit });

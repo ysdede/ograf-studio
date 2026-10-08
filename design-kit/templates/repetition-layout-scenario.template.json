@@ -78,10 +78,7 @@
     },
     {
       "type": "group_layers",
-      "layerIds": [
-        "<id returned for row-label>",
-        "<id returned for row-value>"
-      ]
+      "layerIds": ["<id returned for row-label>", "<id returned for row-value>"]
     },
     {
       "type": "set_layer_bindings",
@@ -89,9 +86,7 @@
       "bindings": [
         {
           "fieldKey": "rows",
-          "sourcePath": [
-            "label"
-          ],
+          "sourcePath": ["label"],
           "targetProperty": "content"
         }
       ]
@@ -102,9 +97,7 @@
       "bindings": [
         {
           "fieldKey": "rows",
-          "sourcePath": [
-            "value"
-          ],
+          "sourcePath": ["value"],
           "targetProperty": "content"
         }
       ]
@@ -113,22 +106,15 @@
       "type": "create_runtime_collection",
       "name": "Score rows",
       "fieldKey": "rows",
-      "layerIds": [
-        "<native row-label ID>",
-        "<native row-value ID>"
-      ],
+      "layerIds": ["<native row-label ID>", "<native row-value ID>"],
       "offsetPerItem": {
         "x": 0,
         "y": 64
       },
       "capacity": 3,
       "overflow": "truncate",
-      "itemKeyPath": [
-        "label"
-      ],
-      "sortPath": [
-        "value"
-      ],
+      "itemKeyPath": ["label"],
+      "sortPath": ["value"],
       "sortDirection": "descending",
       "pageSize": 2,
       "page": 0

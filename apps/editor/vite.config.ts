@@ -40,6 +40,14 @@ function keepExportRuntimeFresh(): Plugin {
   return {
     name: 'keep-export-runtime-fresh',
     configureServer(server) {
+      server.middlewares.use('/.ograf-health', (_request, response) => {
+        response.setHeader('Content-Type', 'application/json');
+        response.end(
+          JSON.stringify({
+            sourceRoot: fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, ''),
+          }),
+        );
+      });
       server.watcher.add(runtimeSource);
       server.watcher.on('change', (file) => {
         if (normalizePath(file).startsWith(`${runtimeSource}/`)) void rebuild();

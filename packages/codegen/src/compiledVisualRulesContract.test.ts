@@ -64,18 +64,27 @@ describe('compiled visual-rule contract', () => {
         actions: [{ type: 'visibility', visible: false }],
       }),
       createLayerVisualRule({
-        id: 'removed-data-rule', fieldId: 'removed-primary-field', operator: 'equals', value: 'x',
+        id: 'removed-data-rule',
+        fieldId: 'removed-primary-field',
+        operator: 'equals',
+        value: 'x',
         actions: [{ type: 'visibility', visible: true }],
       }),
       createLayerVisualRule({
-        id: 'guide-only-action', fieldId: status.id, operator: 'equals', value: 'x',
+        id: 'guide-only-action',
+        fieldId: status.id,
+        operator: 'equals',
+        value: 'x',
         actions: [{ type: 'visibility', targetLayerId: guide.id, visible: true }],
       }),
     ];
 
-    const descriptor = compileDescriptor(createComposition({
-      layers: [owner, target, guide], dataFields: [status, home, away],
-    }));
+    const descriptor = compileDescriptor(
+      createComposition({
+        layers: [owner, target, guide],
+        dataFields: [status, home, away],
+      }),
+    );
 
     expect(descriptor.layers[0]!.visualRules).toEqual([
       {
@@ -90,11 +99,16 @@ describe('compiled visual-rule contract', () => {
         ignoreCase: true,
         conditions: [
           {
-            dataKey: 'homeScore', sourcePath: ['score', 'home'], operator: 'greater-than',
-            compareDataKey: 'awayScore', compareSourcePath: ['score', 'away'],
+            dataKey: 'homeScore',
+            sourcePath: ['score', 'home'],
+            operator: 'greater-than',
+            compareDataKey: 'awayScore',
+            compareSourcePath: ['score', 'away'],
           },
           {
-            dataKey: 'status', sourcePath: ['payload', 'phase'], operator: 'equals',
+            dataKey: 'status',
+            sourcePath: ['payload', 'phase'],
+            operator: 'equals',
             value: { expected: 'LIVE' },
           },
         ],
@@ -104,8 +118,15 @@ describe('compiled visual-rule contract', () => {
         ],
       },
       {
-        id: 'step-event', name: 'Step event', enabled: true, trigger: 'step',
-        dataKey: '', sourcePath: [], operator: 'equals', eventId: 'step-2', delayFrames: 6,
+        id: 'step-event',
+        name: 'Step event',
+        enabled: true,
+        trigger: 'step',
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        eventId: 'step-2',
+        delayFrames: 6,
         actions: [{ type: 'visibility', visible: false }],
       },
     ]);

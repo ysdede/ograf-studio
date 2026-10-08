@@ -69,7 +69,10 @@ export const runtimeCasesSchema = z
       ctx.addIssue({ code: 'custom', path: ['updates'], message: 'Duplicate runtime case name.' });
   });
 export type RuntimeCases = z.infer<typeof runtimeCasesSchema>;
-type Snapshot = { visibilityState?: string; layers: Array<{ name: string; host: any; children: any[] }> };
+type Snapshot = {
+  visibilityState?: string;
+  layers: Array<{ name: string; host: any; children: any[] }>;
+};
 export function auditRuntimeCase(
   row: RuntimeCases['updates'][number],
   before: Snapshot,

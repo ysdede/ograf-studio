@@ -70,9 +70,17 @@ export const numericCheckSchema = z
     if (typeof check.expected !== 'number') {
       const rightUnit = inferredMetricUnit(check.expected.metric);
       if (!rightUnit && !check.expected.unit)
-        context.addIssue({ code: 'custom', path: ['expected', 'unit'], message: 'Unknown reference metric requires its native unit.' });
+        context.addIssue({
+          code: 'custom',
+          path: ['expected', 'unit'],
+          message: 'Unknown reference metric requires its native unit.',
+        });
       if (rightUnit && check.expected.unit && rightUnit !== check.expected.unit)
-        context.addIssue({ code: 'custom', path: ['expected', 'unit'], message: 'Reference metric unit contradicts its native unit.' });
+        context.addIssue({
+          code: 'custom',
+          path: ['expected', 'unit'],
+          message: 'Reference metric unit contradicts its native unit.',
+        });
       if ((check.expected.unit ?? rightUnit) !== (check.unit ?? inferredUnit))
         context.addIssue({
           code: 'custom',
@@ -94,7 +102,10 @@ export const numericCheckSchema = z
 export const designPackageSchema = z
   .object({
     formatVersion: z.union([z.literal(2), z.literal(3)]),
-    evidenceLedger: z.object({ schemaVersion: z.literal(1), path: z.string().min(1) }).strict().optional(),
+    evidenceLedger: z
+      .object({ schemaVersion: z.literal(1), path: z.string().min(1) })
+      .strict()
+      .optional(),
     stage: z.enum(['starter', 'example', 'production']),
     domains: domainsSchema,
     delivery: z
@@ -200,7 +211,12 @@ export const designPackageSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    if (value.formatVersion === 3 && !value.evidenceLedger) context.addIssue({ code: 'custom', path: ['evidenceLedger'], message: 'Version 3 requires its linked acceptance ledger.' });
+    if (value.formatVersion === 3 && !value.evidenceLedger)
+      context.addIssue({
+        code: 'custom',
+        path: ['evidenceLedger'],
+        message: 'Version 3 requires its linked acceptance ledger.',
+      });
     if (value.runtimeCases && value.delivery.profile === 'non-realtime')
       context.addIssue({
         code: 'custom',

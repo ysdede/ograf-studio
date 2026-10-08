@@ -185,6 +185,33 @@
         "additionalProperties": false
       }
     },
+    "deliveryPolicy": {
+      "type": "object",
+      "properties": {
+        "requiredWholeOutputTransparencyPhases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end"
+            ]
+          }
+        },
+        "requiredMotionCases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "requiredWholeOutputTransparencyPhases",
+        "requiredMotionCases"
+      ],
+      "additionalProperties": false
+    },
     "gates": {
       "type": "object",
       "properties": {

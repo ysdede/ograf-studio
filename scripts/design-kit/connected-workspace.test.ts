@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,7 +12,9 @@ const template = { target: source, brief: { name: 'Starter', intent: 'Replace', 
 const endpoint = 'http://127.0.0.1:4318/mcp';
 
 async function fixture() {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ograf-connected-test-'));
+  const directory = await fs.mkdtemp(
+    path.join(realpathSync.native(os.tmpdir()), 'ograf-connected-test-'),
+  );
   roots.push(directory);
   const repo = path.join(directory, 'source');
   const projects = path.join(directory, 'projects');
@@ -32,7 +35,11 @@ async function fixture() {
 afterEach(async () => {
   for (const root of roots.splice(0)) {
     const resolved = path.resolve(root);
-    if (!resolved.startsWith(path.join(path.resolve(os.tmpdir()), 'ograf-connected-test-')))
+    if (
+      !resolved.startsWith(
+        path.join(path.resolve(realpathSync.native(os.tmpdir())), 'ograf-connected-test-'),
+      )
+    )
       throw new Error('Unexpected cleanup target');
     await fs.rm(resolved, { recursive: true, force: true });
   }

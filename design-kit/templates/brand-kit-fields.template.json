@@ -75,9 +75,21 @@
         "A gradient stop index must exist. An effects.ID.PARAM target requires the exact existing effect ID and exposed parameter."
       ],
       "targetVocabulary": [
-        "fill", "fill.stops[N].color", "dropShadowColor", "strokeColor", "strokeWidth",
-        "borderRadius", "borderRadiusTopLeft", "borderRadiusTopRight", "borderRadiusBottomRight", "borderRadiusBottomLeft",
-        "color", "fontFamily", "fontSize", "fontWeight", "effects.<effectId>.<parameter>"
+        "fill",
+        "fill.stops[N].color",
+        "dropShadowColor",
+        "strokeColor",
+        "strokeWidth",
+        "borderRadius",
+        "borderRadiusTopLeft",
+        "borderRadiusTopRight",
+        "borderRadiusBottomRight",
+        "borderRadiusBottomLeft",
+        "color",
+        "fontFamily",
+        "fontSize",
+        "fontWeight",
+        "effects.<effectId>.<parameter>"
       ]
     },
     "colorFieldDefault": {

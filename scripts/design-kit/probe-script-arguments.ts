@@ -13,7 +13,11 @@ export function assertProbeScriptArguments(
   resolvedRepoRelativeScript: string,
   argv: readonly string[],
 ): void {
-  if (argv.includes('--expect-transparent') && resolvedRepoRelativeScript !== 'scripts/design-kit/native-design-probe.ts') throw new Error('--expect-transparent requires the native design probe.');
+  if (
+    argv.includes('--expect-transparent') &&
+    resolvedRepoRelativeScript !== 'scripts/design-kit/native-design-probe.ts'
+  )
+    throw new Error('--expect-transparent requires the native design probe.');
   const mismatched = uiImportOnlyArguments.filter((flag) => argv.includes(flag));
   if (!mismatched.length || resolvedRepoRelativeScript === UI_IMPORT_ADOPTION_PROBE) return;
   throw new Error(
