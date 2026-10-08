@@ -1,0 +1,3 @@
+# Harbor SF102
+
+17 native graphics plus editable overview. Supplied1448x1086 still controls copy, silhouette and palette. Fonts and24frame IN/18frame OUT at60fps are authored choices. Text, weather/event/map icons, geometric panels, labels and timeline groups are editable. Original lighthouse illustration, photo/map portions remain raster resources.12source-extracted resources plus one user-authorized built-in imagegen clean sailing reconstruction. Whole cards are not flattened. Standalone canvases1920x1080; overview1448x1086. No exact-pixel/original-motion claim; long-copy capacity remains deferred.

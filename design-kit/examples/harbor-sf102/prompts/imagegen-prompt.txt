@@ -1,0 +1,7 @@
+Use case: precise-object-edit / clean background reconstruction. Asset type: high resolution raster photograph used BELOW editable OGraf text/vector overlays. Input: supplied Harbor News style board. Primary request: reconstruct ONLY the scenic sailing photograph in the BOTTOM RIGHT card labeled REAL STORIES LIVE HERE as a clean standalone wide photograph. Preserve its small sailboat with tall mast in the lower-middle-left, blue-gray rippling harbor water, distant dark wooded shore and hills, pastel pink/peach dusk sky. Remove ALL text, logos, cream text panels, geometric gold/blue triangles, graphic diagonals, borders and labels. Fill their removed areas naturally with the continued same sky, coastline and water; the result must be a complete uninterrupted photograph without any graphic design overlay. Preserve warm muted lightly weathered editorial coastal color treatment from this specific reference. No people, no extra boats or invented buildings. High detail, crisp enough for1080p broadcast use. Composition landscape approximately3:2. This is a resource image only, not a new broadcast card or a screenshot of the board.
+
+Tool: built-in image_gen.imagegen
+Reference: mydesigns/SF-102/ChatGPT Görseli 4 Eki 2026 13_17_06-5.png
+Saved resource: assets/photos/sailing-clean-generated-v1.png
+Original tool output: C:/Users/steam/.codex/generated_images/01a0f3b3-90c0-7a20-88ba-c77a4efc39b1/exec-dd778d1f-5592-4118-b631-b2f11e7148a7.png
+Scope: authored photographic reconstruction; not exact original-photo recovery.
