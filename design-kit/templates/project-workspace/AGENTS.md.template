@@ -14,11 +14,13 @@ node tools/ograf.mjs doctor
 After copying/cloning to another machine, bind the actual Studio checkout with
 `node tools/ograf.mjs bootstrap --studio-source <path>`. Open the printed physical source paths
 for `skills/ograf-authoring/SKILL.md` and the linked design-kit guides. Read `PORTABILITY.md`.
-A sibling `../ograf-studio-dev` is the default, not a required folder name. No Codex session
+A sibling `../ograf-studio` is the default, not a required folder name. No Codex session
 history, user-home runtime or Windows junction is required by the adapter.
 
 Author under `design-workspaces/<name>` and keep supplied references under `mockups/`.
-Use `tools/ograf.mjs` for init/validate/apply/probe; asset paths resolve in this projects root.
+Use `node tools/ograf.mjs prepare <slug>` for new designs and `node tools/ograf.mjs start`
+for existing designs. Use the same adapter for init/validate/apply/probe; asset paths resolve
+in this projects root.
 Use the real native operation schemas, coordinate values, frames, data fields, Brand Kit and
 checks. Never hand-write `.ogs` or `.ograf.zip`. Save/export through certified Studio operations.
 
@@ -28,8 +30,9 @@ A test passing or package certification alone does not establish reference fidel
 Historical evidence and source targets remain immutable; review a new working version deliberately.
 
 Large media/raw evidence remains local and Git-ignored. Preserve user work and unrelated editor
-layers. Verify MCP health workspaceRoot matches this repository and editor connection before
-browser-dependent calls. Use the owned probe if a persistent editor is unavailable.
+layers. Verify MCP health workspaceRoot and sourceRoot match the current pair, and verify
+editor connection before browser-dependent calls. Use the owned probe if the persistent
+editor is unavailable or reports lifecycle timeouts.
 
 Existing project-specific briefs and constraints remain applicable. Paths in historical README,
 reports or old agent instructions may describe the pre-migration roots; use current `info` paths
