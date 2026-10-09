@@ -10,7 +10,7 @@
   },
   "target": {
     "studioVersion": "0.23.0-rc.1",
-    "sourceDigest": "4d4f292f3dffa4d9bb4992552b3afd7b0e678bce4ad5e324d105f3ebb1d5968d"
+    "sourceDigest": "b6079acb7ff818b0773387c23b601da3eb09cf53781bfcff6f019d5a98d2f120"
   },
   "brief": {
     "name": "Upstream effects — glass and shader overlays",
