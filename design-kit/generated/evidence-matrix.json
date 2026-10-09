@@ -10,11 +10,11 @@
       "offlineVerified": true,
       "historicalImportCommit": null
     },
-    "repositoryPath": "/home/ysdede/ograf-eval/fork-linux",
-    "generatedAt": "2026-10-08T17:05:58.147Z",
-    "commit": null,
-    "provenance": "source-directory",
-    "sourceDigest": "4d4f292f3dffa4d9bb4992552b3afd7b0e678bce4ad5e324d105f3ebb1d5968d",
+    "repositoryPath": "/mnt/d/ograf-workspace/yd-zd/ograf-studio",
+    "generatedAt": "2026-10-09T00:14:59.592Z",
+    "commit": "ee1454cebf630d70cf5bdb72e06a9b825a620945",
+    "provenance": "git-worktree",
+    "sourceDigest": "b6079acb7ff818b0773387c23b601da3eb09cf53781bfcff6f019d5a98d2f120",
     "sources": [
       {
         "file": "apps/editor/package.json",
@@ -1818,7 +1818,7 @@
       },
       {
         "file": "packages/validation/src/validateProject.ts",
-        "sha256": "b175603ce4fa48a803930d4d1950b0da0ac93ee93397aea3716df24de632d2e5"
+        "sha256": "1ea77e31ca865045635b59b08f99265e6eb401aeaa4988bb123bea48f28a4c5f"
       },
       {
         "file": "scripts/design-kit/acceptance-ledger.ts",
