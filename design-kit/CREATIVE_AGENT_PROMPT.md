@@ -50,7 +50,15 @@ This file lists the art-direction constraints for editable OGraf Studio broadcas
 
 ## Family guides
 
-- [ ] 33. Use the twelve family guides and the templates.
+- [ ] 33. Use the twelve family guides and the templates. The guides are:
+      `VISUAL_STRUCTURE_GUIDE.md` (structure), `ELEMENTS_GUIDE.md` (elements),
+      `TYPOGRAPHY_GUIDE.md` (typography), `PAINT_AND_EFFECTS_GUIDE.md` (paints/effects),
+      `BRAND_KIT_GUIDE.md` (Brand Kit), `DATA_AND_BINDINGS_GUIDE.md` (data),
+      `REPETITION_AND_LAYOUT_GUIDE.md` (repetition/layout), `TIMELINE_AND_MOTION_GUIDE.md` (motion),
+      `RULES_AND_ACTIONS_GUIDE.md` (rules/actions), `ASSETS_AND_MEDIA_GUIDE.md` (assets/media),
+      `ADVANCED_RENDERING_GUIDE.md` (advanced rendering), `DELIVERY_GUIDE.md` (delivery).
+      Open the guides that match your graphic's families by name; a lower third needs at least
+      typography, colour/brand and motion.
 - [ ] 34. The twelve guides cover structure, elements, typography, paints/effects, and Brand Kit.
 - [ ] 35. They also cover data, repetition/layout, motion, rules/actions, and assets/media.
 - [ ] 36. They also cover advanced rendering and delivery.
@@ -148,7 +156,7 @@ This file lists the art-direction constraints for editable OGraf Studio broadcas
 - [ ] 116. That agent must check data updates and realtime behavior, then visual art direction.
 - [ ] 117. Test deterministic non-realtime behavior for the profiles and features that support it.
 - [ ] 118. Do not select a dual profile for real-time-only cues.
-- [ ] 119. Save `.ogs` and export `.ograf.zip` through certified Studio MCP operations.
+- [ ] 119. Save `.ogs` and export `.ograf.zip` through certified Studio MCP operations, and write the delivery report (`<task-slug>-report.md`: QA results, source/output paths, bindings, tested transitions, limitations). All three are required deliverables — a missing report fails the delivery round even when the package passes every gate. Write the report before you stop, not after.
 - [ ] 120. Retain the native source. Compiled package re-import does not preserve every authoring feature.
 - [ ] 121. Deliver a concise gap list.
 - [ ] 122. Do not silently remove a requirement.
