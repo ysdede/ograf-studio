@@ -43,6 +43,19 @@ can be supplied independently. A bypass only changes `enabled` and preserves key
 `remove_effect` removes its keys and links, retaining data fields and unrelated animation.
 `reorder_effects` requires all current IDs exactly once, in the desired top-to-bottom order.
 
+## Drop-shadow ghosting on clipped or grouped children
+
+A drop-shadow on a parent or carrier layer renders through every clipped or grouped child, so a
+shadow meant for one element can appear as faint tinted bars or edges on unrelated children
+("ghost" shadows). Rules:
+
+- Attach the shadow to the single layer that owns the visual, not to a parent/group carrier.
+- For a shadow shared by a group, pass `groupId` to the effect operation instead of relying on a
+  parent layer's stack — one stable effect ID is materialized per member without double-drawing
+  through clipping.
+- If gray or tinted bars appear where none was authored, list the stacks of nearby parents with
+  `ograf_inspect_scene` and remove or scope the inherited shadow before restyling anything else.
+
 ## Parameters and compositing
 
 Read the live capability catalog for current bounds and defaults. Blur/glow/shadow radius is
