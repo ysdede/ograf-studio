@@ -1,107 +1,173 @@
 # Raster and final-output quality workflow
 
-Use this workflow for reference-image reconstruction, raster-bearing graphics and rendered video
-showcases. It supplements the existing native design package and six acceptance gates; it is not
-a second scene format. Run geometry/data/font/runtime checks as usual. Numeric or certification
-PASS alone does not establish visual fidelity, source-media sharpness or final encoded quality.
+This workflow governs raster and final-output quality for reference-image reconstruction, raster-bearing graphics and rendered video showcases.
 
-## 1. Declare quality before authoring
+**Done when:** Every raster, video and delivery claim has measured evidence, and each reported status stays honest.
 
-Use existing `canvas`, `delivery`, asset `intent.use` and `brief.visualReview` fields. In the
-workspace brief, record logical canvas/FPS, requested output dimensions/FPS, alpha intent,
-capture viewport/DPR, expected bitmap dimensions and encoder/downsample policy. Do not add
-unknown keys to the strict design-package or MCP schemas. Attach quality reports and images to
-the existing visual/certification-artifact evidence; no seventh acceptance gate is introduced.
+## Steps
 
-For each raster, record actual decoded source dimensions, the used source-pixel crop after
-fitting/masking, maximum final displayed dimensions and provenance/hash. Put the numeric budget
-in the existing image intent `resolution` string and crop/focal decision in `crop`/`aspect`.
-Text, data labels, shapes and icons should stay native when their appearance is supported.
-Decorative photos/textures can be raster; generated replacement art must be identified as
-reconstructed artwork rather than recovered original detail. Correct explicit semantic mistakes
-such as duplicate compass N labels and record the decision instead of reproducing them blindly.
+The two Python helpers in this file do run in this workspace. Run them. The TypeScript tooling
+in `scripts/design-kit/*.ts` does not run here, because `node_modules/tsx` is absent.
+A helper that reports `"status": "insufficient"` exits 1. That is a check result, not a crash.
 
-## 2. Check effective raster pixels and fitting
+### Declare quality before authoring
 
-`densityX = usedSourcePixelsX / finalDisplayedPixelsX`, likewise Y. Final displayed dimensions
-include parent/module transforms, showcase placement and output scale. Use the minimum density.
-A value below 1 identifies source enlargement; a value at or above 1 is only a pixel-budget check,
-not proof of focus, texture quality, correct filtering or visual fidelity. Measure the used crop,
-not the entire source image. Evaluate the largest intended placement. Record unknown crop bounds
-as unresolved; do not substitute full-image dimensions and claim adequate density.
+- [ ] 1. Run the geometry, data, font and runtime checks as usual.
+      - This workflow supplements the existing native design package and six acceptance gates.
+      - This workflow is not a second scene format.
+      - Numeric or certification PASS alone does not establish visual fidelity.
+      - That PASS alone does not establish source-media sharpness or final encoded quality.
+- [ ] 2. Declare the quality budget before you start authoring.
+      - Use the existing `canvas`, `delivery`, asset `intent.use` and `brief.visualReview` fields.
+      - Record the logical canvas and FPS in the workspace brief.
+      - Record the requested output dimensions and FPS.
+      - Record the alpha intent and the capture viewport and DPR.
+      - Record the expected bitmap dimensions and the encoder and downsample policy.
+      - Do not add unknown keys to the strict design-package schemas.
+      - Do not add unknown keys to the MCP schemas.
+      - Attach quality reports and images to the existing visual and certification-artifact evidence.
+      - This workflow adds no seventh acceptance gate.
+- [ ] 3. Record the raster facts for every raster you use.
+      - Record the actual decoded source dimensions.
+      - Record the used source-pixel crop after fitting and masking.
+      - Record the maximum final displayed dimensions.
+      - Record the provenance and hash.
+      - Put the numeric budget in the existing image intent `resolution` string.
+      - Put the crop and focal decision in `crop` and `aspect`.
+- [ ] 4. Keep native content native, and label reconstructed art.
+      - Keep text, data labels, shapes and icons native when their appearance is supported.
+      - Decorative photos and textures can be raster.
+      - Identify generated replacement art as reconstructed artwork, not recovered original detail.
+      - Correct explicit semantic mistakes, such as duplicate compass N labels.
+      - Record each such correction instead of reproducing the mistake blindly.
 
-```powershell
-python scripts/design-kit/output_quality.py raster --source-width 2000 --source-height 1000 --used-width 1000 --used-height 500 --display-width 600 --display-height 300 --scale 2
-```
+### Check effective raster pixels and fitting
 
-Here logical 600x300 becomes 1200x600 output pixels; the budget is insufficient. Regenerate or
-replace the resource, reduce its placement, or disclose an accepted exception. Never increase a
-numeric tolerance to conceal a fitting defect. Imagegen prompts should request the photographic
-subject, subject placement, aspect and clean plate without baked typography; inspect actual
-returned dimensions/aspect because requested dimensions are not guaranteed.
+- [ ] 5. Compute the effective raster density.
+      - Compute `densityX = usedSourcePixelsX / finalDisplayedPixelsX`.
+      - Compute `densityY` the same way.
+      - Final displayed dimensions include parent and module transforms, showcase placement and output scale.
+      - Use the minimum density.
+- [ ] 6. Read the density value correctly.
+      - A value below 1 identifies source enlargement.
+      - A value at or above 1 is only a pixel-budget check.
+      - That check is not proof of focus, texture quality, correct filtering or visual fidelity.
+- [ ] 7. Measure the used crop, not the whole source image.
+      - Evaluate the largest intended placement.
+      - Record unknown crop bounds as unresolved.
+      - Do not substitute full-image dimensions and claim adequate density.
+- [ ] 8. Run the raster helper to check a fitting example.
+      - The helper command is: `python scripts/design-kit/output_quality.py raster --source-width 2000 --source-height 1000 --used-width 1000 --used-height 500 --display-width 600 --display-height 300 --scale 2`
+      - In the example, logical 600x300 becomes 1200x600 output pixels.
+      - In that example, the budget is insufficient.
+- [ ] 9. Fix an insufficient raster budget.
+      - Regenerate or replace the resource, or reduce its placement.
+      - Alternatively disclose an accepted exception.
+      - Never increase a numeric tolerance to conceal a fitting defect.
+- [ ] 10. Write image-generation prompts without baked typography.
+      - Request the photographic subject, subject placement, aspect and clean plate.
+      - Inspect the actual returned dimensions and aspect.
+      - Requested dimensions are not guaranteed.
+- [ ] 11. Apply the Studio 0.22 image-fit behaviour.
+      - In Studio 0.22, used by Civic/Harbor, ordinary image layers render with `objectFit = contain`.
+      - The source is `packages/ograf-runtime/src/renderElement.ts`.
+      - This behaviour is distinct from Media Cue `visual.fit`.
+      - Do not invent an ordinary-image MCP `cover` property.
+- [ ] 12. Build a fixed cutout correctly.
+      - Use a source-aspect native image frame that covers the intended cutout.
+      - Add a separate exact native path and alpha mask.
+      - Review the coverage and the matte edges on the rendered frame.
+      - Keep the original mask geometry, paint order, data and motion.
+- [ ] 13. Author deliberate integer image frames.
+      - Studio rounded the tested image-frame geometry to integer pixels.
+      - Compare the actual native measurements.
 
-In the Studio 0.22 implementation used by Civic/Harbor, ordinary image layers render with
-`objectFit = contain` (`packages/ograf-runtime/src/renderElement.ts`). This is distinct from
-Media Cue `visual.fit`; do not invent an ordinary-image MCP `cover` property. For a fixed cutout,
-use a source-aspect native image frame that covers the intended cutout and a separate exact
-native path/alpha mask. Review coverage and matte edges on the rendered frame. Studio rounded
-the tested image-frame geometry to integer pixels; author deliberate integer frames and compare
-actual native measurements. Keep the original mask geometry, paint order, data and motion.
+### Inspect the actual encoded video
 
-## 3. Inspect the actual encoded video
+- [ ] 14. Choose the capture and export policy for a 1080p showcase with fine edges.
+      - Prefer 1920x1080 logical capture at DPR2.
+      - Verify the actual 3840x2160 PNGs.
+      - Composite at 4K.
+      - Downsample the opaque composition once with a documented filter.
+      - A true 4K deliverable retains 3840x2160 output.
+      - This policy is not a mandatory 4K native canvas or an OGraf engine change.
+      - Avoid repeatedly resizing transparent overlays.
+- [ ] 15. Record the encode settings.
+      - Record the codec, quality setting, pixel format and any upscaling.
+      - CRF14/yuv420p was the Harbor H.264 showcase choice, not an OGraf standard.
+      - Chroma subsampling can affect colored edges.
+- [ ] 16. Run the video helper to check the encoded file.
+      - The helper command is: `python scripts/design-kit/output_quality.py video --file '<absolute showcase.mp4>' --ffprobe '<absolute ffprobe executable>' --width 3840 --height 2160 --fps 25/1 --frames 2000 --seconds 80`
+      - The helper decodes and counts frames.
+      - The helper checks dimensions, rational FPS, duration and hashes.
+      - The helper does not test alpha, visual sharpness, native timing or all-frame determinism.
+      - Save its JSON stdout as evidence.
+- [ ] 17. Retain frame and overlay evidence.
+      - Retain a lossless overlay PNG.
+      - Retain decoded full-resolution MP4 frames at representative stages.
+      - The representative stages are text, diagonal or mask, photo and media-window.
+      - Review at 1:1 pixels or at an explicitly recorded zoom.
+      - Review over both quiet and busy backgrounds.
+      - Contact sheets are navigation previews, not sharpness evidence.
+- [ ] 18. Diagnose a soft MP4.
+      - Distinguish source pixels, capture scaling, resampling and encoding.
+      - Do not attribute softness to the preview before you inspect the file.
+- [ ] 19. Record exact hashes and commands.
+      - Record the design, package, resource and video hashes and commands.
+      - Distinguish original footage hashes from normalized intermediate clip hashes.
+      - Treat source 4K, upscaled footage and small speaker crops as separate facts.
+      - A 4K container cannot restore lost source detail.
 
-For a 1080p showcase with fine edges, prefer 1920x1080 logical capture at DPR2, verify actual
-3840x2160 PNGs, composite at 4K, then downsample the opaque composition once with a documented
-filter. A true 4K deliverable retains 3840x2160 output. This is capture/export policy, not a
-mandatory 4K native canvas or an OGraf engine change. Avoid repeatedly resizing transparent
-overlays. Record codec, quality setting, pixel format and any upscaling; CRF14/yuv420p was the
-Harbor H.264 showcase choice, not an OGraf standard. Chroma subsampling can affect colored edges.
+### Keep native delivery and showcase scope separate
 
-```powershell
-python scripts/design-kit/output_quality.py video --file '<absolute showcase.mp4>' --ffprobe '<absolute ffprobe executable>' --width 3840 --height 2160 --fps 25/1 --frames 2000 --seconds 80
-```
+- [ ] 20. Keep `.ogs` as the editable master.
+      - `.ograf.zip` import render parity does not prove recovery of authoring-only data.
+      - That data includes groups, guides, constraints and locks.
+      - Record the actual import warnings and losses.
+- [ ] 21. Do not expect FFmpeg video or cat composition to embed Media Cues.
+      - External FFmpeg video and cat composition does not embed Media Cues into the packages.
+- [ ] 22. Use the correct path for required native media delivery.
+      - Use the discovered cue and paint contract.
+      - Use the target hook and profile.
+      - Use actual runtime playback checks.
+      - Media Cues are real-time-only in the current contract.
+- [ ] 23. Declare the exact facts for split windows.
+      - Declare the exact native interiors and fit and focal points.
+      - Declare the source trim and loop, labels and borders, and cue timing.
+- [ ] 24. Prefer adequate used-crop pixels.
+      - Prefer clean single-subject footage with adequate used-crop pixels.
+      - Cropping a multi-panel source can improve framing but reduce resolution.
+      - Respect explicit excluded clips and content.
 
-The helper decodes/counts frames and checks dimensions, rational FPS, duration and hashes. It
-does not test alpha, visual sharpness, native timing or all-frame determinism. Save its JSON
-stdout as evidence. Also retain a lossless overlay PNG and decoded full-resolution MP4 frames
-at representative text, diagonal/mask, photo and media-window stages. Review at 1:1 pixels or
-explicitly recorded zoom, over both quiet and busy backgrounds. Contact sheets are navigation
-previews, not sharpness evidence. If the MP4 is soft, distinguish source pixels, capture scaling,
-resampling and encoding; do not attribute it to the preview without inspecting the file.
+### Preserve honest statuses and performance measurements
 
-Record exact design/package/resource/video hashes and commands. Distinguish original footage
-hashes from normalized intermediate clip hashes. Source 4K, upscaled footage and small speaker
-crops are separate facts; a 4K container cannot restore lost source detail.
-
-## 4. Keep native delivery and showcase scope separate
-
-Retain `.ogs` as the editable master. `.ograf.zip` import render parity does not prove recovery
-of authoring-only groups, guides, constraints or locks; record actual import warnings/losses.
-External FFmpeg video/cat composition does not embed Media Cues into the packages. If native
-media delivery is required, use the discovered cue/paint contract, target hook/profile and actual
-runtime playback checks. Media Cues are real-time-only in the current contract. For split windows,
-declare exact native interiors, fit/focal points, source trim/loop, labels/borders and cue timing.
-Prefer clean single-subject footage with adequate used-crop pixels; cropping a multi-panel source
-may improve framing while reducing its resolution. Respect explicit excluded clips/content.
-
-## 5. Preserve honest statuses and performance measurements
-
-Missing schema is accepted only for a verified zero-field graphic; a malformed/dataful schema
-must still fail. Zero changed bindings in an intentionally no-field asset is a coverage scope
-issue, not permission to add fake fields or suppress other runtime failures. The remaining generic
-changed-binding assertion gap stays documented until independently fixed/tested.
-
-Heartbeat latency is advisory; connected editor state, real operation deadlines and certification
-registry checks remain required. Owned headless browsers are supported by the canonical launcher;
-foregrounding the user's tab is not a general remedy. Keep raw failures and scoped reviewed
-acceptance separate. Human production approval is not granted by these checks.
-
-Measure creative authoring, native build/certification, retries, visual corrections, image
-generation, video rendering and packaging separately. Include wall duration and exact scope;
-count real MCP calls only if instrumented. Do not compare a complete multi-asset certified/video
-delivery to an unmeasured six-minute generation claim or infer runtime FPS from pipeline time.
-Prefer filtered queries and hash-linked reports rather than repeated giant snapshots. Supported
-batch reuse and compact evidence are backlog work; do not bypass isolation, certification or
-invent unsupported reuse flags to make a benchmark faster.
+- [ ] 25. Accept a missing schema only for a verified zero-field graphic.
+      - A malformed or dataful schema must still fail.
+- [ ] 26. Treat zero changed bindings correctly in an intentionally no-field asset.
+      - Zero changed bindings in an intentionally no-field asset is a coverage scope issue.
+      - It is not permission to add fake fields.
+      - It is not permission to suppress other runtime failures.
+      - The remaining generic changed-binding assertion gap stays documented until independently fixed and tested.
+- [ ] 27. Keep the required runtime checks.
+      - Heartbeat latency is advisory.
+      - Connected editor state remains required.
+      - Real operation deadlines remain required.
+      - Certification registry checks remain required.
+- [ ] 28. Use owned headless browsers through the canonical launcher.
+      - Foregrounding the user's tab is not a general remedy.
+- [ ] 29. Keep raw failures and scoped reviewed acceptance separate.
+- [ ] 30. Note that these checks grant no human production approval.
+      - Human production approval is not granted by these checks.
+- [ ] 31. Measure each work type separately.
+      - Measure creative authoring, native build and certification, and retries.
+      - Measure visual corrections, image generation, video rendering and packaging.
+      - Include the wall duration and the exact scope.
+      - Count real MCP calls only if instrumented.
+      - Do not compare a complete multi-asset certified or video delivery to an unmeasured six-minute generation claim.
+      - Do not infer runtime FPS from pipeline time.
+- [ ] 32. Prefer filtered queries and hash-linked reports over giant snapshots.
+      - Supported batch reuse and compact evidence are backlog work.
+      - Do not bypass isolation or certification.
+      - Do not invent unsupported reuse flags to make a benchmark faster.
 
 ## Tested provenance

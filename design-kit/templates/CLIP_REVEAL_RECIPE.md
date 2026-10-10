@@ -1,30 +1,125 @@
 # Native clip-reveal operation template
 
-`clip-reveal-operation.template.json` is a raw-native-operation scenario wrapper for an existing native rectangle and editable text layer. Its `operations` use the native operation form documented by the Studio MCP schemas and authoring core; it is a recipe file, not a verbatim MCP request. Pass `sessionId`, `expectedRevision`, `mode`, and `operations` to `ograf_apply_operations` as supported by the current tool contract, and keep `templateKind` and `expectedReview` as recipe metadata. The sample performs an IN/HOLD/OUT: rectangle width is 1 px at Start (frame 0), 420 px at HOLD/Step (12) and OUT (36), then 1 px at End (48). Editable text opacity is 0 at Start, 1 at HOLD and OUT, and 0 at End. The clip rectangle stays transparent and at its existing opacity (normally 1), so its transparent paint does not hide its clipped child.
+This file gives the recipe for one clip-reveal effect on an existing native rectangle and an editable text layer.
 
-The sample assumes the current composition maps frames 0, 12, 36, and 48 to Start, HOLD/Step, OUT, and End, and that 420 px covers the intended text. Read the active native project first and adjust those numeric values to its real geometry and lifecycle. Keep width strictly positive; native authoring validation rejects zero or negative dimensions. The text remains a native text element and is not converted to outlines.
+**Done when:** `ograf_apply_operations` accepts the operations, and `sample_tracks` shows the rectangle sweep and text fade at the landmark frames.
+
+## What the template is
+
+- [ ] 1. Use `clip-reveal-operation.template.json` as a raw-native-operation scenario wrapper.
+      - The wrapper targets one existing native rectangle and one editable text layer.
+      - The `operations` use the native operation form.
+      - The Studio MCP schemas document that form.
+      - The authoring core documents that form too.
+      - The file is a recipe, not a verbatim MCP request.
+- [ ] 2. Pass `sessionId`, `expectedRevision`, `mode` and `operations` to `ograf_apply_operations`.
+      - The current tool contract supports these four fields.
+      - Keep `templateKind` and `expectedReview` as recipe metadata.
+- [ ] 3. Apply the sample IN/HOLD/OUT.
+      - Start (frame 0): rectangle width 1 px.
+      - HOLD/Step (frame 12): rectangle width 420 px.
+      - OUT (frame 36): rectangle width 420 px.
+      - End (frame 48): rectangle width 1 px.
+- [ ] 4. Apply the sample text opacity.
+      - Start (frame 0): opacity 0.
+      - HOLD (frame 12): opacity 1.
+      - OUT (frame 36): opacity 1.
+      - End (frame 48): opacity 0.
+- [ ] 5. Keep the clip rectangle transparent and at its existing opacity.
+      - The existing opacity is 1 in the normal case.
+      - The transparent paint does not hide the clipped child.
+- [ ] 6. Confirm the sample assumptions.
+      - The sample assumes the composition maps frames 0, 12, 36 and 48 to Start, HOLD/Step, OUT and End.
+      - The sample assumes 420 px covers the intended text.
+- [ ] 7. Read the active native project first.
+      - Adjust those numeric values to its real geometry and lifecycle.
+      - Keep width strictly positive.
+      - Native authoring validation rejects zero or negative dimensions.
+- [ ] 8. Keep the text as a native text element.
+      - Do not convert the text to outlines.
 
 ## Operation keys
 
-- `templateKind`, `mode`, `sessionId`, and `expectedRevision` form the scenario wrapper used by the timeline-motion recipe. Keep `mode` at `dry-run` for the first call; use the revision returned by the current project read.
-- Each operation's `type` selects the native authoring operation. `compositionId` scopes it; `layerId` selects the exact native layer. The Zod fields `layerId` and `layerName` are individually optional, but the MCP adapter requires exactly one for layer-targeted operations and rejects passing both. This template uses `layerId` only. If using `layerName`, the resolver requires exactly one current-project match and converts it to the native layer ID before applying.
-- `update_element.patch.fill` sets the rectangle paint to the CSS transparent color. This changes paint only; it does not change the rectangle into a mask-only or synthetic model object.
-- `set_layer_layout.clipChildren: true` enables rectangular clipping by the parent's animated bounds. `set_layer_layout.parentId` links the editable text layer as a direct child of that clipping rectangle. This parent relationship is separate from `groupId` and timeline folders.
-- `set_property_track.property` selects one animatable native property. `keys` are absolute composition frames; each key has a frame, numeric value, and optional easing. The destination key's easing governs the interval leading into that key. `replace: true` replaces the existing track for that one layer/property.
-- `expectedReview` records preconditions and evidence to inspect; it is review guidance, not an executable operation or a claim that evidence has passed.
+- [ ] 9. Set the scenario wrapper with `templateKind`, `mode`, `sessionId` and `expectedRevision`.
+      - The timeline-motion recipe uses the same wrapper.
+      - Keep `mode` at `dry-run` for the first call.
+      - Use the revision that the current project read returns.
+- [ ] 10. Select one native authoring operation with each operation's `type`.
+      - `compositionId` scopes the operation.
+      - `layerId` selects the exact native layer.
+      - The Zod fields `layerId` and `layerName` are individually optional.
+      - The MCP adapter requires exactly one field for a layer-targeted operation.
+      - The MCP adapter rejects both fields together.
+      - This template uses `layerId` only.
+      - If you use `layerName`, the resolver requires exactly one current-project match.
+      - The resolver converts that match to the native layer ID before it applies.
+- [ ] 11. Set the rectangle paint with `update_element.patch.fill` to the CSS transparent color.
+      - This changes paint only.
+      - It does not make the rectangle a mask-only object.
+      - It does not make the rectangle a synthetic model object.
+- [ ] 12. Enable rectangular clipping with `set_layer_layout.clipChildren: true`.
+      - The clipping follows the parent's animated bounds.
+- [ ] 13. Link the editable text layer with `set_layer_layout.parentId`.
+      - The text layer becomes a direct child of the clipping rectangle.
+      - This parent relationship is separate from `groupId`.
+      - This parent relationship is separate from timeline folders.
+- [ ] 14. Select one animatable native property with `set_property_track.property`.
+      - `keys` are absolute composition frames.
+      - Each key has a frame, a numeric value and an optional easing.
+      - The destination key's easing governs the interval into that key.
+      - `replace: true` replaces the existing track for that one layer/property.
+- [ ] 15. Record the preconditions and the evidence to inspect with `expectedReview`.
+      - It is review guidance.
+      - It is not an executable operation.
+      - It is not a claim that evidence has passed.
 
 ## Native IDs versus design-kit aliases
 
-Every `<native-…-from-current-project-read>` string is a placeholder. Replace it with the actual native ID returned from the current project read before sending the operations to `ograf_apply_operations`; also replace `expectedRevision: 0` with the read revision. Angle-bracket placeholders pass basic JSON string shape checks but are deliberately unresolved, so this file is not ready to apply as-is.
-
-Design-kit package batches have a separate convenience resolver: values such as `$layer:headline` or `$step:0` are symbolic aliases that the design-kit builder resolves to current native IDs at batch boundaries. They are not native IDs and are not accepted as replacements in a raw MCP scenario. This template uses no design-kit aliases. For raw native operation shape, the reference scenario remains `design-kit/templates/timeline-motion-scenario.template.json`; authoritative operation fields are in `packages/agent-tools/src/schemas.ts` and operation behavior in `packages/authoring-core/src/operations.ts`.
+- [ ] 16. Treat every `<native-…-from-current-project-read>` string as a placeholder.
+      - Replace it with the actual native ID from the current project read.
+      - Do this before you send the operations to `ograf_apply_operations`.
+      - Also replace `expectedRevision: 0` with the read revision.
+- [ ] 17. Do not rely on an angle-bracket placeholder.
+      - It passes basic JSON string shape checks.
+      - It is deliberately unresolved.
+      - Therefore this file is not ready to apply as-is.
+- [ ] 18. Use the design-kit convenience resolver for a package batch only.
+      - The builder resolves values such as `$layer:headline` or `$step:0` to current native IDs.
+      - The builder resolves them at batch boundaries.
+      - These values are symbolic aliases, not native IDs.
+      - A raw MCP scenario does not accept them as replacements.
+      - This template uses no design-kit aliases.
+- [ ] 19. Use the reference scenario `design-kit/templates/timeline-motion-scenario.template.json` for raw native operation shape.
+      - Authoritative operation fields are in `packages/agent-tools/src/schemas.ts`.
+      - Operation behavior is in `packages/authoring-core/src/operations.ts`.
 
 ## Evidence boundary
 
-Run `get_project` for current IDs, layer types, revision, lifecycle frames, and existing tracks; run `apply_operations` in dry-run mode and review validation/warnings; then inspect `sample_tracks` at the stated landmarks and an in-between frame. A numeric pass confirms authored values and sampling only. Visual playback, editor scheduling, and export/reimport need their own evidence.
-
-When adapting this operation list into a design-kit package, check the package's current capability-to-usedDomains mapping and declare the required domains consistently. Raw ograf_apply_operations validates the operation payload against native operation schemas; it does not receive or validate a design-kit package envelope or its usedDomains.
+- [ ] 20. Call `get_project` for the current IDs, layer types, revision, lifecycle frames and existing tracks.
+- [ ] 21. Call `apply_operations` in dry-run mode.
+      - Review the validation results and the warnings.
+- [ ] 22. Inspect `sample_tracks` at the stated landmarks and at one in-between frame.
+- [ ] 23. Treat a numeric pass as confirmation of authored values and sampling only.
+      - Visual playback needs its own evidence.
+      - Editor scheduling needs its own evidence.
+      - Export and reimport need their own evidence.
+- [ ] 24. Check the package's current capability-to-usedDomains mapping when you adapt this operation list into a design-kit package.
+      - Declare the required domains consistently.
+      - Raw `ograf_apply_operations` validates the operation payload against native operation schemas.
+      - It does not receive a design-kit package envelope.
+      - It does not validate the usedDomains of that envelope.
 
 ## If creating the clip controller
 
-This recipe assumes both native layers already exist. Design-kit symbolic aliases resolve from the project snapshot before the complete batch executes, so a newly added controller cannot be addressed by `$layer:clip-window` inside the same batch that creates it. Put controller creation in one batch, then set `clipChildren` and the text layer's `parentId` in a later batch after the new ID can be resolved. The raw MCP equivalent is to call `add_layer`, take the returned native layer ID, then submit the layout operation with that ID in a subsequent `apply_operations` call.
+- [ ] 25. Assume both native layers already exist.
+      - This recipe makes that assumption.
+- [ ] 26. Split controller creation and layout into separate batches.
+      - Design-kit symbolic aliases resolve from the project snapshot before the complete batch executes.
+      - Therefore `$layer:clip-window` cannot address a newly added controller in the same batch that creates it.
+- [ ] 27. Put controller creation in one batch.
+- [ ] 28. Set `clipChildren` and the text layer's `parentId` in a later batch.
+      - Wait until the new ID can be resolved.
+- [ ] 29. Use the raw MCP equivalent when you cannot use a batch.
+      - Call `add_layer`.
+      - Take the returned native layer ID.
+      - Then submit the layout operation with that ID in a subsequent `apply_operations` call.

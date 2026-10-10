@@ -1,6 +1,13 @@
 # SF102 raster HQ v2 — built-in imagegen
 
-Mode: edit from original local raster references. Originals and generated originals retained. Full opaque plates, then exact native path masks from `evidence/photo-extraction.json`. Text and primary geometry remain native.
+This file holds the image-generation prompts that rebuild the SF102 raster plates from the original references.
+
+**Done when:** you have used every prompt below to make its raster plate, and the original rasters are retained.
+
+Mode: edit from the original local raster references. The workflow retains the originals and the
+generated originals. It builds the full opaque plates first, then applies the exact native path masks
+from `evidence/photo-extraction.json`. That path is absent in this workspace. Text and primary
+geometry stay native.
 
 ## Chapter coast
 
@@ -20,8 +27,11 @@ Use case: precise-object-edit. Reconstruct highresolution clean Maine/New Englan
 
 ## Workflow findings
 
-- Raster assessment must compare the used source pixels with final displayed dimensions; transparent canvas dimensions overstate useful source detail.
-- Keep artwork plates free of baked typography. Native masks give exact numeric geometry without relying on generated alpha edges.
-- `$layer:` references resolve at batch boundaries; put parent references after the creation batch.
+- A raster assessment must compare the used source pixels with the final displayed dimensions.
+  Transparent canvas dimensions overstate the useful source detail.
+- Keep artwork plates free of baked typography. Native masks give exact numeric geometry. They do
+  not rely on generated alpha edges.
+- `$layer:` references resolve at batch boundaries. Put parent references after the creation batch.
 - Fictional regenerated cartography is decorative. Do not treat AI reconstruction as geographic data.
-- Four largest enlargement cases upgraded here; other original raster fragments remain in v1 quality, and the sailing promo already has a generated high-resolution source.
+- This work upgraded the four largest enlargement cases. The other original raster fragments remain
+  in v1 quality. The sailing promo already has a generated high-resolution source.

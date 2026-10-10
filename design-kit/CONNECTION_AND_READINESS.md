@@ -1,68 +1,94 @@
 # Connected workspace and readiness diagnostics
 
-`diagnoseConnectedWorkspace` is a bounded, read-only helper for a design-kit process that already
-has the current source identity and generated `source-lock.json`. It consumes those existing
-objects instead of maintaining another source hashing or contract implementation.
+This file describes the bounded, read-only `diagnoseConnectedWorkspace` helper and the three separate facts it reports.
 
-It reports three separate facts:
+**Done when:** the diagnostic reports the source contract, the workspace identity, and the editor readiness state.
 
-- **Source contract match:** current `studioVersion` and `sourceDigest` equal the generated lock.
-  A stale version or digest throws `stale-source-lock` before contacting the server.
-- **Endpoint workspace identity:** the only accepted endpoint is loopback `/mcp`. Its paired
-  `/health` response must name `workspaceRoot`, and both that path and the caller's expected root
-  must resolve on the local machine to the same real path. Unknown or different roots fail closed.
-- **Connection and editor readiness:** successful capability retrieval establishes MCP transport
-  connectivity. `editor.connected`, `editor.responsive`, and `editor.certificationReady` are copied
-  independently from the existing `ograf_get_capabilities` response. A reachable server can
-  therefore report an unresponsive or uncertifiable editor without being mislabeled disconnected.
+## Steps
 
-The current `/health` route exposes `{ ok, editorConnected, workspaceRoot }`; capability responses
-expose the `editor` health object with the three editor readiness booleans. The endpoint does not
-publish its own Studio source version or digest, so this helper does not claim to verify the running
-server's code revision. It validates the calling kit's lock and the actual workspace root served by
-the endpoint. A later protocol change could publish source identity if server-code parity is needed.
-
-## Root selection
-
-The reusable diagnostic accepts an explicit `expectedWorkspaceRoot`, but the CLI wrapper binds it to
-the actual `kit.repo`. The CLI does not support matching arbitrary external roots or copying any
-skill, contract, package, or configuration. An unresolvable or different endpoint root fails closed.
-Path casing follows the current host by default (case-insensitive on Windows, case-sensitive on
-POSIX). Tests and callers that need deterministic behavior can pass `pathPlatform` explicitly.
-Endpoint credentials, query parameters, and fragments are rejected. The default `/health` fetch
-aborts after five seconds; SDK capability reads should also use the caller's normal bounded request
-timeout.
-
-## CLI integration in `scripts/design-kit/cli.ts`
-
-`diagnose [--url <loopback/mcp>] [--require transport|editor|certification]` runs a read-only
-preflight. Its default threshold is `transport`; the command prints source, workspace, transport,
-editor, and required-threshold state as JSON. It exits nonzero if the selected threshold is not met.
-The transport threshold requires successful identity checks and a working MCP capabilities request.
-The editor threshold additionally requires `editor.connected && editor.responsive`; certification
-requires `editor.certificationReady`.
-
-`apply <design.json> [--url <loopback/mcp>]` calls `verifiedConnection` before `buildPackage`, so
-workspace/lock mismatches fail before session creation. Its summary includes the readiness report.
-`validate` keeps the isolated in-memory connection and existing cleanup behavior. `snapshot`,
-`check-lock`, `init-workspace`, and `migrate-v1` retain their existing behavior.
-
-`verifiedConnection` calls the existing `sourceIdentity()`, reads the generated source lock, checks
-the paired `/health` route and real workspace root, then lazily opens MCP and calls
-`ograf_get_capabilities` with `sections: ['editor']`. The SDK connection handshake and capability request each have a 5-second timeout and
-5-second total timeout, using the shared kit connection/result parser. If the capability preflight fails after connect, it closes the client
-before returning the error. It does not claim that the endpoint's running source digest matches the
-local checkout because the current server schema does not expose that identity.
-
-Run from the current repository root. The dedicated design-kit config is required because the
-root Vitest configuration only selects application/package tests:
-
-```powershell
-node node_modules/vitest/vitest.mjs run --config scripts/design-kit/vitest.config.ts scripts/design-kit/diagnostics.test.ts scripts/design-kit/live-connection.test.ts
-```
-
-The tests cover lock staleness, wrong workspace, endpoint restrictions, unknown roots,
-case-sensitive path comparison, contradictory readiness, connection ordering/cleanup, threshold
-behavior, and connected-but-unready editor state.
-
-Because the current source identity includes scripts/design-kit/, integrating these files changes the source digest. Regenerate the existing source lock and review the generated contract after integration; this helper does not perform that write.
+- [ ] 1. Run `diagnoseConnectedWorkspace` inside a design-kit process.
+      - The helper is bounded and read-only.
+      - The process must already have the current source identity and the generated `source-lock.json`.
+      - Expect: the helper consumes those existing objects.
+      - The helper adds no other source hashing or contract implementation.
+- [ ] 2. Read the three separate facts the helper reports.
+      - The facts are the source contract match, the endpoint workspace identity, and the connection and editor readiness.
+- [ ] 3. Check the source contract match.
+      - The current `studioVersion` and `sourceDigest` must equal the generated lock.
+      - A stale version or digest throws `stale-source-lock` before the helper contacts the server.
+      - If it fails: regenerate the source lock after integration. See step 18.
+- [ ] 4. Check the endpoint workspace identity.
+      - The only accepted endpoint is loopback `/mcp`.
+      - The paired `/health` response must name `workspaceRoot`.
+      - That path and the caller's expected root must resolve to the same real path on the local machine.
+      - Unknown or different roots fail closed.
+- [ ] 5. Read the connection and editor readiness.
+      - Successful capability retrieval establishes MCP transport connectivity.
+      - The helper copies `editor.connected`, `editor.responsive`, and `editor.certificationReady` independently from the existing `ograf_get_capabilities` response.
+      - Expect: a reachable server can report an unresponsive or uncertifiable editor.
+      - The helper does not mislabel that server as disconnected.
+- [ ] 6. Read the state the endpoint publishes.
+      - The current `/health` route exposes `{ ok, editorConnected, workspaceRoot }`.
+      - Capability responses expose the `editor` health object with the three editor readiness booleans.
+      - The endpoint does not publish its own Studio source version or digest.
+      - So the helper does not claim to verify the running server's code revision.
+- [ ] 7. Confirm what the helper validates.
+      - It validates the calling kit's lock and the actual workspace root served by the endpoint.
+      - A later protocol change could publish source identity if server-code parity is needed.
+- [ ] 8. Pass the expected workspace root.
+      - The reusable diagnostic accepts an explicit `expectedWorkspaceRoot`.
+      - The CLI wrapper binds it to the actual `kit.repo`.
+      - The CLI does not match arbitrary external roots.
+      - The CLI does not copy any skill, contract, package, or configuration.
+      - An unresolvable or different endpoint root fails closed.
+- [ ] 9. Set the path-casing and rejection rules.
+      - Path casing follows the current host by default.
+      - The host is case-insensitive on Windows and case-sensitive on POSIX.
+      - Tests and callers can pass `pathPlatform` explicitly for deterministic behavior.
+      - The endpoint rejects credentials, query parameters, and fragments.
+- [ ] 10. Bound the network timeout.
+      - The default `/health` fetch aborts after five seconds.
+      - Use the caller's normal bounded request timeout for SDK capability reads.
+- [ ] 11. Run the `diagnose` preflight in `scripts/design-kit/cli.ts`.
+      - Run: `diagnose [--url <loopback/mcp>] [--require transport|editor|certification]`
+      - The command is a read-only preflight.
+      - The default threshold is `transport`.
+      - The command prints source, workspace, transport, editor, and required-threshold state as JSON.
+      - If it fails: the command exits nonzero when the selected threshold is not met.
+- [ ] 12. Apply the threshold rules.
+      - The transport threshold requires successful identity checks and a working MCP capabilities request.
+      - The editor threshold additionally requires `editor.connected && editor.responsive`.
+      - The certification threshold requires `editor.certificationReady`.
+- [ ] 13. Run `apply` with a design package.
+      - Run: `apply <design.json> [--url <loopback/mcp>]`
+      - The command calls `verifiedConnection` before `buildPackage`.
+      - Expect: a workspace or lock mismatch fails before session creation.
+      - The summary includes the readiness report.
+- [ ] 14. Keep the other commands unchanged.
+      - `validate` keeps the isolated in-memory connection and its existing cleanup behavior.
+      - `snapshot`, `check-lock`, `init-workspace`, and `migrate-v1` retain their existing behavior.
+- [ ] 15. Trace `verifiedConnection`.
+      - It calls the existing `sourceIdentity()`.
+      - It reads the generated source lock.
+      - It checks the paired `/health` route and the real workspace root.
+      - It then lazily opens MCP and calls `ograf_get_capabilities` with `sections: ['editor']`.
+      - It uses the shared kit connection/result parser.
+- [ ] 16. Know the connection timeouts.
+      - The SDK connection handshake has a 5-second timeout.
+      - The capability request has a 5-second timeout and a 5-second total timeout.
+      - If the capability preflight fails after connect: the helper closes the client before it returns the error.
+      - The helper does not claim the endpoint's running source digest matches the local checkout.
+      - The current server schema does not expose that identity.
+- [ ] 17. Run the diagnostics tests from the current repository root.
+      - Run: `node node_modules/vitest/vitest.mjs run --config scripts/design-kit/vitest.config.ts scripts/design-kit/diagnostics.test.ts scripts/design-kit/live-connection.test.ts`
+      - This command cannot run in this workspace.
+      - `node_modules/vitest/vitest.mjs` does not resolve. That path is absent in this workspace.
+      - The dedicated design-kit config is required because the root Vitest configuration only selects application/package tests.
+      - Expect: the tests pass.
+- [ ] 18. Confirm the test coverage.
+      - The tests cover lock staleness, wrong workspace, endpoint restrictions, unknown roots, and case-sensitive path comparison.
+      - The tests also cover contradictory readiness, connection ordering and cleanup, threshold behavior, and connected-but-unready editor state.
+- [ ] 19. Regenerate the source lock after integration.
+      - The current source identity includes `scripts/design-kit/`, so integrating these files changes the source digest.
+      - Regenerate the existing source lock and review the generated contract after integration.
+      - This helper does not perform that write.

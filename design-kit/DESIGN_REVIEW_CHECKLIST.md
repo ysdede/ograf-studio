@@ -1,51 +1,266 @@
 # Designer completeness review
 
-Record a decision for every applicable row: **used**, **not needed — reason**, or **blocked — missing
-capability/asset/decision**. Copy design-specific unresolved items into `brief.limitations` and visual
-questions into `brief.visualReview`. This is a creative/production checklist, not a claim that all
-these controls exist in OGraf. Only native-supported behavior goes into operations.
+Use this checklist to review a design for completeness before delivery.
 
-| Domain           | Decisions that must not be implicit                                                                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Intended use     | Program/audience, graphic purpose, art direction, hierarchy, reference authority, delivery profile and operator context.                                                                           |
-| Canvas           | Logical resolution, FPS, pixel aspect expectation, alpha intent, intended output/color environment, title/action safe exceptions. Studio does not expose a complete HDR/color-management workflow. |
-| Geometry         | Exact boxes, anchors, spacing, alignment, paint order, negative space, intentional overlap, safe bounds, rotation origins, responsive resize behavior.                                             |
-| Typography       | Actual font files/families/styles/weights, license, case, line breaks, tracking, line height, minimum readable size, fitting mode, ellipsis policy and permitted fallback.                         |
-| Language         | Turkish characters and other required glyphs, longest real names, multi-line copy, numeral punctuation, RTL/shaping needs. Verify in the browser rather than infer from Unicode acceptance.        |
-| Brand            | Palette and typography tokens, token links, use of theme variants, live palette fields, asset identities, distinction between artwork and external video bed.                                      |
-| Assets           | Every logo/portrait/background/icon exists, checksum and provenance, crop/aspect intent, transparency, missing-image behavior, resolution adequacy, resource size.                                 |
-| Native structure | Which element type implements each visible part, semantic names, group/parent/mask differences, components/prototypes, unsupported visual techniques.                                              |
-| Data             | Field key/type/default/required/description, nested shape, options, bounds, strings/arrays capacity, source paths, targets, value maps, zero/false/empty handling.                                 |
-| Data updates     | Replacement versus merge, smallest root field for animation locality, complete nested update payloads, rapid/repeated updates, out-of-order operator input expectations.                           |
-| Motion           | FPS and integral frames, Start/Steps/End, reveals rather than accidental fades, stagger, easing/overshoot, frame endpoints, optional expanded states, reverse/skip behavior.                       |
-| Hold / loops     | Static hold or loop, local phase, activation, duration/count, intentional wrap mask, seam/end equality and rewind determinism. A static screenshot cannot specify motion.                          |
-| Collections      | Object-item schema, grouped contiguous prototype, capacity, offsets, sort keys, stable item keys, page selection, truncation, empty/full/over-capacity payloads, clipping and count changes.       |
-| Masks / effects  | Source versus target, alpha/path/inversion, source visibility, chains, blur/stroke/shadow extents, blend behavior against available internal layers.                                               |
-| Actions          | Supported play/stop/update schedules, custom action payload/loop/text/media behavior and skipAnimation, external production cues such as source switching and who implements them.                 |
-| Operator UX      | Descriptive labels, constraints, safe defaults, editable versus fixed content, source filename versus package name, project/recipe distinction.                                                    |
-| Performance      | Target playout environment, simultaneous graphics, resource/decode cost, layer/effect/collection count, long-running loops and memory. No FPS/performance promise from schema validation.          |
-| Interchange      | Required editability, native source retained, fonts/resources preserved, compiled re-import losses accepted or tested, output profile.                                                             |
-| Acceptance       | Geometry metrics with tolerances; correct data-resolution assertions; browser font/fit; realtime updates; deterministic seeks; visual review; final certification.                                 |
+**Done when:** you recorded a decision for every applicable item below.
 
-Additional 0.22 decisions:
+## Rules
 
-- Shader source/license, supported inputs, pragma controls, numeric channel paths, key/data precedence.
-- Media/audio source, target layer, trim/speed, trigger, retrigger, cut/crossfade, failure policy,
-  live-source hook and real-time output requirement; sound timing must be measured in playback.
-- Visual-rule trigger, conditions, target IDs, order/conflicts, state versus event lifetime, delay,
-  reset and pointer versus scheduled behavior.
-- Rich-text runs, text animation; auto-layout size/gap/wrapping behavior; motion-path source and seek;
-  stretchInsets; motion-preset side replacement and phase retiming effects on hand-authored keys.
+- Record a decision for every applicable item: **used**, **not needed — reason**, or **blocked — missing capability/asset/decision**.
+- A decision must not be implicit.
+- Copy design-specific unresolved items into `brief.limitations`.
+- Copy visual questions into `brief.visualReview`.
+- For each blocked requirement, give the exact gap and a reviewable proposal.
+- Do not check all items as complete merely because a package validates.
+- Use source measurements for geometry.
+- Use the reference for art direction.
+- When they conflict, explain the chosen interpretation before you change the design.
+- Only native-supported behavior goes into operations.
+- This is a creative/production checklist, not a claim that all these controls exist in OGraf.
 
-For each blocked requirement give the exact gap and a reviewable proposal. Do not check all rows as
-complete merely because a package validates. Use source measurements for geometry; use the reference
-for art direction; when they conflict, explain the chosen interpretation before changing the design.
+## Review items
+
+- [ ] 1. Record the **Intended use** decisions below.
+      - Program/audience
+      - Graphic purpose
+      - Art direction
+      - Hierarchy
+      - Reference authority
+      - Delivery profile
+      - Operator context
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 2. Record the **Canvas** decisions below.
+      - Logical resolution
+      - FPS
+      - Pixel aspect expectation
+      - Alpha intent
+      - Intended output/color environment
+      - Title/action safe exceptions
+      - Note: Studio does not expose a complete HDR/color-management workflow.
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 3. Record the **Geometry** decisions below.
+      - Exact boxes
+      - Anchors
+      - Spacing
+      - Alignment
+      - Paint order
+      - Negative space
+      - Intentional overlap
+      - Safe bounds
+      - Rotation origins
+      - Responsive resize behavior
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 4. Record the **Typography** decisions below.
+      - Actual font files/families/styles/weights
+      - License
+      - Case
+      - Line breaks
+      - Tracking
+      - Line height
+      - Minimum readable size
+      - Fitting mode
+      - Ellipsis policy and permitted fallback
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 5. Record the **Language** decisions below.
+      - Turkish characters and other required glyphs
+      - Longest real names
+      - Multi-line copy
+      - Numeral punctuation
+      - RTL/shaping needs
+      - Note: Verify in the browser rather than infer from Unicode acceptance.
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 6. Record the **Brand** decisions below.
+      - Palette and typography tokens
+      - Token links
+      - Use of theme variants
+      - Live palette fields
+      - Asset identities
+      - Distinction between artwork and external video bed
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 7. Record the **Assets** decisions below.
+      - Every logo/portrait/background/icon exists
+      - Checksum and provenance
+      - Crop/aspect intent
+      - Transparency
+      - Missing-image behavior
+      - Resolution adequacy
+      - Resource size
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 8. Record the **Native structure** decisions below.
+      - Which element type implements each visible part
+      - Semantic names
+      - Group/parent/mask differences
+      - Components/prototypes
+      - Unsupported visual techniques
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 9. Record the **Data** decisions below.
+      - Field key/type/default/required/description
+      - Nested shape
+      - Options
+      - Bounds
+      - Strings/arrays capacity
+      - Source paths
+      - Targets
+      - Value maps
+      - Zero/false/empty handling
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 10. Record the **Data updates** decisions below.
+      - Replacement versus merge
+      - Smallest root field for animation locality
+      - Complete nested update payloads
+      - Rapid/repeated updates
+      - Out-of-order operator input expectations
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 11. Record the **Motion** decisions below.
+      - FPS and integral frames
+      - Start/Steps/End
+      - Reveals rather than accidental fades
+      - Stagger
+      - Easing/overshoot
+      - Frame endpoints
+      - Optional expanded states
+      - Reverse/skip behavior
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 12. Record the **Hold / loops** decisions below.
+      - Static hold or loop
+      - Local phase
+      - Activation
+      - Duration/count
+      - Intentional wrap mask
+      - Seam/end equality and rewind determinism
+      - Note: A static screenshot cannot specify motion.
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 13. Record the **Collections** decisions below.
+      - Object-item schema
+      - Grouped contiguous prototype
+      - Capacity
+      - Offsets
+      - Sort keys
+      - Stable item keys
+      - Page selection
+      - Truncation
+      - Empty/full/over-capacity payloads
+      - Clipping and count changes
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 14. Record the **Masks / effects** decisions below.
+      - Source versus target
+      - Alpha/path/inversion
+      - Source visibility
+      - Chains
+      - Blur/stroke/shadow extents
+      - Blend behavior against available internal layers
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 15. Record the **Actions** decisions below.
+      - Supported play/stop/update schedules
+      - Custom action payload/loop/text/media behavior and skipAnimation
+      - External production cues such as source switching and who implements them
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 16. Record the **Operator UX** decisions below.
+      - Descriptive labels
+      - Constraints
+      - Safe defaults
+      - Editable versus fixed content
+      - Source filename versus package name
+      - Project/recipe distinction
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 17. Record the **Performance** decisions below.
+      - Target playout environment
+      - Simultaneous graphics
+      - Resource/decode cost
+      - Layer/effect/collection count
+      - Long-running loops and memory
+      - Note: Schema validation gives no FPS/performance promise.
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 18. Record the **Interchange** decisions below.
+      - Required editability
+      - Native source retained
+      - Fonts/resources preserved
+      - Compiled re-import losses accepted or tested
+      - Output profile
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 19. Record the **Acceptance** decisions below.
+      - Geometry metrics with tolerances
+      - Correct data-resolution assertions
+      - Browser font/fit
+      - Realtime updates
+      - Deterministic seeks
+      - Visual review
+      - Final certification
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+
+### Additional 0.22 decisions
+
+- [ ] 20. Record the **Shader** decisions below.
+      - Shader source/license
+      - Supported inputs
+      - Pragma controls
+      - Numeric channel paths
+      - Key/data precedence
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 21. Record the **Media/audio** decisions below.
+      - Media/audio source
+      - Target layer
+      - Trim/speed
+      - Trigger
+      - Retrigger
+      - Cut/crossfade
+      - Failure policy
+      - Live-source hook and real-time output requirement
+      - Note: Measure sound timing in playback.
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 22. Record the **Visual-rule** decisions below.
+      - Visual-rule trigger
+      - Conditions
+      - Target IDs
+      - Order/conflicts
+      - State versus event lifetime
+      - Delay
+      - Reset
+      - Pointer versus scheduled behavior
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
+- [ ] 23. Record the **Rich text, layout and motion** decisions below.
+      - Rich-text runs
+      - Text animation
+      - Auto-layout size/gap/wrapping behavior
+      - Motion-path source and seek
+      - stretchInsets
+      - Motion-preset side replacement and phase retiming effects on hand-authored keys
+      - Expect: each decision above is recorded — used, not needed, or blocked.
+      - If it fails: record the missing decision, or mark it blocked with the exact gap and a reviewable proposal.
 
 ## Raster/video quality closeout
 
-For relevant rows, complete [OUTPUT_QUALITY_WORKFLOW.md](OUTPUT_QUALITY_WORKFLOW.md): used-crop
-pixel budget at maximum placement; exact native fit/mask and measured geometry; semantic reference
-corrections; actual capture/output/encoding settings; decoded full-size video edge/photo review;
-source versus normalized media hashes; native cue versus external composite scope; `.ogs` master
-versus recovered package metadata; separate authoring/certification/render timings. Do not grant
-visual acceptance from numeric/certification PASS or claim quality from a contact sheet.
+- [ ] 24. For relevant items, complete [OUTPUT_QUALITY_WORKFLOW.md](OUTPUT_QUALITY_WORKFLOW.md):
+      - Used-crop pixel budget at maximum placement
+      - Exact native fit/mask and measured geometry
+      - Semantic reference corrections
+      - Actual capture/output/encoding settings
+      - Decoded full-size video edge/photo review
+      - Source versus normalized media hashes
+      - Native cue versus external composite scope
+      - `.ogs` master versus recovered package metadata
+      - Separate authoring/certification/render timings
+      - Expect: a completed closeout record for each relevant item.
+      - If it fails: do not grant visual acceptance from numeric/certification PASS. Do not claim quality from a contact sheet.

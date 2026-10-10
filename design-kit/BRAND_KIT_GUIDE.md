@@ -1,91 +1,238 @@
-# Brand Kit authoring guide for creative agents
+# Brand Kit authoring guide
 
-**Evidence boundary.** This guide describes the current checked-out source contract visible on 2026-10-01. Source declarations and in-memory tests establish model behavior; they do not establish that a live editor session is connected, that a browser rendered a particular project, that an OGraf artifact was certified, or that a downstream playout renderer matches Studio. Treat every acceptance claim as artifact- and version-specific.
+This file tells a creative agent how to author the OGraf `brandKit`.
 
-## brandKit
+**Done when:** your token, palette, style-pack and binding edits match the native contract, and you can name every remaining unproven claim.
 
-## Start with the native scene and current capability contract
+## Evidence boundary
 
-Use `ograf_get_capabilities` with `sections:["designSystem"]` to discover the running server's current Brand Kit API and catalog. Read the live composition through `ograf_get_project` or `ograf_inspect_scene` before editing. Keep the returned composition ID, revision, layer IDs and field IDs. Apply a revision-checked `ograf_apply_operations` batch; use preview/propose for visually consequential palette or type changes. Inspect the result, validate it, and certify only when the editor reports certification-ready. The repository workflow and exact readiness boundaries are in `skills/ograf-authoring/SKILL.md`.
+- [ ] 1. This guide describes the checked-out source contract visible on 2026-10-01.
+- [ ] 2. Source declarations and in-memory tests establish model behavior.
+- [ ] 3. They do not establish that a live editor session is connected.
+- [ ] 4. They do not establish that a browser rendered a particular project.
+- [ ] 5. They do not establish that OGraf certified an artifact.
+- [ ] 6. They do not establish that a downstream playout renderer matches Studio.
+- [ ] 7. Treat every acceptance claim as artifact-specific and version-specific.
 
-The canonical scene model is `packages/scene-model/src/types.ts`; mutation/compatibility semantics are in `designSystem.ts`, `stylePacks.ts`, `stylePackPalette.ts`, `stylePackColorLinks.ts` and `stylePackRestore.ts`. MCP operation inputs are declared in `packages/agent-tools/src/schemas.ts`. The generated source-linked index is `design-kit/generated/capabilities.json`; operation contracts and native field types are indexed in `design-kit/generated/mcp-contracts.json`, `field-contracts.json` and `FIELD_GUIDE.md`. If generated data disagrees with current source or live capabilities, pause and reconcile; generated files are evidence aids, not a second schema.
+## Start with the live scene
 
-## Token contract: kinds, values, and units
+- [ ] 1. Call `ograf_get_capabilities` with `sections:["designSystem"]` to discover the running server's current Brand Kit API and catalog.
+- [ ] 2. Read the live composition through `ograf_get_project` or `ograf_inspect_scene` before editing.
+- [ ] 3. Keep the returned composition ID, revision, layer IDs and field IDs.
+- [ ] 4. Apply a revision-checked `ograf_apply_operations` batch.
+- [ ] 5. Use preview and propose for visually consequential palette or type changes.
+- [ ] 6. Inspect the result, validate it, and certify only when the editor reports certification-ready.
+- [ ] 7. Read `skills/ograf-authoring/SKILL.md` for the repository workflow and exact readiness boundaries.
 
-A token is authoring metadata with `id`, unique intended `key`, display `name`, `type`, `value`, and `description`. Native kinds are exactly:
+## Canonical sources
 
-| `tokenType`   | Value contract                                                                                                   | Intended uses / unit                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `color`       | String `#RRGGBB` or `#RRGGBBAA`; alpha is optional                                                               | Solid color values. Opacity remains separately owned by gradients/effects.                                                                                                                                                                                                                                                                                                                                                                           |
-| `number`      | Finite JSON number (the operation schema accepts a number; target compatibility/range is checked by model logic) | Context determines unit: text `fontSize`, shape `strokeWidth`, and corner/effect radii use composition-space pixels; effect `offsetX/Y` use composition-space pixels; effect opacity is 0..1; brightness/contrast/saturation amount is 0..4; hue angle is degrees. Style-pack type sizes, panel radius and text stroke width are reference values at 1080 composition height and scale with composition height. Motion durations/stagger are frames. |
-| `text`        | String                                                                                                           | Labels and categorical values; style-pack IDs/easing names are text tokens. A text token is not a font-family or font-weight token.                                                                                                                                                                                                                                                                                                                  |
-| `font-family` | String family/stack                                                                                              | Text `fontFamily`; the string does not package a font or prove glyph availability.                                                                                                                                                                                                                                                                                                                                                                   |
-| `font-weight` | Number                                                                                                           | Text `fontWeight`; materialization rounds to an integer and clamps to at least 1. The token type is distinct even though its value is numeric.                                                                                                                                                                                                                                                                                                       |
+| source | what it declares |
+| --- | --- |
+| `packages/scene-model/src/types.ts` | the canonical scene model |
+| `designSystem.ts`, `stylePacks.ts`, `stylePackPalette.ts`, `stylePackColorLinks.ts`, `stylePackRestore.ts` | mutation and compatibility semantics |
+| `packages/agent-tools/src/schemas.ts` | MCP operation inputs |
+| `design-kit/generated/capabilities.json` | the generated source-linked index |
+| `design-kit/generated/mcp-contracts.json` | operation contracts |
+| `design-kit/generated/field-contracts.json`, `design-kit/generated/FIELD_GUIDE.md` | native field types |
 
-A generic `number` token has no global unit/range: compatibility is target-specific. Read effect parameter specs for exact ranges. Current standard stack parameters include blur/drop-shadow/glow `radius` 0..256 px; drop-shadow `offsetX/Y` -2048..2048 px; box-shadow `blur` 0..256 px, `spread` -256..256 px, `offsetX/Y` -2048..2048 px and `opacity` 0..1; drop-shadow/glow `opacity` 0..1; brightness/contrast/saturate `amount` 0..4; hue-rotate `angle` -3600..3600 degrees. A color effect parameter requires a color token. Unknown effect IDs/parameters and wrong token kinds reject. Source: `packages/scene-model/src/effectStack.ts`, `designSystem.ts`.
+- [ ] 1. Pause and reconcile if generated data disagrees with current source or live capabilities.
+- [ ] 2. Treat generated files as evidence aids, not as a second schema.
 
-### Bindable layer targets and compatibility
+## Token contract: kinds, values and units
+
+A token is authoring metadata. It has `id`, unique intended `key`, display `name`, `type`, `value` and `description`.
+
+Native kinds are exactly these five kinds.
+
+| `tokenType` | Value contract | Intended uses / unit |
+| --- | --- | --- |
+| `color` | String `#RRGGBB` or `#RRGGBBAA`; alpha is optional | Solid color values; gradients and effects own opacity separately |
+| `number` | Finite JSON number; the operation schema accepts a number; model logic checks target compatibility and range | Context determines the unit. Text `fontSize`, shape `strokeWidth`, and corner or effect radii use composition-space pixels. Effect `offsetX/Y` also use composition-space pixels. Effect opacity is 0..1. Brightness, contrast and saturation amount is 0..4. Hue angle is degrees. Style-pack type sizes, panel radius and text stroke width are reference values at 1080 composition height. They scale with composition height. Motion durations and stagger are frames |
+| `text` | String | Labels and categorical values. Style-pack IDs and easing names are text tokens. A text token is not a font-family or font-weight token |
+| `font-family` | String family/stack | Text `fontFamily`; the string does not package a font or prove glyph availability |
+| `font-weight` | Number | Text `fontWeight`. Materialization rounds to an integer and clamps to at least 1. The token type is distinct even though its value is numeric |
+
+- [ ] 1. Read the effect parameter specs for exact ranges; a generic `number` token has no global unit or range.
+- [ ] 2. Give a color effect parameter a color token.
+- [ ] 3. Expect unknown effect IDs, unknown parameters and wrong token kinds to reject.
+- [ ] 4. Read `packages/scene-model/src/effectStack.ts` and `packages/scene-model/src/designSystem.ts`.
+
+Current standard stack parameters hold these ranges:
+
+- blur, drop-shadow and glow `radius` 0..256 px;
+- drop-shadow `offsetX/Y` -2048..2048 px;
+- box-shadow `blur` 0..256 px, `spread` -256..256 px, `offsetX/Y` -2048..2048 px and `opacity` 0..1;
+- drop-shadow and glow `opacity` 0..1;
+- brightness, contrast and saturate `amount` 0..4;
+- hue-rotate `angle` -3600..3600 degrees.
+
+## Bindable layer targets and compatibility
 
 `bind_design_token` takes a `targetProperty` from this native vocabulary. The selected layer and target must already exist and satisfy the listed kind requirement.
 
-| Target                                                                                                             | Supported element / token                                                                          | Effect                                                                                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fill`                                                                                                             | rectangle, ellipse, path, pattern, text / color                                                    | Writes a solid color; binding to an existing gradient replaces it with a solid. Whole shader/media fill bindings are rejected; use an existing gradient stop for a gradient.                                                                                  |
-| `fill.stops[N].color`                                                                                              | Existing zero-based stop on an existing gradient / color                                           | Changes the stop color only; preserves stop alpha/opacity, offset, angle and motion. Missing stop rejects.                                                                                                                                                    |
-| `dropShadowColor`                                                                                                  | Layer with shadow color / color                                                                    | Changes shadow hue; preserves blur, opacity and enabled state.                                                                                                                                                                                                |
-| `strokeColor`                                                                                                      | rectangle, ellipse, text, path, pattern / color                                                    | Changes stroke color.                                                                                                                                                                                                                                         |
-| `strokeWidth`                                                                                                      | rectangle, ellipse, text, path, pattern / number                                                   | Non-negative width in composition pixels; matching one-key baseline is updated too.                                                                                                                                                                           |
-| `borderRadius`, `borderRadiusTopLeft`, `borderRadiusTopRight`, `borderRadiusBottomRight`, `borderRadiusBottomLeft` | rectangle / number                                                                                 | Corner radius in composition pixels; non-negative.                                                                                                                                                                                                            |
-| `color`                                                                                                            | text / color                                                                                       | Changes text color (and solid text fill when present).                                                                                                                                                                                                        |
-| `fontFamily`                                                                                                       | text / font-family                                                                                 | Changes the authored family string only.                                                                                                                                                                                                                      |
-| `fontSize`                                                                                                         | text / number                                                                                      | Changes size in composition pixels, while retaining the existing minimum-size ratio subject to the new size.                                                                                                                                                  |
-| `fontWeight`                                                                                                       | text / font-weight                                                                                 | Rounds to integer and clamps to at least 1.                                                                                                                                                                                                                   |
-| `effects.<effectId>.<parameter>`                                                                                   | Existing effect stack entry and its exposed parameter / color or number according to the parameter | Supported parameter names are `color`, `radius`, `blur`, `spread`, `offsetX`, `offsetY`, `opacity`, `amount`, `angle`; the effect must exist and expose that parameter. Use the exact ID returned by `add_effect` or observed in the stack, not a guessed ID. |
+| Target | Supported element / token | Effect |
+| --- | --- | --- |
+| `fill` | rectangle, ellipse, path, pattern, text / color | Writes a solid color. Binding to an existing gradient replaces it with a solid. Whole shader or media fill bindings are rejected. Use an existing gradient stop for a gradient |
+| `fill.stops[N].color` | existing zero-based stop on an existing gradient / color | Changes the stop color only; preserves stop alpha/opacity, offset, angle and motion; a missing stop rejects |
+| `dropShadowColor` | layer with shadow color / color | Changes shadow hue; preserves blur, opacity and enabled state |
+| `strokeColor` | rectangle, ellipse, text, path, pattern / color | Changes stroke color |
+| `strokeWidth` | rectangle, ellipse, text, path, pattern / number | Non-negative width in composition pixels; a matching one-key baseline is updated too |
+| `borderRadius`, `borderRadiusTopLeft`, `borderRadiusTopRight`, `borderRadiusBottomRight`, `borderRadiusBottomLeft` | rectangle / number | Corner radius in composition pixels; non-negative |
+| `color` | text / color | Changes text color, and solid text fill when present |
+| `fontFamily` | text / font-family | Changes the authored family string only |
+| `fontSize` | text / number | Changes size in composition pixels, while retaining the existing minimum-size ratio subject to the new size |
+| `fontWeight` | text / font-weight | Rounds to integer and clamps to at least 1 |
+| `effects.<effectId>.<parameter>` | existing effect stack entry and its exposed parameter / color or number according to the parameter | Supported parameter names are `color`, `radius`, `blur`, `spread`, `offsetX`, `offsetY`, `opacity`, `amount` and `angle`. The effect must exist and expose that parameter. Use the exact ID returned by `add_effect` or observed in the stack. Do not guess that ID |
 
-The operation schema regex accepts the vocabulary above; `designSystem.ts` performs deeper element/type/presence checks. There is no generic token binding to transforms, arbitrary CSS, image paths, text tracking/line-height, shader/media whole paints, or arbitrary effect internals.
+- [ ] 1. The operation schema regex accepts the vocabulary above.
+- [ ] 2. `designSystem.ts` performs the deeper element, type and presence checks.
+- [ ] 3. There is no generic token binding to transforms, arbitrary CSS, image paths, text tracking or line-height.
+- [ ] 4. There is also no generic binding to shader or media whole paints, or to arbitrary effect internals.
 
-### Tokens, links, and data fields
+## Tokens, links and data fields
 
-- `upsert_design_token` creates a token when `tokenId` is omitted. To update an existing token, pass its actual `tokenId` along with `key`, `tokenType`, and `value`; `name` and `description` are optional. Sending an existing key without its `tokenId` rejects as a duplicate. Color syntax and value-kind checks are enforced by model code. Use a stable namespaced key such as `station.brand.accent` for a custom token.
-- `bind_design_token` needs exactly one layer selector (`layerId` or `layerName`), a `targetProperty`, and either `tokenId` or `tokenKey`. The binding records a token ID plus target property. A token edit synchronizes all bound element values; it does not create a runtime dependency in OGraf output.
-- `unbind_design_token` removes that target link but leaves its last materialized value. `remove_design_token` takes the token ID and refuses tokens with layer, field-default, or active palette links unless `force:true`. Forced removal detaches those links while retaining the last materialized element/default values. Prefer unbind, inspect, then remove. The source schema's `force` default is false.
-- `add_data_field`/`update_data_field` may set `defaultTokenId`. This link is legal only for a native `color` field pointing to a `color` token. The field `defaultValue` is copied from the token and synchronizes on token changes. `defaultTokenId:null` detaches; an explicit field default edit also detaches. This concerns the authored default only.
-- At playback, supplied runtime data overrides a field default. Missing/undefined source keeps authored element value; the schema default is not injected by `load`. Do not assume generic payloads are automatically schema-validated. See `FIELD_AND_ASSET_INTENT.md` for current runtime merge, null, and preflight boundaries.
-- Style-pack palette links are separate from runtime operator input. They synchronize authored root color field defaults and selected existing palette tokens. Runtime updates and nested/collection data keep their ordinary binding semantics.
+- [ ] 1. `upsert_design_token` creates a token when `tokenId` is omitted.
+- [ ] 2. To update an existing token, pass its actual `tokenId` with `key`, `tokenType` and `value`.
+- [ ] 3. `name` and `description` are optional.
+- [ ] 4. An existing key sent without its `tokenId` rejects as a duplicate.
+- [ ] 5. Model code enforces the color syntax and value-kind checks.
+- [ ] 6. Use a stable namespaced key such as `station.brand.accent` for a custom token.
+- [ ] 7. `bind_design_token` needs exactly one layer selector: `layerId` or `layerName`.
+- [ ] 8. It also needs a `targetProperty` and either `tokenId` or `tokenKey`.
+- [ ] 9. The binding records a token ID plus a target property.
+- [ ] 10. A token edit synchronizes all bound element values.
+- [ ] 11. The binding does not create a runtime dependency in OGraf output.
+- [ ] 12. `unbind_design_token` removes that target link but leaves its last materialized value.
+- [ ] 13. `remove_design_token` takes the token ID.
+- [ ] 14. It refuses tokens with layer, field-default or active palette links unless `force:true`.
+- [ ] 15. Forced removal detaches those links but retains the last materialized element and default values.
+- [ ] 16. Prefer unbind, then inspect, then remove.
+- [ ] 17. The source schema's `force` default is false.
+- [ ] 18. `add_data_field` and `update_data_field` may set `defaultTokenId`.
+- [ ] 19. This link is legal only for a native `color` field that points to a `color` token.
+- [ ] 20. The field `defaultValue` is copied from the token and synchronizes on token changes.
+- [ ] 21. `defaultTokenId:null` detaches; an explicit field default edit also detaches.
+- [ ] 22. This defaultTokenId link concerns the authored default only.
+- [ ] 23. At playback, supplied runtime data overrides a field default.
+- [ ] 24. A missing or undefined source keeps the authored element value.
+- [ ] 25. The `load` operation does not inject the schema default.
+- [ ] 26. Do not assume generic payloads are automatically schema-validated.
+- [ ] 27. Read `FIELD_AND_ASSET_INTENT.md` for current runtime merge, null and preflight boundaries.
+- [ ] 28. Style-pack palette links are separate from runtime operator input.
+- [ ] 29. They synchronize authored root color field defaults and selected existing palette tokens.
+- [ ] 30. Runtime updates and nested or collection data keep their ordinary binding semantics.
 
-## Style packs, authored variants, and restoration
+## Style packs, authored variants and restoration
 
-The immutable built-in catalog has four IDs: `news`, `sports`, `entertainment`, `documentary`. It is copied into ordinary editable tokens; there is no playout style-pack dependency. Applying a pack names the Brand Kit `<Pack> Brand Kit`, refreshes its 24 standard token keys, materializes compatible semantic-layer styles, resolves the data update transition duration, and routes the pack palette through existing compatible color controls. `apply_style_pack` defaults `bindLayers:true`; set false to suppress semantic style binding. Palette routing can still update existing color controls. Recipe operations such as `create_lower_third` and `create_scoreboard` accept optional `stylePack`; explicit theme/motion arguments remain deliberate overrides.
+- [ ] 1. Choose one of the four built-in catalog IDs: `news`, `sports`, `entertainment`, `documentary`.
+- [ ] 2. The built-in catalog is immutable and copies into ordinary editable tokens.
+- [ ] 3. There is no playout style-pack dependency.
+- [ ] 4. Applying a pack names the Brand Kit `<Pack> Brand Kit`.
+- [ ] 5. It refreshes the 24 standard token keys.
+- [ ] 6. It materializes compatible semantic-layer styles.
+- [ ] 7. It resolves the data update transition duration.
+- [ ] 8. It routes the pack palette through existing compatible color controls.
+- [ ] 9. `apply_style_pack` defaults `bindLayers:true`.
+- [ ] 10. Set `bindLayers:false` to suppress semantic style binding.
+- [ ] 11. Palette routing can still update existing color controls.
+- [ ] 12. Recipe operations such as `create_lower_third` and `create_scoreboard` accept an optional `stylePack`.
+- [ ] 13. Explicit theme or motion arguments remain deliberate overrides.
 
 Catalog color palette and typography reference defaults:
 
-| Pack          | Background / surface / accent / primary text / secondary text / outline | Font stack                      | display / headline / subheadline / label / value px at 1080 | display / headline / body weight | radius / text stroke px at 1080 |
-| ------------- | ----------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------: | -------------------------------: | ------------------------------: |
-| News          | `#081A33` / `#123A63` / `#E11D2E` / `#FFFFFF` / `#C7D5EA` / `#020617`   | Arial, Helvetica, sans-serif    |                                      96 / 64 / 38 / 26 / 72 |                  800 / 700 / 500 |                          10 / 3 |
-| Sports        | `#071014` / `#13232A` / `#00E5FF` / `#FFFFFF` / `#B8C7CC` / `#000000`   | Arial Narrow, Arial, sans-serif |                                     112 / 68 / 40 / 26 / 88 |                  900 / 800 / 600 |                           6 / 4 |
-| Entertainment | `#160B2B` / `#351B59` / `#FF3CAC` / `#FFFFFF` / `#E7D9FF` / `#120018`   | Trebuchet MS, Arial, sans-serif |                                     104 / 66 / 40 / 28 / 78 |                  800 / 700 / 500 |                          18 / 3 |
-| Documentary   | `#171714` / `#302F28` / `#D6A85F` / `#F4F0E6` / `#C9C1B2` / `#11110F`   | Georgia, Times New Roman, serif |                                      92 / 58 / 36 / 24 / 70 |                  700 / 700 / 400 |                           4 / 2 |
+| Pack | Background / surface / accent / primary text / secondary text / outline | Font stack | display / headline / subheadline / label / value px at 1080 | display / headline / body weight | radius / text stroke px at 1080 |
+| --- | --- | --- | ---: | ---: | ---: |
+| News | `#081A33` / `#123A63` / `#E11D2E` / `#FFFFFF` / `#C7D5EA` / `#020617` | Arial, Helvetica, sans-serif | 96 / 64 / 38 / 26 / 72 | 800 / 700 / 500 | 10 / 3 |
+| Sports | `#071014` / `#13232A` / `#00E5FF` / `#FFFFFF` / `#B8C7CC` / `#000000` | Arial Narrow, Arial, sans-serif | 112 / 68 / 40 / 26 / 88 | 900 / 800 / 600 | 6 / 4 |
+| Entertainment | `#160B2B` / `#351B59` / `#FF3CAC` / `#FFFFFF` / `#E7D9FF` / `#120018` | Trebuchet MS, Arial, sans-serif | 104 / 66 / 40 / 28 / 78 | 800 / 700 / 500 | 18 / 3 |
+| Documentary | `#171714` / `#302F28` / `#D6A85F` / `#F4F0E6` / `#C9C1B2` / `#11110F` | Georgia, Times New Roman, serif | 92 / 58 / 36 / 24 / 70 | 700 / 700 / 400 | 4 / 2 |
 
-Motion convention values (frames; easing is a categorical token):
+Motion convention values in frames; easing is a categorical token:
 
-| Pack          | Entrance / exit / update / stagger frames | Entrance / exit easing   |
-| ------------- | ----------------------------------------- | ------------------------ |
-| News          | 10 / 8 / 6 / 2                            | `cubic-out` / `cubic-in` |
-| Sports        | 8 / 6 / 5 / 2                             | `expo-out` / `cubic-in`  |
-| Entertainment | 12 / 10 / 8 / 3                           | `back-out` / `quart-in`  |
-| Documentary   | 12 / 12 / 10 / 4                          | `sine-out` / `sine-in`   |
+| Pack | Entrance / exit / update / stagger frames | Entrance / exit easing |
+| --- | --- | --- |
+| News | 10 / 8 / 6 / 2 | `cubic-out` / `cubic-in` |
+| Sports | 8 / 6 / 5 / 2 | `expo-out` / `cubic-in` |
+| Entertainment | 12 / 10 / 8 / 3 | `back-out` / `quart-in` |
+| Documentary | 12 / 12 / 10 / 4 | `sine-out` / `sine-in` |
 
-There are 24 keys: `brand.pack.id`; `brand.color.background`, `.surface`, `.accent`, `.text.primary`, `.text.secondary`, `.text.outline`; `brand.font.family`; `brand.type.display`, `.headline`, `.subheadline`, `.label`, `.value`; `brand.weight.display`, `.headline`, `.body`; `brand.shape.radius`; `brand.text.strokeWidth`; `motion.entrance.frames`, `motion.exit.frames`, `motion.update.frames`, `motion.stagger.frames`, `motion.entrance.easing`, `motion.exit.easing`. Their kinds are respectively `text`; six `color`s; `font-family`; five `number` sizes; three `font-weight`s; two `number`s for radius/stroke; four `number`s for frame counts; two `text` easing names. The five type-size tokens, radius and stroke width are marked to scale with composition height relative to 1080; frame counts do not scale.
+There are 24 standard keys.
 
-Semantic routing depends on `layer.semantics.role`. For `fill`, background→background; accent/icon→accent; container/mask→surface. Text `color` maps subheadline/label/ticker to secondary text and other text to primary. Font family is shared. `fontSize`: headline→headline; subheadline→subheadline; score/value→value; otherwise label. `fontWeight`: score/value→display; headline→headline; otherwise body. `strokeColor`→outline; `strokeWidth`→text stroke; rectangle `borderRadius`→radius. The automatic pack materializer skips mask-only/mask-role/light layers and skips gradient/shader/media whole-fill materialization. Existing score/value text gets stroke styling when relevant. Set meaningful semantics before applying a pack; untagged layers do not receive a semantic role by inference.
+| group | keys | kind | scales with composition height |
+| --- | --- | --- | --- |
+| pack | `brand.pack.id` | `text` | no |
+| colors | `brand.color.background`, `.surface`, `.accent`, `.text.primary`, `.text.secondary`, `.text.outline` | six `color`s | no |
+| font | `brand.font.family` | `font-family` | no |
+| type sizes | `brand.type.display`, `.headline`, `.subheadline`, `.label`, `.value` | five `number`s | yes, relative to 1080 |
+| weights | `brand.weight.display`, `.headline`, `.body` | three `font-weight`s | no |
+| shape | `brand.shape.radius`, `brand.text.strokeWidth` | two `number`s | yes, relative to 1080 |
+| motion frames | `motion.entrance.frames`, `motion.exit.frames`, `motion.update.frames`, `motion.stagger.frames` | four `number`s | no |
+| motion easing | `motion.entrance.easing`, `motion.exit.easing` | two `text` easing names | no |
 
-**Replaceable inputs.** Designers supply the station/brand name; choice of built-in pack or explicit custom palette; color values in six/eight-digit hex; family stack and actual font assets/license where a packaged font is required; type size/weight choices; per-layer role/target assignments; gradient stop and alpha decisions; shape radius; operator color-field defaults; and any custom token IDs/keys/names/descriptions. For a built-in pack, those are starting defaults: use normal token edits or rebind to custom tokens for an authored variant. If a design needs custom style packs as reusable presets, no operation extends the immutable built-in catalog; represent it with ordinary editable tokens and bindings.
+The five type-size tokens, radius and stroke width are marked to scale with composition height relative to 1080. Frame counts do not scale.
 
-The first application records a baseline. Pack switching retains that baseline rather than using the previous pack's output as the new original, avoiding cumulative palette darkening. `remove_style_pack` restores recorded pre-pack appearance, prior token values/bindings, color defaults and update timing; content/layout edits and unrelated tokens survive. The baseline persists in `.ogs`. Legacy applied packs without saved baseline can only detach; do not claim restoration. Current behavior is unit-tested by `stylePacks.test.ts` and `stylePackPalette.test.ts`; those are model tests, not live renderer tests.
+Semantic routing depends on `layer.semantics.role`.
+
+| property | role | maps to |
+| --- | --- | --- |
+| `fill` | background | background |
+| `fill` | accent/icon | accent |
+| `fill` | container/mask | surface |
+| text `color` | subheadline/label/ticker | secondary text |
+| text `color` | other text | primary text |
+| `fontSize` | headline | headline |
+| `fontSize` | subheadline | subheadline |
+| `fontSize` | score/value | value |
+| `fontSize` | otherwise | label |
+| `fontWeight` | score/value | display |
+| `fontWeight` | headline | headline |
+| `fontWeight` | otherwise | body |
+| `strokeColor` | — | outline |
+| `strokeWidth` | — | text stroke |
+| rectangle `borderRadius` | — | radius |
+
+Font family is shared. The automatic pack materializer skips mask-only, mask-role and light layers. It also skips gradient, shader and media whole-fill materialization. Existing score or value text gets stroke styling when relevant.
+
+- [ ] 1. Set meaningful semantics before applying a pack.
+- [ ] 2. Untagged layers do not receive a semantic role by inference.
+
+**Replaceable inputs.** Designers supply these values:
+
+- the station or brand name;
+- the choice of a built-in pack or an explicit custom palette;
+- color values in six or eight-digit hex;
+- the family stack and the actual font assets and license where a packaged font is required;
+- type size and weight choices;
+- per-layer role and target assignments;
+- gradient stop and alpha decisions;
+- shape radius;
+- operator color-field defaults;
+- any custom token IDs, keys, names or descriptions.
+
+- [ ] 1. For a built-in pack, treat those inputs as starting defaults.
+- [ ] 2. Use normal token edits or rebind to custom tokens for an authored variant.
+- [ ] 3. If a design needs custom style packs as reusable presets, no operation extends the immutable built-in catalog.
+- [ ] 4. Represent that preset with ordinary editable tokens and bindings.
+
+The first application records a baseline.
+
+- [ ] 1. Pack switching retains that baseline.
+- [ ] 2. Do not use the previous pack's output as the new original.
+- [ ] 3. That rule avoids cumulative palette darkening.
+- [ ] 4. `remove_style_pack` restores the recorded pre-pack appearance, prior token values and bindings, color defaults and update timing.
+- [ ] 5. Content and layout edits and unrelated tokens survive.
+- [ ] 6. The baseline persists in `.ogs`.
+- [ ] 7. Legacy applied packs without a saved baseline can only detach; do not claim restoration.
+- [ ] 8. `stylePacks.test.ts` and `stylePackPalette.test.ts` unit-test current behavior.
+- [ ] 9. Those are model tests, not live renderer tests.
 
 ## Native operation examples
 
-These are operation payloads for `ograf_apply_operations`; include the current `expectedRevision` at the batch envelope supported by the running tool. Read actual IDs and names first. If target layers are created earlier in the same batch, prefer returned IDs in a subsequent batch; don't guess generated IDs.
+These are operation payloads for `ograf_apply_operations`. Include the current `expectedRevision` at the batch envelope supported by the running tool.
+
+- [ ] 1. Read actual IDs and names first.
+- [ ] 2. If target layers are created earlier in the same batch, prefer returned IDs in a subsequent batch.
+- [ ] 3. Do not guess generated IDs.
 
 ```json
 [
@@ -114,16 +261,80 @@ These are operation payloads for `ograf_apply_operations`; include the current `
 ]
 ```
 
-Use `apply_style_pack` alone for the four built-ins. To edit a token, read its actual `tokenId` from the current native project and pass that ID with the same `key` and new value to `upsert_design_token`; a key-only request for an existing token rejects as a duplicate. To link a color field default, use `add_data_field` or `update_data_field` with the actual token ID; the field must be color. The fillable decisions and dependencies are listed in [`templates/brand-kit-fields.template.json`](templates/brand-kit-fields.template.json). To detach or remove: use `unbind_design_token` with the exact layer ID or unique layer name and target; inspect; then call `remove_design_token` with its actual token ID. Use `remove_style_pack` only when you want to restore the recorded baseline.
+- [ ] 1. Use `apply_style_pack` alone for the four built-ins.
+- [ ] 2. To edit a token, read its actual `tokenId` from the current native project.
+- [ ] 3. Pass that ID with the same `key` and the new value to `upsert_design_token`.
+- [ ] 4. A key-only request for an existing token rejects as a duplicate.
+- [ ] 5. To link a color field default, use `add_data_field` or `update_data_field` with the actual token ID.
+- [ ] 6. That field must be color.
+- [ ] 7. Read `templates/brand-kit-fields.template.json` for the fillable decisions and dependencies.
+- [ ] 8. To detach a link, use `unbind_design_token` with the exact layer ID or unique layer name and target.
+- [ ] 9. Inspect the result.
+- [ ] 10. To remove a token, call `remove_design_token` with its actual token ID.
+- [ ] 11. Use `remove_style_pack` only to restore the recorded baseline.
 
 ## Fillable mini-scenario
 
-The native operation list is available at [`templates/brand-kit-scenario.template.json`](templates/brand-kit-scenario.template.json); its five entries are actual operation shapes and sample values. It contains no composition/session/revision envelope: pass those to `ograf_apply_operations` separately. `Harbor News Brand Kit`, `news`, `#F04438`, `Brand panel`, and `Brand headline` are sample values/identifiers, not unresolved placeholders. To run it, select a composition, then either create those two compatible layers or substitute the exact unique names/IDs of existing rectangle/text layers. Replace the sample brand name and color with approved creative inputs. The `station.brand.alert` token is created in the same ordered batch before the binds that refer to it by key. Apply a pack before renaming the design system, because applying the pack writes its catalog name. The separate field card records required, conditional and dependent designer inputs without extending or replacing native schemas. For safe authoring, obtain current revision, apply the operation list, inspect native values/rendering, then update an existing token by its actual token ID and verify every linked consumer changes. Use source tests for schema boundaries and the intended renderer for visual/round-trip evidence.
+The native operation list is at `templates/brand-kit-scenario.template.json`. Its five entries are actual operation shapes and sample values.
+
+- [ ] 1. The list contains no composition, session or revision envelope; pass those to `ograf_apply_operations` separately.
+- [ ] 2. `Harbor News Brand Kit`, `news`, `#F04438`, `Brand panel` and `Brand headline` are sample values and identifiers, not unresolved placeholders.
+- [ ] 3. To run it, select a composition first.
+- [ ] 4. Then create those two compatible layers, or substitute the exact unique names or IDs of existing rectangle or text layers.
+- [ ] 5. Replace the sample brand name and color with approved creative inputs.
+- [ ] 6. The `station.brand.alert` token is created in the same ordered batch before the binds that refer to it by key.
+- [ ] 7. Apply a pack before renaming the design system.
+- [ ] 8. Applying the pack writes its catalog name.
+- [ ] 9. The separate field card records required, conditional and dependent designer inputs.
+- [ ] 10. It does not extend or replace native schemas.
+- [ ] 11. For safe authoring, obtain the current revision, then apply the operation list.
+- [ ] 12. Inspect native values and rendering.
+- [ ] 13. Then update an existing token by its actual token ID and verify every linked consumer changes.
+- [ ] 14. Use source tests for schema boundaries.
+- [ ] 15. Use the intended renderer for visual and round-trip evidence.
 
 ## Supported boundaries and acceptance
 
-Supported natively: five token kinds; compatible color, typography, shape, standard effect and effect-stack parameter links; color field default links; the four named immutable packs; semantic style materialization; authored pack variants via ordinary token edits; gradient stop recoloring preserving alpha/position/motion; shared palette links for compatible existing controls; pack removal with source baseline.
+Supported natively:
 
-Unsupported or not established here: arbitrary custom token kinds/units; automatically created or inferred font files/license; generic runtime token evaluation; whole gradient/shader/media paint tokenization; arbitrary CSS or transform target links; user-defined pack catalog entries; automatic photo/logo role or palette extraction; blanket parity for downstream output; proof that a color contrast is acceptable; proof that a family stack covers required scripts. Font and glyph verification requires actual assets and representative capture/text measurement. Any property or operation absent from live capability and canonical operation schema must be treated as unsupported, not improvised via raw `.ogs` edits.
+- [ ] 1. Five token kinds.
+- [ ] 2. Compatible color, typography, shape, standard effect and effect-stack parameter links.
+- [ ] 3. Color field default links.
+- [ ] 4. The four named immutable packs.
+- [ ] 5. Semantic style materialization.
+- [ ] 6. Authored pack variants via ordinary token edits.
+- [ ] 7. Gradient stop recoloring that preserves alpha, position and motion.
+- [ ] 8. Shared palette links for compatible existing controls.
+- [ ] 9. Pack removal with source baseline.
 
-Acceptance for a Brand Kit change: source/capability operation validated; compatible links inspectable in native scene; token edits materialize expected element values and field defaults; runtime data precedence tested for any exposed color fields; gradient alpha/topology and timing remain intact where used; representative text measured/rendered with the intended font assets; pack-switch/removal behavior checked against the original artifact; `ograf_validate_project` clean for applicable rules; exact artifact certification performed before any compatibility claim. Capture/QA and model tests are evidence with distinct scopes; neither substitutes for certification.
+Unsupported or not established here:
+
+- [ ] 1. Arbitrary custom token kinds or units.
+- [ ] 2. Automatically created or inferred font files or license.
+- [ ] 3. Generic runtime token evaluation.
+- [ ] 4. Whole gradient, shader or media paint tokenization.
+- [ ] 5. Arbitrary CSS or transform target links.
+- [ ] 6. User-defined pack catalog entries.
+- [ ] 7. Automatic photo or logo role or palette extraction.
+- [ ] 8. Blanket parity for downstream output.
+- [ ] 9. Proof that a color contrast is acceptable.
+- [ ] 10. Proof that a family stack covers required scripts.
+
+Font and glyph verification requires actual assets and representative capture or text measurement.
+
+- [ ] 11. Treat any property or operation absent from live capability and canonical operation schema as unsupported.
+- [ ] 12. Do not improvise such a property via raw `.ogs` edits.
+
+Acceptance for a Brand Kit change:
+
+- [ ] 1. Validate the source or capability operation.
+- [ ] 2. Make the compatible links inspectable in the native scene.
+- [ ] 3. Confirm that token edits materialize the expected element values and field defaults.
+- [ ] 4. Test runtime data precedence for any exposed color fields.
+- [ ] 5. Keep gradient alpha, topology and timing intact where used.
+- [ ] 6. Measure and render representative text with the intended font assets.
+- [ ] 7. Check pack-switch and removal behavior against the original artifact.
+- [ ] 8. Keep `ograf_validate_project` clean for applicable rules.
+- [ ] 9. Perform exact artifact certification before any compatibility claim.
+- [ ] 10. Treat capture, QA and model tests as evidence with distinct scopes.
+- [ ] 11. Neither substitutes for certification.

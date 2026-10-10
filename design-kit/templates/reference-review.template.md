@@ -1,8 +1,12 @@
 # Fillable feature-level reference review
 
-Use this review alongside the existing native design package. It contains editorial evidence
-and decisions; it does not define new native properties or provide automatic visual approval.
-Replace every bracketed instruction. Copy final choices into `brief.references`,
+This review records the editorial evidence and decisions for one native design package.
+
+**Done when:** every bracketed field is filled and the final choices are copied into the native brief and operations.
+
+Use this review with the existing native design package. It contains editorial evidence and
+decisions. It does not define new native properties. It does not provide automatic visual
+approval. Replace every bracketed instruction. Copy final choices into `brief.references`,
 `brief.limitations`, `brief.visualReview` and the actual native operations/checks.
 
 ## Identity
@@ -15,8 +19,9 @@ Replace every bracketed instruction. Copy final choices into `brief.references`,
 
 ## Visible-part inventory
 
-For every required visible part, including logos and small labels, supply a row. A schema
-field or a reference image containing it does not prove a resource or rendered layer exists.
+For every required visible part, including logos and small labels, supply a row. A schema field
+does not prove that a resource or rendered layer exists. A reference image that contains the part
+does not prove that either.
 
 | Part / role | Visible image treatment | Written/CSS definition     | Native element / layer     | Real resource / data field         | Used / not needed with reason / blocked |
 | ----------- | ----------------------- | -------------------------- | -------------------------- | ---------------------------------- | --------------------------------------- |
@@ -24,15 +29,15 @@ field or a reference image containing it does not prove a resource or rendered l
 
 ## Conflict decisions
 
-Do this per feature; a single package-wide priority must not hide a missing visible part.
+Do this for each feature. A single package-wide priority must not hide a missing visible part.
 
 | Feature   | Conflicting source values/treatments | Selected authority and rationale | Exact native values, units and provenance                                      | Native operations required                 | Acceptance evidence and unresolved gap |
 | --------- | ------------------------------------ | -------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------ | -------------------------------------- |
 | [feature] | [all conflicting sources]            | [choice tied to user intent]     | [known x/y/size/face/frame from source/model; new choices explicitly authored] | [real current MCP operation IDs/selectors] | [numeric check plus rendered review]   |
 
-Do not measure a known coordinate/font/timing value from an image. Where a required visual
-treatment lacks a numerical definition, record a deliberate new authored value and rationale;
-do not label it an exact source measurement. Keep typed native definitions linked to the
+Do not measure a known coordinate/font/timing value from an image. A required visual treatment
+can lack a numerical definition. Record a deliberate new authored value and a rationale in that
+case. Do not label it an exact source measurement. Keep typed native definitions linked to the
 generated field/operation guides. Unsupported/missing capability and missing design input are
 different statuses.
 

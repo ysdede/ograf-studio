@@ -1,41 +1,85 @@
-# OGraf design harness
+# OGraf design-kit — reference material
 
-This directory contains source-workspace authoring references, templates, editable design-package
-examples, and generated contract/evidence seeds. It is part of the full Studio source checkout;
-it is not included in the packaged `ograf-authoring` skill ZIP. The skill describes the canonical
-MCP workflow. These materials add review, provenance, and repeatable source-side checks.
+This directory holds reference documents, templates and examples for OGraf authoring.
 
-## Start here
+**Start here:** `START-HERE.md` in this directory. It gives the order of work.
 
-- [Source snapshot and freshness](SOURCE_SNAPSHOT.md) explains what must be regenerated before
-  using generated contracts or claiming current-source evidence.
-- [Authoring protocol](AUTHORING_PROTOCOL.md) and [delivery guide](DELIVERY_GUIDE.md) describe the
-  native design and acceptance workflow.
-- [External projects guide](EXTERNAL_PROJECTS_GUIDE.md) explains how to bind the source checkout to
-  a separate, portable creative-workspace root.
-- [Feature evidence guide](FEATURE_EVIDENCE_GUIDE.md) explains the boundary between schema/source
-  checks and runtime, visual, export, or round-trip evidence.
-- [Glass and shader effects](UPSTREAM_EFFECTS_GUIDE.md) covers composition backdrop blur,
-  transparent overlay semantics, resource editing boundaries and the executable upstream example.
-- [Workspace bootstrap](PROJECT_WORKSPACE_BOOTSTRAP.md) preserves reusable project-root adapters and instructions.
-- [Templates](templates/) provide briefs, review records, and operation examples.
-- [Examples](examples/) are editable inputs for the source-side design package tools; they are not
-  certification records.
+**Done when:** you have read `START-HERE.md` and it answered your question. If it did not, this file
+tells you which document does.
 
-## Source helpers
+## What this directory is
 
-The source helpers live in `scripts/design-kit/`. They import the Studio model, MCP, compiler, and
-runtime packages, so run them from the root of a complete source checkout with its dependencies
-installed. They are not standalone utilities and are not available from the packaged skill.
+- It is reference material. You do not read all of it.
+- `START-HERE.md` names the documents to read, and when to read each one.
+- Read a document only when a step in `START-HERE.md` names it.
 
-The CLI entry point is `scripts/design-kit/cli.ts`. Use `snapshot` to derive source contracts and
-`check-lock` to validate a generated workspace lock. Other commands are documented in the CLI
-usage text. Browser/runtime probes require their declared local browser/editor prerequisites and
-must report the exact scope they exercised.
+## What this directory is NOT
 
-## Evidence boundaries
+- It is not the workflow. The workflow is `START-HERE.md`.
+- It is not a Studio source checkout. This workspace is a staging copy.
+- It does not run the Studio command-line tooling.
 
-A schema check or source test does not establish editor persistence, rendered fidelity, playback,
-certification, or round-trip preservation. Keep those statuses separate and attach exact source,
-artifact, profile, and execution identities to any claim. Historical guides and generated data are
-reference material only until refreshed against the current checkout.
+Three instructions in older revisions of these documents are wrong for this workspace:
+
+| instruction | status here |
+| --- | --- |
+| "run the helpers from the root of a complete source checkout" | there is no complete checkout here |
+| "this is part of the full Studio source checkout" | this is a staging copy |
+| run `node_modules\.bin\tsx.cmd scripts/design-kit/cli.ts …` | `node_modules/tsx` is absent, so it cannot run |
+
+Be precise about `scripts/design-kit/`: **it exists**, and it holds 115 files, including `cli.ts`,
+`probe-launcher.ts` and `output_quality.py`. It is the Studio source. It cannot run in this
+workspace, because `node_modules/` and `tsconfig.json` are absent.
+
+The Studio wrapper `design-kit/templates/project-workspace/tools/ograf.mjs` also cannot run here. It
+reads an `ograf-projects.json` file that this workspace does not have, and it shells out to the
+source with `tsx`, which is absent.
+
+**Author through the Studio MCP.** `agent-task.md` states that the `ograf.mjs` workflow does not
+apply to this task. Do not look for a sibling `ograf-projects` directory. Read `START-HERE.md` for
+the MCP path.
+
+## Index
+
+Read a document only when `START-HERE.md` names it in a step.
+
+| document | purpose |
+| --- | --- |
+| `INDEX.md` | every document in this directory, in one place. Use it to find one. |
+| `START-HERE.md` | the order of work. Read this first. |
+| `AUTHORING_PROTOCOL.md` | the native operation order and the revision rules |
+| `CREATIVE_AGENT_PROMPT.md` | the art-direction constraints |
+| `DELIVERY_GUIDE.md` | how to save, export and prove a round trip |
+| `BROWSER_PROBE.md` | the headless render, probe and certification run |
+| `ACCEPTANCE_LEDGER.md` | the gate list, and how to record each result |
+| `DESIGN_REVIEW_CHECKLIST.md` | the review items |
+| `CAPABILITIES_AND_LIMITS.md` | which operations are available, and which are not |
+| `ELEMENTS_GUIDE.md` | layers and elements |
+| `VISUAL_STRUCTURE_GUIDE.md` | composition and layout |
+| `TIMELINE_AND_MOTION_GUIDE.md` | timeline, motion and states |
+| `DATA_AND_BINDINGS_GUIDE.md` | data fields and bindings |
+| `RULES_AND_ACTIONS_GUIDE.md` | rules and actions |
+| `generated/FIELD_GUIDE.md` | the generated field reference |
+| `PROJECT_WORKSPACE_BOOTSTRAP.md` | the project-root adapters |
+| `TYPOGRAPHY_GUIDE.md` | type, fonts and fitting |
+| `RUNTIME_CASES.md` | runtime update cases |
+| `PAINT_AND_EFFECTS_GUIDE.md` | paint and effects |
+| `FEATURE_EVIDENCE_GUIDE.md` | which check proves which claim |
+| `EXTERNAL_PROJECTS_GUIDE.md` | binding a portable projects root |
+| `SOURCE_SNAPSHOT.md` | what a generated contract is worth before a refresh |
+| `templates/` | briefs, review records and operation examples |
+| `examples/` | editable inputs for the design-package tools |
+
+## Evidence boundary
+
+Keep these results separate. Do not merge them into one claim:
+
+- a schema or source check;
+- editor persistence;
+- rendered fidelity;
+- playback;
+- certification;
+- round-trip preservation.
+
+A check proves only what it measured. Attach the source, artifact and execution identity to a claim.
+Treat a generated file as reference material until you refresh it against the current state.
