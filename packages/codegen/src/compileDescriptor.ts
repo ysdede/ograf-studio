@@ -2,6 +2,7 @@ import { migrateShaderElement, migrateShaderBindingTarget } from '@ograf-editor/
 import {
   computeKeyframeFrames,
   compositionWithShaderParameterFields,
+  compositionLayersWithBackground,
   getResolvedLayerAnimationTracks,
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
@@ -38,6 +39,7 @@ export function compileDescriptor(
   options: { includeGuides?: boolean } = {},
 ): CompiledGraphicDescriptor {
   composition = compositionWithShaderParameterFields(composition);
+  composition = { ...composition, layers: compositionLayersWithBackground(composition) };
   const keyframeFrames = computeKeyframeFrames(composition);
   const frameByKeyframeId = new Map(keyframeFrames.map((k) => [k.keyframeId, k.frame]));
   const fieldKeyById = new Map(composition.dataFields.map((f) => [f.id, f.key]));
@@ -311,7 +313,8 @@ export function compileDescriptor(
     width: composition.width,
     height: composition.height,
     ...(composition.crop ? { crop: { ...composition.crop } } : {}),
-    backgroundColor: composition.backgroundColor,
+    backgroundColor:
+      composition.backgroundPaint === undefined ? composition.backgroundColor : 'transparent',
     frameRate: composition.frameRate,
     updateTransitionFrames: composition.updateTransitionFrames,
     updateInterruption: composition.updateInterruption ?? 'queue',

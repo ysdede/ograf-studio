@@ -38,6 +38,7 @@ import {
   layerMaskErrors,
   TRANSFORM_ANIMATION_PROPERTIES,
   applyDesignTokenBinding,
+  markTypographyOverrides,
   addEffect,
   ensureLegacyEffects,
   updateEffect,
@@ -918,8 +919,12 @@ export function applyAuthoringOperations(
           );
         if (operation.updateInterruption !== undefined)
           composition.updateInterruption = operation.updateInterruption;
-        if (operation.backgroundColor !== undefined)
+        if (operation.backgroundColor !== undefined) {
           composition.backgroundColor = operation.backgroundColor;
+          delete composition.backgroundPaint;
+          delete composition.backgroundStyleId;
+          composition.backgroundPaintOverridden = true;
+        }
         if (operation.crop !== undefined) {
           if (operation.crop === null) delete composition.crop;
           else {
@@ -1034,6 +1039,7 @@ export function applyAuthoringOperations(
       case 'bind_design_token': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
+        markTypographyOverrides(layer, [operation.targetProperty]);
         const token = operation.tokenId
           ? composition.designSystem.tokens.find((candidate) => candidate.id === operation.tokenId)
           : composition.designSystem.tokens.find(
@@ -2169,6 +2175,33 @@ export function applyAuthoringOperations(
           if (String(elementPatch.content) !== authoredText) elementPatch.runs = [];
         }
         Object.assign(layer.element, elementPatch);
+        markTypographyOverrides(layer, Object.keys(elementPatch));
+        for (const binding of layer.designTokenBindings) {
+          const property = binding.targetProperty;
+          if (
+            'borderRadius' in elementPatch &&
+            property.startsWith('borderRadius') &&
+            property !== 'borderRadius' &&
+            before.element.type === 'rectangle' &&
+            layer.element.type === 'rectangle'
+          ) {
+            const corner = property.slice('borderRadius'.length);
+            const key =
+              `${corner.charAt(0).toLowerCase()}${corner.slice(1)}` as keyof typeof layer.element.borderRadius;
+            if (before.element.borderRadius[key] !== layer.element.borderRadius[key])
+              binding.overridden = true;
+          }
+          if (
+            Object.keys(elementPatch).some(
+              (key) =>
+                key === property ||
+                property.startsWith(`${key}.`) ||
+                property.startsWith(`${key}[`) ||
+                (layer.element.type === 'text' && key === 'fill' && property === 'color'),
+            )
+          )
+            binding.overridden = true;
+        }
         if (
           (layer.element.type === 'image' || layer.element.type === 'image-sequence') &&
           elementPatch.crop === null

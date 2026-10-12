@@ -228,7 +228,10 @@ export function ResourcesPanel() {
       consumers.layerIds.length +
       consumers.fieldIds.length +
       consumers.fontLayerIds.length +
-      consumers.mediaCueIds.length
+      consumers.mediaCueIds.length +
+      (consumers.backgroundStyleIds?.length ?? 0) +
+      (consumers.typographyStyleIds?.length ?? 0) +
+      Number(consumers.compositionBackground === true)
     );
   };
   const linkedInstanceCount = (componentId: string) =>

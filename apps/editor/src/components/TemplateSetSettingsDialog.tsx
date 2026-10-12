@@ -363,7 +363,8 @@ function TemplateSetSettingsDialog() {
                 <h3>Template inheritance</h3>
                 <p>
                   Checked templates follow these set defaults. Uncheck a template to keep custom
-                  settings. New templates inherit by default.
+                  settings. New templates inherit by default. Individual property overrides remain
+                  local until Reset is used in Properties.
                 </p>
                 <div className="template-settings-template-actions">
                   <button
@@ -376,7 +377,7 @@ function TemplateSetSettingsDialog() {
                       )
                     }
                   >
-                    Apply defaults to all templates
+                    Enable inheritance for all templates
                   </button>
                 </div>
                 {projectSet?.templates.map((template) => (
@@ -393,7 +394,9 @@ function TemplateSetSettingsDialog() {
                     />
                     {template.name}
                     <small>
-                      {inheritance[template.id] !== false ? 'Uses set defaults' : 'Custom settings'}
+                      {inheritance[template.id] !== false
+                        ? `Uses set defaults${template.settingsOverrides?.length ? ` · ${template.settingsOverrides.length} overrides` : ''}`
+                        : 'Custom settings'}
                     </small>
                   </label>
                 ))}

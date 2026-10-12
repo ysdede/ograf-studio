@@ -266,6 +266,16 @@ export function syncDesignerBindingDefaults(
     }
     field.defaultValue = rootDefault(field);
     writeDefault(field, absolutePath, converted);
+    if (!absolutePath.length && composition.designSystem.stylePackColors) {
+      composition.designSystem.stylePackColors = composition.designSystem.stylePackColors
+        .map((link) => {
+          if (link.targetFieldId !== field.id) return link;
+          const detached = { ...link };
+          delete detached.targetFieldId;
+          return detached;
+        })
+        .filter((link) => link.targetTokenId || link.targetFieldId || link.targets.length > 0);
+    }
     if (
       !resets.some((reset) => reset.fieldId === field.id && equal(reset.sourcePath, absolutePath))
     )

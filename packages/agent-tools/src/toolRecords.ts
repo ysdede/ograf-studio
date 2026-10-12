@@ -1732,7 +1732,25 @@ export function createOGrafToolRecords(
           revision:
             'Opaque editor-session token, distinct from numeric project revisions; re-read after conflicts.',
           defaults:
-            'Main canvas size/rate/background, render modes, data transitions, guides display, snapping and bounds. Every template inherits by default; set_inheritance permits a custom template. Media/audio retain real-time-only support.',
+            'Main canvas size/rate/background, render modes, data transitions, guides display, snapping and bounds. Each property can inherit or be explicitly overridden; set_setting_override pins/resets a property independently. Editing inherited controls creates a local override. set_inheritance retains whole-template opt-out. Media/audio retain real-time-only support.',
+          brandKit:
+            'Optional set-owned master Brand Kit: typed palette/font/number/text tokens with stable IDs and per-template token overrides. set_brand_kit adopts a kit, upsert_brand_token/remove_brand_token manage tokens, set_brand_token_override pins/resets a token. Compatible semantic keys map on explicit adoption, never display names. Object token bindings retain overridden flags for local edits/reset. Shared font files and resolved values are embedded in standalone children; generated CSS is a safe custom-property view, not an external stylesheet runtime dependency.',
+          typography: {
+            shape:
+              'TypographyPreset {id,name,properties:{fontFamily,fontSize,fontWeight,lineHeight,letterSpacing,textAlign,textTransform}}',
+            operations:
+              'upsert_brand_style/remove_brand_style kind:typography; apply_typography layerIds,presetId (null detaches); reset_typography_property layerId,property; set_brand_style_override templateId,styleId,override.',
+            inheritance:
+              'Combined presets resolve into native text values. Object typographyBinding.overrides pins individual properties; palette, content, rich runs, layout and tracks remain independent. Runtime data keeps its normal precedence.',
+          },
+          backgrounds: {
+            shape:
+              'BackgroundStyle {id,name,paint:Paint}; brandKit.defaultBackgroundStyleId string|null selects the set default. Composition backgroundStyleId/backgroundPaint and backgroundPaintOverridden record the resolved value and local override.',
+            operations:
+              'upsert_brand_style/remove_brand_style kind:background; set_background_style styleId,asDefault; set_background_paint paint (null removes rich paint); reset_background; set_brand_style_override.',
+            rendering:
+              'Render-only full-canvas rectangle below authored layers; never a selectable authoring layer. Gradients/shaders reuse native paint clocks. Media backgrounds are muted and real-time-only; live tags require ZeroDensityHTML and an explicitly started local source for webcam preview. Shared imported assets are copied into standalone exports and stored once in .ogp.',
+          },
           copies:
             'Independent template/project/composition identities. Same-set copies preserve parent control and shared-asset bindings. Cross-set paste materializes resolved local values.',
           files:
@@ -4349,7 +4367,7 @@ export function createOGrafToolRecords(
     {
       title: 'Manage templates and shared set defaults',
       description:
-        'Apply one live template-set command with the opaque expectedRevision from get_template_set. Creation/reorder/duplicate/copy/paste/rename/removal, defaults/inheritance, and shared control/asset links. confirm:true required for removal or replacing an existing set. File dialogs remain UI actions.',
+        'Apply one template-set command using expectedRevision from get_template_set. Manage templates, defaults, Brand Kit tokens/styles, overrides and shared links. confirm:true for removal or replacing a set. File dialogs remain UI actions.',
       inputSchema: {
         expectedRevision: z.string().min(1),
         operation: templateSetOperationSchema,

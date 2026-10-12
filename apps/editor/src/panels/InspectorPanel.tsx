@@ -21,6 +21,13 @@ import { LayerMaskEditor } from './LayerMaskEditor';
 import { TilingPatternEditor } from './TilingPatternEditor';
 import { PatternInstanceActions } from './PatternResources';
 import { usePathEditStore } from '../state/pathEditStore';
+import { useProjectSetStore } from '../state/projectSetStore';
+import { getBrandBindingOrigin, setBrandBindingOverride } from '../state/templateSetBrandKit';
+import {
+  applyTypographyToLayers,
+  resetTypographyProperty,
+  getTypographyOrigin,
+} from '../state/brandKitStyles';
 import { pathConversionError } from '@ograf-editor/scene-model';
 import {
   getLayerTransformAtFrame,
@@ -48,6 +55,7 @@ import type {
   ShaderPaintSlot,
   ShaderParameterValue,
   TextElement,
+  TypographyProperty,
   VisualRuleTrigger,
 } from '@ograf-editor/scene-model';
 import {
@@ -379,6 +387,117 @@ const VISUAL_RULE_TRIGGER_LABELS: Record<VisualRuleTrigger, string> = {
   'custom-action': 'Custom action',
 };
 
+function BrandBindingOrigin({
+  layer,
+  property,
+}: {
+  layer: Layer;
+  property: DesignTokenTargetProperty;
+}) {
+  const projectSet = useProjectSetStore((state) => state.projectSet);
+  const [error, setError] = useState<string | null>(null);
+  if (layer.typographyBinding && ['fontFamily', 'fontSize', 'fontWeight'].includes(property)) {
+    return <TypographyPropertyOrigin layer={layer} property={property as TypographyProperty} />;
+  }
+  const binding = layer.designTokenBindings.find((item) => item.targetProperty === property);
+  if (!binding) return null;
+  const origin = getBrandBindingOrigin(layer.id, property);
+  const objectOverride = binding.overridden === true;
+  const title =
+    origin.origin === 'inherited'
+      ? `Inherited from ${origin.sourceName ?? 'Brand Kit'}. Editing this property creates an object override.`
+      : origin.origin === 'overridden'
+        ? `Object override. Reset to use ${origin.sourceName ?? 'the linked Brand Kit token'} again.`
+        : `Linked to this template’s Brand Kit${projectSet ? '; not inherited from the set' : ''}.`;
+  return (
+    <small className={`inspector-brand-origin is-${origin.origin}`} title={error ?? title}>
+      {origin.origin === 'inherited'
+        ? 'Inherited'
+        : origin.origin === 'overridden'
+          ? 'Override'
+          : 'Local'}
+      {objectOverride && (
+        <button
+          type="button"
+          aria-label={`Reset ${property} to inherited Brand Kit value`}
+          title="Reset to inherited value"
+          disabled={layer.isLocked}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            try {
+              setBrandBindingOverride(layer.id, property, false);
+              setError(null);
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : 'The override could not be reset.');
+            }
+          }}
+        >
+          ↶
+        </button>
+      )}
+      {error && <span role="alert">!</span>}
+    </small>
+  );
+}
+
+function TypographyPropertyOrigin({
+  layer,
+  property,
+}: {
+  layer: Layer;
+  property: TypographyProperty;
+}) {
+  const projectSet = useProjectSetStore((state) => state.projectSet);
+  const [error, setError] = useState('');
+  const binding = layer.typographyBinding;
+  if (!binding) return null;
+  const overridden = binding.overrides?.includes(property) ?? false;
+  const origin = getTypographyOrigin(binding.presetId);
+  const source =
+    origin.origin === 'overridden'
+      ? `this template’s typography override`
+      : (origin.sourceName ?? 'this template’s typography style');
+  return (
+    <small
+      className={`inspector-brand-origin is-${overridden ? 'overridden' : 'inherited'}`}
+      title={
+        error ||
+        (overridden
+          ? `Object override. Reset ${property} to the typography style.`
+          : `Inherited from ${source}${projectSet ? ` in ${projectSet.name}` : ''}. Editing creates an object override.`)
+      }
+    >
+      {overridden ? 'Override' : 'Inherited'}
+      {overridden && (
+        <button
+          type="button"
+          disabled={layer.isLocked}
+          aria-label={`Reset ${property} to typography style`}
+          title="Reset to typography style"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            try {
+              resetTypographyProperty(layer.id, property);
+              setError('');
+            } catch (cause) {
+              setError(
+                cause instanceof Error
+                  ? cause.message
+                  : 'The typography property could not be reset.',
+              );
+            }
+          }}
+        >
+          ↶
+        </button>
+      )}
+      {error && <span role="alert">!</span>}
+    </small>
+  );
+}
+
 export function InspectorPanel() {
   const { window } = useEditorWindow();
   const composition = useActiveComposition();
@@ -417,6 +536,7 @@ export function InspectorPanel() {
   const unbindDesignToken = useProjectStore((s) => s.unbindDesignToken);
   const [propertyFilter, setPropertyFilter] = useState('');
   const [audioImportError, setAudioImportError] = useState<string | null>(null);
+  const [brandStyleError, setBrandStyleError] = useState('');
   const inspectorRef = useRef<HTMLDivElement>(null);
   usePropertiesFilter(inspectorRef, propertyFilter);
 
@@ -800,6 +920,33 @@ export function InspectorPanel() {
           sectionId="properties.element"
           title={elementSectionLabel(layer.element.type)}
         >
+          {layer.designTokenBindings.some(
+            (binding) =>
+              !['fontFamily', 'fontSize', 'fontWeight', 'strokeColor', 'strokeWidth'].includes(
+                binding.targetProperty,
+              ),
+          ) && (
+            <div className="inspector-brand-linked-summary" aria-label="Brand Kit property origins">
+              {layer.designTokenBindings
+                .filter(
+                  (binding) =>
+                    ![
+                      'fontFamily',
+                      'fontSize',
+                      'fontWeight',
+                      'strokeColor',
+                      'strokeWidth',
+                    ].includes(binding.targetProperty),
+                )
+                .map((binding) => (
+                  <span key={binding.targetProperty}>
+                    {tokenTargets.find((target) => target.property === binding.targetProperty)
+                      ?.label ?? binding.targetProperty}
+                    <BrandBindingOrigin layer={layer} property={binding.targetProperty} />
+                  </span>
+                ))}
+            </div>
+          )}
           {layer.element.type === 'image' && (
             <ImageSourceEditor
               key={`image-${layer.id}`}
@@ -882,7 +1029,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Stroke Color</span>
+                <span>
+                  Stroke Color <BrandBindingOrigin layer={layer} property="strokeColor" />
+                </span>
                 <input
                   type="color"
                   value={
@@ -897,7 +1046,9 @@ export function InspectorPanel() {
                 help={'Thickness of the shape outline in pixels. Zero removes the outline.'}
                 className="inspector-row"
               >
-                <span>Stroke Width</span>
+                <span>
+                  Stroke Width <BrandBindingOrigin layer={layer} property="strokeWidth" />
+                </span>
                 <input
                   type="number"
                   value={layer.element.strokeWidth}
@@ -913,6 +1064,52 @@ export function InspectorPanel() {
 
           {layer.element.type === 'text' && (
             <>
+              <PropertyRow
+                help="Apply a named Brand Kit typography style. Its seven text properties stay editable; editing creates a local override and Reset restores the style. Unlinked keeps the current text formatting."
+                className="inspector-row"
+              >
+                <span>Typography</span>
+                <select
+                  aria-label="Text typography style"
+                  value={layer.typographyBinding?.presetId ?? ''}
+                  disabled={layer.isLocked}
+                  onChange={(event) => {
+                    try {
+                      const ids = selectedLayerIds.includes(layer.id)
+                        ? selectedLayerIds
+                        : [layer.id];
+                      const textIds = composition.layers
+                        .filter(
+                          (candidate) =>
+                            ids.includes(candidate.id) &&
+                            candidate.element.type === 'text' &&
+                            !candidate.isLocked,
+                        )
+                        .map((candidate) => candidate.id);
+                      applyTypographyToLayers(textIds, event.target.value || null);
+                      setBrandStyleError('');
+                    } catch (cause) {
+                      setBrandStyleError(
+                        cause instanceof Error
+                          ? cause.message
+                          : 'The typography style could not be applied.',
+                      );
+                    }
+                  }}
+                >
+                  <option value="">Unlinked / custom</option>
+                  {(composition.designSystem.typography ?? []).map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </option>
+                  ))}
+                </select>
+              </PropertyRow>
+              {brandStyleError && (
+                <p className="inspector-error" role="alert">
+                  {brandStyleError}
+                </p>
+              )}
               <PropertyRow
                 help={
                   'Text displayed by this layer. A connected playback data field can replace this content at runtime.'
@@ -1079,7 +1276,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Stroke Width</span>
+                <span>
+                  Stroke Width <BrandBindingOrigin layer={layer} property="strokeWidth" />
+                </span>
                 <input
                   type="number"
                   min={0}
@@ -1096,7 +1295,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Size</span>
+                <span>
+                  Size <BrandBindingOrigin layer={layer} property="fontSize" />
+                </span>
                 <input
                   type="number"
                   min={1}
@@ -1112,7 +1313,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Weight</span>
+                <span>
+                  Weight <BrandBindingOrigin layer={layer} property="fontWeight" />
+                </span>
                 <input
                   type="number"
                   min={100}
@@ -1130,7 +1333,9 @@ export function InspectorPanel() {
                 help={'Horizontal alignment of the text within its box: left, centered or right.'}
                 className="inspector-row"
               >
-                <span>Align</span>
+                <span>
+                  Align <TypographyPropertyOrigin layer={layer} property="textAlign" />
+                </span>
                 <select
                   value={layer.element.textAlign}
                   onChange={(e) =>
@@ -1148,7 +1353,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Font</span>
+                <span>
+                  Font <BrandBindingOrigin layer={layer} property="fontFamily" />
+                </span>
                 <select
                   className="inspector-font-select"
                   value={selectedFontFamily}
@@ -1177,7 +1384,9 @@ export function InspectorPanel() {
                   }
                   className="inspector-row"
                 >
-                  <span>Line height</span>
+                  <span>
+                    Line height <TypographyPropertyOrigin layer={layer} property="lineHeight" />
+                  </span>
                   <input
                     type="number"
                     min={0.5}
@@ -1194,7 +1403,9 @@ export function InspectorPanel() {
                   }
                   className="inspector-row"
                 >
-                  <span>Tracking</span>
+                  <span>
+                    Tracking <TypographyPropertyOrigin layer={layer} property="letterSpacing" />
+                  </span>
                   <input
                     type="number"
                     step={0.1}
@@ -1266,7 +1477,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Transform</span>
+                <span>
+                  Transform <TypographyPropertyOrigin layer={layer} property="textTransform" />
+                </span>
                 <select
                   value={layer.element.textTransform}
                   onChange={(event) =>
@@ -1399,7 +1612,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Stroke Color</span>
+                <span>
+                  Stroke Color <BrandBindingOrigin layer={layer} property="strokeColor" />
+                </span>
                 <input
                   type="color"
                   value={
@@ -1416,7 +1631,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Stroke Width</span>
+                <span>
+                  Stroke Width <BrandBindingOrigin layer={layer} property="strokeWidth" />
+                </span>
                 <input
                   type="number"
                   value={layer.element.strokeWidth}
@@ -1544,7 +1761,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Outline color</span>
+                <span>
+                  Outline color <BrandBindingOrigin layer={layer} property="strokeColor" />
+                </span>
                 <input
                   type="color"
                   value={
@@ -1561,7 +1780,9 @@ export function InspectorPanel() {
                 }
                 className="inspector-row"
               >
-                <span>Outline width</span>
+                <span>
+                  Outline width <BrandBindingOrigin layer={layer} property="strokeWidth" />
+                </span>
                 <input
                   type="number"
                   min={0}
@@ -2175,11 +2396,14 @@ export function InspectorPanel() {
                   );
                   return (
                     <PropertyRow
-                      help={`Link ${target.label.toLowerCase()} to a shared Brand Kit token. Editing the token updates this property on linked layers. Unlinked removes the connection while keeping the current value.`}
+                      help={`Link ${target.label.toLowerCase()} to a shared Brand Kit token. Inherited properties stay editable; editing creates an object override. Reset restores the token value. Unlinked removes the connection while keeping the current value.`}
                       className="inspector-row"
                       key={target.property}
                     >
-                      <span>{target.label}</span>
+                      <span>
+                        {target.label}{' '}
+                        <BrandBindingOrigin layer={layer} property={target.property} />
+                      </span>
                       <select
                         value={binding?.tokenId ?? ''}
                         onChange={(event) => {

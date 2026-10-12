@@ -56,6 +56,9 @@ export interface AssetConsumers {
   fieldIds: string[];
   fontLayerIds: string[];
   mediaCueIds: string[];
+  backgroundStyleIds?: string[];
+  typographyStyleIds?: string[];
+  compositionBackground?: boolean;
 }
 
 /** Finds every direct source-model use before an asset is renamed or removed. */
@@ -111,7 +114,34 @@ export function findAssetConsumers(composition: Composition, asset: Asset): Asse
       ),
     )
     .map((cue) => cue.id);
-  return { layerIds, fieldIds, fontLayerIds, mediaCueIds };
+  const backgroundStyleIds = (composition.designSystem.backgrounds ?? [])
+    .filter(
+      (style) =>
+        isMediaPaint(style.paint) && mediaPaintAssetReferences(style.paint).includes(reference),
+    )
+    .map((style) => style.id);
+  const typographyStyleIds =
+    asset.kind === 'font' && asset.fontFamily
+      ? (composition.designSystem.typography ?? [])
+          .filter((style) =>
+            style.properties.fontFamily
+              .split(',')
+              .some((family) => family.trim().replace(/^['"]|['"]$/g, '') === asset.fontFamily),
+          )
+          .map((style) => style.id)
+      : [];
+  const compositionBackground =
+    isMediaPaint(composition.backgroundPaint) &&
+    mediaPaintAssetReferences(composition.backgroundPaint).includes(reference);
+  return {
+    layerIds,
+    fieldIds,
+    fontLayerIds,
+    mediaCueIds,
+    ...(backgroundStyleIds.length ? { backgroundStyleIds } : {}),
+    ...(typographyStyleIds.length ? { typographyStyleIds } : {}),
+    ...(compositionBackground ? { compositionBackground: true } : {}),
+  };
 }
 
 export function isSafePackagePath(path: string): boolean {

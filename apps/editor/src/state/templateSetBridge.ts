@@ -1,7 +1,14 @@
 import {
   hasElementMediaPaint,
+  isMediaPaint,
   normalizeCanvasCrop,
   type FieldValue,
+  type DesignSystem,
+  type DesignToken,
+  type TypographyPreset,
+  type BackgroundStyle,
+  type Paint,
+  type TypographyProperty,
 } from '@ograf-editor/scene-model';
 import {
   createProjectSet,
@@ -34,7 +41,31 @@ import {
   saveTemplateSetSettings,
   setTemplateSettingsInheritance,
 } from './templateSetSettingsStore';
-import { templateSetSettingsFromProject, type TemplateSetSettings } from './templateSetSettings';
+import {
+  templateSetSettingsFromProject,
+  effectiveTemplateSetSettings,
+  TEMPLATE_SET_SETTING_KEYS,
+  type TemplateSetSettingKey,
+  type TemplateSetSettings,
+} from './templateSetSettings';
+import {
+  replaceSharedBrandKit,
+  updateSharedBrandToken,
+  removeSharedBrandToken,
+} from './templateSetBrandKit';
+import { generateBrandKitCss } from './templateSetTheme';
+import {
+  updateTypographyPreset,
+  updateBackgroundStyle,
+  removeTypographyPreset,
+  removeBackgroundStyle,
+  applyTypographyToLayers,
+  resetTypographyProperty,
+  setDefaultBackgroundStyle,
+  applyBackgroundStyle,
+  updateCompositionBackgroundPaint,
+  resetCompositionBackground,
+} from './brandKitStyles';
 
 const epoch = crypto.randomUUID();
 let revision = 0;
@@ -92,6 +123,8 @@ function snapshot(includeProjects = false): Record<string, unknown> {
           id: set.id,
           name: set.name,
           settings: set.settings,
+          brandKit: set.brandKit,
+          brandKitCss: set.brandKit ? generateBrandKitCss(set.brandKit) : undefined,
           templates: set.templates.map((template) => {
             const project = includeProjects
               ? resolveProjectSetTemplate(set, template.id)
@@ -99,12 +132,20 @@ function snapshot(includeProjects = false): Record<string, unknown> {
             const main = project.compositions.find(
               (composition) => composition.id === project.mainCompositionId,
             )!;
-            const defaults = template.inheritSettings !== false ? set.settings : undefined;
+            const defaults =
+              template.inheritSettings !== false
+                ? effectiveTemplateSetSettings(
+                    template.project,
+                    set.settings,
+                    template.settingsOverrides,
+                  )
+                : undefined;
             const width = defaults?.width ?? main.width,
               height = defaults?.height ?? main.height;
             const media = project.compositions.some(
               (composition) =>
                 composition.mediaCues.length > 0 ||
+                isMediaPaint(composition.backgroundPaint) ||
                 composition.layers.some(
                   (layer) => layer.element.type === 'audio' || hasElementMediaPaint(layer.element),
                 ),
@@ -114,11 +155,29 @@ function snapshot(includeProjects = false): Record<string, unknown> {
               name: template.name,
               projectId: project.id,
               inheritSettings: template.inheritSettings !== false,
+              settingsOverrides: template.settingsOverrides ?? [],
+              brandKitOverrides: template.brandKitOverrides ?? [],
+              typographyOverrides: template.typographyOverrides ?? [],
+              backgroundOverrides: template.backgroundOverrides ?? [],
+              backgroundOverridden: template.backgroundOverridden ?? false,
+              settingsOrigins: Object.fromEntries(
+                TEMPLATE_SET_SETTING_KEYS.map((key) => [
+                  key,
+                  !set.settings || template.inheritSettings === false
+                    ? 'local'
+                    : template.settingsOverrides?.includes(key)
+                      ? 'overridden'
+                      : 'inherited',
+                ]),
+              ),
               compositionId: main.id,
               width,
               height,
               frameRate: defaults?.frameRate ?? main.frameRate,
               crop: main.crop ? normalizeCanvasCrop(main.crop, width, height) : undefined,
+              backgroundStyleId: main.backgroundStyleId,
+              backgroundPaintType:
+                typeof main.backgroundPaint === 'string' ? 'solid' : main.backgroundPaint?.type,
               layerCount: main.layers.length,
               supportsRealTime: media || (defaults?.supportsRealTime ?? project.supportsRealTime),
               supportsNonRealTime:
@@ -162,6 +221,143 @@ export function handleTemplateSetRequest(request: {
     applyProjectSetChange(updated, refresh);
   };
   switch (operation.type) {
+    case 'upsert_brand_style': {
+      const set = requireSet();
+      if (!set.brandKit) throw new Error('Create the master Brand Kit first.');
+      if (operation.kind === 'typography') {
+        const style = operation.style as TypographyPreset;
+        if (set.brandKit.typography?.some((item) => item.id === style.id))
+          updateTypographyPreset('set', style.id, style);
+        else
+          replaceSharedBrandKit({
+            ...set.brandKit,
+            typography: [...(set.brandKit.typography ?? []), style],
+          });
+      } else {
+        const style = operation.style as BackgroundStyle;
+        if (set.brandKit.backgrounds?.some((item) => item.id === style.id))
+          updateBackgroundStyle('set', style.id, style);
+        else
+          replaceSharedBrandKit({
+            ...set.brandKit,
+            backgrounds: [...(set.brandKit.backgrounds ?? []), style],
+          });
+      }
+      break;
+    }
+    case 'remove_brand_style':
+      if (operation.kind === 'typography') removeTypographyPreset('set', String(operation.styleId));
+      else removeBackgroundStyle('set', String(operation.styleId));
+      break;
+    case 'set_brand_style_override': {
+      const set = requireSet(),
+        id = String(operation.styleId),
+        kind = operation.kind === 'typography' ? 'typography' : 'backgrounds',
+        key = kind === 'typography' ? 'typographyOverrides' : 'backgroundOverrides';
+      if (!set.brandKit?.[kind]?.some((style) => style.id === id))
+        throw new Error('Shared style not found.');
+      if (!set.templates.some((template) => template.id === templateId))
+        throw new Error('Template not found.');
+      change(
+        {
+          ...set,
+          templates: set.templates.map((template) =>
+            template.id === templateId
+              ? {
+                  ...template,
+                  [key]: operation.override
+                    ? [...new Set([...(template[key] ?? []), id])]
+                    : (template[key] ?? []).filter((value) => value !== id),
+                }
+              : template,
+          ),
+        },
+        true,
+      );
+      break;
+    }
+    case 'apply_typography':
+      applyTypographyToLayers(operation.layerIds as string[], operation.presetId as string | null);
+      break;
+    case 'reset_typography_property':
+      resetTypographyProperty(String(operation.layerId), operation.property as TypographyProperty);
+      break;
+    case 'set_background_style':
+      if (operation.asDefault) setDefaultBackgroundStyle(operation.styleId as string | null);
+      else applyBackgroundStyle(operation.styleId as string | null);
+      break;
+    case 'set_background_paint':
+      updateCompositionBackgroundPaint(
+        operation.paint === null ? undefined : (operation.paint as Paint),
+      );
+      break;
+    case 'reset_background':
+      resetCompositionBackground();
+      break;
+    case 'set_setting_override': {
+      const set = requireSet();
+      const key = operation.key as TemplateSetSettingKey;
+      if (!TEMPLATE_SET_SETTING_KEYS.includes(key)) throw new Error('Unknown inherited setting.');
+      if (!set.templates.some((template) => template.id === templateId))
+        throw new Error('Template not found.');
+      change(
+        {
+          ...set,
+          templates: set.templates.map((template) =>
+            template.id === templateId
+              ? {
+                  ...template,
+                  settingsOverrides: operation.override
+                    ? [...new Set([...(template.settingsOverrides ?? []), key])]
+                    : (template.settingsOverrides ?? []).filter((item) => item !== key),
+                }
+              : template,
+          ),
+        },
+        true,
+      );
+      break;
+    }
+    case 'set_brand_kit':
+      replaceSharedBrandKit(operation.brandKit as DesignSystem);
+      break;
+    case 'upsert_brand_token': {
+      const set = requireSet();
+      if (!set.brandKit) throw new Error('Create the master Brand Kit first.');
+      const token = operation.token as DesignToken;
+      if (set.brandKit.tokens.some((item) => item.id === token.id))
+        updateSharedBrandToken(token.id, token);
+      else replaceSharedBrandKit({ ...set.brandKit, tokens: [...set.brandKit.tokens, token] });
+      break;
+    }
+    case 'remove_brand_token':
+      removeSharedBrandToken(String(operation.tokenId));
+      break;
+    case 'set_brand_token_override': {
+      const set = requireSet();
+      const tokenId = String(operation.tokenId);
+      if (!set.brandKit?.tokens.some((token) => token.id === tokenId))
+        throw new Error('Shared token not found.');
+      if (!set.templates.some((template) => template.id === templateId))
+        throw new Error('Template not found.');
+      change(
+        {
+          ...set,
+          templates: set.templates.map((template) =>
+            template.id === templateId
+              ? {
+                  ...template,
+                  brandKitOverrides: operation.override
+                    ? [...new Set([...(template.brandKitOverrides ?? []), tokenId])]
+                    : (template.brandKitOverrides ?? []).filter((item) => item !== tokenId),
+                }
+              : template,
+          ),
+        },
+        true,
+      );
+      break;
+    }
     case 'create': {
       if (useProjectSetStore.getState().projectSet && !request.confirm)
         throw new Error('Replacing the open template set requires confirm:true.');

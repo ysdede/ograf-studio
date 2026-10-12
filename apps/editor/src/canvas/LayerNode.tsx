@@ -453,6 +453,9 @@ export function LayerNode({
       render();
     };
     const unsubscribe = shaderPreviewClock.subscribe(sync);
+    // Properties edits replace this effect while the content clock may already be running.
+    // Re-arm rendering now; an already-running clock does not publish another Play notification.
+    sync();
     return () => {
       unsubscribe();
       if (animationFrame !== null) cancelAnimationFrame(animationFrame);

@@ -903,10 +903,10 @@ describe('OGraf MCP authoring host', () => {
     ).toContain('iChannel0=input');
   });
 
-  it('renders a bounded fourteen-tool in-app surface from the same canonical records', () => {
+  it('renders a bounded sixteen-tool in-app surface from the same canonical records', () => {
     const records = createOGrafToolRecords(host.workspace, host.bridge);
     const inApp = filterInAppToolRecords(records);
-    expect(inApp).toHaveLength(14);
+    expect(inApp).toHaveLength(16);
     expect(inApp.map((tool) => tool.name)).not.toEqual(
       expect.arrayContaining([
         'ograf_certify_project',

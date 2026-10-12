@@ -1,4 +1,4 @@
-import { resetHistory } from './historyStore';
+import { resetHistory, runDiscreteHistoryStep } from './historyStore';
 import { useProjectSetStore } from './projectSetStore';
 import {
   resolveProjectSetTemplate,
@@ -58,37 +58,38 @@ export function activateProjectSetTemplate(templateId: string, selectedLayerId?:
 
 /** Applies set-level controls while preserving the active template's latest authored edits. */
 export function applyProjectSetChange(updated: ProjectSetDocument, refreshActiveTemplate: boolean) {
-  const session = useProjectSetStore.getState();
-  const { projectSet, activeTemplateId } = session;
-  if (!projectSet || !activeTemplateId) {
-    session.setProjectSet(updated);
-    return;
-  }
-  const projects = useProjectStore.getState();
-  const synced = saveProjectSetTemplateEdits(projectSet, activeTemplateId, projects.project);
-  const source = synced.templates.find((template) => template.id === activeTemplateId);
-  const merged: ProjectSetDocument = {
-    ...updated,
-    templates: updated.templates.map((template) =>
-      template.id === activeTemplateId && source
-        ? { ...template, project: source.project }
-        : template,
-    ),
-  };
-  const resolved = refreshActiveTemplate
-    ? resolveProjectSetTemplate(merged, activeTemplateId)
-    : null;
-  session.setProjectSet(merged);
-  if (resolved) {
-    const selected = useSelectionStore.getState().selectedLayerIds[0] ?? null;
-    const compositionId = projects.activeCompositionId;
-    projects.loadProject(resolved);
-    if (resolved.compositions.some((composition) => composition.id === compositionId))
-      useProjectStore.getState().setActiveComposition(compositionId);
-    syncProjectSetPreviewControls(merged, activeTemplateId, resolved, projectSet);
-    resetHistory();
-    useSelectionStore.getState().select(selected);
-  }
+  return runDiscreteHistoryStep(() => {
+    const session = useProjectSetStore.getState();
+    const { projectSet, activeTemplateId } = session;
+    if (!projectSet || !activeTemplateId) {
+      session.setProjectSet(updated);
+      return;
+    }
+    const projects = useProjectStore.getState();
+    const synced = saveProjectSetTemplateEdits(projectSet, activeTemplateId, projects.project);
+    const source = synced.templates.find((template) => template.id === activeTemplateId);
+    const merged: ProjectSetDocument = {
+      ...updated,
+      templates: updated.templates.map((template) =>
+        template.id === activeTemplateId && source
+          ? { ...template, project: source.project }
+          : template,
+      ),
+    };
+    const resolved = refreshActiveTemplate
+      ? resolveProjectSetTemplate(merged, activeTemplateId)
+      : null;
+    session.setProjectSet(merged);
+    if (resolved) {
+      const selected = useSelectionStore.getState().selectedLayerIds[0] ?? null;
+      const compositionId = projects.activeCompositionId;
+      useProjectStore.setState({ project: resolved });
+      if (resolved.compositions.some((composition) => composition.id === compositionId))
+        useProjectStore.getState().setActiveComposition(compositionId);
+      syncProjectSetPreviewControls(merged, activeTemplateId, resolved, projectSet);
+      useSelectionStore.getState().select(selected);
+    }
+  }, 'Update Template Set');
 }
 
 /** Reveals the actual composition and layer owned by a template or asset-instance tree node. */

@@ -6,7 +6,7 @@ Contract version: 1
 
 Registered tools: 28
 
-The exact JSON Schema for every registered tool is in [mcp-contracts.json](./mcp-contracts.json). The schemas are generated from the same Zod definitions registered with the MCP SDK, so documentation drift fails `npm run verify`.
+The JSON Schema for every registered tool is in [mcp-contracts.json](./mcp-contracts.json). The schemas come from the registered MCP SDK definitions; redundant constraints and internal reference names are compacted without changing validation. Documentation drift fails `npm run verify`.
 
 | Tool                        | Title                                    | Access    | Inputs                                                                                                                                                                                                                                                                                  |
 | --------------------------- | ---------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

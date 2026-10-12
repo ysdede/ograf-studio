@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createDefaultGradient, createProject, type Project } from '@ograf-editor/scene-model';
+import { CompositionSettings } from './CompositionSettings';
+
+const state = vi.hoisted(() => ({
+  project: null as unknown,
+  origin: 'local' as 'local' | 'inherited' | 'overridden',
+}));
+vi.mock('../layout/EditorWindow', () => ({
+  useEditorWindow: () => ({ document: { body: {} } }),
+  isSelectElement: () => false,
+}));
+vi.mock('../state/projectStore', () => ({
+  useActiveComposition: () => (state.project as Project).compositions[0],
+  useProjectStore: (select: (value: unknown) => unknown) =>
+    select({
+      project: state.project,
+      activeCompositionId: (state.project as Project).mainCompositionId,
+      setProjectMeta: vi.fn(),
+      updateCompositionSettings: vi.fn(),
+      updateCompositionLayout: vi.fn(),
+      addCanvasGuide: vi.fn(),
+      updateCanvasGuide: vi.fn(),
+      removeCanvasGuide: vi.fn(),
+    }),
+}));
+vi.mock('../state/projectSetStore', () => ({
+  useProjectSetStore: (select: (session: unknown) => unknown) =>
+    select({ projectSet: null, activeTemplateId: null }),
+}));
+vi.mock('../state/historyStore', () => ({
+  runDiscreteHistoryStep: (operation: () => unknown) => operation(),
+}));
+vi.mock('../state/brandKitStyles', () => ({
+  applyBackgroundStyle: vi.fn(),
+  updateCompositionBackgroundPaint: vi.fn(),
+  resetCompositionBackground: vi.fn(),
+  getBackgroundOrigin: () => ({ origin: state.origin, sourceName: 'Broadcast Master' }),
+  addTypographyPreset: vi.fn(),
+  updateTypographyPreset: vi.fn(),
+  removeTypographyPreset: vi.fn(),
+  applyTypographyToLayers: vi.fn(),
+  getTypographyOrigin: () => ({ origin: 'local' }),
+  setTypographyOverride: vi.fn(),
+  addBackgroundStyle: vi.fn(),
+  updateBackgroundStyle: vi.fn(),
+  removeBackgroundStyle: vi.fn(),
+  getBackgroundStyleOrigin: () => ({ origin: 'local' }),
+  setBackgroundStyleOverride: vi.fn(),
+  setDefaultBackgroundStyle: vi.fn(),
+}));
+
+beforeEach(() => {
+  state.project = createProject();
+  state.origin = 'local';
+});
+const render = () =>
+  renderToStaticMarkup(
+    createElement(CompositionSettings, { filter: '', onFilterChange: () => {} }),
+  );
+
+describe('Canvas Brand Kit backgrounds', () => {
+  it('preserves simple color/transparent controls until rich paint is requested', () => {
+    const html = render();
+    expect(html).toContain('inspector-background-color');
+    expect(html).toContain('Transparent output');
+    expect(html).toContain('Use gradient, shader or media paint');
+  });
+
+  it('hides primitive color controls when a rich inherited background is active', () => {
+    const composition = (state.project as Project).compositions[0]!;
+    composition.backgroundPaint = createDefaultGradient('linear');
+    composition.backgroundStyleId = 'night';
+    composition.designSystem.backgrounds = [
+      { id: 'night', name: 'Night gradient', paint: composition.backgroundPaint },
+    ];
+    state.origin = 'inherited';
+    const html = render();
+    expect(html).toContain('Canvas background style');
+    expect(html).toContain('Night gradient');
+    expect(html).toContain('Background paint');
+    expect(html).toContain('Inherited');
+    expect(html).not.toContain('inspector-background-color');
+    expect(html).not.toContain('Use gradient, shader or media paint');
+    expect(html).toContain('This is the exported canvas background');
+  });
+
+  it('offers a compact reset for an explicit composition background override', () => {
+    (state.project as Project).compositions[0]!.backgroundPaint = createDefaultGradient('radial');
+    state.origin = 'overridden';
+    const html = render();
+    expect(html).toContain('aria-label="Reset background to inherited style"');
+    expect(html).toContain('Override');
+  });
+});

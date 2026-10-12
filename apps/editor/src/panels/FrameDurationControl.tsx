@@ -1,5 +1,5 @@
 import { useEditorWindow } from '../layout/EditorWindow';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PropertyRow } from '../components/PropertyRow';
 import { analyzeMillisecondDuration, millisecondsForFrames } from './timelineFormatting';
@@ -13,6 +13,7 @@ interface FrameDurationControlProps {
   onChange: (frames: number) => void;
   compact?: boolean;
   propertyColumns?: boolean;
+  labelSuffix?: ReactNode;
 }
 
 const displayMilliseconds = (milliseconds: number) => Number(milliseconds.toFixed(3)).toString();
@@ -25,6 +26,7 @@ export function FrameDurationControl({
   onChange,
   compact = false,
   propertyColumns = false,
+  labelSuffix,
 }: FrameDurationControlProps) {
   const { window, document } = useEditorWindow();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -106,11 +108,12 @@ export function FrameDurationControl({
         />
       </PropertyRow>
       {!compact && (
-        <span
-          className={analysis.representable ? 'frame-duration-exact' : 'frame-duration-warning'}
+        <div
+          className={`frame-duration-provenance ${analysis.representable ? 'frame-duration-exact' : 'frame-duration-warning'}`}
         >
-          {explanation}
-        </span>
+          <span>{explanation}</span>
+          {labelSuffix}
+        </div>
       )}
       {!analysis.representable &&
         (compact && bounds

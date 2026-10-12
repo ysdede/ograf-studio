@@ -1,15 +1,33 @@
 import JSZip from 'jszip';
-import type { Asset, FieldDefinition, FieldValue, Project } from '@ograf-editor/scene-model';
+import { isMediaPaint, mediaPaintAssetReferences } from '@ograf-editor/scene-model';
+import type {
+  Asset,
+  DesignSystem,
+  FieldDefinition,
+  FieldValue,
+  Project,
+} from '@ograf-editor/scene-model';
 import { parseProjectSource } from './fileIO';
 import {
   applyTemplateSetSettings,
   templateSetSettingsErrors,
   templateSetSettingsFromProject,
+  effectiveTemplateSetSettings,
+  changedTemplateSetSettingKeys,
+  TEMPLATE_SET_SETTING_KEYS,
+  type TemplateSetSettingKey,
   type TemplateSetSettings,
 } from './templateSetSettings';
+import {
+  resolveTemplateSetBrandKit,
+  changedSharedBrandTokenIds,
+  changedSharedStyleIds,
+  enforceBackgroundMediaProfile,
+  validateTemplateSetBrandKit,
+} from './templateSetTheme';
 
 export const PROJECT_SET_FORMAT = 'ograf-template-set';
-export const PROJECT_SET_SCHEMA_VERSION = 2;
+export const PROJECT_SET_SCHEMA_VERSION = 4;
 export const DEFAULT_PROJECT_SET_NAME = 'Untitled Template Set';
 const MANIFEST_PATH = 'manifest.json';
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
@@ -24,6 +42,11 @@ export interface ProjectSetTemplate {
   name: string;
   project: Project;
   inheritSettings?: boolean;
+  settingsOverrides?: TemplateSetSettingKey[];
+  brandKitOverrides?: string[];
+  typographyOverrides?: string[];
+  backgroundOverrides?: string[];
+  backgroundOverridden?: boolean;
 }
 
 export interface ProjectSetControlBinding {
@@ -70,6 +93,7 @@ export interface ProjectSetDocument {
   assetSlots: ProjectSetAssetSlot[];
   assets: Asset[];
   settings?: TemplateSetSettings;
+  brandKit?: DesignSystem;
 }
 
 export type ProjectSetSceneNodeKind =
@@ -186,8 +210,14 @@ export function addProjectSetTemplate(
         id: newId('template'),
         name,
         inheritSettings,
-        project:
-          set.settings && inheritSettings
+        project: set.brandKit
+          ? resolveTemplateSetBrandKit(
+              set.settings && inheritSettings
+                ? applyTemplateSetSettings(project, set.settings)
+                : project,
+              set.brandKit,
+            )
+          : set.settings && inheritSettings
             ? applyTemplateSetSettings(project, set.settings)
             : structuredClone(project),
       },
@@ -299,11 +329,19 @@ export function updateProjectSetSettings(
     settings: structuredClone(settings),
     templates: set.templates.map((template) => {
       const inheritSettings = inheritance[template.id] ?? template.inheritSettings ?? true;
+      const settingsOverrides =
+        inheritance[template.id] === true && template.inheritSettings === false
+          ? []
+          : template.settingsOverrides;
       return {
         ...template,
         inheritSettings,
+        settingsOverrides,
         project: inheritSettings
-          ? applyTemplateSetSettings(template.project, settings)
+          ? applyTemplateSetSettings(
+              template.project,
+              effectiveTemplateSetSettings(template.project, settings, settingsOverrides),
+            )
           : template.project,
       };
     }),
@@ -318,10 +356,61 @@ export function saveProjectSetTemplateEdits(
 ): ProjectSetDocument {
   const source = set.templates.find((template) => template.id === templateId);
   if (!source) throw new Error(`Template not found: ${templateId}`);
-  const project =
+  const before = resolveProjectSetTemplate(set, templateId);
+  const settingsOverrides = [
+    ...new Set([
+      ...(source.settingsOverrides ?? []),
+      ...(set.settings && source.inheritSettings !== false
+        ? changedTemplateSetSettingKeys(before, editedProject)
+        : []),
+    ]),
+  ];
+  const brandKitOverrides = [
+    ...new Set([
+      ...(source.brandKitOverrides ?? []),
+      ...(set.brandKit ? changedSharedBrandTokenIds(before, editedProject, set.brandKit) : []),
+    ]),
+  ];
+  const typographyOverrides = [
+    ...new Set([
+      ...(source.typographyOverrides ?? []),
+      ...(set.brandKit
+        ? changedSharedStyleIds(before, editedProject, set.brandKit, 'typography')
+        : []),
+    ]),
+  ];
+  const backgroundOverrides = [
+    ...new Set([
+      ...(source.backgroundOverrides ?? []),
+      ...(set.brandKit
+        ? changedSharedStyleIds(before, editedProject, set.brandKit, 'backgrounds')
+        : []),
+    ]),
+  ];
+  const oldMain = before.compositions.find((item) => item.id === before.mainCompositionId)!;
+  const newMain = editedProject.compositions.find(
+    (item) => item.id === editedProject.mainCompositionId,
+  )!;
+  const backgroundOverridden = Boolean(
+    source.backgroundOverridden ||
+    oldMain.backgroundStyleId !== newMain.backgroundStyleId ||
+    newMain.backgroundPaintOverridden === true ||
+    (!newMain.backgroundStyleId &&
+      JSON.stringify(oldMain.backgroundPaint) !== JSON.stringify(newMain.backgroundPaint)),
+  );
+  let project =
     set.settings && source.inheritSettings !== false
-      ? applyTemplateSetSettings(editedProject, set.settings)
+      ? applyTemplateSetSettings(
+          editedProject,
+          effectiveTemplateSetSettings(editedProject, set.settings, settingsOverrides),
+        )
       : structuredClone(editedProject);
+  if (set.brandKit)
+    project = resolveTemplateSetBrandKit(project, set.brandKit, brandKitOverrides, {
+      typography: typographyOverrides,
+      backgrounds: backgroundOverrides,
+      background: backgroundOverridden,
+    });
 
   for (const control of set.controls) {
     for (const binding of control.bindings.filter(
@@ -365,6 +454,11 @@ export function saveProjectSetTemplateEdits(
             ...template,
             name: source.project.name !== project.name ? project.name : template.name,
             project,
+            settingsOverrides,
+            brandKitOverrides,
+            typographyOverrides,
+            backgroundOverrides,
+            backgroundOverridden,
           }
         : template,
     ),
@@ -1104,6 +1198,7 @@ interface ProjectSetArchiveManifest {
   nameOrigin?: 'default' | 'custom';
   activeTemplateId?: string;
   settings?: TemplateSetSettings;
+  brandKit?: DesignSystem;
   templates: Array<{
     id: string;
     name: string;
@@ -1111,6 +1206,12 @@ interface ProjectSetArchiveManifest {
     projectId: string;
     sha256: string;
     inheritSettings?: boolean;
+    settingsOverrides?: TemplateSetSettingKey[];
+    brandKitOverrides?: string[];
+    typographyOverrides?: string[];
+    backgroundOverrides?: string[];
+    backgroundOverridden?: boolean;
+    sharedAssets?: Array<{ compositionId: string; assetId: string; setAssetId: string }>;
   }>;
   controls: ProjectSetControl[];
   assetSlots: ProjectSetAssetSlot[];
@@ -1173,6 +1274,10 @@ function validateSet(set: ProjectSetDocument): void {
     const errors = templateSetSettingsErrors(set.settings);
     if (errors.length) throw new Error(errors.join(' '));
   }
+  if (set.brandKit !== undefined) {
+    const errors = validateTemplateSetBrandKit(set.brandKit);
+    if (errors.length) throw new Error(errors.join(' '));
+  }
   if (!safeId(set.id)) throw new Error('Template-set ID is invalid.');
   if (!set.name.trim()) throw new Error('Template-set name is required.');
   if (set.nameOrigin !== undefined && set.nameOrigin !== 'default' && set.nameOrigin !== 'custom')
@@ -1187,6 +1292,38 @@ function validateSet(set: ProjectSetDocument): void {
     if (!template.name.trim()) throw new Error(`Template ${template.id} needs a name.`);
     if (template.inheritSettings !== undefined && typeof template.inheritSettings !== 'boolean')
       throw new Error(`Template ${template.name} has invalid settings inheritance.`);
+    for (const [keys, allowed, label] of [
+      [template.settingsOverrides, TEMPLATE_SET_SETTING_KEYS, 'settings'],
+      [
+        template.brandKitOverrides,
+        set.brandKit?.tokens.map((token) => token.id) ?? [],
+        'Brand Kit',
+      ],
+      [
+        template.typographyOverrides,
+        set.brandKit?.typography?.map((style) => style.id) ?? [],
+        'typography',
+      ],
+      [
+        template.backgroundOverrides,
+        set.brandKit?.backgrounds?.map((style) => style.id) ?? [],
+        'background style',
+      ],
+    ] as const) {
+      if (
+        keys !== undefined &&
+        (!Array.isArray(keys) ||
+          keys.length > allowed.length ||
+          new Set(keys).size !== keys.length ||
+          keys.some((key) => !(allowed as readonly string[]).includes(key)))
+      )
+        throw new Error(`Template ${template.name} has invalid ${label} overrides.`);
+    }
+    if (
+      template.backgroundOverridden !== undefined &&
+      typeof template.backgroundOverridden !== 'boolean'
+    )
+      throw new Error('Invalid background inheritance.');
     templateById.set(template.id, template);
   }
   if (set.activeTemplateId && !templateById.has(set.activeTemplateId))
@@ -1351,11 +1488,67 @@ export function resolveProjectSetTemplate(set: ProjectSetDocument, templateId: s
   validateSet(set);
   const template = set.templates.find((candidate) => candidate.id === templateId);
   if (!template) throw new Error(`Template not found: ${templateId}`);
-  const project =
+  let project =
     set.settings && template.inheritSettings !== false
-      ? applyTemplateSetSettings(template.project, set.settings)
+      ? applyTemplateSetSettings(
+          template.project,
+          effectiveTemplateSetSettings(template.project, set.settings, template.settingsOverrides),
+        )
       : structuredClone(template.project);
+  if (set.brandKit)
+    project = resolveTemplateSetBrandKit(project, set.brandKit, template.brandKitOverrides, {
+      typography: template.typographyOverrides,
+      backgrounds: template.backgroundOverrides,
+      background: template.backgroundOverridden,
+    });
+  // Font files referenced by the master palette/type tokens travel with every child.
+  for (const composition of project.compositions) {
+    for (const font of set.assets.filter(
+      (asset) =>
+        asset.kind === 'font' &&
+        (set.brandKit?.tokens.some(
+          (token) =>
+            token.type === 'font-family' &&
+            String(token.value)
+              .split(',')
+              .some((family) => family.trim().replace(/^['"]|['"]$/g, '') === asset.fontFamily),
+        ) ||
+          set.brandKit?.typography?.some((style) =>
+            style.properties.fontFamily
+              .split(',')
+              .some((family) => family.trim().replace(/^['"]|['"]$/g, '') === asset.fontFamily),
+          )),
+    )) {
+      const id = `setfont-${font.id}`;
+      const local = composition.assets.find((asset) => asset.id === id);
+      const embedded = { ...structuredClone(font), id };
+      if (local) Object.assign(local, embedded);
+      else composition.assets.push(embedded);
+    }
+  }
 
+  const backgroundAssetIds = new Set(
+    (set.brandKit?.backgrounds ?? []).flatMap((style) =>
+      isMediaPaint(style.paint)
+        ? mediaPaintAssetReferences(style.paint)
+            .filter((ref) => ref.startsWith('asset:'))
+            .map((ref) => ref.slice(6))
+        : [],
+    ),
+  );
+  for (const composition of project.compositions)
+    for (const asset of set.assets.filter((item) => backgroundAssetIds.has(item.id))) {
+      const local = composition.assets.find((item) => item.id === asset.id);
+      if (local && local.dataUri !== asset.dataUri)
+        throw new Error('A shared background asset conflicts with a local asset.');
+      if (!local) composition.assets.push(structuredClone(asset));
+    }
+  enforceBackgroundMediaProfile(project);
+  if (set.settings && template.inheritSettings !== false)
+    project = applyTemplateSetSettings(
+      project,
+      effectiveTemplateSetSettings(project, set.settings, template.settingsOverrides),
+    );
   for (const control of set.controls) {
     for (const binding of control.bindings.filter(
       (item) => item.templateId === templateId && item.inherit,
@@ -1424,6 +1617,7 @@ export async function createProjectSetArchive(set: ProjectSetDocument): Promise<
     ...(set.nameOrigin ? { nameOrigin: set.nameOrigin } : {}),
     ...(set.activeTemplateId ? { activeTemplateId: set.activeTemplateId } : {}),
     ...(set.settings ? { settings: structuredClone(set.settings) } : {}),
+    ...(set.brandKit ? { brandKit: structuredClone(set.brandKit) } : {}),
     templates: [],
     controls: structuredClone(set.controls),
     assetSlots: structuredClone(set.assetSlots),
@@ -1431,14 +1625,49 @@ export async function createProjectSetArchive(set: ProjectSetDocument): Promise<
   };
 
   for (const template of set.templates) {
-    const source = templateSource(template.project);
+    // .ogp stores promoted clip/font bytes once; standalone .ogs/OGraf saves still embed them.
+    const compact = structuredClone(template.project);
+    const sharedAssets: NonNullable<
+      ProjectSetArchiveManifest['templates'][number]['sharedAssets']
+    > = [];
+    for (const composition of compact.compositions)
+      for (const asset of composition.assets) {
+        const shared = set.assets.find(
+          (item) =>
+            item.kind === asset.kind &&
+            item.mimeType === asset.mimeType &&
+            item.dataUri === asset.dataUri,
+        );
+        if (!shared) continue;
+        sharedAssets.push({
+          compositionId: composition.id,
+          assetId: asset.id,
+          setAssetId: shared.id,
+        });
+        asset.dataUri = '';
+      }
+    const source = templateSource(compact);
+    if (new TextEncoder().encode(source).byteLength > MAX_TEMPLATE_SOURCE_BYTES)
+      throw new Error(`Template source exceeds the 32 MiB limit: ${template.name}.`);
     zip.file(templateSourcePath(template.id), source);
     manifest.templates.push({
       id: template.id,
       name: template.name,
       projectId: template.project.id,
+      ...(sharedAssets.length ? { sharedAssets } : {}),
       ...(template.inheritSettings !== undefined
         ? { inheritSettings: template.inheritSettings }
+        : {}),
+      ...(template.settingsOverrides ? { settingsOverrides: template.settingsOverrides } : {}),
+      ...(template.brandKitOverrides ? { brandKitOverrides: template.brandKitOverrides } : {}),
+      ...(template.typographyOverrides
+        ? { typographyOverrides: template.typographyOverrides }
+        : {}),
+      ...(template.backgroundOverrides
+        ? { backgroundOverrides: template.backgroundOverrides }
+        : {}),
+      ...(template.backgroundOverridden !== undefined
+        ? { backgroundOverridden: template.backgroundOverridden }
         : {}),
       source: templateSourcePath(template.id),
       sha256: await sha256(new TextEncoder().encode(source)),
@@ -1454,13 +1683,19 @@ export async function createProjectSetArchive(set: ProjectSetDocument): Promise<
     manifest.assets.push({ ...metadata, path, sha256: hash });
   }
   for (const [hash, bytes] of archiveAssets) zip.file(assetDataPath(hash), bytes);
-  zip.file(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
+  const manifestText = JSON.stringify(manifest, null, 2);
+  if (new TextEncoder().encode(manifestText).byteLength > MAX_MANIFEST_BYTES)
+    throw new Error('Template-set manifest exceeds the size limit.');
+  zip.file(MANIFEST_PATH, manifestText);
 
-  return zip.generateAsync({
+  const archive = await zip.generateAsync({
     type: 'blob',
     mimeType: 'application/x-ograf-template-set',
     compression: 'DEFLATE',
   });
+  if (archive.size > MAX_PROJECT_SET_ARCHIVE_BYTES)
+    throw new Error('Template-set archive exceeds the 256 MiB size limit.');
+  return archive;
 }
 
 /** Opens and validates a .ogp archive without mutating any child template. */
@@ -1487,7 +1722,7 @@ export async function openProjectSetArchive(
   const manifest = unknownManifest as ProjectSetArchiveManifest;
   if (manifest.format !== PROJECT_SET_FORMAT)
     throw new Error('This archive is not an OGraf template set.');
-  if (manifest.schemaVersion !== 1 && manifest.schemaVersion !== PROJECT_SET_SCHEMA_VERSION)
+  if (![1, 2, 3, PROJECT_SET_SCHEMA_VERSION].includes(manifest.schemaVersion))
     throw new Error(`Unsupported template-set version: ${String(manifest.schemaVersion)}`);
   if (
     manifest.nameOrigin !== undefined &&
@@ -1507,6 +1742,9 @@ export async function openProjectSetArchive(
 
   const templates: ProjectSetTemplate[] = [];
   let totalContentBytes = 0;
+  const sharedPayloads = new Map<string, Uint8Array>();
+  const sharedDataUris = new Map<string, string>();
+  let decodedSharedBytes = 0;
   for (const item of manifest.templates) {
     if (!safeId(item.id) || item.source !== templateSourcePath(item.id))
       throw new Error(`Invalid source path for template ${String(item.id)}.`);
@@ -1523,6 +1761,69 @@ export async function openProjectSetArchive(
     if ((await sha256(sourceBytes)) !== item.sha256)
       throw new Error(`Template source failed integrity verification: ${item.name}`);
     const project = parseProjectSource(source);
+    if (item.sharedAssets !== undefined) {
+      if (
+        !Array.isArray(item.sharedAssets) ||
+        item.sharedAssets.length > 4096 ||
+        manifest.schemaVersion < 4
+      )
+        throw new Error('Invalid shared template asset references.');
+      const used = new Set<string>();
+      for (const reference of item.sharedAssets) {
+        if (
+          !reference ||
+          typeof reference !== 'object' ||
+          Object.keys(reference).some(
+            (key) => !['compositionId', 'assetId', 'setAssetId'].includes(key),
+          )
+        )
+          throw new Error('Invalid shared template asset reference.');
+        const key = JSON.stringify([reference.compositionId, reference.assetId]);
+        if (used.has(key)) throw new Error('Duplicate shared template asset reference.');
+        used.add(key);
+        const asset = project.compositions
+          .find((composition) => composition.id === reference.compositionId)
+          ?.assets.find((candidate) => candidate.id === reference.assetId);
+        const shared = manifest.assets.find((candidate) => candidate.id === reference.setAssetId);
+        if (
+          !asset ||
+          asset.dataUri !== '' ||
+          !shared ||
+          asset.kind !== shared.kind ||
+          asset.mimeType !== shared.mimeType ||
+          !/^[a-f0-9]{64}$/.test(shared.sha256) ||
+          shared.path !== assetDataPath(shared.sha256)
+        )
+          throw new Error('Shared template asset identity does not match the manifest.');
+        let bytes = sharedPayloads.get(shared.sha256);
+        if (!bytes) {
+          bytes = await archiveFile(zip, shared.path).async('uint8array');
+          if (
+            bytes.byteLength > MAX_SET_ASSET_BYTES ||
+            decodedSharedBytes + bytes.byteLength > MAX_PROJECT_SET_CONTENT_BYTES
+          )
+            throw new Error('Shared template assets exceed the size limit.');
+          if ((await sha256(bytes)) !== shared.sha256)
+            throw new Error('Shared template asset failed integrity verification.');
+          decodedSharedBytes += bytes.byteLength;
+          sharedPayloads.set(shared.sha256, bytes);
+        }
+        const uriKey = JSON.stringify([shared.mimeType, shared.sha256]);
+        let dataUri = sharedDataUris.get(uriKey);
+        if (!dataUri) {
+          dataUri = `data:${shared.mimeType};base64,${bytesToBase64(bytes)}`;
+          sharedDataUris.set(uriKey, dataUri);
+        }
+        asset.dataUri = dataUri;
+      }
+    }
+    if (
+      manifest.schemaVersion >= 4 &&
+      project.compositions.some((composition) =>
+        composition.assets.some((asset) => asset.dataUri === ''),
+      )
+    )
+      throw new Error('Shared template asset references are incomplete.');
     if (project.id !== item.projectId)
       throw new Error(`Template project ID does not match the manifest for ${item.name}.`);
     templates.push({
@@ -1530,6 +1831,21 @@ export async function openProjectSetArchive(
       name: item.name,
       project,
       ...(item.inheritSettings !== undefined ? { inheritSettings: item.inheritSettings } : {}),
+      ...(item.settingsOverrides !== undefined
+        ? { settingsOverrides: item.settingsOverrides }
+        : {}),
+      ...(item.brandKitOverrides !== undefined
+        ? { brandKitOverrides: item.brandKitOverrides }
+        : {}),
+      ...(item.typographyOverrides !== undefined
+        ? { typographyOverrides: item.typographyOverrides }
+        : {}),
+      ...(item.backgroundOverrides !== undefined
+        ? { backgroundOverrides: item.backgroundOverrides }
+        : {}),
+      ...(item.backgroundOverridden !== undefined
+        ? { backgroundOverridden: item.backgroundOverridden }
+        : {}),
     });
   }
 
@@ -1541,7 +1857,7 @@ export async function openProjectSetArchive(
     let bytes = verifiedAssets.get(item.sha256);
     if (!bytes) {
       const file = archiveFile(zip, item.path);
-      bytes = await file.async('uint8array');
+      bytes = sharedPayloads.get(item.sha256) ?? (await file.async('uint8array'));
       if (bytes.byteLength > MAX_SET_ASSET_BYTES)
         throw new Error(`Set-level asset exceeds the 128 MiB limit: ${item.id}`);
       totalContentBytes += bytes.byteLength;
@@ -1552,7 +1868,11 @@ export async function openProjectSetArchive(
       verifiedAssets.set(item.sha256, bytes);
     }
     const { path: _path, sha256: _hash, ...metadata } = item;
-    assets.push({ ...metadata, dataUri: `data:${item.mimeType};base64,${bytesToBase64(bytes)}` });
+    const uriKey = JSON.stringify([item.mimeType, item.sha256]);
+    const dataUri =
+      sharedDataUris.get(uriKey) ?? `data:${item.mimeType};base64,${bytesToBase64(bytes)}`;
+    sharedDataUris.set(uriKey, dataUri);
+    assets.push({ ...metadata, dataUri });
   }
 
   const set = migrateProjectSetDocument({
@@ -1561,6 +1881,7 @@ export async function openProjectSetArchive(
     ...(manifest.nameOrigin ? { nameOrigin: manifest.nameOrigin } : {}),
     ...(manifest.activeTemplateId ? { activeTemplateId: manifest.activeTemplateId } : {}),
     ...(manifest.settings !== undefined ? { settings: manifest.settings } : {}),
+    ...(manifest.brandKit !== undefined ? { brandKit: manifest.brandKit } : {}),
     templates,
     controls: manifest.controls,
     assetSlots: manifest.assetSlots,

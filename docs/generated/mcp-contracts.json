@@ -13,7 +13,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "type": "string",
               "enum": [
                 "elements",
                 "shaders",
@@ -90,7 +89,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "type": "string",
               "enum": [
                 "metadata",
                 "layers",
@@ -105,11 +103,7 @@
               ]
             }
           },
-          "tracks": {
-            "default": "full",
-            "type": "string",
-            "enum": ["none", "animated-only", "full"]
-          }
+          "tracks": { "default": "full", "enum": ["none", "animated-only", "full"] }
         },
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -154,7 +148,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "type": "string",
               "enum": [
                 "none",
                 "background",
@@ -190,7 +183,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "type": "string",
               "enum": [
                 "rectangle",
                 "ellipse",
@@ -311,30 +303,25 @@
         "type": "object",
         "properties": {
           "sessionId": { "default": "editor", "type": "string" },
-          "target": {
-            "default": "composition",
-            "type": "string",
-            "enum": ["composition", "viewport"]
-          },
+          "target": { "default": "composition", "enum": ["composition", "viewport"] },
           "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
           "compositionId": { "type": "string" },
           "maxDimension": { "default": 900, "type": "integer", "minimum": 64, "maximum": 4096 },
           "matte": { "default": "checker", "type": "string" },
           "dataOverrides": {
             "type": "object",
-            "propertyNames": { "type": "string" },
-            "additionalProperties": { "$ref": "#/definitions/__schema0" }
+            "additionalProperties": { "$ref": "#/definitions/s0" }
           },
           "enableBase64Response": { "default": false, "type": "boolean" }
         },
         "$schema": "http://json-schema.org/draft-07/schema#",
         "definitions": {
-          "__schema0": {
+          "s0": {
             "anyOf": [
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "enum": ["linear", "radial", "conic"] },
+                  "type": { "enum": ["linear", "radial", "conic"] },
                   "angle": { "type": "number" },
                   "stops": {
                     "minItems": 2,
@@ -358,12 +345,8 @@
               { "type": "number" },
               { "type": "boolean" },
               { "type": "null" },
-              { "type": "array", "items": { "$ref": "#/definitions/__schema0" } },
-              {
-                "type": "object",
-                "propertyNames": { "type": "string" },
-                "additionalProperties": { "$ref": "#/definitions/__schema0" }
-              }
+              { "type": "array", "items": { "$ref": "#/definitions/s0" } },
+              { "type": "object", "additionalProperties": { "$ref": "#/definitions/s0" } }
             ]
           }
         }
@@ -414,11 +397,7 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "mode": {
-            "default": "apply",
-            "type": "string",
-            "enum": ["apply", "dry-run", "preview", "propose"]
-          },
+          "mode": { "default": "apply", "enum": ["apply", "dry-run", "preview", "propose"] },
           "sessionId": { "default": "editor", "type": "string" },
           "expectedRevision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
           "operations": {
@@ -429,7 +408,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_lighting" },
+                    "type": { "const": "set_layer_lighting" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -437,7 +416,6 @@
                       "anyOf": [
                         {
                           "type": "object",
-                          "propertyNames": { "type": "string" },
                           "additionalProperties": {
                             "anyOf": [{ "type": "string" }, { "type": "number" }]
                           }
@@ -451,13 +429,12 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "add_effect" },
+                    "type": { "const": "add_effect" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
                     "groupId": { "type": "string", "minLength": 1 },
                     "effectType": {
-                      "type": "string",
                       "enum": [
                         "blur",
                         "backdrop-blur",
@@ -482,7 +459,6 @@
                         "blendOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
                         "params": {
                           "type": "object",
-                          "propertyNames": { "type": "string" },
                           "additionalProperties": {
                             "anyOf": [{ "type": "number" }, { "type": "string" }]
                           }
@@ -500,7 +476,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_effect" },
+                    "type": { "const": "update_effect" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -518,7 +494,6 @@
                         "blendOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
                         "params": {
                           "type": "object",
-                          "propertyNames": { "type": "string" },
                           "additionalProperties": {
                             "anyOf": [{ "type": "number" }, { "type": "string" }]
                           }
@@ -529,11 +504,7 @@
                       },
                       "additionalProperties": false
                     },
-                    "scope": {
-                      "default": "authored",
-                      "type": "string",
-                      "enum": ["authored", "frame"]
-                    },
+                    "scope": { "default": "authored", "enum": ["authored", "frame"] },
                     "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
                   },
                   "required": ["type", "effectId", "patch"]
@@ -541,7 +512,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_effect" },
+                    "type": { "const": "remove_effect" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -553,7 +524,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "duplicate_effect" },
+                    "type": { "const": "duplicate_effect" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -565,7 +536,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "reorder_effects" },
+                    "type": { "const": "reorder_effects" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -577,7 +548,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_tiling_pattern" },
+                    "type": { "const": "set_tiling_pattern" },
                     "compositionId": { "type": "string" },
                     "patternId": { "type": "string" },
                     "patternName": { "type": "string" },
@@ -588,7 +559,6 @@
                           "anyOf": [
                             {
                               "type": "object",
-                              "propertyNames": { "type": "string" },
                               "additionalProperties": {
                                 "anyOf": [{ "type": "number" }, { "type": "boolean" }]
                               }
@@ -608,7 +578,7 @@
                         "seed": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
                         "offsetX": { "type": "number" },
                         "offsetY": { "type": "number" },
-                        "direction": { "type": "string", "enum": ["left", "right", "alternate"] },
+                        "direction": { "enum": ["left", "right", "alternate"] },
                         "cycleFrames": { "type": "integer", "minimum": 1, "maximum": 1000000 },
                         "cyclesPerLoop": { "type": "integer", "minimum": 0, "maximum": 32 },
                         "speedVariation": { "type": "number", "minimum": 0, "maximum": 1 },
@@ -618,11 +588,7 @@
                           "minItems": 1,
                           "maxItems": 32,
                           "type": "array",
-                          "items": {
-                            "type": "object",
-                            "propertyNames": { "type": "string" },
-                            "additionalProperties": {}
-                          }
+                          "items": { "type": "object", "additionalProperties": {} }
                         },
                         "sequence": {
                           "minItems": 1,
@@ -641,11 +607,7 @@
                         "rowOverrides": {
                           "maxItems": 32,
                           "type": "array",
-                          "items": {
-                            "type": "object",
-                            "propertyNames": { "type": "string" },
-                            "additionalProperties": {}
-                          }
+                          "items": { "type": "object", "additionalProperties": {} }
                         }
                       },
                       "additionalProperties": false
@@ -657,7 +619,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_tiling_pattern" },
+                    "type": { "const": "remove_tiling_pattern" },
                     "compositionId": { "type": "string" },
                     "patternId": { "type": "string" }
                   },
@@ -666,7 +628,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_renderer_plugin" },
+                    "type": { "const": "remove_renderer_plugin" },
                     "compositionId": { "type": "string" },
                     "reference": {
                       "type": "object",
@@ -683,7 +645,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_project_metadata" },
+                    "type": { "const": "set_project_metadata" },
                     "thumbnailFrame": {
                       "anyOf": [
                         { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -711,7 +673,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_composition" },
+                    "type": { "const": "set_composition" },
                     "compositionId": { "type": "string" },
                     "name": { "type": "string" },
                     "width": { "type": "number", "exclusiveMinimum": 0 },
@@ -722,7 +684,7 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
-                    "updateInterruption": { "type": "string", "enum": ["queue", "replace"] },
+                    "updateInterruption": { "enum": ["queue", "replace"] },
                     "backgroundColor": { "type": "string" },
                     "crop": {
                       "anyOf": [
@@ -746,7 +708,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_composition_layout" },
+                    "type": { "const": "set_composition_layout" },
                     "compositionId": { "type": "string" },
                     "patch": {
                       "type": "object",
@@ -757,7 +719,6 @@
                         "showCenterMarker": { "type": "boolean" },
                         "dimOutsideCanvas": { "type": "boolean" },
                         "presentationBackground": {
-                          "type": "string",
                           "enum": ["none", "big-buck-bunny", "still-image", "webcam"]
                         },
                         "presentationBackgroundImageSource": {
@@ -779,8 +740,8 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
-                        "boundsMode": { "type": "string", "enum": ["allow", "contain"] },
-                        "overflowPreview": { "type": "string", "enum": ["visible", "clip"] }
+                        "boundsMode": { "enum": ["allow", "contain"] },
+                        "overflowPreview": { "enum": ["visible", "clip"] }
                       },
                       "additionalProperties": false
                     }
@@ -790,7 +751,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_design_system_name" },
+                    "type": { "const": "set_design_system_name" },
                     "compositionId": { "type": "string" },
                     "name": { "type": "string", "minLength": 1 }
                   },
@@ -799,13 +760,12 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "upsert_design_token" },
+                    "type": { "const": "upsert_design_token" },
                     "compositionId": { "type": "string" },
                     "tokenId": { "type": "string", "minLength": 1 },
                     "key": { "type": "string", "minLength": 1 },
                     "name": { "type": "string", "minLength": 1 },
                     "tokenType": {
-                      "type": "string",
                       "enum": ["color", "number", "text", "font-family", "font-weight"]
                     },
                     "value": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
@@ -816,7 +776,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_design_token" },
+                    "type": { "const": "remove_design_token" },
                     "compositionId": { "type": "string" },
                     "tokenId": { "type": "string", "minLength": 1 },
                     "force": { "default": false, "type": "boolean" }
@@ -826,7 +786,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "bind_design_token" },
+                    "type": { "const": "bind_design_token" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -842,7 +802,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "unbind_design_token" },
+                    "type": { "const": "unbind_design_token" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -856,7 +816,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "add_lifecycle_step" },
+                    "type": { "const": "add_lifecycle_step" },
                     "compositionId": { "type": "string" },
                     "name": { "type": "string", "minLength": 1 }
                   },
@@ -865,7 +825,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "rename_lifecycle_keyframe" },
+                    "type": { "const": "rename_lifecycle_keyframe" },
                     "compositionId": { "type": "string" },
                     "keyframeId": { "type": "string" },
                     "name": { "type": "string", "minLength": 1 }
@@ -875,7 +835,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "move_lifecycle_keyframe" },
+                    "type": { "const": "move_lifecycle_keyframe" },
                     "compositionId": { "type": "string" },
                     "keyframeId": { "type": "string" },
                     "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
@@ -885,7 +845,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_lifecycle_step" },
+                    "type": { "const": "remove_lifecycle_step" },
                     "compositionId": { "type": "string" },
                     "keyframeId": { "type": "string" }
                   },
@@ -894,9 +854,9 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "retime_animation_phase" },
+                    "type": { "const": "retime_animation_phase" },
                     "compositionId": { "type": "string" },
-                    "phase": { "type": "string", "enum": ["in", "on-air", "out", "entire"] },
+                    "phase": { "enum": ["in", "on-air", "out", "entire"] },
                     "targetFrames": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
                   },
                   "required": ["type", "phase", "targetFrames"]
@@ -904,9 +864,9 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "add_canvas_guide" },
+                    "type": { "const": "add_canvas_guide" },
                     "compositionId": { "type": "string" },
-                    "axis": { "type": "string", "enum": ["vertical", "horizontal"] },
+                    "axis": { "enum": ["vertical", "horizontal"] },
                     "position": { "type": "number" }
                   },
                   "required": ["type", "axis", "position"]
@@ -914,7 +874,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_canvas_guide" },
+                    "type": { "const": "update_canvas_guide" },
                     "compositionId": { "type": "string" },
                     "guideId": { "type": "string" },
                     "position": { "type": "number" }
@@ -924,7 +884,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_canvas_guide" },
+                    "type": { "const": "remove_canvas_guide" },
                     "compositionId": { "type": "string" },
                     "guideId": { "type": "string" }
                   },
@@ -933,7 +893,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "create_timeline_group" },
+                    "type": { "const": "create_timeline_group" },
                     "compositionId": { "type": "string" },
                     "layerIds": { "minItems": 2, "type": "array", "items": { "type": "string" } },
                     "name": { "type": "string", "minLength": 1 },
@@ -944,7 +904,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "rename_timeline_group" },
+                    "type": { "const": "rename_timeline_group" },
                     "compositionId": { "type": "string" },
                     "groupId": { "type": "string", "minLength": 1 },
                     "name": { "type": "string", "minLength": 1 }
@@ -954,7 +914,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_timeline_group_color" },
+                    "type": { "const": "set_timeline_group_color" },
                     "compositionId": { "type": "string" },
                     "groupId": { "type": "string", "minLength": 1 },
                     "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
@@ -964,7 +924,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "ungroup_timeline_group" },
+                    "type": { "const": "ungroup_timeline_group" },
                     "compositionId": { "type": "string" },
                     "groupId": { "type": "string", "minLength": 1 }
                   },
@@ -973,7 +933,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "group_layers" },
+                    "type": { "const": "group_layers" },
                     "compositionId": { "type": "string" },
                     "layerIds": { "minItems": 2, "type": "array", "items": { "type": "string" } }
                   },
@@ -982,7 +942,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "ungroup_layers" },
+                    "type": { "const": "ungroup_layers" },
                     "compositionId": { "type": "string" },
                     "layerIds": { "type": "array", "items": { "type": "string" } },
                     "groupId": { "type": "string" }
@@ -992,7 +952,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "save_component" },
+                    "type": { "const": "save_component" },
                     "compositionId": { "type": "string" },
                     "layerIds": { "minItems": 1, "type": "array", "items": { "type": "string" } },
                     "name": { "type": "string", "minLength": 1 }
@@ -1002,7 +962,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "instantiate_component" },
+                    "type": { "const": "instantiate_component" },
                     "compositionId": { "type": "string" },
                     "componentId": { "type": "string", "minLength": 1 },
                     "offset": {
@@ -1017,7 +977,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_component_from_layers" },
+                    "type": { "const": "update_component_from_layers" },
                     "compositionId": { "type": "string" },
                     "componentId": { "type": "string", "minLength": 1 },
                     "layerIds": { "minItems": 1, "type": "array", "items": { "type": "string" } }
@@ -1027,7 +987,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "refresh_component_instances" },
+                    "type": { "const": "refresh_component_instances" },
                     "compositionId": { "type": "string" },
                     "componentId": { "type": "string", "minLength": 1 },
                     "instanceIds": {
@@ -1041,7 +1001,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "rename_component" },
+                    "type": { "const": "rename_component" },
                     "compositionId": { "type": "string" },
                     "componentId": { "type": "string", "minLength": 1 },
                     "name": { "type": "string", "minLength": 1 }
@@ -1051,7 +1011,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_component" },
+                    "type": { "const": "remove_component" },
                     "compositionId": { "type": "string" },
                     "componentId": { "type": "string", "minLength": 1 }
                   },
@@ -1060,11 +1020,10 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "add_asset" },
+                    "type": { "const": "add_asset" },
                     "compositionId": { "type": "string" },
                     "name": { "type": "string", "minLength": 1 },
                     "mimeType": {
-                      "type": "string",
                       "enum": [
                         "image/png",
                         "image/jpeg",
@@ -1086,7 +1045,7 @@
                     },
                     "fontFamily": { "type": "string", "minLength": 1 },
                     "fontWeight": { "type": "string", "minLength": 1 },
-                    "fontStyle": { "type": "string", "enum": ["normal", "italic", "oblique"] },
+                    "fontStyle": { "enum": ["normal", "italic", "oblique"] },
                     "packagePath": { "type": "string", "minLength": 1 },
                     "licenseName": { "type": "string" },
                     "licenseUrl": { "type": "string" },
@@ -1098,13 +1057,13 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_asset" },
+                    "type": { "const": "update_asset" },
                     "compositionId": { "type": "string" },
                     "assetId": { "type": "string" },
                     "name": { "type": "string", "minLength": 1 },
                     "fontFamily": { "type": "string", "minLength": 1 },
                     "fontWeight": { "type": "string", "minLength": 1 },
-                    "fontStyle": { "type": "string", "enum": ["normal", "italic", "oblique"] },
+                    "fontStyle": { "enum": ["normal", "italic", "oblique"] },
                     "packagePath": {
                       "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
                     },
@@ -1117,7 +1076,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_asset" },
+                    "type": { "const": "remove_asset" },
                     "compositionId": { "type": "string" },
                     "assetId": { "type": "string" },
                     "force": { "default": false, "type": "boolean" }
@@ -1127,7 +1086,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "add_media_cue" },
+                    "type": { "const": "add_media_cue" },
                     "compositionId": { "type": "string" },
                     "cue": {
                       "type": "object",
@@ -1144,8 +1103,8 @@
                                 "properties": {
                                   "id": { "type": "string", "minLength": 1 },
                                   "name": { "type": "string", "minLength": 1 },
-                                  "kind": { "type": "string", "const": "clip" },
-                                  "mediaType": { "type": "string", "enum": ["audio", "video"] },
+                                  "kind": { "const": "clip" },
+                                  "mediaType": { "enum": ["audio", "video"] },
                                   "src": { "type": "string", "minLength": 1 }
                                 },
                                 "required": ["id", "name", "kind", "mediaType", "src"],
@@ -1156,7 +1115,7 @@
                                 "properties": {
                                   "id": { "type": "string", "minLength": 1 },
                                   "name": { "type": "string", "minLength": 1 },
-                                  "kind": { "type": "string", "const": "live" },
+                                  "kind": { "const": "live" },
                                   "tag": { "type": "string", "minLength": 1 },
                                   "fallback": { "type": "string", "minLength": 1 }
                                 },
@@ -1172,7 +1131,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "type": { "type": "string", "const": "timeline" },
+                                "type": { "const": "timeline" },
                                 "startFrame": {
                                   "type": "integer",
                                   "minimum": 0,
@@ -1185,7 +1144,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "type": { "type": "string", "const": "lifecycle" },
+                                "type": { "const": "lifecycle" },
                                 "keyframeId": { "type": "string", "minLength": 1 }
                               },
                               "required": ["type", "keyframeId"],
@@ -1194,7 +1153,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "type": { "type": "string", "const": "customAction" },
+                                "type": { "const": "customAction" },
                                 "actionId": { "type": "string", "minLength": 1 }
                               },
                               "required": ["type", "actionId"],
@@ -1202,7 +1161,7 @@
                             },
                             {
                               "type": "object",
-                              "properties": { "type": { "type": "string", "const": "manual" } },
+                              "properties": { "type": { "const": "manual" } },
                               "required": ["type"],
                               "additionalProperties": false
                             }
@@ -1226,24 +1185,18 @@
                         "speed": { "type": "number", "minimum": 0.1, "maximum": 16 },
                         "volume": { "type": "number", "minimum": 0, "maximum": 1 },
                         "muted": { "type": "boolean" },
-                        "retrigger": { "type": "string", "enum": ["restart", "resume", "ignore"] },
+                        "retrigger": { "enum": ["restart", "resume", "ignore"] },
                         "transition": {
                           "type": "object",
                           "properties": {
-                            "type": { "type": "string", "enum": ["cut", "crossfade"] },
+                            "type": { "enum": ["cut", "crossfade"] },
                             "durationFrames": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991
                             },
-                            "audio": {
-                              "type": "string",
-                              "enum": ["follow-picture", "cut", "crossfade"]
-                            },
-                            "onFailure": {
-                              "type": "string",
-                              "enum": ["keep-current", "fallback", "transparent"]
-                            }
+                            "audio": { "enum": ["follow-picture", "cut", "crossfade"] },
+                            "onFailure": { "enum": ["keep-current", "fallback", "transparent"] }
                           },
                           "required": ["type", "durationFrames", "audio", "onFailure"],
                           "additionalProperties": false
@@ -1254,7 +1207,7 @@
                             "targetLayerId": {
                               "anyOf": [{ "type": "string" }, { "type": "null" }]
                             },
-                            "fit": { "type": "string", "enum": ["cover", "contain", "fill"] },
+                            "fit": { "enum": ["cover", "contain", "fill"] },
                             "positionX": { "type": "number", "minimum": 0, "maximum": 1 },
                             "positionY": { "type": "number", "minimum": 0, "maximum": 1 },
                             "crop": {
@@ -1298,7 +1251,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_media_cue" },
+                    "type": { "const": "update_media_cue" },
                     "compositionId": { "type": "string" },
                     "cueId": { "type": "string", "minLength": 1 },
                     "patch": {
@@ -1315,8 +1268,8 @@
                                 "properties": {
                                   "id": { "type": "string", "minLength": 1 },
                                   "name": { "type": "string", "minLength": 1 },
-                                  "kind": { "type": "string", "const": "clip" },
-                                  "mediaType": { "type": "string", "enum": ["audio", "video"] },
+                                  "kind": { "const": "clip" },
+                                  "mediaType": { "enum": ["audio", "video"] },
                                   "src": { "type": "string", "minLength": 1 }
                                 },
                                 "required": ["id", "name", "kind", "mediaType", "src"],
@@ -1327,7 +1280,7 @@
                                 "properties": {
                                   "id": { "type": "string", "minLength": 1 },
                                   "name": { "type": "string", "minLength": 1 },
-                                  "kind": { "type": "string", "const": "live" },
+                                  "kind": { "const": "live" },
                                   "tag": { "type": "string", "minLength": 1 },
                                   "fallback": { "type": "string", "minLength": 1 }
                                 },
@@ -1343,7 +1296,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "type": { "type": "string", "const": "timeline" },
+                                "type": { "const": "timeline" },
                                 "startFrame": {
                                   "type": "integer",
                                   "minimum": 0,
@@ -1356,7 +1309,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "type": { "type": "string", "const": "lifecycle" },
+                                "type": { "const": "lifecycle" },
                                 "keyframeId": { "type": "string", "minLength": 1 }
                               },
                               "required": ["type", "keyframeId"],
@@ -1365,7 +1318,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "type": { "type": "string", "const": "customAction" },
+                                "type": { "const": "customAction" },
                                 "actionId": { "type": "string", "minLength": 1 }
                               },
                               "required": ["type", "actionId"],
@@ -1373,7 +1326,7 @@
                             },
                             {
                               "type": "object",
-                              "properties": { "type": { "type": "string", "const": "manual" } },
+                              "properties": { "type": { "const": "manual" } },
                               "required": ["type"],
                               "additionalProperties": false
                             }
@@ -1397,24 +1350,18 @@
                         "speed": { "type": "number", "minimum": 0.1, "maximum": 16 },
                         "volume": { "type": "number", "minimum": 0, "maximum": 1 },
                         "muted": { "type": "boolean" },
-                        "retrigger": { "type": "string", "enum": ["restart", "resume", "ignore"] },
+                        "retrigger": { "enum": ["restart", "resume", "ignore"] },
                         "transition": {
                           "type": "object",
                           "properties": {
-                            "type": { "type": "string", "enum": ["cut", "crossfade"] },
+                            "type": { "enum": ["cut", "crossfade"] },
                             "durationFrames": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991
                             },
-                            "audio": {
-                              "type": "string",
-                              "enum": ["follow-picture", "cut", "crossfade"]
-                            },
-                            "onFailure": {
-                              "type": "string",
-                              "enum": ["keep-current", "fallback", "transparent"]
-                            }
+                            "audio": { "enum": ["follow-picture", "cut", "crossfade"] },
+                            "onFailure": { "enum": ["keep-current", "fallback", "transparent"] }
                           },
                           "required": ["type", "durationFrames", "audio", "onFailure"],
                           "additionalProperties": false
@@ -1425,7 +1372,7 @@
                             "targetLayerId": {
                               "anyOf": [{ "type": "string" }, { "type": "null" }]
                             },
-                            "fit": { "type": "string", "enum": ["cover", "contain", "fill"] },
+                            "fit": { "enum": ["cover", "contain", "fill"] },
                             "positionX": { "type": "number", "minimum": 0, "maximum": 1 },
                             "positionY": { "type": "number", "minimum": 0, "maximum": 1 },
                             "crop": {
@@ -1453,7 +1400,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_media_cue" },
+                    "type": { "const": "remove_media_cue" },
                     "compositionId": { "type": "string" },
                     "cueId": { "type": "string", "minLength": 1 }
                   },
@@ -1462,10 +1409,9 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "add_layer" },
+                    "type": { "const": "add_layer" },
                     "compositionId": { "type": "string" },
                     "kind": {
-                      "type": "string",
                       "enum": [
                         "rectangle",
                         "ellipse",
@@ -1494,11 +1440,7 @@
                       },
                       "additionalProperties": false
                     },
-                    "element": {
-                      "type": "object",
-                      "propertyNames": { "type": "string" },
-                      "additionalProperties": {}
-                    },
+                    "element": { "type": "object", "additionalProperties": {} },
                     "effects": {
                       "type": "object",
                       "properties": {
@@ -1519,7 +1461,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_semantics" },
+                    "type": { "const": "set_layer_semantics" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -1527,7 +1469,6 @@
                       "type": "object",
                       "properties": {
                         "role": {
-                          "type": "string",
                           "enum": [
                             "none",
                             "background",
@@ -1558,12 +1499,9 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "apply_style_pack" },
+                    "type": { "const": "apply_style_pack" },
                     "compositionId": { "type": "string" },
-                    "stylePack": {
-                      "type": "string",
-                      "enum": ["news", "sports", "entertainment", "documentary"]
-                    },
+                    "stylePack": { "enum": ["news", "sports", "entertainment", "documentary"] },
                     "bindLayers": { "default": true, "type": "boolean" }
                   },
                   "required": ["type", "stylePack"]
@@ -1571,7 +1509,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_style_pack" },
+                    "type": { "const": "remove_style_pack" },
                     "compositionId": { "type": "string" }
                   },
                   "required": ["type"]
@@ -1579,12 +1517,9 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "create_lower_third" },
+                    "type": { "const": "create_lower_third" },
                     "compositionId": { "type": "string" },
-                    "stylePack": {
-                      "type": "string",
-                      "enum": ["news", "sports", "entertainment", "documentary"]
-                    },
+                    "stylePack": { "enum": ["news", "sports", "entertainment", "documentary"] },
                     "name": { "type": "string", "minLength": 1 },
                     "placement": {
                       "type": "object",
@@ -1621,7 +1556,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "type": { "type": "string", "enum": ["linear", "radial", "conic"] },
+                                "type": { "enum": ["linear", "radial", "conic"] },
                                 "angle": { "type": "number" },
                                 "stops": {
                                   "minItems": 2,
@@ -1649,7 +1584,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "type": { "type": "string", "enum": ["linear", "radial", "conic"] },
+                                "type": { "enum": ["linear", "radial", "conic"] },
                                 "angle": { "type": "number" },
                                 "stops": {
                                   "minItems": 2,
@@ -1679,15 +1614,9 @@
                     "motion": {
                       "type": "object",
                       "properties": {
-                        "style": { "type": "string", "enum": ["wipe", "stagger", "slide", "none"] },
-                        "entrance": {
-                          "type": "string",
-                          "enum": ["left", "right", "up", "down", "none"]
-                        },
-                        "exit": {
-                          "type": "string",
-                          "enum": ["left", "right", "up", "down", "none"]
-                        },
+                        "style": { "enum": ["wipe", "stagger", "slide", "none"] },
+                        "entrance": { "enum": ["left", "right", "up", "down", "none"] },
+                        "exit": { "enum": ["left", "right", "up", "down", "none"] },
                         "staggerFrames": { "type": "integer", "minimum": 0, "maximum": 120 },
                         "entranceDurationFrames": {
                           "type": "integer",
@@ -1696,7 +1625,6 @@
                         },
                         "exitDurationFrames": { "type": "integer", "minimum": 2, "maximum": 600 },
                         "entranceEasing": {
-                          "type": "string",
                           "enum": [
                             "linear",
                             "ease-in",
@@ -1735,7 +1663,6 @@
                           ]
                         },
                         "exitEasing": {
-                          "type": "string",
                           "enum": [
                             "linear",
                             "ease-in",
@@ -1782,7 +1709,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "create_repeater" },
+                    "type": { "const": "create_repeater" },
                     "compositionId": { "type": "string" },
                     "name": { "type": "string", "minLength": 1 },
                     "layerIds": { "minItems": 1, "type": "array", "items": { "type": "string" } },
@@ -1796,18 +1723,13 @@
                           "label": { "type": "string", "minLength": 1 },
                           "data": {
                             "type": "object",
-                            "propertyNames": { "type": "string" },
-                            "additionalProperties": { "$ref": "#/definitions/__schema0" }
+                            "additionalProperties": { "$ref": "#/definitions/s0" }
                           }
                         },
                         "additionalProperties": false
                       }
                     },
-                    "direction": {
-                      "default": "horizontal",
-                      "type": "string",
-                      "enum": ["horizontal", "vertical"]
-                    },
+                    "direction": { "default": "horizontal", "enum": ["horizontal", "vertical"] },
                     "gap": { "default": 24, "type": "number", "minimum": 0 }
                   },
                   "required": ["type", "layerIds", "items"]
@@ -1816,14 +1738,10 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "type": "string",
                       "enum": ["create_bug", "create_ticker", "create_scoreboard", "create_clock"]
                     },
                     "compositionId": { "type": "string" },
-                    "stylePack": {
-                      "type": "string",
-                      "enum": ["news", "sports", "entertainment", "documentary"]
-                    },
+                    "stylePack": { "enum": ["news", "sports", "entertainment", "documentary"] },
                     "name": { "type": "string", "minLength": 1 },
                     "placement": {
                       "type": "object",
@@ -1880,15 +1798,9 @@
                     "motion": {
                       "type": "object",
                       "properties": {
-                        "style": { "type": "string", "enum": ["wipe", "stagger", "slide", "none"] },
-                        "entrance": {
-                          "type": "string",
-                          "enum": ["left", "right", "up", "down", "none"]
-                        },
-                        "exit": {
-                          "type": "string",
-                          "enum": ["left", "right", "up", "down", "none"]
-                        },
+                        "style": { "enum": ["wipe", "stagger", "slide", "none"] },
+                        "entrance": { "enum": ["left", "right", "up", "down", "none"] },
+                        "exit": { "enum": ["left", "right", "up", "down", "none"] },
                         "staggerFrames": { "type": "integer", "minimum": 0, "maximum": 120 },
                         "entranceDurationFrames": {
                           "type": "integer",
@@ -1897,7 +1809,6 @@
                         },
                         "exitDurationFrames": { "type": "integer", "minimum": 2, "maximum": 600 },
                         "entranceEasing": {
-                          "type": "string",
                           "enum": [
                             "linear",
                             "ease-in",
@@ -1936,7 +1847,6 @@
                           ]
                         },
                         "exitEasing": {
-                          "type": "string",
                           "enum": [
                             "linear",
                             "ease-in",
@@ -1983,7 +1893,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "duplicate_group" },
+                    "type": { "const": "duplicate_group" },
                     "compositionId": { "type": "string" },
                     "source": {
                       "anyOf": [
@@ -2026,11 +1936,7 @@
                       "maximum": 9007199254740991
                     },
                     "namePattern": { "type": "string" },
-                    "bindings": {
-                      "default": "clone",
-                      "type": "string",
-                      "enum": ["share", "clone", "clear"]
-                    },
+                    "bindings": { "default": "clone", "enum": ["share", "clone", "clear"] },
                     "fieldKeyRewrite": {
                       "type": "object",
                       "properties": { "from": { "type": "string" }, "to": { "type": "string" } },
@@ -2049,7 +1955,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_layer" },
+                    "type": { "const": "remove_layer" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" }
@@ -2059,7 +1965,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "rename_layer" },
+                    "type": { "const": "rename_layer" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2070,7 +1976,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_flags" },
+                    "type": { "const": "set_layer_flags" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2078,7 +1984,6 @@
                     "isGuide": { "type": "boolean" },
                     "isMaskOnly": { "type": "boolean" },
                     "blendMode": {
-                      "type": "string",
                       "enum": [
                         "normal",
                         "multiply",
@@ -2100,13 +2005,13 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_mask" },
+                    "type": { "const": "set_layer_mask" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
                     "sourceLayerId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                     "sourceLayerName": { "type": "string", "minLength": 1 },
-                    "mode": { "default": "alpha", "type": "string", "enum": ["alpha", "path"] },
+                    "mode": { "default": "alpha", "enum": ["alpha", "path"] },
                     "inverted": { "default": false, "type": "boolean" },
                     "hideSource": { "default": true, "type": "boolean" }
                   },
@@ -2115,7 +2020,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_crop" },
+                    "type": { "const": "set_layer_crop" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2135,11 +2040,7 @@
                         { "type": "null" }
                       ]
                     },
-                    "coordinateSpace": {
-                      "default": "layer",
-                      "type": "string",
-                      "enum": ["layer", "composition"]
-                    },
+                    "coordinateSpace": { "default": "layer", "enum": ["layer", "composition"] },
                     "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
                   },
                   "required": ["type", "crop"]
@@ -2147,7 +2048,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_layout" },
+                    "type": { "const": "set_layer_layout" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2159,32 +2060,22 @@
                       "type": "object",
                       "properties": {
                         "horizontal": {
-                          "type": "string",
                           "enum": ["left", "right", "left-right", "center", "scale"]
                         },
-                        "vertical": {
-                          "type": "string",
-                          "enum": ["top", "bottom", "top-bottom", "center", "scale"]
-                        }
+                        "vertical": { "enum": ["top", "bottom", "top-bottom", "center", "scale"] }
                       },
                       "additionalProperties": false
                     },
                     "autoLayout": {
                       "type": "object",
                       "properties": {
-                        "direction": {
-                          "type": "string",
-                          "enum": ["none", "horizontal", "vertical"]
-                        },
+                        "direction": { "enum": ["none", "horizontal", "vertical"] },
                         "gap": { "type": "number", "minimum": 0 },
                         "paddingTop": { "type": "number", "minimum": 0 },
                         "paddingRight": { "type": "number", "minimum": 0 },
                         "paddingBottom": { "type": "number", "minimum": 0 },
                         "paddingLeft": { "type": "number", "minimum": 0 },
-                        "align": {
-                          "type": "string",
-                          "enum": ["start", "center", "end", "stretch"]
-                        },
+                        "align": { "enum": ["start", "center", "end", "stretch"] },
                         "hugWidth": { "type": "boolean" },
                         "hugHeight": { "type": "boolean" },
                         "minWidth": { "type": "number", "minimum": 0 },
@@ -2197,7 +2088,6 @@
                       "type": "object",
                       "properties": {
                         "style": {
-                          "type": "string",
                           "enum": [
                             "inherit",
                             "none",
@@ -2246,11 +2136,11 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_motion" },
+                    "type": { "const": "set_layer_motion" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "side": { "type": "string", "enum": ["in", "out"] },
+                    "side": { "enum": ["in", "out"] },
                     "spec": {
                       "anyOf": [
                         {
@@ -2275,7 +2165,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "apply_animation_preset" },
+                    "type": { "const": "apply_animation_preset" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2290,7 +2180,7 @@
                       "additionalProperties": false
                     },
                     "presetId": { "type": "string", "minLength": 1 },
-                    "side": { "type": "string", "enum": ["in", "out"] },
+                    "side": { "enum": ["in", "out"] },
                     "durationFrames": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
@@ -2301,11 +2191,7 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
-                    "parameters": {
-                      "type": "object",
-                      "propertyNames": { "type": "string" },
-                      "additionalProperties": { "type": "number" }
-                    }
+                    "parameters": { "type": "object", "additionalProperties": { "type": "number" } }
                   },
                   "required": ["type", "reference", "presetId", "side", "durationFrames"],
                   "additionalProperties": false
@@ -2313,7 +2199,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_animation_preset_plugin" },
+                    "type": { "const": "remove_animation_preset_plugin" },
                     "compositionId": { "type": "string" },
                     "reference": {
                       "type": "object",
@@ -2332,7 +2218,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_visual_rules" },
+                    "type": { "const": "set_layer_visual_rules" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2345,7 +2231,6 @@
                           "name": { "type": "string", "minLength": 1 },
                           "enabled": { "type": "boolean" },
                           "trigger": {
-                            "type": "string",
                             "enum": [
                               "data",
                               "hover",
@@ -2362,7 +2247,6 @@
                           "fieldId": { "type": "string" },
                           "sourcePath": { "type": "array", "items": { "type": "string" } },
                           "operator": {
-                            "type": "string",
                             "enum": [
                               "equals",
                               "not-equals",
@@ -2390,13 +2274,9 @@
                           "ignoreCase": { "type": "boolean" },
                           "conditions": {
                             "type": "array",
-                            "items": {
-                              "type": "object",
-                              "propertyNames": { "type": "string" },
-                              "additionalProperties": {}
-                            }
+                            "items": { "type": "object", "additionalProperties": {} }
                           },
-                          "match": { "type": "string", "enum": ["all", "any"] },
+                          "match": { "enum": ["all", "any"] },
                           "eventId": { "type": "string" },
                           "delayFrames": { "type": "number" },
                           "actions": {
@@ -2406,10 +2286,7 @@
                                 {
                                   "type": "object",
                                   "properties": {
-                                    "type": {
-                                      "type": "string",
-                                      "enum": ["visibility", "toggle-visibility"]
-                                    },
+                                    "type": { "enum": ["visibility", "toggle-visibility"] },
                                     "visible": { "type": "boolean" },
                                     "targetLayerId": { "type": "string" },
                                     "transitionFrames": { "type": "number" }
@@ -2420,7 +2297,7 @@
                                 {
                                   "type": "object",
                                   "properties": {
-                                    "type": { "type": "string", "const": "property" },
+                                    "type": { "const": "property" },
                                     "targetProperty": { "type": "string", "minLength": 1 },
                                     "value": {},
                                     "targetLayerId": { "type": "string" },
@@ -2432,7 +2309,7 @@
                                 {
                                   "type": "object",
                                   "properties": {
-                                    "type": { "type": "string", "const": "custom-action" },
+                                    "type": { "const": "custom-action" },
                                     "actionId": { "type": "string", "minLength": 1 }
                                   },
                                   "required": ["type", "actionId"],
@@ -2441,7 +2318,7 @@
                                 {
                                   "type": "object",
                                   "properties": {
-                                    "type": { "type": "string", "const": "play-sound" },
+                                    "type": { "const": "play-sound" },
                                     "cueId": { "type": "string", "minLength": 1 }
                                   },
                                   "required": ["type", "cueId"],
@@ -2450,7 +2327,7 @@
                                 {
                                   "type": "object",
                                   "properties": {
-                                    "type": { "type": "string", "const": "take-media" },
+                                    "type": { "const": "take-media" },
                                     "cueId": { "type": "string", "minLength": 1 },
                                     "sourceId": { "type": "string", "minLength": 1 }
                                   },
@@ -2460,7 +2337,7 @@
                                 {
                                   "type": "object",
                                   "properties": {
-                                    "type": { "type": "string", "const": "shader-animation" },
+                                    "type": { "const": "shader-animation" },
                                     "actionId": { "type": "string", "minLength": 1 }
                                   },
                                   "required": ["type", "actionId"],
@@ -2480,22 +2357,18 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_element" },
+                    "type": { "const": "update_element" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "patch": {
-                      "type": "object",
-                      "propertyNames": { "type": "string" },
-                      "additionalProperties": {}
-                    }
+                    "patch": { "type": "object", "additionalProperties": {} }
                   },
                   "required": ["type", "patch"]
                 },
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "edit_path" },
+                    "type": { "const": "edit_path" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2504,7 +2377,6 @@
                       "type": "object",
                       "properties": {
                         "action": {
-                          "type": "string",
                           "enum": [
                             "convert",
                             "move",
@@ -2525,15 +2397,11 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_transform" },
+                    "type": { "const": "update_transform" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "scope": {
-                      "default": "authored",
-                      "type": "string",
-                      "enum": ["authored", "frame"]
-                    },
+                    "scope": { "default": "authored", "enum": ["authored", "frame"] },
                     "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "patch": {
                       "type": "object",
@@ -2555,15 +2423,11 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_effects" },
+                    "type": { "const": "update_effects" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "scope": {
-                      "default": "authored",
-                      "type": "string",
-                      "enum": ["authored", "frame"]
-                    },
+                    "scope": { "default": "authored", "enum": ["authored", "frame"] },
                     "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "patch": {
                       "type": "object",
@@ -2584,7 +2448,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_property_key" },
+                    "type": { "const": "set_property_key" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2595,7 +2459,6 @@
                     "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "value": { "type": "number" },
                     "easing": {
-                      "type": "string",
                       "enum": [
                         "linear",
                         "ease-in",
@@ -2654,7 +2517,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_property_track" },
+                    "type": { "const": "set_property_track" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2671,7 +2534,6 @@
                           "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                           "value": { "type": "number" },
                           "easing": {
-                            "type": "string",
                             "enum": [
                               "linear",
                               "ease-in",
@@ -2735,7 +2597,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_loop" },
+                    "type": { "const": "set_layer_loop" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2744,14 +2606,14 @@
                       "anyOf": [
                         {
                           "type": "object",
-                          "properties": { "type": { "type": "string", "const": "lifecycle" } },
+                          "properties": { "type": { "const": "lifecycle" } },
                           "required": ["type"],
                           "additionalProperties": false
                         },
                         {
                           "type": "object",
                           "properties": {
-                            "type": { "type": "string", "const": "step" },
+                            "type": { "const": "step" },
                             "stepKeyframeId": { "type": "string", "minLength": 1 }
                           },
                           "required": ["type", "stepKeyframeId"],
@@ -2760,7 +2622,7 @@
                         {
                           "type": "object",
                           "properties": {
-                            "type": { "type": "string", "const": "customAction" },
+                            "type": { "const": "customAction" },
                             "customActionId": { "type": "string", "minLength": 1 }
                           },
                           "required": ["type", "customActionId"],
@@ -2790,7 +2652,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_loop_property_track" },
+                    "type": { "const": "set_loop_property_track" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2807,7 +2669,6 @@
                           "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                           "value": { "type": "number" },
                           "easing": {
-                            "type": "string",
                             "enum": [
                               "linear",
                               "ease-in",
@@ -2871,7 +2732,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_layer_loop" },
+                    "type": { "const": "remove_layer_loop" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" }
@@ -2881,7 +2742,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "stagger_property_track" },
+                    "type": { "const": "stagger_property_track" },
                     "compositionId": { "type": "string" },
                     "layerIds": { "minItems": 1, "type": "array", "items": { "type": "string" } },
                     "layerNamePattern": { "type": "string", "minLength": 1 },
@@ -2898,7 +2759,6 @@
                           "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                           "value": { "type": "number" },
                           "easing": {
-                            "type": "string",
                             "enum": [
                               "linear",
                               "ease-in",
@@ -2967,7 +2827,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "move_property_key" },
+                    "type": { "const": "move_property_key" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2983,7 +2843,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_property_key" },
+                    "type": { "const": "remove_property_key" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -2998,7 +2858,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_property_key_easing" },
+                    "type": { "const": "set_property_key_easing" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -3008,7 +2868,6 @@
                     },
                     "keyframeId": { "type": "string" },
                     "easing": {
-                      "type": "string",
                       "enum": [
                         "linear",
                         "ease-in",
@@ -3067,7 +2926,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "reorder_layers" },
+                    "type": { "const": "reorder_layers" },
                     "compositionId": { "type": "string" },
                     "layerIds": { "type": "array", "items": { "type": "string" } }
                   },
@@ -3076,11 +2935,10 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "add_data_field" },
+                    "type": { "const": "add_data_field" },
                     "defaultTokenId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                     "compositionId": { "type": "string" },
                     "fieldType": {
-                      "type": "string",
                       "enum": [
                         "text",
                         "textarea",
@@ -3102,7 +2960,7 @@
                     "key": { "type": "string" },
                     "label": { "type": "string" },
                     "description": { "type": "string" },
-                    "defaultValue": { "allOf": [{ "$ref": "#/definitions/__schema0" }] },
+                    "defaultValue": { "allOf": [{ "$ref": "#/definitions/s0" }] },
                     "required": { "type": "boolean" },
                     "options": {
                       "type": "array",
@@ -3143,26 +3001,20 @@
                       "additionalProperties": false
                     },
                     "fileExtensions": { "type": "array", "items": { "type": "string" } },
-                    "properties": {
-                      "type": "array",
-                      "items": { "$ref": "#/definitions/__schema1" }
-                    },
-                    "items": {
-                      "anyOf": [{ "$ref": "#/definitions/__schema1" }, { "type": "null" }]
-                    }
+                    "properties": { "type": "array", "items": { "$ref": "#/definitions/s1" } },
+                    "items": { "anyOf": [{ "$ref": "#/definitions/s1" }, { "type": "null" }] }
                   },
                   "required": ["type", "fieldType", "key"]
                 },
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_data_field" },
+                    "type": { "const": "update_data_field" },
                     "defaultTokenId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                     "compositionId": { "type": "string" },
                     "fieldId": { "type": "string" },
                     "fieldKey": { "type": "string" },
                     "fieldType": {
-                      "type": "string",
                       "enum": [
                         "text",
                         "textarea",
@@ -3184,7 +3036,7 @@
                     "key": { "type": "string" },
                     "label": { "type": "string" },
                     "description": { "type": "string" },
-                    "defaultValue": { "allOf": [{ "$ref": "#/definitions/__schema0" }] },
+                    "defaultValue": { "allOf": [{ "$ref": "#/definitions/s0" }] },
                     "required": { "type": "boolean" },
                     "options": {
                       "type": "array",
@@ -3225,20 +3077,15 @@
                       "additionalProperties": false
                     },
                     "fileExtensions": { "type": "array", "items": { "type": "string" } },
-                    "properties": {
-                      "type": "array",
-                      "items": { "$ref": "#/definitions/__schema1" }
-                    },
-                    "items": {
-                      "anyOf": [{ "$ref": "#/definitions/__schema1" }, { "type": "null" }]
-                    }
+                    "properties": { "type": "array", "items": { "$ref": "#/definitions/s1" } },
+                    "items": { "anyOf": [{ "$ref": "#/definitions/s1" }, { "type": "null" }] }
                   },
                   "required": ["type"]
                 },
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_data_field" },
+                    "type": { "const": "remove_data_field" },
                     "compositionId": { "type": "string" },
                     "fieldId": { "type": "string" },
                     "force": { "default": false, "type": "boolean" }
@@ -3248,7 +3095,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_binding" },
+                    "type": { "const": "set_layer_binding" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -3267,7 +3114,6 @@
                                 },
                                 "valueMap": {
                                   "type": "object",
-                                  "propertyNames": { "type": "string" },
                                   "additionalProperties": {
                                     "anyOf": [
                                       { "type": "string" },
@@ -3276,10 +3122,7 @@
                                       {
                                         "type": "object",
                                         "properties": {
-                                          "type": {
-                                            "type": "string",
-                                            "enum": ["linear", "radial", "conic"]
-                                          },
+                                          "type": { "enum": ["linear", "radial", "conic"] },
                                           "angle": { "type": "number" },
                                           "stops": {
                                             "minItems": 2,
@@ -3324,7 +3167,6 @@
                                 },
                                 "valueMap": {
                                   "type": "object",
-                                  "propertyNames": { "type": "string" },
                                   "additionalProperties": {
                                     "anyOf": [
                                       { "type": "string" },
@@ -3333,10 +3175,7 @@
                                       {
                                         "type": "object",
                                         "properties": {
-                                          "type": {
-                                            "type": "string",
-                                            "enum": ["linear", "radial", "conic"]
-                                          },
+                                          "type": { "enum": ["linear", "radial", "conic"] },
                                           "angle": { "type": "number" },
                                           "stops": {
                                             "minItems": 2,
@@ -3381,7 +3220,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_layer_bindings" },
+                    "type": { "const": "set_layer_bindings" },
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
@@ -3400,7 +3239,6 @@
                               },
                               "valueMap": {
                                 "type": "object",
-                                "propertyNames": { "type": "string" },
                                 "additionalProperties": {
                                   "anyOf": [
                                     { "type": "string" },
@@ -3409,10 +3247,7 @@
                                     {
                                       "type": "object",
                                       "properties": {
-                                        "type": {
-                                          "type": "string",
-                                          "enum": ["linear", "radial", "conic"]
-                                        },
+                                        "type": { "enum": ["linear", "radial", "conic"] },
                                         "angle": { "type": "number" },
                                         "stops": {
                                           "minItems": 2,
@@ -3457,7 +3292,6 @@
                               },
                               "valueMap": {
                                 "type": "object",
-                                "propertyNames": { "type": "string" },
                                 "additionalProperties": {
                                   "anyOf": [
                                     { "type": "string" },
@@ -3466,10 +3300,7 @@
                                     {
                                       "type": "object",
                                       "properties": {
-                                        "type": {
-                                          "type": "string",
-                                          "enum": ["linear", "radial", "conic"]
-                                        },
+                                        "type": { "enum": ["linear", "radial", "conic"] },
                                         "angle": { "type": "number" },
                                         "stops": {
                                           "minItems": 2,
@@ -3512,7 +3343,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "create_runtime_collection" },
+                    "type": { "const": "create_runtime_collection" },
                     "compositionId": { "type": "string" },
                     "name": { "type": "string", "minLength": 1 },
                     "fieldId": { "type": "string" },
@@ -3531,7 +3362,7 @@
                       "additionalProperties": false
                     },
                     "capacity": { "default": 12, "type": "integer", "minimum": 1, "maximum": 100 },
-                    "overflow": { "default": "truncate", "type": "string", "const": "truncate" },
+                    "overflow": { "default": "truncate", "const": "truncate" },
                     "itemKeyPath": {
                       "default": [],
                       "type": "array",
@@ -3540,7 +3371,6 @@
                     "sortPath": { "default": [], "type": "array", "items": { "type": "string" } },
                     "sortDirection": {
                       "default": "none",
-                      "type": "string",
                       "enum": ["none", "ascending", "descending"]
                     },
                     "pageSize": { "default": 0, "type": "integer", "minimum": 0, "maximum": 100 },
@@ -3556,7 +3386,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_runtime_collection" },
+                    "type": { "const": "update_runtime_collection" },
                     "compositionId": { "type": "string" },
                     "collectionId": { "type": "string", "minLength": 1 },
                     "name": { "type": "string", "minLength": 1 },
@@ -3576,13 +3406,10 @@
                       "additionalProperties": false
                     },
                     "capacity": { "type": "integer", "minimum": 1, "maximum": 100 },
-                    "overflow": { "type": "string", "const": "truncate" },
+                    "overflow": { "const": "truncate" },
                     "itemKeyPath": { "type": "array", "items": { "type": "string" } },
                     "sortPath": { "type": "array", "items": { "type": "string" } },
-                    "sortDirection": {
-                      "type": "string",
-                      "enum": ["none", "ascending", "descending"]
-                    },
+                    "sortDirection": { "enum": ["none", "ascending", "descending"] },
                     "pageSize": { "type": "integer", "minimum": 0, "maximum": 100 },
                     "page": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
                   },
@@ -3591,7 +3418,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_runtime_collection" },
+                    "type": { "const": "remove_runtime_collection" },
                     "compositionId": { "type": "string" },
                     "collectionId": { "type": "string", "minLength": 1 }
                   },
@@ -3600,7 +3427,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "add_custom_action" },
+                    "type": { "const": "add_custom_action" },
                     "compositionId": { "type": "string" },
                     "actionId": { "type": "string", "minLength": 1 },
                     "name": { "type": "string" },
@@ -3611,7 +3438,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "update_custom_action" },
+                    "type": { "const": "update_custom_action" },
                     "compositionId": { "type": "string" },
                     "actionId": { "type": "string" },
                     "nextActionId": { "type": "string", "minLength": 1 },
@@ -3623,7 +3450,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "remove_custom_action" },
+                    "type": { "const": "remove_custom_action" },
                     "compositionId": { "type": "string" },
                     "actionId": { "type": "string" }
                   },
@@ -3632,7 +3459,7 @@
                 {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "const": "set_transition" },
+                    "type": { "const": "set_transition" },
                     "compositionId": { "type": "string" },
                     "transitionId": { "type": "string" },
                     "durationFrames": {
@@ -3641,7 +3468,6 @@
                       "maximum": 9007199254740991
                     },
                     "easing": {
-                      "type": "string",
                       "enum": [
                         "linear",
                         "ease-in",
@@ -3689,7 +3515,7 @@
           "includeReview": { "default": false, "type": "boolean" },
           "broadcastLint": { "default": false, "type": "boolean" },
           "interlacedOutput": { "default": false, "type": "boolean" },
-          "render": { "type": "string", "enum": ["frame", "strip"] },
+          "render": { "enum": ["frame", "strip"] },
           "compositionId": { "type": "string" },
           "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
           "frames": {
@@ -3704,8 +3530,7 @@
           "matte": { "default": "checker", "type": "string" },
           "dataOverrides": {
             "type": "object",
-            "propertyNames": { "type": "string" },
-            "additionalProperties": { "$ref": "#/definitions/__schema0" }
+            "additionalProperties": { "$ref": "#/definitions/s0" }
           },
           "enableBase64Response": { "default": false, "type": "boolean" },
           "title": { "type": "string", "minLength": 1, "maxLength": 120 },
@@ -3714,12 +3539,12 @@
         "required": ["expectedRevision", "operations"],
         "$schema": "http://json-schema.org/draft-07/schema#",
         "definitions": {
-          "__schema0": {
+          "s0": {
             "anyOf": [
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "enum": ["linear", "radial", "conic"] },
+                  "type": { "enum": ["linear", "radial", "conic"] },
                   "angle": { "type": "number" },
                   "stops": {
                     "minItems": 2,
@@ -3743,15 +3568,11 @@
               { "type": "number" },
               { "type": "boolean" },
               { "type": "null" },
-              { "type": "array", "items": { "$ref": "#/definitions/__schema0" } },
-              {
-                "type": "object",
-                "propertyNames": { "type": "string" },
-                "additionalProperties": { "$ref": "#/definitions/__schema0" }
-              }
+              { "type": "array", "items": { "$ref": "#/definitions/s0" } },
+              { "type": "object", "additionalProperties": { "$ref": "#/definitions/s0" } }
             ]
           },
-          "__schema1": {
+          "s1": {
             "type": "object",
             "properties": {
               "id": { "type": "string", "minLength": 1 },
@@ -3759,7 +3580,6 @@
               "label": { "type": "string" },
               "description": { "type": "string" },
               "fieldType": {
-                "type": "string",
                 "enum": [
                   "text",
                   "textarea",
@@ -3778,7 +3598,7 @@
                   "array"
                 ]
               },
-              "defaultValue": { "allOf": [{ "$ref": "#/definitions/__schema0" }] },
+              "defaultValue": { "allOf": [{ "$ref": "#/definitions/s0" }] },
               "required": { "type": "boolean" },
               "options": {
                 "type": "array",
@@ -3804,8 +3624,8 @@
                 "additionalProperties": false
               },
               "fileExtensions": { "type": "array", "items": { "type": "string" } },
-              "properties": { "type": "array", "items": { "$ref": "#/definitions/__schema1" } },
-              "items": { "anyOf": [{ "$ref": "#/definitions/__schema1" }, { "type": "null" }] }
+              "properties": { "type": "array", "items": { "$ref": "#/definitions/s1" } },
+              "items": { "anyOf": [{ "$ref": "#/definitions/s1" }, { "type": "null" }] }
             },
             "required": ["key", "fieldType"],
             "additionalProperties": false
@@ -3831,10 +3651,9 @@
           "browserTextOverflow": { "default": false, "type": "boolean" },
           "broadcastLint": { "default": false, "type": "boolean" },
           "interlacedOutput": { "default": false, "type": "boolean" },
-          "detail": { "default": "summary", "type": "string", "enum": ["summary", "full"] },
+          "detail": { "default": "summary", "enum": ["summary", "full"] },
           "testValues": {
             "type": "object",
-            "propertyNames": { "type": "string" },
             "additionalProperties": {
               "anyOf": [
                 { "type": "string" },
@@ -4002,7 +3821,6 @@
           "path": { "type": "string", "minLength": 1 },
           "name": { "type": "string", "minLength": 1 },
           "mimeType": {
-            "type": "string",
             "enum": [
               "image/png",
               "image/jpeg",
@@ -4024,7 +3842,7 @@
           },
           "fontFamily": { "type": "string", "minLength": 1 },
           "fontWeight": { "type": "string", "minLength": 1 },
-          "fontStyle": { "type": "string", "enum": ["normal", "italic", "oblique"] },
+          "fontStyle": { "enum": ["normal", "italic", "oblique"] },
           "packagePath": { "type": "string", "minLength": 1 },
           "licenseName": { "type": "string" },
           "licenseUrl": { "type": "string" },
@@ -4119,7 +3937,7 @@
         "type": "object",
         "properties": {
           "sessionId": { "default": "editor", "type": "string" },
-          "profile": { "type": "string", "enum": ["realtime", "non-realtime", "dual"] }
+          "profile": { "enum": ["realtime", "non-realtime", "dual"] }
         },
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -4171,11 +3989,7 @@
           "path": { "type": "string" },
           "confirm": { "type": "boolean", "const": true },
           "overwrite": { "default": false, "type": "boolean" },
-          "profile": {
-            "default": "dual",
-            "type": "string",
-            "enum": ["realtime", "non-realtime", "dual"]
-          },
+          "profile": { "default": "dual", "enum": ["realtime", "non-realtime", "dual"] },
           "thumbnailFrame": {
             "anyOf": [
               { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -4214,7 +4028,7 @@
     {
       "name": "ograf_update_template_set",
       "title": "Manage templates and shared set defaults",
-      "description": "Apply one live template-set command with the opaque expectedRevision from get_template_set. Creation/reorder/duplicate/copy/paste/rename/removal, defaults/inheritance, and shared control/asset links. confirm:true required for removal or replacing an existing set. File dialogs remain UI actions.",
+      "description": "Apply one template-set command using expectedRevision from get_template_set. Manage templates, defaults, Brand Kit tokens/styles, overrides and shared links. confirm:true for removal or replacing a set. File dialogs remain UI actions.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4224,7 +4038,233 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "create" },
+                  "type": { "const": "upsert_brand_style" },
+                  "kind": { "enum": ["typography", "background"] },
+                  "style": { "type": "object", "additionalProperties": {} }
+                },
+                "required": ["type", "kind", "style"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "remove_brand_style" },
+                  "kind": { "enum": ["typography", "background"] },
+                  "styleId": { "type": "string", "minLength": 1 }
+                },
+                "required": ["type", "kind", "styleId"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "set_brand_style_override" },
+                  "kind": { "enum": ["typography", "background"] },
+                  "templateId": { "type": "string", "minLength": 1 },
+                  "styleId": { "type": "string", "minLength": 1 },
+                  "override": { "type": "boolean" }
+                },
+                "required": ["type", "kind", "templateId", "styleId", "override"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "apply_typography" },
+                  "layerIds": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1 }
+                  },
+                  "presetId": {
+                    "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+                  }
+                },
+                "required": ["type", "layerIds", "presetId"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "reset_typography_property" },
+                  "layerId": { "type": "string", "minLength": 1 },
+                  "property": {
+                    "enum": [
+                      "fontFamily",
+                      "fontSize",
+                      "fontWeight",
+                      "lineHeight",
+                      "letterSpacing",
+                      "textAlign",
+                      "textTransform"
+                    ]
+                  }
+                },
+                "required": ["type", "layerId", "property"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "set_background_style" },
+                  "styleId": {
+                    "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+                  },
+                  "asDefault": { "type": "boolean" }
+                },
+                "required": ["type", "styleId"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "set_background_paint" },
+                  "paint": {
+                    "anyOf": [
+                      { "type": "string" },
+                      { "type": "object", "additionalProperties": {} },
+                      { "type": "null" }
+                    ]
+                  }
+                },
+                "required": ["type", "paint"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": { "type": { "const": "reset_background" } },
+                "required": ["type"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "set_setting_override" },
+                  "templateId": { "type": "string", "minLength": 1 },
+                  "key": {
+                    "enum": [
+                      "width",
+                      "height",
+                      "frameRate",
+                      "backgroundColor",
+                      "supportsRealTime",
+                      "supportsNonRealTime",
+                      "updateTransitionFrames",
+                      "updateInterruption",
+                      "layout.showRulers",
+                      "layout.showActionSafe",
+                      "layout.showTitleSafe",
+                      "layout.showCenterMarker",
+                      "layout.dimOutsideCanvas",
+                      "layout.snappingEnabled",
+                      "layout.snapToGrid",
+                      "layout.snapToGuides",
+                      "layout.snapToLayers",
+                      "layout.gridSize",
+                      "layout.snapThreshold",
+                      "layout.boundsMode",
+                      "layout.overflowPreview"
+                    ]
+                  },
+                  "override": { "type": "boolean" }
+                },
+                "required": ["type", "templateId", "key", "override"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "set_brand_kit" },
+                  "brandKit": {
+                    "type": "object",
+                    "properties": {
+                      "name": { "type": "string", "minLength": 1 },
+                      "tokens": {
+                        "maxItems": 1024,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": { "type": "string", "minLength": 1 },
+                            "key": { "type": "string", "minLength": 1 },
+                            "name": { "type": "string", "minLength": 1 },
+                            "type": {
+                              "enum": ["color", "number", "text", "font-family", "font-weight"]
+                            },
+                            "value": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
+                            "description": { "default": "", "type": "string" }
+                          },
+                          "required": ["id", "key", "name", "type", "value"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "typography": {
+                        "maxItems": 256,
+                        "type": "array",
+                        "items": { "type": "object", "additionalProperties": {} }
+                      },
+                      "backgrounds": {
+                        "maxItems": 256,
+                        "type": "array",
+                        "items": { "type": "object", "additionalProperties": {} }
+                      },
+                      "defaultBackgroundStyleId": {
+                        "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+                      }
+                    },
+                    "required": ["name", "tokens"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["type", "brandKit"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "upsert_brand_token" },
+                  "token": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string", "minLength": 1 },
+                      "key": { "type": "string", "minLength": 1 },
+                      "name": { "type": "string", "minLength": 1 },
+                      "type": { "enum": ["color", "number", "text", "font-family", "font-weight"] },
+                      "value": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
+                      "description": { "default": "", "type": "string" }
+                    },
+                    "required": ["id", "key", "name", "type", "value"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["type", "token"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "remove_brand_token" },
+                  "tokenId": { "type": "string", "minLength": 1 }
+                },
+                "required": ["type", "tokenId"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "set_brand_token_override" },
+                  "templateId": { "type": "string", "minLength": 1 },
+                  "tokenId": { "type": "string", "minLength": 1 },
+                  "override": { "type": "boolean" }
+                },
+                "required": ["type", "templateId", "tokenId", "override"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": { "const": "create" },
                   "name": { "type": "string", "minLength": 1 }
                 },
                 "required": ["type"],
@@ -4233,11 +4273,11 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "new_template" },
+                  "type": { "const": "new_template" },
                   "targetTemplateId": {
                     "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
                   },
-                  "side": { "default": "after", "type": "string", "enum": ["before", "after"] }
+                  "side": { "default": "after", "enum": ["before", "after"] }
                 },
                 "required": ["type"],
                 "additionalProperties": false
@@ -4245,7 +4285,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "duplicate_template" },
+                  "type": { "const": "duplicate_template" },
                   "templateId": { "type": "string", "minLength": 1 }
                 },
                 "required": ["type", "templateId"],
@@ -4254,7 +4294,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "copy_template" },
+                  "type": { "const": "copy_template" },
                   "templateId": { "type": "string", "minLength": 1 }
                 },
                 "required": ["type", "templateId"],
@@ -4263,11 +4303,11 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "paste_template" },
+                  "type": { "const": "paste_template" },
                   "targetTemplateId": {
                     "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
                   },
-                  "side": { "default": "after", "type": "string", "enum": ["before", "after"] }
+                  "side": { "default": "after", "enum": ["before", "after"] }
                 },
                 "required": ["type"],
                 "additionalProperties": false
@@ -4275,7 +4315,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "remove_template" },
+                  "type": { "const": "remove_template" },
                   "templateId": { "type": "string", "minLength": 1 }
                 },
                 "required": ["type", "templateId"],
@@ -4283,14 +4323,14 @@
               },
               {
                 "type": "object",
-                "properties": { "type": { "type": "string", "const": "undo_remove" } },
+                "properties": { "type": { "const": "undo_remove" } },
                 "required": ["type"],
                 "additionalProperties": false
               },
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "activate_template" },
+                  "type": { "const": "activate_template" },
                   "templateId": { "type": "string", "minLength": 1 }
                 },
                 "required": ["type", "templateId"],
@@ -4299,7 +4339,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "rename_template" },
+                  "type": { "const": "rename_template" },
                   "templateId": { "type": "string", "minLength": 1 },
                   "name": { "type": "string", "minLength": 1 }
                 },
@@ -4309,7 +4349,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "rename_set" },
+                  "type": { "const": "rename_set" },
                   "name": { "type": "string", "minLength": 1 }
                 },
                 "required": ["type", "name"],
@@ -4318,10 +4358,10 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "reorder_template" },
+                  "type": { "const": "reorder_template" },
                   "templateId": { "type": "string", "minLength": 1 },
                   "targetTemplateId": { "type": "string", "minLength": 1 },
-                  "side": { "type": "string", "enum": ["before", "after"] }
+                  "side": { "enum": ["before", "after"] }
                 },
                 "required": ["type", "templateId", "targetTemplateId", "side"],
                 "additionalProperties": false
@@ -4329,7 +4369,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "set_inheritance" },
+                  "type": { "const": "set_inheritance" },
                   "templateId": { "type": "string", "minLength": 1 },
                   "inherit": { "type": "boolean" }
                 },
@@ -4339,7 +4379,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "set_defaults" },
+                  "type": { "const": "set_defaults" },
                   "patch": {
                     "type": "object",
                     "properties": {
@@ -4354,7 +4394,7 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
-                      "updateInterruption": { "type": "string", "enum": ["queue", "replace"] },
+                      "updateInterruption": { "enum": ["queue", "replace"] },
                       "layout": {
                         "type": "object",
                         "properties": {
@@ -4377,19 +4417,15 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
-                          "boundsMode": { "type": "string", "enum": ["allow", "contain"] },
-                          "overflowPreview": { "type": "string", "enum": ["visible", "clip"] }
+                          "boundsMode": { "enum": ["allow", "contain"] },
+                          "overflowPreview": { "enum": ["visible", "clip"] }
                         },
                         "additionalProperties": false
                       }
                     },
                     "additionalProperties": false
                   },
-                  "inheritance": {
-                    "type": "object",
-                    "propertyNames": { "type": "string" },
-                    "additionalProperties": { "type": "boolean" }
-                  }
+                  "inheritance": { "type": "object", "additionalProperties": { "type": "boolean" } }
                 },
                 "required": ["type", "patch"],
                 "additionalProperties": false
@@ -4397,7 +4433,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "set_control_value" },
+                  "type": { "const": "set_control_value" },
                   "controlId": { "type": "string", "minLength": 1 },
                   "value": {}
                 },
@@ -4407,7 +4443,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "bind_control" },
+                  "type": { "const": "bind_control" },
                   "controlId": { "type": "string", "minLength": 1 },
                   "templateId": { "type": "string", "minLength": 1 },
                   "compositionId": { "type": "string", "minLength": 1 },
@@ -4419,7 +4455,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "bind_asset" },
+                  "type": { "const": "bind_asset" },
                   "slotId": { "type": "string", "minLength": 1 },
                   "templateId": { "type": "string", "minLength": 1 },
                   "compositionId": { "type": "string", "minLength": 1 },
@@ -4433,7 +4469,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "const": "set_asset_slot_source" },
+                  "type": { "const": "set_asset_slot_source" },
                   "slotId": { "type": "string", "minLength": 1 },
                   "assetId": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
                 },

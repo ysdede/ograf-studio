@@ -1,5 +1,6 @@
 import * as z from 'zod/v4';
 import type { AgentToolRecord } from './toolRecords';
+import { compactProviderSchema } from './compactProviderSchema';
 
 export const IN_APP_AGENT_TOOL_NAMES = [
   'ograf_get_capabilities',
@@ -47,13 +48,15 @@ export function providerToolDefinition(record: AgentToolRecord): ProviderToolDef
     target: 'draft-7',
     unrepresentable: 'any',
     // Compact the large operation union without changing canonical validation or other tools.
-    reused: record.name === 'ograf_apply_operations' ? 'ref' : 'inline',
+    reused: ['ograf_apply_operations', 'ograf_update_template_set'].includes(record.name)
+      ? 'ref'
+      : 'inline',
   }) as Record<string, unknown>;
   delete schema.$schema;
   return {
     name: record.name,
     description: record.config.description ?? record.config.title ?? record.name,
-    inputSchema: schema,
+    inputSchema: compactProviderSchema(schema),
   };
 }
 

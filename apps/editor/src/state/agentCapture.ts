@@ -389,6 +389,7 @@ function buildCompositionDom(
     ...Object.fromEntries(composition.dataFields.map((field) => [field.key, field.defaultValue])),
     ...dataOverrides,
   };
+  const descriptor = expandRuntimeCollections(compileDescriptor(composition));
   const root = document.createElement('div');
   const output = getCompositionOutputRect(composition);
   Object.assign(root.style, {
@@ -411,13 +412,12 @@ function buildCompositionDom(
     width: `${composition.width}px`,
     height: `${composition.height}px`,
     overflow: 'hidden',
-    backgroundColor: composition.backgroundColor,
+    backgroundColor: descriptor.backgroundColor,
     isolation: 'isolate',
   });
   root.appendChild(compositionRoot);
   setCompositionBackdropRoot(compositionRoot, compositionHasBackdropBlur(composition.layers));
 
-  const descriptor = expandRuntimeCollections(compileDescriptor(composition));
   const rendered = new Map<string, HTMLElement>();
   const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
   try {

@@ -479,6 +479,60 @@
   white-space: nowrap;
 }
 
+.inspector-brand-origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding-left: 3px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.inspector-brand-origin.is-inherited {
+  color: var(--accent);
+}
+.inspector-brand-origin.is-overridden {
+  color: #e9bd76;
+}
+.inspector-brand-origin button {
+  width: 15px;
+  min-height: 15px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.inspector-brand-origin button:hover {
+  background: var(--bg-hover);
+}
+.inspector-brand-linked-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+  padding: 2px 5px;
+  min-height: var(--ui-row-height);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+}
+.inspector-brand-linked-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.inspector-rich-background-button {
+  align-self: flex-start;
+  min-height: var(--ui-control-height);
+  margin: 3px 4px;
+  padding: 1px 5px;
+  font: inherit;
+}
+
 .inspector-row > :is(input, select, textarea, button, .inspector-z-order-control) {
   width: calc(100% - 8px);
   min-width: 0;

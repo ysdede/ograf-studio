@@ -3,11 +3,19 @@ import { WithWarning } from '../components/WarningBadge';
 import { PropertyRow } from '../components/PropertyRow';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { WebcamPreviewControls } from '../components/WebcamPreviewControls';
+import { TemplateSettingOrigin, TemplateSettingValue } from '../components/TemplateSettingOrigin';
 import { useRef, useState } from 'react';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
 import { colorPickerValue } from '../canvas/compositionBackground';
 import { COMPOSITION_PRESETS, matchesCompositionPreset } from './compositionPresets';
 import { FrameDurationControl } from './FrameDurationControl';
+import { BrandBackgroundPaintEditor } from './BrandKitStylesEditor';
+import {
+  applyBackgroundStyle,
+  updateCompositionBackgroundPaint,
+  resetCompositionBackground,
+  getBackgroundOrigin,
+} from '../state/brandKitStyles';
 import {
   getPlayoutCompatibilityWarnings,
   type CanvasPresentationBackground,
@@ -19,6 +27,11 @@ import {
   setTemplateSettingsInheritance,
   useTemplateSetSettingsStore,
 } from '../state/templateSetSettingsStore';
+import { setTemplateSettingOverrides } from '../state/templateSetInheritance';
+import {
+  TEMPLATE_SET_SETTING_KEYS,
+  type TemplateSetSettingKey,
+} from '../state/templateSetSettings';
 
 const MAX_PRESENTATION_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -42,6 +55,7 @@ export function CompositionSettings({
   usePropertiesFilter(inspectorRef, filter);
   const presentationImageInputRef = useRef<HTMLInputElement>(null);
   const [presentationImageError, setPresentationImageError] = useState('');
+  const [backgroundError, setBackgroundError] = useState('');
   const composition = useActiveComposition();
   const project = useProjectStore((s) => s.project);
   const projectSet = useProjectSetStore((state) => state.projectSet);
@@ -56,11 +70,43 @@ export function CompositionSettings({
   const updateGuide = useProjectStore((s) => s.updateCanvasGuide);
   const removeGuide = useProjectStore((s) => s.removeCanvasGuide);
 
+  const markOverrides = (keys: string[]) => {
+    const supported = keys.filter((key): key is TemplateSetSettingKey =>
+      TEMPLATE_SET_SETTING_KEYS.includes(key as TemplateSetSettingKey),
+    );
+    if (supported.length) setTemplateSettingOverrides(supported, true);
+  };
+  const updateCanvas = (patch: Parameters<typeof update>[0]) => {
+    if (inheritsCanvas) markOverrides(Object.keys(patch));
+    update(patch);
+  };
+  const updateInheritedLayout = (patch: Parameters<typeof updateLayout>[0]) => {
+    if (inheritsCanvas) markOverrides(Object.keys(patch).map((key) => `layout.${key}`));
+    updateLayout(patch);
+  };
+  const updateRenderModes = (patch: Parameters<typeof setProjectMeta>[0]) => {
+    if (inheritsSettings) markOverrides(Object.keys(patch));
+    setProjectMeta(patch);
+  };
+
   const activePresetIndex = COMPOSITION_PRESETS.findIndex((preset) =>
     matchesCompositionPreset(preset, composition.width, composition.height, composition.frameRate),
   );
   const isTransparent = composition.backgroundColor === 'transparent';
   const pickerColor = colorPickerValue(composition.backgroundColor);
+  const backgroundOrigin = getBackgroundOrigin();
+  const richBackground =
+    composition.backgroundPaint !== undefined || !!composition.backgroundStyleId;
+  const backgroundChange = (operation: () => unknown) => {
+    try {
+      operation();
+      setBackgroundError('');
+    } catch (cause) {
+      setBackgroundError(
+        cause instanceof Error ? cause.message : 'The background could not be updated.',
+      );
+    }
+  };
   const presentationImageSource = composition.layout.presentationBackgroundImageSource;
   const presentationImageIsEmbedded = presentationImageSource.startsWith('data:image/');
   const playoutWarnings = getPlayoutCompatibilityWarnings(project, composition);
@@ -83,7 +129,7 @@ export function CompositionSettings({
       return;
     }
     try {
-      updateLayout({
+      updateInheritedLayout({
         presentationBackground: 'still-image',
         presentationBackgroundImageSource: await readFileAsDataUrl(file),
         presentationBackgroundImageName: file.name,
@@ -136,7 +182,7 @@ export function CompositionSettings({
           />
         </PropertyRow>
 
-        <fieldset className="inspector-inherited-fields" disabled={inheritsCanvas}>
+        <fieldset className="inspector-inherited-fields">
           <PropertyRow
             help={
               'Apply a standard canvas resolution and frame rate together. Choose Custom dimensions by editing Width, Height or Frame rate.'
@@ -149,7 +195,7 @@ export function CompositionSettings({
               onChange={(e) => {
                 const preset = COMPOSITION_PRESETS[Number(e.target.value)];
                 if (preset)
-                  update({
+                  updateCanvas({
                     width: preset.width,
                     height: preset.height,
                     frameRate: preset.frameRate,
@@ -173,12 +219,14 @@ export function CompositionSettings({
               className="inspector-row"
             >
               <span>Width</span>
-              <input
-                type="number"
-                min={1}
-                value={composition.width}
-                onChange={(e) => update({ width: Number(e.target.value) })}
-              />
+              <TemplateSettingValue setting="width">
+                <input
+                  type="number"
+                  min={1}
+                  value={composition.width}
+                  onChange={(e) => updateCanvas({ width: Number(e.target.value) })}
+                />
+              </TemplateSettingValue>
             </PropertyRow>
             <PropertyRow
               help={
@@ -187,12 +235,14 @@ export function CompositionSettings({
               className="inspector-row"
             >
               <span>Height</span>
-              <input
-                type="number"
-                min={1}
-                value={composition.height}
-                onChange={(e) => update({ height: Number(e.target.value) })}
-              />
+              <TemplateSettingValue setting="height">
+                <input
+                  type="number"
+                  min={1}
+                  value={composition.height}
+                  onChange={(e) => updateCanvas({ height: Number(e.target.value) })}
+                />
+              </TemplateSettingValue>
             </PropertyRow>
           </div>
 
@@ -203,13 +253,15 @@ export function CompositionSettings({
             className="inspector-row"
           >
             <span>Frame rate</span>
-            <input
-              type="number"
-              min={1}
-              step="any"
-              value={Number(composition.frameRate.toFixed(3))}
-              onChange={(e) => update({ frameRate: Number(e.target.value) })}
-            />
+            <TemplateSettingValue setting="frameRate">
+              <input
+                type="number"
+                min={1}
+                step="any"
+                value={Number(composition.frameRate.toFixed(3))}
+                onChange={(e) => updateCanvas({ frameRate: Number(e.target.value) })}
+              />
+            </TemplateSettingValue>
           </PropertyRow>
           <FrameDurationControl
             propertyColumns
@@ -217,28 +269,31 @@ export function CompositionSettings({
             frames={composition.updateTransitionFrames}
             frameRate={composition.frameRate}
             minFrames={0}
-            onChange={(updateTransitionFrames) => update({ updateTransitionFrames })}
+            onChange={(updateTransitionFrames) => updateCanvas({ updateTransitionFrames })}
+            labelSuffix={<TemplateSettingOrigin setting="updateTransitionFrames" />}
           />
           <PropertyRow
             help="What happens when new data arrives while the previous change is still fading: finish that fade first, or jump straight to the newest data."
             className="inspector-row"
           >
             <span>Data arrives mid-fade</span>
-            <select
-              value={composition.updateInterruption ?? 'queue'}
-              onChange={(event) =>
-                update({ updateInterruption: event.target.value as 'queue' | 'replace' })
-              }
-            >
-              <option value="queue">Finish current fade first</option>
-              <option value="replace">Jump to newest data</option>
-            </select>
+            <TemplateSettingValue setting="updateInterruption">
+              <select
+                value={composition.updateInterruption ?? 'queue'}
+                onChange={(event) =>
+                  updateCanvas({ updateInterruption: event.target.value as 'queue' | 'replace' })
+                }
+              >
+                <option value="queue">Finish current fade first</option>
+                <option value="replace">Jump to newest data</option>
+              </select>
+            </TemplateSettingValue>
           </PropertyRow>
         </fieldset>
       </CollapsibleSection>
 
       <CollapsibleSection sectionId="properties.render-modes" title="Render modes">
-        <fieldset className="inspector-inherited-fields" disabled={inheritsSettings}>
+        <fieldset className="inspector-inherited-fields">
           <PropertyRow
             help={
               'Declare support for real-time playback, where the graphic advances using the playback clock.'
@@ -246,11 +301,13 @@ export function CompositionSettings({
             className="inspector-row inspector-checkbox-row"
           >
             <span>Real-time</span>
-            <input
-              type="checkbox"
-              checked={project.supportsRealTime}
-              onChange={(event) => setProjectMeta({ supportsRealTime: event.target.checked })}
-            />
+            <TemplateSettingValue setting="supportsRealTime">
+              <input
+                type="checkbox"
+                checked={project.supportsRealTime}
+                onChange={(event) => updateRenderModes({ supportsRealTime: event.target.checked })}
+              />
+            </TemplateSettingValue>
           </PropertyRow>
           <PropertyRow
             help={
@@ -259,56 +316,144 @@ export function CompositionSettings({
             className="inspector-row inspector-checkbox-row"
           >
             <span>Non-real-time</span>
-            <WithWarning message={nonRealtimeWarning?.message}>
-              <input
-                type="checkbox"
-                checked={project.supportsNonRealTime}
-                onChange={(event) => setProjectMeta({ supportsNonRealTime: event.target.checked })}
-              />
-            </WithWarning>
+            <TemplateSettingValue setting="supportsNonRealTime">
+              <WithWarning message={nonRealtimeWarning?.message}>
+                <input
+                  type="checkbox"
+                  checked={project.supportsNonRealTime}
+                  onChange={(event) =>
+                    updateRenderModes({ supportsNonRealTime: event.target.checked })
+                  }
+                />
+              </WithWarning>
+            </TemplateSettingValue>
           </PropertyRow>
         </fieldset>
       </CollapsibleSection>
 
       <CollapsibleSection sectionId="properties.background" title="Background">
-        <fieldset className="inspector-inherited-fields" disabled={inheritsCanvas}>
-          <PropertyRow
-            help={
-              'Export the canvas background with transparency so the graphic can be placed over video. The checkerboard is only an editor preview.'
+        <PropertyRow
+          help="Choose a named Brand Kit background, or use the canvas color. Template Set defaults are inherited until this template chooses or edits a background. Reset restores inheritance."
+          className="inspector-row"
+        >
+          <span>
+            Style{' '}
+            <small
+              className={`inspector-brand-origin is-${backgroundOrigin.origin}`}
+              title={backgroundOrigin.sourceName}
+            >
+              {backgroundOrigin.origin === 'inherited'
+                ? 'Inherited'
+                : backgroundOrigin.origin === 'overridden'
+                  ? 'Override'
+                  : 'Local'}
+              {backgroundOrigin.origin === 'overridden' && (
+                <button
+                  type="button"
+                  aria-label="Reset background to inherited style"
+                  title="Reset background to inherited style"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    backgroundChange(resetCompositionBackground);
+                  }}
+                >
+                  ↶
+                </button>
+              )}
+            </small>
+          </span>
+          <select
+            aria-label="Canvas background style"
+            value={composition.backgroundStyleId ?? ''}
+            onChange={(event) =>
+              backgroundChange(() => applyBackgroundStyle(event.target.value || null))
             }
-            className="inspector-row"
           >
-            <span>Transparent output</span>
-            <WithWarning message={backgroundWarning?.message}>
-              <input
-                type="checkbox"
-                checked={isTransparent}
-                onChange={(e) =>
-                  update({ backgroundColor: e.target.checked ? 'transparent' : '#000000' })
+            <option value="">Canvas color / custom paint</option>
+            {(composition.designSystem.backgrounds ?? []).map((style) => (
+              <option key={style.id} value={style.id}>
+                {style.name}
+              </option>
+            ))}
+          </select>
+        </PropertyRow>
+        {backgroundError && (
+          <p className="inspector-error" role="alert">
+            {backgroundError}
+          </p>
+        )}
+        {richBackground ? (
+          <BrandBackgroundPaintEditor
+            label="Background paint"
+            value={composition.backgroundPaint ?? composition.backgroundColor}
+            onChange={(paint) => backgroundChange(() => updateCompositionBackgroundPaint(paint))}
+          />
+        ) : (
+          <>
+            <fieldset className="inspector-inherited-fields">
+              <PropertyRow
+                help={
+                  'Export the canvas background with transparency so the graphic can be placed over video. The checkerboard is only an editor preview.'
                 }
-              />
-            </WithWarning>
-          </PropertyRow>
-          <PropertyRow
-            help={
-              'Background color of the output canvas. Choosing a color switches the composition from transparent to opaque output.'
-            }
-            className="inspector-row inspector-background-color"
-          >
-            <span>Color</span>
-            <input
-              type="color"
-              value={pickerColor}
-              onInput={(e) => update({ backgroundColor: e.currentTarget.value })}
-            />
-          </PropertyRow>
-          {isTransparent && (
-            <p className="inspector-hint">
-              The checkerboard is editor-only and will not be exported. Choosing a color switches to
-              an opaque background.
-            </p>
-          )}
-        </fieldset>
+                className="inspector-row"
+              >
+                <span>Transparent output</span>
+                <TemplateSettingValue setting="backgroundColor">
+                  <WithWarning message={backgroundWarning?.message}>
+                    <input
+                      type="checkbox"
+                      checked={isTransparent}
+                      onChange={(e) =>
+                        updateCanvas({
+                          backgroundColor: e.target.checked ? 'transparent' : '#000000',
+                        })
+                      }
+                    />
+                  </WithWarning>
+                </TemplateSettingValue>
+              </PropertyRow>
+              <PropertyRow
+                help={
+                  'Background color of the output canvas. Choosing a color switches the composition from transparent to opaque output.'
+                }
+                className="inspector-row inspector-background-color"
+              >
+                <span>Color</span>
+                <TemplateSettingValue setting="backgroundColor">
+                  <input
+                    type="color"
+                    value={pickerColor}
+                    onInput={(e) => updateCanvas({ backgroundColor: e.currentTarget.value })}
+                  />
+                </TemplateSettingValue>
+              </PropertyRow>
+              {isTransparent && (
+                <p className="inspector-hint">
+                  The checkerboard is editor-only and will not be exported. Choosing a color
+                  switches to an opaque background.
+                </p>
+              )}
+            </fieldset>
+            <button
+              type="button"
+              className="inspector-rich-background-button"
+              onClick={() =>
+                backgroundChange(() =>
+                  updateCompositionBackgroundPaint(composition.backgroundColor),
+                )
+              }
+            >
+              Use gradient, shader or media paint…
+            </button>
+          </>
+        )}
+        {richBackground && (
+          <p className="inspector-hint">
+            This is the exported canvas background. Presentation backgrounds below remain
+            editor-only.
+          </p>
+        )}
       </CollapsibleSection>
 
       <CollapsibleSection sectionId="properties.canvas-layout" title="Canvas layout">
@@ -331,12 +476,13 @@ export function CompositionSettings({
             key={key}
           >
             <span>{label}</span>
-            <input
-              type="checkbox"
-              checked={composition.layout[key]}
-              disabled={inheritsCanvas}
-              onChange={(event) => updateLayout({ [key]: event.target.checked })}
-            />
+            <TemplateSettingValue setting={`layout.${key}`}>
+              <input
+                type="checkbox"
+                checked={composition.layout[key]}
+                onChange={(event) => updateInheritedLayout({ [key]: event.target.checked })}
+              />
+            </TemplateSettingValue>
           </PropertyRow>
         ))}
         <PropertyRow
@@ -349,7 +495,7 @@ export function CompositionSettings({
           <select
             value={composition.layout.presentationBackground}
             onChange={(event) =>
-              updateLayout({
+              updateInheritedLayout({
                 presentationBackground: event.target.value as CanvasPresentationBackground,
               })
             }
@@ -394,7 +540,7 @@ export function CompositionSettings({
                 placeholder="https://example.com/background.jpg"
                 onChange={(event) => {
                   setPresentationImageError('');
-                  updateLayout({
+                  updateInheritedLayout({
                     presentationBackgroundImageSource: event.target.value,
                     presentationBackgroundImageName: '',
                   });
@@ -410,7 +556,7 @@ export function CompositionSettings({
                   type="button"
                   onClick={() => {
                     setPresentationImageError('');
-                    updateLayout({
+                    updateInheritedLayout({
                       presentationBackgroundImageSource: '',
                       presentationBackgroundImageName: '',
                     });
@@ -452,13 +598,16 @@ export function CompositionSettings({
             className="inspector-row"
           >
             <span>Grid</span>
-            <input
-              type="number"
-              min={1}
-              value={composition.layout.gridSize}
-              disabled={inheritsCanvas}
-              onChange={(event) => updateLayout({ gridSize: Number(event.target.value) })}
-            />
+            <TemplateSettingValue setting="layout.gridSize">
+              <input
+                type="number"
+                min={1}
+                value={composition.layout.gridSize}
+                onChange={(event) =>
+                  updateInheritedLayout({ gridSize: Number(event.target.value) })
+                }
+              />
+            </TemplateSettingValue>
           </PropertyRow>
           <PropertyRow
             help={
@@ -467,13 +616,16 @@ export function CompositionSettings({
             className="inspector-row"
           >
             <span>Threshold</span>
-            <input
-              type="number"
-              min={0}
-              value={composition.layout.snapThreshold}
-              disabled={inheritsCanvas}
-              onChange={(event) => updateLayout({ snapThreshold: Number(event.target.value) })}
-            />
+            <TemplateSettingValue setting="layout.snapThreshold">
+              <input
+                type="number"
+                min={0}
+                value={composition.layout.snapThreshold}
+                onChange={(event) =>
+                  updateInheritedLayout({ snapThreshold: Number(event.target.value) })
+                }
+              />
+            </TemplateSettingValue>
           </PropertyRow>
         </div>
         <PropertyRow
@@ -483,16 +635,17 @@ export function CompositionSettings({
           className="inspector-row"
         >
           <span>Bounds</span>
-          <select
-            value={composition.layout.boundsMode}
-            disabled={inheritsCanvas}
-            onChange={(event) =>
-              updateLayout({ boundsMode: event.target.value as 'allow' | 'contain' })
-            }
-          >
-            <option value="allow">Allow outside</option>
-            <option value="contain">Contain in canvas</option>
-          </select>
+          <TemplateSettingValue setting="layout.boundsMode">
+            <select
+              value={composition.layout.boundsMode}
+              onChange={(event) =>
+                updateInheritedLayout({ boundsMode: event.target.value as 'allow' | 'contain' })
+              }
+            >
+              <option value="allow">Allow outside</option>
+              <option value="contain">Contain in canvas</option>
+            </select>
+          </TemplateSettingValue>
         </PropertyRow>
         <PropertyRow
           help={
@@ -501,16 +654,17 @@ export function CompositionSettings({
           className="inspector-row"
         >
           <span>Overflow preview</span>
-          <select
-            value={composition.layout.overflowPreview}
-            disabled={inheritsCanvas}
-            onChange={(event) =>
-              updateLayout({ overflowPreview: event.target.value as 'visible' | 'clip' })
-            }
-          >
-            <option value="visible">Show pasteboard objects</option>
-            <option value="clip">Clip to canvas</option>
-          </select>
+          <TemplateSettingValue setting="layout.overflowPreview">
+            <select
+              value={composition.layout.overflowPreview}
+              onChange={(event) =>
+                updateInheritedLayout({ overflowPreview: event.target.value as 'visible' | 'clip' })
+              }
+            >
+              <option value="visible">Show pasteboard objects</option>
+              <option value="clip">Clip to canvas</option>
+            </select>
+          </TemplateSettingValue>
         </PropertyRow>
       </CollapsibleSection>
 

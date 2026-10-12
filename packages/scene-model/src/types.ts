@@ -827,11 +827,44 @@ export interface DesignToken {
 export interface DesignTokenBinding {
   tokenId: string;
   targetProperty: DesignTokenTargetProperty;
+  /** Preserve a designer's local value while retaining the link for Reset to inherited. */
+  overridden?: boolean;
+}
+
+export type TypographyProperty =
+  | 'fontFamily'
+  | 'fontSize'
+  | 'fontWeight'
+  | 'lineHeight'
+  | 'letterSpacing'
+  | 'textAlign'
+  | 'textTransform';
+
+/** Combined authoring styles; resolved into ordinary text values before export. */
+export interface TypographyPreset {
+  id: string;
+  name: string;
+  properties: Pick<TextElement, TypographyProperty>;
+}
+
+export interface TypographyBinding {
+  presetId: string;
+  overrides?: TypographyProperty[];
+}
+
+export interface BackgroundStyle {
+  id: string;
+  name: string;
+  paint: Paint;
 }
 
 export interface DesignSystem {
   name: string;
   tokens: DesignToken[];
+  typography?: TypographyPreset[];
+  backgrounds?: BackgroundStyle[];
+  /** The default output background for inheriting main compositions; null restores legacy color. */
+  defaultBackgroundStyleId?: string | null;
   /** Authoring-only values replaced by the first applied pack, retained across pack switches. */
   stylePackRestore?: StylePackRestoreState;
   /** Active pack palette links to existing color controls and their authored consumers. */
@@ -1027,6 +1060,7 @@ export interface LayerCrop {
 }
 
 export interface Layer {
+  typographyBinding?: TypographyBinding;
   id: string;
   name: string;
   isVisible: boolean;
@@ -1387,6 +1421,11 @@ export interface Composition {
   /** Output viewport in canvas pixels; authored positions and canvas dimensions remain unchanged. */
   crop?: CropRect;
   backgroundColor: string;
+  /** Optional output paint. It replaces the legacy solid background and uses normal layer rendering. */
+  backgroundPaint?: Paint;
+  /** Authoring-only link; the resolved backgroundPaint remains self-contained. */
+  backgroundStyleId?: string;
+  backgroundPaintOverridden?: boolean;
   /** Frames per second the timeline is authored/scrubbed against (transition durations are in frames at this rate). */
   frameRate: number;
   /** Crossfade duration for updateAction, authored in composition frames. */

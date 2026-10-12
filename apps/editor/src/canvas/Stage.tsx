@@ -30,6 +30,7 @@ import { useTimelineStore, type TimelineController } from '../state/timelineStor
 import {
   getTotalFrames,
   clipPathForParentBounds,
+  compositionBackgroundLayer,
   normalizeAuthoredTransformPatch,
   type Layer,
   type LayerTransform,
@@ -152,6 +153,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     transform: Partial<LayerTransform>;
   } | null>(null);
   const composition = useActiveComposition();
+  const backgroundLayer = useMemo(() => compositionBackgroundLayer(composition), [composition]);
   const shaderDropChoices = (() => {
     if (!shaderDrop) return null;
     try {
@@ -1333,7 +1335,10 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   top: 0,
                   width: composition.width,
                   height: composition.height,
-                  backgroundColor: composition.backgroundColor,
+                  backgroundColor:
+                    composition.backgroundPaint === undefined
+                      ? composition.backgroundColor
+                      : 'transparent',
                   isolation: 'isolate',
                   filter: compositionHasBackdropBlur(composition.layers) ? 'opacity(1)' : undefined,
                   overflow: composition.layout.overflowPreview,
@@ -1350,6 +1355,35 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   select(null);
                 }}
               >
+                {backgroundLayer ? (
+                  <div
+                    data-composition-background="true"
+                    inert
+                    aria-hidden="true"
+                    style={{ display: 'contents', pointerEvents: 'none' }}
+                  >
+                    <LayerNode
+                      layer={backgroundLayer}
+                      pose={getLayerTransformAtFrame(
+                        backgroundLayer,
+                        useTimelineStore.getState().currentFrame,
+                      )}
+                      isSelected={false}
+                      onSelect={() => {}}
+                      registerRef={getLayerRefCallback(backgroundLayer.id)}
+                      assets={composition.assets}
+                      dataFields={composition.dataFields}
+                      compositionFrameRate={composition.frameRate}
+                      shaderPreviewClock={shaderPreviewClock}
+                      patterns={composition.patterns}
+                      allowInlineTextEditing={false}
+                      editingInlineText={false}
+                      onCommitInlineText={commitInlineText}
+                      onPreviewInlineText={previewInlineText}
+                      onInlineTextEditingChange={handleInlineTextEditingChange}
+                    />
+                  </div>
+                ) : null}
                 {composition.layers.map((layer) => {
                   const frame = useTimelineStore.getState().currentFrame;
                   const authoredPose = getLayerTransformAtFrame(layer, frame);

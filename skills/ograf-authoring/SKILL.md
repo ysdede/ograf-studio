@@ -107,6 +107,8 @@ an opaque set revision; use it with `ograf_update_template_set`. It is distinct 
 project revision used by `ograf_apply_operations`. Re-read the active project after template switches
 or shared defaults change. Template-set operations require the connected editor.
 
+`settingsOrigins` and master Brand Kit overrides are documented in the template-set reference.
+
 Use `set_layer_crop` for any visual layer, source crops for images/sequences or Media Cue visuals,
 and `set_composition.crop` only for the output canvas. Keep normalized source/layer fractions distinct
 from canvas pixels. Crop changes preserve source assets and animation timing. Read

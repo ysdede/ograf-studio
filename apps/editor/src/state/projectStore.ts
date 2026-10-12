@@ -7,6 +7,7 @@ import {
   type LayerCrop,
 } from '@ograf-editor/scene-model';
 import { immer } from 'zustand/middleware/immer';
+import { useProjectSetStore } from './projectSetStore';
 import {
   rendererPluginKey,
   MAX_RENDERER_PLUGIN_CATALOG_ENTRIES,
@@ -52,6 +53,7 @@ import {
   type EffectPatch,
   createAsset,
   applyDesignTokenBinding,
+  markTypographyOverrides,
   bindFieldDefaultToken,
   syncDesignToken,
   stylePackColorUsesToken,
@@ -1282,6 +1284,7 @@ let projectLoadGeneration = 0;
 function projectUsesMediaPaint(project: Project): boolean {
   return project.compositions.some(
     (composition) =>
+      isMediaPaint(composition.backgroundPaint) ||
       (composition.mediaCues?.length ?? 0) > 0 ||
       [
         ...composition.layers,
@@ -1389,6 +1392,36 @@ export const useProjectStore = create<ProjectStore>()(
           }),
         );
         if (mutate(state, composition, layers) === false) return;
+        layers.forEach((layer, index) => markTypographyOverrides(layer, targets[index]!));
+        // Keep the link for Reset, but never let a later theme edit erase an explicit designer edit.
+        layers.forEach((layer, index) => {
+          for (const binding of layer.designTokenBindings) {
+            const property = binding.targetProperty;
+            if (
+              targets[index]!.includes('borderRadius') &&
+              property.startsWith('borderRadius') &&
+              property !== 'borderRadius' &&
+              before[index]!.element.type === 'rectangle' &&
+              layer.element.type === 'rectangle'
+            ) {
+              const corner = property.slice('borderRadius'.length);
+              const key =
+                `${corner.charAt(0).toLowerCase()}${corner.slice(1)}` as keyof typeof layer.element.borderRadius;
+              if (before[index]!.element.borderRadius[key] !== layer.element.borderRadius[key])
+                binding.overridden = true;
+            }
+            if (
+              targets[index]!.some(
+                (target) =>
+                  target === property ||
+                  property.startsWith(`${target}.`) ||
+                  property.startsWith(`${target}[`) ||
+                  (layer.element.type === 'text' && target === 'fill' && property === 'color'),
+              )
+            )
+              binding.overridden = true;
+          }
+        });
         layers.forEach((layer, index) =>
           resets.push(
             ...syncDesignerBindingDefaults(
@@ -1480,6 +1513,11 @@ export const useProjectStore = create<ProjectStore>()(
           };
           resizeConstrainedLayers(composition, oldSize, newSize);
           Object.assign(composition, next);
+          if (next.backgroundColor !== undefined) {
+            delete composition.backgroundPaint;
+            delete composition.backgroundStyleId;
+            composition.backgroundPaintOverridden = true;
+          }
           if (composition.crop)
             composition.crop = normalizeCanvasCrop(
               composition.crop,
@@ -3916,7 +3954,7 @@ export const useProjectStore = create<ProjectStore>()(
         return tokenId;
       },
 
-      updateDesignToken: (tokenId, patch) =>
+      updateDesignToken: (tokenId, patch) => {
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const token = composition.designSystem.tokens.find(
@@ -3930,10 +3968,50 @@ export const useProjectStore = create<ProjectStore>()(
           next.value = normalizeDesignTokenValue(next.type, next.value);
           Object.assign(token, next);
           syncDesignToken(composition, token.id);
-        }),
+          if (
+            useProjectSetStore
+              .getState()
+              .projectSet?.brandKit?.tokens.some((item) => item.id === tokenId)
+          ) {
+            for (const other of state.project.compositions) {
+              if (other.id === composition.id) continue;
+              const linked = other.designSystem.tokens.find((item) => item.id === tokenId);
+              if (linked) {
+                linked.value = next.value;
+                syncDesignToken(other, tokenId);
+              }
+            }
+          }
+        });
+        const session = useProjectSetStore.getState();
+        if (
+          patch.value !== undefined &&
+          session.projectSet?.brandKit?.tokens.some((item) => item.id === tokenId)
+        ) {
+          session.setProjectSet({
+            ...session.projectSet,
+            templates: session.projectSet.templates.map((template) =>
+              template.id === session.activeTemplateId
+                ? {
+                    ...template,
+                    brandKitOverrides: [
+                      ...new Set([...(template.brandKitOverrides ?? []), tokenId]),
+                    ],
+                  }
+                : template,
+            ),
+          });
+        }
+      },
 
       removeDesignToken: (tokenId) =>
         set((state) => {
+          if (
+            useProjectSetStore
+              .getState()
+              .projectSet?.brandKit?.tokens.some((token) => token.id === tokenId)
+          )
+            return;
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           if (
             stylePackColorUsesToken(composition, tokenId) ||
@@ -3957,6 +4035,7 @@ export const useProjectStore = create<ProjectStore>()(
           );
           if (!layer || !token || layer.isLocked) return;
           const binding = { tokenId, targetProperty };
+          markTypographyOverrides(layer, [targetProperty]);
           applyDesignTokenBinding(layer, binding, token);
           layer.designTokenBindings = [
             ...layer.designTokenBindings.filter(
@@ -4595,7 +4674,10 @@ export const useProjectStore = create<ProjectStore>()(
             consumers.layerIds.length > 0 ||
             consumers.fieldIds.length > 0 ||
             consumers.fontLayerIds.length > 0 ||
-            consumers.mediaCueIds.length > 0
+            consumers.mediaCueIds.length > 0 ||
+            consumers.compositionBackground ||
+            (consumers.backgroundStyleIds?.length ?? 0) > 0 ||
+            (consumers.typographyStyleIds?.length ?? 0) > 0
           ) {
             return;
           }

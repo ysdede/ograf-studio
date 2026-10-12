@@ -3,6 +3,7 @@ import {
   resizeConstrainedTransform,
   normalizeCanvasCrop,
   hasElementMediaPaint,
+  isMediaPaint,
   type Project,
   type CompositionLayout,
 } from '@ograf-editor/scene-model';
@@ -35,6 +36,26 @@ export interface TemplateSetSettings {
   layout: Pick<CompositionLayout, (typeof TEMPLATE_SET_LAYOUT_KEYS)[number]>;
 }
 
+const TEMPLATE_SET_PROPERTY_KEYS = [
+  'width',
+  'height',
+  'frameRate',
+  'backgroundColor',
+  'supportsRealTime',
+  'supportsNonRealTime',
+  'updateTransitionFrames',
+  'updateInterruption',
+] as const;
+
+export type TemplateSetSettingKey =
+  | Exclude<keyof TemplateSetSettings, 'layout'>
+  | `layout.${(typeof TEMPLATE_SET_LAYOUT_KEYS)[number]}`;
+
+export const TEMPLATE_SET_SETTING_KEYS: readonly TemplateSetSettingKey[] = [
+  ...TEMPLATE_SET_PROPERTY_KEYS,
+  ...TEMPLATE_SET_LAYOUT_KEYS.map((key) => `layout.${key}` as const),
+];
+
 export function templateSetSettingsFromProject(project: Project): TemplateSetSettings {
   const composition = project.compositions.find((item) => item.id === project.mainCompositionId)!;
   return {
@@ -50,6 +71,46 @@ export function templateSetSettingsFromProject(project: Project): TemplateSetSet
       TEMPLATE_SET_LAYOUT_KEYS.map((key) => [key, composition.layout[key]]),
     ) as TemplateSetSettings['layout'],
   };
+}
+
+/** An explicit override keeps the canonical child value, even when it equals the set default. */
+export function effectiveTemplateSetSettings(
+  project: Project,
+  defaults: TemplateSetSettings | undefined,
+  overrideKeys: readonly TemplateSetSettingKey[] = [],
+): TemplateSetSettings {
+  const local = templateSetSettingsFromProject(project);
+  if (!defaults) return local;
+  const overrides = new Set(overrideKeys);
+  return {
+    ...Object.fromEntries(
+      TEMPLATE_SET_PROPERTY_KEYS.map((key) => [
+        key,
+        overrides.has(key) ? local[key] : defaults[key],
+      ]),
+    ),
+    layout: Object.fromEntries(
+      TEMPLATE_SET_LAYOUT_KEYS.map((key) => [
+        key,
+        overrides.has(`layout.${key}`) ? local.layout[key] : defaults.layout[key],
+      ]),
+    ),
+  } as TemplateSetSettings;
+}
+
+/** Detect authored changes without treating subcomposition or editor-only layout edits as overrides. */
+export function changedTemplateSetSettingKeys(
+  beforeProject: Project,
+  afterProject: Project,
+): TemplateSetSettingKey[] {
+  const before = templateSetSettingsFromProject(beforeProject);
+  const after = templateSetSettingsFromProject(afterProject);
+  return [
+    ...TEMPLATE_SET_PROPERTY_KEYS.filter((key) => !Object.is(before[key], after[key])),
+    ...TEMPLATE_SET_LAYOUT_KEYS.filter(
+      (key) => !Object.is(before.layout[key], after.layout[key]),
+    ).map((key) => `layout.${key}` as const),
+  ];
 }
 
 export function templateSetSettingsErrors(settings: TemplateSetSettings): string[] {
@@ -106,6 +167,7 @@ export function applyTemplateSetSettings(project: Project, settings: TemplateSet
   if (errors.length) throw new Error(errors.join(' '));
   const requiresRealTime = project.compositions.some(
     (composition) =>
+      isMediaPaint(composition.backgroundPaint) ||
       composition.mediaCues.length > 0 ||
       composition.layers.some(
         (layer) => layer.element.type === 'audio' || hasElementMediaPaint(layer.element),

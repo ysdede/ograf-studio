@@ -63,6 +63,9 @@ import {
   getTotalFrames,
   fieldDefinitionAtPath,
   validatePaint,
+  typographyPresetsErrors,
+  typographyBindingErrors,
+  backgroundStylesErrors,
   mediaPaintAssetReferences,
   type Composition,
   type FieldDefinition,
@@ -486,6 +489,64 @@ function validateComposition(composition: Composition, errors: string[], warning
     errors.push(`${prefix}: only Step states may appear between Start and End.`);
   }
 
+  const typeErrors = typographyPresetsErrors(
+    composition.designSystem.typography === undefined ? [] : composition.designSystem.typography,
+  );
+  for (const error of typeErrors) errors.push(`${prefix}: ${error}`);
+  const typographyCatalog = typeErrors.length ? [] : (composition.designSystem.typography ?? []);
+  const backgroundErrors = backgroundStylesErrors(
+    composition.designSystem.backgrounds === undefined ? [] : composition.designSystem.backgrounds,
+  );
+  for (const error of backgroundErrors) errors.push(`${prefix}: ${error}`);
+  const backgroundCatalog = backgroundErrors.length
+    ? []
+    : (composition.designSystem.backgrounds ?? []);
+  if (composition.backgroundPaint !== undefined)
+    for (const error of backgroundStylesErrors([
+      { id: 'output', name: 'Output', paint: composition.backgroundPaint },
+    ]))
+      errors.push(`${prefix}: background ${error}`);
+  if (
+    composition.backgroundPaintOverridden !== undefined &&
+    typeof composition.backgroundPaintOverridden !== 'boolean'
+  )
+    errors.push(`${prefix}: invalid background override flag.`);
+  if (
+    composition.backgroundStyleId !== undefined &&
+    (typeof composition.backgroundStyleId !== 'string' ||
+      !backgroundCatalog.some((style) => style.id === composition.backgroundStyleId))
+  )
+    errors.push(`${prefix}: background references a missing style.`);
+  const defaultBackground = composition.designSystem.defaultBackgroundStyleId;
+  if (
+    defaultBackground !== undefined &&
+    defaultBackground !== null &&
+    (typeof defaultBackground !== 'string' ||
+      !backgroundCatalog.some((style) => style.id === defaultBackground))
+  )
+    errors.push(`${prefix}: default background references a missing style.`);
+  const validateBackgroundMedia = (paint: unknown, owner: string) => {
+    if (
+      !isMediaPaint(paint) ||
+      backgroundStylesErrors([{ id: 'output', name: 'Output', paint }]).length
+    )
+      return;
+    const entries =
+      paint.source.kind === 'clip'
+        ? [{ ref: paint.source.src, kind: 'media', mime: 'video/' }]
+        : paint.source.fallback
+          ? [{ ref: paint.source.fallback, kind: 'image', mime: 'image/' }]
+          : [];
+    for (const entry of entries) {
+      if (!entry.ref.startsWith('asset:')) continue;
+      const asset = composition.assets.find((item) => item.id === entry.ref.slice(6));
+      if (!asset) errors.push(`${prefix}: ${owner} references a missing asset.`);
+      else if (asset.kind !== entry.kind || !asset.mimeType.startsWith(entry.mime))
+        errors.push(`${prefix}: ${owner} references the wrong asset kind or MIME type.`);
+    }
+  };
+  for (const style of backgroundCatalog) validateBackgroundMedia(style.paint, 'background style');
+  validateBackgroundMedia(composition.backgroundPaint, 'background');
   for (const duplicate of duplicates(composition.keyframes.map((keyframe) => keyframe.id))) {
     errors.push(`${prefix}: duplicate keyframe id "${duplicate}".`);
   }
@@ -551,6 +612,8 @@ function validateComposition(composition: Composition, errors: string[], warning
     const componentFieldIds = new Set(component.dataFields.map((field) => field.id));
     for (const layer of component.layers) {
       const owner = `${prefix}: component "${component.name}" layer "${layer.name}"`;
+      for (const error of typographyBindingErrors(layer, typographyCatalog))
+        errors.push(`${owner} ${error}`);
       if (layer.element.type === 'text') {
         if (!Number.isFinite(layer.element.strokeWidth) || layer.element.strokeWidth < 0) {
           errors.push(`${owner} text stroke width must be finite and non-negative.`);
@@ -1260,11 +1323,15 @@ function validateComposition(composition: Composition, errors: string[], warning
       );
     }
     for (const binding of layer.designTokenBindings) {
+      if (binding.overridden !== undefined && typeof binding.overridden !== 'boolean')
+        errors.push(`${prefix}: layer "${layer.name}" has an invalid design-token override flag.`);
       const token = designTokenById.get(binding.tokenId);
       if (!token) {
         errors.push(`${prefix}: layer "${layer.name}" references a missing design token.`);
         continue;
       }
+      // A retained inactive link records the Reset source, not the locally authored paint/value.
+      if (binding.overridden === true) continue;
       const projected = structuredClone(layer);
       try {
         applyDesignTokenBinding(projected, binding, token);
@@ -1282,6 +1349,8 @@ function validateComposition(composition: Composition, errors: string[], warning
         );
       }
     }
+    for (const error of typographyBindingErrors(layer, typographyCatalog))
+      errors.push(`${prefix}: layer "${layer.name}" ${error}`);
     for (const binding of layer.bindings) {
       if (!fieldIds.has(binding.fieldId)) {
         errors.push(`${prefix}: layer "${layer.name}" references a missing data field.`);
@@ -1828,6 +1897,10 @@ export function validateProject(project: Project): ProjectValidationResult {
     validateComposition(composition, errors, warnings);
   if (project.supportsNonRealTime) {
     for (const composition of project.compositions) {
+      if (isMediaPaint(composition.backgroundPaint))
+        errors.push(
+          `Composition "${composition.name}" uses a media background, which is real-time-only.`,
+        );
       if (composition.mediaCues.length > 0) {
         errors.push(
           `Composition "${composition.name}" uses Media Cues, whose initial runtime is real-time-only and cannot declare non-real-time support.`,
