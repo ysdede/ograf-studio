@@ -181,6 +181,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   adoptedCallback(): void {
+    this.#timeline?.setClockOwner(this.ownerDocument.defaultView);
     // Keep callbacks on the visible document's clock without changing their IDs or phase.
     for (const [id, entry] of this.#frameRequests) {
       if (entry.owner) entry.owner.cancelAnimationFrame(entry.request);
@@ -200,7 +201,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #renderDescriptor: CompiledGraphicDescriptor | null = null;
   #mediaCueRuntime: MediaCueRuntime | null = null;
   #timeline: ReturnType<typeof buildRuntimeTimeline> | null = null;
-  #activeTween: { kill(): void } | null = null;
+  #activeTransition: { cancel(): void } | null = null;
   /** Index into `descriptor.stepKeyframeIds` — the OGraf "current step", not a keyframe index. */
   #currentStep: number | undefined;
   #lastData: Record<string, unknown> = {};
@@ -358,8 +359,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   disconnectedCallback(): void {
     queueMicrotask(() => {
       if (this.isConnected) return;
-      this.#activeTween?.kill();
-      this.#timeline?.kill();
+      this.#activeTransition?.cancel();
+      this.#timeline?.dispose();
       this.#clearContentAnimationFrames();
       this.#clearTextAnimationFrames();
       this.#clearChartAnimationFrames();
@@ -633,7 +634,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   #renderLoopSnapshot(clockMs: number, epochs = this.#activeLoopEpochs): void {
-    const baseFrame = (this.#timeline?.time() ?? 0) * this.descriptor.frameRate;
+    const baseFrame = this.#timeline?.frame() ?? 0;
     const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
     for (const layer of this.activeDescriptor.layers) {
       const direct = this.#directLifecycleTransition;
@@ -780,7 +781,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   #beginDirectLifecycleTransition(targetFrame: number, clockMs: number): void {
-    const startFrame = (this.#timeline?.time() ?? 0) * this.descriptor.frameRate;
+    const startFrame = this.#timeline?.frame() ?? 0;
     this.#loopExitCorrection = null;
     this.#directLifecycleTransition = this.#createDirectLifecycleTransition(
       startFrame,
@@ -793,7 +794,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     targetFrame: number,
     clockMs: number,
     shouldExit: (layer: CompiledGraphicDescriptor['layers'][number]) => boolean,
-    baseFrame = (this.#timeline?.time() ?? 0) * this.descriptor.frameRate,
+    baseFrame = this.#timeline?.frame() ?? 0,
     epochs = this.#activeLoopEpochs,
     data = this.#lastData,
   ): void {
@@ -1045,8 +1046,9 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
     this.#syncCollectionVisibility();
 
-    this.#timeline?.kill();
+    this.#timeline?.dispose();
     this.#timeline = buildRuntimeTimeline(renderDescriptor, this.#layerEls, () => this.#lastData);
+    this.#timeline.setClockOwner(this.ownerDocument.defaultView);
   }
 
   #setContentRenderingMode(): void {
@@ -1244,7 +1246,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (shaderEffect) {
         const state = sampleCompiledLayerVisualState(
           layer,
-          (this.#timeline?.time() ?? 0) * this.descriptor.frameRate,
+          this.#timeline?.frame() ?? 0,
           undefined,
           this.#lastData,
         );
@@ -1275,29 +1277,21 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         }
         const state = sampleCompiledLayerVisualState(
           layer,
-          (this.#timeline?.time() ?? 0) * this.descriptor.frameRate,
+          this.#timeline?.frame() ?? 0,
           undefined,
           this.#lastData,
         );
-        applyLayerEffectsFilter(el, state.effects, (this.#timeline?.time() ?? 0) * 1000);
-        applyAnimatedPaint(
+        applyLayerEffectsFilter(
           el,
-          layer.animationTracks,
-          (this.#timeline?.time() ?? 0) * this.descriptor.frameRate,
+          state.effects,
+          ((this.#timeline?.frame() ?? 0) / this.activeDescriptor.frameRate) * 1000,
         );
+        applyAnimatedPaint(el, layer.animationTracks, this.#timeline?.frame() ?? 0);
         if (element.type === 'text') {
-          renderTextAnimationAtFrame(
-            el,
-            element,
-            (this.#timeline?.time() ?? 0) * this.activeDescriptor.frameRate,
-          );
+          renderTextAnimationAtFrame(el, element, this.#timeline?.frame() ?? 0);
         }
         if (element.type === 'chart') {
-          renderChartAnimationAtFrame(
-            el,
-            element,
-            (this.#timeline?.time() ?? 0) * this.activeDescriptor.frameRate,
-          );
+          renderChartAnimationAtFrame(el, element, this.#timeline?.frame() ?? 0);
         }
       }
     }
@@ -1396,7 +1390,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (!cue) continue;
       const sourceId =
         action.type === 'take-media' && action.sourceId ? action.sourceId : cue.activeSourceId;
-      void this.#mediaCueRuntime?.take(cue.id, sourceId, (this.#timeline?.time() ?? 0) * 1000);
+      void this.#mediaCueRuntime?.take(
+        cue.id,
+        sourceId,
+        ((this.#timeline?.frame() ?? 0) / this.activeDescriptor.frameRate) * 1000,
+      );
     }
   }
 
@@ -1429,36 +1427,50 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     const tl = this.#timeline;
     if (!keyframe || !tl) return;
     const targetSeconds = keyframe.frame / this.descriptor.frameRate;
-    this.#activeTween?.kill();
-    this.#activeTween = null;
+    this.#activeTransition?.cancel();
+    this.#activeTransition = null;
     if (skipAnimation) {
       this.#loopExitCorrection = null;
       this.#directLifecycleTransition = null;
-      tl.seek(targetSeconds, true);
+      tl.seek(keyframe.frame, true);
       if (includeAudio) this.#mediaCueRuntime?.renderAtTime(targetSeconds * 1000);
     } else {
-      await new Promise<void>((resolve) => {
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
         const finish = () => {
-          this.#activeTween = null;
+          if (settled) return;
+          settled = true;
+          this.#activeTransition = null;
           this.#loopExitCorrection = null;
           this.#directLifecycleTransition = null;
-          this.#renderLoopSnapshot(
-            typeof performance !== 'undefined' ? performance.now() : Date.now(),
-          );
-          if (includeAudio) this.#mediaCueRuntime?.renderAtTime(targetSeconds * 1000);
-          resolve();
+          try {
+            this.#renderLoopSnapshot(
+              typeof performance !== 'undefined' ? performance.now() : Date.now(),
+            );
+            if (includeAudio)
+              this.#mediaCueRuntime?.renderAtTime(
+                (tl.frame() / this.activeDescriptor.frameRate) * 1000,
+              );
+            resolve();
+          } catch (cause) {
+            reject(cause);
+          }
         };
-        this.#activeTween = tl.tweenTo(targetSeconds, {
-          ...(durationSeconds !== undefined ? { duration: durationSeconds, ease: 'none' } : {}),
+        const transition = tl.animateTo(keyframe.frame, {
+          ...(durationSeconds !== undefined ? { durationMs: durationSeconds * 1000 } : {}),
           onUpdate: () => {
             this.#renderLoopSnapshot(
               typeof performance !== 'undefined' ? performance.now() : Date.now(),
             );
-            if (includeAudio) this.#mediaCueRuntime?.renderAtTime(tl.time() * 1000);
+            if (includeAudio)
+              this.#mediaCueRuntime?.renderAtTime(
+                (tl.frame() / this.activeDescriptor.frameRate) * 1000,
+              );
           },
           onComplete: finish,
           onInterrupt: finish,
         });
+        if (!settled) this.#activeTransition = transition;
       });
     }
   }
@@ -1507,10 +1519,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   async #disposeUnlocked(): Promise<ReturnPayload | undefined> {
     try {
-      this.#timeline?.kill();
+      this.#timeline?.dispose();
       this.#timeline = null;
-      this.#activeTween?.kill();
-      this.#activeTween = null;
+      this.#activeTransition?.cancel();
+      this.#activeTransition = null;
       this.#clearContentAnimationFrames();
       this.#clearTextAnimationFrames();
       this.#clearChartAnimationFrames();
@@ -1616,7 +1628,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (
         previousStep === undefined &&
         this.#timeline &&
-        this.#timeline.time() >= this.#timeline.duration() - 0.000_001
+        this.#timeline.frame() >= this.#timeline.durationFrames() - 0.000_001
       ) {
         // A new IN after completing OUT is a new playout cycle, so one-shot sounds may arm again.
         this.#mediaCueRuntime?.reset();
@@ -2221,7 +2233,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#setBoundContentOpacity(updateKeys, updateOpacity);
     this.#currentStep = step;
     advanceTo(timestamp);
-    this.#timeline?.seek(positionSeconds, true);
+    this.#timeline?.seek(positionSeconds * this.activeDescriptor.frameRate, true);
     const epochs = loopEpochsAt(timestamp);
     if (directSample) {
       this.#renderDirectLifecycleTransition(directSample.transition, directSample.progress);
@@ -2268,11 +2280,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#stopLoopRendering();
       this.#clearChartAnimationFrames();
       this.#timeline?.pause();
-      this.#activeTween?.kill();
-      this.#activeTween = null;
+      this.#activeTransition?.cancel();
+      this.#activeTransition = null;
       this.#directLifecycleTransition = null;
       this.#loopExitCorrection = null;
-      this.#timeline?.seek(params.timestamp / 1000, true);
+      this.#timeline?.seek((params.timestamp / 1000) * this.activeDescriptor.frameRate, true);
       this.#mediaCueRuntime?.reset();
       this.#mediaCueRuntime?.renderAtTime(params.timestamp);
       if (this.#schedule.length > 0) this.#applySchedule(params.timestamp);

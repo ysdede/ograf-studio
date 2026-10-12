@@ -1,6 +1,5 @@
 import { applyLayerEffectsFilter } from './effectCompositing';
 import { refreshBackdropClip } from './backdropEffectRendering';
-import gsap from 'gsap';
 import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
 import {
   clipPathForParentBounds,
@@ -368,22 +367,38 @@ export function applyRevealClip(
   }
 }
 
+/** The editor's transform reader accepts decimal coordinates, including very small samples. */
+function cssTransformNumber(value: number): string {
+  const source = String(value);
+  if (!source.includes('e')) return source;
+  const [coefficient, exponent] = source.split('e');
+  const sign = coefficient!.startsWith('-') ? '-' : '';
+  const unsigned = sign ? coefficient!.slice(1) : coefficient!;
+  const point = unsigned.indexOf('.');
+  const digits = unsigned.replace('.', '');
+  const decimal = (point === -1 ? unsigned.length : point) + Number(exponent);
+  if (decimal <= 0) return `${sign}0.${'0'.repeat(-decimal)}${digits}`;
+  if (decimal >= digits.length) return `${sign}${digits}${'0'.repeat(decimal - digits.length)}`;
+  return `${sign}${digits.slice(0, decimal)}.${digits.slice(decimal)}`;
+}
+
 export function applyCompiledLayerVisualState(
   element: HTMLElement,
   state: CompiledLayerVisualState,
   elapsedMs = 0,
 ): void {
   const { transform } = state;
-  gsap.set(element, {
-    x: transform.x,
-    y: transform.y,
-    width: transform.width,
-    height: transform.height,
-    rotation: transform.rotation,
-    opacity: transform.opacity,
-    scale: Math.max(0, state.paintTracks.scale?.[0]?.value ?? 1),
-    transformOrigin: `${transform.transformOriginX * 100}% ${transform.transformOriginY * 100}%`,
-  });
+  const scale = Math.max(0, state.paintTracks.scale?.[0]?.value ?? 1);
+  const width = `${transform.width}px`;
+  const height = `${transform.height}px`;
+  const opacity = String(transform.opacity);
+  const origin = `${transform.transformOriginX * 100}% ${transform.transformOriginY * 100}%`;
+  const pose = `translate(${cssTransformNumber(transform.x)}px, ${cssTransformNumber(transform.y)}px) rotate(${cssTransformNumber(transform.rotation)}deg) scale(${cssTransformNumber(scale)})`;
+  if (element.style.width !== width) element.style.width = width;
+  if (element.style.height !== height) element.style.height = height;
+  if (element.style.opacity !== opacity) element.style.opacity = opacity;
+  if (element.style.transformOrigin !== origin) element.style.transformOrigin = origin;
+  if (element.style.transform !== pose) element.style.transform = pose;
   applyRevealClip(element, state.paintTracks, state.crop);
   applyLayerEffectsFilter(element, state.effects, elapsedMs);
   applyAnimatedPaint(element, state.paintTracks, state.paintFrame);

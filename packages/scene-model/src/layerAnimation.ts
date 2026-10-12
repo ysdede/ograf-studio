@@ -242,7 +242,7 @@ function bounceOut(progress: number): number {
   return n1 * shifted * shifted + 0.984375;
 }
 
-/** Shared deterministic easing sampler used by editor evaluation and the GSAP runtime. */
+/** Shared deterministic easing sampler used by editor evaluation and the exported runtime. */
 export function easedProgress(progress: number, easing: EasingPreset): number {
   const inverse = 1 - progress;
   switch (easing) {

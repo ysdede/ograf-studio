@@ -22,6 +22,14 @@ export type {
   ChartRendererHostAPI,
 } from './chartProviderTypes';
 export { buildRuntimeTimeline } from './buildRuntimeTimeline';
+export {
+  FramePlayer,
+  tickFramePlayers,
+  type FramePlayerOptions,
+  type FramePlayerEvent,
+  type FrameTransition,
+  type FrameTransitionOptions,
+} from './framePlayer';
 export { applyCompiledMasks } from './maskRendering';
 export { renderPatternAtElapsed } from './patternRendering';
 export { shaderStrokePaddingForLayer, updateShaderPaintUniforms } from './shaderPaintRendering';
@@ -51,7 +59,7 @@ export {
   resolveBoundElement,
   resolveBoundEffects,
 } from './renderElement';
-export { easingForGsap } from './easing';
+export { easingForProgress } from './easing';
 export {
   applyCompiledClipPaths,
   applyCompiledLayerVisualState,

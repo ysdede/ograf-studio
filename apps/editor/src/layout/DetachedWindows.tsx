@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { gsap } from 'gsap';
+import { tickFramePlayers } from '@ograf-editor/ograf-runtime';
 import { useProjectFonts } from '../state/useProjectFonts';
 import { detachedWindowWidth, DOCK_PANE_LABELS, type DockPaneId } from './dockModel';
 import { EditorWindowContext, type EditorWindow } from './EditorWindow';
@@ -86,7 +86,7 @@ export function DetachedWindowsProvider({ children }: { children: ReactNode }) {
             (item) => item && !item.window.closed && !item.window.document.hidden,
           )?.window === popup
         )
-          gsap.ticker.tick();
+          tickFramePlayers();
         pulse = popup.requestAnimationFrame(tick);
       };
       pulse = popup.requestAnimationFrame(tick);

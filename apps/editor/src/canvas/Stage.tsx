@@ -836,11 +836,8 @@ export function Stage({ style }: { style?: CSSProperties }) {
     selectedLayerKeyframeId,
   ]);
 
-  // Rebuilds the persistent master GSAP timeline whenever the composition changes (edits,
-  // added/removed/retimed keyframes, ...), then registers an imperative seek/play/pause
-  // controller that the Timeline panel drives — the panel has no DOM access of its own.
-  // GSAP itself always works in seconds; frame <-> seconds conversion happens only at this
-  // boundary, via the composition's frameRate, so the rest of the app can stay frame-based.
+  // Rebuild the shared frame player after composition edits and register the transport controller.
+  // Playback and seeking use composition frames; media and content clocks use milliseconds.
   const timelineRef = useRef<ReturnType<typeof buildMasterTimeline> | null>(null);
   useEffect(
     () =>
@@ -884,7 +881,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     document.body.appendChild(mediaCueHost);
     const mediaCueRuntime = new MediaCueRuntime(mediaCueHost, descriptor);
 
-    timelineRef.current?.kill();
+    timelineRef.current?.dispose();
     const tl = buildMasterTimeline(composition, layerRefs.current);
     timelineRef.current = tl;
 
@@ -893,44 +890,43 @@ export function Stage({ style }: { style?: CSSProperties }) {
     // Resync to wherever the playhead currently is, so an unrelated edit (e.g. renaming a
     // layer) doesn't visually snap the canvas back to Keyframe 0.
     const currentFrame = useTimelineStore.getState().currentFrame;
-    tl.seek(currentFrame / frameRate, true);
+    tl.seek(currentFrame, true);
 
-    tl.eventCallback('onUpdate', () => {
-      const timelineTimeMs = tl.time() * 1000;
-      setCurrentFrame(tl.time() * frameRate);
+    tl.on('update', () => {
+      const timelineTimeMs = (tl.frame() / frameRate) * 1000;
+      setCurrentFrame(tl.frame());
       if (useTimelineStore.getState().isPlaying) mediaCueRuntime.renderAtTime(timelineTimeMs);
     });
-    tl.eventCallback('onComplete', () => {
+    tl.on('complete', () => {
       shaderPreviewClock.pause(performance.now());
       setPlaying(false);
     });
 
-    let segmentTween: ReturnType<typeof tl.tweenTo> | null = null;
+    let segmentTransition: ReturnType<typeof tl.animateTo> | null = null;
     const controller: TimelineController = {
       seek: (frame) => {
-        segmentTween?.kill();
-        segmentTween = null;
+        segmentTransition?.cancel();
+        segmentTransition = null;
         tl.pause();
         setPlaying(false);
         mediaCueRuntime.reset();
-        tl.seek(Math.max(0, Math.min(durationFrames, frame)) / frameRate, true);
-        setCurrentFrame(tl.time() * frameRate);
-        shaderPreviewClock.seek(tl.time() * 1000);
+        tl.seek(Math.max(0, Math.min(durationFrames, frame)), true);
+        setCurrentFrame(tl.frame());
+        shaderPreviewClock.seek((tl.frame() / frameRate) * 1000);
       },
       play: () => {
-        // GSAP remains at its completed position after reaching the end. A transport's Play
-        // button is expected to start again, rather than appearing to do nothing.
-        if (tl.time() >= tl.duration()) {
+        // Restart a completed template when the user presses Play.
+        if (tl.frame() >= tl.durationFrames()) {
           mediaCueRuntime.reset();
           tl.seek(0, true);
           setCurrentFrame(0);
           shaderPreviewClock.seek(0);
         }
         mediaCueRuntime.resumeBlocked();
-        mediaCueRuntime.renderAtTime(tl.time() * 1000);
+        mediaCueRuntime.renderAtTime((tl.frame() / frameRate) * 1000);
         shaderPreviewClock.play(performance.now());
         setPlaying(true);
-        const current = tl.time() * frameRate;
+        const current = tl.frame();
         const nextStep = useTimelineStore.getState().pauseAtOgrafSteps
           ? nextOgrafStepFrame(composition, current)
           : undefined;
@@ -938,29 +934,31 @@ export function Stage({ style }: { style?: CSSProperties }) {
           tl.play();
           return;
         }
-        segmentTween?.kill();
-        segmentTween = tl.tweenTo(nextStep / frameRate, {
-          ease: 'none',
+        segmentTransition?.cancel();
+        let settled = false;
+        const transition = tl.animateTo(nextStep, {
           onComplete: () => {
-            segmentTween = null;
+            settled = true;
+            segmentTransition = null;
             tl.pause();
-            tl.seek(nextStep / frameRate, true);
+            tl.seek(nextStep, true);
             setCurrentFrame(nextStep);
             setPlaying(false);
           },
         });
+        if (!settled) segmentTransition = transition;
       },
       pause: () => {
-        segmentTween?.kill();
-        segmentTween = null;
+        segmentTransition?.cancel();
+        segmentTransition = null;
         tl.pause();
         mediaCueRuntime.reset();
         shaderPreviewClock.pause(performance.now());
         setPlaying(false);
       },
       stop: () => {
-        segmentTween?.kill();
-        segmentTween = null;
+        segmentTransition?.cancel();
+        segmentTransition = null;
         tl.pause();
         mediaCueRuntime.reset();
         tl.seek(0, true);
@@ -976,8 +974,8 @@ export function Stage({ style }: { style?: CSSProperties }) {
     }
 
     return () => {
-      segmentTween?.kill();
-      tl.kill();
+      segmentTransition?.cancel();
+      tl.dispose();
       mediaCueRuntime.dispose();
       if (useTimelineStore.getState().controller === controller) setController(null);
     };
@@ -1013,7 +1011,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     const epoch = performance.now();
     let animationFrame = 0;
     const render = (now: number) => {
-      const baseFrame = (previewTimeline?.time() ?? 0) * descriptor.frameRate;
+      const baseFrame = previewTimeline?.frame() ?? 0;
       const timelineIsPlaying = useTimelineStore.getState().isPlaying;
       const contentTimeMs = shaderPreviewClock.sample(now);
       const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
@@ -1066,8 +1064,8 @@ export function Stage({ style }: { style?: CSSProperties }) {
     return () => {
       unsubscribeClock();
       cancelAnimationFrame(animationFrame);
-      const frame = useTimelineStore.getState().currentFrame;
-      previewTimeline?.seek(frame / composition.frameRate, true);
+      // Reassert the base pose without cancelling transport started by the next React effect.
+      previewTimeline?.render();
       previewMoveable?.updateTarget();
     };
   }, [
@@ -1081,8 +1079,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     syncSelectionTargets,
   ]);
 
-  // The timeline effect above normalizes percentage transform origins back to pixel values. Its DOM
-  // work must finish before Moveable measures the committed target, particularly after north/west
+  // Apply the pose before Moveable measures the committed target, particularly after north/west
   // resizes where both size and translation change. The hook order intentionally enforces that.
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -1111,7 +1108,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
   useEffect(() => {
     if (!moveableTarget) return;
 
-    // GSAP writes evaluated poses directly to layer DOM nodes, so Stage intentionally does not
+    // The frame player writes evaluated poses directly to layer DOM nodes, so Stage does not
     // React-render every layer on every playback tick. Keep Moveable on that same imperative path:
     // a seek/step/scrub has already updated the target before setCurrentFrame publishes the new
     // playhead value, and updateTarget remeasures both its bounds and transform origin before paint.
@@ -1578,8 +1575,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
               onResize={({ target, width, height, drag }) => {
                 target.style.width = `${width}px`;
                 target.style.height = `${height}px`;
-                // Keep authored relative origins relative while the box changes size. GSAP normalizes
-                // them to pixels for playback, which would otherwise freeze the visible center.
+                // Keep authored relative origins relative while the box changes size.
                 if (moveableTransformOrigin) {
                   target.style.transformOrigin = moveableTransformOrigin.join(' ');
                 }

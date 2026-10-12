@@ -71,22 +71,23 @@ const mock = vi.hoisted(() => {
   };
 });
 vi.mock('./buildRuntimeTimeline', () => ({
-  buildRuntimeTimeline: () => {
-    let seconds = 0;
+  buildRuntimeTimeline: (compiled: CompiledGraphicDescriptor) => {
+    let frame = 0;
     return {
-      time: () => seconds,
-      duration: () => 3,
+      frame: () => frame,
+      durationFrames: () => 3 * compiled.frameRate,
       seek: (value: number) => {
-        seconds = value;
+        frame = value;
       },
-      tweenTo: (value: number, options: { onUpdate?: () => void; onComplete?: () => void }) => {
-        seconds = value;
+      animateTo: (value: number, options: { onUpdate?: () => void; onComplete?: () => void }) => {
+        frame = value;
         options.onUpdate?.();
         options.onComplete?.();
-        return { kill() {} };
+        return { cancel() {} };
       },
-      kill() {},
+      dispose() {},
       pause() {},
+      setClockOwner() {},
     };
   },
 }));
