@@ -10,7 +10,9 @@ import {
   createLayerLoopClip,
   createLayerOfKind,
   createMediaCue,
+  clockTimerActionId,
   defaultTransformFor,
+  normalizeClockTimerSettings,
   type ComponentDefinition,
   type Composition,
   type LayerVisualRule,
@@ -220,10 +222,6 @@ describe('coordinated news export', () => {
       'transition.take',
       'transition.out',
       'transition.clear',
-      'template.action',
-      'loop.pause',
-      'loop.resume',
-      'loop.next',
     ]);
     const guide = result.resources.find((resource) => resource.path === 'README.md')!.data;
     for (const state of input.definition.states) expect(guide).toContain(JSON.stringify(state.id));
@@ -384,6 +382,302 @@ describe('coordinated news export', () => {
     const guide = result.resources.find((resource) => resource.path === 'README.md')!.data;
     expect(guide).toContain('template.action');
     expect(guide).toContain('animated rule properties run on the shared frame clock');
+  });
+
+  it('advertises executable timer commands with lane-specific defaults and standard OGraf schemas', () => {
+    const input = newsInput();
+    const addTimer = (
+      composition: Composition,
+      id: string,
+      clock: Parameters<typeof normalizeClockTimerSettings>[0],
+      isGuide = false,
+    ) => {
+      const layer = createLayerOfKind('text');
+      layer.id = id;
+      layer.name = id;
+      layer.isGuide = isGuide;
+      layer.keyframes = [createLayerKeyframe(0, defaultTransformFor('text'))];
+      if (layer.element.type !== 'text') throw new Error('Expected text');
+      layer.element.clock = normalizeClockTimerSettings(clock);
+      composition.layers.push(layer);
+    };
+    const composition = firstComposition(input);
+    addTimer(composition, 'program:elapsed', { mode: 'count-up', autoStart: false });
+    addTimer(composition, 'manual-feed', { mode: 'count-down', source: 'manual' });
+    addTimer(composition, 'wall-clock', { mode: 'clock' });
+    addTimer(composition, 'guide-timer', { mode: 'count-up' }, true);
+    const ticker = input.templates.find((template) => template.id === 'news-template-ticker')!;
+    addTimer(ticker.project.compositions[0]!, 'ticker-remaining', { mode: 'count-down' });
+
+    const before = structuredClone(input);
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(
+      validateOfficialManifest(result.manifest),
+      JSON.stringify(validateOfficialManifest.errors),
+    ).toBe(true);
+    const action = result.manifest.customActions!.find(
+      (action) => action.id === 'template.action',
+    )!;
+    const control = action.schema as {
+      properties: { slotId: { default: string }; actionId: { default: string } };
+      allOf: Array<{
+        if: { properties: { slotId: { const: string } } };
+        then: {
+          properties: {
+            actionId: {
+              enum: string[];
+              default: string;
+              gddOptions: { labels: Record<string, string> };
+            };
+          };
+        };
+      }>;
+    };
+    const lowerThird = control.allOf.find(
+      (entry) => entry.if.properties.slotId.const === 'lower-third',
+    )!.then.properties.actionId;
+    const tickerActions = control.allOf.find(
+      (entry) => entry.if.properties.slotId.const === 'ticker',
+    )!.then.properties.actionId;
+    const validateAction = ajv.compile(action.schema!);
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const) {
+      const id = clockTimerActionId('program:elapsed', command);
+      expect(lowerThird.enum).toContain(id);
+      expect(lowerThird.gddOptions.labels[id]).toBe(
+        `Correspondent / program:elapsed: ${command[0]!.toUpperCase()}${command.slice(1)}`,
+      );
+      expect(tickerActions.enum).not.toContain(id);
+      expect(validateAction({ slotId: 'lower-third', actionId: id })).toBe(true);
+      expect(validateAction({ slotId: 'ticker', actionId: id })).toBe(false);
+      expect(tickerActions.enum).toContain(clockTimerActionId('ticker-remaining', command));
+    }
+    expect(
+      validateAction({
+        slotId: control.properties.slotId.default,
+        actionId: control.properties.actionId.default,
+      }),
+    ).toBe(true);
+    expect(lowerThird.enum.join(' ')).not.toMatch(/manual-feed|wall-clock|guide-timer/);
+    const guide = result.resources.find((resource) => resource.path === 'README.md')!.data;
+    expect(guide).toContain('Reset returns to the initial value and stops');
+    expect(guide).not.toContain('timer start/pause/reset actions remain unavailable');
+    expect(input).toEqual(before);
+  });
+
+  it('keeps public proxy timer IDs while resolving executable settings from the retained shared source', () => {
+    const input = newsInput();
+    const source = input.componentAssets
+      .find((asset) => asset.id === 'news-clock-asset')!
+      .layers.find((layer) => layer.id === 'news-clock')!;
+    if (source.element.type !== 'text') throw new Error('Expected text');
+    source.element.clock = normalizeClockTimerSettings({ mode: 'count-up', autoStart: false });
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    const action = result.manifest.customActions!.find(
+      (action) => action.id === 'template.action',
+    )!;
+    const schemaText = JSON.stringify(action.schema);
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const) {
+      expect(schemaText).toContain(clockTimerActionId('name-news-clock', command));
+      expect(schemaText).toContain(clockTimerActionId('headline-news-clock', command));
+      expect(schemaText).not.toContain(`"${clockTimerActionId('news-clock', command)}"`);
+      expect(schemaText).not.toContain(
+        clockTimerActionId(JSON.stringify(['news-clock-asset-on-air', 'news-clock']), command),
+      );
+    }
+  });
+
+  it('keeps a qualified shared fallback when one state lacks a timer proxy and another preserves its alias', () => {
+    const input = newsInput();
+    const source = input.componentAssets
+      .find((asset) => asset.id === 'news-clock-asset')!
+      .layers.find((layer) => layer.id === 'news-clock')!;
+    if (source.element.type !== 'text') throw new Error('Expected text');
+    source.element.clock = normalizeClockTimerSettings({ mode: 'count-up', autoStart: false });
+    firstComposition(input).layers = firstComposition(input).layers.filter(
+      (layer) => layer.componentLink?.sourceLayerId !== 'news-clock',
+    );
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    const action = result.manifest.customActions!.find(
+      (action) => action.id === 'template.action',
+    )!;
+    const validateAction = ajv.compile(action.schema!);
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const) {
+      expect(
+        validateAction({
+          slotId: 'lower-third',
+          actionId: clockTimerActionId(
+            JSON.stringify(['news-clock-asset-on-air', 'news-clock']),
+            command,
+          ),
+        }),
+      ).toBe(true);
+      expect(
+        validateAction({
+          slotId: 'lower-third',
+          actionId: clockTimerActionId('headline-news-clock', command),
+        }),
+      ).toBe(true);
+      expect(
+        validateAction({
+          slotId: 'lower-third',
+          actionId: clockTimerActionId('name-news-clock', command),
+        }),
+      ).toBe(false);
+    }
+  });
+
+  it('exposes source timer actions without timer proxies when another shared link activates the instance', () => {
+    const input = newsInput();
+    const source = input.componentAssets
+      .find((asset) => asset.id === 'news-clock-asset')!
+      .layers.find((layer) => layer.id === 'news-clock')!;
+    if (source.element.type !== 'text') throw new Error('Expected text');
+    source.element.clock = normalizeClockTimerSettings({ mode: 'count-down', autoStart: false });
+    for (const template of input.templates)
+      for (const composition of template.project.compositions)
+        composition.layers = composition.layers.filter(
+          (layer) => layer.componentLink?.sourceLayerId !== 'news-clock',
+        );
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    const action = result.manifest.customActions!.find(
+      (action) => action.id === 'template.action',
+    )!;
+    const validateAction = ajv.compile(action.schema!);
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const) {
+      const actionId = clockTimerActionId(
+        JSON.stringify(['news-clock-asset-on-air', 'news-clock']),
+        command,
+      );
+      expect(validateAction({ slotId: 'lower-third', actionId })).toBe(true);
+      expect(validateAction({ slotId: 'ticker', actionId })).toBe(false);
+    }
+  });
+
+  it('omits slot-scoped source timers with no shared-layer or data relation to any template', () => {
+    const input = newsInput();
+    const source = input.componentAssets
+      .find((asset) => asset.id === 'news-clock-asset')!
+      .layers.find((layer) => layer.id === 'news-clock')!;
+    if (source.element.type !== 'text') throw new Error('Expected text');
+    source.element.clock = normalizeClockTimerSettings({ mode: 'count-up', autoStart: false });
+    for (const template of input.templates)
+      for (const composition of template.project.compositions)
+        composition.layers = composition.layers.filter(
+          (layer) => layer.componentLink?.componentId !== 'news-clock-asset',
+        );
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(result.manifest.customActions!.some((action) => action.id === 'template.action')).toBe(
+      false,
+    );
+  });
+
+  it('gives retained timers from two instances of one source distinct qualified action IDs', () => {
+    const input = newsInput();
+    const source = input.componentAssets
+      .find((asset) => asset.id === 'news-clock-asset')!
+      .layers.find((layer) => layer.id === 'news-clock')!;
+    if (source.element.type !== 'text') throw new Error('Expected text');
+    source.element.clock = normalizeClockTimerSettings({ mode: 'count-up', autoStart: false });
+    for (const template of input.templates)
+      for (const composition of template.project.compositions)
+        composition.layers = composition.layers.filter(
+          (layer) => layer.componentLink?.sourceLayerId !== 'news-clock',
+        );
+    input.definition.sharedInstances.push({
+      ...structuredClone(
+        input.definition.sharedInstances.find(
+          (instance) => instance.id === 'news-clock-asset-on-air',
+        )!,
+      ),
+      id: 'second-clock',
+      name: 'Second timer',
+      continuityKey: 'second-clock-continuity',
+    });
+    for (const template of input.templates)
+      for (const composition of template.project.compositions) {
+        const firstLabel = composition.layers.find(
+          (layer) => layer.componentLink?.componentId === 'news-clock-asset',
+        );
+        if (!firstLabel) continue;
+        const secondLabel = structuredClone(firstLabel);
+        secondLabel.id = `${firstLabel.id}-second`;
+        secondLabel.groupId = `${firstLabel.groupId}-second`;
+        secondLabel.componentLink!.instanceId = 'second-clock';
+        if (secondLabel.componentLink!.baseline) {
+          secondLabel.componentLink!.baseline.id = secondLabel.id;
+          secondLabel.componentLink!.baseline.groupId = secondLabel.groupId;
+        }
+        composition.layers.push(secondLabel);
+      }
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    const action = result.manifest.customActions!.find(
+      (action) => action.id === 'template.action',
+    )!;
+    const validateAction = ajv.compile(action.schema!);
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const) {
+      for (const instanceId of ['news-clock-asset-on-air', 'second-clock'])
+        expect(
+          validateAction({
+            slotId: 'lower-third',
+            actionId: clockTimerActionId(JSON.stringify([instanceId, 'news-clock']), command),
+          }),
+        ).toBe(true);
+      expect(
+        validateAction({
+          slotId: 'lower-third',
+          actionId: clockTimerActionId('news-clock', command),
+        }),
+      ).toBe(false);
+    }
+  });
+
+  it('keeps collection prototype timer IDs as executable targets for all live rows', () => {
+    const input = newsInput();
+    const composition = firstComposition(input);
+    const layer = createLayerOfKind('text');
+    layer.id = 'row-timer';
+    layer.groupId = 'timer-item';
+    layer.keyframes = [createLayerKeyframe(0, defaultTransformFor('text'))];
+    if (layer.element.type !== 'text') throw new Error('Expected text');
+    layer.element.clock = normalizeClockTimerSettings({ mode: 'count-up', autoStart: false });
+    const field = createFieldDefinition('array', {
+      key: 'timers',
+      constraints: { minItems: 0, maxItems: 3 },
+      items: createFieldDefinition('object', { key: 'item', properties: [] }),
+      defaultValue: [{}, {}],
+    });
+    composition.layers.push(layer);
+    composition.dataFields.push(field);
+    composition.runtimeCollections.push({
+      id: 'timer-collection',
+      name: 'Timers',
+      fieldId: field.id,
+      prototypeLayerIds: [layer.id],
+      offsetPerItem: { x: 0, y: 72 },
+      capacity: 3,
+      overflow: 'truncate',
+    });
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(
+      result.transitionDescriptor!.templates[0]!.descriptor.layers.some(
+        (entry) => entry.id === layer.id,
+      ),
+    ).toBe(false);
+    const action = result.manifest.customActions!.find(
+      (action) => action.id === 'template.action',
+    )!;
+    const validateAction = ajv.compile(action.schema!);
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const)
+      expect(
+        validateAction({ slotId: 'lower-third', actionId: clockTimerActionId(layer.id, command) }),
+      ).toBe(true);
   });
 
   it('keeps pointer-triggered rules available in coordinated output', () => {

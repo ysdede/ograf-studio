@@ -3079,7 +3079,7 @@
     {
       "name": "ograf_export_coordinated_package",
       "title": "Export certified coordinated OGraf package",
-      "description": "Export frozen graph/artwork with a standard PNG thumbnail and lane-dependent state/action/loop selects with defaults. Commands without authored targets are omitted. Filtering/reset needs a conditional-aware form host; runtime still validates the current on-air template. Certifies the exact package including its thumbnail. Rejects stale revisions, unapplied drafts and source changes. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.",
+      "description": "Export frozen graph/artwork with a standard PNG thumbnail and lane-dependent state/action/loop selects with defaults. Template actions include generated clock/timer Start/Pause/Reset/Restart; commands without targets are omitted. Filtering/reset needs a conditional-aware form host; runtime still validates the current on-air template. Certifies the exact package including its thumbnail. Rejects stale revisions, unapplied drafts and source changes. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3583,7 +3583,7 @@
     {
       "name": "ograf_control_playout",
       "title": "Control Studio live playout",
-      "description": "Load/unload the open set or prepare/take/update/out/clear a slot. template-action {slotId,actionId,data?} runs an authored action on that on-air template; read templates.customActions for IDs. Requires playout expectedRevision and unique requestId. Returns admission status; read playout for completion. Omit take stateId to take prepared data; update stateId optionally guards the active state. Parent Out/Clear also takes dependent slots off air and resets their activation intent, preserving editorial data; parent Take never revives them. Preserve requestId after uncertain results; never retry automatically with a fresh ID.",
+      "description": "Load/unload the open set or prepare/take/update/out/clear a slot. template-action {slotId,actionId,data?} runs an authored action or generated clock/timer command on that on-air template; read templates.customActions for IDs. Requires playout expectedRevision and unique requestId. Returns admission status; read playout for completion. Omit take stateId to take prepared data; update stateId optionally guards the active state. Parent Out/Clear also takes dependent slots off air and resets their activation intent, preserving editorial data; parent Take never revives them. Preserve requestId after uncertain results; never retry automatically with a fresh ID.",
       "inputSchema": {
         "type": "object",
         "properties": {

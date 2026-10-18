@@ -8,6 +8,7 @@ import {
   compositionWithShaderParameterFields,
   compositionPlayoutActionErrors,
   clockTimerActionId,
+  parseClockTimerActionId,
   createComposition,
   createProject,
   isMediaPaint,
@@ -423,9 +424,14 @@ function coordinatedCommandTargets(descriptor: CompiledTransitionLogicDescriptor
       collection.capacity > 0 ? collection.prototypeLayers : [],
     ),
   ];
+  const executableTimer = (layer: ReturnType<typeof layersFor>[number] | undefined) =>
+    layer?.element.type === 'text' &&
+    layer.element.clock?.source === 'automatic' &&
+    layer.element.clock.mode !== 'clock';
   for (const slot of [...descriptor.definition.slots].sort((a, b) => a.order - b.order)) {
     const actionLabels = new Map<string, Set<string>>();
     const loopLabels = new Map<string, Set<string>>();
+    const sharedTimerAliases = new Map<string, Set<string>>();
     const add = (labels: Map<string, Set<string>>, id: string, label: string) =>
       labels.set(id, new Set([...(labels.get(id) ?? []), label]));
     const templates = descriptor.definition.states
@@ -436,36 +442,73 @@ function coordinatedCommandTargets(descriptor: CompiledTransitionLogicDescriptor
       }));
     for (const { state, template } of templates) {
       const layers = layersFor(template.descriptor);
-      // Generated timer controls are not implemented by coordinated mounts. Do not advertise
-      // accepted-but-inert commands; ordinary authored Rules/Text FX actions remain available.
-      const clockIds = new Set(
-        layers.flatMap((layer) =>
-          layer.element.type === 'text' && layer.element.clock
-            ? (['start', 'pause', 'reset', 'restart'] as const).map((command) =>
-                clockTimerActionId(layer.id, command),
-              )
-            : [],
-        ),
-      );
-      for (const action of template.descriptor.customActions)
-        if (!clockIds.has(action.id))
-          add(actionLabels, action.id, `${state.name} / ${action.name}`);
+      for (const action of template.descriptor.customActions) {
+        const clock = parseClockTimerActionId(action.id);
+        if (clock) {
+          const sharedLink = template.sharedLayers.find((link) => link.layerId === clock.layerId);
+          const instance =
+            sharedLink &&
+            descriptor.definition.sharedInstances.find(
+              (candidate) => candidate.id === sharedLink.instanceId,
+            );
+          if (instance?.slotId && instance.slotId !== slot.id) continue;
+          const layer = sharedLink
+            ? layersFor(
+                descriptor.sharedInstances.find((shared) => shared.id === sharedLink.instanceId)!
+                  .descriptor,
+              ).find((candidate) => candidate.id === sharedLink.sourceLayerId)
+            : layers.find((candidate) => candidate.id === clock.layerId);
+          // System clocks and manual data feeds deliberately ignore timer commands. Resolve
+          // hidden shared proxies to the retained source; collections target every live row.
+          if (!executableTimer(layer)) continue;
+          if (sharedLink) {
+            const key = JSON.stringify([
+              sharedLink.instanceId,
+              sharedLink.sourceLayerId,
+              clock.command,
+            ]);
+            sharedTimerAliases.set(
+              key,
+              new Set([...(sharedTimerAliases.get(key) ?? []), template.id]),
+            );
+          }
+        }
+        add(actionLabels, action.id, `${state.name} / ${action.name}`);
+      }
       const hidden = new Set(template.sharedLayers.map((layer) => layer.layerId));
       for (const layer of layers)
         if (!hidden.has(layer.id) && layer.loop?.timing)
           add(loopLabels, layer.loop.timing.groupId, `${state.name} / ${layer.loop.name}`);
     }
     for (const instance of descriptor.definition.sharedInstances) {
-      const related = instance.slotId
-        ? instance.slotId === slot.id
-        : templates.some(
-            ({ template }) =>
-              template.sharedLayers.some((link) => link.instanceId === instance.id) ||
-              template.sharedDataBindings.some((link) => link.instanceId === instance.id),
-          );
-      if (!related || !templates.length) continue;
+      const relatedTemplates = templates.filter(
+        ({ template }) =>
+          (!instance.slotId || instance.slotId === slot.id) &&
+          (template.sharedLayers.some((link) => link.instanceId === instance.id) ||
+            template.sharedDataBindings.some((link) => link.instanceId === instance.id)),
+      );
+      if (!relatedTemplates.length) continue;
       const shared = descriptor.sharedInstances.find((shared) => shared.id === instance.id)!;
-      for (const layer of layersFor(shared.descriptor))
+      const layers = layersFor(shared.descriptor);
+      for (const action of shared.descriptor.customActions) {
+        const clock = parseClockTimerActionId(action.id);
+        if (
+          clock &&
+          executableTimer(layers.find((layer) => layer.id === clock.layerId)) &&
+          relatedTemplates.some(
+            ({ template }) =>
+              !sharedTimerAliases
+                .get(JSON.stringify([instance.id, clock.layerId, clock.command]))
+                ?.has(template.id),
+          )
+        )
+          add(
+            actionLabels,
+            clockTimerActionId(JSON.stringify([instance.id, clock.layerId]), clock.command),
+            `${instance.name} / ${action.name}`,
+          );
+      }
+      for (const layer of layers)
         if (layer.loop?.timing)
           add(loopLabels, layer.loop.timing.groupId, `${instance.name} / ${layer.loop.name}`);
     }
@@ -595,7 +638,7 @@ function operatorReadme(
     '',
     ...(commands.actions.length
       ? [
-          'Run an authored custom action after taking its matching template on air. The exported controls list the available actions for each lane. Its Rules and Text FX use the coordinator clock:',
+          'Run an authored custom action or timer command after taking its matching template on air. The exported controls list the available actions for each lane. Its Rules, Text FX and automatic count-up/count-down timers use the coordinator clock:',
           '',
           '```json',
           JSON.stringify(
@@ -643,7 +686,7 @@ function operatorReadme(
     '',
     'The coordinator owns transition timing and plays authored per-layer IN and OUT tracks around the first on-air Step. Shaders, Text FX, clocks, masks, effects, data bindings and independent loops remain active. Loop groups support a data-controlled hold and pause/resume/next commands. Rules can run Take, Update, Out and Clear against lanes, respecting timing and dependencies. Template custom actions can trigger Rules and Text FX. Local data-writing actions and animated rule properties run on the shared frame clock, including delayed actions and deterministic replay. Template-specific later-step playback, audio/media cues, timeline/shader clips and custom-action loop activation remain unsupported; export refuses these actions.',
     '',
-    'Clock/timer displays use their automatic source or bound manual data. Per-layer timer start/pause/reset actions remain unavailable in coordinated playout.',
+    'Automatic count-up/count-down timers expose their existing clock:<encoded layer ID>:start, :pause, :reset and :restart actions through template.action. Start continues from the current value; Pause holds it; Reset returns to the initial value and stops; Restart returns to the initial value and runs. Commands reach retained shared timers and every live runtime-collection row without restarting unrelated timers. System clocks keep reading their automatic time source; manual clocks/timers keep using bound data and intentionally ignore timer commands, so these inert targets are omitted from the controls.',
     '',
     'For non-real-time output, setActionsSchedule records OGraf actions with millisecond timestamps and goToTime evaluates the complete schedule deterministically. Send image/media URLs as absolute URLs or package-relative resource paths from this archive; paths are resolved against main.js, including nested data fields and scheduled actions.',
     '',

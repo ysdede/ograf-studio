@@ -22,7 +22,26 @@ conditional schemas. From the Studio repository, run:
 node scripts/configureDevtoolConditionalForms.mjs --devtool /path/to/ograf-devtool
 ```
 
-The script updates the local action form (`GraphicAction.jsx`) and adds the
+The current Devtool checkout also needs a resource URL fix when loading graphics
+from its nested `/graphic/<manifest>` route. Its resource helper otherwise uses
+the full page path as a service-worker resource origin; a second load, including
+an in-depth check, can request `/graphic/<manifest>/REMOTE/main.js`. It can also
+mistake an HTTP page for HTTPS when a remote URL in its query contains `https`.
+Apply the focused local correction before rebuilding:
+
+```sh
+node scripts/configureDevtoolResourcePaths.mjs --devtool /path/to/ograf-devtool
+```
+
+This guarded, repeatable script backs up the original `client/src/lib/lib.js`
+under `.ograf-studio-integration-backups/` and changes only its protocol/host
+selection. It preserves absolute-resource handling, the `LOCAL`/`REMOTE` routes,
+and path joining. Unexpected upstream edits require review. It changes no
+exported graphic, schema validator, lifecycle checker, or test assertions and is
+not an upstream Devtool release change. Its URL regression cases can be run with
+`node --test scripts/configureDevtoolResourcePaths.test.mjs`.
+
+The conditional-form script updates the local action form (`GraphicAction.jsx`) and adds the
 conditional-form helper maintained in `scripts/integrations/ograf-devtool/`.
 Rebuild the Devtool client using that checkout's normal build command, then run:
 
@@ -45,11 +64,12 @@ current lane is preserved. Loading a valid supplied payload does not rewrite its
 state; automatic selection happens when the operator changes lanes. Other action
 fields and payloads retain their existing behavior.
 
-## Authored actions and loop groups
+## Template actions and loop groups
 
 **Run an on-air template action** and the loop **Pause**, **Resume**, and **Advance**
 commands also use dropdowns for `actionId` and `groupId`. Each command's **Lane**
-list contains only lanes with executable authored actions or controllable timed
+list contains only lanes with executable template actions (including generated
+clock/timer commands) or controllable timed
 loop groups. Defaults select the first supported lane in lane order and its first
 target. Changing lanes filters the target list and selects its default in a
 conditional-aware form.
@@ -60,12 +80,50 @@ matching template before running its action or loop command. The runtime checks
 the current on-air template and rejects an unavailable target. These dropdowns
 do not activate a template or change transition timing.
 
-If no executable authored template actions exist in the set, that manifest command
+If no executable template actions exist in the set, that manifest command
 and its duration entry are omitted. If no controllable timed loop groups exist,
 the three loop commands and their duration entries are omitted. Untimed lifecycle
-loops do not become controllable groups. Generated clock start/pause/reset/restart
-commands remain unsupported in coordinated output and are not offered as authored
-template actions. The underlying runtime API retains its existing contract.
+loops do not become controllable groups.
+
+### Clock and timer commands
+
+The **Run an on-air template action** selector includes each exported clock/timer's
+**Start**, **Pause**, **Reset**, and **Restart** commands, labeled with its template
+and layer. To exercise an automatic count-up or count-down timer:
+
+1. In **Take**, select its lane and template state, then take it on air.
+2. Under **Run an on-air template action**, select the same lane and the timer's
+   **Reset** command. Run the action: its authored initial value appears and holds.
+3. Choose **Start** and run it. The timer advances from that held value.
+4. Choose **Pause** and run it. The displayed value stops advancing. **Start** resumes it.
+5. Choose **Reset** again: the initial value returns and stays paused.
+6. Choose **Restart**: the initial value returns and advances immediately.
+
+These use the standard OGraf action envelope, without requiring a new renderer API:
+
+```js
+await graphic.customAction({
+  id: 'template.action',
+  payload: {
+    slotId: 'your-lane-id',
+    actionId: 'clock:' + encodeURIComponent('your-layer-id') + ':restart',
+  },
+});
+```
+
+Copy actual lane and action IDs from the package's operator guide. Commands are
+validated against the current on-air template; the static dropdown can include
+commands from other templates in the same lane. An unavailable target is rejected
+without changing the active graphics. System-clock mode and externally fed manual
+values intentionally ignore timer commands. Automatic timers retain their format,
+limits, end behavior, bindings, paints and update Text FX. Commands do not alter
+transition timing or dependencies.
+
+For non-real-time output, scheduled commands and backward/repeated `goToTime`
+sampling replay timer events on the shared playout clock. Wall time does not drive
+these offline timer samples. Certification and Devtool runtime checks apply to
+the exact exported package and its declared real-time/non-real-time profiles;
+they do not establish support for every Studio feature or every external renderer.
 
 **Clear** is unchanged: its form defaults to one lane, while API callers can omit
 `slotId` to clear every lane. The integration does not change transition timing,

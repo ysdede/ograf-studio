@@ -5,7 +5,13 @@ import type {
   LoadParams,
   ScheduledAction,
 } from '@ograf-editor/ograf-types';
-import type { TransitionLogicSharedValue } from '@ograf-editor/scene-model';
+import {
+  clockTimerActionId,
+  createLayerEffects,
+  createTextElement,
+  normalizeClockTimerSettings,
+  type TransitionLogicSharedValue,
+} from '@ograf-editor/scene-model';
 import type { TransitionLogicRuleWork } from './transitionLogicRendering';
 
 const mock = vi.hoisted(() => {
@@ -473,6 +479,171 @@ describe('coordinated template custom actions', () => {
     local.ruleDataChanged!({ advertising: true }, 5);
     expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
     expect(graphic.getPlayoutSnapshot().slots.main!.desired).toBeNull();
+  });
+});
+
+describe('coordinated timer action routing', () => {
+  function timerSource(withProxy = true, secondInstance = false) {
+    const value = descriptor();
+    const timer = (id: string): CompiledGraphicDescriptor['layers'][number] => ({
+      id,
+      isVisible: true,
+      element: createTextElement({
+        clock: normalizeClockTimerSettings({ mode: 'count-up', autoStart: false }),
+      }),
+      effects: createLayerEffects(),
+      bindings: [],
+      keyframes: [],
+      animationTracks: {},
+    });
+    const source = { ...compiled, layers: [timer('source-clock')] };
+    value.sharedInstances[0]!.descriptor = source;
+    for (const state of value.definition.states)
+      for (const shared of state.sharedValues ?? []) shared.sourceLayerId = 'source-clock';
+    for (const shared of value.definition.initialSharedValues)
+      shared.sourceLayerId = 'source-clock';
+    for (const template of value.templates.filter((entry) => entry.id !== 'ticker')) {
+      template.descriptor = {
+        ...compiled,
+        layers: withProxy ? [timer('proxy-clock')] : [],
+        customActions: withProxy
+          ? [
+              {
+                id: clockTimerActionId('proxy-clock', 'start'),
+                name: 'Timer start',
+                durationFrames: 0,
+              },
+            ]
+          : [],
+      };
+      template.sharedLayers = withProxy
+        ? [{ layerId: 'proxy-clock', instanceId: 'panel', sourceLayerId: 'source-clock' }]
+        : [];
+    }
+    if (secondInstance) {
+      value.definition.sharedInstances.push({
+        ...value.definition.sharedInstances[0]!,
+        id: 'panel-two',
+        continuityKey: 'panel-two',
+      });
+      value.sharedInstances.push({ id: 'panel-two', descriptor: source, dataDefaults: {} });
+      value.definition.initialSharedValues.push({
+        instanceId: 'panel-two',
+        sourceLayerId: 'source-clock',
+        property: 'opacity',
+        value: 0,
+      });
+      for (const state of value.definition.states.filter((entry) => entry.slotId === 'main'))
+        (state.sharedValues ??= []).push({
+          instanceId: 'panel-two',
+          sourceLayerId: 'source-clock',
+          property: 'opacity',
+          value: 1,
+        });
+      for (const template of value.templates.filter((entry) => entry.id !== 'ticker'))
+        template.sharedDataBindings.push({ instanceId: 'panel-two', fields: {} });
+    }
+    return value;
+  }
+
+  it('remaps a public component proxy timer action to its retained source without changing another lane', async () => {
+    const graphic = await create('realtime', timerSource());
+    await take(graphic, 'headline', {}, true);
+    await take(graphic, 'ticker', {}, true);
+    const unrelated = visible().find(
+      (mount) => mount.host.dataset.ografTransitionState === 'ticker',
+    )!;
+    const id = clockTimerActionId('proxy-clock', 'start');
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: { slotId: 'main', actionId: id },
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(shared().customAction).toHaveBeenCalledWith(
+      clockTimerActionId('source-clock', 'start'),
+      0,
+      false,
+    );
+    expect(
+      visible().find((mount) => mount.host.dataset.ografTransitionState === 'headline')!
+        .customAction,
+    ).toHaveBeenCalledWith(id, 0, false, false);
+    expect(unrelated.customAction).not.toHaveBeenCalled();
+  });
+
+  it('targets a retained timer with its instance-qualified ID and rejects ambiguous source IDs', async () => {
+    const graphic = await create('realtime', timerSource(false, true));
+    await take(graphic, 'headline', {}, true);
+    const other = mock.mounts.find(
+      (mount) => mount.host.dataset.ografTransitionShared === 'panel-two',
+    )!;
+    const ambiguous = await graphic.customAction({
+      id: 'template.action',
+      payload: { slotId: 'main', actionId: clockTimerActionId('source-clock', 'start') },
+    });
+    expect(ambiguous).toMatchObject({
+      statusCode: 550,
+      statusMessage: expect.stringContaining('ambiguous'),
+    });
+    expect(shared().customAction).not.toHaveBeenCalled();
+    expect(other.customAction).not.toHaveBeenCalled();
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: {
+          slotId: 'main',
+          actionId: clockTimerActionId(JSON.stringify(['panel-two', 'source-clock']), 'restart'),
+        },
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(other.customAction).toHaveBeenCalledWith(
+      clockTimerActionId('source-clock', 'restart'),
+      0,
+      false,
+    );
+    expect(shared().customAction).not.toHaveBeenCalled();
+  });
+
+  it('replays shared timer routing at the scheduled frame after backward seeks', async () => {
+    const graphic = await create('non-realtime', timerSource());
+    const id = clockTimerActionId('proxy-clock', 'start');
+    await graphic.setActionsSchedule({
+      schedule: [
+        {
+          timestamp: 0,
+          action: {
+            type: 'customAction',
+            params: {
+              id: 'transition.take',
+              payload: { slotId: 'main', stateId: 'headline' },
+              skipAnimation: true,
+            },
+          },
+        },
+        {
+          timestamp: 200,
+          action: {
+            type: 'customAction',
+            params: { id: 'template.action', payload: { slotId: 'main', actionId: id } },
+          },
+        },
+      ],
+    });
+    expect(await graphic.goToTime({ timestamp: 1000 })).toEqual({ statusCode: 200 });
+    expect(shared().customAction).toHaveBeenCalledWith(
+      clockTimerActionId('source-clock', 'start'),
+      10,
+      false,
+    );
+    expect(await graphic.goToTime({ timestamp: 100 })).toEqual({ statusCode: 200 });
+    expect(shared().customAction).not.toHaveBeenCalled();
+    expect(await graphic.goToTime({ timestamp: 1000 })).toEqual({ statusCode: 200 });
+    expect(shared().customAction).toHaveBeenCalledWith(
+      clockTimerActionId('source-clock', 'start'),
+      10,
+      false,
+    );
   });
 });
 

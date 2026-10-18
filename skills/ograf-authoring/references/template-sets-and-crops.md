@@ -217,7 +217,8 @@ The exported graphic receives `{slots:{[slotId]:{stateId,data}}}`, with `stateId
 It starts Off; standard play/stop
 take the selected states or take all slots Out. Slot custom actions are `transition.take`
 (`{slotId,stateId,data?}`), `transition.out` (`{slotId}`), and `transition.clear` (`{slotId?}`).
-Use `template.action` (`{slotId,actionId,data?}`) for an authored custom action on the lane's
+Use `template.action` (`{slotId,actionId,data?}`) for an authored custom action or generated
+clock/timer Start, Pause, Reset or Restart command on the lane's
 active template. The public action ID is scoped by lane, so identical IDs in other templates do
 not collide. Preview & Export exposes these actions beneath each active lane's controls.
 The manifest declares defaults/data schemas and the package includes an operator guide with real
@@ -229,15 +230,18 @@ when the operator changes lanes; `stateId:""` remains valid Off in every lane. I
 integration, changing lanes selects its first state (or Off for an empty lane); choosing Off within
 the current lane is preserved. Loading a valid supplied payload does not rewrite its state.
 `template.action` and `loop.pause`/`loop.resume`/`loop.next` use labeled `actionId` and `groupId`
-selects with defaults. Their lane lists include only lanes with executable authored actions or
+selects with defaults. Their lane lists include only lanes with executable template actions
+(including generated clock/timer controls) or
 timed loop groups; conditional branches narrow targets to that lane. Defaults use the first
 supported lane in lane order and its first target. Each list is the union of relevant targets across that
 lane's states, not a live list of the currently on-air template. Take the matching template on air
 before submitting its action or loop command; the runtime checks the active template. If the set
-has no executable authored actions or controllable timed loop groups, the corresponding manifest
+has no executable template actions or controllable timed loop groups, the corresponding manifest
 commands and duration entries are omitted. Untimed lifecycle loops are not controllable groups,
-and generated clock start/pause/reset/restart commands remain unsupported in coordinated output.
-The runtime API remains unchanged.
+and timer controls use `template.action` rather than the loop commands. Start resumes; Pause holds;
+Reset restores the initial value and pauses; Restart restores it and runs. System-clock/manual
+sources ignore timer commands. Timer events use the shared playout clock for deterministic
+non-real-time scheduling and backward/repeated seeking. See [clocks and timers](./clocks-and-timers.md#coordinated-template-sets).
 Controllers that do not interpret conditional forms can retain the flat union dropdown. Select
 matching lane/target IDs there; schema defaults alone do not change submitted values, and the
 runtime still validates lane membership. The optional local OGraf Devtool integration is described
@@ -331,16 +335,16 @@ session is independent of the selected-template preview.
    uncertain response, reuse the original ID/operation; do not automatically generate a fresh take.
    Detailed receipts retain 256 commands; older IDs are rejected rather than executed again.
 
-| Operation         | Additional fields                                                                                                                                        |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `load`            | none; explicitly snapshots the currently open applied set                                                                                                |
-| `prepare`         | `slotId`, `stateId`, optional `data`                                                                                                                     |
-| `take`            | `slotId`; optional `stateId` and `data` for a direct take, or omit them to use prepared data; optional `preparedRequestId` guards that exact preparation |
-| `update`          | `slotId`, `data`; optional `stateId` rejects a stale update to a different active state                                                                  |
-| `template-action` | `slotId`, `actionId`, optional `data`; runs an authored action on that lane's active template; discover IDs in `templates[].customActions`               |
-| `out`             | `slotId`                                                                                                                                                 |
-| `clear`           | optional `slotId`; omission clears all slots immediately                                                                                                 |
-| `unload`          | none                                                                                                                                                     |
+| Operation         | Additional fields                                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load`            | none; explicitly snapshots the currently open applied set                                                                                                             |
+| `prepare`         | `slotId`, `stateId`, optional `data`                                                                                                                                  |
+| `take`            | `slotId`; optional `stateId` and `data` for a direct take, or omit them to use prepared data; optional `preparedRequestId` guards that exact preparation              |
+| `update`          | `slotId`, `data`; optional `stateId` rejects a stale update to a different active state                                                                               |
+| `template-action` | `slotId`, `actionId`, optional `data`; runs an authored action or generated timer command on that lane's active template; discover IDs in `templates[].customActions` |
+| `out`             | `slotId`                                                                                                                                                              |
+| `clear`           | optional `slotId`; omission clears all slots immediately                                                                                                              |
+| `unload`          | none                                                                                                                                                                  |
 
 Preparation does not change on-air data. Take prepared consumes its exact resource/data snapshot.
 Clear and Unload bypass running transitions. Commands use JSON-safe data bounded to 64 KiB/4096

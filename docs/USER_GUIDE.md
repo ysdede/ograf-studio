@@ -1043,12 +1043,13 @@ on an active slot requests its next appearance through the same transition plann
 
 Playout integrations can address individual slots through these OGraf custom actions:
 
-| Action                                     | Payload                    | Result                                                     |
-| ------------------------------------------ | -------------------------- | ---------------------------------------------------------- |
-| `transition.take`                          | `{slotId, stateId, data?}` | Prepare and take a state, or update the active state       |
-| `transition.out`                           | `{slotId}`                 | Animate a slot to Off                                      |
-| `transition.clear`                         | `{slotId?}`                | Immediately clear one slot, or all slots if omitted        |
-| `loop.pause` / `loop.resume` / `loop.next` | `{slotId, groupId}`        | Control one timed loop group while other graphics continue |
+| Action                                     | Payload                     | Result                                                                   |
+| ------------------------------------------ | --------------------------- | ------------------------------------------------------------------------ |
+| `transition.take`                          | `{slotId, stateId, data?}`  | Prepare and take a state, or update the active state                     |
+| `transition.out`                           | `{slotId}`                  | Animate a slot to Off                                                    |
+| `transition.clear`                         | `{slotId?}`                 | Immediately clear one slot, or all slots if omitted                      |
+| `template.action`                          | `{slotId, actionId, data?}` | Run an authored action or generated timer command on the active template |
+| `loop.pause` / `loop.resume` / `loop.next` | `{slotId, groupId}`         | Control one timed loop group while other graphics continue               |
 
 The package includes an operator guide with the actual slot/state IDs and example payloads.
 Shared instances remain mounted between takes. Incoming resources must be ready before they
@@ -1058,6 +1059,12 @@ and final-Step-to-End OUT within the selected transition timing, including masks
 Retained shared elements morph without replaying their entrance. Independent loops, shaders and
 text/clock effects continue. Timed loop groups expose a hold-duration field and independent
 Pause/Resume/Next controls in Preview & Export.
+Generated clock/timer Start, Pause, Reset and Restart commands are available through
+`template.action`. The dropdown labels identify the template and timer; take that template on
+air before issuing its command. Start resumes, Pause holds the value, Reset restores the initial
+value and pauses, and Restart restores it and runs. System clocks and manual data sources ignore
+timer commands. These commands keep the existing transition timing and dependencies; their
+non-real-time event times replay deterministically during seeks.
 Choose **Authored animation** as the transition style to use those layer tracks without an
 additional whole-graphic fade. Existing Dissolve, Slide and Wipe styles keep their chosen overlay motion.
 
@@ -1065,9 +1072,10 @@ Non-real-time packages accept scheduled actions and deterministic `goToTime` see
 backward seeking. Coordinated Rules support data conditions and change events, pointer input
 (including once-per-entry hover commands), Played in, the first Step reached, and Taken out.
 Take/Update/Out/Clear commands can be delayed on event rules. Pointer input requires real-time
-playback. Export requires matching output dimensions and frame rates. Audio/media cues,
-template custom actions, Custom action ran triggers, shader/media/custom/set-data rule actions,
-animated persistent rule properties and loops outside the first on-air step remain unsupported
+playback. Template custom actions, Custom action ran triggers, template-local set-data,
+custom-action chains and animated Rule properties are supported. Export requires matching output
+dimensions and frame rates. Audio/media cues, shader/media Rule side effects, custom-action loop
+activation and loops outside the first on-air step remain unsupported
 and are reported before saving. Use the original
 `.ogs` for editing; Import OGraf cannot reconstruct a coordinated template set from its runtime package.
 

@@ -50,6 +50,7 @@ import {
   type Element as SceneElement,
   type LayerTransform,
   normalizeClockTimerSettings,
+  parseClockTimerActionId,
   normalizeTextAnimation,
   normalizeChartAnimation,
   visualRuleSetDataValue,
@@ -71,6 +72,16 @@ const mountedCharts = new WeakMap<
   TransitionLogicMount,
   Map<string, ChartAnimationHistoryEntry[]>
 >();
+interface MountedClock {
+  base: TextElement;
+  events: ClockTimerEvent[];
+  signature: string;
+  /** Absolute coordinator frame at the beginning of this clock's event history. */
+  originFrame: number;
+  inherited?: boolean;
+  onAir: boolean;
+}
+const mountedClocks = new WeakMap<TransitionLogicMount, Map<string, MountedClock>>();
 
 async function waitForImages(root: ParentNode, signal: AbortSignal): Promise<void> {
   await Promise.all(
@@ -137,7 +148,12 @@ export interface TransitionLogicMount {
   setOnAir(onAir: boolean, frame: number): void;
   inheritRules(previous: TransitionLogicMount, previousData: Record<string, unknown>): void;
   fireLifecycle(trigger: 'play' | 'step' | 'stop', frame: number, eventId?: string): void;
-  customAction?(actionId: string, frame: number, skipAnimation?: boolean): void;
+  customAction?(
+    actionId: string,
+    frame: number,
+    skipAnimation?: boolean,
+    executeTimer?: boolean,
+  ): void;
   settleText(): void;
   waitReady(): Promise<void>;
   render(
@@ -239,10 +255,8 @@ export function mountTransitionLogicComposition(options: {
   const pendingChartReplay = new Set<string>();
   const customTextStarts = new Map<string, number>();
   const previousText = new Map<string, TextElement>();
-  const clocks = new Map<
-    string,
-    { base: TextElement; events: ClockTimerEvent[]; signature: string }
-  >();
+  const clocks = new Map<string, MountedClock>();
+  const ownedClockEvents = new Set<ClockTimerEvent>();
   let onAir = false;
   let dataActivated = false;
   let playedIn = false;
@@ -427,11 +441,14 @@ export function mountTransitionLogicComposition(options: {
         clocks.set(layer.id, {
           base: resolved,
           signature,
+          originFrame: mount.startFrame,
+          onAir,
           events: onAir ? [{ timestamp, command: 'take-in' }] : [],
         });
       } else if (old?.type === 'text' && old.clock?.manualValue !== resolved.clock.manualValue) {
         existing.events.push({
-          timestamp,
+          timestamp:
+            (Math.max(0, currentFrame - existing.originFrame) * 1000) / descriptor.frameRate,
           command: 'set-value',
           value: resolved.clock.manualValue,
         });
@@ -566,12 +583,49 @@ export function mountTransitionLogicComposition(options: {
       currentFrame = frame;
       for (const [id, start] of textStarts) textStarts.set(id, start + delta);
       for (const entry of ownedChartEvents.values()) entry.frame += delta;
+      for (const clock of clocks.values()) if (!clock.inherited) clock.originFrame += delta;
+      for (const event of ownedClockEvents)
+        event.timestamp += (delta * 1000) / descriptor.frameRate;
       for (const layer of descriptor.layers) refreshContent(layer, layerEls.get(layer.id)!);
     },
     ready: Promise.resolve(),
     inheritRules(previous, previousData) {
       const previousLoops = mountedLoops.get(previous);
       if (previousLoops) loopPlayback.inherit(previousLoops);
+      const previousClocks = mountedClocks.get(previous);
+      for (const [id, clock] of clocks) {
+        const before = previousClocks?.get(id);
+        if (!before || before.signature !== clock.signature || clock.base.clock?.mode === 'clock')
+          continue;
+        clock.events = before.events.map((event) => ({ ...event }));
+        clock.originFrame = before.originFrame;
+        clock.inherited = true;
+        clock.onAir = before.onAir;
+        // Bound manual values are replayed in the same history as timer commands. The base
+        // value must predate those edits, while the rendered style remains the new snapshot's.
+        clock.base = {
+          ...clock.base,
+          clock: { ...clock.base.clock!, manualValue: before.base.clock!.manualValue },
+        };
+        const nextValue = content.get(id);
+        const previousValue = resolveBoundElement(
+          descriptor.layers.find((layer) => layer.id === id)!,
+          previousData,
+        );
+        if (
+          nextValue?.type === 'text' &&
+          previousValue.type === 'text' &&
+          nextValue.clock?.manualValue !== previousValue.clock?.manualValue
+        ) {
+          const event: ClockTimerEvent = {
+            timestamp: (Math.max(0, startFrame - clock.originFrame) * 1000) / descriptor.frameRate,
+            command: 'set-value',
+            value: nextValue.clock!.manualValue,
+          };
+          clock.events.push(event);
+          ownedClockEvents.add(event);
+        }
+      }
       const previousCharts = mountedCharts.get(previous);
       for (const layer of descriptor.layers) {
         const element = content.get(layer.id);
@@ -623,9 +677,14 @@ export function mountTransitionLogicComposition(options: {
     setOnAir(next, frame) {
       if (next === onAir || disposed) return;
       onAir = next;
-      const timestamp = (Math.max(0, frame - mount.startFrame) * 1000) / descriptor.frameRate;
-      for (const clock of clocks.values())
-        clock.events.push({ timestamp, command: next ? 'take-in' : 'take-out' });
+      for (const clock of clocks.values()) {
+        if (clock.onAir === next) continue;
+        clock.onAir = next;
+        clock.events.push({
+          timestamp: (Math.max(0, frame - clock.originFrame) * 1000) / descriptor.frameRate,
+          command: next ? 'take-in' : 'take-out',
+        });
+      }
       if (!next) {
         loopPlayback.clear();
         rules.pointerChanged(null, data);
@@ -660,9 +719,45 @@ export function mountTransitionLogicComposition(options: {
         frame,
       );
     },
-    customAction(actionId, frame, skipAnimation = false) {
+    customAction(actionId, frame, skipAnimation = false, executeTimer = true) {
       if (disposed || !onAir) return;
       currentFrame = frame;
+      const clockAction = executeTimer ? parseClockTimerActionId(actionId) : null;
+      if (clockAction)
+        for (const layer of descriptor.layers) {
+          if (
+            hiddenLayers?.has(layer.id) ||
+            (clockAction.layerId !== layer.id &&
+              clockAction.layerId !== layer.collectionItem?.prototypeLayerId)
+          )
+            continue;
+          const clock = clocks.get(layer.id);
+          if (clock) {
+            const timestamp =
+              (Math.max(0, frame - clock.originFrame) * 1000) / descriptor.frameRate;
+            clock.events.push({
+              timestamp,
+              command: clockAction.command,
+            });
+            if (skipAnimation) {
+              const resolved = content.get(layer.id)! as TextElement;
+              const base = {
+                ...resolved,
+                clock: { ...resolved.clock!, manualValue: clock.base.clock!.manualValue },
+              };
+              const value = clockTimerStateAtTime(
+                normalizeClockTimerSettings(base.clock),
+                timestamp,
+                clock.events,
+                true,
+              );
+              settledTexts.set(
+                layer.id,
+                JSON.stringify(resolveClockTimerText(base, value.valueMs)),
+              );
+            }
+          }
+        }
       scheduleRules(rules.eventFired('custom-action', data, { eventId: actionId }), frame);
       for (const layer of descriptor.layers) {
         const resolved = content.get(layer.id);
@@ -781,13 +876,14 @@ export function mountTransitionLogicComposition(options: {
           ...resolved,
           clock: { ...resolved.clock, manualValue: clock.base.clock!.manualValue },
         };
+        const clockMs = (Math.max(0, frame - clock.originFrame) * 1000) / descriptor.frameRate;
         clockDisplays.set(
           id,
           resolveClockTimerText(
             base,
             clockTimerStateAtTime(
               normalizeClockTimerSettings(base.clock),
-              elapsedMs,
+              clockMs,
               clock.events,
               true,
             ).valueMs,
@@ -795,7 +891,7 @@ export function mountTransitionLogicComposition(options: {
         );
         clockSnapshots.set(
           id,
-          clockTimerTextAnimationAtTime(base, elapsedMs, descriptor.frameRate, clock.events, true),
+          clockTimerTextAnimationAtTime(base, clockMs, descriptor.frameRate, clock.events, true),
         );
       }
       const modifierContext = { timestampMs: elapsedMs, clockText: clockDisplays };
@@ -890,6 +986,7 @@ export function mountTransitionLogicComposition(options: {
       mountedRules.delete(mount);
       mountedLoops.delete(mount);
       mountedCharts.delete(mount);
+      mountedClocks.delete(mount);
       disposePointer();
       for (const timer of clickTimers) clearTimeout(timer);
       clickTimers.clear();
@@ -905,6 +1002,7 @@ export function mountTransitionLogicComposition(options: {
   mountedRules.set(mount, rules);
   mountedLoops.set(mount, loopPlayback);
   mountedCharts.set(mount, chartHistory);
+  mountedClocks.set(mount, clocks);
   try {
     mountContent();
     setLottieDeterministicRendering(root, Boolean(options.deterministic));

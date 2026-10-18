@@ -1,4 +1,5 @@
 import type {
+  CompiledGraphicDescriptor,
   CompiledTransitionLogicDescriptor,
   CompiledTransitionLogicTemplate,
   CoordinatedPlayoutSnapshot,
@@ -19,6 +20,9 @@ import type {
   UpdateActionParams,
 } from '@ograf-editor/ograf-types';
 import {
+  clockTimerActionId,
+  parseClockTimerActionId,
+  remapClockTimerActionId,
   createTransitionLogicSession,
   prepareTransitionLogicDefinition,
   reduceTransitionLogic,
@@ -87,6 +91,15 @@ const snapshotKey = (selection: TransitionLogicSelection) =>
   JSON.stringify([selection.instanceId, selection.requestId]);
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function ownsClock(descriptor: CompiledGraphicDescriptor, layerId: string): boolean {
+  return [
+    ...descriptor.layers,
+    ...(descriptor.collections ?? []).flatMap((collection) =>
+      collection.capacity > 0 ? collection.prototypeLayers : [],
+    ),
+  ].some((layer) => layer.id === layerId && layer.element.type === 'text' && layer.element.clock);
+}
 
 /** JSON data must retain its meaning when replayed or copied into a package. */
 function jsonCopy<T>(value: T, ancestors = new Set<object>()): T {
@@ -676,6 +689,67 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         !this.#definition!.states.some((state) => state.slotId === slotId && state.id === stateId))
     )
       throw new Error(`State ${String(stateId)} does not belong to slot ${slotId}.`);
+  }
+
+  #timerActionRoutes(
+    slotId: string,
+    selection: TransitionLogicSelection,
+    actionId: string,
+  ): Map<TransitionLogicMount, string> | null {
+    const timer = parseClockTimerActionId(actionId);
+    if (!timer) return null;
+    const template = this.#template(selection.templateId);
+    const routes = new Map<TransitionLogicMount, string>();
+    const shared = this.#definition!.sharedInstances.flatMap((instance) => {
+      const mount = this.#shared.get(instance.id);
+      const related = instance.slotId
+        ? instance.slotId === slotId
+        : this.#sharedData(instance.id, selection) !== null;
+      const source = this.#descriptor!.sharedInstances.find((entry) => entry.id === instance.id);
+      return mount && source && related && this.#activeShared.has(mount)
+        ? [{ instance, mount, descriptor: source.descriptor }]
+        : [];
+    });
+    let qualified: string[] | undefined;
+    try {
+      const value: unknown = JSON.parse(timer.layerId);
+      if (
+        Array.isArray(value) &&
+        value.length === 2 &&
+        value.every((part) => typeof part === 'string')
+      )
+        qualified = value;
+    } catch {
+      // Ordinary layer IDs are not instance-qualified shared keys.
+    }
+    const aliases = template.sharedLayers.filter((link) => link.layerId === timer.layerId);
+    if (qualified) {
+      const target = shared.find((entry) => entry.instance.id === qualified[0]);
+      if (target && ownsClock(target.descriptor, qualified[1]!))
+        routes.set(target.mount, clockTimerActionId(qualified[1]!, timer.command));
+    } else if (aliases.length) {
+      for (const link of aliases) {
+        const target = shared.find((entry) => entry.instance.id === link.instanceId);
+        if (target && ownsClock(target.descriptor, link.sourceLayerId))
+          routes.set(
+            target.mount,
+            remapClockTimerActionId(actionId, new Map([[link.layerId, link.sourceLayerId]])),
+          );
+      }
+    } else if (ownsClock(template.descriptor, timer.layerId)) {
+      const mount = this.#mounts.get(snapshotKey(selection));
+      if (mount) routes.set(mount, actionId);
+    } else {
+      const targets = shared.filter((entry) => ownsClock(entry.descriptor, timer.layerId));
+      if (targets.length > 1)
+        throw new Error(
+          `Timer action ${actionId} is ambiguous in lane ${slotId}. Select an instance-specific action.`,
+        );
+      if (targets[0]) routes.set(targets[0].mount, actionId);
+    }
+    if (!routes.size)
+      throw new Error(`Unknown or inactive timer action ${actionId} in lane ${slotId}.`);
+    return routes;
   }
 
   #slotLoopMounts(slotId: string): TransitionLogicMount[] {
@@ -2016,7 +2090,11 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           `Cannot run a template action while lane ${payload.slotId} is Off or leaving.`,
         );
       const template = this.#template(selection.templateId);
-      if (!template.descriptor.customActions.some((action) => action.id === payload.actionId))
+      const timerRoutes = this.#timerActionRoutes(payload.slotId, selection, payload.actionId);
+      if (
+        !timerRoutes &&
+        !template.descriptor.customActions.some((action) => action.id === payload.actionId)
+      )
         throw new Error(
           `Unknown template custom action ${payload.actionId} in lane ${payload.slotId}.`,
         );
@@ -2033,6 +2111,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         await this.#readyVisible();
       }
       const mounts = new Set<TransitionLogicMount>([
+        ...(timerRoutes?.keys() ?? []),
         ...[this.#mounts.get(snapshotKey(selection))].filter(
           (mount): mount is TransitionLogicMount => !!mount,
         ),
@@ -2041,8 +2120,17 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           return mount && this.#activeShared.has(mount) ? [mount] : [];
         }),
       ]);
-      for (const mount of mounts)
-        mount.customAction?.(payload.actionId, this.#frame, Boolean(params.skipAnimation));
+      for (const mount of mounts) {
+        const target = timerRoutes?.get(mount);
+        if (timerRoutes && !target)
+          mount.customAction?.(payload.actionId, this.#frame, Boolean(params.skipAnimation), false);
+        else
+          mount.customAction?.(
+            target ?? payload.actionId,
+            this.#frame,
+            Boolean(params.skipAnimation),
+          );
+      }
       this.#record({ type: 'customAction', params }, this.#frame);
       this.#render(this.#frame);
       this.#publish(true);

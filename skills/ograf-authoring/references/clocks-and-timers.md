@@ -63,6 +63,37 @@ and pauses; Restart restores it and runs. IDs remain stable across source/mode c
 system clocks and manual values ignore timer commands. Copies and component instances remap
 these references to their own layer IDs.
 
+### Coordinated template sets
+
+Coordinated output exposes the same generated commands through the standard OGraf
+`template.action` custom action. First take the template containing the timer on air, then send:
+
+```js
+await graphic.customAction({
+  id: 'template.action',
+  payload: {
+    slotId: 'your-lane-id',
+    actionId: 'clock:' + encodeURIComponent('your-layer-id') + ':start',
+  },
+});
+```
+
+Use `pause`, `reset` or `restart` in place of `start`. Start resumes accumulated time; Pause freezes
+the value; Reset restores the authored initial value and pauses; Restart restores it and runs.
+Read the generated action IDs from the template descriptor or packaged operator guide rather than
+guessing a layer ID. The action dropdown contains labeled timer commands alongside authored actions,
+with a valid lane/action default. A conditional-aware host filters this list when the lane changes.
+The list combines that lane's templates, so the chosen command must belong to its active template.
+Unknown or inactive targets are rejected; issuing a timer command does not take a template on air
+or change transition timing and dependencies. System clocks and manual sources continue to ignore
+timer commands, preserving their existing behavior.
+
+Coordinated timers use the shared playout clock. Non-real-time scheduled commands and replayed
+seeks use the same event times, including backward/repeated `goToTime` sampling; do not drive
+offline timer values with wall time. Existing formatting, bindings, paints and update Text FX stay
+on the normal text renderer. Standard OGraf `customActions`/GDD describe the controls; conditional
+dropdown filtering is a controller UI capability, not an additional graphic runtime requirement.
+
 Use existing `element.textAnimation`, with a non-`none` type and `replayOnUpdate:true`, to animate
 displayed-value changes. `flip` rotates segments around the horizontal axis; `blur` fades from
 blurred to sharp; `rotate` turns segments in from a quarter rotation; `stretch` expands them

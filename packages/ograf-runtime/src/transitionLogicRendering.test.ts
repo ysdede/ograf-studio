@@ -10,6 +10,7 @@ import {
   createChartElement,
   parseChartData,
   normalizeClockTimerSettings,
+  clockTimerActionId,
   type Element,
 } from '@ograf-editor/scene-model';
 
@@ -774,6 +775,297 @@ describe('coordinated composition rendering', () => {
     rendered.render(100, [], false);
     expect(mock.text.mock.lastCall?.[1].content).toBe('12:00:02');
     rendered.dispose();
+  });
+
+  it('replays start, pause, reset and restart from mount-local time with repeated and backward sampling', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-up',
+          format: 'ss.SSS',
+          autoStart: false,
+        }),
+      }),
+    );
+    timer.id = 'timer:main / 1';
+    const rendered = mount([timer], { startFrame: 100, deterministic: true });
+    await rendered.ready;
+    rendered.setOnAir(true, 100);
+    const sample = (frame: number) => {
+      rendered.render(frame, [], false);
+      return mock.text.mock.lastCall?.[1].content;
+    };
+    rendered.customAction!(clockTimerActionId(timer.id, 'start'), 125);
+    expect(sample(175)).toBe('01.000');
+    rendered.customAction!(clockTimerActionId(timer.id, 'pause'), 175);
+    expect(sample(250)).toBe('01.000');
+    rendered.customAction!(clockTimerActionId(timer.id, 'reset'), 250);
+    expect(sample(275)).toBe('00.000');
+    rendered.customAction!(clockTimerActionId(timer.id, 'restart'), 300);
+    expect(sample(375)).toBe('01.500');
+    expect(sample(150)).toBe('00.500');
+    expect(sample(375)).toBe('01.500');
+    rendered.setOnAir(false, 375);
+    rendered.customAction!(clockTimerActionId(timer.id, 'restart'), 400);
+    expect(sample(450)).toBe('01.500');
+    rendered.dispose();
+  });
+
+  it('keeps a paused timer and its original event origin through same-template data snapshots', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({ mode: 'count-up', format: 'ss', autoStart: true }),
+      }),
+    );
+    const previous = mount([timer], { startFrame: 50, data: { headline: 'Before' } });
+    await previous.ready;
+    previous.setOnAir(true, 50);
+    previous.customAction!(clockTimerActionId(timer.id, 'pause'), 150);
+    const next = mount([timer], { startFrame: 175, data: { headline: 'After' } });
+    await next.ready;
+    next.inheritRules(previous, { headline: 'Before' });
+    next.startFrame = 200;
+    next.setOnAir(true, 200);
+    next.render(300, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('02');
+    next.customAction!(clockTimerActionId(timer.id, 'start'), 300);
+    next.render(350, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('03');
+    previous.dispose();
+    next.dispose();
+  });
+
+  it('settles skipped timer command updates while later ticks keep their rolling animation', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-up',
+          format: 'ss',
+          autoStart: true,
+        }),
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-up',
+          durationFrames: 20,
+          replayOnUpdate: true,
+        },
+      }),
+    );
+    const rendered = mount([timer], { deterministic: true });
+    await rendered.ready;
+    rendered.setOnAir(true, 0);
+    rendered.render(105, [], false);
+    rendered.customAction!(clockTimerActionId(timer.id, 'restart'), 105, true);
+    rendered.render(105, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('00');
+    expect(mock.text.mock.lastCall?.[2]).toBe(20);
+    rendered.render(160, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('01');
+    expect(mock.text.mock.lastCall?.[2]).toBeCloseTo(5, 1);
+    rendered.dispose();
+  });
+
+  it('preserves timer bindings, rolling updates and command-triggered Rules and Text FX', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-down',
+          initialValueMs: 10000,
+          format: 'ss',
+          autoStart: false,
+        }),
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-down',
+          durationFrames: 20,
+          replayOnUpdate: true,
+        },
+      }),
+    );
+    timer.bindings = [{ dataKey: 'label', targetProperty: 'content' }];
+    const startId = clockTimerActionId(timer.id, 'start');
+    timer.visualRules = [
+      {
+        id: 'timer-started',
+        name: 'Timer started',
+        enabled: true,
+        trigger: 'custom-action',
+        eventId: startId,
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        value: '',
+        actions: [
+          { type: 'set-data', fieldId: 'started', dataKey: 'started', mode: 'set', value: true },
+        ],
+      },
+    ];
+    const title = layer(
+      createTextElement({
+        content: 'Ready',
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-up',
+          durationFrames: 20,
+          customActionId: startId,
+          replayOnUpdate: false,
+        },
+      }),
+    );
+    title.id = 'title';
+    const work: TransitionLogicRuleWork[] = [];
+    const changed = vi.fn();
+    const rendered = mount([timer, title], {
+      deterministic: true,
+      data: { label: 'Bound' },
+      scheduleRule: (entry) => work.push(entry),
+      ruleDataChanged: changed,
+    });
+    await rendered.ready;
+    rendered.setOnAir(true, 0);
+    rendered.customAction!(startId, 50);
+    expect(work.shift()!.run()).toEqual([]);
+    expect(changed).toHaveBeenLastCalledWith({ started: true }, 50);
+    rendered.render(105, [], false);
+    const timerText = mock.text.mock.calls
+      .filter(([host]) => host.dataset.transitionLayerId === timer.id)
+      .at(-1)!;
+    expect(timerText[1].content).toBe('09');
+    expect(timerText[2]).toBeCloseTo(5, 1);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('Ready');
+    expect(mock.text.mock.lastCall?.[2]).toBe(55);
+    expect(timer.element.type === 'text' && timer.element.content).not.toBe('09');
+    rendered.dispose();
+  });
+
+  it('targets collection timer prototypes together and expanded timer IDs individually', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-up',
+          format: 'ss',
+          autoStart: false,
+        }),
+      }),
+    );
+    const compiled = descriptor([]);
+    compiled.collections = [
+      {
+        id: 'timers',
+        name: 'Timers',
+        dataKey: 'items',
+        prototypeLayers: [timer],
+        capacity: 2,
+        overflow: 'truncate',
+        offsetPerItem: { x: 0, y: 40 },
+        itemKeyPath: [],
+        sortPath: [],
+        sortDirection: 'none',
+        pageSize: 0,
+        page: 0,
+      },
+    ];
+    const rendered = mount([], {
+      descriptor: compiled,
+      data: { items: [{}, {}] },
+      deterministic: true,
+    });
+    await rendered.ready;
+    rendered.setOnAir(true, 0);
+    rendered.customAction!(clockTimerActionId(timer.id, 'start'), 50);
+    rendered.customAction!(clockTimerActionId('timers::0::text', 'pause'), 100);
+    rendered.render(150, [], false);
+    expect(
+      mock.text.mock.calls
+        .slice(-2)
+        .map(([host, element]) => [host.dataset.transitionLayerId, element.content]),
+    ).toEqual([
+      ['timers::0::text', '01'],
+      ['timers::1::text', '02'],
+    ]);
+    rendered.dispose();
+  });
+
+  it('broadcasts timer-ID Rules without executing a timer assigned to a different routed mount', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-up',
+          format: 'ss',
+          autoStart: false,
+        }),
+      }),
+    );
+    const actionId = clockTimerActionId(timer.id, 'start');
+    timer.visualRules = [
+      {
+        id: 'started-elsewhere',
+        name: 'Started elsewhere',
+        enabled: true,
+        trigger: 'custom-action',
+        eventId: actionId,
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        value: '',
+        actions: [
+          { type: 'set-data', fieldId: 'received', dataKey: 'received', mode: 'set', value: true },
+        ],
+      },
+    ];
+    const work: TransitionLogicRuleWork[] = [];
+    const changed = vi.fn();
+    const rendered = mount([timer], {
+      deterministic: true,
+      scheduleRule: (entry) => work.push(entry),
+      ruleDataChanged: changed,
+    });
+    await rendered.ready;
+    rendered.setOnAir(true, 0);
+    rendered.customAction!(actionId, 50, false, false);
+    expect(work.shift()!.run()).toEqual([]);
+    expect(changed).toHaveBeenLastCalledWith({ received: true }, 50);
+    rendered.render(150, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('00');
+    rendered.dispose();
+  });
+
+  it('keeps bound manual timer history and rolling text on the original origin after an update', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-up',
+          source: 'manual',
+          format: 'ss',
+          manualValue: 1000,
+        }),
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-up',
+          durationFrames: 20,
+          replayOnUpdate: true,
+        },
+      }),
+    );
+    timer.bindings = [{ dataKey: 'value', targetProperty: 'clock.manualValue' }];
+    const before = mount([timer], { startFrame: 0, data: { value: 1000 } });
+    await before.ready;
+    before.setOnAir(true, 0);
+    before.setData({ value: 2000 }, 50);
+    const after = mount([timer], { startFrame: 100, data: { value: 3000 } });
+    await after.ready;
+    after.inheritRules(before, { value: 2000 });
+    after.startFrame = 150;
+    after.setOnAir(true, 150);
+    after.render(155, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('03');
+    expect(mock.previous.mock.lastCall?.[1].content).toBe('02');
+    expect(mock.text.mock.lastCall?.[2]).toBe(5);
+    after.render(55, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('02');
+    expect(mock.previous.mock.lastCall?.[1].content).toBe('01');
+    before.dispose();
+    after.dispose();
   });
 
   it('preserves preceding text for rolling updates and settles skipAnimation', async () => {
