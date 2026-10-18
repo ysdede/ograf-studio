@@ -228,8 +228,18 @@ default. A conditional-aware form host filters the state list and selects the ne
 when the operator changes lanes; `stateId:""` remains valid Off in every lane. In the local Devtool
 integration, changing lanes selects its first state (or Off for an empty lane); choosing Off within
 the current lane is preserved. Loading a valid supplied payload does not rewrite its state.
+`template.action` and `loop.pause`/`loop.resume`/`loop.next` use labeled `actionId` and `groupId`
+selects with defaults. Their lane lists include only lanes with executable authored actions or
+timed loop groups; conditional branches narrow targets to that lane. Defaults use the first
+supported lane in lane order and its first target. Each list is the union of relevant targets across that
+lane's states, not a live list of the currently on-air template. Take the matching template on air
+before submitting its action or loop command; the runtime checks the active template. If the set
+has no executable authored actions or controllable timed loop groups, the corresponding manifest
+commands and duration entries are omitted. Untimed lifecycle loops are not controllable groups,
+and generated clock start/pause/reset/restart commands remain unsupported in coordinated output.
+The runtime API remains unchanged.
 Controllers that do not interpret conditional forms can retain the flat union dropdown. Select
-matching lane/state IDs there; schema defaults alone do not change submitted values, and the
+matching lane/target IDs there; schema defaults alone do not change submitted values, and the
 runtime still validates lane membership. The optional local OGraf Devtool integration is described
 in the repository's `docs/guides/devtool-conditional-actions.md`.
 Clear's form defaults to that lane; API callers can still omit `slotId` to clear all lanes. A standard

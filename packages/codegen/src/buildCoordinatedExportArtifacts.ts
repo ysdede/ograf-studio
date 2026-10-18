@@ -1,11 +1,13 @@
 import {
   OGRAF_MANIFEST_SCHEMA_URL,
+  type CompiledGraphicDescriptor,
   type CompiledTransitionLogicDescriptor,
   type OGrafManifest,
 } from '@ograf-editor/ograf-types';
 import {
   compositionWithShaderParameterFields,
   compositionPlayoutActionErrors,
+  clockTimerActionId,
   createComposition,
   createProject,
   isMediaPaint,
@@ -402,7 +404,131 @@ function controlSchema(
   };
 }
 
-function operatorReadme(descriptor: CompiledTransitionLogicDescriptor): string {
+interface LaneCommandTargets {
+  slotId: string;
+  name: string;
+  targets: Array<{ id: string; label: string }>;
+}
+
+/** Match the template/shared mounts the coordinator actually dispatches these commands to. */
+function coordinatedCommandTargets(descriptor: CompiledTransitionLogicDescriptor): {
+  actions: LaneCommandTargets[];
+  loops: LaneCommandTargets[];
+} {
+  const actions: LaneCommandTargets[] = [];
+  const loops: LaneCommandTargets[] = [];
+  const layersFor = (graphic: CompiledGraphicDescriptor) => [
+    ...graphic.layers,
+    ...(graphic.collections ?? []).flatMap((collection) =>
+      collection.capacity > 0 ? collection.prototypeLayers : [],
+    ),
+  ];
+  for (const slot of [...descriptor.definition.slots].sort((a, b) => a.order - b.order)) {
+    const actionLabels = new Map<string, Set<string>>();
+    const loopLabels = new Map<string, Set<string>>();
+    const add = (labels: Map<string, Set<string>>, id: string, label: string) =>
+      labels.set(id, new Set([...(labels.get(id) ?? []), label]));
+    const templates = descriptor.definition.states
+      .filter((state) => state.slotId === slot.id)
+      .map((state) => ({
+        state,
+        template: descriptor.templates.find((template) => template.id === state.templateId)!,
+      }));
+    for (const { state, template } of templates) {
+      const layers = layersFor(template.descriptor);
+      // Generated timer controls are not implemented by coordinated mounts. Do not advertise
+      // accepted-but-inert commands; ordinary authored Rules/Text FX actions remain available.
+      const clockIds = new Set(
+        layers.flatMap((layer) =>
+          layer.element.type === 'text' && layer.element.clock
+            ? (['start', 'pause', 'reset', 'restart'] as const).map((command) =>
+                clockTimerActionId(layer.id, command),
+              )
+            : [],
+        ),
+      );
+      for (const action of template.descriptor.customActions)
+        if (!clockIds.has(action.id))
+          add(actionLabels, action.id, `${state.name} / ${action.name}`);
+      const hidden = new Set(template.sharedLayers.map((layer) => layer.layerId));
+      for (const layer of layers)
+        if (!hidden.has(layer.id) && layer.loop?.timing)
+          add(loopLabels, layer.loop.timing.groupId, `${state.name} / ${layer.loop.name}`);
+    }
+    for (const instance of descriptor.definition.sharedInstances) {
+      const related = instance.slotId
+        ? instance.slotId === slot.id
+        : templates.some(
+            ({ template }) =>
+              template.sharedLayers.some((link) => link.instanceId === instance.id) ||
+              template.sharedDataBindings.some((link) => link.instanceId === instance.id),
+          );
+      if (!related || !templates.length) continue;
+      const shared = descriptor.sharedInstances.find((shared) => shared.id === instance.id)!;
+      for (const layer of layersFor(shared.descriptor))
+        if (layer.loop?.timing)
+          add(loopLabels, layer.loop.timing.groupId, `${instance.name} / ${layer.loop.name}`);
+    }
+    const targetList = (labels: Map<string, Set<string>>): LaneCommandTargets => ({
+      slotId: slot.id,
+      name: slot.name,
+      targets: [...labels].map(([id, names]) => ({ id, label: [...names].join(' · ') })),
+    });
+    if (actionLabels.size) actions.push(targetList(actionLabels));
+    if (loopLabels.size) loops.push(targetList(loopLabels));
+  }
+  return { actions, loops };
+}
+
+function laneCommandSchema(
+  lanes: LaneCommandTargets[],
+  field: 'actionId' | 'groupId',
+  title: string,
+  withData = false,
+): Record<string, unknown> {
+  const first = lanes[0]!;
+  const targetSelect = (targets: LaneCommandTargets['targets']) => ({
+    type: 'string',
+    title,
+    enum: [...new Set(targets.map((target) => target.id))],
+    default: targets[0]!.id,
+    gddType: 'select',
+    gddOptions: { labels: Object.fromEntries(targets.map((target) => [target.id, target.label])) },
+  });
+  return {
+    type: 'object',
+    properties: {
+      slotId: {
+        type: 'string',
+        title: 'Lane',
+        enum: lanes.map((lane) => lane.slotId),
+        default: first.slotId,
+        gddType: 'select',
+        gddOptions: { labels: Object.fromEntries(lanes.map((lane) => [lane.slotId, lane.name])) },
+      },
+      [field]: targetSelect(lanes.flatMap((lane) => lane.targets)),
+      ...(withData ? { data: { type: 'object', properties: {}, additionalProperties: true } } : {}),
+    },
+    allOf: lanes.map((lane) => ({
+      type: 'object',
+      properties: {},
+      if: {
+        type: 'object',
+        properties: { slotId: { type: 'string', const: lane.slotId } },
+        required: ['slotId'],
+      },
+      // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+      then: { type: 'object', properties: { [field]: targetSelect(lane.targets) } },
+    })),
+    required: ['slotId', field],
+    additionalProperties: false,
+  };
+}
+
+function operatorReadme(
+  descriptor: CompiledTransitionLogicDescriptor,
+  commands: ReturnType<typeof coordinatedCommandTargets>,
+): string {
   const lines = [
     `# ${descriptor.name} — coordinated OGraf graphic`,
     '',
@@ -467,15 +593,47 @@ function operatorReadme(descriptor: CompiledTransitionLogicDescriptor): string {
     JSON.stringify({ id: 'transition.clear', payload: { slotId } }, null, 2),
     '```',
     '',
-    'Run an authored custom action on the template currently on air in one slot (the actionId is listed in its compiled template descriptor). Its Rules and Text FX use the coordinator clock:',
-    '',
-    '```json',
-    JSON.stringify(
-      { id: 'template.action', payload: { slotId, actionId: 'show-advertising' } },
-      null,
-      2,
-    ),
-    '```',
+    ...(commands.actions.length
+      ? [
+          'Run an authored custom action after taking its matching template on air. The exported controls list the available actions for each lane. Its Rules and Text FX use the coordinator clock:',
+          '',
+          '```json',
+          JSON.stringify(
+            {
+              id: 'template.action',
+              payload: {
+                slotId: commands.actions[0]!.slotId,
+                actionId: commands.actions[0]!.targets[0]!.id,
+              },
+            },
+            null,
+            2,
+          ),
+          '```',
+          '',
+        ]
+      : []),
+    ...(commands.loops.length
+      ? [
+          'Control an authored timed loop after taking its matching template on air. Use loop.resume or loop.next with the same lane and group to resume or advance it:',
+          '',
+          '```json',
+          JSON.stringify(
+            {
+              id: 'loop.pause',
+              payload: {
+                slotId: commands.loops[0]!.slotId,
+                groupId: commands.loops[0]!.targets[0]!.id,
+              },
+            },
+            null,
+            2,
+          ),
+          '```',
+          '',
+        ]
+      : []),
+    'Action and loop choices include the available targets across each lane’s template states. Take the matching state on air before sending a command. Commands without any supported targets are omitted from this package’s controls.',
     '',
     'A new request waits for resource readiness. When a transition is running, the latest pending request follows it. Shared component instances persist across template changes.',
     '',
@@ -1062,6 +1220,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
       ]),
     },
   };
+  const commands = coordinatedCommandTargets(transitionDescriptor);
   const manifest: OGrafManifest & { v_ografTransitionLogic: { version: 1 } } = {
     $schema: OGRAF_MANIFEST_SCHEMA_URL,
     id: project.id,
@@ -1145,33 +1304,24 @@ export function buildCoordinatedExportArtifactsWithRuntime(
           additionalProperties: false,
         },
       },
-      {
-        id: 'template.action',
-        name: 'Run an on-air template action',
-        schema: {
-          type: 'object',
-          properties: {
-            slotId: structuredClone(slotSelect),
-            actionId: { type: 'string', minLength: 1, maxLength: 256 },
-            data: { type: 'object', properties: {}, additionalProperties: true },
-          },
-          required: ['slotId', 'actionId'],
-          additionalProperties: false,
-        },
-      },
-      ...(['pause', 'resume', 'next'] as const).map((action) => ({
-        id: `loop.${action}`,
-        name: `${action === 'next' ? 'Advance' : action === 'pause' ? 'Pause' : 'Resume'} a loop group`,
-        schema: {
-          type: 'object' as const,
-          properties: {
-            slotId: structuredClone(slotSelect),
-            groupId: { type: 'string' as const, minLength: 1, maxLength: 256 },
-          },
-          required: ['slotId', 'groupId'],
-          additionalProperties: false,
-        },
-      })),
+      ...(commands.actions.length
+        ? [
+            {
+              id: 'template.action',
+              name: 'Run an on-air template action',
+              description: 'Take the matching template on air before running its action.',
+              schema: laneCommandSchema(commands.actions, 'actionId', 'Action', true),
+            },
+          ]
+        : []),
+      ...(commands.loops.length
+        ? (['pause', 'resume', 'next'] as const).map((action) => ({
+            id: `loop.${action}`,
+            name: `${action === 'next' ? 'Advance' : action === 'pause' ? 'Pause' : 'Resume'} a loop group`,
+            description: 'Take the matching template on air before controlling its loop group.',
+            schema: laneCommandSchema(commands.loops, 'groupId', 'Loop group'),
+          }))
+        : []),
     ],
     actionDurations: [
       { type: 'playAction', duration: -1 },
@@ -1180,10 +1330,16 @@ export function buildCoordinatedExportArtifactsWithRuntime(
       { type: 'customAction', customActionId: 'transition.take', duration: -1 },
       { type: 'customAction', customActionId: 'transition.out', duration: -1 },
       { type: 'customAction', customActionId: 'transition.clear', duration: 0 },
-      { type: 'customAction', customActionId: 'template.action', duration: -1 },
-      { type: 'customAction', customActionId: 'loop.pause', duration: 0 },
-      { type: 'customAction', customActionId: 'loop.resume', duration: 0 },
-      { type: 'customAction', customActionId: 'loop.next', duration: 0 },
+      ...(commands.actions.length
+        ? [{ type: 'customAction' as const, customActionId: 'template.action', duration: -1 }]
+        : []),
+      ...(commands.loops.length
+        ? (['pause', 'resume', 'next'] as const).map((action) => ({
+            type: 'customAction' as const,
+            customActionId: `loop.${action}`,
+            duration: 0,
+          }))
+        : []),
     ],
     renderRequirements: [
       {
@@ -1206,7 +1362,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
   };
   resources.set('README.md', {
     path: 'README.md',
-    data: operatorReadme(transitionDescriptor),
+    data: operatorReadme(transitionDescriptor, commands),
     base64: false,
     mimeType: 'text/markdown',
   });

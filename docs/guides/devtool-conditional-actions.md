@@ -45,6 +45,28 @@ current lane is preserved. Loading a valid supplied payload does not rewrite its
 state; automatic selection happens when the operator changes lanes. Other action
 fields and payloads retain their existing behavior.
 
+## Authored actions and loop groups
+
+**Run an on-air template action** and the loop **Pause**, **Resume**, and **Advance**
+commands also use dropdowns for `actionId` and `groupId`. Each command's **Lane**
+list contains only lanes with executable authored actions or controllable timed
+loop groups. Defaults select the first supported lane in lane order and its first
+target. Changing lanes filters the target list and selects its default in a
+conditional-aware form.
+
+The choices combine targets from the relevant template states in that lane.
+The static manifest does not know which template is currently on air: take the
+matching template before running its action or loop command. The runtime checks
+the current on-air template and rejects an unavailable target. These dropdowns
+do not activate a template or change transition timing.
+
+If no executable authored template actions exist in the set, that manifest command
+and its duration entry are omitted. If no controllable timed loop groups exist,
+the three loop commands and their duration entries are omitted. Untimed lifecycle
+loops do not become controllable groups. Generated clock start/pause/reset/restart
+commands remain unsupported in coordinated output and are not offered as authored
+template actions. The underlying runtime API retains its existing contract.
+
 **Clear** is unchanged: its form defaults to one lane, while API callers can omit
 `slotId` to clear every lane. The integration does not change transition timing,
 dependencies, or runtime action semantics.
