@@ -1,10 +1,15 @@
 import JSZip from 'jszip';
 import { exportFailure } from './certifiedArtifactSave';
-import { type ExportArtifacts, type ExportProfile } from '@ograf-editor/codegen';
+import {
+  withExportThumbnail,
+  type ExportArtifacts,
+  type ExportProfile,
+} from '@ograf-editor/codegen';
 import { certifyExportArtifacts, type OGrafCompatibilityResult } from './ografCompatibility';
 import type { ProjectSetDocument } from './projectSet';
 export { buildCoordinatedProjectSetArtifacts } from './coordinatedCompile';
 import { buildCoordinatedProjectSetArtifactsTask } from './coordinatedCompileTask';
+import { createCoordinatedThumbnail } from './coordinatedThumbnail';
 
 export interface CertifiedCoordinatedPackage {
   artifacts: ExportArtifacts;
@@ -25,6 +30,15 @@ export async function createCertifiedCoordinatedPackage(
     if (!artifacts.valid || artifacts.errors.length) throw new Error(artifacts.errors.join(' '));
   } catch (error) {
     throw exportFailure(error, 'compilation');
+  }
+  options.onProgress?.('thumbnail');
+  try {
+    const thumbnail = await createCoordinatedThumbnail(artifacts);
+    const bytes = new Uint8Array(await thumbnail.arrayBuffer());
+    const base64 = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+    artifacts = withExportThumbnail(artifacts, { id: artifacts.manifest.id }, base64);
+  } catch (error) {
+    throw exportFailure(error, 'thumbnail');
   }
   options.onProgress?.('certification');
   let compatibility: OGrafCompatibilityResult;

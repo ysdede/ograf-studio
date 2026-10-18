@@ -1029,6 +1029,39 @@ export function buildCoordinatedExportArtifactsWithRuntime(
     );
   const slotIds = definition.slots.map((slot) => slot.id);
   const stateIds = definition.states.map((state) => state.id);
+  // Custom-action forms initialize from schema defaults. Keep the initial lane/template pair
+  // consistent, including when a set starts with an empty lane, rather than sending empty IDs.
+  const defaultState = [...definition.slots]
+    .sort((a, b) => a.order - b.order)
+    .flatMap((slot) => definition.states.filter((state) => state.slotId === slot.id))
+    .at(0)!;
+  const slotSelect = {
+    type: 'string' as const,
+    title: 'Lane',
+    enum: slotIds,
+    default: defaultState.slotId,
+    gddType: 'select',
+    gddOptions: {
+      labels: Object.fromEntries(definition.slots.map((slot) => [slot.id, slot.name])),
+    },
+  };
+  const stateSelect = {
+    type: 'string' as const,
+    title: 'Template state',
+    description: 'Choose a state in the selected lane. Off takes that lane out.',
+    enum: ['', ...stateIds],
+    default: defaultState.id,
+    gddType: 'select',
+    gddOptions: {
+      labels: Object.fromEntries([
+        ['', 'Off'],
+        ...definition.states.map((state) => [
+          state.id,
+          `${definition.slots.find((slot) => slot.id === state.slotId)!.name} / ${state.name}`,
+        ]),
+      ]),
+    },
+  };
   const manifest: OGrafManifest & { v_ografTransitionLogic: { version: 1 } } = {
     $schema: OGRAF_MANIFEST_SCHEMA_URL,
     id: project.id,
@@ -1054,8 +1087,8 @@ export function buildCoordinatedExportArtifactsWithRuntime(
         schema: {
           type: 'object',
           properties: {
-            slotId: { type: 'string', enum: slotIds },
-            stateId: { type: 'string', enum: ['', ...stateIds] },
+            slotId: structuredClone(slotSelect),
+            stateId: stateSelect,
             data: { type: 'object', properties: {}, additionalProperties: true },
           },
           required: ['slotId', 'stateId'],
@@ -1067,7 +1100,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
         name: 'Take a slot out',
         schema: {
           type: 'object',
-          properties: { slotId: { type: 'string', enum: slotIds } },
+          properties: { slotId: structuredClone(slotSelect) },
           required: ['slotId'],
           additionalProperties: false,
         },
@@ -1075,9 +1108,11 @@ export function buildCoordinatedExportArtifactsWithRuntime(
       {
         id: 'transition.clear',
         name: 'Clear slots immediately',
+        description:
+          'Clear the selected lane immediately. API callers can omit slotId to clear all lanes.',
         schema: {
           type: 'object',
-          properties: { slotId: { type: 'string', enum: slotIds } },
+          properties: { slotId: structuredClone(slotSelect) },
           additionalProperties: false,
         },
       },
@@ -1087,7 +1122,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
         schema: {
           type: 'object',
           properties: {
-            slotId: { type: 'string', enum: slotIds },
+            slotId: structuredClone(slotSelect),
             actionId: { type: 'string', minLength: 1, maxLength: 256 },
             data: { type: 'object', properties: {}, additionalProperties: true },
           },
@@ -1101,7 +1136,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
         schema: {
           type: 'object' as const,
           properties: {
-            slotId: { type: 'string' as const, enum: slotIds },
+            slotId: structuredClone(slotSelect),
             groupId: { type: 'string' as const, minLength: 1, maxLength: 256 },
           },
           required: ['slotId', 'groupId'],

@@ -221,7 +221,13 @@ Use `template.action` (`{slotId,actionId,data?}`) for an authored custom action 
 active template. The public action ID is scoped by lane, so identical IDs in other templates do
 not collide. Preview & Export exposes these actions beneath each active lane's controls.
 The manifest declares defaults/data schemas and the package includes an operator guide with real
-IDs. Non-real-time output supports scheduled actions and backward/repeated `goToTime` seeking.
+IDs. Custom-action lane/state fields are standard GDD dropdowns with readable labels and a matching
+initial lane/state pair from the first populated lane. State labels include their lane; select a
+state belonging to the chosen lane. Changing one dropdown does not automatically change the other.
+Clear's form defaults to that lane; API callers can still omit `slotId` to clear all lanes. A standard
+manifest `thumbnails` entry references a packaged PNG rendered from the frozen coordinated artifacts;
+the thumbnail is included before exact-artifact certification and in the resulting package hash.
+Non-real-time output supports scheduled actions and backward/repeated `goToTime` seeking.
 Templates play authored per-layer IN/OUT tracks around their first on-air Step, including masks
 and effects; retained shared elements morph without replaying IN. Independent loops/text effects
 use the shared clock. Timed loop groups support hold-duration data and `loop.pause`, `loop.resume`,

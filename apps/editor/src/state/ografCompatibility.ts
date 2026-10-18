@@ -211,13 +211,13 @@ export async function canvasPixelSignatures(
   return { signatures, shaderCanvasCount, errors };
 }
 
-interface CertificationRealm {
+export interface CertificationRealm {
   frame: HTMLIFrameElement;
   window: Window;
   document: Document;
 }
 
-function createCertificationRealm(): CertificationRealm {
+export function createCertificationRealm(): CertificationRealm {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;
@@ -233,7 +233,7 @@ function createCertificationRealm(): CertificationRealm {
   return { frame, window: realmWindow, document: realmDocument };
 }
 
-async function importModuleInRealm(
+export async function importModuleInRealm(
   realm: CertificationRealm,
   moduleUrl: string,
 ): Promise<{ default?: CustomElementConstructor }> {
