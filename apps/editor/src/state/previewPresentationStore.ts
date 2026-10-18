@@ -5,9 +5,21 @@ interface PreviewPresentation {
 
 interface RegisteredPreview extends PreviewPresentation {
   clearFocusListener?: () => void;
+  clearFullscreenListener?: () => void;
 }
 
 let registeredPreview: RegisteredPreview | undefined;
+const fullscreenListeners = new Set<() => void>();
+
+function publishFullscreenChange(): void {
+  for (const listener of fullscreenListeners) listener();
+}
+
+/** Background editor work can yield to the actual preview document, including detached panes. */
+export function subscribePreviewPresentationFullscreen(listener: () => void): () => void {
+  fullscreenListeners.add(listener);
+  return () => fullscreenListeners.delete(listener);
+}
 
 /** A preview command must not change dock visibility underneath its fullscreen surface. */
 export function isPreviewPresentationFullscreen(): boolean {
@@ -19,10 +31,21 @@ export function isPreviewPresentationFullscreen(): boolean {
 export function registerPreviewPresentation(presentation: PreviewPresentation): () => void {
   const registration: RegisteredPreview = { ...presentation };
   registeredPreview?.clearFocusListener?.();
+  registeredPreview?.clearFullscreenListener?.();
   registeredPreview = registration;
+  const owner = registration.viewport.ownerDocument;
+  const onFullscreenChange = () => publishFullscreenChange();
+  owner.addEventListener('fullscreenchange', onFullscreenChange);
+  registration.clearFullscreenListener = () =>
+    owner.removeEventListener('fullscreenchange', onFullscreenChange);
+  publishFullscreenChange();
   return () => {
     registration.clearFocusListener?.();
-    if (registeredPreview === registration) registeredPreview = undefined;
+    registration.clearFullscreenListener?.();
+    if (registeredPreview === registration) {
+      registeredPreview = undefined;
+      publishFullscreenChange();
+    }
   };
 }
 

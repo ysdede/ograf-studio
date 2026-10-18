@@ -39,6 +39,9 @@ drive geometry or a matte, and Rules or transitions can reveal it. Verify expose
 with distinct values in the exported graphic's actual preview. Capture crawl repeat boundaries and
 dependent resize/takeover transitions as well as settled frames; a valid manifest cannot prove
 editorial behavior. See [export playback review](../skills/ograf-authoring/references/ograf-invariants.md#export-playback-review).
+MCP PNG/strip captures verify requested frames; they do not measure real-time switching latency.
+For modifier playback, also review fullscreen switching and the actual exported package using
+the [modifier data and lifecycle cases](../skills/ograf-authoring/references/modifiers.md#modifier-example-playback-review).
 
 Continuous ticker text uses `update_element.patch.crawl:{speedPixelsPerSecond,gap,direction}`;
 `crawl:null` removes it. The runtime repeats measured bound text, with a composition-pixel gap and

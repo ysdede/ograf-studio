@@ -6,6 +6,8 @@ user gesture. Closing or Dock back restores the original dock location. The Wind
 an already-detached pane. The main menu's **Preview** command opens fullscreen preview.
 For another monitor, move the detached Preview & Export window there and use its header's
 **Preview** button. Fullscreen preserves the current graphic instance and playback position.
+Templates and Transitions PNG thumbnail generation pauses while that preview is fullscreen and resumes with the
+latest pending project after exit, so hidden thumbnails do not compete with the animation.
 
 The semi-transparent fullscreen data panel shares Preview & Export's data values and automatic
 updates; boolean fields use checkboxes. **Show data**/**Hide data** remains accessible when the

@@ -48,7 +48,7 @@ function fakeViewport(): FakeViewport {
   result.element = {
     isConnected: true,
     getBoundingClientRect: () => ({ width: result.visible ? 800 : 0, height: 450 }),
-    ownerDocument: {
+    ownerDocument: Object.assign(new EventTarget(), {
       defaultView: {
         closed: false,
         getComputedStyle: () => ({ visibility: 'visible' }),
@@ -58,7 +58,7 @@ function fakeViewport(): FakeViewport {
         },
         cancelAnimationFrame: () => {},
       },
-    },
+    }),
     replaceChildren: (node: { id: string }) => {
       result.child = node.id;
     },

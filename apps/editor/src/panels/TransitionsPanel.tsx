@@ -18,6 +18,10 @@ import type {
 import { resolveProjectSetTemplate, type ProjectSetDocument } from '../state/projectSet';
 import { createTemplateThumbnail } from '../state/templateThumbnail';
 import {
+  createPreviewThumbnailQueue,
+  observePreviewThumbnailUrl,
+} from '../state/previewThumbnailQueue';
+import {
   addLayer,
   addTemplateToLayer,
   elementOwner,
@@ -156,36 +160,19 @@ function cellTitle(model: Model, cell: TransitionCell) {
 
 /* Thumbnails: rendered once per template revision, one at a time. */
 
-const thumbnails = new WeakMap<object, Promise<string>>();
-let thumbnailQueue: Promise<unknown> = Promise.resolve();
+const thumbnails = createPreviewThumbnailQueue<Blob>();
 
 function useTemplateThumbnail(snapshot: ProjectSetDocument, templateId: string): string | null {
   const template = snapshot.templates.find((entry) => entry.id === templateId);
-  const [url, setUrl] = useState<string | null>(null);
+  const [thumbnail, setThumbnail] = useState<{ template: object; url: string } | null>(null);
   useEffect(() => {
     if (!template) return;
-    let live = true;
-    let job = thumbnails.get(template);
-    if (!job) {
-      job = thumbnailQueue
-        .catch(() => undefined)
-        .then(async () =>
-          URL.createObjectURL(
-            await createTemplateThumbnail(resolveProjectSetTemplate(snapshot, templateId)),
-          ),
-        );
-      thumbnailQueue = job;
-      thumbnails.set(template, job);
-    }
-    job.then(
-      (next) => live && setUrl(next),
-      () => undefined,
+    const lease = thumbnails.acquire(template, () =>
+      createTemplateThumbnail(resolveProjectSetTemplate(snapshot, templateId)),
     );
-    return () => {
-      live = false;
-    };
+    return observePreviewThumbnailUrl(lease, (url) => setThumbnail({ template, url }));
   }, [snapshot, template, templateId]);
-  return url;
+  return thumbnail && thumbnail.template === template ? thumbnail.url : null;
 }
 
 /* Small shared pieces */

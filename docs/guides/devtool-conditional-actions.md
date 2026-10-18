@@ -66,6 +66,48 @@ permission regression cases with:
 node --test scripts/configureDevtoolRemoteConfig.test.mjs
 ```
 
+For reloadable links to graphics on ordinary file servers, also run:
+
+```sh
+node scripts/configureDevtoolRemoteRestore.mjs --devtool /path/to/ograf-devtool
+node --test scripts/configureDevtoolRemoteRestore.test.mjs
+```
+
+The upstream URL synchronizer replaces a manifest's `remoteUrl` with its resource
+folder, which cannot be rediscovered on a generic file server. This correction
+keeps the exact manifest in shared links, including through service-worker
+activation reloads, and preserves the current route, other query parameters, and
+fragment. Older folder-only links recover the manifest from their retained
+`/graphic/<manifest>.ograf.json` route before generic-folder discovery. Known
+GitHub, OGraf-server, and sample-pack discovery retain their normal behavior.
+The guarded script backs up `App.jsx` and `RemoteHandler.js` and copies
+`lib/remoteGraphicLocation.js`; rebuild and refresh the client afterward.
+
+Rapid renderer-setting changes can overlap imports, graphic loads, and disposal
+in the upstream preview host. This can append two graphic elements or let a
+delayed disposal remove the replacement. Install the request-ownership correction
+before rebuilding:
+
+```sh
+node scripts/configureDevtoolLoadLifecycle.mjs --devtool /path/to/ograf-devtool
+node --test scripts/configureDevtoolLoadLifecycle.test.mjs
+```
+
+The guarded integration updates `LayerHandler.js`, `Renderer.js`, and
+`GraphicTester.jsx`, and copies `renderer/graphicLoadLifecycle.js`. The latest
+request owns the host and its settings. Superseded imports never create a graphic
+instance; superseded instances detach immediately and are disposed once their
+load finishes. Delayed cleanup only touches its own instance. Previous
+non-real-time seeks cannot consume or reset the replacement's seek queue.
+Dynamic imports themselves are browser-managed and cannot be canceled.
+
+The regression suite reproduces the original duplicate-host failure using the
+upstream lifecycle excerpts, and checks delayed imports, loads, disposals,
+manifest responses, failures, and seek queues. The script backs up changed
+sources, is safe to apply repeatedly, and rejects unfamiliar upstream edits.
+This is a local Devtool host correction. It changes no exported graphic, schema,
+OGraf action semantics, validator, lifecycle checker, or test assertions.
+
 The conditional-form script updates the local action form (`GraphicAction.jsx`) and adds the
 conditional-form helper maintained in `scripts/integrations/ograf-devtool/`.
 Rebuild the Devtool client using that checkout's normal build command, then run:

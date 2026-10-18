@@ -137,6 +137,10 @@ not verify the artwork. Save original operator data and restore it after testing
 Keep the preview visible when capturing transitions. If a full-page capture omits offscreen
 graphics or catches an unsettled frame, retake the visible preview; mark the earlier evidence
 inconclusive instead of treating it as proof of success or a confirmed disappearance.
+Wait for each action to complete before naming its settled capture. Read the authored outgoing
+and incoming durations; a switch may intentionally play Out before In. Capture continuous motion
+or inspect a performance trace to diagnose stutter, since fixed-frame PNGs cannot measure it.
+For the six modifier examples, follow the state and data cases in [modifiers.md](./modifiers.md#modifier-example-playback-review).
 
 Run `ograf_validate_project` with `dataFieldUsage:true` on the resolved editable templates and inspect
 suspect targets. Change text and colors to visibly different values in the external controller,

@@ -166,3 +166,35 @@ under an outside container are arranged as children too.
 - Verify long, short, empty and restored text, live-data changes, duplicate/bypass/undo, packaged
   font readiness, repeated/backward seeks, and editor/export output. Source validation alone is
   not an OGraf rendering/certification result. Do not save/export uncertified files.
+
+## Modifier example playback review
+
+For the six-example modifier set, review Grid Arrange, Radial Arrange, Justify, Look At,
+Spline Path and Responsive Text in the editor, Preview & Export (including fullscreen), and
+the actual coordinated package in the requested external renderer. Match its manifest dimensions
+and frame rate; do not infer animation smoothness from a settled screenshot or deterministic strip.
+
+- Switch forward and backward through all six. Capture the moving and held output; wait for each
+  Take/Update/Out promise to complete before labeling a screenshot settled. A coordinated switch
+  can include the outgoing template's authored Out followed by the incoming template's In.
+  Read those durations before treating expected motion or a hold as a playback fault.
+- Confirm arrangement descendants stay attached, radial layout moves smoothly, Look At retains its
+  pivot, and the Spline rider follows the rendered tangent. Re-enter a previously played example
+  and verify the same start and end poses.
+- Change Justify's sponsor text and Responsive Text's headline while on air: default, short, long,
+  empty, whitespace, non-ASCII, then restored. Empty text should hide the intended group; restoring
+  it should recalculate fitting, backing size, following objects and centering without replaying In.
+  Keep labels inside their cards; a data field without a fitting modifier can legitimately overflow.
+- Cases without exposed fields still need switching and lifecycle review. Do not invent data
+  controls or claim coverage of features absent from the example.
+- Test Out/Take and Clear/Take, overlapping switches, and external real-time/non-real-time lifecycle
+  checks. Retain captures of the preview, not only the controller. Restore original operator data.
+- In Devtool, a custom Take does not rewrite the main Input Data form. Align its slot state before
+  using Update: that payload includes the selected state as well as data. For non-real-time seeks,
+  add a Play event at time zero; loading initial data alone intentionally leaves the graphic off air.
+
+Studio defers Navigator PNG thumbnail work during its actual fullscreen preview and resumes the
+latest pending thumbnail after exit, including a detached Preview & Export window. The displayed
+thumbnail can therefore remain unchanged while fullscreen is open. When investigating startup
+stutter, compare normal playback with a browser performance trace of the same fullscreen switch;
+capture-tool latency is not an animation timing measurement. Keep authored frame timing intact.

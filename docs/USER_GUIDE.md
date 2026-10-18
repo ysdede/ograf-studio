@@ -260,6 +260,8 @@ The Templates pane updates the active template's preview 300 ms after the last c
 using the latest editor state. It uses the chosen thumbnail frame, normally the first Step, rather
 than following timeline playback. Choose **Refresh thumbnail** beside a template to regenerate it.
 The previous preview stays visible while the new one renders.
+While Preview & Export is fullscreen, Templates and Transitions thumbnail rendering pauses. It resumes with the
+latest changes when you exit fullscreen, including when the preview is in a detached window.
 
 Right-click a thumbnail for **Duplicate**, **Cut**, **Copy**, **Paste**, **Rename**, **Remove**, and
 insertion before or after that template. **New Template** creates a blank template; **Insert Template**
@@ -1362,6 +1364,8 @@ loops.
 Switching the selected template loads it into the preview automatically. **Take In** plays its
 native animation, **Next** advances its lifecycle steps and **Take Out** plays it out. Template
 navigation and lifecycle steps have separate controls. Editing a template rebuilds its preview.
+Fullscreen playback takes priority over hidden Templates and Transitions thumbnails; pending thumbnails
+refresh after fullscreen exits. This does not change the template's animation or transition timing.
 
 Data fields appear below the preview with their native controls, including checkboxes for Boolean
 values and the standard color picker with editable hex for color fields. They update the loaded
