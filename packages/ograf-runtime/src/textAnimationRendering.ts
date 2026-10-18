@@ -64,6 +64,23 @@ interface MountedTextRoll {
 }
 
 const mountedTextRolls = new WeakMap<HTMLElement, MountedTextRoll>();
+// A font or viewport resize can add copies while playback is paused. Keep the logical update
+// predecessor and sampled frame on the track so new copies can reproduce the current pose.
+const mountedCrawlAnimations = new WeakMap<
+  HTMLElement,
+  { frame: number; previous: TextElement | null }
+>();
+
+export function refreshTextCrawlAnimation(container: HTMLElement, element: TextElement): void {
+  if (normalizeTextAnimation(element.textAnimation).type === 'none') return;
+  const track = container.querySelector<HTMLElement>('[data-ograf-text-crawl-track="true"]');
+  if (!track) return;
+  const retained = mountedCrawlAnimations.get(track);
+  const replayFrame = Number(container.dataset.ografTextAnimationFrame);
+  const frame = retained?.frame ?? (Number.isFinite(replayFrame) ? replayFrame : 0);
+  setTextAnimationPrevious(container, retained?.previous ?? null);
+  renderTextAnimationAtFrame(container, element, frame);
+}
 
 /** Measure the completed text flow without allowing entrance transforms to inflate scroll bounds. */
 export function measureTextAnimationLayout<T>(content: HTMLElement, measure: () => T): T {
@@ -546,6 +563,14 @@ export function setTextAnimationPrevious(
   container: HTMLElement,
   previous?: TextElement | null,
 ): void {
+  const crawl = container.querySelector<HTMLElement>('[data-ograf-text-crawl-track="true"]');
+  if (crawl) {
+    const state = mountedCrawlAnimations.get(crawl) ?? { frame: 0, previous: null };
+    state.previous = previous ?? null;
+    mountedCrawlAnimations.set(crawl, state);
+    for (const copy of crawl.children) setTextAnimationPrevious(copy as HTMLElement, previous);
+    return;
+  }
   const flow = container.querySelector<HTMLElement>('[data-ograf-text-flow="true"]');
   const state = flow && mountedTextRolls.get(flow);
   if (!flow || !state || isCountingTextAnimation(state.element.textAnimation.type)) return;
@@ -642,6 +667,15 @@ export function renderTextAnimationAtFrame(
 ): void {
   const animation = normalizeTextAnimation(element.textAnimation);
   if (animation.type === 'none') return;
+  const crawl = container.querySelector<HTMLElement>('[data-ograf-text-crawl-track="true"]');
+  if (crawl) {
+    const state = mountedCrawlAnimations.get(crawl) ?? { frame: 0, previous: null };
+    state.frame = frame;
+    mountedCrawlAnimations.set(crawl, state);
+    for (const copy of crawl.children)
+      renderTextAnimationAtFrame(copy as HTMLElement, element, frame);
+    return;
+  }
   const flow = container.querySelector<HTMLElement>('[data-ograf-text-flow="true"]');
   if (!flow) return;
   if (flow.parentElement) refreshTextAnimationGradient(flow.parentElement, flow);

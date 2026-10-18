@@ -1,11 +1,5 @@
 import { createAnimationTracksFromLegacyLayer } from './layerAnimation';
-import {
-  createFieldDefinition,
-  createLayerLoopClip,
-  createLayerOfKind,
-  createLayerPropertyKeyframe,
-  createLayerSemantics,
-} from './factory';
+import { createFieldDefinition, createLayerOfKind, createLayerSemantics } from './factory';
 import { createId } from './id';
 import { buildLayerMotionKeyframes, type MotionDirection, type MotionStyle } from './motionPresets';
 import {
@@ -415,7 +409,7 @@ export function materializeTicker(
     ['editable', 'category'],
     pose(x + 14, y + 8, labelWidth - 28, height - 16),
   );
-  const crawlWidth = Math.max(1200, Math.round(width * 1.7));
+  const crawlWidth = Math.max(1, width - labelWidth - 28);
   const crawl = staticRecipeLayer(
     composition,
     'ticker',
@@ -424,7 +418,7 @@ export function materializeTicker(
     'text',
     'ticker',
     ['editable', 'crawl', 'qa:allow-loop-seam', 'qa:allow-offcanvas'],
-    pose(x + width, y + 8, crawlWidth, height - 16),
+    pose(x + labelWidth + 14, y + 8, crawlWidth, height - 16),
   );
   if (label.element.type === 'text') {
     label.element.content = options.content?.label ?? 'NEWS';
@@ -437,26 +431,16 @@ export function materializeTicker(
       'Latest headlines and information update continuously across the screen.';
     crawl.element.autoFit = 'fixed';
     crawl.element.overflowPolicy = 'visible';
+    crawl.element.crawl = {
+      speedPixelsPerSecond: Math.min(
+        2000,
+        Math.max(0, Number(options.speedPixelsPerSecond ?? 180 * (composition.height / 1080))),
+      ),
+      gap: 72 * (composition.height / 1080),
+      direction: 'left',
+    };
   }
   for (const child of [labelPlate, label, crawl]) child.parentId = window.id;
-  const speed = Math.max(
-    40,
-    Number(options.speedPixelsPerSecond ?? 180 * (composition.height / 1080)),
-  );
-  const distance = width + crawlWidth;
-  const durationFrames = Math.max(30, Math.round((distance / speed) * composition.frameRate));
-  crawl.loop = createLayerLoopClip({
-    name: `${name} Crawl`,
-    activation: { type: 'lifecycle' },
-    durationFrames,
-    repeatCount: null,
-    tracks: {
-      x: [
-        createLayerPropertyKeyframe(0, x + width, { easing: 'linear' }),
-        createLayerPropertyKeyframe(durationFrames, x - crawlWidth, { easing: 'linear' }),
-      ],
-    },
-  });
   const nextTickerFieldKey = fieldKeyAllocator(composition);
   const labelField = createFieldDefinition('text', {
     key: nextTickerFieldKey(options.fieldKeys?.label ?? 'ticker_label', 'ticker_label'),

@@ -25,6 +25,27 @@ accept `visual.crop`. Output canvas cropping uses `set_composition.crop` in whol
 layer/canvas/image crops. See the [authoring reference](../skills/ograf-authoring/references/template-sets-and-crops.md)
 and [generated contracts](generated/mcp-contracts.md) for exact input shapes.
 
+## Operator field verification
+
+`ograf_validate_project` accepts `dataFieldUsage:true` for a browser-free, read-only field-reference
+audit. The default summary reports unreferenced fields, guide-only bindings and hidden-only bindings;
+`detail:"full"` includes all fields with their stable reference owners and authored visibility flags.
+The audit recognizes bindings to any supported target, Rules, modifier field sources, collections,
+loop timing and data connections, while ignoring retained component baselines. It does not remove
+fields or change validity, revision, certification or the source document.
+
+These are advisory references, not a guarantee of visible output. A hidden layer can legitimately
+drive geometry or a matte, and Rules or transitions can reveal it. Verify exposed text and colors
+with distinct values in the exported graphic's actual preview. Capture crawl repeat boundaries and
+dependent resize/takeover transitions as well as settled frames; a valid manifest cannot prove
+editorial behavior. See [export playback review](../skills/ograf-authoring/references/ograf-invariants.md#export-playback-review).
+
+Continuous ticker text uses `update_element.patch.crawl:{speedPixelsPerSecond,gap,direction}`;
+`crawl:null` removes it. The runtime repeats measured bound text, with a composition-pixel gap and
+graphic-clock motion, so updates do not retain a fixed empty travel distance. `create_ticker`
+selects this behavior automatically. See [ticker controls](../skills/ograf-authoring/references/loop-controls.md#continuous-tickers)
+for limits and migration from an authored single-copy x-loop.
+
 ## Component source updates
 
 `update_component_from_layers` takes `componentId` and `layerIds`. Select members of one linked

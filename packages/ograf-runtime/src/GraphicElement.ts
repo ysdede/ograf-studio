@@ -1448,6 +1448,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       (layer) =>
         (layer.element.type === 'image-sequence' && layer.element.frames.length > 0) ||
         (layer.element.type === 'lottie' && !!layer.element.animationData) ||
+        (layer.element.type === 'text' && !!layer.element.crawl) ||
         hasElementShaderPaint(layer.element) ||
         hasElementMediaPaint(layer.element) ||
         getEffectStack(layer.effects).some(
@@ -1479,6 +1480,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           const element = layer.element;
           if (
             element.type === 'lottie' ||
+            (element.type === 'text' && !!element.crawl) ||
             hasElementShaderPaint(element) ||
             hasElementMediaPaint(element) ||
             getEffectStack(layer.effects).some(
@@ -1506,6 +1508,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (
         layer.element.type !== 'image-sequence' &&
         layer.element.type !== 'lottie' &&
+        !(layer.element.type === 'text' && layer.element.crawl) &&
         !hasElementShaderPaint(layer.element) &&
         !hasElementMediaPaint(layer.element) &&
         !shaderEffect
@@ -1518,6 +1521,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (
         layer.element.type === 'image-sequence' ||
         layer.element.type === 'lottie' ||
+        (layer.element.type === 'text' && !!layer.element.crawl) ||
         hasElementShaderPaint(layer.element) ||
         hasElementMediaPaint(layer.element)
       )

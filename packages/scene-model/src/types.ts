@@ -359,6 +359,14 @@ export interface ClockTimerSettings {
   suffix: string;
 }
 
+/** A continuously repeated text strip, sampled from the graphic clock rather than CSS time. */
+export interface TextCrawl {
+  speedPixelsPerSecond: number;
+  /** Composition pixels between the measured end of one copy and the next copy. */
+  gap: number;
+  direction: 'left' | 'right';
+}
+
 export interface TextElement {
   type: 'text';
   content: string;
@@ -392,6 +400,8 @@ export interface TextElement {
   direction: 'auto' | 'ltr' | 'rtl';
   language: string;
   textAnimation: TextAnimation;
+  /** Optional seamless, data-responsive crawl inside the authored text box. */
+  crawl?: TextCrawl;
   /** Dynamic time replaces content while retaining normal text paints, layout and effects. */
   clock?: ClockTimerSettings;
 }

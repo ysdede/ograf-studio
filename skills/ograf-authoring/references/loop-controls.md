@@ -56,3 +56,23 @@ never overlap or skip through an unfinished retract/reveal. Data remains intact.
 These commands use the graphic clock and replay as scheduled `customAction` records. Non-realtime
 backward and repeated seeks rebuild the transport from the load snapshot and action schedule.
 Taking the lane Out or clearing it ends activation; a later Take starts a fresh transport.
+
+## Continuous tickers
+
+`create_ticker` uses repeated text inside a clipped window. For an existing text layer, use
+`update_element.patch.crawl`:
+
+```json
+{ "speedPixelsPerSecond": 140, "gap": 72, "direction": "left" }
+```
+
+Speed accepts 0–2000 composition pixels per second; gap accepts 0–8192 pixels between the measured
+end of one copy and the next; direction is `left` or `right`. `crawl:null` restores ordinary text.
+The runtime measures the current bound glyphs, repeats enough copies to fill the text box, and
+samples the graphic clock for deterministic playback and offline seeks. Data and loaded-font
+changes update the repeat width. This is separate from `Layer.loop` and grouped Pause/Resume/Next.
+
+Keep a ticker's authored text box as its viewport, with fixed text sizing. When migrating an older
+single-copy crawl, inspect its existing x-track/loop before removing only the travel that the new
+crawl replaces; preserve masks, layout offsets and lifecycle entrance/exit motion. Capture a
+repeat boundary with both short and long text, not just the initial leftward movement.

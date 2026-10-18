@@ -30,6 +30,7 @@ import { isMediaPaint, normalizeMediaPaint } from './mediaPaint';
 import { normalizeLayerAutoLayout } from './autoLayout';
 import { parseShaderAnimationProperty } from './shaderAnimation';
 import { normalizeTextAnimation } from './textAnimation';
+import { normalizeTextCrawl } from './textCrawl';
 import { normalizeClockTimerSettings } from './clockTimer';
 import { normalizeChartAnimation } from './chartAnimation';
 import { parseChartData } from './chartData';
@@ -241,6 +242,7 @@ function normalizeElement(element: Element): Element {
     direction: element.direction ?? 'auto',
     language: element.language ?? '',
     textAnimation: normalizeTextAnimation(element.textAnimation),
+    ...(element.crawl ? { crawl: normalizeTextCrawl(element.crawl) } : {}),
     ...(element.clock ? { clock: normalizeClockTimerSettings(element.clock) } : {}),
   };
 }

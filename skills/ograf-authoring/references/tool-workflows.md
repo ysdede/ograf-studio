@@ -62,6 +62,15 @@ the absence of an on-canvas marker does not mean a layer is unbound.
   index. `clippedBy: "parent"` identifies intentional ancestor masking and is not an overflow fault;
   `clippedBy: "own-box"` is actionable. `resolvedFont.resolution: "inferred"` is advisory. It is read-only.
 - `ograf_validate_project`: fast semantic validation; not final certification.
+  `dataFieldUsage: true` adds a browser-free advisory audit of top-level operator fields. Summary
+  reports fields with no runtime reference, bindings only to excluded guides, or bindings only to
+  authored-hidden non-mask layers; `detail: "full"` includes every field and its reference owners.
+  Bindings use stable IDs across fills, outlines, effects, shaders, media and component instances.
+  Rules (including custom-action writes), modifier sources, collections, loop hold fields and data
+  connections count as references; retained component baselines do not. A reference is not proof of
+  visible output: inspect the target and test changed values, especially for hidden geometry,
+  masks, shared components, disabled rules and external data connections. Warnings do not change
+  validity, revision or certification and never remove fields automatically.
   `browserTextOverflow: true` measures authored/bound defaults and optional stress `testValues`.
   `detail: "summary"` returns counts plus only failed checks; use `"full"` for every measurement.
   `broadcastLint: true` adds non-gating safe-area/font/contrast warnings; add
@@ -146,8 +155,9 @@ transition is too short. Every style returns ordinary layer/field/group mappings
 broadcast graphics with semantic tags, constrained editable fields, complete layer/field mappings,
 and one Timeline Group. Each accepts an optional `stylePack`, placement, content/field-key values,
 and shared motion overrides. The scoreboard defaults to the Sports pack and uses text outlines
-for score values. The ticker owns a `clipChildren` window and one lifecycle-activated local X loop;
-its finite lifecycle X track remains static. Use `speedPixelsPerSecond` to control crawl duration.
+for score values. The ticker owns a `clipChildren` window and a measured continuous text crawl;
+its finite lifecycle X track remains static. `speedPixelsPerSecond` sets travel speed, while the
+repeat period follows the current text width and gap. See [continuous tickers](./loop-controls.md#continuous-tickers).
 
 `create_repeater` takes one or more source `layerIds`, at least two item records, direction, and gap.
 It materializes finite grouped copies and independently cloned fields, adds semantic item/index tags,

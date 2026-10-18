@@ -112,7 +112,7 @@ export const templateSetOperationSchema = z.discriminatedUnion('type', [
       definition: transitionLogicDefinition
         .nullable()
         .describe(
-          'Complete Transition Logic definition, or null. Definition v4 is required for slot.admission {requireOnSlotIds?,blockWhileActiveSlotIds?} and state.dataDefaults; v1–v3 remain readable without them. Require On must finish entry; blockers include prepared/pending/entering/on/leaving lanes. Reject before preparation/occupancy changes, recheck before entry; never queue or activate parents automatically. parentSlotId only follows parent Out/Clear. Named-state dataDefaults uses declared field keys; explicit and retained operator data win. takeOutSlotIds waits for selected lanes/dependents Out before entering; later Out restores nothing. Missing/self/duplicate IDs, requirement cycles and conflicting On/Off requirements are invalid.',
+          'Complete definition/null. v4 adds slot.admission and state.dataDefaults; v1–v3 readable. Require settled On; block active/pending lanes; reject invalid IDs, cycles and On/Off conflicts. Never queue/start parents. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore. Defaults use declared keys; operator data wins.',
         ),
     })
     .strict(),

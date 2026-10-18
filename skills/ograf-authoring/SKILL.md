@@ -70,6 +70,10 @@ For numbered canvas references, match each annotation to its rectangle or freeha
    distinguish `clippedBy: "own-box"` (a fault) from `clippedBy: "parent"` (intentional masking).
    validate with `browserTextOverflow: true`, `detail: "summary"`, and stress `testValues`. Use
    `broadcastLint: true` for advisory house rules; it never replaces OGraf certification.
+   Audit operator fields with `ograf_validate_project {dataFieldUsage:true}`, then change text/color
+   values and inspect output. Static references do not prove visible effects.
+   See [export playback review](./references/ograf-invariants.md#export-playback-review) when testing
+   coordinated packages in an external controller.
 6. Call `ograf_certify_project` before reporting output as compatible. Pass `profile` when the
    result is specifically real-time, non-real-time, or dual-mode; omitting it certifies the project-
    declared flags.
@@ -244,8 +248,9 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Assign meaningful `set_layer_semantics` roles, tags, and descriptions to authored layers. Use
   `create_lower_third`, `create_bug`, `create_ticker`, `create_scoreboard`, or `create_clock` when
   the brief matches a standard grouped semantic recipe, then use `ograf_query_scene` for compact
-  later selection. The ticker recipe deliberately uses a clipped local loop for its crawl rather
-  than a lifecycle-long translation. Recipe output is ordinary editable OGraf layers, fields,
+  later selection. The ticker recipe uses clipped repeated text sampled from the graphic clock,
+  measuring bound content to avoid empty repeat gaps. See [continuous tickers](./references/loop-controls.md#continuous-tickers)
+  for `update_element.patch.crawl`; local property clips remain independent. Recipe output is ordinary editable OGraf layers, fields,
   groups, and tracks; semantic metadata guides authoring and QA but never enters compiled playout.
 - Prefer `apply_style_pack` before broad styling. `news`, `sports`, `entertainment`, and
   `documentary` copy an immutable catalog definition into normal editable Brand Kit tokens, then

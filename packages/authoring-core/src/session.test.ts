@@ -506,7 +506,7 @@ describe('AuthoringSession', () => {
     const crawl = result.project.compositions[0]!.layers.find(
       (layer) => layer.id === ticker.layers.crawl,
     )!;
-    expect(crawl.loop?.tracks.x).toHaveLength(2);
+    expect(crawl.element.type === 'text' && crawl.element.crawl?.speedPixelsPerSecond).toBe(240);
     expect(result.validation.valid).toBe(true);
   });
 

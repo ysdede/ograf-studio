@@ -41,6 +41,31 @@ exported graphic, schema validator, lifecycle checker, or test assertions and is
 not an upstream Devtool release change. Its URL regression cases can be run with
 `node --test scripts/configureDevtoolResourcePaths.test.mjs`.
 
+For remote packages, also install per-page source recovery:
+
+```sh
+node scripts/configureDevtoolRemoteConfig.mjs --devtool /path/to/ograf-devtool
+```
+
+The upstream worker keeps its selected remote base and permitted origins in
+memory. Browsers can stop that worker while a preview remains open. Its next
+module import, such as an additional instance in the in-depth check, can then
+fail with **No remote base url has been set**. This integration asks the requesting
+controlled page for its current source through a private message port, so fresh
+workers recover the correct base and packaged-resource permissions. Separate
+Devtool pages retain their own source. Closing a source still clears it.
+
+The guarded script backs up and updates `ServiceWorkerHandler.js` and
+`service-worker.js`, and copies `lib/remoteClientConfig.js`. Rebuild and refresh
+the client as described below. It changes no graphic exports, validation rules,
+lifecycle checks, or test assertions. Other external origins still produce
+permission warnings. Run its restart, page isolation, source clearing, and
+permission regression cases with:
+
+```sh
+node --test scripts/configureDevtoolRemoteConfig.test.mjs
+```
+
 The conditional-form script updates the local action form (`GraphicAction.jsx`) and adds the
 conditional-form helper maintained in `scripts/integrations/ograf-devtool/`.
 Rebuild the Devtool client using that checkout's normal build command, then run:

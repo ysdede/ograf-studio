@@ -509,7 +509,7 @@ export function LayerNode({
   }, [effectiveVisible, pluginPolicyRevision]);
 
   useLayoutEffect(() => {
-    if (hasShaderPaint || hasMediaPaint) {
+    if (hasShaderPaint || hasMediaPaint || (element.type === 'text' && element.crawl)) {
       let animationFrame: number | null = null;
       const render = () => {
         animationFrame = null;

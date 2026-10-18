@@ -111,6 +111,15 @@ export const clockTimerSettingsPatchSchema = z
 
 const elementPatchSchema = z
   .object({
+    crawl: z
+      .object({
+        speedPixelsPerSecond: z.number().finite().min(0).max(2000).optional(),
+        gap: z.number().finite().min(0).max(8192).optional(),
+        direction: z.enum(['left', 'right']).optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
     clock: clockTimerSettingsPatchSchema.nullable().optional(),
     textAnimation: textAnimationPatchSchema.optional(),
   })

@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getExportProfile } from '@ograf-editor/codegen';
 import { createTransitionLogicNewsExample } from '../examples/transitionLogicNews';
 
-const mocks = vi.hoisted(() => ({ certify: vi.fn() }));
+const mocks = vi.hoisted(() => ({ certify: vi.fn(), thumbnail: vi.fn() }));
 vi.mock('./ografCompatibility', () => ({ certifyExportArtifacts: mocks.certify }));
+// This assembly test isolates browser thumbnail rendering, not the certification/package gate.
+vi.mock('./coordinatedThumbnail', () => ({ createCoordinatedThumbnail: mocks.thumbnail }));
 
 import {
   buildCoordinatedProjectSetArtifacts,
@@ -12,9 +14,18 @@ import {
 } from './coordinatedExport';
 
 describe('coordinated news package assembly', () => {
+  const png = Uint8Array.from(
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  );
+
   beforeEach(() => {
     mocks.certify.mockReset();
     mocks.certify.mockResolvedValue({ valid: true, errors: [], checks: [] });
+    mocks.thumbnail.mockReset();
+    mocks.thumbnail.mockResolvedValue(new Blob([png], { type: 'image/png' }));
   });
 
   it('compiles the news templates and shared scene without mutating the editable set', () => {
@@ -42,7 +53,14 @@ describe('coordinated news package assembly', () => {
   it('packages exactly the manifest, module and resources accepted by certification', async () => {
     const set = createTransitionLogicNewsExample(1_760_000_000_000);
     const packaged = await createCertifiedCoordinatedPackage(set);
+    expect(mocks.thumbnail).toHaveBeenCalledTimes(1);
     expect(mocks.certify).toHaveBeenCalledExactlyOnceWith(packaged.artifacts);
+    const thumbnailPath = packaged.artifacts.manifest.thumbnails![0]!.file;
+    expect(packaged.artifacts.resources).toContainEqual({
+      path: thumbnailPath,
+      data: Buffer.from(png).toString('base64'),
+      base64: true,
+    });
     const zip = await JSZip.loadAsync(await packaged.blob.arrayBuffer());
     const files = Object.values(zip.files)
       .filter((file) => !file.dir)
@@ -55,6 +73,7 @@ describe('coordinated news package assembly', () => {
       ].sort(),
     );
     expect(await zip.file('main.js')!.async('string')).toBe(packaged.artifacts.mainJs);
+    expect(await zip.file(thumbnailPath)!.async('uint8array')).toEqual(png);
     expect(
       JSON.parse(await zip.file(packaged.artifacts.manifestFileName)!.async('string')),
     ).toEqual(packaged.artifacts.manifest);
@@ -91,6 +110,18 @@ describe('coordinated news package assembly', () => {
       'Coordinated export blocked by OGraf compatibility gate: Offline replay mismatch',
     );
     expect(mocks.certify).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects thumbnail rendering failure before certification or packaging', async () => {
+    mocks.thumbnail.mockRejectedValue(new Error('Thumbnail render failed'));
+    const progress = vi.fn();
+    await expect(
+      createCertifiedCoordinatedPackage(createTransitionLogicNewsExample(), undefined, {
+        onProgress: progress,
+      }),
+    ).rejects.toThrow('thumbnail-failed (thumbnail): Thumbnail render failed');
+    expect(mocks.certify).not.toHaveBeenCalled();
+    expect(progress).not.toHaveBeenCalledWith('packaging');
   });
 
   it('rejects unapplied definitions and missing templates before certification', async () => {

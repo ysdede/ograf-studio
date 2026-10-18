@@ -19,6 +19,7 @@ describe('generated in-app authoring prompt', () => {
     expect(first).toContain('effects.ID.PARAM');
     expect(first).toContain('lottieInspection');
     expect(first).toContain('byte-repeatable');
+    expect(first).toContain('dataFieldUsage');
   });
 
   it('does not reintroduce out-of-process or unavailable-tool guidance', () => {
@@ -26,5 +27,8 @@ describe('generated in-app authoring prompt', () => {
     for (const stripped of STRIPPED_IN_APP_GUIDANCE) {
       expect(normalized).not.toContain(stripped.toLowerCase());
     }
+    expect(normalized).not.toContain('in ograf devtool');
+    expect(normalized).not.toContain('independent graphic instance');
+    expect(normalized).not.toContain('](./references/');
   });
 });

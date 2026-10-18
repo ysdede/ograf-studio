@@ -50,15 +50,33 @@ function stripFrontmatter(source: string): string {
   return source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
 }
 
+/** External controller QA belongs in the full skill; those tools are unavailable in-app. */
+function stripExternalPlaybackReview(source: string): string {
+  let skipping = false;
+  return source
+    .split('\n')
+    .filter((line) => {
+      if (/^#{1,2} /.test(line)) skipping = line === '## Export playback review';
+      return !skipping;
+    })
+    .join('\n');
+}
+
 function projectSource(source: string): string {
   const banned = STRIPPED_IN_APP_GUIDANCE.map((value) => value.toLowerCase());
-  return stripFrontmatter(source.replace(/\r\n?/g, '\n'))
+  return stripExternalPlaybackReview(stripFrontmatter(source.replace(/\r\n?/g, '\n')))
     .split(/\r?\n\s*\r?\n/)
     .filter((paragraph) => {
       const normalized = paragraph.toLowerCase();
       return !banned.some((value) => normalized.includes(value));
     })
-    .map((paragraph) => paragraph.replace(/[ \t]+/g, ' ').trim())
+    .map((paragraph) =>
+      paragraph
+        // The in-app agent has tools, not access to the distributable skill's relative files.
+        .replace(/\[([^\]]+)\]\(\.\/references\/[^)]+\)/g, '$1')
+        .replace(/[ \t]+/g, ' ')
+        .trim(),
+    )
     .filter(Boolean)
     .join('\n\n');
 }

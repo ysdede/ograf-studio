@@ -277,6 +277,92 @@ function sharedComposition(
   });
 }
 
+/**
+ * A retained component keeps its canonical geometry, animation and rules, but an authored
+ * placement can add, remove or redirect its data bindings. Compile those binding profiles into
+ * one descriptor: private fields activate only the selected placement's ordered bindings. The
+ * runtime skips absent fields and replaces each data snapshot, so one profile cannot leak into
+ * the next, including a placement which intentionally removed all bindings.
+ */
+function sharedBindingProfiles(
+  shared: PackagedComposition,
+  instance: TransitionLogicDefinition['sharedInstances'][number],
+  definition: TransitionLogicDefinition,
+  templates: Map<string, Composition>,
+  packagedTemplates: Map<string, PackagedComposition>,
+  errors: string[],
+): Map<string, Record<string, string>> {
+  const placements = [...templates].flatMap(([templateId, template]) => {
+    const placement = sharedPlacements(template, definition, templateId).get(instance.id);
+    return placement
+      ? [
+          {
+            templateId,
+            template,
+            layers: template.layers.filter(
+              (layer) =>
+                !layer.isGuide &&
+                layer.componentLink?.instanceId === placement &&
+                layer.componentLink.componentId === instance.componentAssetId,
+            ),
+          },
+        ]
+      : [];
+  });
+  const templateFields = new Map<string, Record<string, string>>();
+  const fieldKeys = new Set(shared.composition.dataFields.map((field) => field.key));
+  let fieldIndex = 0;
+  for (const source of shared.composition.layers) {
+    const profiles = placements.flatMap((placement) => {
+      const layer = placement.layers.find(
+        (candidate) => candidate.componentLink?.sourceLayerId === source.id,
+      );
+      return layer ? [{ ...placement, layer }] : [];
+    });
+    const differs = profiles.some(({ layer }) => {
+      const canonicalIds = new Map(
+        Object.entries(layer.componentLink?.fieldIds ?? {}).map(([canonical, local]) => [
+          local,
+          canonical,
+        ]),
+      );
+      const normalized = layer.bindings.map((binding) => ({
+        ...binding,
+        fieldId: canonicalIds.get(binding.fieldId) ?? binding.fieldId,
+      }));
+      return JSON.stringify(normalized) !== JSON.stringify(source.bindings);
+    });
+    if (!differs) continue;
+    const compiledSource = shared.descriptor.layers.find((layer) => layer.id === source.id);
+    if (!compiledSource) continue;
+    // Copy compiled bindings after ordinary authoring validation and resource packaging. This
+    // preserves local source paths/maps and their resource URLs without relaxing the designer's
+    // one-binding-per-target contract or re-running shader-field synthesis on a transport union.
+    compiledSource.bindings = profiles.flatMap(({ templateId, template, layer }) => {
+      const compiled = packagedTemplates
+        .get(templateId)
+        ?.descriptor.layers.find((candidate) => candidate.id === layer.id);
+      if (!compiled) {
+        errors.push(
+          `Shared component "${instance.name}", template "${template.name}", layer "${layer.name}": binding profile has no compiled source.`,
+        );
+        return [];
+      }
+      return compiled.bindings.map((binding) => {
+        let key: string;
+        do key = `__ograf_shared_binding_${++fieldIndex}`;
+        while (fieldKeys.has(key));
+        fieldKeys.add(key);
+        let fields = templateFields.get(templateId);
+        if (!fields) templateFields.set(templateId, (fields = {}));
+        fields[key] = binding.dataKey;
+        return { ...structuredClone(binding), dataKey: key };
+      });
+    });
+  }
+  return templateFields;
+}
+
 function controlSchema(
   definition: TransitionLogicDefinition,
   templates: Map<string, PackagedComposition>,
@@ -842,6 +928,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
   const projectErrors: string[] = [];
   const packagedTemplates = new Map<string, PackagedComposition>();
   const packagedShared = new Map<string, PackagedComposition>();
+  const sharedBindingFields = new Map<string, Map<string, Record<string, string>>>();
   const resources = new Map<string, ExportArtifacts['resources'][number]>();
   function registerResource(resource: ExportArtifacts['resources'][number], label: string): void {
     const previous = resources.get(resource.path);
@@ -935,10 +1022,23 @@ export function buildCoordinatedExportArtifactsWithRuntime(
       `shared/${index}`,
       `Shared component "${instance.name}"`,
     );
+    sharedBindingFields.set(
+      instance.id,
+      sharedBindingProfiles(
+        packaged,
+        instance,
+        definition,
+        sourceCompositions,
+        packagedTemplates,
+        projectErrors,
+      ),
+    );
     packagedShared.set(instance.id, packaged);
     return {
       id: instance.id,
       descriptor: packaged.descriptor,
+      // Profile-private transport fields deliberately have no defaults: only the selected
+      // template supplies them, so mutually exclusive binding profiles never run together.
       dataDefaults: dataDefaults(packaged.composition),
     };
   });
@@ -1162,31 +1262,35 @@ export function buildCoordinatedExportArtifactsWithRuntime(
           {
             instanceId: instance.id,
             fields: Object.fromEntries(
-              sourceFields.map((field) => {
-                const generated = field.generatedShaderParameter;
-                const localLayer =
-                  generated &&
-                  composition.layers.find(
-                    (layer) =>
-                      layer.componentLink?.instanceId === placement &&
-                      layer.componentLink?.componentId === instance.componentAssetId &&
-                      layer.componentLink?.sourceLayerId === generated.layerId,
-                  );
-                const localField =
-                  composition.dataFields.find(
-                    (candidate) => candidate.id === link.fieldIds?.[field.id],
-                  ) ??
-                  (generated && localLayer
-                    ? composition.dataFields.find(
-                        (candidate) =>
-                          candidate.generatedShaderParameter?.layerId === localLayer.id &&
-                          candidate.generatedShaderParameter.name === generated.name &&
-                          (candidate.generatedShaderParameter.paintSlot ?? 'fill') ===
-                            (generated.paintSlot ?? 'fill'),
-                      )
-                    : undefined);
-                return [field.key, localField?.key ?? field.key];
-              }),
+              sourceFields
+                .map((field) => {
+                  const generated = field.generatedShaderParameter;
+                  const localLayer =
+                    generated &&
+                    composition.layers.find(
+                      (layer) =>
+                        layer.componentLink?.instanceId === placement &&
+                        layer.componentLink?.componentId === instance.componentAssetId &&
+                        layer.componentLink?.sourceLayerId === generated.layerId,
+                    );
+                  const localField =
+                    composition.dataFields.find(
+                      (candidate) => candidate.id === link.fieldIds?.[field.id],
+                    ) ??
+                    (generated && localLayer
+                      ? composition.dataFields.find(
+                          (candidate) =>
+                            candidate.generatedShaderParameter?.layerId === localLayer.id &&
+                            candidate.generatedShaderParameter.name === generated.name &&
+                            (candidate.generatedShaderParameter.paintSlot ?? 'fill') ===
+                              (generated.paintSlot ?? 'fill'),
+                        )
+                      : undefined);
+                  return [field.key, localField?.key ?? field.key];
+                })
+                .concat(
+                  Object.entries(sharedBindingFields.get(instance.id)?.get(template.id) ?? {}),
+                ),
             ),
           },
         ];

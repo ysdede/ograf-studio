@@ -78,6 +78,12 @@ import {
 import { normalizeTextAnimation } from '@ograf-editor/scene-model';
 import { rememberBackdropElement } from './backdropEffectRendering';
 import { prepareModifierTextElement } from './modifierTextRendering';
+import {
+  disposeTextCrawl,
+  mountTextCrawl,
+  renderTextCrawlAtTime,
+  textCrawlPaintTargets,
+} from './textCrawlRendering';
 import { normalizeClockTimerSettings } from '@ograf-editor/scene-model';
 import {
   clockTimerTextAnimationAtTime,
@@ -465,6 +471,7 @@ export function findFittedFontSize(options: {
 
 /** Disconnects text-fitting observation before a renderer discards a content host. */
 export function disposeElementContent(container: HTMLElement): void {
+  disposeTextCrawl(container);
   disposeCroppedImage(container);
   if (typeof container.querySelectorAll === 'function') {
     for (const audio of container.querySelectorAll('audio')) audio.pause();
@@ -521,13 +528,16 @@ export function applyAnimatedPaint(
   if (!content) return;
   if (serialized) {
     const paint = JSON.parse(serialized) as Paint;
-    const fillHost = content.querySelector<HTMLElement>('[data-ograf-path-fill]') ?? content;
     const background = paintToCss(getPaintAtFrame(paint, tracks, frame));
-    // The background shorthand resets background-clip, turning gradient text into a filled box.
-    if (isGradientPaint(paint)) {
-      if (!applyTextAnimationGradient(fillHost, background))
-        fillHost.style.backgroundImage = background;
-    } else fillHost.style.background = background;
+    for (const fillHost of textCrawlPaintTargets(renderHost) ?? [
+      content.querySelector<HTMLElement>('[data-ograf-path-fill]') ?? content,
+    ]) {
+      // The background shorthand resets background-clip, turning gradient text into a filled box.
+      if (isGradientPaint(paint)) {
+        if (!applyTextAnimationGradient(fillHost, background))
+          fillHost.style.backgroundImage = background;
+      } else fillHost.style.background = background;
+    }
   }
   const strokeTrack = tracks.strokeWidth ?? [];
   if (strokeTrack.length > 0) {
@@ -537,6 +547,10 @@ export function applyAnimatedPaint(
       getTrackValueAtFrame(strokeTrack, frame, fallback),
     )}px`;
     content.style.paintOrder = 'stroke fill';
+    for (const copy of textCrawlPaintTargets(renderHost) ?? []) {
+      copy.style.webkitTextStrokeWidth = content.style.webkitTextStrokeWidth;
+      copy.style.paintOrder = 'stroke fill';
+    }
     textFitCallbacks.get(renderHost)?.();
   }
 }
@@ -695,7 +709,7 @@ export function renderElementContent(
         content.style.textTransform = element.textTransform;
         content.dir = element.direction;
         if (element.language.trim()) content.lang = element.language.trim();
-        const squeeze = element.autoFit === 'squeeze';
+        const squeeze = element.autoFit === 'squeeze' && !element.crawl;
         content.style.display = squeeze ? 'block' : 'flex';
         content.style.flexDirection = squeeze ? '' : 'column';
         content.style.justifyContent = squeeze
@@ -761,10 +775,15 @@ export function renderElementContent(
         container.appendChild(content);
         if (isGradientPaint(fill)) applyTextAnimationGradient(content, paintToCss(fill));
         renderTextAnimationAtFrame(container, element, frameIndex);
+        if (element.crawl) {
+          mountTextCrawl(container, content, element);
+          renderTextAnimationAtFrame(container, element, frameIndex);
+        }
         if (
-          element.autoFit === 'shrink-to-fit' ||
-          element.autoFit === 'fit-to-width' ||
-          element.autoFit === 'squeeze'
+          !element.crawl &&
+          (element.autoFit === 'shrink-to-fit' ||
+            element.autoFit === 'fit-to-width' ||
+            element.autoFit === 'squeeze')
         ) {
           const fitMode = element.autoFit;
           const mounted: MountedTextFit = {};
@@ -1240,6 +1259,7 @@ export function renderAnimatedElementAtTime(
     container.dataset.ografTextAnimationFrame = String(frame);
     setTextAnimationPrevious(container, previous);
     renderTextAnimationAtFrame(container, resolved, frame);
+    renderTextCrawlAtTime(container, elapsedMs);
     if (renderMediaPaintAtTime(container, elapsedMs, options.playing)) return;
     renderShaderPaintAtTime(container, elapsedMs);
     return;
@@ -1252,8 +1272,16 @@ export function renderAnimatedElementAtTime(
     return;
   }
   if (element.type === 'text') {
+    renderTextCrawlAtTime(container, elapsedMs);
     const frameRate = Math.max(1, Number(container.dataset.ografFrameRate) || 25);
-    renderTextAnimationAtFrame(container, element, (elapsedMs / 1000) * frameRate);
+    // Data updates/custom actions own Text FX replay time, independently of continuous travel.
+    // Match shader/media text: a crawl tick must not overwrite that explicitly sampled pose.
+    const replayFrame = element.crawl ? Number(container.dataset.ografTextAnimationFrame) : NaN;
+    renderTextAnimationAtFrame(
+      container,
+      element,
+      Number.isFinite(replayFrame) ? replayFrame : (elapsedMs / 1000) * frameRate,
+    );
     return;
   }
   if (element.type === 'shader') {

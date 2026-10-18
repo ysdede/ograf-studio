@@ -27,6 +27,7 @@ import {
   normalizeMediaPaint,
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
+  normalizeTextCrawl,
   normalizeClockTimerSettings,
   validateClockTimerSettings,
   formatClockTimerValue,
@@ -2559,6 +2560,18 @@ export function applyAuthoringOperations(
           });
         }
         normalizeElementClockPatch(layer, elementPatch);
+        if (
+          layer.element.type === 'text' &&
+          elementPatch.crawl !== undefined &&
+          elementPatch.crawl !== null
+        ) {
+          if (typeof elementPatch.crawl !== 'object' || Array.isArray(elementPatch.crawl))
+            throw new Error('Text crawl must be an object.');
+          elementPatch.crawl = normalizeTextCrawl({
+            ...layer.element.crawl,
+            ...(elementPatch.crawl as Record<string, unknown>),
+          });
+        }
         if (layer.element.type === 'chart' && elementPatch.data !== undefined)
           elementPatch.data = parseChartData(elementPatch.data);
         if (
@@ -2572,6 +2585,8 @@ export function applyAuthoringOperations(
           if (String(elementPatch.content) !== authoredText) elementPatch.runs = [];
         }
         Object.assign(layer.element, elementPatch);
+        if (layer.element.type === 'text' && elementPatch.crawl === null)
+          delete layer.element.crawl;
         if (layer.element.type === 'text' && elementPatch.clock === null)
           delete layer.element.clock;
         if ('clock' in elementPatch) refreshClockFallbackText(layer);

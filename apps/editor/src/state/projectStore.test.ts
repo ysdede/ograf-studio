@@ -405,8 +405,15 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     expect(applied.packId).toBe('documentary');
     expect(composition.designSystem.name).toBe('Documentary Brand Kit');
     expect(ticker.recipe).toBe('ticker');
-    expect(
-      composition.layers.find((layer) => layer.id === ticker.layers.crawl)?.loop,
-    ).not.toBeNull();
+    const crawl = composition.layers.find((layer) => layer.id === ticker.layers.crawl)!;
+    expect(crawl.loop).toBeNull();
+    expect(crawl.element).toMatchObject({
+      type: 'text',
+      crawl: {
+        speedPixelsPerSecond: 180 * (composition.height / 1080),
+        gap: 72 * (composition.height / 1080),
+        direction: 'left',
+      },
+    });
   });
 });

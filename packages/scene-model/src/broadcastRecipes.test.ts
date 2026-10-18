@@ -26,7 +26,7 @@ describe('materialized broadcast recipes', () => {
     expect(composition.layout.timelineFolders[0]!.id).toBe(result.timelineGroupId);
   });
 
-  it('creates a clipped ticker whose crawl uses only a deterministic local loop', () => {
+  it('creates a clipped ticker with measured, frame-clock-driven continuous text', () => {
     const composition = createComposition();
     const result = materializeTicker(composition, { speedPixelsPerSecond: 240 });
     const window = composition.layers.find((layer) => layer.id === result.layers.window)!;
@@ -34,11 +34,12 @@ describe('materialized broadcast recipes', () => {
 
     expect(window.clipChildren).toBe(true);
     expect(crawl.parentId).toBe(window.id);
-    expect(crawl.loop).toMatchObject({
-      activation: { type: 'lifecycle' },
-      repeatCount: null,
+    expect(crawl.loop).toBeNull();
+    expect(crawl.element.type === 'text' && crawl.element.crawl).toEqual({
+      speedPixelsPerSecond: 240,
+      gap: 72,
+      direction: 'left',
     });
-    expect(crawl.loop?.tracks.x).toHaveLength(2);
     expect(new Set(getResolvedLayerAnimationTracks(crawl).x?.map((key) => key.value))).toHaveLength(
       1,
     );

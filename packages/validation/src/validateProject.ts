@@ -14,6 +14,7 @@ import {
   shaderAnimationValueErrors,
   normalizeTextAnimation,
   textAnimationErrors,
+  textCrawlErrors,
   validateClockTimerSettings,
   clockTimerActionId,
   parseClockTimerManualValue,
@@ -2180,6 +2181,9 @@ function validateComposition(composition: Composition, errors: string[], warning
     } else if (layer.element.type === 'text') {
       const textAnimation = normalizeTextAnimation(layer.element.textAnimation);
       for (const error of textAnimationErrors(layer.element.textAnimation)) {
+        errors.push(`${prefix}: text layer "${layer.name}": ${error}`);
+      }
+      for (const error of textCrawlErrors(layer.element.crawl)) {
         errors.push(`${prefix}: text layer "${layer.name}": ${error}`);
       }
       if (layer.element.clock !== undefined) {

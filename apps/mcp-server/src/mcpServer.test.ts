@@ -1319,7 +1319,10 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       .get(sessionId)
       .snapshot()
       .project.compositions[0]!.layers.find((layer) => layer.semantics.role === 'ticker');
-    expect(ticker?.loop?.tracks.x).toHaveLength(2);
+    expect(ticker?.element.type === 'text' && ticker.element.crawl).toMatchObject({
+      direction: 'left',
+      gap: 72,
+    });
   });
 
   it('projects only requested capability sections while retaining compact protocol metadata', async () => {
@@ -2431,6 +2434,55 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       expect.arrayContaining([expect.stringContaining('title-safe')]),
     );
     expect(host.workspace.get('editor').revision).toBe(before);
+  });
+
+  it('audits exposed data field usage without browser access or changing validity or revision', async () => {
+    const sessionId = 'data-field-usage-test';
+    await client.callTool({ name: 'ograf_create_project', arguments: { sessionId } });
+    await client.callTool({
+      name: 'ograf_apply_operations',
+      arguments: {
+        sessionId,
+        expectedRevision: 0,
+        operations: [
+          { type: 'add_data_field', fieldType: 'color', key: 'orphan_color' },
+          { type: 'add_data_field', fieldType: 'text', key: 'headline' },
+          { type: 'add_layer', kind: 'text', name: 'Headline' },
+          {
+            type: 'set_layer_bindings',
+            layerName: 'Headline',
+            bindings: [{ fieldKey: 'headline', targetProperty: 'content' }],
+          },
+        ],
+      },
+    });
+    const before = host.workspace.get(sessionId).snapshot();
+    const defaultResult = await client.callTool({
+      name: 'ograf_validate_project',
+      arguments: { sessionId },
+    });
+    expect(defaultResult.structuredContent).not.toHaveProperty('dataFieldUsage');
+    const result = await client.callTool({
+      name: 'ograf_validate_project',
+      arguments: { sessionId, dataFieldUsage: true },
+    });
+    expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      revision: before.revision,
+      validation: { valid: true },
+      dataFieldUsage: {
+        enabled: true,
+        checked: 2,
+        reported: 1,
+        fields: [{ fieldKey: 'orphan_color', status: 'unreferenced', references: [] }],
+      },
+    });
+    const full = await client.callTool({
+      name: 'ograf_validate_project',
+      arguments: { sessionId, dataFieldUsage: true, detail: 'full' },
+    });
+    expect(full.structuredContent).toMatchObject({ dataFieldUsage: { reported: 2 } });
+    expect(host.workspace.get(sessionId).snapshot()).toEqual(before);
   });
 
   it('exempts bleed layers independently on each safe-area axis', async () => {

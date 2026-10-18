@@ -10,6 +10,10 @@ import {
   createLayerLoopClip,
   createLayerOfKind,
   createMediaCue,
+  applyElementDataValue,
+  compositionWithShaderParameterFields,
+  getElementShaderPaint,
+  valueAtSourcePath,
   clockTimerActionId,
   defaultTransformFor,
   normalizeClockTimerSettings,
@@ -237,6 +241,166 @@ describe('coordinated news export', () => {
     expect(buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub)).toEqual(
       buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub),
     );
+  });
+
+  it('keeps placement binding overrides in one retained source without leaking profiles', () => {
+    const input = newsInput();
+    const source = input.componentAssets.find((asset) => asset.id === 'news-brand-asset')!;
+    const tile = source.layers.find((layer) => layer.id === 'news-brand-tile')!;
+    const canonical = createFieldDefinition('color', {
+      id: 'canonical-accent',
+      key: 'canonicalAccent',
+      defaultValue: '#112233',
+    });
+    source.dataFields.push(canonical);
+    tile.bindings = [{ fieldId: canonical.id, targetProperty: 'fill' }];
+    const placements = input.templates.flatMap((template) => {
+      const composition = template.project.compositions.find(
+        (candidate) => candidate.id === template.project.mainCompositionId,
+      )!;
+      const layer = composition.layers.find(
+        (candidate) => candidate.componentLink?.sourceLayerId === tile.id,
+      );
+      return layer ? [{ template, composition, layer }] : [];
+    });
+    expect(placements).toHaveLength(3);
+    const first = placements[0]!;
+    const second = placements[1]!;
+    const third = placements[2]!;
+    const nested = createFieldDefinition('object', {
+      id: 'placement-palette',
+      key: 'paletteA',
+      defaultValue: { tone: 'warm' },
+      properties: [
+        createFieldDefinition('text', { id: 'placement-tone', key: 'tone', defaultValue: 'warm' }),
+      ],
+    });
+    const alternate = createFieldDefinition('text', {
+      id: 'alternate-palette',
+      key: 'paletteB',
+      defaultValue: 'cool',
+    });
+    first.composition.dataFields.push(nested);
+    first.layer.bindings = [
+      {
+        fieldId: nested.id,
+        targetProperty: 'fill',
+        sourcePath: ['tone'],
+        valueMap: { warm: '#ff0000' },
+      },
+    ];
+    second.composition.dataFields.push(alternate);
+    second.layer.bindings = [
+      { fieldId: alternate.id, targetProperty: 'fill', valueMap: { cool: '#00ff00' } },
+    ];
+    // Intentional instance override: no binding, so the authored component fill is restored.
+    third.layer.bindings = [];
+    const before = structuredClone(input);
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid, result.errors.join('\n')).toBe(true);
+    const descriptor = result.transitionDescriptor!;
+    const shared = descriptor.sharedInstances.find(
+      (item) => item.id === 'news-brand-asset-on-air',
+    )!;
+    expect(descriptor.sharedInstances).toHaveLength(3);
+    expect(shared.descriptor.layers).toHaveLength(source.layers.length);
+    const compiled = shared.descriptor.layers.find((layer) => layer.id === tile.id)!;
+    expect(compiled.bindings).toHaveLength(2);
+    expect(
+      compiled.bindings.every((binding) => binding.dataKey.startsWith('__ograf_shared_binding_')),
+    ).toBe(true);
+    expect(Object.keys(shared.dataDefaults!)).toEqual(['canonicalAccent']);
+    expect(JSON.stringify(result.manifest.schema)).not.toContain('__ograf_shared_binding_');
+    const resolve = (id: string) => {
+      const template = descriptor.templates.find((candidate) => candidate.id === id)!;
+      const fields = template.sharedDataBindings.find(
+        (item) => item.instanceId === shared.id,
+      )!.fields;
+      const data = { ...shared.dataDefaults };
+      for (const [from, to] of Object.entries(fields))
+        if (Object.hasOwn(template.dataDefaults!, to)) data[from] = template.dataDefaults![to];
+      const element = compiled.bindings.reduce((element, binding) => {
+        const value = valueAtSourcePath(data[binding.dataKey], binding.sourcePath);
+        return value === undefined
+          ? element
+          : applyElementDataValue(
+              element,
+              binding.targetProperty,
+              binding.valueMap?.[String(value)] ?? value,
+            );
+      }, compiled.element);
+      return { element, data };
+    };
+    expect(resolve(first.template.id).element).toMatchObject({ fill: '#ff0000' });
+    expect(resolve(second.template.id).element).toMatchObject({ fill: '#00ff00' });
+    expect(resolve(third.template.id).element).toMatchObject({ fill: '#b91635' });
+    expect(
+      Object.keys(resolve(third.template.id).data).some((key) =>
+        key.startsWith('__ograf_shared_binding_'),
+      ),
+    ).toBe(false);
+    expect(input).toEqual(before);
+    expect(buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub)).toEqual(result);
+  });
+
+  it('retains shader parameter instance bindings without creating public transport controls', () => {
+    const input = newsInput();
+    const panelLayers = [
+      ...input.componentAssets.flatMap((asset) => asset.layers),
+      ...input.templates.flatMap((template) =>
+        template.project.compositions.flatMap((item) => item.layers),
+      ),
+    ].filter(
+      (layer) => layer.id === 'news-glass' || layer.componentLink?.sourceLayerId === 'news-glass',
+    );
+    for (const layer of panelLayers) {
+      const paint = getElementShaderPaint(layer.element)!;
+      paint.fragmentSource = `#pragma ograf tint color\nconst vec3 tint = vec3(0.1, 0.2, 0.3);\n${paint.fragmentSource}`;
+    }
+    const composition = compositionWithShaderParameterFields(firstComposition(input));
+    const project = input.templates[0]!.project;
+    project.compositions = project.compositions.map((candidate) =>
+      candidate.id === composition.id ? composition : candidate,
+    );
+    const panel = composition.layers.find(
+      (layer) => layer.componentLink?.sourceLayerId === 'news-glass',
+    )!;
+    const binding = panel.bindings.find((candidate) =>
+      candidate.targetProperty.startsWith('fill.parameters.'),
+    )!;
+    expect(binding).toBeDefined();
+    const field = composition.dataFields.find((candidate) => candidate.id === binding.fieldId)!;
+    const custom = {
+      ...structuredClone(field),
+      id: 'custom-shader-field',
+      key: 'customShaderControl',
+    };
+    delete custom.generatedShaderParameter;
+    composition.dataFields.push(custom);
+    binding.fieldId = custom.id;
+    const before = structuredClone(input);
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid, result.errors.join('\n')).toBe(true);
+    const shared = result.transitionDescriptor!.sharedInstances.find(
+      (item) => item.id === 'news-panel-asset-on-air',
+    )!;
+    const compiled = shared.descriptor.layers.find((layer) => layer.id === 'news-glass')!;
+    expect(
+      compiled.bindings.some(
+        (candidate) =>
+          candidate.targetProperty === binding.targetProperty &&
+          candidate.dataKey.startsWith('__ograf_shared_binding_'),
+      ),
+    ).toBe(true);
+    const template = result.transitionDescriptor!.templates[0]!;
+    expect(
+      Object.values(
+        template.sharedDataBindings.find((item) => item.instanceId === shared.id)!.fields,
+      ),
+    ).toContain(custom.key);
+    expect(JSON.stringify(result.manifest.schema)).not.toContain('__ograf_shared_binding_');
+    expect(compiled.element).toMatchObject({ fill: { type: 'shader' } });
+    expect(input).toEqual(before);
   });
 
   it('excludes unreferenced templates from resources and restrictions', () => {

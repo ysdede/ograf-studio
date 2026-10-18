@@ -64,6 +64,7 @@ import {
   intersectConvexPolygons,
   inspectLottieAnimationData,
   inspectShaderElement,
+  inspectDataFieldUsage,
   MAX_SHADER_IMAGE_BYTES,
   MAX_SHADER_SOURCE_BYTES,
   LOTTIE_READY_TIMEOUT_MS,
@@ -2506,7 +2507,7 @@ export function createOGrafToolRecords(
               'Materializes a horizontal or vertical data collection as grouped ordinary layers with independent field mappings and semantic item/index tags.',
             bug: 'Creates a compact grouped bug/DOG with one editable label and style-pack-aware motion.',
             ticker:
-              'Creates a clipped ticker window, editable label/crawl fields, and a deterministic layer-local crawl loop rather than a lifecycle-long translation.',
+              'Creates a clipped ticker window, editable label/crawl fields, and frame-clock repeated text measured from the bound content. Text update_element.patch.crawl accepts {speedPixelsPerSecond:0..2000,gap:0..8192,direction:left|right}; null removes it. Copies wrap at measured glyph width plus gap, preserving authored layer geometry.',
             scoreboard:
               'Creates a grouped two-team/four-field scoreboard with outlined score values and portable semantic layers.',
             clock:
@@ -4013,10 +4014,11 @@ export function createOGrafToolRecords(
     'ograf_validate_project',
     {
       title: 'Validate editable OGraf project',
-      description: 'Validate semantics/text/broadcast lint; not certification.',
+      description: 'Advisory semantic/field/text/broadcast checks; not certification.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         browserTextOverflow: z.boolean().default(false),
+        dataFieldUsage: z.boolean().default(false),
         broadcastLint: z.boolean().default(false),
         interlacedOutput: z.boolean().default(false),
         detail: z.enum(['summary', 'full']).default('summary'),
@@ -4037,25 +4039,29 @@ export function createOGrafToolRecords(
     async ({
       sessionId,
       browserTextOverflow,
+      dataFieldUsage,
       broadcastLint,
       interlacedOutput,
       detail,
       testValues,
     }) => {
       const snapshot = workspace.get(sessionId).snapshot();
-      if (!browserTextOverflow && !broadcastLint) {
+      if (!browserTextOverflow && !broadcastLint && !dataFieldUsage) {
         return textResult({
           sessionId,
           revision: snapshot.revision,
           validation: snapshot.validation,
           availableChecks: {
-            hint: 'Broadcast lint was not run. Set broadcastLint=true for non-gating safe-area, font-size, contrast, and optional interlaced-stroke checks; set browserTextOverflow=true for live-font overflow checks.',
+            hint: 'Optional checks were not run. Set dataFieldUsage=true for advisory field-reference checks; broadcastLint=true for non-gating safe-area, font-size, contrast, and optional interlaced-stroke checks; browserTextOverflow=true for live-font overflow checks.',
+            dataFieldUsage: false,
             broadcastLint: false,
             browserTextOverflow: false,
           },
         });
       }
       const warnings = [...snapshot.validation.warnings];
+      const fieldUsage = dataFieldUsage ? inspectDataFieldUsage(snapshot.project) : undefined;
+      warnings.push(...(fieldUsage?.warnings ?? []));
       const lintWarnings = broadcastLint
         ? broadcastLintWarnings(snapshot.project, interlacedOutput)
         : [];
@@ -4162,6 +4168,25 @@ export function createOGrafToolRecords(
           degenerate: overflowChecks.filter((check) => check.degenerate).length,
         },
         broadcastLint: { enabled: broadcastLint, interlacedOutput, warnings: lintWarnings },
+        ...(fieldUsage
+          ? {
+              dataFieldUsage: {
+                enabled: true,
+                checked: fieldUsage.fields.length,
+                reported:
+                  detail === 'full'
+                    ? fieldUsage.fields.length
+                    : fieldUsage.fields.filter((field) => field.status !== 'referenced').length,
+                fields:
+                  detail === 'full'
+                    ? fieldUsage.fields
+                    : fieldUsage.fields.filter((field) => field.status !== 'referenced'),
+                warnings: fieldUsage.warnings,
+                limitation:
+                  'Static references and authored visibility only; not a proof of visible output or runtime reachability. Connections and set-data actions count as references, not as visible consumers.',
+              },
+            }
+          : {}),
       });
     },
   );

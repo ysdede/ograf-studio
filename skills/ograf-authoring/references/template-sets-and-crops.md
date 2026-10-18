@@ -1,5 +1,14 @@
 # Template sets and crops
 
+## Retained components in coordinated output
+
+A retained component keeps one live instance across template changes. Bindings on each
+template placement—including additional fields, nested source paths, value maps and deliberate
+binding removals—follow that placement without restarting its clock or loop. Attach bindings to
+the live layers being edited, preserve their stable field IDs, and verify the controls in the
+exported preview as well as in Studio. Library snapshots alone are not proof that a control
+reaches the visible output.
+
 ## Template set discovery
 
 `ograf_get_capabilities sections:["editor","templateSets","elements"]` reports the live editor's
