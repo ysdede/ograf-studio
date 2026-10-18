@@ -222,8 +222,16 @@ active template. The public action ID is scoped by lane, so identical IDs in oth
 not collide. Preview & Export exposes these actions beneath each active lane's controls.
 The manifest declares defaults/data schemas and the package includes an operator guide with real
 IDs. Custom-action lane/state fields are standard GDD dropdowns with readable labels and a matching
-initial lane/state pair from the first populated lane. State labels include their lane; select a
-state belonging to the chosen lane. Changing one dropdown does not automatically change the other.
+initial lane/state pair from the first populated lane. Standard JSON Schema `allOf` branches with
+`if`/`then` restrict `stateId` to states in the selected `slotId` plus Off, and declare that lane's
+default. A conditional-aware form host filters the state list and selects the new lane's default
+when the operator changes lanes; `stateId:""` remains valid Off in every lane. In the local Devtool
+integration, changing lanes selects its first state (or Off for an empty lane); choosing Off within
+the current lane is preserved. Loading a valid supplied payload does not rewrite its state.
+Controllers that do not interpret conditional forms can retain the flat union dropdown. Select
+matching lane/state IDs there; schema defaults alone do not change submitted values, and the
+runtime still validates lane membership. The optional local OGraf Devtool integration is described
+in the repository's `docs/guides/devtool-conditional-actions.md`.
 Clear's form defaults to that lane; API callers can still omit `slotId` to clear all lanes. A standard
 manifest `thumbnails` entry references a packaged PNG rendered from the frozen coordinated artifacts;
 the thumbnail is included before exact-artifact certification and in the resulting package hash.

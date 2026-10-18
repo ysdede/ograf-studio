@@ -1048,7 +1048,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
   const stateSelect = {
     type: 'string' as const,
     title: 'Template state',
-    description: 'Choose a state in the selected lane. Off takes that lane out.',
+    description: 'Select a state in this lane. Off takes the lane out.',
     enum: ['', ...stateIds],
     default: defaultState.id,
     gddType: 'select',
@@ -1091,6 +1091,35 @@ export function buildCoordinatedExportArtifactsWithRuntime(
             stateId: stateSelect,
             data: { type: 'object', properties: {}, additionalProperties: true },
           },
+          allOf: definition.slots.map((slot) => {
+            const states = definition.states.filter((state) => state.slotId === slot.id);
+            return {
+              type: 'object',
+              properties: {},
+              if: {
+                type: 'object',
+                properties: { slotId: { type: 'string', const: slot.id } },
+                required: ['slotId'],
+              },
+              // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+              then: {
+                type: 'object',
+                properties: {
+                  stateId: {
+                    ...stateSelect,
+                    enum: ['', ...states.map((state) => state.id)],
+                    default: states[0]?.id ?? '',
+                    gddOptions: {
+                      labels: Object.fromEntries([
+                        ['', 'Off'],
+                        ...states.map((state) => [state.id, `${slot.name} / ${state.name}`]),
+                      ]),
+                    },
+                  },
+                },
+              },
+            };
+          }),
           required: ['slotId', 'stateId'],
           additionalProperties: false,
         },
