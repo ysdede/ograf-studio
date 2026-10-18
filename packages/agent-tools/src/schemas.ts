@@ -757,7 +757,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     name: z.string().min(1).optional(),
     color: z
       .string()
-      .regex(/^#[0-9a-f]{6}$/i)
+      .regex(/^#[0-9a-fA-F]{6}$/)
       .optional(),
   }),
   z.object({
@@ -770,7 +770,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     type: z.literal('set_timeline_group_color'),
     compositionId,
     groupId: z.string().min(1),
-    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   }),
   z.object({
     type: z.literal('ungroup_timeline_group'),

@@ -5,6 +5,7 @@ import {
   type CustomActionDefinition,
   type FieldDefinition,
   type FieldType,
+  type FieldValue,
 } from '@ograf-editor/scene-model';
 
 export interface JSONSchemaProperty {
@@ -100,11 +101,30 @@ function gddTypeFor(type: FieldType): string {
   }
 }
 
+/** GDD color values are canonical lowercase hex; preserve the editable source and other data. */
+export function fieldValueForExport(field: FieldDefinition, value: FieldValue): FieldValue {
+  if (field.type === 'color' && typeof value === 'string') {
+    return /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value) ? value.toLowerCase() : value;
+  }
+  if (field.type === 'array' && field.items && Array.isArray(value)) {
+    return value.map((item) => fieldValueForExport(field.items!, item));
+  }
+  if (field.type === 'object' && value && typeof value === 'object' && !Array.isArray(value)) {
+    const result = structuredClone(value) as Record<string, FieldValue>;
+    for (const child of field.properties) {
+      if (Object.hasOwn(result, child.key))
+        result[child.key] = fieldValueForExport(child, result[child.key]!);
+    }
+    return result;
+  }
+  return structuredClone(value);
+}
+
 function propertyFor(field: FieldDefinition): JSONSchemaProperty {
   const property: JSONSchemaProperty = {
     type: schemaTypeFor(field.type),
     title: field.label,
-    default: field.defaultValue,
+    default: fieldValueForExport(field, field.defaultValue),
     gddType: gddTypeFor(field.type),
   };
   if (field.description.trim()) property.description = field.description.trim();

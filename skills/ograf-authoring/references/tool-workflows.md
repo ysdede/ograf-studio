@@ -294,7 +294,7 @@ results persist, optionally after `delayFrames`. State actions take `targetLayer
 `targetGroupId`, and `transitionFrames`. Details: [visual rules](./visual-rules.md).
 
 `create_timeline_group` accepts at least two existing `layerIds`, plus optional `name` and
-`#RRGGBB` `color`, and returns a stable timeline-group ID. Prefer one named/color-coded group for
+`#RRGGBB` `color` (either case), and returns a stable timeline-group ID. Prefer one named/color-coded group for
 each coherent component when a composition has many related layer rows. A layer belongs to at most
 one timeline group; creating a new one moves its members out of earlier groups and removes groups
 left empty. Use `rename_timeline_group`, `set_timeline_group_color`, and
@@ -376,3 +376,7 @@ Use `ograf_export_coordinated_package` with the current set revision, explicit p
 recovery, and graph-inclusion rules in [template sets](./template-sets-and-crops.md).
 Separate standalone imports do not verify Reality Hub host coordination; test the coordinated
 package in the actual host. Do not claim Windows runtime validation from cross-compilation.
+
+`ograf_export_package` and `ograf_export_coordinated_package` emit typed color defaults and
+coordinated state presets as GDD's canonical lowercase hex, including nested object/array values.
+Editable source values retain their original spelling.

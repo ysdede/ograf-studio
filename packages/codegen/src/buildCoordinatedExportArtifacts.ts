@@ -24,7 +24,7 @@ import {
   validatePackageLayout,
   type ExportArtifacts,
 } from './buildExportArtifacts';
-import { compileDataSchema } from './compileDataSchema';
+import { compileDataSchema, fieldValueForExport } from './compileDataSchema';
 import { compileDescriptor } from './compileDescriptor';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
 
@@ -108,7 +108,7 @@ function dataDefaults(composition: Composition): Record<string, unknown> {
   return Object.fromEntries(
     compositionWithShaderParameterFields(composition).dataFields.map((field) => [
       field.key,
-      structuredClone(field.defaultValue),
+      fieldValueForExport(field, field.defaultValue),
     ]),
   );
 }
@@ -810,6 +810,13 @@ export function buildCoordinatedExportArtifactsWithRuntime(
     const source = sourceCompositions.get(state.templateId)!;
     const template = templates.find((item) => item.id === state.templateId)!;
     const fields = new Map(source.dataFields.map((field) => [field.key, field]));
+    for (const field of fields.values()) {
+      if (Object.hasOwn(state.dataDefaults, field.key))
+        state.dataDefaults[field.key] = fieldValueForExport(
+          field,
+          state.dataDefaults[field.key] as import('@ograf-editor/scene-model').FieldValue,
+        );
+    }
     for (const key of Object.keys(state.dataDefaults))
       if (!fields.has(key))
         projectErrors.push(`State "${state.name}" preset references unknown data field "${key}".`);

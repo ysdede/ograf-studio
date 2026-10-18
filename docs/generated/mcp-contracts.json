@@ -856,7 +856,7 @@
                     "compositionId": { "type": "string" },
                     "layerIds": { "minItems": 2, "type": "array", "items": { "type": "string" } },
                     "name": { "$ref": "#/$defs/3" },
-                    "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
+                    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
                   },
                   "required": ["layerIds"]
                 },
@@ -874,7 +874,7 @@
                     "type": { "const": "set_timeline_group_color" },
                     "compositionId": { "type": "string" },
                     "groupId": { "$ref": "#/$defs/3" },
-                    "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
+                    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
                   },
                   "required": ["groupId", "color"]
                 },
