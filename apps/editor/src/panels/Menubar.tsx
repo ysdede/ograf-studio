@@ -1,6 +1,7 @@
 import { OgrafLogo } from '../components/OgrafLogo';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -8,21 +9,26 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useProjectStore } from '../state/projectStore';
 import { useProjectSetStore } from '../state/projectSetStore';
-import { createProject } from '@ograf-editor/scene-model';
 import { insertTemplateProject } from '../state/templateCommands';
 import { exportProjectSetAsZip } from '../state/projectSetExport';
 import { useSelectionStore } from '../state/selectionStore';
-import { openProjectFromFile, openProjectFromUrl, saveProjectSetToFile } from '../state/fileIO';
+import {
+  openProjectFromFile,
+  openStudioDocumentFromFile,
+  openStudioDocumentFromUrl,
+  saveProjectSetToFile,
+} from '../state/fileIO';
+import { parseStudioDocument, type StudioDocument } from '../state/studioDocument';
+import { applyOpenedStudioDocument } from '../state/openStudioDocument';
 import {
   createProjectSet,
   DEFAULT_PROJECT_SET_NAME,
-  openProjectSetArchive,
-  resolveProjectSetTemplate,
+  renameProjectSet,
   saveProjectSetTemplateEdits,
 } from '../state/projectSet';
-import { syncProjectSetPreviewControls } from '../state/projectSetSession';
 import { TemplateSaveDialog } from '../components/TemplateSaveDialog';
 import {
   getHistorySnapshot,
@@ -33,7 +39,12 @@ import {
 } from '../state/historyStore';
 import { useAgentBridgeStatus } from '../state/agentBridge';
 import { importEditableProjectFromOgraf, type OgrafImportResult } from '../state/importOgraf';
-import { DOCK_PANE_IDS, DOCK_PANE_LABELS, type DockPaneId } from '../layout/dockModel';
+import {
+  DOCK_PANE_IDS,
+  DOCK_PANE_LABELS,
+  revealDockPane,
+  type DockPaneId,
+} from '../layout/dockModel';
 import { selectableLayerIds } from '../state/selectAllLayers';
 import './Menubar.css';
 import { useDetachedWindows } from '../layout/detachedWindowContext';
@@ -54,7 +65,10 @@ import { usePaneRequestStore } from '../state/paneRequestStore';
 import { KeyboardShortcutsDialog } from '../components/KeyboardShortcutsDialog';
 import { useTemplateSetSettingsStore } from '../state/templateSetSettingsStore';
 import { TemplateSetSettingsDialogHost } from '../components/TemplateSetSettingsDialog';
-import { useTestDataStore } from '../state/testDataStore';
+import { useWorkspaceStore } from '../state/workspaceStore';
+import { openWorkspaceDialog } from '../components/WorkspaceDialogs';
+import { useEditorWindow } from '../layout/EditorWindow';
+import { requestPreviewPresentation } from '../state/previewPresentationStore';
 
 const USER_GUIDE_URL = 'https://github.com/zerodensity/ograf-studio/blob/stable/docs/USER_GUIDE.md';
 const MOD = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
@@ -77,6 +91,12 @@ export function Menubar({
 }) {
   const projectName = useProjectStore((s) => s.project.name);
   const detached = useDetachedWindows();
+  const { window: ownerWindow } = useEditorWindow();
+  const workspacePresets = useWorkspaceStore((state) => state.presets);
+  const activeWorkspaceId = useWorkspaceStore((state) => state.activePresetId);
+  const workspaceModified = useWorkspaceStore((state) => state.modified);
+  const workspaceStorageError = useWorkspaceStore((state) => state.storageError);
+  const activeWorkspace = workspacePresets.find((preset) => preset.id === activeWorkspaceId);
   const newProject = useProjectStore((s) => s.newProject);
   const loadProject = useProjectStore((s) => s.loadProject);
   const project = useProjectStore((s) => s.project);
@@ -86,6 +106,7 @@ export function Menubar({
   const selectMany = useSelectionStore((s) => s.selectMany);
   const selectedLayerIds = useSelectionStore((s) => s.selectedLayerIds);
   const [status, setStatus] = useState('');
+  const [setExportBusy, setSetExportBusy] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -98,6 +119,8 @@ export function Menubar({
   const [editMenuOpen, setEditMenuOpen] = useState(false);
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [windowMenuOpen, setWindowMenuOpen] = useState(false);
+  const [workspacesOpen, setWorkspacesOpen] = useState(false);
+  const [workspaceMenuPosition, setWorkspaceMenuPosition] = useState({ top: 36, left: 0 });
   const [helpMenuOpen, setHelpMenuOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const projectSet = useProjectSetStore((state) => state.projectSet);
@@ -109,20 +132,73 @@ export function Menubar({
   const projectSetInputRef = useRef<HTMLInputElement>(null);
   const editMenuRef = useRef<HTMLDivElement>(null);
   const windowMenuRef = useRef<HTMLDivElement>(null);
+  const workspaceMenuRef = useRef<HTMLDivElement>(null);
+  const workspaceTriggerRef = useRef<HTMLButtonElement>(null);
   const helpMenuRef = useRef<HTMLDivElement>(null);
   const clipboardCount = useLayerClipboardStore((state) => state.layers.length);
   const revealPane = usePaneRequestStore((state) => state.reveal);
-  const resetLayout = usePaneRequestStore((state) => state.resetLayout);
   const revealedSetId = useRef<string | null>(null);
   const closeMenus = () => {
     setFileMenuOpen(false);
     setEditMenuOpen(false);
     setWindowMenuOpen(false);
+    setWorkspacesOpen(false);
     setHelpMenuOpen(false);
   };
   const history = useSyncExternalStore(subscribeHistory, getHistorySnapshot, getHistorySnapshot);
   const agentConnected = useAgentBridgeStatus((state) => state.connected);
   const agentActivity = useAgentBridgeStatus((state) => state.activity);
+
+  useEffect(() => {
+    if (!windowMenuOpen) setWorkspacesOpen(false);
+  }, [windowMenuOpen]);
+  useLayoutEffect(() => {
+    if (!workspacesOpen || !workspaceMenuRef.current || !workspaceTriggerRef.current) return;
+    const place = () => {
+      const trigger = workspaceTriggerRef.current!.getBoundingClientRect();
+      const menu = workspaceMenuRef.current!.getBoundingClientRect();
+      setWorkspaceMenuPosition({
+        top: Math.max(36, Math.min(trigger.top, ownerWindow.innerHeight - menu.height - 8)),
+        left: Math.max(8, Math.min(trigger.right + 3, ownerWindow.innerWidth - menu.width - 8)),
+      });
+    };
+    place();
+    ownerWindow.addEventListener('resize', place);
+    return () => ownerWindow.removeEventListener('resize', place);
+  }, [workspacesOpen, workspacePresets.length, ownerWindow]);
+  const runWorkspaceAction = (action: () => void, message: string) => {
+    try {
+      action();
+      setStatus(message);
+    } catch (cause) {
+      setStatus(cause instanceof Error ? cause.message : 'Could not update the workspace.');
+    }
+    closeMenus();
+  };
+
+  const showPreview = async (trigger: HTMLButtonElement) => {
+    const detachedPreview = detached.windows.export;
+    const inDetachedWindow = detachedPreview && !detachedPreview.window.closed;
+    try {
+      flushSync(() => {
+        closeMenus();
+        setStatus('');
+        if (!inDetachedWindow) {
+          const workspace = useWorkspaceStore.getState();
+          workspace.updateLayout(revealDockPane(workspace.current.layout, 'export'));
+        }
+      });
+      await requestPreviewPresentation(trigger);
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : 'Unable to enter fullscreen preview.';
+      setStatus(
+        inDetachedWindow
+          ? `${message} Use Preview in the detached window's header to enter fullscreen.`
+          : message,
+      );
+    }
+  };
 
   useEffect(() => {
     const id = projectSet?.id ?? null;
@@ -258,17 +334,15 @@ export function Menubar({
         !confirm('Open a template? Unsaved changes in the current template set will be lost.')
       )
         return;
-      const opened = await openProjectFromFile();
-      if (opened) {
-        loadProject(opened);
-        clearProjectSet();
-        resetHistory();
-        select(null);
-        setStatus(`Opened "${opened.name}"`);
-      }
+      const opened = await openStudioDocumentFromFile(ownerWindow);
+      if (opened) applyOpenedDocument(opened);
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Failed to open project');
     }
+  };
+
+  const applyOpenedDocument = (opened: StudioDocument) => {
+    setStatus(applyOpenedStudioDocument(opened));
   };
 
   const handleImportOgraf = async () => {
@@ -308,21 +382,22 @@ export function Menubar({
     setRemoteBusy(true);
     setStatus('Downloading remote project…');
     try {
-      const opened = await openProjectFromUrl(remoteUrl);
+      const opened = await openStudioDocumentFromUrl(remoteUrl);
+      const documentName =
+        opened.kind === 'template-set' ? opened.projectSet.name : opened.project.name;
       if (
         !confirm(
-          `Open remote project "${opened.name}"? Unsaved changes in the current project will be lost.`,
+          `Open remote document "${documentName}"? Unsaved changes in the current document will be lost.`,
         )
       ) {
         setStatus('Remote project open cancelled');
         return;
       }
-      loadProject(opened);
-      clearProjectSet();
-      resetHistory();
-      select(null);
+      applyOpenedDocument(opened);
       setRemoteDialogOpen(false);
-      setStatus(`Opened remote project "${opened.name}"`);
+      setStatus(
+        `Opened remote ${opened.kind === 'template-set' ? 'template set' : 'template'} "${documentName}"`,
+      );
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Failed to open remote project');
     } finally {
@@ -340,22 +415,15 @@ export function Menubar({
       return;
     setStatus('Opening template set…');
     try {
-      const opened = await openProjectSetArchive(file);
-      const selectedTemplate =
-        opened.templates.find((template) => template.id === opened.activeTemplateId) ??
-        opened.templates[0];
-      useTestDataStore.getState().resetAll();
-      setProjectSet(opened);
-      setActiveTemplateId(selectedTemplate?.id ?? null);
-      const resolved = selectedTemplate
-        ? resolveProjectSetTemplate(opened, selectedTemplate.id)
-        : createProject({ name: 'No Template' });
-      loadProject(resolved);
-      if (selectedTemplate) syncProjectSetPreviewControls(opened, selectedTemplate.id, resolved);
-      resetHistory();
-      select(null);
-      setStatus(`Opened template set "${opened.name}"`);
-      revealPane('templates');
+      const opened = await parseStudioDocument(await file.arrayBuffer());
+      applyOpenedDocument(
+        opened.kind === 'template-set'
+          ? opened
+          : {
+              kind: 'template-set',
+              projectSet: createProjectSet(opened.project.name, opened.project),
+            },
+      );
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Failed to open template set');
     }
@@ -371,7 +439,7 @@ export function Menubar({
     setProjectSet(created);
     setActiveTemplateId(created.templates[0]!.id);
     revealPane('templates');
-    setStatus('Template set created. Add templates, then save the .ogp file.');
+    setStatus('Template set created. Add templates, then save the .ogs document.');
   };
 
   const handleAddTemplate = async () => {
@@ -386,19 +454,33 @@ export function Menubar({
     }
   };
 
-  const handleSaveTemplateSet = async () => {
+  const handleSaveTemplateSet = async (
+    legacyFormat = false,
+    archiveMode: 'compact' | 'compatible' = 'compact',
+  ) => {
     if (!projectSet) return;
     try {
       const current = activeTemplateId
         ? saveProjectSetTemplateEdits(projectSet, activeTemplateId, project)
         : projectSet;
-      const result = await saveProjectSetToFile(current);
+      const result = await saveProjectSetToFile(current, {
+        legacyFormat,
+        ...(!legacyFormat ? { archiveMode } : {}),
+        onProgress: (progress) =>
+          setStatus(`${Math.floor(progress.percent)}% · ${progress.message}`),
+      });
       if (result.status === 'cancelled') return;
-      setProjectSet(result.projectSet);
+      const latest = useProjectSetStore.getState().projectSet;
+      if (!legacyFormat && archiveMode === 'compact' && latest?.id === current.id)
+        setProjectSet(renameProjectSet(latest, result.projectSet.name));
       setStatus(
-        result.status === 'saved'
-          ? `Saved template set "${result.projectSet.name}"`
-          : 'Template set downloaded',
+        legacyFormat
+          ? `Exported legacy template-set copy "${result.fileName}"`
+          : archiveMode === 'compatible'
+            ? `Exported compatible template-set copy "${result.fileName}"`
+            : result.status === 'saved'
+              ? `Saved template set "${result.projectSet.name}"`
+              : 'Template set downloaded',
       );
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Failed to save template set');
@@ -406,27 +488,29 @@ export function Menubar({
   };
 
   const handleExportTemplateSet = async () => {
-    if (!projectSet || !activeTemplateId) return;
-    setStatus('Certifying and exporting every template…');
+    const current = useProjectSetStore.getState().projectSet;
+    if (!current || setExportBusy) return;
+    setSetExportBusy(true);
+    setStatus(
+      current.transitionLogic
+        ? 'Certifying the coordinated playout package…'
+        : 'Certifying and exporting every template…',
+    );
     try {
-      const current = saveProjectSetTemplateEdits(
-        projectSet,
-        activeTemplateId,
-        useProjectStore.getState().project,
-      );
       const result = await exportProjectSetAsZip(current);
       if (result.saveResult === 'cancelled') {
         setStatus('Template-set export cancelled.');
         return;
       }
-      setProjectSet(current);
       setStatus(
-        result.saveResult === 'saved'
-          ? `Exported ${result.templates.length} certified templates.`
-          : `Downloaded ${result.templates.length} certified templates.`,
+        result.mode === 'coordinated'
+          ? `${result.saveResult === 'saved' ? 'Exported' : 'Downloaded'} certified coordinated package "${result.fileName}".`
+          : `${result.saveResult === 'saved' ? 'Exported' : 'Downloaded'} ${result.templates.length} certified templates in "${result.fileName}".`,
       );
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Failed to export template set');
+    } finally {
+      setSetExportBusy(false);
     }
   };
 
@@ -498,7 +582,7 @@ export function Menubar({
       <input
         ref={projectSetInputRef}
         type="file"
-        accept=".ogp,application/x-ograf-template-set"
+        accept=".ogs,.ogp,.ogeproj,.json,application/x-ograf-template-set"
         hidden
         onChange={(event) => void handleProjectSetFile(event)}
       />
@@ -624,12 +708,38 @@ export function Menubar({
                 }}
                 title={
                   projectSet
-                    ? 'Save all templates and shared set data as an .ogp file.'
+                    ? 'Save all templates and shared set data as an .ogs document.'
                     : 'Create or open a template set to save it.'
                 }
               >
                 <span aria-hidden="true" />
                 Save Template Set…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!projectSet}
+                onClick={() => {
+                  closeMenus();
+                  void handleSaveTemplateSet(false, 'compatible');
+                }}
+                title="Save a larger .ogs copy for earlier Studio versions that support template sets."
+              >
+                <span aria-hidden="true" />
+                Export Compatible Template Set…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!projectSet}
+                onClick={() => {
+                  closeMenus();
+                  void handleSaveTemplateSet(true);
+                }}
+                title="Export a legacy .ogp copy with component links flattened into editable layers. Other newer features still require a supporting Studio version."
+              >
+                <span aria-hidden="true" />
+                Export Legacy Template Set (.ogp)…
               </button>
               <div className="menubar-menu-separator" role="separator" />
               <button
@@ -639,7 +749,7 @@ export function Menubar({
                   closeMenus();
                   revealPane('export');
                 }}
-                title="Open Preview & Export to test and export the .ograf.zip package."
+                title="Open the export options for the current template or template set."
                 disabled={!!projectSet && !activeTemplateId}
               >
                 <span aria-hidden="true" />
@@ -653,11 +763,19 @@ export function Menubar({
                     closeMenus();
                     void handleExportTemplateSet();
                   }}
-                  disabled={!projectSet.templates.length}
-                  title="Export one certified .ograf.zip package for each template."
+                  disabled={!projectSet.templates.length || setExportBusy}
+                  title={
+                    projectSet.transitionLogic
+                      ? 'Export one certified .ograf.zip graphic with coordinated slots, transitions and shared scene.'
+                      : 'Export one certified .ograf.zip package for each template inside a .ograf-set.zip archive.'
+                  }
                 >
                   <span aria-hidden="true" />
-                  Export All Templates…
+                  {setExportBusy
+                    ? 'Exporting Template Set…'
+                    : projectSet.transitionLogic
+                      ? 'Export Coordinated Package…'
+                      : 'Export All Templates…'}
                 </button>
               ) : null}
               <div className="menubar-menu-separator" role="separator" />
@@ -868,6 +986,7 @@ export function Menubar({
                       else onToggleDockPane?.(pane);
                       setWindowMenuOpen(false);
                     }}
+                    onPointerEnter={() => setWorkspacesOpen(false)}
                   >
                     <span aria-hidden="true">{open ? '✓' : ''}</span>
                     {DOCK_PANE_LABELS[pane]}
@@ -876,18 +995,162 @@ export function Menubar({
                 );
               })}
               <div className="menubar-menu-separator" role="separator" />
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  resetLayout();
-                  setWindowMenuOpen(false);
-                  setStatus('Panes back in their original places');
-                }}
+              <div
+                className="menubar-workspace-control"
+                onPointerEnter={() => setWorkspacesOpen(true)}
               >
-                <span aria-hidden="true" />
-                Reset layout
-              </button>
+                <button
+                  ref={workspaceTriggerRef}
+                  type="button"
+                  role="menuitem"
+                  aria-haspopup="menu"
+                  aria-expanded={workspacesOpen}
+                  onClick={() => {
+                    setWorkspacesOpen(true);
+                    ownerWindow.requestAnimationFrame(() =>
+                      workspaceMenuRef.current?.querySelector<HTMLButtonElement>('button')?.focus(),
+                    );
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'ArrowRight') return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setWorkspacesOpen(true);
+                    ownerWindow.requestAnimationFrame(() =>
+                      workspaceMenuRef.current?.querySelector<HTMLButtonElement>('button')?.focus(),
+                    );
+                  }}
+                >
+                  <span aria-hidden="true" />
+                  Workspaces
+                  <b aria-hidden="true">›</b>
+                </button>
+                {workspacesOpen ? (
+                  <div
+                    ref={workspaceMenuRef}
+                    className="menubar-workspace-menu"
+                    style={workspaceMenuPosition}
+                    role="menu"
+                    aria-label="Workspaces"
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowLeft' || event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setWorkspacesOpen(false);
+                        workspaceTriggerRef.current?.focus();
+                      }
+                      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const items = [
+                          ...(workspaceMenuRef.current?.querySelectorAll<HTMLButtonElement>(
+                            'button:not(:disabled)',
+                          ) ?? []),
+                        ];
+                        const index = items.indexOf(
+                          ownerWindow.document.activeElement as HTMLButtonElement,
+                        );
+                        items[
+                          (index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) %
+                            items.length
+                        ]?.focus();
+                      }
+                    }}
+                  >
+                    <div className="menubar-workspace-status">
+                      {activeWorkspace?.name ?? 'Custom workspace'}
+                      {workspaceModified ? ' · modified' : ''}
+                    </div>
+                    <div role="group" aria-label="Workspace presets">
+                      {workspacePresets.map((preset) => (
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={preset.id === activeWorkspaceId}
+                          key={preset.id}
+                          onClick={() =>
+                            runWorkspaceAction(() => {
+                              useWorkspaceStore.getState().applyPreset(preset.id);
+                              detached.restore();
+                            }, `Applied workspace “${preset.name}”`)
+                          }
+                        >
+                          <span aria-hidden="true">
+                            {preset.id === activeWorkspaceId ? '✓' : ''}
+                          </span>
+                          <span className="menubar-workspace-name">{preset.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="menubar-menu-separator" role="separator" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        closeMenus();
+                        openWorkspaceDialog('save', ownerWindow);
+                      }}
+                    >
+                      <span aria-hidden="true" />
+                      Save Workspace As…
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!activeWorkspace || activeWorkspace.builtin}
+                      onClick={() =>
+                        runWorkspaceAction(() => {
+                          detached.capture();
+                          useWorkspaceStore.getState().updateCurrentPreset();
+                        }, 'Workspace updated')
+                      }
+                    >
+                      <span aria-hidden="true" />
+                      Update Current Workspace
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() =>
+                        runWorkspaceAction(() => {
+                          useWorkspaceStore.getState().resetCurrent();
+                          detached.restore();
+                        }, 'Workspace reset to its saved arrangement')
+                      }
+                    >
+                      <span aria-hidden="true" />
+                      Reset Current Workspace
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        closeMenus();
+                        openWorkspaceDialog('manage', ownerWindow);
+                      }}
+                    >
+                      <span aria-hidden="true" />
+                      Manage Workspaces…
+                    </button>
+                    {workspaceStorageError ? (
+                      <div role="status" className="menubar-workspace-error">
+                        {workspaceStorageError}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+              {detached.pending.length ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() =>
+                    runWorkspaceAction(() => detached.restore(), 'Restoring detached windows')
+                  }
+                >
+                  <span aria-hidden="true">↗</span>Restore Detached Windows
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -929,6 +1192,16 @@ export function Menubar({
                 <span aria-hidden="true" />
                 User guide ↗
               </a>
+              <a
+                href="./transition-logic-news.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                role="menuitem"
+                className="menubar-menu-link"
+                onClick={closeMenus}
+              >
+                Transitions example ↗
+              </a>
               <div className="menubar-build-info" role="presentation">
                 <a
                   href="https://github.com/zerodensity/ograf-studio"
@@ -943,6 +1216,14 @@ export function Menubar({
             </div>
           ) : null}
         </div>
+        <button
+          type="button"
+          className="menubar-preview-button"
+          title="Enter fullscreen preview"
+          onClick={(event) => void showPreview(event.currentTarget)}
+        >
+          Preview
+        </button>
       </nav>
       <span
         className={`menubar-agent-status${agentConnected ? ' is-connected' : ''}`}
@@ -964,7 +1245,7 @@ export function Menubar({
             <div className="ograf-import-report-header">
               <div>
                 <strong id="remote-project-dialog-title">Open Template from URL</strong>
-                <span>Download editable .ogs source over HTTP(S)</span>
+                <span>Download an editable .ogs document or legacy .ogp over HTTP(S)</span>
               </div>
               <button
                 type="button"

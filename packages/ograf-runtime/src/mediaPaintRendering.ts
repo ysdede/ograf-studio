@@ -7,6 +7,7 @@ import {
 } from '@ograf-editor/scene-model';
 import { createShaderPaintMask } from './shaderPaintMask';
 import { renderTextAnimationAtFrame } from './textAnimationRendering';
+import { renderChartAnimationAtFrame } from './chartRendering';
 import { resolveMediaTimelinePosition } from './mediaTimeline';
 
 interface RenderOptions {
@@ -291,6 +292,18 @@ function drawRequestedFrame(mounted: MountedMediaPaint): void {
   mounted.busy = true;
   void (async () => {
     mounted.native.renderAtTime(mounted.baseHost, mounted.baseElement, elapsedMs);
+    if (
+      mounted.baseElement.type === 'chart' &&
+      mounted.container.dataset.ografChartAnimationFrame !== undefined
+    ) {
+      mounted.baseHost.dataset.ografChartAnimationFrame =
+        mounted.container.dataset.ografChartAnimationFrame;
+      renderChartAnimationAtFrame(
+        mounted.baseHost,
+        mounted.baseElement,
+        Number(mounted.container.dataset.ografChartAnimationFrame),
+      );
+    }
     const textFrame = Number(mounted.container.dataset.ografTextAnimationFrame);
     if (
       mounted.baseElement.type === 'text' &&
@@ -381,7 +394,11 @@ export function mountMediaPaintContent(
   container.appendChild(visualHost);
   const baseHost = container.ownerDocument.createElement('div');
   baseHost.dataset.ografMediaBase = 'true';
-  Object.assign(baseHost.style, { position: 'absolute', inset: '0', zIndex: '1' });
+  Object.assign(baseHost.style, {
+    position: 'absolute',
+    inset: '0',
+    zIndex: element.type === 'chart' ? 'auto' : '1',
+  });
   visualHost.appendChild(baseHost);
   const baseElement = mediaPaintBaseElement(element);
   if (['image', 'image-sequence', 'lottie'].includes(element.type)) baseHost.style.opacity = '0';
@@ -399,7 +416,7 @@ export function mountMediaPaintContent(
     inset: '0',
     width: '100%',
     height: '100%',
-    zIndex: '0',
+    zIndex: element.type === 'chart' ? '1' : '0',
   });
   visualHost.appendChild(canvas);
   const context = canvas.getContext('2d');
@@ -505,11 +522,25 @@ export function updateMediaPaintContent(
   const mounted = mountedMediaPaints.get(container);
   const paint = getElementMediaPaint(element);
   if (!mounted || !paint) return false;
-  if (
-    mounted.paintIdentity !== JSON.stringify(paint) ||
-    mounted.baseIdentity !== JSON.stringify(mediaPaintBaseElement(element))
-  )
-    return false;
+  if (mounted.paintIdentity !== JSON.stringify(paint)) return false;
+  const baseElement = mediaPaintBaseElement(element);
+  const identity = JSON.stringify(baseElement);
+  if (mounted.baseIdentity !== identity) {
+    if (element.type !== 'chart') return false;
+    // Chart data edits must not restart their retained video/live decoder.
+    mounted.native.render(mounted.baseHost, baseElement, {
+      ...mounted.options,
+      requiresImageAlpha: true,
+    });
+    mounted.baseElement = baseElement;
+    mounted.baseIdentity = identity;
+    mounted.mask.dispose();
+    mounted.mask = createShaderPaintMask(mounted.baseHost, element, {
+      width: mounted.canvas.width,
+      height: mounted.canvas.height,
+    });
+    mounted.coverage = null;
+  }
   requestFrame(mounted, mounted.time, mounted.playing);
   return true;
 }

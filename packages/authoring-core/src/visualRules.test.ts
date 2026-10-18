@@ -34,6 +34,29 @@ const openPanel = (panelId: string) =>
   }) as unknown as LayerVisualRule;
 
 describe('visual rule operations', () => {
+  it('validates real geometry values before mutating rules', () => {
+    const { session, tabId } = setup();
+    for (const value of [-1, null, '', true, Infinity]) {
+      expect(() =>
+        session.apply({
+          expectedRevision: 1,
+          operations: [
+            {
+              type: 'set_layer_visual_rules',
+              layerId: tabId,
+              rules: [
+                {
+                  ...openPanel(tabId),
+                  actions: [{ type: 'property', targetProperty: 'height', value }],
+                },
+              ],
+            },
+          ],
+        }),
+      ).toThrow(/finite number|zero or more/);
+      expect(session.revision).toBe(1);
+    }
+  });
   it('completes omitted condition keys and keeps cross-layer targets', () => {
     const { session, tabId, panelId } = setup();
     const result = session.apply({

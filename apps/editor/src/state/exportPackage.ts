@@ -67,6 +67,7 @@ export async function exportProjectAsZip(
   project: Project,
   composition: Composition,
   profile?: ExportProfile,
+  options: { downloadOnly?: boolean; ownerWindow?: Window } = {},
 ): Promise<ExportZipResult> {
   const { artifacts, compatibility, blob } = await createCertifiedProjectPackage(
     project,
@@ -77,6 +78,7 @@ export async function exportProjectAsZip(
     blob,
     `${project.name || 'untitled'}${profile?.fileNameSuffix ?? ''}.ograf.zip`,
     ZIP_FILE_TYPES,
+    ...(Object.keys(options).length ? [options] : []),
   );
   return { ...artifacts, compatibility, saveResult };
 }

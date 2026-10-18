@@ -13,6 +13,8 @@ import {
   applyShaderAnimationValues,
   sampleShaderAnimationValues,
   createTextElement,
+  createDefaultTransform,
+  createLayerModifier,
   type Asset,
 } from '@ograf-editor/scene-model';
 import { compileDescriptor } from '@ograf-editor/codegen';
@@ -41,11 +43,13 @@ afterAll(() => vi.unstubAllGlobals());
 import {
   sampleCompiledLayerVisualState,
   compiledLoopElapsedFrames,
+  expandRuntimeCollections,
 } from '@ograf-editor/ograf-runtime';
 import {
   renderCaptureElementFrame,
   resolveCaptureElement,
   settleCaptureContent,
+  resolveCaptureFrameLayout,
 } from './agentCapture';
 import { inferResolvedFamily, rasterize } from './agentCapture';
 import { getFontEmbedCSS, toCanvas } from 'html-to-image';
@@ -53,6 +57,156 @@ import { captureMaskedCanvas } from './maskedCapture';
 import { acquireProjectFonts } from './projectFonts';
 vi.mock('html-to-image', () => ({ getFontEmbedCSS: vi.fn(), toCanvas: vi.fn() }));
 vi.mock('./maskedCapture', () => ({ captureMaskedCanvas: vi.fn() }));
+
+describe('capture frame geometry', () => {
+  const pose = (
+    layer: ReturnType<typeof createLayerOfKind>,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) => {
+    layer.keyframes = [createLayerKeyframe(0, createDefaultTransform({ x, y, width, height }))];
+    return layer;
+  };
+
+  it('arranges and justifies cards plus nested artwork before capture presentation, collapsing hidden data items', () => {
+    const owner = pose(createLayerOfKind('rectangle'), 100, 200, 600, 100);
+    owner.id = 'owner';
+    owner.modifiers = [
+      createLayerModifier('grid-arrange', { columns: 3, spreadX: 120 }),
+      createLayerModifier('justify', { horizontal: 'center' }),
+    ];
+    const cards = [0, 1, 2].map((index) => {
+      const card = pose(createLayerOfKind('rectangle'), 0, 0, 100, 50);
+      card.id = `card${index}`;
+      card.parentId = owner.id;
+      return card;
+    });
+    const field = createFieldDefinition('text', { key: 'second', defaultValue: 'Visible' });
+    cards[1]!.modifiers = [
+      createLayerModifier('hide-empty', {
+        source: { kind: 'field', fieldId: field.id, sourcePath: [] },
+      }),
+    ];
+    const label = pose(createLayerOfKind('rectangle'), 8, 11, 40, 20);
+    label.id = 'label';
+    label.parentId = cards[0]!.id;
+    const descriptor = compileDescriptor(
+      createComposition({ layers: [owner, ...cards, label], dataFields: [field] }),
+    );
+    const source = structuredClone(descriptor);
+    for (const second of ['Visible', '', 'Visible']) {
+      const states = resolveCaptureFrameLayout(descriptor, 0, { second });
+      expect(states.get('card0')!.transform.x).toBe(second ? 230 : 290);
+      expect(states.get('card2')!.transform.x).toBe(second ? 470 : 410);
+      expect(states.get('card1')!.isVisible).toBe(Boolean(second));
+      expect(states.get('label')!.transform).toMatchObject({ x: second ? 238 : 298, y: 211 });
+      renderCaptureElementFrame(
+        {} as HTMLElement,
+        descriptor.layers[1]!.element,
+        states.get('card0')!,
+        0,
+      );
+      expect(runtime.presentation).toHaveBeenLastCalledWith(
+        expect.anything(),
+        states.get('card0'),
+        0,
+      );
+    }
+    expect(descriptor).toEqual(source);
+  });
+
+  it('captures the final arranged path and rider geometry rather than their authored origin', () => {
+    const owner = pose(createLayerOfKind('rectangle'), 300, 200, 500, 300);
+    owner.id = 'owner';
+    owner.modifiers = [createLayerModifier('grid-arrange', { columns: 1 })];
+    const path = pose(createLayerOfKind('path'), 0, 0, 200, 100);
+    path.id = 'path';
+    path.parentId = owner.id;
+    if (path.element.type !== 'path') throw Error('fixture');
+    path.element = { ...path.element, d: 'M0 0 L100 100', viewBoxWidth: 100, viewBoxHeight: 100 };
+    const rider = pose(createLayerOfKind('rectangle'), 0, 0, 20, 10);
+    rider.id = 'rider';
+    rider.motionPath = {
+      sourceLayerId: path.id,
+      progress: 0.45,
+      orientToPath: true,
+      offsetX: 17,
+      offsetY: -9,
+      rotationOffset: 21,
+    };
+    const descriptor = compileDescriptor(createComposition({ layers: [rider, path, owner] }));
+    for (const frame of [12, 0, 6, 12, 0]) {
+      const transform = resolveCaptureFrameLayout(descriptor, frame, {}).get('rider')!.transform;
+      expect(transform.x).toBeCloseTo(397);
+      expect(transform.y).toBeCloseTo(231);
+      expect(transform.rotation).toBeCloseTo((Math.atan2(100, 200) * 180) / Math.PI + 21);
+    }
+  });
+
+  it('keeps Max Text Width dimensions and fit consistent across fresh capture samples', () => {
+    const label = pose(createLayerOfKind('text'), 100, 200, 400, 40);
+    if (label.element.type !== 'text') throw Error('fixture');
+    label.element.fontSize = 40;
+    label.modifiers = [
+      createLayerModifier('max-text-width', {
+        maxWidth: 200,
+        mode: 'shrink',
+        minFontSize: 1,
+      }),
+    ];
+    const descriptor = compileDescriptor(createComposition({ layers: [label] }));
+    for (const frame of [12, 0, 6, 12]) {
+      const state = resolveCaptureFrameLayout(descriptor, frame, {}).get(label.id)!;
+      expect(state.transform).toMatchObject({ width: 200, height: 20 });
+      expect(state.textFit).toMatchObject({ scaleX: 0.5, scaleY: 0.5, fontSize: 20 });
+    }
+    expect(label.keyframes[0]!.transform.width).toBe(400);
+    expect(label.element.fontSize).toBe(40);
+  });
+
+  it('arranges active collection rows while retaining inactive row visibility state', () => {
+    const owner = pose(createLayerOfKind('rectangle'), 100, 200, 400, 200);
+    owner.id = 'owner';
+    owner.modifiers = [createLayerModifier('grid-arrange', { columns: 1, spreadY: 60 })];
+    const card = pose(createLayerOfKind('rectangle'), 0, 0, 100, 50);
+    card.id = 'card';
+    card.parentId = owner.id;
+    const people = createFieldDefinition('array', {
+      key: 'people',
+      defaultValue: [],
+      items: createFieldDefinition('object', {
+        key: 'person',
+        properties: [createFieldDefinition('text', { key: 'name' })],
+      }),
+    });
+    const composition = createComposition({ layers: [owner, card], dataFields: [people] });
+    composition.runtimeCollections = [
+      {
+        id: 'people',
+        name: 'People',
+        fieldId: people.id,
+        prototypeLayerIds: [card.id],
+        offsetPerItem: { x: 0, y: 0 },
+        capacity: 3,
+        overflow: 'truncate',
+        itemKeyPath: [],
+        sortPath: [],
+        sortDirection: 'none',
+        pageSize: 0,
+        page: 0,
+      },
+    ];
+    const descriptor = expandRuntimeCollections(compileDescriptor(composition));
+    const states = resolveCaptureFrameLayout(descriptor, 0, {
+      people: [{ name: 'A' }, { name: 'B' }],
+    });
+    expect(states.get('people::0::card')!.transform).toMatchObject({ x: 100, y: 200 });
+    expect(states.get('people::1::card')!.transform).toMatchObject({ x: 100, y: 260 });
+    expect(states.get('people::2::card')!.isVisible).toBe(false);
+  });
+});
 
 describe('embedded capture fonts', () => {
   afterEach(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   normalizeChartAnimation,
   parseChartData,
@@ -7,6 +7,8 @@ import {
   type EasingPreset,
 } from '@ograf-editor/scene-model';
 import { ChartPresetGallery } from './ChartPresetGallery';
+import { ChartDataModeEditor } from './ChartDataModeEditor';
+import { ChartPresentationEditor } from './ChartPresentationEditor';
 import { EASING_OPTION_GROUPS } from './easingOptions';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
 import {
@@ -56,10 +58,12 @@ export function ChartEditor({
   element,
   onChange,
   layerId,
+  fillEditor,
 }: {
   element: ChartElement;
   onChange: (patch: Partial<ChartElement>) => void;
   layerId?: string;
+  fillEditor?: ReactNode;
 }) {
   const settings = useRendererPluginSettingsStore();
   const composition = useActiveComposition();
@@ -332,102 +336,149 @@ export function ChartEditor({
           onChange={(event) => onChange({ showGrid: event.target.checked })}
         />
       </label>
-      <div className="chart-editor-label">Data series</div>
-      <div className="chart-dataset-controls">
-        <select
-          aria-label="Data series"
-          value={datasetIndex}
-          onChange={(event) => setRequestedDatasetIndex(Number(event.target.value))}
-        >
-          {element.data.datasets.map((item, index) => (
-            <option key={index} value={index}>
-              {item.label || `Series ${index + 1}`}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          title="Add series"
-          aria-label="Add data series"
-          disabled={element.data.datasets.length >= 12}
-          onClick={addDataset}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          title="Remove series"
-          aria-label="Remove data series"
-          disabled={element.data.datasets.length <= 1}
-          onClick={removeDataset}
-        >
-          −
-        </button>
-      </div>
-      <input
-        aria-label="Series name"
-        value={dataset.label}
-        onChange={(event) => {
-          const data = structuredClone(element.data);
-          data.datasets[datasetIndex]!.label = event.target.value;
-          updateData(data);
-        }}
+      <ChartPresentationEditor
+        element={{ ...element, animation }}
+        onChange={onChange}
+        supported={pinned?.manifest.chartFeatures?.includes('presentation-v1') ?? false}
+        morphSupported={pinned?.manifest.chartFeatures?.includes('morph-update-v1') ?? false}
       />
-      <div className="chart-rows" role="group" aria-label="Chart rows">
-        {element.data.labels.map((label, index) => (
-          <div className="chart-row" key={index}>
-            <input
-              aria-label={`Label ${index + 1}`}
-              value={label}
-              onChange={(event) => updateRow(index, { label: event.target.value })}
-            />
-            <NumericCell
-              value={dataset.data[index]!}
-              label={`Value for ${label}`}
-              onCommit={(value) => updateRow(index, { value })}
-            />
-            <input
-              type="color"
-              aria-label={`Color ${index + 1}`}
-              value={rowColor(index)}
-              onChange={(event) => updateRow(index, { color: event.target.value })}
-            />
-            <button
-              type="button"
-              aria-label={`Remove row ${index + 1}`}
-              disabled={element.data.labels.length <= 1}
-              onClick={() => removeRow(index)}
-            >
-              ×
-            </button>
-          </div>
-        ))}
-      </div>
-      <button type="button" disabled={element.data.labels.length >= 100} onClick={addRow}>
-        + Add row
-      </button>
-      <details className="chart-editor-advanced">
-        <summary>Advanced · edit JSON</summary>
-        <label className="chart-editor-label" htmlFor="chart-data-json">
-          Chart data (labels and datasets)
-        </label>
-        <textarea
-          id="chart-data-json"
-          value={dataText}
-          onChange={(event) => setDataText(event.target.value)}
-          onBlur={applyData}
-          spellCheck={false}
-          rows={11}
+      {fillEditor && (
+        <fieldset
+          className="chart-fill-editor"
+          disabled={!pinned?.manifest.chartFeatures?.includes('mark-paint-v1')}
+        >
+          {!pinned?.manifest.chartFeatures?.includes('mark-paint-v1') && (
+            <p className="chart-editor-label">
+              Choose a renderer supporting chart fills to use gradients, shaders or media.
+            </p>
+          )}
+          {fillEditor}
+          {element.presentation?.gradient &&
+            pinned?.manifest.chartFeatures?.includes('mark-paint-v1') && (
+              <button
+                type="button"
+                onClick={() => {
+                  const { gradient, ...presentation } = element.presentation!;
+                  onChange({
+                    fill: {
+                      type: 'linear',
+                      angle: 90,
+                      stops: [
+                        { offset: 0, color: gradient!.from, opacity: 1 },
+                        { offset: 1, color: gradient!.to, opacity: 1 },
+                      ],
+                    },
+                    presentation,
+                  });
+                }}
+              >
+                Convert legacy gradient to Fill
+              </button>
+            )}
+        </fieldset>
+      )}
+      <ChartDataModeEditor
+        data={element.data}
+        onChange={(data) => onChange({ data })}
+        supported={pinned?.manifest.chartFeatures?.includes('canonical-data-v1') ?? false}
+      >
+        <div className="chart-editor-label">Data series</div>
+        <div className="chart-dataset-controls">
+          <select
+            aria-label="Data series"
+            value={datasetIndex}
+            onChange={(event) => setRequestedDatasetIndex(Number(event.target.value))}
+          >
+            {element.data.datasets.map((item, index) => (
+              <option key={index} value={index}>
+                {item.label || `Series ${index + 1}`}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            title="Add series"
+            aria-label="Add data series"
+            disabled={element.data.datasets.length >= 12}
+            onClick={addDataset}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            title="Remove series"
+            aria-label="Remove data series"
+            disabled={element.data.datasets.length <= 1}
+            onClick={removeDataset}
+          >
+            −
+          </button>
+        </div>
+        <input
+          aria-label="Series name"
+          value={dataset.label}
+          onChange={(event) => {
+            const data = structuredClone(element.data);
+            data.datasets[datasetIndex]!.label = event.target.value;
+            updateData(data);
+          }}
         />
-        {error && (
-          <p className="chart-editor-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="button" onClick={applyData}>
-          Apply data
+        <div className="chart-rows" role="group" aria-label="Chart rows">
+          {element.data.labels.map((label, index) => (
+            <div className="chart-row" key={index}>
+              <input
+                aria-label={`Label ${index + 1}`}
+                value={label}
+                onChange={(event) => updateRow(index, { label: event.target.value })}
+              />
+              <NumericCell
+                value={dataset.data[index]!}
+                label={`Value for ${label}`}
+                onCommit={(value) => updateRow(index, { value })}
+              />
+              <input
+                type="color"
+                aria-label={`Color ${index + 1}`}
+                value={rowColor(index)}
+                onChange={(event) => updateRow(index, { color: event.target.value })}
+              />
+              <button
+                type="button"
+                aria-label={`Remove row ${index + 1}`}
+                disabled={element.data.labels.length <= 1}
+                onClick={() => removeRow(index)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+        <button type="button" disabled={element.data.labels.length >= 100} onClick={addRow}>
+          + Add row
         </button>
-      </details>
+        <details className="chart-editor-advanced">
+          <summary>Advanced · edit JSON</summary>
+          <label className="chart-editor-label" htmlFor="chart-data-json">
+            Chart data (labels and datasets)
+          </label>
+          <textarea
+            id="chart-data-json"
+            value={dataText}
+            onChange={(event) => setDataText(event.target.value)}
+            onBlur={applyData}
+            spellCheck={false}
+            rows={11}
+          />
+          {error && (
+            <p className="chart-editor-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="button" onClick={applyData}>
+            Apply data
+          </button>
+        </details>
+      </ChartDataModeEditor>
     </div>
   );
 }

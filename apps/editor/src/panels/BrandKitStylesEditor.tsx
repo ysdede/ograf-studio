@@ -9,6 +9,7 @@ import {
 } from '@ograf-editor/scene-model';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { PropertyRow } from '../components/PropertyRow';
+import { InheritanceIcon, ResetInheritanceIcon } from '../components/InheritanceIcons';
 import { useActiveComposition } from '../state/projectStore';
 import { useSelectionStore } from '../state/selectionStore';
 import {
@@ -169,37 +170,42 @@ export function BrandKitStylesEditor({
             <ResourceTreeItem
               key={preset.id}
               label={preset.name}
-              meta={`${preset.properties.fontSize}px · ${origin.origin === 'overridden' ? 'Override' : origin.origin}`}
+              meta={`${preset.properties.fontSize}px`}
               preview={<span className="resources-tree-item-icon">T</span>}
             >
               <div className="brand-kit-style-fields">
                 <div className="brand-kit-style-origin-row">
                   <small
                     className={`brand-kit-origin is-${origin.origin}`}
-                    title={origin.sourceName}
+                    title={`${origin.origin}: ${origin.sourceName ?? 'local style'}`}
+                    aria-label={`${origin.origin} typography style`}
                   >
-                    {master
-                      ? 'Template Set master'
-                      : origin.origin === 'inherited'
-                        ? `Inherited · ${origin.sourceName ?? 'Template Set'}`
-                        : origin.origin === 'overridden'
-                          ? 'Template override'
-                          : 'Local style'}
+                    {master ? (
+                      'Master'
+                    ) : origin.origin === 'local' ? (
+                      'Local'
+                    ) : (
+                      <InheritanceIcon overridden={origin.origin === 'overridden'} />
+                    )}
                   </small>
                   {origin.origin === 'inherited' && (
                     <button
                       type="button"
+                      title="Keep this style as a local override"
+                      aria-label="Keep typography style as a local override"
                       onClick={() => change(() => setTypographyOverride(preset.id, true))}
                     >
-                      Override
+                      <InheritanceIcon overridden />
                     </button>
                   )}
                   {origin.origin === 'overridden' && (
                     <button
                       type="button"
+                      title="Reset to inherited typography style"
+                      aria-label="Reset to inherited typography style"
                       onClick={() => change(() => setTypographyOverride(preset.id, false))}
                     >
-                      Reset
+                      <ResetInheritanceIcon />
                     </button>
                   )}
                 </div>
@@ -358,7 +364,7 @@ export function BrandKitStylesEditor({
             <ResourceTreeItem
               key={style.id}
               label={style.name}
-              meta={`${paintLabel} · ${origin.origin === 'overridden' ? 'Override' : origin.origin}`}
+              meta={paintLabel}
               preview={
                 typeof style.paint === 'string' ? (
                   <span className="resources-token-swatch" style={{ background: style.paint }} />
@@ -371,30 +377,35 @@ export function BrandKitStylesEditor({
                 <div className="brand-kit-style-origin-row">
                   <small
                     className={`brand-kit-origin is-${origin.origin}`}
-                    title={origin.sourceName}
+                    title={`${origin.origin}: ${origin.sourceName ?? 'local style'}`}
+                    aria-label={`${origin.origin} background style`}
                   >
-                    {master
-                      ? 'Template Set master'
-                      : origin.origin === 'inherited'
-                        ? `Inherited · ${origin.sourceName ?? 'Template Set'}`
-                        : origin.origin === 'overridden'
-                          ? 'Template override'
-                          : 'Local style'}
+                    {master ? (
+                      'Master'
+                    ) : origin.origin === 'local' ? (
+                      'Local'
+                    ) : (
+                      <InheritanceIcon overridden={origin.origin === 'overridden'} />
+                    )}
                   </small>
                   {origin.origin === 'inherited' && (
                     <button
                       type="button"
+                      title="Keep this style as a local override"
+                      aria-label="Keep background style as a local override"
                       onClick={() => change(() => setBackgroundStyleOverride(style.id, true))}
                     >
-                      Override
+                      <InheritanceIcon overridden />
                     </button>
                   )}
                   {origin.origin === 'overridden' && (
                     <button
                       type="button"
+                      title="Reset to inherited background style"
+                      aria-label="Reset to inherited background style"
                       onClick={() => change(() => setBackgroundStyleOverride(style.id, false))}
                     >
-                      Reset
+                      <ResetInheritanceIcon />
                     </button>
                   )}
                 </div>

@@ -1,0 +1,806 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
+import {
+  createDefaultTransform,
+  createLayerEffects,
+  createLayerLoopClip,
+  createImageSequenceElement,
+  createRectangleLayer,
+  createTextElement,
+  createChartElement,
+  parseChartData,
+  normalizeClockTimerSettings,
+  type Element,
+} from '@ograf-editor/scene-model';
+
+const mock = vi.hoisted(() => {
+  class Host {
+    style: Record<string, string> = {};
+    dataset: Record<string, string> = {};
+    children: Host[] = [];
+    parent: Host | null = null;
+    shadowRoot: Host | null = null;
+    ownerDocument = {
+      createElement: () => new Host(),
+      defaultView: null,
+      fonts: { ready: Promise.resolve() },
+    };
+    attachShadow() {
+      return (this.shadowRoot = new Host());
+    }
+    append(...children: Host[]) {
+      for (const child of children) {
+        child.parent = this;
+        this.children.push(child);
+      }
+    }
+    querySelectorAll() {
+      return [];
+    }
+    remove() {
+      if (this.parent)
+        this.parent.children = this.parent.children.filter((child) => child !== this);
+      this.parent = null;
+    }
+  }
+  return {
+    Host,
+    render: vi.fn(),
+    animated: vi.fn(),
+    state: vi.fn(),
+    text: vi.fn(),
+    chart: vi.fn(),
+    chartHistory: vi.fn(() => true),
+    previous: vi.fn(),
+    dispose: vi.fn(),
+    masks: vi.fn(),
+    paths: vi.fn(),
+    ready: vi.fn(async () => {}),
+  };
+});
+vi.mock('lottie-web/build/player/lottie_light_canvas.js', () => ({ default: {} }));
+vi.mock('./autoLayoutRendering', () => ({ applyCompiledAutoLayout() {} }));
+vi.mock('./maskRendering', () => ({ applyCompiledMasks: mock.masks }));
+vi.mock('./motionPathRendering', () => ({ applyCompiledMotionPaths: mock.paths }));
+vi.mock('./backdropEffectRendering', () => ({
+  compositionHasBackdropBlur: () => false,
+  setCompositionBackdropRoot() {},
+}));
+vi.mock('./loopRendering', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./loopRendering')>()),
+  applyCompiledLayerVisualState: mock.state,
+  applyCompiledClipPaths() {},
+}));
+vi.mock('./textAnimationRendering', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./textAnimationRendering')>()),
+  renderTextAnimationAtFrame: mock.text,
+  setTextAnimationPrevious: mock.previous,
+}));
+vi.mock('./chartRendering', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./chartRendering')>()),
+  renderChartAnimationAtFrame: mock.chart,
+  renderChartAnimationHistoryAtFrame: mock.chartHistory,
+}));
+vi.mock('./renderElement', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./renderElement')>()),
+  renderElementContent: (host: HTMLElement, element: Element, frame: number) => {
+    host.dataset.ografRenderedElement = JSON.stringify(element);
+    mock.render(host, element, frame);
+  },
+  renderAnimatedElementAtTime: mock.animated,
+  disposeElementContent: mock.dispose,
+  setLottieDeterministicRendering() {},
+  waitForElementContentReady: mock.ready,
+}));
+
+import {
+  mountTransitionLogicComposition,
+  sharedLayerKey,
+  type TransitionLogicRuleWork,
+} from './transitionLogicRendering';
+
+function layer(element: Element = createTextElement({ content: 'Default' })): CompiledLayer {
+  return {
+    id: 'text',
+    isVisible: true,
+    element,
+    effects: createLayerEffects(),
+    bindings: [],
+    keyframes: [
+      {
+        id: 'start',
+        frame: 0,
+        easing: 'linear',
+        transform: createDefaultTransform({ x: 5, width: 400, height: 80 }),
+      },
+    ],
+    animationTracks: {},
+  };
+}
+function descriptor(layers: CompiledLayer[]): CompiledGraphicDescriptor {
+  return {
+    width: 1920,
+    height: 1080,
+    frameRate: 50,
+    backgroundColor: 'transparent',
+    layers,
+    keyframes: [
+      { id: 'off', role: 'start', frame: 0 },
+      { id: 'on', role: 'step', frame: 25 },
+      { id: 'end', role: 'end', frame: 50 },
+    ],
+    transitions: [],
+    stepKeyframeIds: ['on'],
+    stepCount: 1,
+    startKeyframeId: 'off',
+    endKeyframeId: 'end',
+    customActions: [],
+  };
+}
+function mount(
+  layers: CompiledLayer[],
+  options: Partial<Parameters<typeof mountTransitionLogicComposition>[0]> = {},
+) {
+  return mountTransitionLogicComposition({
+    parent: new mock.Host() as unknown as HTMLElement,
+    descriptor: descriptor(layers),
+    startFrame: 0,
+    data: {},
+    ...options,
+  });
+}
+beforeEach(() => vi.clearAllMocks());
+
+describe('coordinated composition rendering', () => {
+  it('replays inherited chart morph history from the previous snapshot and keeps the update clock', () => {
+    const chartData = (values: number[]) =>
+      JSON.stringify({
+        mode: 'percentages',
+        rows: values.map((value, index) => ({
+          id: String(index),
+          label: `Category ${index}`,
+          value,
+        })),
+      });
+    const source = layer(
+      createChartElement({
+        preset: 'horizontal-bar',
+        data: parseChartData(chartData([48, 32, 20])),
+        animation: {
+          type: 'grow',
+          durationFrames: 20,
+          delayFrames: 0,
+          staggerFrames: 0,
+          easing: 'linear',
+          replayOnUpdate: true,
+          updateMode: 'morph',
+        },
+      }),
+    );
+    source.id = 'chart';
+    source.bindings = [{ dataKey: 'chartData', targetProperty: 'data' }];
+    const initial = { chartData: chartData([48, 32, 20]) };
+    const updated = { chartData: chartData([40, 40, 20]) };
+    const previous = mount([source], { data: initial, deterministic: true });
+    previous.setOnAir(true, 0);
+    previous.render(60, [], false);
+    const next = mount([source], {
+      data: updated,
+      previousData: initial,
+      startFrame: 60,
+      deterministic: true,
+    });
+    next.inheritRules(previous, initial);
+    next.startFrame = 65;
+    next.render(70, [], false);
+    const historyCall = mock.chartHistory.mock.calls.at(-1) as unknown as [
+      unknown,
+      Array<{ frame: number; element: typeof source.element }>,
+      number,
+    ];
+    expect(historyCall[1].map((entry) => entry.frame)).toEqual([0, 65]);
+    expect(historyCall[2]).toBe(70);
+    next.setData({ chartData: chartData([30, 50, 20]) }, 75);
+    next.render(80, [], false);
+    const interrupted = mock.chartHistory.mock.calls.at(-1) as unknown as typeof historyCall;
+    expect(interrupted[1].map((entry) => entry.frame)).toEqual([0, 65, 75]);
+    expect(interrupted[2]).toBe(80);
+    previous.dispose();
+    next.dispose();
+  });
+
+  it('rejects invalid chart data atomically and settles skipped chart updates', () => {
+    const data = parseChartData({
+      mode: 'percentages',
+      rows: [{ id: 'one', label: 'One', value: 100 }],
+    });
+    const source = layer(createChartElement({ preset: 'horizontal-bar', data }));
+    source.bindings = [{ dataKey: 'chartData', targetProperty: 'data' }];
+    const initial = { chartData: JSON.stringify(data) };
+    const rendered = mount([source], { data: initial });
+    expect(() =>
+      rendered.setData(
+        {
+          chartData: JSON.stringify({
+            mode: 'percentages',
+            rows: [{ id: 'one', label: 'One', value: 90 }],
+          }),
+        },
+        30,
+      ),
+    ).toThrow('missing 10%');
+    rendered.render(35, [], false);
+    expect(mock.animated.mock.calls.at(-1)?.[1]).toMatchObject({ data });
+    rendered.setData(
+      {
+        chartData: JSON.stringify(
+          parseChartData({ mode: 'percentages', rows: [{ id: 'two', label: 'Two', value: 100 }] }),
+        ),
+      },
+      40,
+      true,
+    );
+    rendered.render(40, [], false);
+    expect(mock.chart.mock.calls.at(-1)?.[2]).toBe(25);
+    rendered.dispose();
+  });
+  it('runs delayed custom-action data rules and samples their animated geometry on the coordinator clock', async () => {
+    const target = layer();
+    target.visualRules = [
+      {
+        id: 'resize',
+        name: 'Resize',
+        enabled: true,
+        trigger: 'data',
+        dataKey: 'advertising',
+        sourcePath: [],
+        operator: 'equals',
+        value: true,
+        actions: [
+          { type: 'property', targetProperty: 'layer.width', value: 200, transitionFrames: 10 },
+        ],
+      },
+    ];
+    const controller = layer();
+    controller.id = 'controller';
+    controller.visualRules = [
+      {
+        id: 'show-ad',
+        name: 'Show ad',
+        enabled: true,
+        trigger: 'custom-action',
+        eventId: 'show_ad',
+        dataKey: 'busy',
+        sourcePath: [],
+        operator: 'equals',
+        value: false,
+        delayFrames: 20,
+        actions: [
+          {
+            type: 'set-data',
+            fieldId: 'advertising',
+            dataKey: 'advertising',
+            mode: 'set',
+            value: true,
+          },
+        ],
+      },
+    ];
+    const work: TransitionLogicRuleWork[] = [];
+    const changed = vi.fn();
+    const rendered = mount([target, controller], {
+      deterministic: true,
+      data: { busy: false, advertising: false },
+      scheduleRule: (entry) => work.push(entry),
+      ruleDataChanged: changed,
+    });
+    await rendered.ready;
+    rendered.setOnAir(true, 10);
+    rendered.customAction!('show_ad', 10);
+    expect(work).toHaveLength(1);
+    expect(work[0]!.frame).toBe(30);
+    expect(changed).not.toHaveBeenCalled();
+    expect(work.shift()!.run()).toEqual([]);
+    expect(changed).toHaveBeenCalledWith({ advertising: true }, 30);
+    rendered.render(35, [], true);
+    expect(
+      mock.state.mock.calls.filter(([host]) => host.dataset.transitionLayerId === 'text').at(-1)![1]
+        .transform.width,
+    ).toBe(300);
+    rendered.render(40, [], true);
+    expect(
+      mock.state.mock.calls.filter(([host]) => host.dataset.transitionLayerId === 'text').at(-1)![1]
+        .transform.width,
+    ).toBe(200);
+    rendered.dispose();
+  });
+
+  it('routes rule custom actions through the same delayed frame queue and drops released work', async () => {
+    const controller = layer();
+    controller.visualRules = [
+      {
+        id: 'play',
+        name: 'Play',
+        enabled: true,
+        trigger: 'play',
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        value: '',
+        actions: [{ type: 'custom-action', actionId: 'ready' }],
+      },
+      {
+        id: 'ready',
+        name: 'Ready',
+        enabled: true,
+        trigger: 'custom-action',
+        eventId: 'ready',
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        value: '',
+        delayFrames: 5,
+        actions: [
+          { type: 'set-data', fieldId: 'count', dataKey: 'count', mode: 'increase', value: 2 },
+        ],
+      },
+    ];
+    const work: TransitionLogicRuleWork[] = [];
+    const changed = vi.fn();
+    const rendered = mount([controller], {
+      deterministic: true,
+      data: { count: 1 },
+      scheduleRule: (entry) => work.push(entry),
+      ruleDataChanged: changed,
+    });
+    await rendered.ready;
+    rendered.setOnAir(true, 20);
+    rendered.fireLifecycle('play', 20);
+    expect(work.shift()!.run()).toEqual([]);
+    expect(work[0]!.frame).toBe(25);
+    expect(work.shift()!.run()).toEqual([]);
+    expect(changed).toHaveBeenLastCalledWith({ count: 3 }, 25);
+    rendered.customAction!('ready', 30);
+    rendered.dispose();
+    expect(work.shift()!.run()).toEqual([]);
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('keeps custom-action Text FX settled until triggered and replays it from that command frame', async () => {
+    const text = layer(
+      createTextElement({
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-up',
+          durationFrames: 20,
+          customActionId: 'show_ad',
+          replayOnUpdate: false,
+        },
+      }),
+    );
+    const rendered = mount([text], { deterministic: true });
+    await rendered.ready;
+    rendered.setOnAir(true, 10);
+    rendered.render(15, [], true);
+    expect(mock.text.mock.lastCall?.[2]).toBe(20);
+    rendered.customAction!('show_ad', 20);
+    rendered.render(25, [], true);
+    expect(mock.text.mock.lastCall?.[2]).toBe(5);
+    rendered.customAction!('show_ad', 26, true);
+    rendered.render(26, [], true);
+    expect(mock.text.mock.lastCall?.[2]).toBe(20);
+    rendered.dispose();
+  });
+
+  it('replays explicit custom-action Text FX after a payload update even when update replay is disabled', async () => {
+    const text = layer(
+      createTextElement({
+        content: '9',
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-up',
+          durationFrames: 20,
+          customActionId: 'show_ad',
+          replayOnUpdate: false,
+        },
+      }),
+    );
+    text.bindings = [{ dataKey: 'value', targetProperty: 'content' }];
+    const rendered = mount([text], { deterministic: true, data: { value: '9' } });
+    await rendered.ready;
+    rendered.setOnAir(true, 0);
+    rendered.setData({ value: '10' }, 20);
+    rendered.render(25, [], true);
+    expect(mock.text.mock.lastCall?.[2]).toBe(20);
+    rendered.customAction!('show_ad', 20);
+    rendered.render(25, [], true);
+    expect(mock.text.mock.lastCall?.[2]).toBe(5);
+    expect(mock.previous.mock.lastCall?.[1].content).toBe('9');
+    rendered.dispose();
+  });
+
+  it('keeps constructor and resource-preparation poses hidden before insertion', async () => {
+    const parent = new mock.Host();
+    const append = vi.spyOn(parent, 'append');
+    append.mockImplementation((...children) => {
+      expect(children[0]!.style.visibility).toBe('hidden');
+    });
+    const rendered = mount([layer()], { parent: parent as unknown as HTMLElement });
+    await rendered.ready;
+    expect(append).toHaveBeenCalledOnce();
+    expect(rendered.host.style.visibility).toBe('hidden');
+    rendered.dispose();
+  });
+
+  it('skips duplicate DOM, content and clocks when all local layers are retained shared proxies', async () => {
+    const rendered = mount([layer()], { hiddenLayers: new Set(['text']) });
+    await rendered.ready;
+    rendered.render(10, [], false);
+    expect(mock.render).not.toHaveBeenCalled();
+    expect(mock.state).not.toHaveBeenCalled();
+    expect(mock.animated).not.toHaveBeenCalled();
+    expect(rendered.getLoopGroups?.()).toEqual([]);
+    rendered.dispose();
+  });
+
+  it('reuses readiness checks until content changes instead of scanning every on-air node per Take', async () => {
+    const text = layer();
+    text.bindings = [{ dataKey: 'headline', targetProperty: 'content' }];
+    const rendered = mount([text], { data: { headline: 'First' } });
+    await rendered.ready;
+    await rendered.waitReady();
+    rendered.render(10, [], false);
+    await rendered.waitReady();
+    expect(mock.ready).toHaveBeenCalledTimes(1);
+    rendered.setData({ headline: 'Second' }, 11);
+    await rendered.waitReady();
+    expect(mock.ready).toHaveBeenCalledTimes(2);
+    rendered.dispose();
+  });
+
+  it('retains per-frame readiness for animated image-sequence and media resources', async () => {
+    const rendered = mount([layer(createImageSequenceElement())]);
+    await rendered.ready;
+    await rendered.waitReady();
+    expect(mock.ready).toHaveBeenCalledTimes(2);
+    rendered.dispose();
+  });
+
+  it('preserves authored entry/exit travel and mask sizes relative to shared layout pins', async () => {
+    const mask = { ...layer(createRectangleLayer().element), id: 'mask', isMaskOnly: true };
+    mask.animationTracks.width = [
+      { id: 'off', frame: 0, value: 0, easing: 'linear' },
+      { id: 'on', frame: 25, value: 400, easing: 'linear' },
+      { id: 'end', frame: 50, value: 0, easing: 'linear' },
+    ];
+    mask.animationTracks.x = [
+      { id: 'off', frame: 0, value: -95, easing: 'linear' },
+      { id: 'on', frame: 25, value: 5, easing: 'linear' },
+      { id: 'end', frame: 50, value: -95, easing: 'linear' },
+    ];
+    const text = layer();
+    text.mask = { sourceLayerId: 'mask', mode: 'alpha', inverted: false };
+    const rendered = mount([text, mask], {
+      startFrame: 100,
+      hiddenLayers: new Set(['mask']),
+      sharedKeys: new Map([['mask', sharedLayerKey('panel', 'source')]]),
+    });
+    await rendered.ready;
+    const shared = [
+      { instanceId: 'panel', sourceLayerId: 'source', property: 'width' as const, value: 800 },
+      { instanceId: 'panel', sourceLayerId: 'source', property: 'x' as const, value: 200 },
+    ];
+    const check = (frame: number, phase: 'in' | 'out', width: number, x: number) => {
+      rendered.render(frame, shared, false, { phase, startFrame: 100, durationFrames: 50 });
+      const states = mock.masks.mock.lastCall?.[2] as Map<
+        string,
+        { transform: { width: number; x: number } }
+      >;
+      expect(states.get('mask')!.transform).toMatchObject({ width, x });
+      expect(mock.paths.mock.lastCall?.[1]).toBe(states);
+      expect(
+        mock.state.mock.calls
+          .filter(([host]) => host.dataset.transitionLayerId === 'mask')
+          .at(-1)?.[0].style.visibility,
+      ).toBe('hidden');
+    };
+    check(125, 'in', 400, 150);
+    check(125, 'out', 400, 150);
+    rendered.render(125, shared, false);
+    expect(mock.masks.mock.lastCall?.[2].get('mask').transform).toMatchObject({
+      width: 800,
+      x: 200,
+    });
+    rendered.dispose();
+  });
+
+  it('scales initial text FX with the incoming timeline and keeps data updates on their own clock', async () => {
+    const text = layer(
+      createTextElement({
+        content: 'First',
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-up',
+          durationFrames: 20,
+          replayOnUpdate: true,
+        },
+      }),
+    );
+    text.bindings = [{ dataKey: 'value', targetProperty: 'content' }];
+    const rendered = mount([text], { startFrame: 100, data: { value: 'First' } });
+    await rendered.ready;
+    rendered.render(125, [], false, { phase: 'in', startFrame: 100, durationFrames: 50 });
+    expect(mock.text.mock.lastCall?.[2]).toBe(12.5);
+    rendered.setData({ value: 'Second' }, 126);
+    rendered.render(131, [], false, { phase: 'in', startFrame: 100, durationFrames: 50 });
+    expect(mock.text.mock.lastCall?.[2]).toBe(5);
+    expect(mock.previous.mock.lastCall?.[1].content).toBe('First');
+    rendered.dispose();
+  });
+
+  it('updates OTS geometry with data and keeps explicit shared pins above local rules', async () => {
+    const panel = layer(createRectangleLayer().element);
+    panel.visualRules = [261, 396, 531].map((height, index) => ({
+      id: `count-${index}`,
+      name: 'Story count',
+      enabled: true,
+      trigger: 'data',
+      dataKey: 'storyCount',
+      sourcePath: [],
+      operator: 'equals',
+      value: index + 1,
+      actions: [{ type: 'property', targetProperty: 'height', value: height }],
+    }));
+    const rendered = mount([panel], {
+      data: { storyCount: 3 },
+      sharedKeys: new Map([['text', sharedLayerKey('panel', 'source')]]),
+    });
+    await rendered.ready;
+    for (const [frame, storyCount, height] of [
+      [0, 3, 531],
+      [1, 1, 261],
+      [2, 2, 396],
+      [3, 3, 531],
+    ]) {
+      rendered.setData({ storyCount }, frame!);
+      rendered.render(frame!, [], false);
+      expect(mock.state.mock.lastCall?.[1].transform.height).toBe(height);
+      expect(mock.render.mock.lastCall?.[1]).not.toHaveProperty('height');
+    }
+    rendered.render(
+      4,
+      [{ instanceId: 'panel', sourceLayerId: 'source', property: 'height', value: 400 }],
+      false,
+    );
+    expect(mock.state.mock.lastCall?.[1].transform.height).toBe(400);
+    rendered.dispose();
+  });
+
+  it('draws and retracts a Rules-sized OTS bracket relative to its one-story on-air height', async () => {
+    const bracket = layer(createRectangleLayer().element);
+    bracket.animationTracks.height = [
+      { id: 'off', frame: 0, value: 1, easing: 'linear' },
+      { id: 'on', frame: 25, value: 389, easing: 'linear' },
+      { id: 'end', frame: 50, value: 1, easing: 'linear' },
+    ];
+    bracket.visualRules = [
+      {
+        id: 'single',
+        name: 'One story',
+        enabled: true,
+        trigger: 'data',
+        dataKey: 'stories',
+        sourcePath: [],
+        operator: 'equals',
+        value: 1,
+        actions: [{ type: 'property', targetProperty: 'height', value: 119 }],
+      },
+    ];
+    const rendered = mount([bracket], { startFrame: 100, data: { stories: 1 } });
+    await rendered.ready;
+    for (const phase of ['in', 'out'] as const) {
+      rendered.render(125, [], false, { phase, startFrame: 100, durationFrames: 50 });
+      expect(mock.state.mock.lastCall?.[1].transform.height).toBeCloseTo(119 * (195 / 389));
+    }
+    rendered.render(150, [], false);
+    expect(mock.state.mock.lastCall?.[1].transform.height).toBe(119);
+    rendered.dispose();
+  });
+
+  it('animates geometry from the held authored pose instead of the off pose', async () => {
+    const panel = layer(createRectangleLayer().element);
+    panel.animationTracks.height = [
+      { id: 'off', frame: 0, value: 1, easing: 'linear' },
+      { id: 'on', frame: 25, value: 531, easing: 'linear' },
+    ];
+    panel.visualRules = [
+      {
+        id: 'small',
+        name: 'Small',
+        enabled: true,
+        dataKey: 'small',
+        sourcePath: [],
+        operator: 'equals',
+        value: true,
+        actions: [{ type: 'property', targetProperty: 'height', value: 261, transitionFrames: 10 }],
+      },
+    ];
+    const rendered = mount([panel], { data: { small: false } });
+    await rendered.ready;
+    rendered.setData({ small: true }, 10);
+    rendered.render(15, [], false);
+    expect(mock.state.mock.lastCall?.[1].transform.height).toBe(396);
+    rendered.render(20, [], false);
+    expect(mock.state.mock.lastCall?.[1].transform.height).toBe(261);
+    rendered.dispose();
+  });
+  it('holds the on-air pose while independent loops use elapsed coordinator frames', async () => {
+    const animated = layer(createRectangleLayer().element);
+    animated.animationTracks.y = [
+      { id: 'off', frame: 0, value: 1000, easing: 'linear' },
+      { id: 'on', frame: 25, value: 200, easing: 'linear' },
+    ];
+    animated.loop = createLayerLoopClip({
+      durationFrames: 100,
+      tracks: {
+        x: [
+          { id: 'a', frame: 0, value: 0, easing: 'linear' },
+          { id: 'b', frame: 100, value: 100, easing: 'linear' },
+        ],
+      },
+    });
+    const rendered = mount([animated], { startFrame: 40 });
+    await rendered.ready;
+    rendered.render(65, [], false);
+    expect(mock.state.mock.lastCall?.[1].transform).toMatchObject({ x: 25, y: 200 });
+    expect(mock.animated.mock.lastCall?.[2]).toBe(500);
+    rendered.dispose();
+  });
+
+  it('applies cross-layer rule properties, effects and visibility after data bindings', async () => {
+    const target = layer();
+    target.bindings = [{ dataKey: 'headline', targetProperty: 'content' }];
+    const controller = {
+      ...layer(),
+      id: 'controller',
+      visualRules: [
+        {
+          id: 'breaking',
+          name: 'Breaking',
+          enabled: true,
+          dataKey: 'breaking',
+          sourcePath: [],
+          operator: 'equals' as const,
+          value: true,
+          actions: [
+            {
+              type: 'property' as const,
+              targetLayerId: 'text',
+              targetProperty: 'content',
+              value: 'BREAKING',
+            },
+            {
+              type: 'property' as const,
+              targetLayerId: 'text',
+              targetProperty: 'dropShadowColor',
+              value: '#ff0000',
+            },
+            { type: 'visibility' as const, targetLayerId: 'text', visible: false },
+          ],
+        },
+      ],
+    };
+    const rendered = mount([target, controller], { data: { headline: 'Bound', breaking: true } });
+    await rendered.ready;
+    const content = mock.render.mock.calls.filter(
+      ([host]) => host.dataset.transitionLayerId === 'text',
+    );
+    expect(content.at(-1)?.[1].content).toBe('BREAKING');
+    const targetState = mock.state.mock.calls
+      .filter(([host]) => host.dataset.transitionLayerId === 'text')
+      .at(-1)!;
+    expect(targetState[0].style.display).toBe('none');
+    expect(targetState[1].effects.dropShadowColor).toBe('#ff0000');
+    rendered.setData({ headline: 'Updated', breaking: false }, 10);
+    rendered.render(10, [], false);
+    expect(
+      mock.render.mock.calls
+        .filter(([host]) => host.dataset.transitionLayerId === 'text')
+        .at(-1)?.[1].content,
+    ).toBe('Updated');
+    expect(targetState[0].style.display).toBe('');
+    rendered.dispose();
+  });
+
+  it('keeps required mask proxies hidden and applies their coordinator geometry', async () => {
+    const visible = {
+      ...layer(),
+      id: 'visible',
+      mask: { sourceLayerId: 'text', mode: 'alpha' as const, inverted: false },
+    };
+    const rendered = mount([visible, layer()], {
+      sharedKeys: new Map([['text', sharedLayerKey('panel', 'source')]]),
+      hiddenLayers: new Set(['text']),
+    });
+    await rendered.ready;
+    rendered.render(
+      10,
+      [{ instanceId: 'panel', sourceLayerId: 'source', property: 'width', value: 800 }],
+      false,
+    );
+    expect(mock.state.mock.lastCall?.[1].transform.width).toBe(800);
+    expect(mock.state.mock.lastCall?.[0].style.visibility).toBe('hidden');
+    rendered.dispose();
+  });
+
+  it('starts a count-up timer at its actual take boundary and freezes it on out', async () => {
+    const clock = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-up',
+          format: 'ss',
+          initialValueMs: 0,
+          autoStart: true,
+        }),
+      }),
+    );
+    const rendered = mount([clock], { startFrame: 0 });
+    await rendered.ready;
+    rendered.startFrame = 50;
+    rendered.setOnAir(true, 50);
+    rendered.render(100, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('01');
+    rendered.setOnAir(false, 100);
+    rendered.render(200, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('01');
+    rendered.dispose();
+  });
+
+  it('reanchors the system clock to the actual template start without wall-clock seeking', async () => {
+    const clock = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'clock',
+          format: 'hh:mm:ss',
+          timeZone: 'UTC',
+          referenceTimeMs: 0,
+        }),
+      }),
+    );
+    const rendered = mount([clock], { startFrame: 0, clockEpoch: Date.UTC(2026, 0, 1, 12, 0, 0) });
+    await rendered.ready;
+    rendered.startFrame = 50;
+    rendered.setOnAir(true, 50);
+    rendered.render(100, [], false);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('12:00:02');
+    rendered.dispose();
+  });
+
+  it('preserves preceding text for rolling updates and settles skipAnimation', async () => {
+    const text = layer(
+      createTextElement({
+        content: '9',
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-up',
+          durationFrames: 20,
+          replayOnUpdate: true,
+        },
+      }),
+    );
+    text.bindings = [{ dataKey: 'value', targetProperty: 'content' }];
+    const rendered = mount([text], {
+      data: { value: '10' },
+      previousData: { value: '9' },
+      startFrame: 30,
+    });
+    await rendered.ready;
+    rendered.render(35, [], false);
+    expect(mock.previous.mock.lastCall?.[1].content).toBe('9');
+    expect(mock.text.mock.lastCall?.[2]).toBe(5);
+    rendered.settleText();
+    rendered.render(35, [], false);
+    expect(mock.text.mock.lastCall?.[2]).toBe(20);
+    rendered.dispose();
+  });
+});

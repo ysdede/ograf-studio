@@ -32,7 +32,7 @@ export function installStaticEditor(app: Express, editorRoot: string): void {
       return;
     }
     response.setHeader('Cache-Control', 'no-store');
-    response.sendFile(indexPath, (error) => {
+    response.sendFile('index.html', { root: editorRoot }, (error) => {
       if (error) next(error);
     });
   });

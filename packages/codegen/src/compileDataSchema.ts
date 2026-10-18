@@ -1,5 +1,6 @@
 import {
   compositionWithShaderParameterFields,
+  clockTimerActionId,
   type Composition,
   type CustomActionDefinition,
   type FieldDefinition,
@@ -195,5 +196,18 @@ function compileCustomAction(action: CustomActionDefinition): CompiledCustomActi
 
 /** Composition's Custom Action Definitions -> an OGraf manifest's `customActions[]`. */
 export function compileCustomActions(composition: Composition): CompiledCustomAction[] {
-  return composition.customActions.map(compileCustomAction);
+  const actions = composition.customActions.map(compileCustomAction);
+  for (const layer of composition.layers) {
+    if (layer.isGuide || layer.element.type !== 'text' || !layer.element.clock) continue;
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const) {
+      const id = clockTimerActionId(layer.id, command);
+      if (actions.some((action) => action.id === id)) continue;
+      actions.push({
+        id,
+        name: `${layer.name}: ${command[0]!.toUpperCase()}${command.slice(1)}`,
+        description: `${command[0]!.toUpperCase()}${command.slice(1)} the ${layer.name} timer.`,
+      });
+    }
+  }
+  return actions;
 }

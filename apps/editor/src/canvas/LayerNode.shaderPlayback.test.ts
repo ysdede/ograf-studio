@@ -32,6 +32,17 @@ function compileShaderEffectHook() {
       return true;
     return ts.forEachChild(node, containsFilterCall) === true;
   };
+  const containsClockSubscription = (node: ts.Node): boolean => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === 'shaderPreviewClock' &&
+      node.expression.name.text === 'subscribe'
+    )
+      return true;
+    return ts.forEachChild(node, containsClockSubscription) === true;
+  };
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
@@ -39,7 +50,8 @@ function compileShaderEffectHook() {
       node.expression.text === 'useLayoutEffect' &&
       node.arguments[0] &&
       ts.isArrowFunction(node.arguments[0]) &&
-      containsFilterCall(node.arguments[0])
+      containsFilterCall(node.arguments[0]) &&
+      containsClockSubscription(node.arguments[0])
     )
       candidates.push(node.arguments[0]);
     ts.forEachChild(node, visit);

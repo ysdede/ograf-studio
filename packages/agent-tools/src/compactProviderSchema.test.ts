@@ -3,6 +3,7 @@ import * as z from 'zod/v4';
 import { describe, expect, it } from 'vitest';
 import { compactProviderSchema } from './compactProviderSchema';
 import { templateSetOperationSchema } from './templateSetSchemas';
+import { authoringOperationSchema } from './schemas';
 
 describe('provider schema compaction', () => {
   it('keeps draft-7 acceptance identical for canonical Template Set commands', () => {
@@ -106,9 +107,9 @@ describe('provider schema compaction', () => {
       required: ['name', 'hash', 'literal'],
     };
     const compact = compactProviderSchema(schema);
-    expect(compact.definitions).toHaveProperty('s0');
+    expect(compact.$defs).toHaveProperty('0');
     expect(compact.properties).toMatchObject({
-      literal: { $ref: '#/definitions/s2/properties/nested' },
+      literal: { $ref: '#/$defs/2/properties/nested' },
     });
     const ajv = new Ajv({ strict: false });
     const originalValidation = ajv.compile(schema),
@@ -154,7 +155,7 @@ describe('provider schema compaction', () => {
       payload: { const: data, enum: [data], default: data, examples: [data] },
     });
     expect(schema).toEqual(before);
-    expect((compact.definitions as Record<string, unknown>)['s0']).toEqual({
+    expect((compact.$defs as Record<string, unknown>)['0']).toEqual({
       const: 'real-schema',
     });
   });
@@ -173,9 +174,11 @@ describe('provider schema compaction', () => {
       },
     };
     const compact = compactProviderSchema(schema);
-    expect(compact.properties).toMatchObject({
-      outer: { $ref: '#/definitions/s0' },
-      external: { $ref: 'https://example.com/schema#/definitions/__schema0' },
+    expect(compact).toEqual(schema);
+    const withoutExternal = structuredClone(schema);
+    delete (withoutExternal.properties as Partial<typeof schema.properties>).external;
+    expect(compactProviderSchema(withoutExternal).properties).toMatchObject({
+      outer: { $ref: '#/$defs/0' },
       inner: { $ref: '#/definitions/__schema0', definitions: { __schema0: { const: 'inner' } } },
     });
   });
@@ -186,8 +189,19 @@ describe('provider schema compaction', () => {
       $ref: '#/definitions/some~1key~0name',
     };
     const compact = compactProviderSchema(schema);
-    expect(compact.$ref).toBe('#/definitions/s0');
+    expect(compact.$ref).toBe('#/$defs/0');
     expect(new Ajv({ strict: false }).compile(compact)('x')).toBe(true);
+    const encoded = {
+      definitions: {
+        'some/key~name': { type: 'object', properties: { 'a b#': { const: 'okay' } } },
+      },
+      $ref: '#/%64efinitions/some%7E1key%7E0name/properties/a%20b%23',
+    };
+    const compactEncoded = compactProviderSchema(encoded);
+    expect(compactEncoded.$ref).toBe('#/$defs/0/properties/a%20b%23');
+    const before = new Ajv({ strict: false }).compile(encoded);
+    const after = new Ajv({ strict: false }).compile(compactEncoded);
+    for (const value of ['okay', 'wrong', 1]) expect(after(value)).toBe(before(value));
   });
 
   it('preserves format constraints and remains byte-stable when compacted again', () => {
@@ -256,5 +270,342 @@ describe('provider schema compaction', () => {
     ])
       expect(after(input)).toBe(before(input));
     expect(schema.properties.unconstrained.propertyNames).toEqual({ type: 'string' });
+  });
+
+  it('factors only shared union constraints, preserving anyOf and exact-one matching', () => {
+    const union = (keyword: string) => ({
+      [keyword]: [
+        {
+          type: 'object',
+          properties: { kind: { const: 'a' }, amount: { type: 'number', minimum: 2 } },
+          required: ['kind', 'amount'],
+          additionalProperties: false,
+        },
+        {
+          type: 'object',
+          properties: { kind: { enum: ['a', 'b'] }, label: { type: 'string', minLength: 3 } },
+          required: ['kind', 'label'],
+          additionalProperties: false,
+        },
+      ],
+    });
+    const values = [
+      null,
+      false,
+      1,
+      [],
+      'text',
+      {},
+      { kind: 'a' },
+      { kind: 'b' },
+      { kind: 'a', amount: 2 },
+      { kind: 'a', amount: 1 },
+      { kind: 'b', label: 'okay' },
+      { kind: 'a', label: 'okay' },
+      { kind: 'b', label: 'no' },
+      { kind: 'a', amount: 3, label: 'both' },
+      { kind: 'b', label: 'okay', extra: true },
+    ];
+    for (const keyword of ['anyOf', 'oneOf']) {
+      const schema = union(keyword);
+      const compact = compactProviderSchema(schema);
+      expect(compact).toMatchObject({ type: 'object', required: ['kind'] });
+      const ajv = new Ajv({ strict: false });
+      const before = ajv.compile(schema),
+        after = ajv.compile(compact);
+      for (const value of values)
+        expect(after(value), `${keyword} ${JSON.stringify(value)}`).toBe(before(value));
+      expect(compactProviderSchema(compact)).toEqual(compact);
+    }
+    const overlapping = {
+      oneOf: [
+        { type: 'object', required: ['x'], properties: { x: { type: 'number' } } },
+        { type: 'object', required: ['x'], properties: { x: { type: 'number', minimum: 0 } } },
+      ],
+    };
+    const ajv = new Ajv({ strict: false });
+    const before = ajv.compile(overlapping),
+      after = ajv.compile(compactProviderSchema(overlapping));
+    for (const value of [{ x: 1 }, { x: -1 }, {}, 0, null])
+      expect(after(value)).toBe(before(value));
+  });
+
+  it('preserves the full current authoring operation projection across valid and malformed commands', () => {
+    const schema = z.toJSONSchema(
+      z.object({
+        sessionId: z.string(),
+        operations: z.array(authoringOperationSchema).min(1),
+      }),
+      { target: 'draft-7', reused: 'ref', unrepresentable: 'any' },
+    );
+    const compact = compactProviderSchema(schema);
+    const ajv = new Ajv({ strict: false });
+    const before = ajv.compile(schema),
+      after = ajv.compile(compact);
+    const commands: unknown[] = [
+      ...authoringOperationSchema.options.flatMap((option) => {
+        const discriminator = z.toJSONSchema(option.shape.type);
+        const values =
+          'const' in discriminator
+            ? [discriminator.const]
+            : Array.isArray(discriminator.enum)
+              ? discriminator.enum
+              : [];
+        return values.map((type) => ({ type }));
+      }),
+      {
+        type: 'add_modifier',
+        layerId: 'title',
+        modifierType: 'max-text-width',
+        params: { maxWidth: 600 },
+      },
+      { type: 'add_modifier', layerId: 'title', modifierType: 'unknown' },
+      {
+        type: 'update_modifier',
+        layerId: 'title',
+        modifierId: 'fit',
+        patch: { params: { maxWidth: 720 } },
+        scope: 'authored',
+      },
+      { type: 'update_modifier', modifierId: 0, patch: {} },
+      { type: 'remove_modifier', layerId: 'title', modifierId: 'fit' },
+      { type: 'reorder_modifiers', layerId: 'title', modifierIds: ['fit', 'follow'] },
+      {
+        type: 'update_transform',
+        layerId: 'title',
+        patch: { x: 200, y: 50, width: 300 },
+        scope: 'authored',
+      },
+      {
+        type: 'set_property_track',
+        layerId: 'title',
+        property: 'x',
+        keyframes: [
+          { frame: 0, value: 200 },
+          { frame: 10, value: 400 },
+        ],
+      },
+      {
+        type: 'set_layer_bindings',
+        layerId: 'title',
+        bindings: [{ fieldId: 'text', targetProperty: 'content' }],
+      },
+      { type: 'add_layer', kind: 'rectangle', name: 'Background' },
+      {
+        type: 'add_layer',
+        kind: 'text',
+        name: 'Presenter',
+        element: { content: 'Presenter', fontSize: 64 },
+      },
+      null,
+      true,
+      4,
+      'add_layer',
+      [],
+      {},
+      { type: 'unknown' },
+    ];
+    for (const command of commands) {
+      const input = { sessionId: 'review', operations: [command] };
+      expect(after(input), JSON.stringify(command)).toBe(before(input));
+      if (command && typeof command === 'object' && !Array.isArray(command)) {
+        expect(after({ ...input, operations: [{ ...command, type: null }] })).toBe(false);
+        expect(after({ ...input, operations: [{ ...command, unexpected: true }] })).toBe(
+          before({ ...input, operations: [{ ...command, unexpected: true }] }),
+        );
+      }
+    }
+    for (const input of [
+      null,
+      {},
+      [],
+      { sessionId: 'review', operations: [] },
+      { sessionId: 1, operations: commands },
+      { sessionId: 'review', operations: 'wrong' },
+    ])
+      expect(after(input)).toBe(before(input));
+    expect(compactProviderSchema(compact)).toEqual(compact);
+    // Compiling both complete command schemas is CPU-heavy when the whole workspace runs in parallel.
+  }, 30_000);
+
+  it('preserves pointer-addressed union branches and allOf descendants', () => {
+    const schema = {
+      type: 'object',
+      definitions: {
+        alternatives: {
+          anyOf: [
+            { type: 'object', properties: { x: { type: 'number' } }, required: ['x'] },
+            { type: 'object', properties: { y: { type: 'string' } }, required: ['y'] },
+          ],
+        },
+        wrapped: { allOf: [{ type: 'number', minimum: 4 }] },
+      },
+      properties: {
+        branch: { $ref: '#/definitions/alternatives/anyOf/0' },
+        nested: { $ref: '#/definitions/wrapped/allOf/0' },
+      },
+    };
+    const compact = compactProviderSchema(schema);
+    const ajv = new Ajv({ strict: false });
+    const before = ajv.compile(schema),
+      after = ajv.compile(compact);
+    for (const value of [
+      {},
+      { branch: 1 },
+      { branch: {} },
+      { branch: { x: 3 } },
+      { branch: { x: 'wrong' } },
+      { nested: 4 },
+      { nested: 3 },
+    ])
+      expect(after(value)).toBe(before(value));
+    expect(compactProviderSchema(compact)).toEqual(compact);
+  });
+
+  it('deduplicates repeated schemas without altering their data annotations or source object', () => {
+    const data = {
+      type: 'object',
+      properties: { user: { const: 'leave unchanged' } },
+      $ref: '#/definitions/user',
+    };
+    const repeated = {
+      type: 'object',
+      properties: { longLabel: { type: 'string', minLength: 3, maxLength: 128 } },
+      required: ['longLabel'],
+      additionalProperties: false,
+      default: data,
+      examples: [data],
+    };
+    const schema = {
+      type: 'object',
+      properties: Object.fromEntries(
+        Array.from({ length: 12 }, (_, index) => [`entry${index}`, structuredClone(repeated)]),
+      ),
+    };
+    const original = structuredClone(schema);
+    const compact = compactProviderSchema(schema);
+    expect(schema).toEqual(original);
+    expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(schema).length / 2);
+    expect(JSON.stringify(compact)).toContain(JSON.stringify(data));
+    expect(compactProviderSchema(compact)).toEqual(compact);
+    const ajv = new Ajv({ strict: false });
+    const before = ajv.compile(schema),
+      after = ajv.compile(compact);
+    for (const value of [
+      {},
+      { entry0: { longLabel: 'okay' } },
+      { entry0: 4 },
+      { entry5: { longLabel: 'no' } },
+      { entry2: { longLabel: 'okay', extra: true } },
+    ])
+      expect(after(value)).toBe(before(value));
+  });
+
+  it('never factors a $ref sibling as an enforced constraint in draft-7', () => {
+    const schema = {
+      definitions: { value: {} },
+      anyOf: [
+        { $ref: '#/definitions/value', type: 'object', required: ['missing'] },
+        { type: 'object', required: ['missing'] },
+      ],
+    };
+    const compact = compactProviderSchema(schema);
+    expect(compact.type).toBeUndefined();
+    const ajv = new Ajv({ strict: false });
+    const before = ajv.compile(schema),
+      after = ajv.compile(compact);
+    for (const value of [null, false, 1, {}, { missing: true }])
+      expect(after(value)).toBe(before(value));
+  });
+
+  it('retains an identified resource and absolute references into its definitions', () => {
+    const schema = {
+      $id: 'https://example.com/root.json',
+      definitions: { value: { type: 'string', pattern: '^[A-Z]+$' } },
+      type: 'object',
+      properties: {
+        value: { $ref: 'https://example.com/root.json#/definitions/value' },
+        local: { $ref: '#/definitions/value' },
+      },
+    };
+    const compact = compactProviderSchema(schema);
+    expect(compact.definitions).toHaveProperty('value');
+    expect(compact.$defs).toBeUndefined();
+    const before = new Ajv({ strict: false }).compile(schema);
+    const after = new Ajv({ strict: false }).compile(compact);
+    for (const value of [{}, { value: 'ABC' }, { value: 'bad' }, { local: 1 }])
+      expect(after(value)).toBe(before(value));
+  });
+
+  it('does not relocate absolute pointer targets into repeated blocks or union branches', () => {
+    const repeated = {
+      type: 'object',
+      properties: { value: { type: 'string', minLength: 4 } },
+      required: ['value'],
+      additionalProperties: false,
+    };
+    const schema = {
+      $id: 'https://example.com/registered.json',
+      type: 'object',
+      properties: {
+        first: repeated,
+        second: repeated,
+        choice: {
+          anyOf: [
+            { type: 'object', properties: { value: { type: 'number' } }, required: ['value'] },
+            { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] },
+          ],
+        },
+        deep: { $ref: 'https://example.com/registered.json#/properties/first/properties/value' },
+        branch: { $ref: 'https://example.com/registered.json#/properties/choice/anyOf/0' },
+      },
+    };
+    const compact = compactProviderSchema(schema);
+    expect(compact).toEqual(schema);
+    const before = new Ajv({ strict: false }).compile(schema);
+    const after = new Ajv({ strict: false }).compile(compact);
+    for (const value of [
+      {},
+      { deep: 'good', branch: { value: 1 } },
+      { deep: 'bad' },
+      { branch: null },
+      { branch: { value: 'wrong' } },
+    ])
+      expect(after(value)).toBe(before(value));
+  });
+
+  it('does not move scoped resources, anchors, or dynamic schemas while compacting siblings', () => {
+    const scoped = {
+      $id: 'child.json',
+      definitions: { value: { type: 'string' } },
+      $ref: '#/definitions/value',
+    };
+    const anchor = {
+      $anchor: 'named',
+      type: 'object',
+      anyOf: [
+        { type: 'object', required: ['a'] },
+        { type: 'object', required: ['a', 'b'] },
+      ],
+    };
+    const dynamic = {
+      $dynamicAnchor: 'node',
+      type: 'object',
+      properties: { next: { $dynamicRef: '#node' } },
+    };
+    const schema = {
+      type: 'object',
+      properties: {
+        scoped,
+        sameScope: scoped,
+        anchor,
+        sameAnchor: anchor,
+        dynamic,
+        sameDynamic: dynamic,
+      },
+    };
+    const compact = compactProviderSchema(schema);
+    expect(compact.properties).toEqual(schema.properties);
+    expect(compactProviderSchema(compact)).toEqual(compact);
   });
 });

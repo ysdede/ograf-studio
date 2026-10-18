@@ -22,15 +22,82 @@ import {
   compileDescriptor,
   generateMainJs,
   buildExportArtifactsWithRuntime,
+  buildCoordinatedExportArtifactsWithRuntime,
 } from '@ograf-editor/codegen';
 import { OGRAF_MANIFEST_SCHEMA_URL, type OGrafManifest } from '@ograf-editor/ograf-types';
 import { importOgrafData } from './importOgraf';
+import { createTransitionLogicNewsExample } from '../examples/transitionLogicNews';
+import { resolveProjectSetTemplate } from './projectSet';
 
 async function packageBytes(files: Record<string, string>): Promise<Uint8Array> {
   const zip = new JSZip();
   for (const [path, contents] of Object.entries(files)) zip.file(path, contents);
   return zip.generateAsync({ type: 'uint8array' });
 }
+
+describe('coordinated package import protection', () => {
+  const manifest = {
+    $schema: OGRAF_MANIFEST_SCHEMA_URL,
+    id: 'news-transition-logic',
+    name: 'News Transition Logic',
+    main: 'main.js',
+    supportsRealTime: true,
+    supportsNonRealTime: true,
+  };
+
+  it('refuses the exported news runtime instead of silently recovering an empty single template', async () => {
+    const set = createTransitionLogicNewsExample(1_760_000_000_000);
+    const artifacts = buildCoordinatedExportArtifactsWithRuntime(
+      {
+        id: set.id,
+        name: set.name,
+        definition: set.transitionLogic!,
+        componentAssets: set.componentAssets ?? [],
+        templates: set.templates.map((template) => ({
+          id: template.id,
+          name: template.name,
+          project: resolveProjectSetTemplate(set, template.id),
+        })),
+      },
+      'export class CoordinatedGraphicElement {}',
+    );
+    expect(artifacts.errors).toEqual([]);
+    const zip = await packageBytes({
+      [artifacts.manifestFileName]: JSON.stringify(artifacts.manifest),
+      'main.js': artifacts.mainJs,
+    });
+    await expect(importOgrafData('news.ograf.zip', zip)).rejects.toThrow(
+      /coordinated playout runtime package.*original \.ogs/,
+    );
+  });
+
+  it('recognizes a coordinated manifest even when main.js is not supplied', async () => {
+    await expect(
+      importOgrafData(
+        'news.ograf.json',
+        JSON.stringify({
+          ...manifest,
+          v_ografTransitionLogic: { version: 1 },
+        }),
+      ),
+    ).rejects.toThrow('coordinated playout runtime package');
+  });
+
+  it.each(['const', 'let', 'var'])(
+    'recognizes a %s descriptor without evaluating runtime JavaScript or preferring partial source',
+    async (declaration) => {
+      const partialSource = createProject({ name: 'Only one template' });
+      const zip = await packageBytes({
+        'news.ograf.json': JSON.stringify(manifest),
+        'main.js': `throw new Error("Runtime must never execute"); ${declaration} exportedTransitionDescriptor = {};`,
+        'source.ogs': JSON.stringify(partialSource),
+      });
+      await expect(importOgrafData('news.ograf.zip', zip)).rejects.toThrow(
+        'cannot recover its complete template set',
+      );
+    },
+  );
+});
 
 it('recovers pinned chart providers from a compiled package without executing plugin code', async () => {
   const project = createProject();

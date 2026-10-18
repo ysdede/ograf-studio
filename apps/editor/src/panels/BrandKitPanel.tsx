@@ -22,6 +22,7 @@ import {
 import { generateBrandKitCss } from '../state/templateSetTheme';
 import { Panel } from './Panel';
 import { CollapsibleSection } from '../components/CollapsibleSection';
+import { ColorInput } from '../components/ColorInput';
 import { ResourceTreeItem } from './ResourceTreeComponents';
 import { BrandKitStylesEditor } from './BrandKitStylesEditor';
 import './ResourcesPanel.css';
@@ -333,16 +334,6 @@ export function BrandKitPanel() {
                               )}
                             </div>
                           )}
-                          {token.type === 'color' && typeof token.value === 'string' && (
-                            <input
-                              aria-label={`${token.name} colour`}
-                              type="color"
-                              value={token.value.slice(0, 7)}
-                              onChange={(event) =>
-                                editToken(token.id, { value: event.target.value })
-                              }
-                            />
-                          )}
                           <div className="resources-asset-inline">
                             <input
                               aria-label="Token name"
@@ -393,23 +384,31 @@ export function BrandKitPanel() {
                               <option value="font-weight">Font weight</option>
                               <option value="text">Text</option>
                             </select>
-                            <input
-                              aria-label="Token value"
-                              type={
-                                token.type === 'number' || token.type === 'font-weight'
-                                  ? 'number'
-                                  : 'text'
-                              }
-                              value={token.value}
-                              onChange={(event) =>
-                                editToken(token.id, {
-                                  value:
-                                    token.type === 'number' || token.type === 'font-weight'
-                                      ? Number(event.target.value)
-                                      : event.target.value,
-                                })
-                              }
-                            />
+                            {token.type === 'color' ? (
+                              <ColorInput
+                                label={`${token.name || token.key} color`}
+                                value={String(token.value)}
+                                onChange={(value) => editToken(token.id, { value })}
+                              />
+                            ) : (
+                              <input
+                                aria-label="Token value"
+                                type={
+                                  token.type === 'number' || token.type === 'font-weight'
+                                    ? 'number'
+                                    : 'text'
+                                }
+                                value={token.value}
+                                onChange={(event) =>
+                                  editToken(token.id, {
+                                    value:
+                                      token.type === 'number' || token.type === 'font-weight'
+                                        ? Number(event.target.value)
+                                        : event.target.value,
+                                  })
+                                }
+                              />
+                            )}
                           </div>
                           <div className="resources-tree-actions">
                             <span>

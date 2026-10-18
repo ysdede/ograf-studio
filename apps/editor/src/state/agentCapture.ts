@@ -7,11 +7,13 @@ import {
 } from './pluginSettingsStore';
 import { compileDescriptor, type CompiledLayer } from '@ograf-editor/codegen';
 import {
-  applyLayerEffectsFilter,
   applyAnimatedPaint,
   applyCompiledClipPaths,
   applyCompiledMasks,
   applyCompiledLayerVisualState,
+  applyCompiledAutoLayout,
+  applyCompiledMotionPaths,
+  applyCompiledModifiers,
   disposeElementContent,
   expandRuntimeCollections,
   isRuntimeCollectionLayerActive,
@@ -27,6 +29,7 @@ import {
   renderPatternAtElapsed,
   compositionHasBackdropBlur,
   setCompositionBackdropRoot,
+  visualRuleLayerVisible,
 } from '@ograf-editor/ograf-runtime';
 import {
   getLayerTransformAtFrame,
@@ -266,11 +269,43 @@ async function waitForRenderableDom(root: HTMLElement): Promise<void> {
   );
 }
 
+const captureFrameRenders = new WeakMap<HTMLElement, () => void>();
+
 /** Layout/font settling may enqueue another shader frame; the PNG must use that completed draw. */
 export async function settleCaptureContent(root: HTMLElement): Promise<void> {
   await waitForElementContentReady(root);
   await waitForRenderableDom(root);
+  // Font/image readiness can change intrinsic layout. Re-evaluate from authored samples so
+  // repeated captures never accumulate a previous frame's modifier/path transforms.
+  captureFrameRenders.get(root)?.();
   await waitForElementContentReady(root);
+}
+
+/** The same frame geometry pipeline used by Studio and exported playback, including hidden sources. */
+export function resolveCaptureFrameLayout(
+  descriptor: ReturnType<typeof compileDescriptor>,
+  frame: number,
+  data: Record<string, unknown>,
+  elements?: Map<string, HTMLElement>,
+): Map<string, ReturnType<typeof sampleCompiledLayerVisualState>> {
+  const states = new Map(
+    descriptor.layers.map((layer) => {
+      const state = sampleCompiledLayerVisualState(
+        layer,
+        frame,
+        compiledLoopElapsedFrames(descriptor, layer, frame),
+        data,
+      );
+      state.isVisible =
+        visualRuleLayerVisible(layer, data) && isRuntimeCollectionLayerActive(layer, data);
+      return [layer.id, state] as const;
+    }),
+  );
+  const context = { timestampMs: (frame / descriptor.frameRate) * 1000 };
+  applyCompiledAutoLayout(descriptor, states, data, elements, context);
+  applyCompiledMotionPaths(descriptor, states);
+  applyCompiledModifiers(descriptor, states, data, elements, context);
+  return states;
 }
 
 /** Apply the shared property/loop sample before requesting the exact shader/Lottie timestamp. */
@@ -419,12 +454,9 @@ function buildCompositionDom(
   setCompositionBackdropRoot(compositionRoot, compositionHasBackdropBlur(composition.layers));
 
   const rendered = new Map<string, HTMLElement>();
-  const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
+  const resolvedElements = new Map<string, Element>();
   try {
     for (const layer of descriptor.layers) {
-      if (!layer.isVisible || !isRuntimeCollectionLayerActive(layer, data)) {
-        continue;
-      }
       const state = sampleCompiledLayerVisualState(
         layer,
         frame,
@@ -434,6 +466,7 @@ function buildCompositionDom(
       const transform = state.transform;
       const layerRoot = document.createElement('div');
       layerRoot.dataset.agentCaptureLayer = 'true';
+      layerRoot.dataset.agentCaptureLayerId = layer.id;
       Object.assign(layerRoot.style, {
         position: 'absolute',
         left: '0',
@@ -459,13 +492,23 @@ function buildCompositionDom(
           shaderStrokePadding: shaderStrokePaddingForLayer(layer),
         },
       );
-      renderCaptureElementFrame(layerRoot, element, state, (frame / composition.frameRate) * 1000);
-      applyLayerEffectsFilter(layerRoot, state.effects, (frame / composition.frameRate) * 1000);
       rendered.set(layer.id, layerRoot);
-      states.set(layer.id, state);
+      resolvedElements.set(layer.id, element);
     }
-    applyCompiledClipPaths(descriptor, rendered, states);
-    applyCompiledMasks(descriptor, rendered, states, data);
+    const renderFrame = () => {
+      const states = resolveCaptureFrameLayout(descriptor, frame, data, rendered);
+      for (const layer of descriptor.layers) {
+        const host = rendered.get(layer.id),
+          state = states.get(layer.id);
+        const element = resolvedElements.get(layer.id);
+        if (host && state && element)
+          renderCaptureElementFrame(host, element, state, (frame / descriptor.frameRate) * 1000);
+      }
+      applyCompiledClipPaths(descriptor, rendered, states);
+      applyCompiledMasks(descriptor, rendered, states, data);
+    };
+    captureFrameRenders.set(root, renderFrame);
+    renderFrame();
     return root;
   } catch (error) {
     // Shader compilation/drawing can fail before the detached capture tree is returned.
@@ -705,6 +748,24 @@ async function measureTextWithRegisteredFonts(
     content: text,
     strokeWidth: getLayerPropertyValueAtFrame(layer, 'strokeWidth', frame),
   };
+  const measuredComposition = {
+    ...composition,
+    layers: composition.layers.map((candidate) =>
+      candidate.id === layer.id
+        ? {
+            ...candidate,
+            element,
+            bindings: candidate.bindings.filter((binding) => binding.targetProperty !== 'content'),
+          }
+        : candidate,
+    ),
+  };
+  const descriptor = compileDescriptor(measuredComposition);
+  const data = Object.fromEntries(
+    composition.dataFields.map((field) => [field.key, field.defaultValue]),
+  );
+  const compiled = descriptor.layers.find((candidate) => candidate.id === layer.id)!;
+  const renderedElement = resolveCaptureElement(compiled, data, measuredComposition);
   const host = document.createElement('div');
   Object.assign(host.style, {
     position: 'fixed',
@@ -715,11 +776,20 @@ async function measureTextWithRegisteredFonts(
     boxSizing: 'border-box',
     pointerEvents: 'none',
   });
-  renderElementContent(host, element);
+  renderElementContent(host, renderedElement);
   document.body.appendChild(host);
   try {
     await waitForElementContentReady(host);
     await waitForRenderableDom(host);
+    const states = resolveCaptureFrameLayout(descriptor, frame, data, new Map([[layer.id, host]]));
+    const resolvedState = states.get(layer.id)!;
+    renderCaptureElementFrame(
+      host,
+      renderedElement,
+      resolvedState,
+      (frame / descriptor.frameRate) * 1000,
+    );
+    await waitForElementContentReady(host);
     const nativeHost = host.querySelector<HTMLElement>('[data-ograf-shader-base]') ?? host;
     const content = nativeHost.firstElementChild as HTMLElement | null;
     if (!content) throw new Error('Browser text renderer produced no measurable content.');
@@ -730,10 +800,14 @@ async function measureTextWithRegisteredFonts(
         ? false
         : layout.width + strokeExpansion > host.clientWidth + 0.5 ||
           layout.height + strokeExpansion > host.clientHeight + 0.5;
-    const appliedFontSize = Number(content.dataset.ografAppliedFontSize ?? element.fontSize);
-    const appliedFitRatio = Number(content.dataset.ografFitRatio ?? 1);
+    const appliedFontSize =
+      resolvedState.textFit?.fontSize ??
+      Number(content.dataset.ografAppliedFontSize ?? element.fontSize);
+    const appliedFitRatio =
+      Number(content.dataset.ografFitRatio ?? 1) * (resolvedState.textFit?.scaleX ?? 1);
     const appliedShrinkRatio =
-      element.autoFit === 'shrink-to-fit' ? Number(content.dataset.ografShrinkRatio ?? 1) : 1;
+      (element.autoFit === 'shrink-to-fit' ? Number(content.dataset.ografShrinkRatio ?? 1) : 1) *
+      (resolvedState.textFit?.scaleY ?? 1);
     const degenerate =
       element.autoFit === 'fit-to-width' || element.autoFit === 'squeeze'
         ? content.dataset.ografFitDegenerate === 'true'
@@ -744,7 +818,11 @@ async function measureTextWithRegisteredFonts(
         )
       : undefined;
     const clippedByParent = clippingParent
-      ? isTransformClippedBy(transform, getLayerTransformAtFrame(clippingParent, frame))
+      ? isTransformClippedBy(
+          resolvedState.transform,
+          states.get(clippingParent.id)?.transform ??
+            getLayerTransformAtFrame(clippingParent, frame),
+        )
       : false;
     return {
       layerId: layer.id,

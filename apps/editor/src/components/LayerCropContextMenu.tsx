@@ -28,7 +28,7 @@ export function LayerCropContextMenu({
       items={[
         {
           id: 'crop',
-          label: 'Crop…',
+          label: 'Crop',
           disabled,
           onSelect: () => useLayerCropStore.getState().open(menu.layerIds),
         },

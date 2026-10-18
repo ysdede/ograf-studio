@@ -118,10 +118,17 @@ describe('Brand Kit composite style controls', () => {
     const html = renderToStaticMarkup(
       createElement(BrandKitStylesEditor, { designSystem: kit(), scope: 'template' }),
     );
-    expect(html).toContain('Inherited · Broadcast Master');
+    expect(html.match(/title="inherited: Broadcast Master"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="inherited typography style"');
+    expect(html).toContain('aria-label="inherited background style"');
     expect(html).toMatch(/aria-label="Headline style name"[^>]*readOnly=""/);
+    expect(html).toMatch(/aria-label="Night gradient background style name"[^>]*readOnly=""/);
     expect(html).not.toMatch(/aria-label="Headline font family"[^>]*(?:readOnly|disabled)/);
-    expect(html).toContain('>Override</button>');
+    expect(html).toContain('aria-label="Keep typography style as a local override"');
+    expect(html).toContain('aria-label="Keep background style as a local override"');
+    expect(html).not.toMatch(
+      /<button[^>]*aria-label="Keep (?:typography|background) style as a local override"[^>]*disabled/,
+    );
     expect(html).not.toContain('>Delete</button>');
   });
 
@@ -145,7 +152,16 @@ describe('Brand Kit composite style controls', () => {
     const html = renderToStaticMarkup(
       createElement(BrandKitStylesEditor, { designSystem: kit(), scope: 'template' }),
     );
-    expect(html.match(/>Reset<\/button>/g)).toHaveLength(2);
-    expect(html).toContain('Template override');
+    expect(
+      html.match(
+        /<button[^>]*aria-label="Reset to inherited (?:typography|background) style"[^>]*>/g,
+      ),
+    ).toHaveLength(2);
+    expect(html).toContain('aria-label="overridden typography style"');
+    expect(html).toContain('aria-label="overridden background style"');
+    expect(html.match(/title="overridden: Broadcast Master"/g)).toHaveLength(2);
+    expect(html).not.toMatch(
+      /<button[^>]*aria-label="Reset to inherited (?:typography|background) style"[^>]*disabled/,
+    );
   });
 });

@@ -1,4 +1,43 @@
 import * as z from 'zod/v4';
+import { transitionLogicErrors } from '@ograf-editor/scene-model';
+
+/** Definitions cross the JSON bridge; reject oversized or lossy values before domain validation. */
+const transitionLogicDefinition = z
+  .record(z.string(), z.unknown())
+  .superRefine((definition, context) => {
+    let count = 0;
+    const ancestors = new Set<object>();
+    const visit = (value: unknown, depth: number): boolean => {
+      if (++count > 32768 || depth > 32) return false;
+      if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+      if (typeof value === 'number') return Number.isFinite(value);
+      if (typeof value !== 'object' || ancestors.has(value)) return false;
+      if (
+        !Array.isArray(value) &&
+        Object.getPrototypeOf(value) !== Object.prototype &&
+        Object.getPrototypeOf(value) !== null
+      )
+        return false;
+      ancestors.add(value);
+      const valid = Object.values(value).every((child) => visit(child, depth + 1));
+      ancestors.delete(value);
+      return valid;
+    };
+    if (!visit(definition, 0)) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'Transition Logic must be JSON-safe, with at most 32768 values and 32 nested levels.',
+      });
+      return;
+    }
+    if (new TextEncoder().encode(JSON.stringify(definition)).byteLength > 1024 * 1024) {
+      context.addIssue({ code: 'custom', message: 'Transition Logic must not exceed 1 MiB.' });
+      return;
+    }
+    for (const message of transitionLogicErrors(definition))
+      context.addIssue({ code: 'custom', message });
+  });
 
 const id = z.string().min(1);
 const settingKey = z.enum([
@@ -67,6 +106,16 @@ const layout = z
   })
   .strict();
 export const templateSetOperationSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('set_transition_logic'),
+      definition: transitionLogicDefinition
+        .nullable()
+        .describe(
+          'Complete Transition Logic definition, or null. Definition v4 is required for slot.admission {requireOnSlotIds?,blockWhileActiveSlotIds?} and state.dataDefaults; v1–v3 remain readable without them. Require On must finish entry; blockers include prepared/pending/entering/on/leaving lanes. Reject before preparation/occupancy changes, recheck before entry; never queue or activate parents automatically. parentSlotId only follows parent Out/Clear. Named-state dataDefaults uses declared field keys; explicit and retained operator data win. takeOutSlotIds waits for selected lanes/dependents Out before entering; later Out restores nothing. Missing/self/duplicate IDs, requirement cycles and conflicting On/Off requirements are invalid.',
+        ),
+    })
+    .strict(),
   z.object({ type: z.literal('upsert_brand_style'), kind: styleKind, style: styleData }).strict(),
   z.object({ type: z.literal('remove_brand_style'), kind: styleKind, styleId: id }).strict(),
   z

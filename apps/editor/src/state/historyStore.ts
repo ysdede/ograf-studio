@@ -6,6 +6,8 @@ import { useProjectSetStore } from './projectSetStore';
 import type { ProjectSetDocument } from './projectSet';
 import { changedTemplateSetSettingKeys } from './templateSetSettings';
 import { changedSharedBrandTokenIds } from './templateSetTheme';
+import { synchronizeSetComponentLibrary } from './componentSetLibrary';
+import { useTestDataStore } from './testDataStore';
 
 const MAX_HISTORY = 50;
 const DEBOUNCE_MS = 500;
@@ -98,6 +100,7 @@ export function runDiscreteHistoryStep<T>(mutation: () => T, label?: string): T 
 
 export interface RemoteHistoryUpdate {
   source: string;
+  documentContext?: 'standalone';
   reason?: string;
   summary?: { operationCount?: number; operationTypes?: string[] };
 }
@@ -134,6 +137,16 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     };
   }
   const current = useProjectStore.getState().project;
+  // A standalone file can share its project ID with an exported set child. Its explicit open
+  // boundary must still close the old set, before snapshot/autosave readers can copy it back.
+  if (update.documentContext === 'standalone') {
+    useProjectSetStore.getState().clearProjectSet();
+    useTestDataStore.getState().resetAll();
+    useProjectStore.getState().loadProject(project);
+    useSelectionStore.getState().select(null);
+    resetHistory();
+    return;
+  }
   if (JSON.stringify(current) === JSON.stringify(project)) return;
   if (current.id !== project.id) {
     useProjectStore.getState().loadProject(project);
@@ -141,6 +154,48 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     resetHistory();
     return;
   }
+  const session = useProjectSetStore.getState();
+  const template = session.projectSet?.templates.find(
+    (item) => item.id === session.activeTemplateId,
+  );
+  let stagedSet = session.projectSet;
+  if (stagedSet && template) {
+    const settings =
+      stagedSet.settings && template.inheritSettings !== false
+        ? changedTemplateSetSettingKeys(current, project)
+        : [];
+    const tokens = stagedSet.brandKit
+      ? changedSharedBrandTokenIds(current, project, stagedSet.brandKit)
+      : [];
+    if (settings.length || tokens.length)
+      stagedSet = {
+        ...stagedSet,
+        templates: stagedSet.templates.map((item) =>
+          item.id === template.id
+            ? {
+                ...item,
+                settingsOverrides: [...new Set([...(item.settingsOverrides ?? []), ...settings])],
+                brandKitOverrides: [...new Set([...(item.brandKitOverrides ?? []), ...tokens])],
+              }
+            : item,
+        ),
+      };
+  }
+  if (stagedSet && session.activeTemplateId) {
+    const synchronized = synchronizeSetComponentLibrary(
+      stagedSet,
+      session.activeTemplateId,
+      project,
+      current,
+    );
+    if (synchronized !== stagedSet) {
+      stagedSet = synchronized;
+      project =
+        synchronized.templates.find((item) => item.id === session.activeTemplateId)?.project ??
+        project;
+    }
+  }
+  // A failed shared-source edit has not changed settings, selection or either history stack.
   window.clearTimeout(debounceTimer);
   flushPending();
   const stack = update.source === 'undo' ? past : update.source === 'redo' ? future : [];
@@ -150,32 +205,7 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     return;
   }
   runDiscreteHistoryStep(() => {
-    const session = useProjectSetStore.getState();
-    const template = session.projectSet?.templates.find(
-      (item) => item.id === session.activeTemplateId,
-    );
-    if (session.projectSet && template) {
-      const settings =
-        session.projectSet.settings && template.inheritSettings !== false
-          ? changedTemplateSetSettingKeys(current, project)
-          : [];
-      const tokens = session.projectSet.brandKit
-        ? changedSharedBrandTokenIds(current, project, session.projectSet.brandKit)
-        : [];
-      if (settings.length || tokens.length)
-        session.setProjectSet({
-          ...session.projectSet,
-          templates: session.projectSet.templates.map((item) =>
-            item.id === template.id
-              ? {
-                  ...item,
-                  settingsOverrides: [...new Set([...(item.settingsOverrides ?? []), ...settings])],
-                  brandKitOverrides: [...new Set([...(item.brandKitOverrides ?? []), ...tokens])],
-                }
-              : item,
-          ),
-        });
-    }
+    if (stagedSet !== session.projectSet) session.setProjectSet(stagedSet);
     useProjectStore.setState({ project });
     reconcileActiveKeyframe();
     reconcileLayerSelection();

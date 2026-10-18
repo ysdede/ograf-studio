@@ -152,6 +152,7 @@ interface TextMaskNodeStyle {
   computed: CSSStyleDeclaration;
   transform: string;
   transformOrigin: string;
+  filter: string;
 }
 
 const TEXT_LAYOUT_PROPERTIES = [
@@ -183,6 +184,7 @@ function copyTextMaskStyles(
     computed,
     transform: computed.transform,
     transformOrigin: computed.transformOrigin,
+    filter: computed.filter,
   });
   for (const property of TEXT_LAYOUT_PROPERTIES) {
     clone.style.setProperty(property, computed.getPropertyValue(property));
@@ -282,6 +284,17 @@ function applyTextMaskAncestor(
     context.translate(x + ox, y + oy);
     context.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
     context.translate(-x - ox, -y - oy);
+  }
+  // Text FX blur belongs to the glyph alpha, before a shader/gradient/media paint is applied.
+  // Canvas filter lengths are backing pixels, so include the mask resolution and fitted scale.
+  for (const match of state.filter?.matchAll(/blur\(\s*([\d.]+)px\s*\)/g) ?? []) {
+    const radius = Number(match[1]);
+    if (!Number.isFinite(radius) || radius <= 0) continue;
+    const matrix = context.getTransform();
+    const scale = Math.max(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d));
+    const blur = `blur(${radius * scale}px)`;
+    context.filter =
+      context.filter && context.filter !== 'none' ? `${context.filter} ${blur}` : blur;
   }
   const clips = (overflow: string) => ['hidden', 'clip', 'scroll', 'auto'].includes(overflow);
   if (clips(state.computed.overflowX) || clips(state.computed.overflowY)) {
@@ -549,6 +562,13 @@ export function createShaderPaintMask(
       if (native !== previousNativeCanvas) previousKey = '';
       previousNativeCanvas = native;
       key += JSON.stringify([elapsedMs, native?.width, native?.height, native?.style.cssText]);
+    } else if (element.type === 'chart') {
+      const native = baseHost.querySelector<HTMLCanvasElement>(
+        'canvas[data-ograf-chart-fill-mask]',
+      );
+      if (native !== previousNativeCanvas) previousKey = '';
+      previousNativeCanvas = native;
+      key += JSON.stringify([native?.width, native?.height, native?.dataset.ografChartRevision]);
     } else if (element.type === 'pattern') {
       key += JSON.stringify(
         [...baseHost.querySelectorAll('[data-ograf-pattern-row]')].map((row) =>
@@ -722,6 +742,15 @@ export function createShaderPaintMask(
               context.drawImage(blurredRowCanvas, 0, 0, canvas.width, canvas.height);
             } else context.drawImage(rowCanvas, 0, 0, canvas.width, canvas.height);
           }
+          break;
+        }
+        case 'chart': {
+          const source = baseHost.querySelector<HTMLCanvasElement>(
+            'canvas[data-ograf-chart-fill-mask]',
+          );
+          if (!source)
+            throw new Error('Chart mark coverage is unavailable; use a mark-paint-v1 renderer.');
+          context.drawImage(source, 0, 0, canvas.width, canvas.height);
           break;
         }
         case 'shader':

@@ -38,3 +38,8 @@ npm-debug.log*
 
 # Local browser profiles created by compatibility smoke tests.
 .tmp-*-ograf/
+
+# Temporary local verification scripts, browser caches and fixtures.
+/.task-temp/
+/.tmp/
+/project-*_thumb.png

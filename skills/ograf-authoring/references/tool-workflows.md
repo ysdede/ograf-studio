@@ -113,7 +113,8 @@ Supported operation discriminators:
   `create_scoreboard`, `create_clock`, `create_repeater`, `group_layers`, `ungroup_layers`,
   `reorder_layers`
 - Components: `save_component`, `instantiate_component`, `update_component_from_layers`,
-  `refresh_component_instances`, `rename_component`, `remove_component`
+  `update_component_layer`, `update_component_field`, `reset_component_overrides`,
+  `make_component_unique`, `refresh_component_instances`, `rename_component`, `remove_component`
 - Shared patterns: `set_tiling_pattern`, `remove_tiling_pattern`, `set_layer_lighting`; inspect through
   `ograf_get_project include: ["patterns"]` and `ograf_inspect_scene`
 - Content/style: `update_element`, `update_transform`, `update_effects`, `add_effect`,
@@ -222,15 +223,14 @@ as actionable; lifecycle edits never silently move layer property keys.
 `ungroup_layers` accepts that `groupId` or member `layerIds` and dissolves the complete matching
 group. These are transform/selection groups, distinct from UI-only Timeline Groups.
 
-Use `save_component` when a layer selection should become a reusable authoring resource.
-`instantiate_component` materializes fresh ordinary layers and bound fields and returns complete
-source-to-instance mappings. `linked: false` creates a permanently independent instance.
-`linked: true` stores authoring-only source metadata; `update_component_from_layers` replaces the
-snapshot and `refresh_component_instances` explicitly rematerializes chosen or all linked instances
-with returned replacement mappings. Refresh preserves authored placement but replaces instance
-content, so use independent instances when local overrides must survive. Removing a definition never
-removes inserted layers; it only clears their links.
-
+`save_component` links originals; `scope:set` shares the asset. `instantiate_component` defaults
+`linked:true`; false makes copies. `instanceId` shares continuity.
+`update_component_layer componentId,sourceLayerId,patch` and `update_component_field componentId,fieldId,patch`
+edit sources. `update_component_from_layers componentId,layerIds` promotes one instance and adopts
+new children in place. IDs, animation, bindings and overrides survive.
+`reset_component_overrides layerIds,paths?` resumes inheritance (omit paths for all).
+`make_component_unique instanceId,name?` creates a private asset. Refresh keeps overrides.
+Used assets and Transitions-referenced sources cannot be removed; retarget references first.
 `apply_style_pack` accepts `news`, `sports`, `entertainment`, or `documentary`. Catalog definitions
 are immutable; application copies or refreshes canonical editable tokens, optionally binds them to
 compatible semantic layers, and returns complete token/affected-layer mappings. The pack includes
@@ -289,11 +289,9 @@ Unlock a layer before attempting content, transform, binding, effect, or timelin
 
 `set_layer_visual_rules` replaces ordered rules. Data rules (default `trigger`) need an existing
 `fieldId`; compare with `value` or `compareFieldId`, and add `conditions` combined by `match`.
-`data`/`hover` are states that revert; pointer (`click`, `double-click`, `pointer-enter`,
-`pointer-leave`) and playout (`play`, `step`, `stop`, `custom-action` with `eventId`) triggers are
-events whose results persist, optionally after `delayFrames`. Visibility, toggle-visibility and
-property actions take `targetLayerId` and `transitionFrames`. Details:
-[visual rules](./visual-rules.md).
+`data`/`hover` are states that revert; other pointer and playout triggers are events whose
+results persist, optionally after `delayFrames`. State actions take `targetLayerId` or
+`targetGroupId`, and `transitionFrames`. Details: [visual rules](./visual-rules.md).
 
 `create_timeline_group` accepts at least two existing `layerIds`, plus optional `name` and
 `#RRGGBB` `color`, and returns a stable timeline-group ID. Prefer one named/color-coded group for
@@ -354,7 +352,7 @@ It cannot delete `editor` and does not remove saved `.ogs` or `.ograf.zip` files
 
 - `ograf_certify_project`: exact manifest, package, module, and declared lifecycle certification in
   the browser; optionally choose `realtime`, `non-realtime`, or `dual` output profile.
-- `ograf_save_project`: certified `.ogs` plus a transparent `<id>_thumb.png` in the same folder,
+- `ograf_save_project`: certified standalone JSON `.ogs` plus `<id>_thumb.png` in the same folder,
   using the top-level project `id`, independent of the source filename.
   `thumbnailFrame` overrides and persists the thumbnail frame; omitted uses the project preference
   or first OGraf step (frame 0 if none). The response includes `thumbnailPath` and `thumbnailFrame`.

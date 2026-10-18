@@ -25,6 +25,31 @@ const transform = (x: number) => ({
 });
 
 describe('independent layer animation', () => {
+  it('resolves unkeyed Spline progress from its authored path link and preserves explicit tracks', () => {
+    const layer = createLayerOfKind('rectangle');
+    layer.motionPath = {
+      sourceLayerId: 'path',
+      progress: 0.45,
+      orientToPath: true,
+      offsetX: 0,
+      offsetY: 0,
+      rotationOffset: 0,
+    };
+    expect(layer.animationTracks.motionPathProgress).toBeUndefined();
+    expect(getResolvedLayerAnimationTracks(layer).motionPathProgress).toMatchObject([
+      { frame: 0, value: 0.45 },
+    ]);
+    for (const frame of [0, 12, 24, 0])
+      expect(getLayerPropertyValueAtFrame(layer, 'motionPathProgress', frame)).toBe(0.45);
+    layer.animationTracks.motionPathProgress = [
+      createLayerPropertyKeyframe(0, 0, { easing: 'linear' }),
+      createLayerPropertyKeyframe(10, 1, { easing: 'linear' }),
+    ];
+    expect(getLayerPropertyValueAtFrame(layer, 'motionPathProgress', 5)).toBe(0.5);
+    layer.motionPath = null;
+    expect(getLayerAnimatableProperties(layer)).not.toContain('motionPathProgress');
+  });
+
   it('samples only that layer keys on arbitrary frames', () => {
     const layer = createLayerOfKind('rectangle');
     layer.keyframes = [

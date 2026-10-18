@@ -9,6 +9,8 @@ export const IN_APP_AGENT_TOOL_NAMES = [
   'ograf_get_project',
   'ograf_get_template_set',
   'ograf_update_template_set',
+  'ograf_get_playout',
+  'ograf_control_playout',
   'ograf_get_timeline',
   'ograf_sample_tracks',
   'ograf_apply_operations',
@@ -48,7 +50,11 @@ export function providerToolDefinition(record: AgentToolRecord): ProviderToolDef
     target: 'draft-7',
     unrepresentable: 'any',
     // Compact the large operation union without changing canonical validation or other tools.
-    reused: ['ograf_apply_operations', 'ograf_update_template_set'].includes(record.name)
+    reused: [
+      'ograf_apply_operations',
+      'ograf_update_template_set',
+      'ograf_control_playout',
+    ].includes(record.name)
       ? 'ref'
       : 'inline',
   }) as Record<string, unknown>;

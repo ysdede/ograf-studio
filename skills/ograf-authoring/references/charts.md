@@ -60,3 +60,103 @@ Chart drawing and animation use the OGraf clock and are deterministic under `goT
 rendering requires an HTML Canvas-capable renderer. Tooltip interaction is disabled. The
 approximate SVG diagnostic does not show chart pixels. Use browser capture and certify both
 real-time and non-real-time profiles before saving/exporting.
+
+## Distribution charts and presentation (Chart.js renderer 1.1.0+)
+
+New controls require a pinned provider whose manifest declares `chartFeatures`: `presentation-v1`,
+`canonical-data-v1` and `morph-update-v1` as needed. Existing 1.0.2 providers and saved pins stay
+unchanged. Select a reviewed, installed newer provider explicitly; do not rewrite an old digest or
+silently trust new executable plugin bytes.
+
+Use a canonical numeric source for distributions:
+
+```json
+{
+  "mode": "counts",
+  "seriesLabel": "Travel share",
+  "rows": [
+    { "id": "transit", "label": "Transit", "value": 40, "color": "#2676EF" },
+    { "id": "car", "label": "Car", "value": 30, "color": "#8FC6F4" },
+    { "id": "other", "label": "Other", "value": 20, "color": "#9AAFC6" }
+  ]
+}
+```
+
+Counts must be finite, non-negative, with a finite positive total. The parser calculates each
+share at full precision; two-decimal display values can sum to 99.99%. `mode:"percentages"`
+preserves supplied percentages and requires every value in 0–100 and a total of 100 within
+`1e-6`. Missing or excess totals reject the complete update and retain on-air data. Never
+silently normalize direct percentages. Legacy labels/datasets remain independent metrics and
+do not have a total-100 constraint. Keep row IDs stable when reordering or updating categories.
+
+Canonical modes fix the numeric axis at 0–100 with percent ticks. The saved normalized data
+also contains derived labels/datasets for the existing authoring contract; canonical rows always
+win over those derived copies. Do not manually add value text to categories: bar-end labels
+derive from the same sampled value as the geometry.
+
+Optional `element.presentation` is JSON only:
+
+```json
+{
+  "valueAxis": { "min": 0, "max": 100, "step": 20, "format": "percent", "decimals": 0 },
+  "fontFamily": "Inter",
+  "fontWeight": 700,
+  "maxBarThickness": 40,
+  "valueLabels": { "show": true, "decimals": 1, "suffix": "%" },
+  "gradient": { "from": "#2676EF", "to": "#8FC6F4" }
+}
+```
+
+Font weight is 100–900; maximum bar thickness is 1–500 composition pixels. Axis and value-label
+precision is 0–6; suffix is at most 12 characters. Axis minimum/maximum are finite within
+±1e12 and maximum must exceed minimum. `step` is positive. Canonical distributions override
+the range and tick format to 0–100 percent; independent metrics may use explicit ranges.
+Gradients accept two hex endpoints and follow the numeric axis. No callbacks or arbitrary
+upstream options are admitted from data.
+
+Set `animation.updateMode:"morph"` with `replayOnUpdate:true` for old-to-new motion from the
+currently displayed bars; rapid updates continue from the interrupted pose. The Chart instance
+is reused for data and presentation edits. Missing `updateMode` preserves entrance replay.
+A new Take explicitly resets the entrance. Inspect early/mid/end samples, rapid updates and
+backward seeks; do not infer compatibility from the feature declaration alone.
+
+These controls do not resize surrounding authored panels/brackets or add independent axis,
+category and label choreography. Keep that native framing intact and configure its layout
+separately.
+
+## Standard chart mark fills (Chart.js renderer 1.2.0+)
+
+Optional `element.fill` accepts Studio's standard `Paint`: solid/transparent, gradient, shader or
+media. Select an installed, reviewed provider whose manifest declares `mark-paint-v1`; older
+providers must reject the override instead of painting a whole chart canvas. Provider mask and
+foreground layers keep axes, grid, category text, outlines and value labels intact while native
+paint follows the changing chart marks. Omitting `fill` keeps dataset colors and the legacy
+`presentation.gradient`; ordinary existing charts do not need a provider upgrade.
+Set `update_element.patch.fill:null` to remove the override and return to those dataset colors.
+
+For MCP, read `elementSchemas.chart.fill` and `paintSchemas` first. Use
+`update_element.patch.fill` with the same paint shape as other supported layers. Shader fields,
+exposed parameters and the composition clock retain their normal contracts. This example uses
+one animated shader across the chart marks:
+
+```json
+{
+  "type": "shader",
+  "fragmentSource": "void mainImage(out vec4 color, in vec2 point) { vec2 uv = point / iResolution.xy; color = vec4(0.1 + 0.2 * uv.x, 0.3 + 0.15 * sin(iTime + uv.x * 4.0), 0.9, 1.0); }",
+  "speed": 1,
+  "resolutionScale": 1,
+  "parameters": {}
+}
+```
+
+Media uses the existing `MediaPaint` clip/live source shape and timing fields, including muted
+playback, imported video asset references and optional live fallback images. It remains
+real-time-only; do not declare non-real-time support for a media-filled chart. Live sources keep
+their readiness and `ZeroDensityHTML` renderer requirements. Export packages referenced assets
+and resolves their URLs against the exported module, including blob-mounted preview packages.
+
+Inspect early/mid/settled chart motion and data morphs with each fill. Check axes/labels and mark
+edges independently. Certify shader fills in real-time and non-real-time when both are declared;
+certify media fills using the real-time profile. Renderer trust is specific to exact bytes:
+installing a new 1.2.0 bundle requires the normal plugin review, while trusted 1.1.0 snapshots
+remain unchanged.

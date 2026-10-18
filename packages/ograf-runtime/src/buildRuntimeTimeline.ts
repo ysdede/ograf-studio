@@ -13,6 +13,7 @@ import {
 } from './loopRendering';
 import { applyCompiledAutoLayout } from './autoLayoutRendering';
 import { applyCompiledMotionPaths } from './motionPathRendering';
+import { applyCompiledModifiers, type CompiledModifierContext } from './modifierRendering';
 
 /** Composition-frame keys extend the player; independent local loops retain their own clocks. */
 function descriptorDurationFrames(descriptor: CompiledGraphicDescriptor): number {
@@ -33,10 +34,12 @@ export function buildRuntimeTimeline(
   descriptor: CompiledGraphicDescriptor,
   layerEls: Map<string, HTMLElement>,
   dataProvider: () => Record<string, unknown> = () => ({}),
+  modifierContextProvider?: () => CompiledModifierContext,
 ): FramePlayer {
   const renderFrame = (frame: number): void => {
     const elapsedMs = (frame / descriptor.frameRate) * 1000;
     const data = dataProvider();
+    const modifierContext = { timestampMs: elapsedMs, ...modifierContextProvider?.() };
     const states = new Map(
       descriptor.layers.map((layer) => [
         layer.id,
@@ -48,8 +51,9 @@ export function buildRuntimeTimeline(
         ),
       ]),
     );
-    applyCompiledAutoLayout(descriptor, states, data, layerEls);
+    applyCompiledAutoLayout(descriptor, states, data, layerEls, modifierContext);
     applyCompiledMotionPaths(descriptor, states);
+    applyCompiledModifiers(descriptor, states, data, layerEls, modifierContext);
     for (const layer of descriptor.layers) {
       const element = layerEls.get(layer.id);
       const state = states.get(layer.id);
@@ -61,6 +65,7 @@ export function buildRuntimeTimeline(
           renderChartAnimationAtFrame(element, boundElement, frame);
         else if (
           boundElement.type === 'text' &&
+          !boundElement.clock &&
           normalizeTextAnimation(boundElement.textAnimation).type !== 'none'
         )
           renderTextAnimationAtFrame(element, boundElement, frame);

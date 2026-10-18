@@ -18,6 +18,7 @@ import { useSelectionStore } from './selectionStore';
 import { useTestDataStore } from './testDataStore';
 import { resolveDesignerElement } from './dataBinding';
 import {
+  PROJECT_SET_SCHEMA_VERSION,
   addProjectSetTemplate,
   createProjectSet,
   createProjectSetArchive,
@@ -478,7 +479,7 @@ describe('shared typography and background styles', () => {
     expect(composition().backgroundPaint).toEqual(createDefaultGradient('conic'));
   });
 
-  it('stores a shared 1 MiB payload once in v4 and hydrates child assets before returning projects', async () => {
+  it('stores a shared 1 MiB payload once in the current archive and hydrates child assets before returning projects', async () => {
     fixture(true);
     const uri = `data:video/mp4;base64,${Buffer.alloc(1024 * 1024, 0xa5).toString('base64')}`;
     const project = structuredClone(useProjectStore.getState().project);
@@ -499,30 +500,52 @@ describe('shared typography and background styles', () => {
     type Manifest = {
       schemaVersion: number;
       assets: Array<{ id: string; kind: string; path: string; sha256: string }>;
+      resources: Array<{
+        path: string;
+        sha256: string;
+        byteLength: number;
+        encoding: 'data-uri-utf8';
+      }>;
       templates: Array<{
         source: string;
-        sharedAssets: Array<{ compositionId: string; assetId: string; setAssetId: string }>;
+        resourceRefs: Array<{ path: Array<string | number>; sha256: string }>;
       }>;
     };
     const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as Manifest;
-    expect(manifest.schemaVersion).toBe(4);
+    expect(manifest.schemaVersion).toBe(PROJECT_SET_SCHEMA_VERSION);
     const media = manifest.assets.filter((asset) => asset.kind === 'media');
     expect(media).toHaveLength(1);
     expect(new Set(media.map((asset) => asset.path)).size).toBe(1);
-    expect((await zip.file(media[0]!.path)!.async('uint8array')).byteLength).toBe(1024 * 1024);
+    const pooled = manifest.resources.find((resource) => resource.path === media[0]!.path)!;
+    expect(pooled).toMatchObject({ encoding: 'data-uri-utf8', sha256: media[0]!.sha256 });
+    const storedUri = await zip.file(pooled.path)!.async('string');
+    expect(storedUri).toBe(uri);
+    expect(new TextEncoder().encode(storedUri).byteLength).toBe(pooled.byteLength);
+    expect(Buffer.from(storedUri.split(',')[1]!, 'base64')).toEqual(
+      Buffer.alloc(1024 * 1024, 0xa5),
+    );
+    const resourcePayloads = await Promise.all(
+      manifest.resources.map((resource) => zip.file(resource.path)!.async('string')),
+    );
+    expect(resourcePayloads.filter((payload) => payload === uri)).toHaveLength(1);
+    expect(zip.file(/^resources\/.*\.uri$/)).toHaveLength(manifest.resources.length);
     let totalSourceBytes = 0;
     for (const template of manifest.templates) {
       const source = await zip.file(template.source)!.async('string');
       totalSourceBytes += new TextEncoder().encode(source).byteLength;
       expect(source).not.toContain(uri);
-      const child = JSON.parse(source) as Project;
-      expect(template.sharedAssets.length).toBeGreaterThan(0);
-      for (const reference of template.sharedAssets)
-        expect(
-          child.compositions
-            .find((item) => item.id === reference.compositionId)!
-            .assets.find((asset) => asset.id === reference.assetId)!.dataUri,
-        ).toBe('');
+      const child = JSON.parse(source) as Project & { archiveFragment: { format: string } };
+      expect(child.archiveFragment.format).toBe('ograf-template-fragment');
+      expect(template.resourceRefs.length).toBeGreaterThan(0);
+      for (const reference of template.resourceRefs) {
+        let placeholder: unknown = child;
+        for (const segment of reference.path)
+          placeholder = (placeholder as Record<string | number, unknown>)[segment];
+        expect(placeholder).toBe('');
+        expect(manifest.resources.some((resource) => resource.sha256 === reference.sha256)).toBe(
+          true,
+        );
+      }
     }
     expect(totalSourceBytes).toBeLessThan(128 * 1024);
     expect(archive.size).toBeLessThan(128 * 1024);
@@ -543,21 +566,21 @@ describe('shared typography and background styles', () => {
     ).rejects.toThrow(/integrity verification/);
     const referenceTamper = await JSZip.loadAsync(bytes);
     const modified = structuredClone(manifest);
-    modified.templates[0]!.sharedAssets[0]!.setAssetId = 'missing';
+    modified.templates[0]!.resourceRefs[0]!.sha256 = '0'.repeat(64);
     referenceTamper.file('manifest.json', JSON.stringify(modified));
     await expect(
       openProjectSetArchive(await referenceTamper.generateAsync({ type: 'uint8array' })),
-    ).rejects.toThrow(/identity does not match/);
+    ).rejects.toThrow(/reference is missing its resource/);
     const duplicateTamper = await JSZip.loadAsync(bytes);
     const duplicate = structuredClone(manifest);
-    duplicate.templates[0]!.sharedAssets.push(duplicate.templates[0]!.sharedAssets[0]!);
+    duplicate.templates[0]!.resourceRefs.push(duplicate.templates[0]!.resourceRefs[0]!);
     duplicateTamper.file('manifest.json', JSON.stringify(duplicate));
     await expect(
       openProjectSetArchive(await duplicateTamper.generateAsync({ type: 'uint8array' })),
-    ).rejects.toThrow(/Duplicate shared template asset/);
+    ).rejects.toThrow(/Duplicate embedded resource reference/);
     const missingTamper = await JSZip.loadAsync(bytes);
     const missing = structuredClone(manifest);
-    missing.templates[0]!.sharedAssets = [];
+    missing.templates[0]!.resourceRefs = [];
     missingTamper.file('manifest.json', JSON.stringify(missing));
     const missingRejected = await openProjectSetArchive(
       await missingTamper.generateAsync({ type: 'uint8array' }),
@@ -565,8 +588,9 @@ describe('shared typography and background styles', () => {
       () => false,
       () => true,
     );
-    expect(missingRejected, 'Unmapped v4 placeholders must not be published as empty assets').toBe(
-      true,
-    );
+    expect(
+      missingRejected,
+      'Unmapped compact placeholders must not be published as empty assets',
+    ).toBe(true);
   }, 15_000);
 });

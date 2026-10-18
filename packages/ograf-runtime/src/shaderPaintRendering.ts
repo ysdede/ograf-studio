@@ -8,6 +8,7 @@ import {
 } from '@ograf-editor/scene-model';
 import { createShaderPaintMask } from './shaderPaintMask';
 import { renderTextAnimationAtFrame } from './textAnimationRendering';
+import { renderChartAnimationAtFrame } from './chartRendering';
 import {
   mountShader,
   disposeShader,
@@ -188,6 +189,18 @@ function drawRequestedFrame(mounted: MountedPaint): void {
   mounted.busy = true;
   void (async () => {
     mounted.native.renderAtTime(mounted.baseHost, mounted.baseElement, elapsedMs);
+    if (
+      mounted.baseElement.type === 'chart' &&
+      mounted.container.dataset.ografChartAnimationFrame !== undefined
+    ) {
+      mounted.baseHost.dataset.ografChartAnimationFrame =
+        mounted.container.dataset.ografChartAnimationFrame;
+      renderChartAnimationAtFrame(
+        mounted.baseHost,
+        mounted.baseElement,
+        Number(mounted.container.dataset.ografChartAnimationFrame),
+      );
+    }
     const textFrame = Number(mounted.container.dataset.ografTextAnimationFrame);
     if (
       mounted.baseElement.type === 'text' &&
@@ -247,7 +260,7 @@ function configureBase(mounted: MountedPaint, element: Element): void {
   mounted.baseHost.style.opacity = ['image', 'image-sequence', 'lottie'].includes(element.type)
     ? '0'
     : '';
-  mounted.baseHost.style.zIndex = '1';
+  mounted.baseHost.style.zIndex = element.type === 'chart' ? 'auto' : '1';
   mounted.native.render(mounted.baseHost, mounted.baseElement, {
     ...mounted.options,
     requiresImageAlpha: true,
@@ -303,7 +316,8 @@ function reconcileSlots(mounted: MountedPaint, element: Element): boolean {
     }
     entry.paint = paint;
     Object.assign(entry.host.style, layout.style, {
-      zIndex: slot === 'fill' && element.type === 'text' ? '2' : '0',
+      zIndex:
+        element.type === 'chart' ? '1' : slot === 'fill' && element.type === 'text' ? '2' : '0',
     });
     mounted.visualHost.appendChild(entry.host);
   }

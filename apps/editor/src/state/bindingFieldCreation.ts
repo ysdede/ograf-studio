@@ -6,6 +6,8 @@ import {
   inspectShaderSource,
   isGradientPaint,
   resolveShaderParameters,
+  modifierParameterValue,
+  parseModifierProperty,
   shaderParameterFieldValue,
   type FieldDefinition,
   type FieldType,
@@ -22,7 +24,15 @@ interface FieldSeed {
 }
 
 function fieldSeed(layer: Layer, target: string): FieldSeed | null {
+  if (parseModifierProperty(target)) {
+    const value = modifierParameterValue(layer, target);
+    return value === undefined ? null : { type: 'number', defaultValue: value };
+  }
   const { element, effects } = layer;
+  if (target === 'clock.manualValue' && element.type === 'text' && element.clock) {
+    const value = element.clock.manualValue;
+    return { type: typeof value === 'number' ? 'number' : 'text', defaultValue: value };
+  }
   if (target === 'content' && element.type === 'text') {
     const content = element.runs.length
       ? element.runs.map((run) => run.text).join('')
@@ -105,7 +115,7 @@ function fieldSeed(layer: Layer, target: string): FieldSeed | null {
 
 export function nextBindingProperty(layer: Layer): { value: string; label: string } | null {
   return (
-    bindableProperties(layer.element, layer.effects).find(
+    bindableProperties(layer.element, layer.effects, layer.modifiers).find(
       (property) =>
         !layer.bindings.some((binding) => binding.targetProperty === property.value) &&
         fieldSeed(layer, property.value) !== null,
@@ -160,6 +170,10 @@ export function createNextBinding(
 
 /** The one property that makes a layer's content editable from playout, if it has one. */
 export function playoutProperty(layer: Layer): { value: string; label: string } | null {
+  if (layer.element.type === 'text' && layer.element.clock)
+    return layer.element.clock.source === 'manual'
+      ? { value: 'clock.manualValue', label: 'Clock / Timer value' }
+      : null;
   if (layer.element.type === 'text') return { value: 'content', label: 'Text' };
   if (layer.element.type === 'image') return { value: 'src', label: 'Image' };
   return null;

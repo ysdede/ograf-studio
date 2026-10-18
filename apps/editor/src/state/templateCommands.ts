@@ -116,7 +116,13 @@ function insertSnapshot(
   const compositionIds = new Map(
     project.compositions.map((composition) => [composition.id, createId('composition')]),
   );
+  const sourceProjectId = project.id;
   project.id = createId('project');
+  if (project.presenter)
+    project.presenter.entries = project.presenter.entries.map((entry) => ({
+      ...entry,
+      templateId: entry.templateId === sourceProjectId ? project.id : entry.templateId,
+    }));
   project.mainCompositionId = compositionIds.get(project.mainCompositionId)!;
   project.compositions.forEach((composition) => {
     composition.id = compositionIds.get(composition.id)!;

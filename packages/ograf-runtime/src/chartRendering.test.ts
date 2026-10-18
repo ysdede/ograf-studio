@@ -5,6 +5,7 @@ import {
   mountChart,
   renderChartAnimationAtFrame,
   updateMountedChart,
+  renderChartAnimationHistoryAtFrame,
   waitForChartsReady,
 } from './chartRendering';
 
@@ -51,12 +52,20 @@ interface ProviderCalls {
   updates: number;
   disposes: number;
   frames: Array<[number, number]>;
+  resets: number;
   frameRate?: number;
   resolve?: () => void;
 }
 
 function providerFixture(id: string, delayed = false) {
-  const calls: ProviderCalls = { imports: 0, creates: 0, updates: 0, disposes: 0, frames: [] };
+  const calls: ProviderCalls = {
+    imports: 0,
+    creates: 0,
+    updates: 0,
+    disposes: 0,
+    frames: [],
+    resets: 0,
+  };
   vi.stubGlobal('__ografTestProviderCalls', calls);
   const source = `
     const calls = globalThis.__ografTestProviderCalls;
@@ -70,6 +79,7 @@ function providerFixture(id: string, delayed = false) {
         const renderer = {
           renderAtFrame(frame) { calls.frames.push([frame, current.data.datasets[0].data[0]]); },
           update(next) { current = next; calls.updates++; },
+          resetAnimation() { calls.resets++; },
           dispose() { calls.disposes++; },
         };
         ${delayed ? 'return new Promise(resolve => { calls.resolve = () => resolve(renderer); });' : 'return renderer;'}
@@ -108,6 +118,88 @@ describe('external renderer provider lifecycle', () => {
     expect(() => mountChart(host, createChartElement())).toThrow(/Choose a chart renderer plugin/);
     expect(createElement).not.toHaveBeenCalled();
     expect(host.appendChild).not.toHaveBeenCalled();
+  });
+  it('does not silently apply new chart options to a legacy pinned renderer', () => {
+    const { snapshot, element } = providerFixture('test.legacy-features');
+    const { host } = chartHost();
+    expect(() =>
+      mountChart(
+        host,
+        { ...element, presentation: { maxBarThickness: 40 } },
+        { rendererPlugins: [snapshot] },
+      ),
+    ).toThrow('does not support presentation-v1');
+    expect(host.appendChild).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid canonical updates without touching the currently on-air provider', async () => {
+    const fixture = providerFixture('test.atomic-canonical-update');
+    const snapshot = createRendererPluginSnapshot({
+      ...fixture.snapshot,
+      manifest: {
+        ...fixture.snapshot.manifest,
+        chartFeatures: ['canonical-data-v1', 'presentation-v1'],
+      },
+    });
+    const element = {
+      ...fixture.element,
+      provider: {
+        id: snapshot.manifest.id,
+        version: snapshot.manifest.version,
+        sha256: snapshot.sha256,
+      },
+    };
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    await waitForChartsReady(host);
+    const invalid = {
+      ...element,
+      data: {
+        ...element.data,
+        mode: 'percentages' as const,
+        rows: [{ id: 'one', label: 'One', value: 90 }],
+      },
+    };
+    expect(() => updateMountedChart(host, invalid, { rendererPlugins: [snapshot] })).toThrow(
+      'missing 10%',
+    );
+    expect(fixture.calls).toMatchObject({ updates: 0, disposes: 0 });
+    renderChartAnimationAtFrame(host, element, 9);
+    expect(fixture.calls.frames.at(-1)).toEqual([9, element.data.datasets[0]!.data[0]]);
+    disposeChart(host);
+  });
+
+  it('replays the same event history after forward/backward seeks, including rapid interruption and skipped Takes', async () => {
+    const { calls, snapshot, element } = providerFixture('test.morph-history');
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    await waitForChartsReady(host);
+    const change = (value: number) => ({
+      ...element,
+      data: {
+        ...element.data,
+        datasets: [{ ...element.data.datasets[0]!, data: [value, 35, 15, 8] }],
+      },
+    });
+    const history = [
+      { frame: 0, element, reset: true, skip: true },
+      { frame: 30, element: change(70) },
+      { frame: 35, element: change(90) },
+    ];
+    calls.frames = [];
+    expect(renderChartAnimationHistoryAtFrame(host, history, 40)).toBe(true);
+    const forward = [...calls.frames];
+    expect(forward).toEqual([
+      [31, 42],
+      [5, 70],
+      [5, 90],
+    ]);
+    renderChartAnimationHistoryAtFrame(host, history, 15);
+    calls.frames = [];
+    renderChartAnimationHistoryAtFrame(host, history, 40);
+    expect(calls.frames).toEqual(forward);
+    expect(calls.resets).toBe(3);
+    disposeChart(host);
   });
   it('loads pinned code once, keeps the latest seek/data during loading, and disposes each instance', async () => {
     const { calls, snapshot, element } = providerFixture('test.latest-data');

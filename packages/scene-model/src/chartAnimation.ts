@@ -76,6 +76,7 @@ export function normalizeChartAnimation(
         ? animation.easing
         : 'cubic-out',
     replayOnUpdate: animation?.replayOnUpdate !== false,
+    ...(animation?.updateMode === undefined ? {} : { updateMode: animation.updateMode }),
   };
 }
 
@@ -132,5 +133,7 @@ export function chartAnimationErrors(animation: unknown): string[] {
     errors.push('Chart animation has an unknown easing.');
   if (value.replayOnUpdate !== undefined && typeof value.replayOnUpdate !== 'boolean')
     errors.push('Chart animation replayOnUpdate must be a boolean.');
+  if (value.updateMode !== undefined && !['replay', 'morph'].includes(String(value.updateMode)))
+    errors.push('Chart animation updateMode must be replay or morph.');
   return errors;
 }

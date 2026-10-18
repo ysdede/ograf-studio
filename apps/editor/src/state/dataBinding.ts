@@ -11,13 +11,19 @@ import {
   withEffectParameter,
   getEffectStack,
   EFFECT_CATALOG,
+  LAYER_RULE_PROPERTIES,
+  visualRuleGroupMembers,
   effectProperty,
+  numericModifierProperties,
+  modifierParameterSpec,
+  parseModifierProperty,
   type LayerEffects,
   type TilingPattern,
   valueAtSourcePath,
   collectVisualRuleStates,
   mergeVisualRuleEffects,
   visualRuleValue,
+  isVisualRuleMouseFieldId,
   type Asset,
   type Element,
   type ElementType,
@@ -47,7 +53,9 @@ export function editorVisualRuleEngine(
 ): EditorVisualRuleEngine {
   const fields = new Map(dataFields.map((field) => [field.id, field]));
   const layerIds = new Set(layers.map((layer) => layer.id));
+  const groups = visualRuleGroupMembers(layers);
   const root = (fieldId: string, values: Record<string, TestValue>) => {
+    if (isVisualRuleMouseFieldId(fieldId)) return values[fieldId];
     const field = fields.get(fieldId);
     const value = resolvePreviewFieldValue(field, values[fieldId]);
     return field?.type === 'array' && Array.isArray(value) ? value[0] : value;
@@ -70,6 +78,7 @@ export function editorVisualRuleEngine(
           : null,
     },
     resolveTarget: (target) => (layerIds.has(target) ? [target] : []),
+    resolveGroup: (groupId) => groups.get(groupId) ?? [],
   };
 }
 
@@ -151,11 +160,27 @@ export const BINDABLE_PROPERTIES: Record<ElementType, BindableProperty[]> = {
     { value: 'autoFit', label: 'Text sizing' },
   ],
   image: [{ value: 'src', label: 'Image URL' }],
-  chart: [{ value: 'data', label: 'Chart data (JSON)' }],
-  rectangle: [{ value: 'fill', label: 'Fill Paint' }],
-  ellipse: [{ value: 'fill', label: 'Fill Paint' }],
-  path: [{ value: 'fill', label: 'Fill Paint' }],
-  pattern: [{ value: 'fill', label: 'Fill Paint' }],
+  chart: [
+    { value: 'data', label: 'Chart data (JSON)' },
+    { value: 'fill', label: 'Mark fill paint' },
+  ],
+  rectangle: [
+    { value: 'fill', label: 'Fill Paint' },
+    { value: 'strokeWidth', label: 'Outline width' },
+    { value: 'cornerRadius', label: 'Corner radius' },
+  ],
+  ellipse: [
+    { value: 'fill', label: 'Fill Paint' },
+    { value: 'strokeWidth', label: 'Outline width' },
+  ],
+  path: [
+    { value: 'fill', label: 'Fill Paint' },
+    { value: 'strokeWidth', label: 'Outline width' },
+  ],
+  pattern: [
+    { value: 'fill', label: 'Fill Paint' },
+    { value: 'strokeWidth', label: 'Outline width' },
+  ],
   // An image sequence's frame list isn't a sensible single-value data-binding target (v1 scope).
   'image-sequence': [],
   lottie: [],
@@ -206,11 +231,17 @@ export function resolveEffectiveVisibility(
   return ruleEffect?.visibility ?? layer.isVisible;
 }
 
-export function bindableProperties(element: Element, effects?: LayerEffects): BindableProperty[] {
+export function bindableProperties(
+  element: Element,
+  effects?: LayerEffects,
+  modifiers?: Layer['modifiers'],
+): BindableProperty[] {
   const shaderPaints = getElementShaderPaints(element);
   const result = [
     ...BINDABLE_PROPERTIES[element.type].filter(
-      (property) => !shaderPaintConflictsWithBinding(element, property.value),
+      (property) =>
+        !shaderPaintConflictsWithBinding(element, property.value) &&
+        !(element.type === 'text' && element.clock && ['content', 'runs'].includes(property.value)),
     ),
     ...shaderPaints.flatMap(({ slot, paint }) =>
       inspectShaderSource(paint.fragmentSource).parameters.map((parameter) => ({
@@ -220,6 +251,8 @@ export function bindableProperties(element: Element, effects?: LayerEffects): Bi
     ),
     { value: 'dropShadowColor', label: 'Shadow Color' },
   ];
+  if (element.type === 'text' && element.clock?.source === 'manual')
+    result.unshift({ value: 'clock.manualValue', label: 'Clock / Timer value' });
   if (effects)
     for (const effect of getEffectStack(effects).filter((e) => !e.legacy))
       for (const [key, spec] of Object.entries(EFFECT_CATALOG[effect.type].params))
@@ -236,7 +269,35 @@ export function bindableProperties(element: Element, effects?: LayerEffects): Bi
         label: `Gradient Stop ${i + 1} Color`,
       })),
     );
+  const host = { modifiers };
+  for (const property of numericModifierProperties(host)) {
+    const path = parseModifierProperty(property)!;
+    const modifier = modifiers?.find((entry) => entry.id === path.id);
+    const spec = modifierParameterSpec(host, property);
+    if (modifier && spec)
+      result.push({ value: property, label: `${modifier.name} · ${spec.label}` });
+  }
   return result;
+}
+
+/**
+ * What a rule's property action can change: layer offsets (rules only, composed with animation)
+ * first, then the content properties bindings can also drive.
+ */
+export function ruleProperties(
+  element: Element,
+  effects?: LayerEffects,
+): Array<{ label: string; options: BindableProperty[] }> {
+  return [
+    {
+      label: 'Layer',
+      options: LAYER_RULE_PROPERTIES.map((property) => ({
+        value: property.value,
+        label: `${property.label} (${property.unit})`,
+      })),
+    },
+    { label: 'Content', options: bindableProperties(element, effects) },
+  ];
 }
 
 export function previewBindingData(

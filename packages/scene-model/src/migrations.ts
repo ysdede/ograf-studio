@@ -30,7 +30,14 @@ import { isMediaPaint, normalizeMediaPaint } from './mediaPaint';
 import { normalizeLayerAutoLayout } from './autoLayout';
 import { parseShaderAnimationProperty } from './shaderAnimation';
 import { normalizeTextAnimation } from './textAnimation';
+import { normalizeClockTimerSettings } from './clockTimer';
 import { normalizeChartAnimation } from './chartAnimation';
+import { parseChartData } from './chartData';
+import { validatePresenterDefinition } from './presenter';
+import {
+  initializeComponentInheritance,
+  reconcileComponentInstances,
+} from './componentInheritance';
 import type {
   Composition,
   Element,
@@ -182,6 +189,7 @@ function normalizeElement(element: Element): Element {
   if (element.type === 'chart')
     return {
       ...element,
+      data: element.data?.mode !== undefined || element.data?.rows !== undefined ? parseChartData(element.data) : element.data,
       provider: element.provider ?? null,
       textColor: element.textColor ?? '#e5e7eb',
       fontSize: element.fontSize ?? 28,
@@ -230,6 +238,7 @@ function normalizeElement(element: Element): Element {
     direction: element.direction ?? 'auto',
     language: element.language ?? '',
     textAnimation: normalizeTextAnimation(element.textAnimation),
+    ...(element.clock ? { clock: normalizeClockTimerSettings(element.clock) } : {}),
   };
 }
 
@@ -496,6 +505,7 @@ function normalizeComposition(composition: LegacyComposition): Composition {
         const normalizedLayer: Layer = {
           ...layer,
           element: normalizeElement(layer.element),
+          effects: normalizeLayerEffects(layer.effects ?? createLayerEffects()),
           animationTracks: Object.fromEntries(
             Object.entries(layer.animationTracks ?? {}).filter(
               ([property, keys]) =>
@@ -566,6 +576,7 @@ function normalizeComposition(composition: LegacyComposition): Composition {
 /** Upgrade an editor project without mutating the parsed/autosaved source object. */
 export function migrateProject(project: Project | LegacyProject): Project {
   const cloned = cloneProject(project as LegacyProject);
+  if (cloned.presenter !== undefined) validatePresenterDefinition(cloned.presenter);
   if (cloned.shaders !== undefined && !Array.isArray(cloned.shaders))
     throw new Error('Project shader library must be an array.');
   if (
@@ -585,13 +596,18 @@ export function migrateProject(project: Project | LegacyProject): Project {
     ),
     compositions: cloned.compositions.map((composition) => {
       const normalized = normalizeComposition(composition);
-      return compositionWithShaderParameterFields({
+      const result = compositionWithShaderParameterFields({
         ...normalized,
         layers: normalized.layers.map((layer) => ({
           ...layer,
           element: normalizeMediaPaintElement(layer.element),
         })),
       });
+      // Old linked instances had no inherited snapshot. Infer it from their canonical asset and
+      // record current differences as overrides, preserving edits rather than replacing them.
+      initializeComponentInheritance(result);
+      reconcileComponentInstances(result);
+      return result;
     }),
   };
 }

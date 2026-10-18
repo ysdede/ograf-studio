@@ -9,10 +9,12 @@ import {
   type BackgroundStyle,
   type Paint,
   type TypographyProperty,
+  type TransitionLogicDefinition,
 } from '@ograf-editor/scene-model';
 import {
   createProjectSet,
   DEFAULT_PROJECT_SET_NAME,
+  PROJECT_SET_SCHEMA_VERSION,
   renameProjectSet,
   renameProjectSetTemplate,
   reorderProjectSetTemplate,
@@ -27,6 +29,12 @@ import {
 } from './projectSet';
 import { useProjectSetStore } from './projectSetStore';
 import { useProjectStore } from './projectStore';
+import { createProjectSetArchiveTask } from './projectSetArchiveTask';
+import {
+  MAX_TEMPLATE_SET_MCP_ARCHIVE_BYTES,
+  type TemplateSetArchiveRequest,
+  type TemplateSetArchiveResult,
+} from '@ograf-editor/agent-tools/template-set-storage';
 import { applyProjectSetChange, activateProjectSetTemplate } from './projectSetSession';
 import {
   duplicateTemplate,
@@ -54,6 +62,11 @@ import {
   removeSharedBrandToken,
 } from './templateSetBrandKit';
 import { generateBrandKitCss } from './templateSetTheme';
+import { applyTransitionLogicDefinition } from './transitionLogicEditing';
+import {
+  transitionLogicDraftChanged,
+  useTransitionLogicDraftStore,
+} from './transitionLogicDraftStore';
 import {
   updateTypographyPreset,
   updateBackgroundStyle,
@@ -100,16 +113,50 @@ function requireSet() {
   if (!set) throw new Error('Create or open a template set first.');
   return set;
 }
-function snapshot(includeProjects = false): Record<string, unknown> {
+function snapshot(
+  includeProjects = false,
+  page: {
+    templateIds?: string[];
+    offset?: number;
+    limit?: number;
+  } = {},
+): Record<string, unknown> {
   const set = currentSet();
   const clipboard = useTemplateClipboardStore.getState();
+  const offset = page.offset ?? 0;
+  const limit = page.limit ?? 256;
+  if (
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 256
+  )
+    throw new Error(
+      'Template snapshot offset/limit must be bounded nonnegative integers (limit 1–256).',
+    );
+  if (
+    page.templateIds !== undefined &&
+    (!Array.isArray(page.templateIds) ||
+      page.templateIds.length > 256 ||
+      page.templateIds.some((id) => typeof id !== 'string' || !id.trim() || id.length > 256))
+  )
+    throw new Error('Template snapshot templateIds must contain at most 256 valid IDs.');
+  for (const id of page.templateIds ?? [])
+    if (!set?.templates.some((template) => template.id === id))
+      throw new Error(`Template snapshot references missing template ${id}.`);
+  const filtered =
+    set?.templates.filter(
+      (template) => !page.templateIds || page.templateIds.includes(template.id),
+    ) ?? [];
+  const templates = filtered.slice(offset, offset + limit);
   if (includeProjects && set) {
     let bytes = 0;
-    for (const template of set.templates) {
+    for (const template of templates) {
       bytes += JSON.stringify(template.project).length;
       if (bytes > 32 * 1024 * 1024)
         throw new Error(
-          'This set is too large for a full MCP snapshot. Read summaries and activate one template.',
+          'This set is too large for a full MCP snapshot. Read with templateIds or limit: 1, then follow pagination.nextOffset.',
         );
     }
   }
@@ -118,14 +165,29 @@ function snapshot(includeProjects = false): Record<string, unknown> {
     activeTemplateId: useProjectSetStore.getState().activeTemplateId,
     clipboardAvailable: !!clipboard.copied,
     canUndoRemove: !!set && clipboard.removed?.setId === set.id,
+    pagination: {
+      total: filtered.length,
+      offset,
+      limit,
+      returned: templates.length,
+      nextOffset: offset + templates.length < filtered.length ? offset + templates.length : null,
+    },
     templateSet: set
       ? {
           id: set.id,
           name: set.name,
+          storage: {
+            defaultArchiveMode: 'compact',
+            archiveSchemaVersion: PROJECT_SET_SCHEMA_VERSION,
+            compatibleSchemaVersion: 5,
+            hydratedProjects: true,
+            sharedResources: 'once-per-set',
+            sharedComponents: 'once-per-set',
+          },
           settings: set.settings,
           brandKit: set.brandKit,
           brandKitCss: set.brandKit ? generateBrandKitCss(set.brandKit) : undefined,
-          templates: set.templates.map((template) => {
+          templates: templates.map((template) => {
             const project = includeProjects
               ? resolveProjectSetTemplate(set, template.id)
               : template.project;
@@ -186,6 +248,7 @@ function snapshot(includeProjects = false): Record<string, unknown> {
             };
           }),
           controls: set.controls,
+          transitionLogic: set.transitionLogic ?? null,
           assetSlots: set.assetSlots,
           assets: set.assets.map(({ dataUri: _data, ...asset }) => asset),
         }
@@ -193,7 +256,7 @@ function snapshot(includeProjects = false): Record<string, unknown> {
   };
   if (includeProjects && JSON.stringify(result).length > 32 * 1024 * 1024)
     throw new Error(
-      'This set is too large for a full MCP snapshot. Read summaries, activate one template, then get_project.',
+      'This page is too large for a full MCP snapshot. Use templateIds or limit: 1, or read the active template with get_project.',
     );
   return result;
 }
@@ -202,10 +265,13 @@ export function handleTemplateSetRequest(request: {
   action: 'read' | 'command';
   expectedRevision?: string;
   includeProjects?: boolean;
+  templateIds?: string[];
+  offset?: number;
+  limit?: number;
   operation?: Record<string, unknown>;
   confirm?: boolean;
 }): Record<string, unknown> {
-  if (request.action === 'read') return snapshot(request.includeProjects);
+  if (request.action === 'read') return snapshot(request.includeProjects, request);
   if (request.expectedRevision !== `${epoch}:${revision}`)
     throw new Error(
       'Template-set revision conflict. Re-read ograf_get_template_set and retry intentionally.',
@@ -221,6 +287,32 @@ export function handleTemplateSetRequest(request: {
     applyProjectSetChange(updated, refresh);
   };
   switch (operation.type) {
+    case 'set_transition_logic': {
+      const set = requireSet();
+      const draft = useTransitionLogicDraftStore.getState().drafts[set.id];
+      if (draft && transitionLogicDraftChanged(draft))
+        throw new Error(
+          'Playout transitions have unapplied edits. Apply or Revert the draft before updating it through MCP.',
+        );
+      const definition = operation.definition;
+      if (
+        definition !== null &&
+        (!definition || typeof definition !== 'object' || Array.isArray(definition))
+      )
+        throw new Error('Transition Logic must be a complete definition object or null.');
+      if (
+        set.transitionLogic &&
+        (definition === null ||
+          (definition as Record<string, unknown>).id !== set.transitionLogic.id) &&
+        !request.confirm
+      )
+        throw new Error('Removing or replacing Transition Logic requires confirm:true.');
+      applyTransitionLogicDefinition(definition as TransitionLogicDefinition | null);
+      useTransitionLogicDraftStore
+        .getState()
+        .sync(set.id, definition as TransitionLogicDefinition | null);
+      break;
+    }
     case 'upsert_brand_style': {
       const set = requireSet();
       if (!set.brandKit) throw new Error('Create the master Brand Kit first.');
@@ -473,4 +565,56 @@ export function handleTemplateSetRequest(request: {
       throw new Error(`Unknown template-set operation: ${operation.type}`);
   }
   return snapshot();
+}
+
+/** Build a frozen source copy in the archive worker; file writes remain on the MCP host. */
+export async function archiveTemplateSetForBridge(
+  request: TemplateSetArchiveRequest,
+  options: { expiresAt?: number; onProgress?: (message: string) => void } = {},
+): Promise<TemplateSetArchiveResult> {
+  const expected = `${epoch}:${revision}`;
+  const check = () => {
+    if (
+      request.expectedRevision !== `${epoch}:${revision}` ||
+      request.expectedRevision !== expected
+    )
+      throw new Error(
+        'Template-set revision conflict during save. Re-read ograf_get_template_set and retry intentionally.',
+      );
+    if (options.expiresAt !== undefined && Date.now() >= options.expiresAt)
+      throw new Error('Template-set save expired; no file was written.');
+  };
+  check();
+  const archiveMode = request.archiveMode ?? 'compact';
+  if (archiveMode !== 'compact' && archiveMode !== 'compatible')
+    throw new Error('Template-set archiveMode must be compact or compatible.');
+  const set = structuredClone(requireSet());
+  const blob = await createProjectSetArchiveTask(set, {
+    archiveMode,
+    onProgress: (progress) =>
+      options.onProgress?.(`${Math.floor(progress.percent)}% · ${progress.message}`),
+  });
+  check();
+  if (blob.size > MAX_TEMPLATE_SET_MCP_ARCHIVE_BYTES)
+    throw new Error(
+      'The prepared set exceeds the 64 MiB MCP save limit. Save it through Studio instead.',
+    );
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', buffer));
+  const sha256 = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += 0x6000)
+    chunks.push(btoa(String.fromCharCode(...bytes.subarray(offset, offset + 0x6000))));
+  check();
+  return {
+    revision: expected,
+    name: set.name,
+    archiveMode,
+    schemaVersion: archiveMode === 'compatible' ? 5 : PROJECT_SET_SCHEMA_VERSION,
+    archiveBase64: chunks.join(''),
+    archiveBytes: bytes.byteLength,
+    templateCount: set.templates.length,
+    sha256,
+  };
 }

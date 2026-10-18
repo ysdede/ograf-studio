@@ -1,6 +1,8 @@
 import { usePaneRequestStore } from '../state/paneRequestStore';
+import { useWorkspaceStore } from '../state/workspaceStore';
 import {
   Fragment,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -15,11 +17,13 @@ import { useAgentReviewStore } from '../state/agentReviewStore';
 import { ResourcesPanel } from '../panels/ResourcesPanel';
 import { BrandKitPanel } from '../panels/BrandKitPanel';
 import { InspectorPanel } from '../panels/InspectorPanel';
+import { ModifiersPanel } from '../panels/ModifiersPanel';
 import { DataPanel } from '../panels/DataPanel';
 import { RulesPanel } from '../panels/RulesPanel';
 import { PreviewExportPanel } from '../panels/PreviewExportPanel';
 import { TimelinePanel } from '../panels/TimelinePanel';
 import { PluginsPanel } from '../panels/PluginsPanel';
+import { TransitionsPanel } from '../panels/TransitionsPanel';
 import { TemplateNavigatorPanel } from '../panels/TemplateNavigatorPanel';
 import { SceneTreePanel } from '../panels/SceneTreePanel';
 import { DockPaneVisibilityProvider } from './PaneVisibilityContext';
@@ -28,13 +32,14 @@ import { PropertyColumnProvider } from '../components/PropertyRow';
 import { DetachablePane } from './DetachedWindows';
 import { useDetachedWindows } from './detachedWindowContext';
 import { useResizable } from './useResizable';
+import { createDockingSuppression } from './dockingSuppression';
 import {
   activateDockPane,
   revealDockPane,
   closeDockPane,
-  createDefaultDockLayout,
   DEFAULT_RULES_UNDOCKED_WIDTH,
   DEFAULT_PLUGINS_UNDOCKED_WIDTH,
+  DEFAULT_TRANSITION_LOGIC_FLOATING_WIDTH,
   DOCK_PANE_LABELS,
   dockPaneAdjacentToTab,
   dockPaneToGroup,
@@ -44,7 +49,6 @@ import {
   floatDockPane,
   initialFloatingWidth,
   moveFloatingDockPane,
-  parseDockLayout,
   reopenDockPane,
   resizeDockGroups,
   type DockGroupState,
@@ -56,30 +60,7 @@ import {
 } from './dockModel';
 import './DockWorkspace.css';
 
-const STORAGE_KEY = 'ograf-studio:dock-layout:v1';
 const PANE_MIME = 'application/x-ograf-studio-pane';
-
-function loadDockLayout(): DockLayoutState {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) return parseDockLayout(JSON.parse(stored));
-  } catch {
-    // A usable default is more important than optional local layout persistence.
-  }
-  const layout = createDefaultDockLayout();
-  if (localStorage.getItem('ograf-studio:left-tab') === 'chat') {
-    layout.zones.left[0]!.activePane = 'chat';
-  }
-  return layout;
-}
-
-function persistDockLayout(layout: DockLayoutState): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
-  } catch {
-    // Ignore storage availability/quota failures; docking remains fully usable for the session.
-  }
-}
 
 function PaneContent({ pane, active }: { pane: DockPaneId; active: boolean }) {
   const { windows } = useDetachedWindows();
@@ -110,6 +91,8 @@ function PaneBody({ pane }: { pane: DockPaneId }) {
       return <BrandKitPanel />;
     case 'inspector':
       return <InspectorPanel />;
+    case 'modifiers':
+      return <ModifiersPanel />;
     case 'data':
       return <DataPanel />;
     case 'rules':
@@ -120,6 +103,8 @@ function PaneBody({ pane }: { pane: DockPaneId }) {
       return <TimelinePanel />;
     case 'plugins':
       return <PluginsPanel />;
+    case 'transitions':
+      return <TransitionsPanel />;
   }
 }
 
@@ -145,6 +130,7 @@ interface DockGroupProps {
   onPointerDockMove: (clientX: number, clientY: number) => void;
   onPointerDockEnd: (pane: DockPaneId, clientX: number, clientY: number) => void;
   onPointerDockCancel: () => void;
+  isDockingSuppressed: () => boolean;
   onClose: (pane: DockPaneId) => void;
 }
 
@@ -160,6 +146,7 @@ function DockGroup({
   onPointerDockMove,
   onPointerDockEnd,
   onPointerDockCancel,
+  isDockingSuppressed,
   onClose,
 }: DockGroupProps) {
   const suppressClickRef = useRef(false);
@@ -198,7 +185,7 @@ function DockGroup({
       document.body.classList.remove('is-reordering-dock-tab');
       clearIndicators();
       if (moved) suppressClickRef.current = true;
-      if (commit && moved && target) {
+      if (commit && moved && target && !isDockingSuppressed()) {
         onDockAtTab(sourcePane, target.groupId, target.pane, target.side);
       } else if (commit && moved && !overSource) {
         onPointerDockEnd(sourcePane, lastPointer.x, lastPointer.y);
@@ -224,7 +211,7 @@ function DockGroup({
       const targetPane = hovered?.dataset.dockPane as DockPaneId | undefined;
       const targetGroupId = hovered?.dataset.dockGroup;
       overSource = targetPane === sourcePane;
-      if (!hovered || !targetPane || !targetGroupId || overSource) {
+      if (!hovered || !targetPane || !targetGroupId || overSource || isDockingSuppressed()) {
         target = null;
         if (overSource) onClearDropPreview();
         else onPointerDockMove(moveEvent.clientX, moveEvent.clientY);
@@ -617,6 +604,15 @@ function FloatingDockPane({
 
 type DockDropTarget = DockZone | 'float';
 
+/** While a docking preview shows, tells the user Esc keeps the pane where they drop it. */
+function DockEscapeNote({ placement }: { placement: 'center' | DockZone }) {
+  return (
+    <div className={`dock-escape-note ${placement}`} role="note">
+      Press <kbd>Esc</kbd> to move without docking
+    </div>
+  );
+}
+
 function DockTargetIcon({ target }: { target: DockDropTarget }) {
   return (
     <span className={`dock-target-icon ${target}`} aria-hidden="true">
@@ -641,7 +637,42 @@ export function DockWorkspace({
   onClosedPanesChange?: (panes: DockPaneId[]) => void;
 }) {
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState(loadDockLayout);
+  const layout = useWorkspaceStore((state) => state.current.layout);
+  const sizes = useWorkspaceStore((state) => state.current.sizes);
+  const applyRevision = useWorkspaceStore((state) => state.applyRevision);
+  const setLayout = useCallback(
+    (next: DockLayoutState | ((current: DockLayoutState) => DockLayoutState)) => {
+      const state = useWorkspaceStore.getState();
+      state.updateLayout(typeof next === 'function' ? next(state.current.layout) : next);
+    },
+    [],
+  );
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const fitFloatingPanes = () => {
+      const bounds = workspace.getBoundingClientRect();
+      if (bounds.width <= 0 || bounds.height <= 0) return;
+      setLayout((current) => {
+        let changed = false;
+        const floating = current.floating.map((pane) => {
+          const width = Math.min(pane.width, Math.max(100, bounds.width - 12));
+          const height = Math.min(pane.height, Math.max(80, bounds.height - 12));
+          const x = Math.max(0, Math.min(pane.x, bounds.width - width));
+          const y = Math.max(0, Math.min(pane.y, bounds.height - height));
+          if (width === pane.width && height === pane.height && x === pane.x && y === pane.y)
+            return pane;
+          changed = true;
+          return { ...pane, x, y, width, height };
+        });
+        return changed ? { ...current, floating } : current;
+      });
+    };
+    fitFloatingPanes();
+    const observer = new ResizeObserver(fitFloatingPanes);
+    observer.observe(workspace);
+    return () => observer.disconnect();
+  }, [applyRevision, setLayout]);
   const detached = useDetachedWindows();
   const detachedRef = useRef(detached);
   detachedRef.current = detached;
@@ -659,18 +690,31 @@ export function DockWorkspace({
   }, [paneRequest]);
   const resetRequest = usePaneRequestStore((state) => state.resetRequest);
   useEffect(() => {
-    if (resetRequest > 0) setLayout(createDefaultDockLayout());
+    if (resetRequest > 0) useWorkspaceStore.getState().resetCurrent();
   }, [resetRequest]);
   const { windows: detachedWindows } = detached;
   const [draggingPane, setDraggingPane] = useState<DockPaneId | null>(null);
   const [dropTarget, setDropTarget] = useState<DockDropTarget | null>(null);
   const [movingFloatingPane, setMovingFloatingPane] = useState<DockPaneId | null>(null);
   const [edgeDropTarget, setEdgeDropTarget] = useState<DockZone | null>(null);
+  const [dockingSuppressed, setDockingSuppressed] = useState(false);
+  const [dockingSuppression] = useState(() =>
+    createDockingSuppression(window, (suppressed) => {
+      setDockingSuppressed(suppressed);
+      if (!suppressed) return;
+      setDropTarget(null);
+      setEdgeDropTarget(null);
+      clearTabDropIndicators();
+    }),
+  );
+  useEffect(() => () => dockingSuppression.disarm(), [dockingSuppression]);
 
   const left = useResizable({
     key: 'left-sidebar',
     axis: 'col',
     defaultSize: 380,
+    value: sizes.left,
+    onSizeChange: (left) => useWorkspaceStore.getState().updateSizes({ left }),
     min: 220,
     max: 520,
   });
@@ -678,6 +722,8 @@ export function DockWorkspace({
     key: 'right-tabs',
     axis: 'col',
     defaultSize: 300,
+    value: sizes.right,
+    onSizeChange: (right) => useWorkspaceStore.getState().updateSizes({ right }),
     min: 220,
     max: 520,
     invert: true,
@@ -686,6 +732,8 @@ export function DockWorkspace({
     key: 'top-dock',
     axis: 'row',
     defaultSize: 220,
+    value: sizes.top,
+    onSizeChange: (top) => useWorkspaceStore.getState().updateSizes({ top }),
     min: 120,
     max: 420,
   });
@@ -693,15 +741,17 @@ export function DockWorkspace({
     key: 'timeline',
     axis: 'row',
     defaultSize: 220,
+    value: sizes.bottom,
+    onSizeChange: (bottom) => useWorkspaceStore.getState().updateSizes({ bottom }),
     min: 120,
     max: 480,
     invert: true,
   });
 
-  useEffect(() => persistDockLayout(layout), [layout]);
   useEffect(() => onClosedPanesChange?.(layout.closed), [layout.closed, onClosedPanesChange]);
   useEffect(() => {
     if (!paneCommand) return;
+    if (paneCommand.action === 'close') detachedRef.current.dock(paneCommand.pane);
     setLayout((current) => {
       if (paneCommand.action === 'close') return closeDockPane(current, paneCommand.pane);
       const bounds = workspaceRef.current?.getBoundingClientRect();
@@ -711,11 +761,13 @@ export function DockWorkspace({
           ? { width: 720, height: 340 }
           : paneCommand.pane === 'plugins'
             ? { width: DEFAULT_PLUGINS_UNDOCKED_WIDTH, height: 520 }
-            : paneCommand.pane === 'rules'
-              ? { width: DEFAULT_RULES_UNDOCKED_WIDTH, height: 460 }
-              : paneCommand.pane === 'chat' || paneCommand.pane === 'export'
-                ? { width: 460, height: 520 }
-                : { width: 380, height: 460 };
+            : paneCommand.pane === 'transitions'
+              ? { width: DEFAULT_TRANSITION_LOGIC_FLOATING_WIDTH, height: 520 }
+              : paneCommand.pane === 'rules'
+                ? { width: DEFAULT_RULES_UNDOCKED_WIDTH, height: 460 }
+                : paneCommand.pane === 'chat' || paneCommand.pane === 'export'
+                  ? { width: 460, height: 520 }
+                  : { width: 380, height: 460 };
       const width = Math.max(240, Math.min(preferred.width, bounds.width - 24));
       const height = Math.max(160, Math.min(preferred.height, bounds.height - 24));
       const cascade = (current.floating.length % 5) * 18;
@@ -746,12 +798,17 @@ export function DockWorkspace({
     setDraggingPane(pane);
   };
 
-  const finishDockDrag = () => {
+  function clearTabDropIndicators() {
     workspaceRef.current
       ?.querySelectorAll('.dock-tab-drop-before, .dock-tab-drop-after')
       .forEach((element) =>
         element.classList.remove('dock-tab-drop-before', 'dock-tab-drop-after'),
       );
+  }
+
+  const finishDockDrag = () => {
+    clearTabDropIndicators();
+    dockingSuppression.disarm();
     setDraggingPane(null);
     setDropTarget(null);
   };
@@ -775,16 +832,17 @@ export function DockWorkspace({
   };
 
   const beginPointerDock = (pane: DockPaneId) => {
+    dockingSuppression.arm();
     setDraggingPane(pane);
     setDropTarget(null);
   };
 
   const updatePointerDock = (clientX: number, clientY: number) => {
-    setDropTarget(pointerDockTargetAt(clientX, clientY));
+    setDropTarget(dockingSuppression.suppressed ? null : pointerDockTargetAt(clientX, clientY));
   };
 
   const finishPointerDock = (pane: DockPaneId, clientX: number, clientY: number) => {
-    const target = pointerDockTargetAt(clientX, clientY);
+    const target = dockingSuppression.suppressed ? null : pointerDockTargetAt(clientX, clientY);
     if (target && target !== 'float') {
       setLayout((current) => dockPaneToZone(current, pane, target));
     } else {
@@ -829,6 +887,7 @@ export function DockWorkspace({
   };
 
   const beginFloatingMove = (pane: DockPaneId) => {
+    dockingSuppression.arm();
     setMovingFloatingPane(pane);
     setEdgeDropTarget(null);
   };
@@ -843,7 +902,11 @@ export function DockWorkspace({
     clientY: number,
   ) => {
     setLayout((current) => moveFloatingDockPane(current, pane, x, y));
-    setEdgeDropTarget(edgeZoneForFloating(x, y, width, height, clientX, clientY));
+    setEdgeDropTarget(
+      dockingSuppression.suppressed
+        ? null
+        : edgeZoneForFloating(x, y, width, height, clientX, clientY),
+    );
   };
 
   const finishFloatingMove = (
@@ -855,8 +918,11 @@ export function DockWorkspace({
     clientX: number,
     clientY: number,
   ) => {
-    const zone = edgeZoneForFloating(x, y, width, height, clientX, clientY);
+    const zone = dockingSuppression.suppressed
+      ? null
+      : edgeZoneForFloating(x, y, width, height, clientX, clientY);
     if (zone) setLayout((current) => dockPaneToZone(current, pane, zone));
+    dockingSuppression.disarm();
     setMovingFloatingPane(null);
     setEdgeDropTarget(null);
   };
@@ -905,6 +971,10 @@ export function DockWorkspace({
     finishDockDrag();
   };
 
+  const closePane = (pane: DockPaneId) => {
+    detached.dock(pane);
+    setLayout((current) => closeDockPane(current, pane));
+  };
   const groupProps: Omit<DockGroupProps, 'group'> = {
     draggingPane,
     onActivate: (groupId, pane) => setLayout((current) => activateDockPane(current, groupId, pane)),
@@ -922,7 +992,8 @@ export function DockWorkspace({
     onPointerDockMove: updatePointerDock,
     onPointerDockEnd: finishPointerDock,
     onPointerDockCancel: finishDockDrag,
-    onClose: (pane) => setLayout((current) => closeDockPane(current, pane)),
+    isDockingSuppressed: () => dockingSuppression.suppressed,
+    onClose: closePane,
   };
 
   const updateDockGroupWeights = (zone: DockZone, weights: Record<string, number>) => {
@@ -932,16 +1003,10 @@ export function DockWorkspace({
   const workspaceStyle = {
     gridTemplateColumns: `${hasLeft ? `${left.size}px` : '0px'} ${hasLeft ? 'var(--panel-divider-size)' : '0px'} minmax(200px, 1fr) ${hasRight ? 'var(--panel-divider-size)' : '0px'} ${hasRight ? `${right.size}px` : '0px'}`,
     gridTemplateRows: `${hasTop ? `${top.size}px` : '0px'} ${hasTop ? 'var(--panel-divider-size)' : '0px'} minmax(120px, 1fr) ${hasBottom ? 'var(--panel-divider-size)' : '0px'} ${hasBottom ? `${bottom.size}px` : '0px'}`,
-    '--dock-bottom-size': `${bottom.size}px`,
-    '--dock-bottom-preview-size': `${Math.max(60, bottom.size / 2)}px`,
   } as CSSProperties;
 
   return (
-    <div
-      className={`dock-workspace${hasBottom ? ' has-bottom-dock' : ''}`}
-      ref={workspaceRef}
-      style={workspaceStyle}
-    >
+    <div className="dock-workspace" ref={workspaceRef} style={workspaceStyle}>
       {layout.zones.top.length > 0 ? (
         <DockRegion
           zone="top"
@@ -999,11 +1064,11 @@ export function DockWorkspace({
           onDragStart={beginDockDrag}
           onDragEnd={finishDockDrag}
           onDock={(pane, zone) => setLayout((current) => dockPaneToZone(current, pane, zone))}
-          onClose={(pane) => setLayout((current) => closeDockPane(current, pane))}
+          onClose={closePane}
         />
       ))}
 
-      {draggingPane ? (
+      {draggingPane && !dockingSuppressed ? (
         <div className="dock-hints" aria-label={`Dock ${DOCK_PANE_LABELS[draggingPane]}`}>
           {dropTarget ? <div className={`dock-drop-preview ${dropTarget}`} /> : null}
           <div className="dock-hint-cluster">
@@ -1027,6 +1092,7 @@ export function DockWorkspace({
               </div>
             ))}
           </div>
+          <DockEscapeNote placement="center" />
         </div>
       ) : null}
       {movingFloatingPane && edgeDropTarget ? (
@@ -1038,6 +1104,14 @@ export function DockWorkspace({
           <div className={`dock-edge-hint ${edgeDropTarget}`}>
             <DockTargetIcon target={edgeDropTarget} />
             <span>Dock {edgeDropTarget}</span>
+          </div>
+          <DockEscapeNote placement={edgeDropTarget} />
+        </div>
+      ) : null}
+      {dockingSuppressed ? (
+        <div className="dock-hints dock-suppressed-hints">
+          <div className="dock-suppressed-note" role="status">
+            Docking off (Esc)
           </div>
         </div>
       ) : null}

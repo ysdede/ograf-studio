@@ -59,6 +59,7 @@ export interface AssetConsumers {
   backgroundStyleIds?: string[];
   typographyStyleIds?: string[];
   compositionBackground?: boolean;
+  componentIds?: string[];
 }
 
 /** Finds every direct source-model use before an asset is renamed or removed. */
@@ -133,6 +134,26 @@ export function findAssetConsumers(composition: Composition, asset: Asset): Asse
   const compositionBackground =
     isMediaPaint(composition.backgroundPaint) &&
     mediaPaintAssetReferences(composition.backgroundPaint).includes(reference);
+  const componentIds = (composition.components ?? [])
+    .filter(
+      (definition) =>
+        definition.resources?.some((resource) => resource.id === asset.id) ||
+        definition.layers.some(
+          (layer) =>
+            (layer.element.type === 'image' && layer.element.src === reference) ||
+            (layer.element.type === 'audio' && layer.element.src === reference) ||
+            (layer.element.type === 'image-sequence' && layer.element.frames.includes(reference)) ||
+            mediaPaintAssetReferencesFromElement(layer.element).includes(reference) ||
+            (asset.kind === 'font' &&
+              !!asset.fontFamily &&
+              layer.element.type === 'text' &&
+              layer.element.fontFamily
+                .split(',')
+                .some((family) => family.trim().replace(/^['"]|['"]$/g, '') === asset.fontFamily)),
+        ) ||
+        definition.dataFields.some((field) => usesReference(field, field.defaultValue)),
+    )
+    .map((definition) => definition.id);
   return {
     layerIds,
     fieldIds,
@@ -141,6 +162,7 @@ export function findAssetConsumers(composition: Composition, asset: Asset): Asse
     ...(backgroundStyleIds.length ? { backgroundStyleIds } : {}),
     ...(typographyStyleIds.length ? { typographyStyleIds } : {}),
     ...(compositionBackground ? { compositionBackground: true } : {}),
+    ...(componentIds.length ? { componentIds } : {}),
   };
 }
 

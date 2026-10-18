@@ -55,6 +55,20 @@ describe('project and timeline synchronization', () => {
     ).toBe('start');
   });
 
+  it('preserves outgoing playback and clipboard if project migration rejects the load', () => {
+    const controller = installTimelineAtFrame(42);
+    const before = useProjectStore.getState();
+    const clipboard = useLayerClipboardStore.getState();
+    const timeline = useTimelineStore.getState();
+    const project = createProject({ name: 'Invalid incoming project' });
+    project.shaders = {} as never;
+    expect(() => before.loadProject(project)).toThrow('Project shader library must be an array');
+    expect(useProjectStore.getState()).toBe(before);
+    expect(useLayerClipboardStore.getState()).toBe(clipboard);
+    expect(useTimelineStore.getState()).toBe(timeline);
+    expect(controller.stop).not.toHaveBeenCalled();
+  });
+
   it('resets transient playback state when creating a new project', () => {
     const controller = installTimelineAtFrame(30);
 

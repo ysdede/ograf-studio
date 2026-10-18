@@ -1,0 +1,1658 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  CompiledGraphicDescriptor,
+  CompiledTransitionLogicDescriptor,
+  LoadParams,
+  ScheduledAction,
+} from '@ograf-editor/ograf-types';
+import type { TransitionLogicSharedValue } from '@ograf-editor/scene-model';
+import type { TransitionLogicRuleWork } from './transitionLogicRendering';
+
+const mock = vi.hoisted(() => {
+  class Host {
+    style: Record<string, string> = {};
+    dataset: Record<string, string> = {};
+    children: Host[] = [];
+    parent: Host | null = null;
+    shadowRoot: Host | null = null;
+    ownerDocument = { createElement: () => new Host(), defaultView: null };
+    attachShadow() {
+      return (this.shadowRoot = new Host());
+    }
+    replaceChildren(...children: Host[]) {
+      for (const child of this.children) child.parent = null;
+      this.children = [];
+      this.append(...children);
+    }
+    append(...children: Host[]) {
+      for (const child of children) {
+        child.parent = this;
+        this.children.push(child);
+      }
+    }
+    remove() {
+      if (this.parent)
+        this.parent.children = this.parent.children.filter((child) => child !== this);
+      this.parent = null;
+    }
+  }
+  vi.stubGlobal('HTMLElement', Host);
+  return {
+    Host,
+    players: [] as Array<{ renderFrame(frame: number): void; disposed: boolean }>,
+    mounts: [] as Array<{
+      host: Host;
+      data: Record<string, unknown>;
+      startFrame: number;
+      ready: Promise<void>;
+      waitReady: ReturnType<typeof vi.fn>;
+      disposed: boolean;
+      setData: ReturnType<typeof vi.fn>;
+      setOnAir: ReturnType<typeof vi.fn>;
+      fireLifecycle: ReturnType<typeof vi.fn>;
+      customAction: ReturnType<typeof vi.fn>;
+      ruleDataChanged?: (patch: Record<string, unknown>, frame: number) => void;
+      scheduleRule?: (work: TransitionLogicRuleWork) => void;
+      inheritRules: ReturnType<typeof vi.fn>;
+      settleText: ReturnType<typeof vi.fn>;
+      render: ReturnType<typeof vi.fn>;
+      dispose: ReturnType<typeof vi.fn>;
+    }>,
+    readiness: new Map<string, Promise<void>>(),
+  };
+});
+
+vi.mock('./framePlayer', () => ({
+  FramePlayer: class {
+    disposed = false;
+    renderFrame: (frame: number) => void;
+    constructor(options: { renderFrame(frame: number): void }) {
+      this.renderFrame = options.renderFrame;
+      mock.players.push(this);
+    }
+    setClockOwner() {
+      return this;
+    }
+    play() {
+      return this;
+    }
+    pause() {
+      return this;
+    }
+    dispose() {
+      this.disposed = true;
+    }
+  },
+}));
+
+vi.mock('./transitionLogicRendering', () => ({
+  sharedLayerKey: (instanceId: string, layerId: string) => JSON.stringify([instanceId, layerId]),
+  mountTransitionLogicComposition: (options: {
+    parent: InstanceType<typeof mock.Host>;
+    data: Record<string, unknown>;
+    startFrame: number;
+    ruleDataChanged?: (patch: Record<string, unknown>, frame: number) => void;
+    scheduleRule?: (work: TransitionLogicRuleWork) => void;
+  }) => {
+    const host = new mock.Host();
+    options.parent.append(host);
+    const ready = mock.readiness.get(String(options.data.resource ?? '')) ?? Promise.resolve();
+    const mount = {
+      host,
+      data: structuredClone(options.data),
+      startFrame: options.startFrame,
+      ready,
+      waitReady: vi.fn(async () => {
+        await ready;
+      }),
+      disposed: false,
+      setData: vi.fn((data: Record<string, unknown>) => {
+        mount.data = structuredClone(data);
+      }),
+      setOnAir: vi.fn(),
+      fireLifecycle: vi.fn(),
+      customAction: vi.fn(),
+      ...(options.ruleDataChanged ? { ruleDataChanged: options.ruleDataChanged } : {}),
+      ...(options.scheduleRule ? { scheduleRule: options.scheduleRule } : {}),
+      inheritRules: vi.fn(),
+      settleText: vi.fn(),
+      render: vi.fn(),
+      dispose: vi.fn(() => {
+        mount.disposed = true;
+        host.remove();
+      }),
+    };
+    mock.mounts.push(mount);
+    return mount;
+  },
+}));
+
+import { CoordinatedGraphicElement } from './CoordinatedGraphicElement';
+
+const compiled: CompiledGraphicDescriptor = {
+  width: 1920,
+  height: 1080,
+  backgroundColor: 'transparent',
+  frameRate: 50,
+  layers: [],
+  keyframes: [],
+  transitions: [],
+  stepKeyframeIds: [],
+  stepCount: 1,
+  startKeyframeId: 'off',
+  endKeyframeId: 'off',
+  customActions: [],
+};
+
+function descriptor(): CompiledTransitionLogicDescriptor {
+  return {
+    version: 1,
+    id: 'news',
+    name: 'News',
+    width: 1920,
+    height: 1080,
+    frameRate: 50,
+    definition: {
+      version: 1,
+      id: 'logic',
+      name: 'News',
+      defaultTransitionId: 'dissolve',
+      slots: [
+        { id: 'main', name: 'Lower third', order: 0 },
+        { id: 'ticker', name: 'Ticker', order: 1 },
+      ],
+      states: [
+        {
+          id: 'correspondent',
+          name: 'Correspondent',
+          slotId: 'main',
+          templateId: 'correspondent',
+          sharedValues: [
+            { instanceId: 'panel', sourceLayerId: 'backing', property: 'opacity', value: 1 },
+          ],
+        },
+        {
+          id: 'headline',
+          name: 'Headline',
+          slotId: 'main',
+          templateId: 'headline',
+          sharedValues: [
+            { instanceId: 'panel', sourceLayerId: 'backing', property: 'opacity', value: 1 },
+          ],
+        },
+        {
+          id: 'breaking',
+          name: 'Breaking',
+          slotId: 'main',
+          templateId: 'breaking',
+          sharedValues: [
+            { instanceId: 'panel', sourceLayerId: 'backing', property: 'opacity', value: 1 },
+          ],
+        },
+        { id: 'ticker', name: 'Ticker', slotId: 'ticker', templateId: 'ticker' },
+      ],
+      transitions: [
+        {
+          id: 'dissolve',
+          name: 'Dissolve',
+          durationFrames: 20,
+          outgoingFrames: 20,
+          incomingStartFrame: 0,
+          incomingFrames: 20,
+          sharedFrames: 20,
+          easing: 'linear',
+        },
+      ],
+      routes: [],
+      sharedInstances: [
+        {
+          id: 'panel',
+          name: 'Panel',
+          componentAssetId: 'panel-asset',
+          continuityKey: 'panel',
+          slotId: 'main',
+        },
+      ],
+      initialSharedValues: [
+        { instanceId: 'panel', sourceLayerId: 'backing', property: 'opacity', value: 0 },
+      ],
+    },
+    templates: ['correspondent', 'headline', 'breaking', 'ticker'].map((id) => ({
+      id,
+      name: id,
+      descriptor: compiled,
+      dataDefaults: { headline: id },
+      sharedLayers:
+        id === 'ticker'
+          ? []
+          : [{ layerId: 'proxy', instanceId: 'panel', sourceLayerId: 'backing' }],
+      sharedDataBindings:
+        id === 'ticker' ? [] : [{ instanceId: 'panel', fields: { panelHeadline: 'headline' } }],
+    })),
+    sharedInstances: [
+      { id: 'panel', descriptor: compiled, dataDefaults: { panelHeadline: 'Default' } },
+    ],
+  };
+}
+
+const instances: CoordinatedGraphicElement[] = [];
+async function create(renderType: LoadParams['renderType'] = 'realtime', source = descriptor()) {
+  class Graphic extends CoordinatedGraphicElement {
+    static transitionDescriptor = source;
+  }
+  const graphic = new Graphic();
+  instances.push(graphic);
+  expect(
+    await graphic.load({
+      renderType,
+      renderCharacteristics: { resolution: { width: 1920, height: 1080 }, frameRate: 50 },
+      data: {},
+    }),
+  ).toEqual({ statusCode: 200 });
+  return graphic;
+}
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+async function tick(frame: number) {
+  for (const player of mock.players) if (!player.disposed) player.renderFrame(frame);
+  await flush();
+}
+const take = (
+  graphic: CoordinatedGraphicElement,
+  stateId: string,
+  data = {},
+  skipAnimation = false,
+) =>
+  graphic.customAction({
+    id: 'transition.take',
+    payload: { slotId: stateId === 'ticker' ? 'ticker' : 'main', stateId, data },
+    skipAnimation,
+  });
+const live = () =>
+  mock.mounts.filter((mount) => !mount.disposed && mount.host.dataset.ografTransitionState);
+const visible = () => live().filter((mount) => Number(mount.host.style.opacity) > 0);
+const shared = () =>
+  mock.mounts.find(
+    (mount) => !mount.disposed && mount.host.dataset.ografTransitionShared === 'panel',
+  )!;
+const pending = () => {
+  let resolve!: () => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<void>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+};
+
+beforeEach(() => {
+  mock.players.length = 0;
+  mock.mounts.length = 0;
+  mock.readiness.clear();
+});
+
+function dependentDescriptor() {
+  const value = descriptor();
+  value.definition.slots.find((slot) => slot.id === 'ticker')!.parentSlotId = 'main';
+  value.definition.slots.push({ id: 'bug', name: 'Independent bug', order: 2 });
+  value.definition.states.push({ id: 'bug', name: 'Bug', slotId: 'bug', templateId: 'ticker' });
+  return value;
+}
+const outMain = (graphic: CoordinatedGraphicElement, skipAnimation = false) =>
+  graphic.customAction({ id: 'transition.out', payload: { slotId: 'main' }, skipAnimation });
+const slotTake = (
+  graphic: CoordinatedGraphicElement,
+  slotId: string,
+  stateId: string,
+  skipAnimation = true,
+  data = {},
+) =>
+  graphic.customAction({
+    id: 'transition.take',
+    payload: { slotId, stateId, data },
+    skipAnimation,
+  });
+
+describe('coordinated template custom actions', () => {
+  function sourceWithActions() {
+    const value = descriptor();
+    value.templates.find((entry) => entry.id === 'headline')!.descriptor = {
+      ...compiled,
+      customActions: [{ id: 'show_ad', name: 'Show Ad', durationFrames: 20 }],
+    };
+    return value;
+  }
+
+  it('targets only the active template and its retained shared hosts without replacing them', async () => {
+    const graphic = await create('realtime', sourceWithActions());
+    await take(graphic, 'headline', {}, true);
+    await take(graphic, 'ticker', {}, true);
+    const count = mock.mounts.length;
+    const local = visible().find(
+      (mount) => mount.host.dataset.ografTransitionState === 'headline',
+    )!;
+    const unrelated = visible().find(
+      (mount) => mount.host.dataset.ografTransitionState === 'ticker',
+    )!;
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: { slotId: 'main', actionId: 'show_ad', data: { headline: 'Updated' } },
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(mock.mounts).toHaveLength(count);
+    expect(local.data.headline).toBe('Updated');
+    expect(shared().data.panelHeadline).toBe('Updated');
+    expect(local.customAction).toHaveBeenCalledWith('show_ad', 0, false);
+    expect(shared().customAction).toHaveBeenCalledWith('show_ad', 0, false);
+    expect(unrelated.customAction).not.toHaveBeenCalled();
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.headline).toBe('Updated');
+    expect(graphic.getRecordedActions().at(-1)?.action).toMatchObject({
+      type: 'customAction',
+      params: { id: 'template.action' },
+    });
+  });
+
+  it('commits local and bound shared rule data to the current selection without losing its request', async () => {
+    const graphic = await create('realtime', sourceWithActions());
+    await take(graphic, 'headline', {}, true);
+    const current = graphic.getPlayoutSnapshot().slots.main!.current!;
+    const local = visible()[0]!;
+    local.ruleDataChanged!({ advertising: true }, 3);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toMatchObject({
+      requestId: current.requestId,
+      data: { advertising: true },
+    });
+    shared().ruleDataChanged!({ panelHeadline: 'From shared Rules' }, 4);
+    expect(local.data.headline).toBe('From shared Rules');
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toMatchObject({
+      requestId: current.requestId,
+      data: { headline: 'From shared Rules', advertising: true },
+    });
+    expect(graphic.getPlayoutSnapshot().slots.main!.transition).toBeNull();
+  });
+
+  it('rejects Off lanes, unknown actions and malformed payloads without poisoning playout', async () => {
+    const graphic = await create('realtime', sourceWithActions());
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: { slotId: 'main', actionId: 'show_ad' },
+      }),
+    ).toMatchObject({ statusCode: 550, statusMessage: expect.stringContaining('Off or leaving') });
+    await take(graphic, 'headline', {}, true);
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: { slotId: 'main', actionId: 'missing' },
+      }),
+    ).toMatchObject({
+      statusCode: 550,
+      statusMessage: expect.stringContaining('Unknown template custom action'),
+    });
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: { slotId: 'main', actionId: 'show_ad', extra: 1 },
+      }),
+    ).toMatchObject({ statusCode: 550 });
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: { slotId: 'main', actionId: 'show_ad' },
+      }),
+    ).toEqual({ statusCode: 200 });
+  });
+
+  it('records and replays template actions at deterministic scheduled frames', async () => {
+    const graphic = await create('non-realtime', sourceWithActions());
+    await graphic.setActionsSchedule({
+      schedule: [
+        {
+          timestamp: 0,
+          action: {
+            type: 'customAction',
+            params: {
+              id: 'transition.take',
+              payload: { slotId: 'main', stateId: 'headline' },
+              skipAnimation: true,
+            },
+          },
+        },
+        {
+          timestamp: 200,
+          action: {
+            type: 'customAction',
+            params: {
+              id: 'template.action',
+              payload: { slotId: 'main', actionId: 'show_ad', data: { headline: 'Ad ready' } },
+            },
+          },
+        },
+      ],
+    });
+    expect(await graphic.goToTime({ timestamp: 500 })).toEqual({ statusCode: 200 });
+    expect(visible()[0]!.customAction).toHaveBeenCalledWith('show_ad', 10, false);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.headline).toBe('Ad ready');
+    expect(await graphic.goToTime({ timestamp: 100 })).toEqual({ statusCode: 200 });
+    expect(visible()[0]!.customAction).not.toHaveBeenCalled();
+    expect(await graphic.goToTime({ timestamp: 500 })).toEqual({ statusCode: 200 });
+    expect(visible()[0]!.customAction).toHaveBeenCalledWith('show_ad', 10, false);
+  });
+
+  it('bounds local set-data/custom-action chains with the existing causal cycle guard', async () => {
+    const graphic = await create('realtime', sourceWithActions());
+    await take(graphic, 'headline', {}, true);
+    const local = visible()[0]!;
+    const work: TransitionLogicRuleWork = {
+      id: 'local-cycle',
+      frame: 0,
+      data: {},
+      run: () => {
+        local.scheduleRule!(work);
+        return [];
+      },
+    };
+    local.scheduleRule!(work);
+    await flush();
+    expect(graphic.getPlayoutSnapshot().error).toContain('Rules playout cycle stopped');
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: { slotId: 'main', actionId: 'show_ad' },
+      }),
+    ).toMatchObject({ statusCode: 550 });
+  });
+
+  it('ignores a released snapshot data callback after Clear instead of restoring its state', async () => {
+    const graphic = await create('realtime', sourceWithActions());
+    await take(graphic, 'headline', {}, true);
+    const local = visible()[0]!;
+    await graphic.customAction({ id: 'transition.clear', payload: { slotId: 'main' } });
+    local.ruleDataChanged!({ advertising: true }, 5);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.main!.desired).toBeNull();
+  });
+});
+
+describe('independent loop commands', () => {
+  it('routes discovered active groups without pausing the graphic clock or another lane', async () => {
+    const graphic = await create();
+    await take(graphic, 'headline', {}, true);
+    await take(graphic, 'ticker', {}, true);
+    let paused = false;
+    const control = vi.fn((action: string) => {
+      if (action !== 'next') paused = action === 'pause';
+      return true;
+    });
+    Object.assign(shared(), {
+      getLoopGroups: () => [{ groupId: 'headlines', name: 'Headlines', paused }],
+      controlLoop: control,
+    });
+    expect(graphic.getPlayoutSnapshot().loops).toEqual([
+      { slotId: 'main', groupId: 'headlines', name: 'Headlines', paused: false },
+    ]);
+    expect(
+      await graphic.customAction({
+        id: 'loop.pause',
+        payload: { slotId: 'main', groupId: 'headlines' },
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().paused).toBe(false);
+    expect(graphic.getPlayoutSnapshot().loops?.[0]?.paused).toBe(true);
+    await tick(42);
+    expect(graphic.getPlayoutSnapshot().slots.ticker?.current?.stateId).toBe('ticker');
+    expect(
+      await graphic.customAction({
+        id: 'loop.next',
+        payload: { slotId: 'main', groupId: 'headlines' },
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(control).toHaveBeenLastCalledWith('next', 'headlines', 42);
+    expect(
+      await graphic.customAction({
+        id: 'loop.resume',
+        payload: { slotId: 'main', groupId: 'headlines' },
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().loops?.[0]?.paused).toBe(false);
+    expect(
+      graphic
+        .getRecordedActions()
+        .filter(
+          (entry) =>
+            entry.action.type === 'customAction' &&
+            (entry.action.params as { id: string }).id.startsWith('loop.'),
+        ),
+    ).toHaveLength(3);
+    await outMain(graphic, true);
+    expect(graphic.getPlayoutSnapshot().loops).toEqual([]);
+    expect(
+      await graphic.customAction({
+        id: 'loop.pause',
+        payload: { slotId: 'main', groupId: 'headlines' },
+      }),
+    ).toMatchObject({ statusCode: 550 });
+  });
+
+  it('rejects malformed transport actions before changing playout or accepting a schedule', async () => {
+    const graphic = await create('non-realtime');
+    const baseline = graphic.getPlayoutSnapshot();
+    expect(
+      await graphic.customAction({
+        id: 'loop.pause',
+        payload: { slotId: 'missing', groupId: 'x' },
+      }),
+    ).toMatchObject({ statusCode: 550 });
+    expect(
+      await graphic.setActionsSchedule({
+        schedule: [
+          {
+            timestamp: 0,
+            action: {
+              type: 'customAction',
+              params: {
+                id: 'loop.next',
+                payload: { slotId: 'main', groupId: '', unexpected: true },
+              },
+            },
+          },
+        ],
+      }),
+    ).toMatchObject({ statusCode: 550 });
+    expect(graphic.getPlayoutSnapshot()).toEqual(baseline);
+  });
+});
+
+describe('dependent slot runtime lifecycle', () => {
+  it('runs actual dependent exits, resets selection, retains editorial data, and leaves unrelated output on air', async () => {
+    const graphic = await create('realtime', dependentDescriptor());
+    await take(graphic, 'headline', {}, true);
+    await take(graphic, 'ticker', { headline: 'Retained optional content' }, true);
+    await slotTake(graphic, 'bug', 'bug');
+    const exiting = outMain(graphic);
+    await flush();
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.transition).not.toBeNull();
+    await tick(20);
+    expect(await exiting).toEqual({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.bug!.current?.stateId).toBe('bug');
+    await take(graphic, 'headline', {}, true);
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current).toBeNull();
+    await take(graphic, 'ticker', {}, true);
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current?.data.headline).toBe(
+      'Retained optional content',
+    );
+  });
+  it('waits for a slower dependent before completing parent Out or restarting the parent', async () => {
+    const source = dependentDescriptor();
+    source.definition.transitions.push({
+      ...source.definition.transitions[0]!,
+      id: 'slow',
+      durationFrames: 40,
+      outgoingFrames: 40,
+    });
+    source.definition.routes.push({
+      id: 'slow-out',
+      slotId: 'ticker',
+      from: '*',
+      to: null,
+      transitionId: 'slow',
+      priority: 0,
+    });
+    const graphic = await create('realtime', source);
+    await take(graphic, 'headline', {}, true);
+    await take(graphic, 'ticker', {}, true);
+    let completed = false;
+    const exiting = outMain(graphic).then((result) => {
+      completed = true;
+      return result;
+    });
+    await flush();
+    await tick(20);
+    expect(completed).toBe(false);
+    const returning = take(graphic, 'headline');
+    await flush();
+    expect(graphic.getPlayoutSnapshot().slots.main!.transition).toBeNull();
+    const rejected = await take(graphic, 'ticker');
+    expect(rejected.statusCode).toBe(550);
+    await tick(40);
+    expect(completed).toBe(true);
+    expect(graphic.getPlayoutSnapshot().slots.main!.transition?.startFrame).toBe(40);
+    await tick(60);
+    expect((await returning).statusCode).toBe(200);
+    expect((await exiting).statusCode).toBe(200);
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current).toBeNull();
+  });
+  it('invalidates staged preparation and stale asynchronous Takes on parent Clear', async () => {
+    const graphic = await create('realtime', dependentDescriptor());
+    await take(graphic, 'headline', {}, true);
+    expect(
+      (
+        await graphic.prepareSlot({
+          slotId: 'ticker',
+          stateId: 'ticker',
+          data: { headline: 'Prepared' },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(Object.keys(graphic.getPlayoutSnapshot().prepared)).toContain('ticker');
+    const resource = pending();
+    mock.readiness.set('old', resource.promise);
+    const stale = take(graphic, 'ticker', { resource: 'old' });
+    await flush();
+    expect(
+      (await graphic.customAction({ id: 'transition.clear', payload: { slotId: 'main' } }))
+        .statusCode,
+    ).toBe(200);
+    resource.resolve();
+    await flush();
+    expect((await stale).statusCode).toBe(200);
+    expect(graphic.getPlayoutSnapshot().prepared).toEqual({});
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current).toBeNull();
+    await take(graphic, 'headline', {}, true);
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current).toBeNull();
+  });
+  it('stages text updates during exit without reactivating a dependent', async () => {
+    const graphic = await create('realtime', dependentDescriptor());
+    await take(graphic, 'headline', {}, true);
+    await take(graphic, 'ticker', { headline: 'Before' }, true);
+    const exiting = outMain(graphic);
+    await flush();
+    const update = graphic.updateAction({
+      data: { slots: { ticker: { data: { headline: 'After' } } } },
+    });
+    await tick(20);
+    expect((await exiting).statusCode).toBe(200);
+    expect((await update).statusCode).toBe(200);
+    await take(graphic, 'headline', {}, true);
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current).toBeNull();
+    await take(graphic, 'ticker', {}, true);
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current?.data.headline).toBe('After');
+  });
+  it('replays cascaded Out and parent-only return deterministically from an exported schedule', async () => {
+    const graphic = await create('non-realtime', dependentDescriptor());
+    expect(
+      (
+        await graphic.setActionsSchedule({
+          schedule: [
+            {
+              timestamp: 0,
+              action: {
+                type: 'customAction',
+                params: { id: 'transition.take', payload: { slotId: 'main', stateId: 'headline' } },
+              },
+            },
+            {
+              timestamp: 500,
+              action: {
+                type: 'customAction',
+                params: {
+                  id: 'transition.take',
+                  payload: { slotId: 'ticker', stateId: 'ticker', data: { headline: 'Optional' } },
+                },
+              },
+            },
+            {
+              timestamp: 1000,
+              action: {
+                type: 'customAction',
+                params: { id: 'transition.out', payload: { slotId: 'main' } },
+              },
+            },
+            {
+              timestamp: 1600,
+              action: {
+                type: 'customAction',
+                params: { id: 'transition.take', payload: { slotId: 'main', stateId: 'headline' } },
+              },
+            },
+          ],
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await graphic.goToTime({ timestamp: 2200 })).statusCode).toBe(200);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.stateId).toBe('headline');
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.current).toBeNull();
+    const first = graphic.getPlayoutSnapshot();
+    await graphic.goToTime({ timestamp: 700 });
+    await graphic.goToTime({ timestamp: 2200 });
+    expect(graphic.getPlayoutSnapshot()).toEqual(first);
+  });
+});
+
+function takeoverDescriptor() {
+  const value = descriptor();
+  for (const [index, id] of ['subline', 'header', 'bug', 'locator', 'sidebar', 'alert'].entries())
+    value.definition.slots.push({ id, name: id, order: index + 2 });
+  for (const id of ['subline', 'header', 'bug', 'locator', 'sidebar'])
+    value.definition.states.push({ id, name: id, slotId: id, templateId: 'ticker' });
+  const breaking = value.definition.states.find((state) => state.id === 'breaking')!;
+  breaking.slotId = 'alert';
+  breaking.sharedValues = [];
+  breaking.takeOutSlotIds = ['main', 'subline', 'header'];
+  value.definition.transitions.push({
+    ...value.definition.transitions[0]!,
+    id: 'slow-out',
+    durationFrames: 40,
+    outgoingFrames: 40,
+  });
+  value.definition.routes.push({
+    id: 'subline-out',
+    slotId: 'subline',
+    from: '*',
+    to: null,
+    transitionId: 'slow-out',
+    priority: 0,
+  });
+  return value;
+}
+
+async function normalNews(graphic: CoordinatedGraphicElement) {
+  await slotTake(graphic, 'main', 'headline', true, { headline: 'Retain headline' });
+  for (const id of ['subline', 'header', 'bug', 'ticker', 'locator', 'sidebar'])
+    expect((await slotTake(graphic, id, id, true, { headline: `Retain ${id}` })).statusCode).toBe(
+      200,
+    );
+}
+
+const breakingTake = (graphic: CoordinatedGraphicElement, skipAnimation = false, data = {}) =>
+  slotTake(graphic, 'alert', 'breaking', skipAnimation, data);
+
+describe('cross-lane takeover runtime', () => {
+  it('accepts a prepared reciprocal headline during the Breaking exit barrier and never resurrects Breaking', async () => {
+    const source = takeoverDescriptor();
+    source.definition.states.find((state) => state.id === 'headline')!.takeOutSlotIds = ['alert'];
+    const graphic = await create('realtime', source);
+    await normalNews(graphic);
+    const breaking = breakingTake(graphic);
+    await flush();
+    await tick(10);
+    const normal = slotTake(graphic, 'main', 'headline', false, {
+      headline: 'Latest normal headline',
+    });
+    await flush();
+    await tick(80);
+    expect((await normal).statusCode).toBe(200);
+    expect((await breaking).statusCode).toBe(200);
+    const slots = graphic.getPlayoutSnapshot().slots;
+    expect(slots.main?.current?.data.headline).toBe('Latest normal headline');
+    expect(slots.alert?.current).toBeNull();
+    expect(slots.alert?.pending).toBeNull();
+    for (const id of ['subline', 'header']) expect(slots[id]?.current).toBeNull();
+    for (const id of ['bug', 'ticker', 'locator', 'sidebar'])
+      expect(slots[id]?.current).not.toBeNull();
+  });
+
+  it('prepares Breaking before any Out, and a failed resource preserves all working graphics', async () => {
+    const graphic = await create('realtime', takeoverDescriptor());
+    await normalNews(graphic);
+    const ready = pending();
+    mock.readiness.set('breaking-resource', ready.promise);
+    const taking = breakingTake(graphic, false, { resource: 'breaking-resource' });
+    await flush();
+    await tick(10);
+    for (const id of ['main', 'subline', 'header', 'bug', 'ticker', 'locator', 'sidebar']) {
+      expect(graphic.getPlayoutSnapshot().slots[id]!.current).not.toBeNull();
+      expect(graphic.getPlayoutSnapshot().slots[id]!.transition).toBeNull();
+    }
+    ready.reject(new Error('Breaking resource unavailable'));
+    expect(await taking).toMatchObject({
+      statusCode: 550,
+      statusMessage: 'Breaking resource unavailable',
+    });
+    expect(graphic.getPlayoutSnapshot().slots.alert!.current).toBeNull();
+    expect(visible()).toHaveLength(7);
+  });
+
+  it('waits for all authored Outs before Breaking enters, preserves other lanes, and never restores on Out', async () => {
+    const graphic = await create('realtime', takeoverDescriptor());
+    await normalNews(graphic);
+    const unaffected = visible().filter((mount) =>
+      ['bug', 'ticker', 'locator', 'sidebar'].includes(mount.host.dataset.ografTransitionState!),
+    );
+    const taking = breakingTake(graphic);
+    await flush();
+    expect(graphic.getPlayoutSnapshot().slots.alert!.transition).toBeNull();
+    for (const id of ['main', 'subline', 'header'])
+      expect(graphic.getPlayoutSnapshot().slots[id]!.outgoing).not.toBeNull();
+    await tick(20);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.header!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.subline!.transition).not.toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.alert!.transition).toBeNull();
+    await tick(40);
+    expect(graphic.getPlayoutSnapshot().slots.subline!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.alert!.transition?.startFrame).toBe(40);
+    await tick(60);
+    expect(await taking).toEqual({ statusCode: 200 });
+    for (const mount of unaffected) {
+      expect(mount.disposed).toBe(false);
+      expect(mount.host.style.opacity).toBe('1');
+    }
+    const leaving = graphic.customAction({ id: 'transition.out', payload: { slotId: 'alert' } });
+    await flush();
+    await tick(80);
+    expect(await leaving).toEqual({ statusCode: 200 });
+    for (const id of ['main', 'subline', 'header', 'alert'])
+      expect(graphic.getPlayoutSnapshot().slots[id]!.current).toBeNull();
+    await slotTake(graphic, 'main', 'headline');
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.headline).toBe('Retain headline');
+    for (const id of ['subline', 'header'])
+      expect(graphic.getPlayoutSnapshot().slots[id]!.current).toBeNull();
+  });
+
+  it('cancels stale preparation, blocks target Takes during the barrier, and retains edited data', async () => {
+    const graphic = await create('realtime', takeoverDescriptor());
+    await normalNews(graphic);
+    expect((await graphic.prepareSlot({ slotId: 'subline', stateId: 'subline' })).statusCode).toBe(
+      200,
+    );
+    const delayed = pending();
+    mock.readiness.set('stale-subline', delayed.promise);
+    const stale = slotTake(graphic, 'subline', 'subline', false, {
+      resource: 'stale-subline',
+      headline: 'Retain pending edit',
+    });
+    await flush();
+    const taking = breakingTake(graphic);
+    await flush();
+    expect(graphic.getPlayoutSnapshot().prepared).toEqual({});
+    expect((await graphic.takePreparedSlot({ slotId: 'subline' })).statusCode).toBe(409);
+    expect((await slotTake(graphic, 'header', 'header')).statusCode).toBe(550);
+    const edit = graphic.updateAction({
+      data: { slots: { header: { data: { headline: 'Retain while leaving' } } } },
+    });
+    delayed.resolve();
+    await tick(40);
+    await tick(60);
+    expect((await taking).statusCode).toBe(200);
+    expect((await stale).statusCode).toBe(200);
+    expect((await edit).statusCode).toBe(200);
+    await slotTake(graphic, 'subline', 'subline');
+    expect(graphic.getPlayoutSnapshot().slots.subline!.current?.data.headline).toBe(
+      'Retain pending edit',
+    );
+    await slotTake(graphic, 'header', 'header');
+    expect(graphic.getPlayoutSnapshot().slots.header!.current?.data.headline).toBe(
+      'Retain while leaving',
+    );
+  });
+
+  it('collapses the complete takeover barrier without moving unrelated lane clocks', async () => {
+    const graphic = await create('realtime', takeoverDescriptor());
+    await normalNews(graphic);
+    const ticker = slotTake(graphic, 'ticker', 'ticker', false, { headline: 'New ticker' });
+    await flush();
+    await tick(5);
+    expect((await breakingTake(graphic, true)).statusCode).toBe(200);
+    expect(graphic.getPlayoutSnapshot().frame).toBe(5);
+    expect(graphic.getPlayoutSnapshot().slots.alert!.current?.stateId).toBe('breaking');
+    for (const id of ['main', 'subline', 'header'])
+      expect(graphic.getPlayoutSnapshot().slots[id]!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.ticker!.transition?.progress).toBe(0.25);
+    await tick(20);
+    expect((await ticker).statusCode).toBe(200);
+  });
+
+  it('does not repeat takeover for an ordinary same-state data update', async () => {
+    const graphic = await create('realtime', takeoverDescriptor());
+    await normalNews(graphic);
+    await breakingTake(graphic, true);
+    await slotTake(graphic, 'main', 'headline');
+    await breakingTake(graphic, true, { headline: 'Updated Breaking' });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.stateId).toBe('headline');
+    expect(graphic.getPlayoutSnapshot().slots.alert!.current?.data.headline).toBe(
+      'Updated Breaking',
+    );
+  });
+
+  it('skips a queued takeover even when its barrier begins after an active transition settles', async () => {
+    const source = takeoverDescriptor();
+    source.definition.states.push({
+      id: 'alert-teaser',
+      name: 'Alert teaser',
+      slotId: 'alert',
+      templateId: 'breaking',
+    });
+    const graphic = await create('realtime', source);
+    await normalNews(graphic);
+    const teaser = slotTake(graphic, 'alert', 'alert-teaser', false);
+    await flush();
+    await tick(5);
+    expect((await breakingTake(graphic, true)).statusCode).toBe(200);
+    expect((await teaser).statusCode).toBe(200);
+    expect(graphic.getPlayoutSnapshot().frame).toBe(5);
+    expect(graphic.getPlayoutSnapshot().slots.alert!.current?.stateId).toBe('breaking');
+    for (const id of ['main', 'subline', 'header'])
+      expect(graphic.getPlayoutSnapshot().slots[id]!.current).toBeNull();
+  });
+
+  it('uses prepared Breaking resources and repeated Takes retain only the latest incoming data', async () => {
+    const graphic = await create('realtime', takeoverDescriptor());
+    await normalNews(graphic);
+    expect(
+      (
+        await graphic.prepareSlot({
+          slotId: 'alert',
+          stateId: 'breaking',
+          data: { headline: 'Prepared Breaking' },
+        })
+      ).statusCode,
+    ).toBe(200);
+    const preparedMount = live().find((mount) => mount.data.headline === 'Prepared Breaking')!;
+    const prepared = graphic.takePreparedSlot({ slotId: 'alert' });
+    await flush();
+    expect(graphic.getPlayoutSnapshot().slots.alert!.pending?.ready).toBe(true);
+    const repeated = breakingTake(graphic, false, { headline: 'Latest Breaking' });
+    await flush();
+    await tick(40);
+    expect(graphic.getPlayoutSnapshot().slots.alert!.transition?.startFrame).toBe(40);
+    await tick(60);
+    expect((await prepared).statusCode).toBe(200);
+    expect((await repeated).statusCode).toBe(200);
+    expect(preparedMount.disposed).toBe(true);
+    expect(graphic.getPlayoutSnapshot().slots.alert!.current?.data.headline).toBe(
+      'Latest Breaking',
+    );
+    expect(
+      live().filter((mount) => mount.host.dataset.ografTransitionState === 'breaking'),
+    ).toHaveLength(1);
+  });
+
+  it('Out and Clear cancel pending takeover without restoring outgoing normal graphics', async () => {
+    for (const operation of ['transition.out', 'transition.clear']) {
+      const graphic = await create('realtime', takeoverDescriptor());
+      await normalNews(graphic);
+      const taking = breakingTake(graphic);
+      await flush();
+      await tick(10);
+      expect(
+        (await graphic.customAction({ id: operation, payload: { slotId: 'alert' } })).statusCode,
+      ).toBe(200);
+      await tick(100);
+      expect((await taking).statusCode).toBe(200);
+      for (const id of ['main', 'subline', 'header', 'alert'])
+        expect(graphic.getPlayoutSnapshot().slots[id]!.current).toBeNull();
+      for (const id of ['bug', 'ticker', 'locator', 'sidebar'])
+        expect(graphic.getPlayoutSnapshot().slots[id]!.current).not.toBeNull();
+    }
+  });
+
+  it('records one Take command and replays the complete takeover and Out identically on seek', async () => {
+    const source = takeoverDescriptor();
+    const realtime = await create('realtime', source);
+    await normalNews(realtime);
+    await tick(50);
+    const taking = breakingTake(realtime);
+    await flush();
+    await tick(90);
+    await tick(110);
+    expect((await taking).statusCode).toBe(200);
+    const leaving = realtime.customAction({ id: 'transition.out', payload: { slotId: 'alert' } });
+    await flush();
+    await tick(130);
+    expect((await leaving).statusCode).toBe(200);
+    const schedule = realtime.getRecordedActions();
+    expect(schedule.filter((entry) => entry.timestamp === 1000)).toHaveLength(1);
+    expect(schedule.filter((entry) => entry.timestamp === 1000)[0]!.action.params).toMatchObject({
+      id: 'transition.take',
+      payload: { slotId: 'alert', stateId: 'breaking' },
+    });
+    const offline = await create('non-realtime', source);
+    expect((await offline.setActionsSchedule({ schedule })).statusCode).toBe(200);
+    expect((await offline.goToTime({ timestamp: 1300 })).statusCode).toBe(200);
+    expect(offline.getPlayoutSnapshot().slots.alert!.transition).toBeNull();
+    expect(offline.getPlayoutSnapshot().slots.alert!.pending?.stateId).toBe('breaking');
+    expect((await offline.goToTime({ timestamp: 2600 })).statusCode).toBe(200);
+    const ended = offline.getPlayoutSnapshot();
+    for (const id of ['main', 'subline', 'header', 'alert'])
+      expect(ended.slots[id]!.current).toBeNull();
+    for (const id of ['bug', 'ticker', 'locator', 'sidebar'])
+      expect(ended.slots[id]!.current).not.toBeNull();
+    await offline.goToTime({ timestamp: 1800 });
+    await offline.goToTime({ timestamp: 2600 });
+    expect(offline.getPlayoutSnapshot()).toEqual(ended);
+  });
+
+  it('records a delayed barrier at its actual start boundary when realtime skips several frames', async () => {
+    const source = takeoverDescriptor();
+    source.definition.states.push({
+      id: 'alert-teaser',
+      name: 'Alert teaser',
+      slotId: 'alert',
+      templateId: 'breaking',
+    });
+    const graphic = await create('realtime', source);
+    await normalNews(graphic);
+    const teaser = slotTake(graphic, 'alert', 'alert-teaser', false);
+    await flush();
+    await tick(5);
+    const taking = breakingTake(graphic);
+    await flush();
+    await tick(100);
+    expect((await teaser).statusCode).toBe(200);
+    expect((await taking).statusCode).toBe(200);
+    const recorded = graphic
+      .getRecordedActions()
+      .filter(
+        (entry) =>
+          entry.action.type === 'customAction' &&
+          (entry.action.params as { payload?: { stateId?: string } }).payload?.stateId ===
+            'breaking',
+      );
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]!.timestamp).toBe(400);
+    expect(graphic.getPlayoutSnapshot().slots.alert!.current?.stateId).toBe('breaking');
+  });
+});
+afterEach(async () => {
+  for (const graphic of instances.splice(0)) await graphic.dispose();
+});
+
+describe('coordinated realtime playout', () => {
+  it('plays authored layer tracks without an additional template or shared opacity fade', async () => {
+    const source = descriptor();
+    source.definition.transitions[0]!.contentMotion = 'authored';
+    const graphic = await create('realtime', source);
+    const entering = take(graphic, 'headline');
+    await flush();
+    await tick(5);
+    expect(visible()[0]?.host.style.opacity).toBe('1');
+    expect(shared().host.style.opacity).toBe('1');
+    expect(shared().render.mock.lastCall?.[1]).toContainEqual({
+      instanceId: 'panel',
+      sourceLayerId: 'backing',
+      property: 'opacity',
+      value: 1,
+    });
+    await tick(20);
+    await entering;
+    const leaving = outMain(graphic);
+    await flush();
+    await tick(25);
+    expect(visible()[0]?.host.style.opacity).toBe('1');
+    expect(shared().host.style.opacity).toBe('1');
+    expect(shared().render.mock.lastCall?.[1]).toContainEqual({
+      instanceId: 'panel',
+      sourceLayerId: 'backing',
+      property: 'opacity',
+      value: 1,
+    });
+    await tick(40);
+    await leaving;
+    expect(shared().host.style.visibility).toBe('hidden');
+  });
+
+  it('conceals the initial composition while asynchronous resources are loading', async () => {
+    const ready = pending();
+    mock.readiness.set('initial-font', ready.promise);
+    const source = descriptor();
+    source.sharedInstances[0]!.dataDefaults = { resource: 'initial-font' };
+    const loading = create('realtime', source);
+    await flush();
+    const surface = instances.at(-1)!.shadowRoot?.children[0] as unknown as InstanceType<
+      typeof mock.Host
+    >;
+    expect(surface.style.cssText).toContain('visibility:hidden');
+    ready.resolve();
+    await loading;
+    expect(shared().host.style.visibility).toBe('hidden');
+  });
+
+  it('keeps every initial shared host hidden and avoids off-air frame/data work', async () => {
+    const graphic = await create();
+    const mount = shared();
+    expect(mount.host.style.visibility).toBe('hidden');
+    expect(mount.render).not.toHaveBeenCalled();
+    const dataCalls = mount.setData.mock.calls.length;
+    const onAirCalls = mount.setOnAir.mock.calls.length;
+    for (const frame of [1, 2, 10, 50, 100]) await tick(frame);
+    expect(mount.render).not.toHaveBeenCalled();
+    expect(mount.setData).toHaveBeenCalledTimes(dataCalls);
+    expect(mount.setOnAir).toHaveBeenCalledTimes(onAirCalls);
+    expect(graphic.getPlayoutSnapshot().slots.main?.current).toBeNull();
+  });
+
+  it('uses stable shared-data snapshots while on air and skips repeated unchanged Takes', async () => {
+    const graphic = await create();
+    await take(graphic, 'headline', { headline: 'Stable headline' }, true);
+    const mount = shared();
+    const dataCalls = mount.setData.mock.calls.length;
+    const mounts = mock.mounts.length;
+    for (let frame = 1; frame <= 12; frame++) await tick(frame);
+    expect(mount.setData).toHaveBeenCalledTimes(dataCalls);
+    for (let count = 0; count < 12; count++)
+      expect(await take(graphic, 'headline', { headline: 'Stable headline' }, true)).toEqual({
+        statusCode: 200,
+      });
+    expect(mock.mounts).toHaveLength(mounts);
+    expect(graphic.getPlayoutSnapshot().slots.main?.current?.data.headline).toBe('Stable headline');
+    expect(mount.host.style.visibility).toBe('');
+  });
+
+  it('reuses prepared shared resources when an active edit changes only plain text', async () => {
+    const source = descriptor();
+    source.sharedInstances[0]!.descriptor = {
+      ...source.sharedInstances[0]!.descriptor,
+      layers: [
+        {
+          id: 'backing',
+          bindings: [{ dataKey: 'panelHeadline', targetProperty: 'content' }],
+        } as unknown as CompiledGraphicDescriptor['layers'][number],
+      ],
+    };
+    const graphic = await create('realtime', source);
+    await take(graphic, 'headline', { headline: 'Before' }, true);
+    const before = mock.mounts.length;
+    await take(graphic, 'headline', { headline: 'After' }, true);
+    expect(mock.mounts.length - before).toBe(1);
+    expect(shared().data.panelHeadline).toBe('After');
+  });
+
+  it('waits for resource readiness and settles on the shared frame clock', async () => {
+    const graphic = await create();
+    const resource = pending();
+    mock.readiness.set('image', resource.promise);
+    let settled = false;
+    const action = take(graphic, 'correspondent', { resource: 'image' }).then((result) => {
+      settled = true;
+      return result;
+    });
+    await tick(30);
+    expect(visible()).toHaveLength(0);
+    expect(settled).toBe(false);
+    resource.resolve();
+    await flush();
+    await tick(40);
+    expect(visible()[0]?.host.style.opacity).toBe('0.5');
+    expect(settled).toBe(false);
+    await tick(50);
+    expect(await action).toEqual({ statusCode: 200 });
+    expect(visible()[0]?.startFrame).toBe(30);
+  });
+
+  it('finishes the active transition and retains only the latest pending request', async () => {
+    const graphic = await create();
+    const first = take(graphic, 'correspondent', { headline: 'A' });
+    await flush();
+    await tick(5);
+    const replaced = take(graphic, 'headline', { headline: 'B' });
+    await flush();
+    const latest = take(graphic, 'breaking', { headline: 'C' });
+    await flush();
+    expect(await replaced).toEqual({ statusCode: 200 });
+    expect(live().map((mount) => mount.data.headline)).toEqual(['A', 'C']);
+    await tick(20);
+    expect(await first).toEqual({ statusCode: 200 });
+    await tick(30);
+    expect(visible().map((mount) => [mount.data.headline, mount.host.style.opacity])).toEqual([
+      ['A', '0.5'],
+      ['C', '0.5'],
+    ]);
+    await tick(40);
+    expect(await latest).toEqual({ statusCode: 200 });
+    expect(visible().map((mount) => mount.data.headline)).toEqual(['C']);
+  });
+
+  it('preserves the shared host and stages same-state data independently', async () => {
+    const graphic = await create();
+    const panel = shared();
+    expect(await take(graphic, 'headline', { headline: 'Original' }, true)).toEqual({
+      statusCode: 200,
+    });
+    const update = take(graphic, 'headline', { headline: 'Updated' });
+    await flush();
+    await tick(10);
+    expect(visible().map((mount) => mount.data.headline)).toEqual(['Original', 'Updated']);
+    expect(shared()).toBe(panel);
+    expect(panel.data.panelHeadline).toBe('Updated');
+    await tick(20);
+    expect(await update).toEqual({ statusCode: 200 });
+    expect(live()).toHaveLength(1);
+  });
+
+  it('clears pending preparation promptly and ignores stale resource completion', async () => {
+    const graphic = await create();
+    const resource = pending();
+    mock.readiness.set('slow', resource.promise);
+    const action = take(graphic, 'headline', { resource: 'slow' });
+    await flush();
+    expect(
+      await graphic.customAction({ id: 'transition.clear', payload: { slotId: 'main' } }),
+    ).toEqual({ statusCode: 200 });
+    expect(await action).toEqual({ statusCode: 200 });
+    resource.resolve();
+    await tick(100);
+    expect(live()).toHaveLength(0);
+    expect(shared().data.panelHeadline).toBe('Default');
+  });
+
+  it('releases pending resource work on dispose and rejects its action', async () => {
+    const graphic = await create();
+    const resource = pending();
+    mock.readiness.set('slow', resource.promise);
+    const action = take(graphic, 'headline', { resource: 'slow' });
+    await flush();
+    expect(await graphic.dispose()).toEqual({ statusCode: 200 });
+    expect(await action).toMatchObject({ statusCode: 550 });
+    expect(mock.mounts.every((mount) => mount.disposed)).toBe(true);
+    resource.resolve();
+    await flush();
+    expect(mock.mounts.every((mount) => mount.disposed)).toBe(true);
+  });
+
+  it('reports resource failure and leaves the previous content on air', async () => {
+    const graphic = await create();
+    await take(graphic, 'correspondent', { headline: 'Safe' }, true);
+    const resource = pending();
+    mock.readiness.set('broken', resource.promise);
+    const action = take(graphic, 'breaking', { resource: 'broken' });
+    await flush();
+    resource.reject(new Error('Image missing'));
+    expect(await action).toMatchObject({ statusCode: 550, statusMessage: 'Image missing' });
+    expect(visible().map((mount) => mount.data.headline)).toEqual(['Safe']);
+  });
+
+  it('skipAnimation settles one slot without advancing another slot', async () => {
+    const graphic = await create();
+    const ticker = take(graphic, 'ticker');
+    await flush();
+    await tick(5);
+    await take(graphic, 'headline', {}, true);
+    expect(
+      visible().find((mount) => mount.host.dataset.ografTransitionState === 'ticker')?.host.style
+        .opacity,
+    ).toBe('0.25');
+    expect(
+      visible().find((mount) => mount.host.dataset.ografTransitionState === 'headline')?.host.style
+        .opacity,
+    ).toBe('1');
+    await tick(20);
+    expect(await ticker).toEqual({ statusCode: 200 });
+  });
+
+  it('out removes only its own slot and hides the shared mount without sampling inactive content', async () => {
+    const graphic = await create();
+    await take(graphic, 'headline', {}, true);
+    await take(graphic, 'ticker', {}, true);
+    const out = graphic.customAction({ id: 'transition.out', payload: { slotId: 'main' } });
+    await flush();
+    await tick(20);
+    expect(await out).toEqual({ statusCode: 200 });
+    expect(visible().map((mount) => mount.host.dataset.ografTransitionState)).toEqual(['ticker']);
+    expect(shared().host.style.visibility).toBe('hidden');
+    const count = shared().render.mock.calls.length;
+    await tick(100);
+    expect(shared().render).toHaveBeenCalledTimes(count);
+  });
+
+  it('times out stalled resources and permits a later valid take', async () => {
+    vi.useFakeTimers();
+    try {
+      const graphic = await create();
+      mock.readiness.set('stalled', new Promise(() => {}));
+      const action = take(graphic, 'headline', { resource: 'stalled' });
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await action).toMatchObject({
+        statusCode: 550,
+        statusMessage: 'Graphic resources did not become ready within 30 seconds.',
+      });
+      expect(await take(graphic, 'breaking', {}, true)).toEqual({ statusCode: 200 });
+      expect(visible().map((mount) => mount.host.dataset.ografTransitionState)).toEqual([
+        'breaking',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects outstanding actions after a render failure and can reload cleanly', async () => {
+    const graphic = await create();
+    const action = take(graphic, 'headline');
+    await flush();
+    shared().render.mockImplementationOnce(() => {
+      throw new Error('GPU unavailable');
+    });
+    await tick(5);
+    expect(await action).toMatchObject({ statusCode: 550, statusMessage: 'GPU unavailable' });
+    expect(await take(graphic, 'breaking', {}, true)).toMatchObject({ statusCode: 550 });
+    expect(mock.players[0]?.disposed).toBe(true);
+    expect(
+      await graphic.load({
+        renderType: 'realtime',
+        renderCharacteristics: { resolution: { width: 1920, height: 1080 }, frameRate: 50 },
+        data: {},
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(await take(graphic, 'breaking', {}, true)).toEqual({ statusCode: 200 });
+  });
+});
+
+describe('coordinated offline schedules', () => {
+  const custom = (timestamp: number, stateId: string, headline: string): ScheduledAction => ({
+    timestamp,
+    action: {
+      type: 'customAction',
+      params: { id: 'transition.take', payload: { slotId: 'main', stateId, data: { headline } } },
+    },
+  });
+  const snapshot = () => ({
+    content: visible().map((mount) => ({
+      state: mount.host.dataset.ografTransitionState,
+      data: mount.data,
+      startFrame: mount.startFrame,
+      opacity: mount.host.style.opacity,
+    })),
+    shared: shared().render.mock.lastCall?.[1] as TransitionLogicSharedValue[],
+    sharedData: shared().data,
+  });
+
+  it('replays forward, backward and repeated seeks with identical snapshots', async () => {
+    const graphic = await create('non-realtime');
+    expect(
+      await graphic.setActionsSchedule({
+        schedule: [
+          custom(0, 'correspondent', 'A'),
+          custom(600, 'headline', 'B'),
+          custom(800, 'breaking', 'C'),
+        ],
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(await graphic.goToTime({ timestamp: 1300 })).toEqual({ statusCode: 200 });
+    const end = snapshot();
+    expect(end.content.map((entry) => entry.data.headline)).toEqual(['B', 'C']);
+    expect(await graphic.goToTime({ timestamp: 200 })).toEqual({ statusCode: 200 });
+    expect(snapshot().content).toMatchObject([{ state: 'correspondent', opacity: '0.5' }]);
+    expect(await graphic.goToTime({ timestamp: 1300 })).toEqual({ statusCode: 200 });
+    expect(snapshot()).toEqual(end);
+    expect(await graphic.goToTime({ timestamp: 1300 })).toEqual({ statusCode: 200 });
+    expect(snapshot()).toEqual(end);
+  });
+
+  it('retains the input order of simultaneous control and playout actions', async () => {
+    const graphic = await create('non-realtime');
+    await graphic.setActionsSchedule({
+      schedule: [
+        {
+          timestamp: 0,
+          action: {
+            type: 'updateAction',
+            params: {
+              data: { slots: { main: { stateId: 'breaking', data: { headline: 'Before take' } } } },
+            },
+          },
+        },
+        { timestamp: 0, action: { type: 'playAction', params: { goto: 0 } } },
+      ],
+    });
+    expect(await graphic.goToTime({ timestamp: 400 })).toEqual({ statusCode: 200 });
+    expect(
+      visible().find((mount) => mount.host.dataset.ografTransitionState === 'breaking')?.data
+        .headline,
+    ).toBe('Before take');
+  });
+
+  it('starts pending shared timers at transition boundaries rather than the seek target', async () => {
+    const graphic = await create('non-realtime');
+    await graphic.setActionsSchedule({
+      schedule: [custom(0, 'correspondent', 'A'), custom(100, 'headline', 'B')],
+    });
+    expect(await graphic.goToTime({ timestamp: 1000 })).toEqual({ statusCode: 200 });
+    expect(shared().setOnAir.mock.calls).toContainEqual([true, 20]);
+    expect(shared().setData.mock.calls).toContainEqual([{ panelHeadline: 'B' }, 20]);
+    expect(visible().map((mount) => mount.startFrame)).toEqual([20]);
+  });
+
+  it('clears a scheduled slot, including its queued request', async () => {
+    const graphic = await create('non-realtime');
+    await graphic.setActionsSchedule({
+      schedule: [
+        custom(0, 'correspondent', 'A'),
+        custom(100, 'breaking', 'B'),
+        {
+          timestamp: 200,
+          action: {
+            type: 'customAction',
+            params: { id: 'transition.clear', payload: { slotId: 'main' } },
+          },
+        },
+      ],
+    });
+    expect(await graphic.goToTime({ timestamp: 1000 })).toEqual({ statusCode: 200 });
+    expect(visible()).toHaveLength(0);
+  });
+
+  it('rejects invalid schedules without replacing the previous schedule', async () => {
+    const graphic = await create('non-realtime');
+    await graphic.setActionsSchedule({ schedule: [custom(0, 'headline', 'Valid')] });
+    expect(
+      await graphic.setActionsSchedule({ schedule: [custom(0, 'missing', 'Invalid')] }),
+    ).toMatchObject({ statusCode: 550 });
+    expect(await graphic.goToTime({ timestamp: 1000 })).toEqual({ statusCode: 200 });
+    expect(visible().map((mount) => mount.data.headline)).toEqual(['Valid']);
+  });
+
+  it('rejects realtime scheduling and malformed data without poisoning playback', async () => {
+    const graphic = await create();
+    expect(await graphic.setActionsSchedule({ schedule: [] })).toMatchObject({ statusCode: 400 });
+    expect(await graphic.goToTime({ timestamp: 0 })).toMatchObject({ statusCode: 400 });
+    expect(await take(graphic, 'headline', { invalid: undefined }, true)).toMatchObject({
+      statusCode: 550,
+    });
+    expect(await take(graphic, 'headline', { headline: 'Valid' }, true)).toEqual({
+      statusCode: 200,
+    });
+  });
+});
+
+function admissionDescriptor() {
+  const value = takeoverDescriptor();
+  value.definition.version = 4;
+  value.definition.states.find((state) => state.id === 'headline')!.takeOutSlotIds = ['alert'];
+  for (const id of ['subline', 'header'])
+    Object.assign(
+      value.definition.slots.find((slot) => slot.id === id)!,
+      {
+        parentSlotId: 'main',
+        admission: { requireOnSlotIds: ['main'], blockWhileActiveSlotIds: ['alert'] },
+      },
+    );
+  return value;
+}
+describe('Take admission and completed dependency barriers', () => {
+  it('rejects a ready queued Take when a conflicting lane is explicitly prepared later', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await slotTake(graphic, 'main', 'headline');
+    const entering = slotTake(graphic, 'header', 'header', false);
+    await flush();
+    const queued = slotTake(graphic, 'header', 'header', false, { headline: 'Queued' });
+    await flush();
+    expect(graphic.getPlayoutSnapshot().slots.header!.pending?.ready).toBe(true);
+    expect((await graphic.prepareSlot({ slotId: 'alert', stateId: 'breaking' })).statusCode).toBe(
+      200,
+    );
+    expect(await queued).toMatchObject({
+      statusCode: 550,
+      statusMessage: expect.stringMatching(/alert must be fully Off/),
+    });
+    await tick(20);
+    expect((await entering).statusCode).toBe(200);
+    expect(graphic.getPlayoutSnapshot().slots.header!.pending).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.header!.current?.data.headline).not.toBe('Queued');
+  });
+  it('rechecks admission after asynchronous Take preparation without leaving a queued child', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await slotTake(graphic, 'main', 'headline');
+    const resource = pending();
+    mock.readiness.set('slow-child', resource.promise);
+    const child = slotTake(graphic, 'header', 'header', false, { resource: 'slow-child' });
+    await flush();
+    expect((await graphic.prepareSlot({ slotId: 'alert', stateId: 'breaking' })).statusCode).toBe(
+      200,
+    );
+    resource.resolve();
+    expect(await child).toMatchObject({
+      statusCode: 550,
+      statusMessage: expect.stringMatching(/alert must be fully Off/),
+    });
+    expect(graphic.getPlayoutSnapshot().slots.header).toMatchObject({
+      pending: null,
+      current: null,
+      readiness: 'failed',
+    });
+    await graphic.customAction({ id: 'transition.clear', payload: { slotId: 'alert' } });
+    await tick(100);
+    expect(graphic.getPlayoutSnapshot().slots.header!.current).toBeNull();
+  });
+  it('rejects orphan and blocked Takes before controls, mount allocation, preparation or occupancy change', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    const initial = graphic.getPlayoutSnapshot();
+    const count = mock.mounts.length;
+    for (const id of ['header', 'subline']) {
+      expect(await slotTake(graphic, id, id)).toMatchObject({
+        statusCode: 550,
+        statusMessage: expect.stringMatching(/must be On/),
+      });
+      expect(await graphic.prepareSlot({ slotId: id, stateId: id })).toMatchObject({
+        statusCode: 550,
+      });
+    }
+    expect(graphic.getPlayoutSnapshot()).toEqual(initial);
+    expect(mock.mounts).toHaveLength(count);
+    await slotTake(graphic, 'main', 'headline');
+    for (const id of ['bug', 'ticker']) await slotTake(graphic, id, id);
+    const resource = pending();
+    mock.readiness.set('prepare-alert', resource.promise);
+    const taking = breakingTake(graphic, false, { resource: 'prepare-alert' });
+    await flush();
+    const blocked = async () => {
+      const before = graphic.getPlayoutSnapshot(),
+        mounts = mock.mounts.length;
+      for (const id of ['header', 'subline'])
+        expect((await slotTake(graphic, id, id)).statusCode).toBe(550);
+      expect(graphic.getPlayoutSnapshot()).toEqual(before);
+      expect(mock.mounts).toHaveLength(mounts);
+    };
+    await blocked();
+    resource.resolve();
+    await flush();
+    await blocked();
+    await tick(20);
+    await blocked();
+    await tick(40);
+    await taking;
+    await blocked();
+    const leaving = graphic.customAction({ id: 'transition.out', payload: { slotId: 'alert' } });
+    await flush();
+    await blocked();
+    await tick(60);
+    await leaving;
+    await slotTake(graphic, 'main', 'headline');
+    for (const id of ['header', 'subline'])
+      expect(graphic.getPlayoutSnapshot().slots[id]!.current).toBeNull();
+    for (const id of ['bug', 'ticker'])
+      expect(graphic.getPlayoutSnapshot().slots[id]!.current).not.toBeNull();
+  });
+  it('rechecks stale prepared Takes, blocks against explicit preparation, and Clear cancels it immediately', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await slotTake(graphic, 'main', 'headline');
+    expect((await graphic.prepareSlot({ slotId: 'header', stateId: 'header' })).statusCode).toBe(
+      200,
+    );
+    expect((await graphic.prepareSlot({ slotId: 'alert', stateId: 'breaking' })).statusCode).toBe(
+      200,
+    );
+    const before = graphic.getPlayoutSnapshot();
+    expect(await graphic.takePreparedSlot({ slotId: 'header' })).toMatchObject({
+      statusCode: 550,
+      statusMessage: expect.stringMatching(/alert must be fully Off/),
+    });
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+    expect((await slotTake(graphic, 'subline', 'subline')).statusCode).toBe(550);
+    expect((await graphic.customAction({ id: 'transition.clear', payload: {} })).statusCode).toBe(
+      200,
+    );
+    expect(graphic.getPlayoutSnapshot().prepared).toEqual({});
+    expect((await graphic.takePreparedSlot({ slotId: 'header' })).statusCode).toBe(409);
+    await slotTake(graphic, 'main', 'headline');
+    await slotTake(graphic, 'header', 'header');
+    expect(graphic.getPlayoutSnapshot().slots.header!.current?.stateId).toBe('header');
+  });
+  it('still permits editing an Off lane without admitting it and rejects generic Play before intent changes', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    expect(
+      (
+        await graphic.updateAction({
+          data: { slots: { header: { data: { headline: 'Next source' } } } },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(graphic.getPlayoutSnapshot().slots.header!.current).toBeNull();
+    const before = graphic.getPlayoutSnapshot();
+    expect((await graphic.playAction({})).statusCode).toBe(550);
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+  });
+  it('returns Headline after orphan Takes from an old unguarded set without remaining Preparing', async () => {
+    const source = takeoverDescriptor();
+    source.definition.states.find((s) => s.id === 'headline')!.takeOutSlotIds = ['alert'];
+    for (const id of ['header', 'subline'])
+      source.definition.slots.find((s) => s.id === id)!.parentSlotId = 'main';
+    const graphic = await create('realtime', source);
+    for (const id of ['bug', 'ticker']) await slotTake(graphic, id, id);
+    await breakingTake(graphic, true);
+    for (const id of ['header', 'subline']) await slotTake(graphic, id, id);
+    await graphic.customAction({
+      id: 'transition.out',
+      payload: { slotId: 'alert' },
+      skipAnimation: true,
+    });
+    const returning = slotTake(graphic, 'main', 'headline', false);
+    await flush();
+    await tick(20);
+    expect((await returning).statusCode).toBe(200);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.stateId).toBe('headline');
+    expect(graphic.getPlayoutSnapshot().slots.main!.pending).toBeNull();
+  });
+  it('uses separate state presets for one template, while explicit and retained editorial values win', async () => {
+    const source = takeoverDescriptor();
+    source.definition.version = 4;
+    source.definition.states.find((s) => s.id === 'header')!.dataDefaults = {
+      headline: 'SOURCE',
+      color: '#2676EF',
+    };
+    source.definition.states.push({
+      id: 'developing',
+      name: 'Developing',
+      slotId: 'header',
+      templateId: 'ticker',
+      dataDefaults: { headline: 'DEVELOPING', color: '#D49B22' },
+    });
+    const graphic = await create('realtime', source);
+    await slotTake(graphic, 'header', 'header');
+    expect(graphic.getPlayoutSnapshot().slots.header!.current?.data).toMatchObject({
+      headline: 'SOURCE',
+      color: '#2676EF',
+    });
+    await slotTake(graphic, 'header', 'developing');
+    expect(graphic.getPlayoutSnapshot().slots.header!.current?.data).toMatchObject({
+      headline: 'DEVELOPING',
+      color: '#D49B22',
+    });
+    await slotTake(graphic, 'header', 'developing', true, { headline: 'EDITED' });
+    await graphic.customAction({
+      id: 'transition.out',
+      payload: { slotId: 'header' },
+      skipAnimation: true,
+    });
+    await slotTake(graphic, 'header', 'header');
+    expect(graphic.getPlayoutSnapshot().slots.header!.current?.data.headline).toBe('SOURCE');
+    await slotTake(graphic, 'header', 'developing');
+    expect(graphic.getPlayoutSnapshot().slots.header!.current?.data).toMatchObject({
+      headline: 'EDITED',
+      color: '#D49B22',
+    });
+  });
+});

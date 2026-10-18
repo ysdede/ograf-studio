@@ -26,9 +26,17 @@ import {
   type LayerTransform,
   type LayerCrop,
   layerCropPolygon,
+  sampleLayerModifiers,
+  modifierParameterValue,
+  valueAtSourcePath,
+  type LayerModifier,
+  applyLayerRuleGeometry,
 } from '@ograf-editor/scene-model';
+import { applyModifierTextFit, type ModifierTextFit } from './modifierTextRendering';
+import { runtimeCollectionItemSelection } from './runtimeCollections';
 import { applyAnimatedPaint, resolveBoundEffects, resolveBoundElement } from './renderElement';
 import { renderPatternAtElapsed } from './patternRendering';
+import { visualRuleLayerModifiers } from './runtimeVisualRules';
 import {
   applyRevealToComposite,
   REVEAL_CHANGED_EVENT,
@@ -36,6 +44,9 @@ import {
 } from './revealPresentation';
 
 export interface CompiledLayerVisualState {
+  modifiers?: LayerModifier[];
+  isVisible?: boolean;
+  textFit?: ModifierTextFit;
   crop?: LayerCrop;
   transform: LayerTransform;
   effects: LayerEffects;
@@ -162,6 +173,19 @@ export function interpolateCompiledLayerVisualState(
   return {
     transform,
     effects,
+    ...(layer.modifiers?.length
+      ? {
+          modifiers: sampleLayerModifiers(
+            { ...layer, modifiers: source.modifiers ?? layer.modifiers },
+            (property, from) =>
+              interpolate(
+                from,
+                modifierParameterValue(target.modifiers ?? layer.modifiers ?? [], property) ?? from,
+                incomingProgress(layer, property, targetFrame, clampedProgress),
+              ),
+          ),
+        }
+      : {}),
     paintTracks,
     paintFrame: 0,
     ...(layer.crop ? { crop: layer.crop } : {}),
@@ -183,6 +207,7 @@ export function sampleCompiledLayerVisualState(
   baseFrame: number,
   loopElapsedFrames?: number,
   data: Record<string, unknown> = {},
+  options: { skipRulePose?: boolean } = {},
 ): CompiledLayerVisualState {
   const initial = firstTransform(layer);
   const transform = Object.fromEntries(
@@ -294,11 +319,58 @@ export function sampleCompiledLayerVisualState(
     ];
   }
 
+  // Rule offsets sit on top of the animated pose, so an interactive change composes with animation.
+  const modifiers = options.skipRulePose ? null : visualRuleLayerModifiers(layer, data);
+  if (modifiers) {
+    Object.assign(transform, applyLayerRuleGeometry(transform, modifiers));
+    transform.x += modifiers.offsetX;
+    transform.y += modifiers.offsetY;
+    transform.rotation += modifiers.rotation;
+    transform.opacity *= modifiers.opacity;
+    if (modifiers.scale !== 1)
+      paintTracks.scale = [
+        {
+          id: `${layer.id}:scale:rule`,
+          frame: 0,
+          value: (paintTracks.scale?.[0]?.value ?? 1) * modifiers.scale,
+          easing: 'linear',
+        },
+      ];
+  }
   const lit = layer.lighting
     ? applyPatternLighting(lighting, layer.lighting, transform, effects)
     : { transform, effects };
   return {
     ...lit,
+    ...(layer.modifiers?.length
+      ? {
+          modifiers: sampleLayerModifiers(layer, (property, fallback) => {
+            const base = getTrackValueAtFrame(
+              layer.animationTracks[property] ?? [],
+              baseFrame,
+              fallback,
+            );
+            const localKeys = loop?.tracks[property] ?? [];
+            let value =
+              localFrame !== undefined && localKeys.length
+                ? getTrackValueAtFrame(localKeys, localFrame, base)
+                : base;
+            for (const binding of layer.bindings ?? []) {
+              if (binding.targetProperty !== property) continue;
+              const root = data[binding.dataKey];
+              const index = layer.collectionItem
+                ? runtimeCollectionItemSelection(layer, data)?.index
+                : binding.itemIndex;
+              const item =
+                index === undefined ? root : Array.isArray(root) ? root[index] : undefined;
+              const bound = valueAtSourcePath(item, binding.sourcePath);
+              const mapped = binding.valueMap?.[String(bound)] ?? bound;
+              if (typeof mapped === 'number' && Number.isFinite(mapped)) value = mapped;
+            }
+            return value;
+          }),
+        }
+      : {}),
     paintTracks,
     paintFrame: 0,
     ...(layer.crop ? { crop: layer.crop } : {}),
@@ -399,6 +471,8 @@ export function applyCompiledLayerVisualState(
   if (element.style.opacity !== opacity) element.style.opacity = opacity;
   if (element.style.transformOrigin !== origin) element.style.transformOrigin = origin;
   if (element.style.transform !== pose) element.style.transform = pose;
+  if (state.isVisible !== undefined) element.style.display = state.isVisible ? '' : 'none';
+  applyModifierTextFit(element, state.textFit);
   applyRevealClip(element, state.paintTracks, state.crop);
   applyLayerEffectsFilter(element, state.effects, elapsedMs);
   applyAnimatedPaint(element, state.paintTracks, state.paintFrame);

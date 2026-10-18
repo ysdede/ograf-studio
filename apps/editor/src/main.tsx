@@ -3,9 +3,13 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource/nunito/latin-400.css';
 import '@fontsource/nunito/latin-ext-400.css';
 import '@fontsource/nunito/vietnamese-400.css';
+// Italic face for the few italic UI labels; the app disables synthetic italics.
+import '@fontsource/nunito/latin-400-italic.css';
+import '@fontsource/nunito/latin-ext-400-italic.css';
 import './index.css';
 import App from './App.tsx';
 import { initializeEditorSession } from './state/editorStartup';
+import { initializeStandaloneWorkspacePreferences } from './state/standaloneWorkspacePreferences';
 import { useProjectStore } from './state/projectStore';
 import { registerWebcamPreviewAdapter, stopWebcamPreview } from './state/webcamPreview';
 import {
@@ -26,4 +30,7 @@ const renderApp = () =>
       <App />
     </StrictMode>,
   );
-void initializeEditorSession().then(renderApp, renderApp);
+void Promise.all([initializeEditorSession(), initializeStandaloneWorkspacePreferences()]).then(
+  renderApp,
+  renderApp,
+);

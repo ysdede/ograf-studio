@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLayerOfKind, createTilingPattern } from '@ograf-editor/scene-model';
+import {
+  createLayerOfKind,
+  createChartElement,
+  createTilingPattern,
+  textAnimationSegmentVisual,
+} from '@ograf-editor/scene-model';
 import {
   createShaderPaintMask,
   shaderMaskContainRect,
@@ -8,6 +13,26 @@ import {
 } from './shaderPaintMask';
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('chart mark shader/media coverage', () => {
+  it('reads only the provider mark mask and invalidates it when the chart frame changes', async () => {
+    const { host, contexts, query } = fixture();
+    const source = { width: 640, height: 360, dataset: { ografChartRevision: '1' } };
+    query.mockImplementation((...args: unknown[]) =>
+      String(args[0]).includes('chart-fill-mask') ? source : null,
+    );
+    const mask = createShaderPaintMask(host, createChartElement({ fill: '#ffffff' }), {
+      width: 200,
+      height: 100,
+    });
+    await mask.update(0);
+    expect(contexts[0]!.drawImage).toHaveBeenCalledWith(source, 0, 0, 200, 100);
+    expect(await mask.update(100)).toBeNull();
+    source.dataset.ografChartRevision = '2';
+    expect(await mask.update(100)).not.toBeNull();
+    mask.dispose();
+  });
+});
 
 function fixture(width = 200, height = 100) {
   const contexts: ReturnType<typeof makeContext>[] = [];
@@ -90,6 +115,7 @@ function nativeTextFixture() {
     textTransform: 'none',
     transform: 'none',
     transformOrigin: '0px 0px',
+    filter: 'none',
     textOverflow: 'clip',
     display: 'flex',
     whiteSpace: 'pre-wrap',
@@ -298,6 +324,122 @@ function nestedTextFixture() {
 }
 
 describe('shader fill coverage', () => {
+  it.each(['flip', 'rotate', 'stretch'] as const)(
+    'replays %s glyph matrices around their native center after a backward seek',
+    async (type) => {
+      vi.stubGlobal(
+        'DOMMatrix',
+        class {
+          a: number;
+          b: number;
+          c: number;
+          d: number;
+          e: number;
+          f: number;
+          constructor(value: string) {
+            [this.a, this.b, this.c, this.d, this.e, this.f] = value
+              .slice(7, -1)
+              .split(',')
+              .map(Number) as [number, number, number, number, number, number];
+          }
+        },
+      );
+      const fixture = nestedTextFixture();
+      const segment = fixture.node(
+        [fixture.text('A', 20, 10)],
+        {
+          opacity: '0',
+          transformOrigin: '10px 20px',
+        },
+        { bounds: { left: 20, top: 10, width: 20, height: 40 } as DOMRect },
+      );
+      fixture.mount(fixture.node([segment]));
+      const mask = createShaderPaintMask(fixture.host, fixture.element, {
+        width: 200,
+        height: 100,
+      });
+      const context = fixture.contexts[0]! as (typeof fixture.contexts)[number] & {
+        transform: ReturnType<typeof vi.fn>;
+      };
+      const matrixAt = (progress: number) => {
+        const visual = textAnimationSegmentVisual(type, progress);
+        const angle = ((visual.rotateXDeg ?? visual.rotateDeg ?? 0) * Math.PI) / 180;
+        if (type === 'flip') return [1, 0, 0, Math.cos(angle), 0, 0];
+        if (type === 'rotate')
+          return [Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0];
+        return [visual.scaleX!, 0, 0, 1, 0, 0];
+      };
+      const sample = async (progress: number) => {
+        const visual = textAnimationSegmentVisual(type, progress);
+        segment.computed.opacity = String(visual.opacity);
+        segment.computed.transform =
+          progress === 1 ? 'none' : `matrix(${matrixAt(progress).join(',')})`;
+        return mask.update(progress * 1000);
+      };
+      await sample(0);
+      expect(context.fillText).not.toHaveBeenCalled();
+      await sample(0.5);
+      expect(context.transform).toHaveBeenLastCalledWith(...matrixAt(0.5));
+      expect(context.translate).toHaveBeenCalledWith(30, 30);
+      expect(context.translate).toHaveBeenCalledWith(-30, -30);
+      expect(fixture.paints.at(-1)).toMatchObject({ text: 'A', alpha: 0.875 });
+      await sample(1);
+      expect(fixture.paints.at(-1)).toMatchObject({ text: 'A', alpha: 1 });
+      expect(await sample(0.5)).not.toBeNull();
+      expect(context.transform).toHaveBeenLastCalledWith(...matrixAt(0.5));
+      expect(fixture.paints.at(-1)).toMatchObject({ text: 'A', alpha: 0.875 });
+      expect(await sample(0.5)).toBeNull();
+      mask.dispose();
+    },
+  );
+
+  it('scales blur glyph alpha to the backing resolution and clears it on completion and replay', async () => {
+    const fixture = nestedTextFixture();
+    const segment = fixture.node([fixture.text('A', 20, 10)], {
+      opacity: '0',
+      filter: 'blur(8px)',
+    });
+    const sibling = fixture.node([fixture.text('B', 50, 10)]);
+    fixture.mount(fixture.node([segment, sibling]));
+    const mask = createShaderPaintMask(fixture.host, fixture.element, { width: 400, height: 200 });
+    const context = fixture.contexts[0]!;
+    const filterStack: string[] = [];
+    context.save.mockImplementation(() => filterStack.push(context.filter));
+    context.restore.mockImplementation(() => {
+      context.filter = filterStack.pop() ?? 'none';
+    });
+    Object.assign(context, { getTransform: () => ({ a: 2, b: 0, c: 0, d: 2 }) });
+    const draws: Array<{ text: string; filter: string; alpha: number }> = [];
+    context.fillText.mockImplementation((text: string) =>
+      draws.push({
+        text,
+        filter: context.filter,
+        alpha: context.globalAlpha,
+      }),
+    );
+    await mask.update(0);
+    expect(draws).toEqual([{ text: 'B', filter: 'none', alpha: 1 }]);
+    const sample = async (progress: number) => {
+      const visual = textAnimationSegmentVisual('blur', progress);
+      segment.computed.opacity = String(visual.opacity);
+      segment.computed.filter = progress === 1 ? 'none' : `blur(${visual.blurPx}px)`;
+      draws.length = 0;
+      await mask.update(progress * 1000);
+      return [...draws];
+    };
+    const halfway = await sample(0.5);
+    expect(halfway).toEqual([
+      { text: 'A', filter: 'blur(2px)', alpha: 0.875 },
+      { text: 'B', filter: 'none', alpha: 1 },
+    ]);
+    expect(await sample(1)).toEqual([
+      { text: 'A', filter: 'none', alpha: 1 },
+      { text: 'B', filter: 'none', alpha: 1 },
+    ]);
+    expect(await sample(0.5)).toEqual(halfway);
+    mask.dispose();
+  });
+
   it('draws nested styled runs using each native font, direction and wrapped line position', async () => {
     const fixture = nestedTextFixture();
     const bold = fixture.node([fixture.text('A B', 10, 5)], {

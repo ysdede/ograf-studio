@@ -5,6 +5,7 @@ import {
   useTemplateSettingOrigin,
 } from '../state/templateSetInheritance';
 import './TemplateSettingOrigin.css';
+import { InheritanceIcon, ResetInheritanceIcon } from './InheritanceIcons';
 
 /** Provenance is explicit metadata; equal values can still be deliberate local overrides. */
 export function TemplateSettingOrigin({ setting }: { setting: TemplateSetSettingKey }) {
@@ -25,25 +26,22 @@ export function TemplateSettingOrigin({ setting }: { setting: TemplateSetSetting
             setTemplateSettingOverride(setting, true);
           }}
         >
-          Inherited
+          <InheritanceIcon />
         </button>
       ) : (
         <>
-          <span className="template-setting-origin-badge" title={`Local override of ${source}`}>
-            Overridden
-          </span>
           <button
             type="button"
             className="template-setting-origin-reset"
-            title={`Reset ${setting} to inherit from ${source}`}
-            aria-label={`Reset ${setting} to inherit from ${source}`}
+            title={`Overridden. Reset ${setting} to inherit from ${source}`}
+            aria-label={`Overridden ${setting}; reset to inherit from ${source}`}
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
               setTemplateSettingOverride(setting, false);
             }}
           >
-            Reset
+            <ResetInheritanceIcon />
           </button>
         </>
       )}

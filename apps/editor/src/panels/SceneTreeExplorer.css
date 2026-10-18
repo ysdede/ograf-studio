@@ -60,17 +60,92 @@
   padding: 4px 0;
 }
 
+.scene-tree-columns,
 .scene-tree-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 32px 24px minmax(0, 1fr);
+  gap: 3px;
+  padding: 0 6px 0 4px;
+}
+
+.scene-tree-columns {
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 23px;
+  color: var(--text-dim);
+  background: var(--bg-header);
+  font-size: var(--ui-font-size-compact);
+}
+
+.scene-tree-row {
   min-width: 0;
   min-height: 25px;
   align-items: center;
-  gap: 5px;
-  padding-right: 6px;
   font-size: var(--ui-font-size-compact);
   white-space: nowrap;
   cursor: default;
   user-select: none;
+}
+
+.scene-tree-object {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.scene-tree-z-order {
+  min-width: 0;
+  padding-right: 3px;
+  text-align: right;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.scene-tree-visibility,
+.scene-tree-visibility-heading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 23px;
+}
+
+.scene-tree-visibility {
+  padding: 2px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.scene-tree-visibility svg,
+.scene-tree-visibility-heading svg {
+  width: 16px;
+  height: 16px;
+}
+
+.scene-tree-visibility[aria-pressed='true'] {
+  color: var(--text-heading);
+}
+
+.scene-tree-visibility:hover:not(:disabled) {
+  background: var(--bg-hover, #333);
+  color: var(--accent);
+}
+
+.scene-tree-visibility:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.scene-tree-visibility:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.scene-tree-row.is-hidden .scene-tree-name {
+  opacity: 0.55;
 }
 
 .scene-tree-row:hover {

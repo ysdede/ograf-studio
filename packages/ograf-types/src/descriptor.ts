@@ -46,6 +46,8 @@ export interface CompiledLayerVisualRule extends CompiledVisualRuleCondition {
   id: string;
   name: string;
   enabled: boolean;
+  /** Exported members of the owning group. The rule remains stored once on its owner. */
+  scopeLayerIds?: string[];
   trigger?: import('@ograf-editor/scene-model').VisualRuleTrigger;
   conditions?: CompiledVisualRuleCondition[];
   match?: import('@ograf-editor/scene-model').VisualRuleMatch;
@@ -65,6 +67,9 @@ export interface CompiledFontResource {
 
 export interface CompiledLayer {
   id: string;
+  /** Persistent membership retained only for deterministic modifier references. */
+  groupId?: string | null;
+  modifiers?: import('@ograf-editor/scene-model').LayerModifier[];
   isVisible: boolean;
   blendMode?: BlendMode;
   element: Element;
@@ -73,7 +78,7 @@ export interface CompiledLayer {
   keyframes: CompiledLayerKeyframe[];
   animationTracks: Partial<Record<AnimatableLayerProperty, CompiledLayerPropertyKeyframe[]>>;
   /** Deterministic local property clip; authoring IDs are retained only for source correlation. */
-  loop?: LayerLoopClip | null;
+  loop?: (LayerLoopClip & { holdDataKey?: string; frameRate?: number }) | null;
   /** Resolved shared controller; source curves and paint remain independent. */
   lighting?:
     | (import('@ograf-editor/scene-model').PatternLightingLink & {
@@ -90,6 +95,8 @@ export interface CompiledLayer {
   crop?: import('@ograf-editor/scene-model').LayerCrop;
   /** Runtime flow relation retained only when the parent owns Auto layout. */
   layoutParentId?: string | null;
+  /** Authoring parent retained only when a Grid/Radial Arrange or Justify modifier needs it. */
+  modifierParentId?: string | null;
   autoLayout?: import('@ograf-editor/scene-model').LayerAutoLayout;
   updateTransition?: import('@ograf-editor/scene-model').LayerUpdateTransition;
   motionPath?: import('@ograf-editor/scene-model').LayerMotionPath | null;
@@ -180,6 +187,9 @@ export interface CompiledGraphicDescriptor {
   fonts?: CompiledFontResource[];
   rendererPlugins?: Array<RendererPluginSnapshot & { moduleUrl?: string }>;
   mediaCues?: MediaCue[];
+  /** Stable authoring field IDs used by modifiers, resolved to ordinary OGraf data keys. */
+  modifierDataKeys?: Record<string, string>;
+  modifierDataDefaults?: Record<string, unknown>;
   layers: CompiledLayer[];
   /** Bounded array-driven prototypes expanded by the packaged runtime. */
   collections?: CompiledRuntimeCollection[];

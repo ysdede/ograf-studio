@@ -10,6 +10,8 @@ import { installSkillHook } from './installGitHooks.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const skillPath = 'skills/ograf-authoring';
 const archivePath = `${skillPath}/ograf-authoring.zip`;
+const compatibilityArchivePath = `${skillPath}/ograf-authoring-skill.zip`;
+const archivePaths = new Set([archivePath, compatibilityArchivePath]);
 const prefix = 'ograf-authoring/';
 const textExtensions = new Set([
   '.md',
@@ -36,7 +38,7 @@ async function workingSources(directory = resolve(root, skillPath)) {
     if (entry.isSymbolicLink())
       throw new Error('Skill resources must be regular files, not symlinks.');
     if (entry.isDirectory()) files.push(...(await workingSources(path)));
-    else if (entry.isFile() && path !== resolve(root, archivePath)) {
+    else if (entry.isFile() && !archivePaths.has(relative(root, path).replaceAll('\\', '/'))) {
       const name = relative(resolve(root, skillPath), path).replaceAll('\\', '/');
       files.push({ name, data: normalize(name, await readFile(path)) });
     }
@@ -50,7 +52,7 @@ function committedSources(revision) {
     .trim()
     .split('\n');
   return files
-    .filter((path) => path && path !== archivePath)
+    .filter((path) => path && !archivePaths.has(path))
     .map((path) => ({
       name: path.slice(skillPath.length + 1),
       data: normalize(path, git('show', `${revision}:${path}`)),
@@ -93,6 +95,10 @@ export async function packageAuthoringSkill() {
   });
   const previous = await readFile(resolve(root, archivePath)).catch(() => null);
   if (!previous?.equals(bytes)) await writeFile(resolve(root, archivePath), bytes);
+  // Keep an existing distribution alias current without embedding an old ZIP inside the skill.
+  const alias = await readFile(resolve(root, compatibilityArchivePath)).catch(() => null);
+  if (alias && !alias.equals(bytes))
+    await writeFile(resolve(root, compatibilityArchivePath), bytes);
   await assertMatches(files, bytes, 'Built archive');
   console.log(
     `Authoring skill ZIP current: ${files.length} files, SHA-256 ${createHash('sha256').update(bytes).digest('hex')}`,
@@ -111,14 +117,23 @@ async function main() {
         git('show', `${revision}:${archivePath}`),
         `Push ${revision.slice(0, 12)}`,
       );
+      if (
+        git('ls-tree', '-r', '--name-only', revision, '--', compatibilityArchivePath)
+          .toString('utf8')
+          .trim()
+      )
+        await assertMatches(
+          committedSources(revision),
+          git('show', `${revision}:${compatibilityArchivePath}`),
+          `Push compatibility archive ${revision.slice(0, 12)}`,
+        );
     }
     console.log('Authoring skill ZIP matches the committed sources being pushed.');
   } else if (process.argv.includes('--check')) {
-    await assertMatches(
-      await workingSources(),
-      await readFile(resolve(root, archivePath)),
-      'Working tree',
-    );
+    const canonical = await readFile(resolve(root, archivePath));
+    await assertMatches(await workingSources(), canonical, 'Working tree');
+    const alias = await readFile(resolve(root, compatibilityArchivePath)).catch(() => null);
+    if (alias && !alias.equals(canonical)) throw new Error('Compatibility skill ZIP is stale.');
     console.log('Authoring skill ZIP matches every current skill source file.');
   } else await packageAuthoringSkill();
 }

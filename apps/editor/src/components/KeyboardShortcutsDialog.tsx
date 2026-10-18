@@ -26,6 +26,9 @@ export const KEYBOARD_SHORTCUT_GROUPS: Array<{ title: string; items: Array<[stri
       [`${MOD}+= · ${MOD}+-`, 'Zoom in · out'],
       ['Middle-drag', 'Pan'],
       ['Shift+drag', 'Move along one axis'],
+      ['C', 'Crop selected layers, or canvas when nothing is selected'],
+      ['Enter · Escape', 'Apply · cancel the active crop'],
+      ['Arrow keys · Shift+arrow', 'Move the crop by 1 · 10 pixels'],
       ['Escape', 'Finish path editing'],
     ],
   },
@@ -41,8 +44,10 @@ export const KEYBOARD_SHORTCUT_GROUPS: Array<{ title: string; items: Array<[stri
   {
     title: 'Preview',
     items: [
-      ['Space · →', 'Take in, then next step'],
-      ['←', 'Previous step'],
+      ['D', 'Show · hide fullscreen preview controls'],
+      ['Space', 'Take in, then next lifecycle step or out'],
+      ['→', 'Next step, or next template after the last step'],
+      ['←', 'Previous step, or previous template before the first step'],
       ['Escape', 'Leave fullscreen'],
     ],
   },

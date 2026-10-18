@@ -1,6 +1,6 @@
 ---
 name: ograf-authoring
-description: Create, inspect, animate, review, validate, certify, save, and export editable EBU OGraf-compatible broadcast graphics through OGraf Studio MCP. Use for lower thirds, scoreboards, tickers, Lottie layers, shader and Media paints, exposed shader animation, procedural pattern presets, composable effects stacks, semantic scene authoring, Brand Kits, finite repeaters, runtime GDD collections, reusable components, HTML5 broadcast templates, .ogs templates, .ogp template sets, inherited defaults, layer/source/canvas crops, .ograf.zip packages, per-property animation, Animate In/Out motion, data binding, interactive visual rules, and OGraf compliance work.
+description: Create, inspect, animate, review, validate, certify, save, and export editable EBU OGraf-compatible broadcast graphics through OGraf Studio MCP. Use for lower thirds, scoreboards, tickers, Lottie layers, shader and Media paints, exposed shader animation, procedural pattern presets, composable effects stacks, semantic scene authoring, Brand Kits, finite repeaters, runtime GDD collections, reusable components, HTML5 broadcast templates, single/multi-template .ogs documents, legacy .ogp sets, inherited defaults, layer/source/canvas crops, .ograf.zip packages, per-property animation, Animate In/Out motion, data binding, interactive visual rules, and OGraf compliance work.
 ---
 
 # OGraf Authoring
@@ -78,6 +78,10 @@ For numbered canvas references, match each annotation to its rectangle or freeha
    output flags and identity without mutating source. Pass `confirm: true`; leave `overwrite` false
    unless replacement was explicitly intended.
 
+For whole-set source saves use `ograf_save_template_set` with the opaque set revision and `confirm:true`.
+Compact storage shares dependencies once; compatible mode targets older set readers. Standalone saves
+must embed resolved fonts/resources/components. See the [set storage contract](./references/template-sets-and-crops.md#portable-set-storage).
+
 The live browser editor must be open for visual operation previews/proposals, PNG capture/strips,
 certification, save, and export.
 Capture and strips are read-only and never substitute for certified save/export. Certification
@@ -85,8 +89,8 @@ tools certify the exact compiled artifacts and fail closed when the editor is un
 
 ## File and import boundaries
 
-- `.ogs` is editable source for this editor. Legacy `.ogeproj` sources remain readable, but new
-  saves use `.ogs`. Project source is not an OGraf manifest or a playout package.
+- `.ogs` is editable source, JSON for one template or ZIP for a set. UI Open detects contents;
+  legacy `.ogp`/`.ogeproj` remain readable. MCP project file tools use standalone JSON only.
 - `.ograf.zip` is certified playout output. Existing packages can be converted through the visible
   editor's **Import OGraf** workflow, but arbitrary third-party JavaScript is opaque and conversion
   may be lossy. Preserve and report the editor's recovery/loss summary.
@@ -101,7 +105,7 @@ tools certify the exact compiled artifacts and fail closed when the editor is un
 
 ## Template sets and cropping
 
-Use `.ogp` for a template set and `.ogs` for one editable template. Discover `templateSets` and
+Use `.ogs` for single templates or sets; legacy `.ogp` remains readable. Discover `templateSets` and
 `elements` capabilities before editing them. `ograf_get_template_set` reads the live set and returns
 an opaque set revision; use it with `ograf_update_template_set`. It is distinct from the numeric
 project revision used by `ograf_apply_operations`. Re-read the active project after template switches
@@ -153,6 +157,9 @@ data-only entrance/exit packs, read [animation-plugins.md](./references/animatio
 For installed GLSL packs and copied shader attribution, read [shader-plugins.md](./references/shader-plugins.md).
 
 ## Composable effects
+
+Smart layout: [Modifiers](./references/modifiers.md) covers fit, size, follow, hide,
+arrange, look-at and spline paths.
 
 Use `add_effect`, `update_effect`, `duplicate_effect`, `remove_effect`, and `reorder_effects` inside
 revision-checked batches; discover the `elements` parameter catalog. New effects start bypassed;
@@ -263,10 +270,10 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
   `fixed` performs no fitting. Fit-to-width keeps the typeface proportional and treats only explicit
   line breaks as multiple lines. Use squeeze only when deformation is intentional, and verify
   data-bound extremes with `ograf_measure_text`.
-- Use `save_component` plus `instantiate_component` with `linked: false` for permanent independent
-  instances. Use `linked: true` only when explicit later refresh is valuable; update a component
-  from selected layers and call `refresh_component_instances` deliberately because refresh replaces
-  linked instance content from the latest snapshot. There is no live master at playout time.
+- `save_component` creates an asset and links the selected source objects. `instantiate_component`
+  defaults to linked inheritance; use `linked:false` for an independent copy. Asset edits propagate
+  while local overrides and instance placement survive. Use `reset_component_overrides` to inherit
+  again or `make_component_unique` for a separate asset. Export contains ordinary resolved layers.
 - Use `create_repeater` when a finite horizontal or vertical collection should be materialized from
   selected source layers. It creates ordinary grouped layers and cloned fields with semantic item
   tags; use runtime data fields normally afterward. It is not a live array-binding primitive.
@@ -329,11 +336,15 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
   still bake their visual results into regular property tracks. `dimOutsideCanvas` adds the Studio
   viewport's solid 20% gray surround outside the composition only. `presentationBackground` can
   use the bundled video, an editor-only still image, or a permissioned local webcam; none exports.
-- `set_layer_visual_rules` replaces a layer's ordered rules; Studio **+ Add Rule** creates the
-  first field automatically. Rules combine conditions, compare fields, drive other layers
+- `set_layer_visual_rules` replaces a layer's ordered rules; Studio **+ New rule** immediately
+  creates and opens an undoable rule on an editable scene object, creating the first condition
+  field automatically when needed. Rules combine conditions, compare fields, drive other layers
   (`targetLayerId`), and fire from data, hover/pointer, or playout (`play`, `step`, `stop`,
   `custom-action`). Later matching state actions win; hidden results collapse from Auto layout when
   `collapseHidden` is enabled. See [visual rules](./references/visual-rules.md).
+- Rules `playout` actions send Take/Update/Out/Clear to set lane/state IDs using coordinated timing
+  and dependencies; active commands require coordinated set output. Read
+  [playout rules](./references/visual-rules.md#coordinated-playout-actions) for targets, data and limits.
 - Data Connections are UI-authored preview adapters for JSON/CSV URLs or imported text. They map
   into Test Data only and never add a proprietary connector dependency to exported OGraf output.
 - Author designed data changes with `set_composition.updateTransitionFrames/updateInterruption` and
@@ -349,8 +360,10 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Text supports ordered `runs` with color/weight/style/font overrides plus explicit `direction` and
   BCP 47 `language`. Keep run text equal to `content`; a binding preserves styles for unchanged text
   and clears runs for new operator text.
-- Text `textAnimation` supports deterministic `typewriter`, `fade`, `rise`, `pop`, and
-  `word-reveal` presets without character layers. Patch the complete object through
+- Use `add_layer kind:"clock"` for live clocks/timers. Read [clocks and timers](./references/clocks-and-timers.md)
+  for formats, external data, timer commands and update text FX.
+- Text `textAnimation` supports deterministic `typewriter`, `fade`, `rise`, `pop`, `word-reveal`,
+  `flip`, `blur`, `rotate`, `stretch`, `count-up`, `count-down`, `roll-up`, and `roll-down` presets without character layers. Patch the complete object through
   `update_element`: `split` is `grapheme|word`, `durationFrames` is positive, and word reveal
   always uses word segmentation. Typewriter alone uses `cursor:none|bar|block` and positive
   `cursorBlinkFrames`. `replayOnUpdate` responds to changed Content bindings;
@@ -358,6 +371,12 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
   frame zero; keep its duration inside IN when text must be complete at the first Step. Grapheme
   mode preserves emoji and combining marks. Playback and cursor blinking remain frame-sampled
   under backward `goToTime()` seeks.
+- Counting presets finish at the single formatted number in Content. Use `countFrom:number|null`
+  for an explicit or automatic start. They retain numeric formatting and surrounding text;
+  multi-number text and timecodes remain unchanged. `split` does not apply to counting.
+- `roll-up`/`roll-down` animate changed characters from the previous data/time value when replay is
+  enabled, including full clock formats. Counters can additionally use `countRoll:up|down` for rolling
+  digits while counting; `none` keeps plain numeric updates.
 - Treat the exposed action/title safe bounds as EBU R 95 16:9 geometry: action safe is inset 3.5%
   per axis and title/graphics safe is inset 5% per axis, with pixel margins rounded to the nearest
   integer. At 1920x1080 this is 67/38 px and 96/54 px; at 3840x2160 it is 134/76 px and 192/108 px.

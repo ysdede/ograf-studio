@@ -17,11 +17,11 @@ function record(name: string): AgentToolRecord {
 }
 
 describe('in-app agent tool surface', () => {
-  it('filters canonical records without cloning handlers and keeps exactly sixteen tools', () => {
+  it('filters canonical records without cloning handlers and keeps exactly eighteen tools', () => {
     const admitted = IN_APP_AGENT_TOOL_NAMES.map(record);
     const dropped = record('ograf_save_project');
     const filtered = filterInAppToolRecords([...admitted, dropped]);
-    expect(filtered).toHaveLength(16);
+    expect(filtered).toHaveLength(18);
     expect(filtered.map((tool) => tool.name)).toEqual(IN_APP_AGENT_TOOL_NAMES);
     expect(filtered[0]?.handler).toBe(admitted[0]?.handler);
     expect(filtered).not.toContain(dropped);

@@ -17,6 +17,7 @@
     "@ograf-editor/codegen": "*",
     "@ograf-editor/ograf-runtime": "*",
     "@ograf-editor/scene-model": "*",
+    "@ograf-editor/ui-kit": "*",
     "@ograf-editor/validation": "*",
     "express": "^5.2.1",
     "jszip": "^3.10.1",

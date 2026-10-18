@@ -353,3 +353,8 @@
   font-size: 10px;
   white-space: nowrap;
 }
+.resources-component-error {
+  margin: 6px;
+  color: #ff9f96;
+  font-size: 11px;
+}

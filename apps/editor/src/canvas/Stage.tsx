@@ -1,4 +1,4 @@
-import { previewBindingData, resolveDesignerElement } from '../state/dataBinding';
+import { editorVisualRuleEffects, resolveDesignerElement } from '../state/dataBinding';
 import {
   copyLayers as copyLayerSelection,
   deleteLayers as deleteLayerSelection,
@@ -32,18 +32,21 @@ import {
   clipPathForParentBounds,
   compositionBackgroundLayer,
   normalizeAuthoredTransformPatch,
+  applyLayerRuleGeometry,
+  layerRuleModifiers,
   type Layer,
   type LayerTransform,
   type TextElement,
   type FieldDefinition,
 } from '@ograf-editor/scene-model';
 import { ContextMenu } from '../components/ContextMenu';
-import { LayerCropDialogHost } from '../components/LayerCropDialog';
+import { CanvasCropOverlay } from './CanvasCropOverlay';
+import { useCropToolStore } from '../state/cropToolStore';
 import { resetLayerCrops, useLayerCropStore } from '../state/layerCropStore';
 import { useLayerClipboardStore } from '../state/layerClipboardStore';
 import { useProjectSetStore } from '../state/projectSetStore';
 import { newTemplate } from '../state/templateCommands';
-import { buildMasterTimeline } from './masterTimeline';
+import { buildMasterTimeline, editorRuntimeData } from './masterTimeline';
 import { compileDescriptor } from '@ograf-editor/codegen';
 import {
   applyCompiledClipPaths,
@@ -51,6 +54,7 @@ import {
   applyCompiledLayerVisualState,
   applyCompiledAutoLayout,
   applyCompiledMotionPaths,
+  applyCompiledModifiers,
   MediaCueRuntime,
   sampleCompiledLayerVisualState,
   compositionHasBackdropBlur,
@@ -152,7 +156,35 @@ export function Stage({ style }: { style?: CSSProperties }) {
     layerId: string;
     transform: Partial<LayerTransform>;
   } | null>(null);
-  const composition = useActiveComposition();
+  const authoredComposition = useActiveComposition();
+  const cropRequestId = useCropToolStore((state) => state.request?.id);
+  const activeCrop = useCropToolStore.getState().request;
+  const cropping = Boolean(
+    activeCrop &&
+    activeCrop.projectId === project.id &&
+    activeCrop.compositionId === authoredComposition.id,
+  );
+  const composition = useMemo(() => {
+    const request = useCropToolStore.getState().request;
+    if (
+      !request ||
+      request.projectId !== project.id ||
+      request.compositionId !== authoredComposition.id
+    )
+      return authoredComposition;
+    // Reveal the full authored content while adjusting the editor-only crop draft.
+    // The project and its undo history remain untouched until Apply.
+    return {
+      ...authoredComposition,
+      crop: undefined,
+      layers:
+        request.kind === 'layers'
+          ? authoredComposition.layers.map((layer) =>
+              request.layerIds.includes(layer.id) ? { ...layer, crop: undefined } : layer,
+            )
+          : authoredComposition.layers,
+    };
+  }, [authoredComposition, cropRequestId, project.id]);
   const backgroundLayer = useMemo(() => compositionBackgroundLayer(composition), [composition]);
   const shaderDropChoices = (() => {
     if (!shaderDrop) return null;
@@ -354,16 +386,17 @@ export function Stage({ style }: { style?: CSSProperties }) {
   }, [composition.height, composition.id, composition.width]);
 
   useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
     const handleWheel = (event: WheelEvent) => {
+      if (isInteractiveShortcutTarget(event.target)) return;
       const direction = stageZoomDirectionForWheel(event.deltaY);
       if (!direction) return;
       event.preventDefault();
       requestStageZoom(direction, { x: event.clientX, y: event.clientY });
     };
-    viewport.addEventListener('wheel', handleWheel, { passive: false });
-    return () => viewport.removeEventListener('wheel', handleWheel);
+    workspace.addEventListener('wheel', handleWheel, { passive: false });
+    return () => workspace.removeEventListener('wheel', handleWheel);
   }, [requestStageZoom]);
 
   const layerRefs = useRef(new Map<string, HTMLDivElement>());
@@ -380,6 +413,33 @@ export function Stage({ style }: { style?: CSSProperties }) {
     y: number;
     layerIds: string[];
   } | null>(null);
+  useEffect(() => {
+    if (!cropRequestId) return;
+    setObjectMenu(null);
+    setInlineTextEditingLayerId(null);
+    const initialSelection = useSelectionStore.getState().selectedLayerIds.join('\0');
+    const cancelAfterContextChange = () => {
+      const crop = useCropToolStore.getState();
+      const request = crop.request;
+      if (!request || request.id !== cropRequestId) return;
+      const scene = useProjectStore.getState();
+      const timeline = useTimelineStore.getState();
+      if (
+        scene.project.id !== request.projectId ||
+        scene.activeCompositionId !== request.compositionId ||
+        timeline.currentFrame !== request.frame ||
+        timeline.isPlaying ||
+        useSelectionStore.getState().selectedLayerIds.join('\0') !== initialSelection
+      )
+        crop.close();
+    };
+    const stops = [
+      useProjectStore.subscribe(cancelAfterContextChange),
+      useTimelineStore.subscribe(cancelAfterContextChange),
+      useSelectionStore.subscribe(cancelAfterContextChange),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [cropRequestId]);
   const dragConstraintRef = useRef<{
     shiftActive: boolean;
     axis: DragAxis | null;
@@ -466,6 +526,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
   const isGroupSelection = targetEls.length > 1;
   const selectedLayer = composition.layers.find((layer) => layer.id === selectedLayerId);
   const editingPath =
+    !cropping &&
     selectedLayer?.id === pathLayerId &&
     selectedLayer.element.type === 'path' &&
     !selectedLayer.isLocked &&
@@ -507,6 +568,10 @@ export function Stage({ style }: { style?: CSSProperties }) {
   };
 
   const handleCanvasContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (cropping) {
+      event.preventDefault();
+      return;
+    }
     const target = event.target as HTMLElement;
     const layerId = target.closest<HTMLElement>('[data-layer-id]')?.dataset.layerId;
     const isSelectionControl = Boolean(target.closest('.moveable-control-box'));
@@ -531,8 +596,9 @@ export function Stage({ style }: { style?: CSSProperties }) {
     if (event.button !== 1) return;
     event.preventDefault();
     event.stopPropagation();
-    const viewport = event.currentTarget;
-    viewport.setPointerCapture(event.pointerId);
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
     panGestureRef.current = {
       pointerId: event.pointerId,
       clientX: event.clientX,
@@ -549,8 +615,10 @@ export function Stage({ style }: { style?: CSSProperties }) {
     event.preventDefault();
     event.stopPropagation();
     const scroll = viewportScrollForPointer(gesture, event.clientX, event.clientY);
-    event.currentTarget.scrollLeft = scroll.left;
-    event.currentTarget.scrollTop = scroll.top;
+    if (viewportRef.current) {
+      viewportRef.current.scrollLeft = scroll.left;
+      viewportRef.current.scrollTop = scroll.top;
+    }
   };
 
   const endViewportPan = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -563,7 +631,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     setIsPanning(false);
-    recenterStageViewport(event.currentTarget);
+    if (viewportRef.current) recenterStageViewport(viewportRef.current);
   };
 
   const readTransformPatch = (
@@ -798,6 +866,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
         requestStageZoom(e.key === '+' || e.key === '=' ? 'in' : 'out');
         return;
       }
+      if (useCropToolStore.getState().request) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedLayerId) {
         e.preventDefault();
         if (selectedLayerKeyframeId) {
@@ -839,6 +908,31 @@ export function Stage({ style }: { style?: CSSProperties }) {
   // Rebuild the shared frame player after composition edits and register the transport controller.
   // Playback and seeking use composition frames; media and content clocks use milliseconds.
   const timelineRef = useRef<ReturnType<typeof buildMasterTimeline> | null>(null);
+  const clockDisplays = useRef({
+    projectId: project.id,
+    compositionId: composition.id,
+    values: new Map<string, TextElement>(),
+  });
+  if (
+    clockDisplays.current.projectId !== project.id ||
+    clockDisplays.current.compositionId !== composition.id
+  )
+    clockDisplays.current = {
+      projectId: project.id,
+      compositionId: composition.id,
+      values: new Map(),
+    };
+  const publishClockDisplay = useCallback(
+    (layerId: string, display: TextElement | null) => {
+      if (display) clockDisplays.current.values.set(layerId, display);
+      else clockDisplays.current.values.delete(layerId);
+      // Clock callbacks replace glyph DOM independently of React. Reapply the shared complete pose
+      // once, without ticking any clock or authoring a document change.
+      timelineRef.current?.render();
+      syncSelectionTargets();
+    },
+    [syncSelectionTargets],
+  );
   useEffect(
     () =>
       useTimelineStore.subscribe((state, previous) => {
@@ -851,25 +945,22 @@ export function Stage({ style }: { style?: CSSProperties }) {
     [composition.frameRate, shaderPreviewClock],
   );
   const maskTestValues = useTestDataStore((state) => state.values);
+  const maskRuleOverrides = useTestDataStore((state) => state.visualRuleStateOverrides);
   useEffect(() => {
     const descriptor = compileDescriptor(composition, { includeGuides: true });
     const frame = useTimelineStore.getState().currentFrame;
+    const data = editorRuntimeData(composition, descriptor.layers);
     applyCompiledMasks(
       descriptor,
       layerRefs.current,
       new Map(
         descriptor.layers.map((layer) => [
           layer.id,
-          sampleCompiledLayerVisualState(
-            layer,
-            frame,
-            undefined,
-            previewBindingData(composition.dataFields, useTestDataStore.getState().values),
-          ),
+          sampleCompiledLayerVisualState(layer, frame, undefined, data),
         ]),
       ),
     );
-  }, [composition, maskTestValues]);
+  }, [composition, maskTestValues, maskRuleOverrides]);
   useEffect(() => {
     const frameRate = composition.frameRate;
     const durationFrames = getTotalFrames(composition);
@@ -882,7 +973,11 @@ export function Stage({ style }: { style?: CSSProperties }) {
     const mediaCueRuntime = new MediaCueRuntime(mediaCueHost, descriptor);
 
     timelineRef.current?.dispose();
-    const tl = buildMasterTimeline(composition, layerRefs.current);
+    const tl = buildMasterTimeline(
+      composition,
+      layerRefs.current,
+      () => clockDisplays.current.values,
+    );
     timelineRef.current = tl;
 
     setDurationFrames(durationFrames);
@@ -997,9 +1092,11 @@ export function Stage({ style }: { style?: CSSProperties }) {
       (layer) =>
         layer.loop ||
         layer.lighting ||
+        layer.visualRules?.length ||
         layer.element.type === 'pattern' ||
         layer.layoutParentId ||
         layer.autoLayout?.direction !== 'none' ||
+        layer.modifiers?.length ||
         layer.motionPath,
     );
     if (loopLayers.length === 0) return;
@@ -1015,6 +1112,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
       const timelineIsPlaying = useTimelineStore.getState().isPlaying;
       const contentTimeMs = shaderPreviewClock.sample(now);
       const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
+      const data = editorRuntimeData(composition, descriptor.layers);
       for (const layer of descriptor.layers) {
         const activeElapsed = loopPreviewClock.sample(descriptor, layer, baseFrame, contentTimeMs);
         const elapsed =
@@ -1026,21 +1124,18 @@ export function Stage({ style }: { style?: CSSProperties }) {
           !timelineIsPlaying
             ? ((now - epoch) / 1000) * descriptor.frameRate
             : activeElapsed;
-        const state = sampleCompiledLayerVisualState(
-          layer,
-          baseFrame,
-          elapsed,
-          previewBindingData(composition.dataFields, useTestDataStore.getState().values),
-        );
+        const state = sampleCompiledLayerVisualState(layer, baseFrame, elapsed, data);
         states.set(layer.id, state);
       }
-      applyCompiledAutoLayout(
-        descriptor,
-        states,
-        previewBindingData(composition.dataFields, useTestDataStore.getState().values),
-        layerRefs.current,
-      );
+      applyCompiledAutoLayout(descriptor, states, data, layerRefs.current, {
+        timestampMs: contentTimeMs,
+        clockText: clockDisplays.current.values,
+      });
       applyCompiledMotionPaths(descriptor, states);
+      applyCompiledModifiers(descriptor, states, data, layerRefs.current, {
+        timestampMs: contentTimeMs,
+        clockText: clockDisplays.current.values,
+      });
       for (const layer of descriptor.layers) {
         const state = states.get(layer.id);
         const element = layerRefs.current.get(layer.id);
@@ -1060,9 +1155,14 @@ export function Stage({ style }: { style?: CSSProperties }) {
       render(performance.now());
     };
     const unsubscribeClock = shaderPreviewClock.subscribe(sync);
+    const fontSet = viewportRef.current?.ownerDocument.fonts;
+    fontSet?.addEventListener('loadingdone', sync);
+    fontSet?.addEventListener('loadingerror', sync);
     sync();
     return () => {
       unsubscribeClock();
+      fontSet?.removeEventListener('loadingdone', sync);
+      fontSet?.removeEventListener('loadingerror', sync);
       cancelAnimationFrame(animationFrame);
       // Reassert the base pose without cancelling transport started by the next React effect.
       previewTimeline?.render();
@@ -1076,6 +1176,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     shaderPreviewClock,
     loopPreviewClock,
     maskTestValues,
+    maskRuleOverrides,
     syncSelectionTargets,
   ]);
 
@@ -1144,7 +1245,21 @@ export function Stage({ style }: { style?: CSSProperties }) {
           onPreview={setPathDraft}
         />
       )}
-      <div className="canvas-stage-workspace" ref={workspaceRef}>
+      <div
+        className="canvas-stage-workspace"
+        ref={workspaceRef}
+        onPointerDownCapture={beginViewportPan}
+        onPointerMoveCapture={updateViewportPan}
+        onPointerUpCapture={endViewportPan}
+        onPointerCancelCapture={endViewportPan}
+        onLostPointerCapture={(event) => {
+          if (panGestureRef.current?.pointerId === event.pointerId) {
+            panGestureRef.current = null;
+            setIsPanning(false);
+            if (viewportRef.current) recenterStageViewport(viewportRef.current);
+          }
+        }}
+      >
         {draggingShader && (
           <div className="image-placement-banner" role="status">
             Drop shader to choose Fill, Outline or Effect
@@ -1256,9 +1371,9 @@ export function Stage({ style }: { style?: CSSProperties }) {
                 },
               });
           }}
-          onPointerDownCapture={beginViewportPan}
           onMouseDownCapture={(event) => {
-            if (event.button !== 0 || event.detail < 2 || isPlaying || editingPath) return;
+            if (event.button !== 0 || event.detail < 2 || isPlaying || editingPath || cropping)
+              return;
             if ((event.target as HTMLElement).closest('[data-inline-text-editor="true"]')) return;
             if (inlineTextLayerAtPoint(event.clientX, event.clientY)) {
               event.preventDefault();
@@ -1266,7 +1381,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
             }
           }}
           onDoubleClickCapture={(event) => {
-            if (isPlaying || editingPath) return;
+            if (isPlaying || editingPath || cropping) return;
             if ((event.target as HTMLElement).closest('[data-inline-text-editor="true"]')) return;
             const layer = inlineTextLayerAtPoint(event.clientX, event.clientY);
             if (!layer) return;
@@ -1276,21 +1391,11 @@ export function Stage({ style }: { style?: CSSProperties }) {
             setInlineTextEditingLayerId(layer.id);
             setInlineTextCaretPoint({ x: event.clientX, y: event.clientY });
           }}
-          onPointerMoveCapture={updateViewportPan}
-          onPointerUpCapture={endViewportPan}
-          onPointerCancelCapture={endViewportPan}
-          onLostPointerCapture={(event) => {
-            if (panGestureRef.current?.pointerId === event.pointerId) {
-              panGestureRef.current = null;
-              setIsPanning(false);
-              recenterStageViewport(event.currentTarget);
-            }
-          }}
           onAuxClick={(event) => {
             if (event.button === 1) event.preventDefault();
           }}
           onMouseDown={(event) => {
-            if (event.button !== 0 || editingPath) return;
+            if (event.button !== 0 || editingPath || cropping) return;
             const target = event.target as HTMLElement;
             if (
               target.closest?.('.canvas-stage-frame') ||
@@ -1341,6 +1446,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   overflow: composition.layout.overflowPreview,
                 }}
                 onMouseDown={(e) => {
+                  if (cropping) return;
                   if (e.target !== e.currentTarget) return;
                   if (editingPath) {
                     e.preventDefault();
@@ -1378,12 +1484,24 @@ export function Stage({ style }: { style?: CSSProperties }) {
                       onCommitInlineText={commitInlineText}
                       onPreviewInlineText={previewInlineText}
                       onInlineTextEditingChange={handleInlineTextEditingChange}
+                      onClockDisplay={publishClockDisplay}
                     />
                   </div>
                 ) : null}
                 {composition.layers.map((layer) => {
                   const frame = useTimelineStore.getState().currentFrame;
-                  const authoredPose = getLayerTransformAtFrame(layer, frame);
+                  const ruleEffects = editorVisualRuleEffects(
+                    composition.layers,
+                    composition.dataFields,
+                    useTestDataStore.getState().values,
+                    useTestDataStore.getState().visualRuleStateOverrides,
+                  );
+                  const rulePose = (candidate: Layer) =>
+                    applyLayerRuleGeometry(
+                      getLayerTransformAtFrame(candidate, frame),
+                      layerRuleModifiers(ruleEffects.get(candidate.id)?.properties),
+                    );
+                  const authoredPose = rulePose(layer);
                   const pose =
                     inlineTextPreview?.layerId === layer.id
                       ? { ...authoredPose, ...inlineTextPreview.transform }
@@ -1396,7 +1514,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   const clipPath = parent
                     ? clipPathForParentBounds(
                         pose,
-                        getLayerTransformAtFrame(parent, frame),
+                        rulePose(parent),
                         parent.element.type === 'rectangle' ? parent.element.borderRadius : 0,
                       )
                     : undefined;
@@ -1416,9 +1534,13 @@ export function Stage({ style }: { style?: CSSProperties }) {
                       }
                       pose={pose}
                       isSelected={
-                        !isPlaying && interactionLayerIds.includes(layer.id) && !isPersistentGroup
+                        !cropping &&
+                        !isPlaying &&
+                        interactionLayerIds.includes(layer.id) &&
+                        !isPersistentGroup
                       }
                       onSelect={(additive) => {
+                        if (cropping) return;
                         const selectionIds = selectionIdsForLayer(composition, layer.id);
                         if (additive) {
                           toggleManyLayerSelection(selectionIds);
@@ -1433,8 +1555,9 @@ export function Stage({ style }: { style?: CSSProperties }) {
                       compositionFrameRate={composition.frameRate}
                       shaderPreviewClock={shaderPreviewClock}
                       patterns={composition.patterns}
-                      allowInlineTextEditing={!isPlaying && !editingPath}
-                      editingInlineText={inlineTextEditingLayerId === layer.id}
+                      onClockDisplay={publishClockDisplay}
+                      allowInlineTextEditing={!isPlaying && !editingPath && !cropping}
+                      editingInlineText={!cropping && inlineTextEditingLayerId === layer.id}
                       inlineTextCaretPoint={
                         inlineTextEditingLayerId === layer.id
                           ? (inlineTextCaretPoint ?? undefined)
@@ -1458,7 +1581,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                       aria-hidden="true"
                     />
                   ))}
-                <CanvasLayoutOverlay composition={composition} zoom={zoom} />
+                {!cropping && <CanvasLayoutOverlay composition={composition} zoom={zoom} />}
                 {composition.crop ? (
                   <div className="canvas-output-crop" aria-hidden="true">
                     <div
@@ -1479,139 +1602,143 @@ export function Stage({ style }: { style?: CSSProperties }) {
               style={{ width: composition.width * zoom, height: composition.height * zoom }}
             />
           </div>
-          {moveableTarget && !isPlaying && !editingPath && !inlineTextEditingLayerId && (
-            <Moveable
-              key={isGroupSelection ? 'group-selection' : 'single-selection'}
-              ref={moveableRef}
-              target={moveableTarget}
-              dragTarget={
-                targetEl?.dataset.cropSelectionTarget
-                  ? layerRefs.current.get(targetEl.dataset.layerId!)
-                  : undefined
-              }
-              className={[
-                isGroupSelection && 'stage-moveable-group',
-                isPersistentGroup && 'stage-moveable-persistent-group',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              rootContainer={viewportRef}
-              useAccuratePosition
-              flushSync={flushSync}
-              transformOrigin={moveableTransformOrigin}
-              draggable
-              resizable={!isGroupSelection || isPersistentGroup}
-              rotatable={!isGroupSelection || isPersistentGroup}
-              rotateAroundControls={!isGroupSelection || isPersistentGroup}
-              scrollable
-              scrollContainer={viewportRef}
-              scrollThreshold={32}
-              scrollThrottleTime={16}
-              onScroll={({ scrollContainer, direction }) => {
-                scrollContainer.scrollLeft += (direction[0] ?? 0) * 16;
-                scrollContainer.scrollTop += (direction[1] ?? 0) * 16;
-              }}
-              controlPadding={16}
-              throttleDrag={0}
-              throttleResize={0}
-              throttleRotate={0}
-              keepRatio={false}
-              onDragStart={({ target, set }) => {
-                beginConstrainedDrag([target]);
-                set(currentTranslate(target));
-              }}
-              onDrag={({ target, transform, delta, inputEvent }) => {
-                const constrainAxis = shiftPressedRef.current || Boolean(inputEvent?.shiftKey);
-                applyConstrainedDrag([{ target, transform }], delta, constrainAxis);
-                if (!constrainAxis) applySnapping(target);
-                previewTransform(target);
-              }}
-              onDragEnd={({ target }) => commitTransform(target)}
-              onDragGroupStart={({ events }) => {
-                beginConstrainedDrag(events.map((event) => event.target));
-                for (const event of events) event.set(currentTranslate(event.target));
-              }}
-              onDragGroup={({ events, delta, inputEvent }) => {
-                applyConstrainedDrag(
-                  events,
-                  delta,
-                  shiftPressedRef.current || Boolean(inputEvent?.shiftKey),
-                );
-                for (const event of events) applySelectionTransform(event.target);
-                const primaryEvent = events.find(
-                  (event) => layerIdForTarget(event.target) === selectedLayerId,
-                );
-                if (primaryEvent) previewTransform(primaryEvent.target);
-              }}
-              onDragGroupEnd={({ events }) => commitGroupTransforms(events)}
-              onResizeGroup={({ events }) => {
-                for (const event of events) {
-                  const target = event.target as HTMLElement;
-                  target.style.width = `${event.width}px`;
-                  target.style.height = `${event.height}px`;
-                  target.style.transform = event.drag.transform;
-                  applySelectionTransform(event.target, true);
+          {moveableTarget &&
+            !isPlaying &&
+            !editingPath &&
+            !inlineTextEditingLayerId &&
+            !cropping && (
+              <Moveable
+                key={isGroupSelection ? 'group-selection' : 'single-selection'}
+                ref={moveableRef}
+                target={moveableTarget}
+                dragTarget={
+                  targetEl?.dataset.cropSelectionTarget
+                    ? layerRefs.current.get(targetEl.dataset.layerId!)
+                    : undefined
                 }
-                const primary = events.find(
-                  (event) => layerIdForTarget(event.target) === selectedLayerId,
-                );
-                if (primary) {
-                  previewTransform(primary.target, {
-                    width: primary.width,
-                    height: primary.height,
-                  });
+                className={[
+                  isGroupSelection && 'stage-moveable-group',
+                  isPersistentGroup && 'stage-moveable-persistent-group',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                rootContainer={viewportRef}
+                useAccuratePosition
+                flushSync={flushSync}
+                transformOrigin={moveableTransformOrigin}
+                draggable
+                resizable={!isGroupSelection || isPersistentGroup}
+                rotatable={!isGroupSelection || isPersistentGroup}
+                rotateAroundControls={!isGroupSelection || isPersistentGroup}
+                scrollable
+                scrollContainer={viewportRef}
+                scrollThreshold={32}
+                scrollThrottleTime={16}
+                onScroll={({ scrollContainer, direction }) => {
+                  scrollContainer.scrollLeft += (direction[0] ?? 0) * 16;
+                  scrollContainer.scrollTop += (direction[1] ?? 0) * 16;
+                }}
+                controlPadding={16}
+                throttleDrag={0}
+                throttleResize={0}
+                throttleRotate={0}
+                keepRatio={false}
+                onDragStart={({ target, set }) => {
+                  beginConstrainedDrag([target]);
+                  set(currentTranslate(target));
+                }}
+                onDrag={({ target, transform, delta, inputEvent }) => {
+                  const constrainAxis = shiftPressedRef.current || Boolean(inputEvent?.shiftKey);
+                  applyConstrainedDrag([{ target, transform }], delta, constrainAxis);
+                  if (!constrainAxis) applySnapping(target);
+                  previewTransform(target);
+                }}
+                onDragEnd={({ target }) => commitTransform(target)}
+                onDragGroupStart={({ events }) => {
+                  beginConstrainedDrag(events.map((event) => event.target));
+                  for (const event of events) event.set(currentTranslate(event.target));
+                }}
+                onDragGroup={({ events, delta, inputEvent }) => {
+                  applyConstrainedDrag(
+                    events,
+                    delta,
+                    shiftPressedRef.current || Boolean(inputEvent?.shiftKey),
+                  );
+                  for (const event of events) applySelectionTransform(event.target);
+                  const primaryEvent = events.find(
+                    (event) => layerIdForTarget(event.target) === selectedLayerId,
+                  );
+                  if (primaryEvent) previewTransform(primaryEvent.target);
+                }}
+                onDragGroupEnd={({ events }) => commitGroupTransforms(events)}
+                onResizeGroup={({ events }) => {
+                  for (const event of events) {
+                    const target = event.target as HTMLElement;
+                    target.style.width = `${event.width}px`;
+                    target.style.height = `${event.height}px`;
+                    target.style.transform = event.drag.transform;
+                    applySelectionTransform(event.target, true);
+                  }
+                  const primary = events.find(
+                    (event) => layerIdForTarget(event.target) === selectedLayerId,
+                  );
+                  if (primary) {
+                    previewTransform(primary.target, {
+                      width: primary.width,
+                      height: primary.height,
+                    });
+                  }
+                }}
+                onResizeGroupEnd={({ events }) =>
+                  commitGroupTransforms(events, {
+                    includeSize: true,
+                    skipParentedDescendants: false,
+                  })
                 }
-              }}
-              onResizeGroupEnd={({ events }) =>
-                commitGroupTransforms(events, {
-                  includeSize: true,
-                  skipParentedDescendants: false,
-                })
-              }
-              onResizeStart={({ target, dragStart, setOrigin }) => {
-                if (dragStart) dragStart.set(currentTranslate(target));
-                if (moveableTransformOrigin) setOrigin(moveableTransformOrigin);
-              }}
-              onResize={({ target, width, height, drag }) => {
-                target.style.width = `${width}px`;
-                target.style.height = `${height}px`;
-                // Keep authored relative origins relative while the box changes size.
-                if (moveableTransformOrigin) {
-                  target.style.transformOrigin = moveableTransformOrigin.join(' ');
+                onResizeStart={({ target, dragStart, setOrigin }) => {
+                  if (dragStart) dragStart.set(currentTranslate(target));
+                  if (moveableTransformOrigin) setOrigin(moveableTransformOrigin);
+                }}
+                onResize={({ target, width, height, drag }) => {
+                  target.style.width = `${width}px`;
+                  target.style.height = `${height}px`;
+                  // Keep authored relative origins relative while the box changes size.
+                  if (moveableTransformOrigin) {
+                    target.style.transformOrigin = moveableTransformOrigin.join(' ');
+                  }
+                  target.style.transform = drag.transform;
+                  previewTransform(target, { width, height });
+                }}
+                onResizeEnd={({ target }) => {
+                  const width = parseFloat((target as HTMLElement).style.width);
+                  const height = parseFloat((target as HTMLElement).style.height);
+                  commitTransform(target, { width, height });
+                }}
+                onRotateStart={({ target, set, dragStart }) => {
+                  const { rotation } = parseCssTransform((target as HTMLElement).style.transform);
+                  set(rotation);
+                  if (dragStart) dragStart.set(currentTranslate(target));
+                }}
+                onRotate={({ target, drag }) => {
+                  target.style.transform = drag.transform;
+                  previewTransform(target);
+                }}
+                onRotateEnd={({ target }) => commitTransform(target)}
+                onRotateGroup={({ events }) => {
+                  for (const event of events) {
+                    (event.target as HTMLElement).style.transform = event.drag.transform;
+                    applySelectionTransform(event.target);
+                  }
+                  const primary = events.find(
+                    (event) => layerIdForTarget(event.target) === selectedLayerId,
+                  );
+                  if (primary) previewTransform(primary.target);
+                }}
+                onRotateGroupEnd={({ events }) =>
+                  commitGroupTransforms(events, { skipParentedDescendants: false })
                 }
-                target.style.transform = drag.transform;
-                previewTransform(target, { width, height });
-              }}
-              onResizeEnd={({ target }) => {
-                const width = parseFloat((target as HTMLElement).style.width);
-                const height = parseFloat((target as HTMLElement).style.height);
-                commitTransform(target, { width, height });
-              }}
-              onRotateStart={({ target, set, dragStart }) => {
-                const { rotation } = parseCssTransform((target as HTMLElement).style.transform);
-                set(rotation);
-                if (dragStart) dragStart.set(currentTranslate(target));
-              }}
-              onRotate={({ target, drag }) => {
-                target.style.transform = drag.transform;
-                previewTransform(target);
-              }}
-              onRotateEnd={({ target }) => commitTransform(target)}
-              onRotateGroup={({ events }) => {
-                for (const event of events) {
-                  (event.target as HTMLElement).style.transform = event.drag.transform;
-                  applySelectionTransform(event.target);
-                }
-                const primary = events.find(
-                  (event) => layerIdForTarget(event.target) === selectedLayerId,
-                );
-                if (primary) previewTransform(primary.target);
-              }}
-              onRotateGroupEnd={({ events }) =>
-                commitGroupTransforms(events, { skipParentedDescendants: false })
-              }
-            />
-          )}
+              />
+            )}
         </div>
         <CanvasOutsideDimmer composition={composition} zoom={zoom} />
         <CanvasRulers
@@ -1619,6 +1746,12 @@ export function Stage({ style }: { style?: CSSProperties }) {
           zoom={zoom}
           viewportRef={viewportRef}
           stageOriginRef={stageOriginRef}
+        />
+        <CanvasCropOverlay
+          viewportRef={viewportRef}
+          pasteboardRef={pasteboardRef}
+          layerRefs={layerRefs}
+          zoom={zoom}
         />
       </div>
       {shaderDrop && shaderDropChoices && (
@@ -1656,7 +1789,6 @@ export function Stage({ style }: { style?: CSSProperties }) {
           ]}
         />
       )}
-      <LayerCropDialogHost />
       {objectMenu && (
         <ContextMenu
           x={objectMenu.x}
@@ -1666,7 +1798,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
           items={[
             {
               id: 'crop',
-              label: 'Crop…',
+              label: 'Crop',
               disabled:
                 !objectMenu.layerIds.length ||
                 composition.layers.some(

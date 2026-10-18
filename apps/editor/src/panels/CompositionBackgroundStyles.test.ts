@@ -81,7 +81,8 @@ describe('Canvas Brand Kit backgrounds', () => {
     expect(html).toContain('Canvas background style');
     expect(html).toContain('Night gradient');
     expect(html).toContain('Background paint');
-    expect(html).toContain('Inherited');
+    expect(html).toContain('aria-label="inherited background style"');
+    expect(html).toContain('title="inherited: Broadcast Master"');
     expect(html).not.toContain('inspector-background-color');
     expect(html).not.toContain('Use gradient, shader or media paint');
     expect(html).toContain('This is the exported canvas background');
@@ -92,6 +93,10 @@ describe('Canvas Brand Kit backgrounds', () => {
     state.origin = 'overridden';
     const html = render();
     expect(html).toContain('aria-label="Reset background to inherited style"');
-    expect(html).toContain('Override');
+    expect(html).toContain('aria-label="overridden background style"');
+    expect(html).toContain('title="overridden: Broadcast Master"');
+    expect(html).not.toMatch(
+      /<button[^>]*aria-label="Reset background to inherited style"[^>]*disabled/,
+    );
   });
 });

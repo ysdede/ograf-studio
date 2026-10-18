@@ -21,12 +21,33 @@ import {
 import { useProjectStore } from '../state/projectStore';
 import { useSelectionStore } from '../state/selectionStore';
 import { selectionIdsForLayer } from '../canvas/groupSelection';
+import { openComponentEditor } from './ComponentEditorDialog';
+import { toggleSceneTreeNodeVisibility } from '../state/projectSetSession';
+
+function SceneVisibilityIcon({ visible = true }: { visible?: boolean }) {
+  return (
+    <svg viewBox="0 0 18 18" aria-hidden="true">
+      <path
+        d="M1.7 9c1.45-2.55 4.05-4.25 7.3-4.25s5.85 1.7 7.3 4.25c-1.45 2.55-4.05 4.25-7.3 4.25S3.15 11.55 1.7 9Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
+      <circle cx="9" cy="9" r="2.1" fill="currentColor" />
+      {!visible && <path d="M3 3 15 15" stroke="currentColor" strokeWidth="1.5" />}
+    </svg>
+  );
+}
 
 function SceneIcon({ kind }: { kind: ProjectSetSceneNode['kind'] }) {
   const file =
-    kind === 'template' || kind === 'field' || kind === 'control' || kind === 'media-cue';
+    kind === 'template' ||
+    kind === 'field' ||
+    kind === 'control' ||
+    kind === 'media-cue' ||
+    kind === 'component-source-layer';
   const path =
-    kind === 'asset-instance'
+    kind === 'asset-instance' || kind === 'component-instance'
       ? 'M6 10 4 12a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0M10 6l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0M5 11l6-6'
       : kind === 'layer'
         ? 'm8 1 7 4-7 4-7-4 7-4M1 8l7 4 7-4M1 11l7 4 7-4'
@@ -66,6 +87,7 @@ export function SceneTreeExplorer({
   const root = useMemo(() => {
     const tree = buildProjectSetSceneTree({
       ...set,
+      activeTemplateId,
       templates: set.templates.map((template) =>
         template.id === activeTemplateId ? { ...template, project: activeProject } : template,
       ),
@@ -83,6 +105,7 @@ export function SceneTreeExplorer({
   const [editingSetName, setEditingSetName] = useState(false);
   const [setNameDraft, setSetNameDraft] = useState('');
   const [setNameError, setSetNameError] = useState('');
+  const [visibilityError, setVisibilityError] = useState('');
   const setNameInputRef = useRef<HTMLInputElement>(null);
   const cancelSetNameRef = useRef(false);
   useEffect(() => {
@@ -115,6 +138,7 @@ export function SceneTreeExplorer({
     setSharedOpen(false);
     setEditingSetName(false);
     setSetNameError('');
+    setVisibilityError('');
   }, [root.id]);
 
   const syncSelection = useCallback(() => {
@@ -177,6 +201,41 @@ export function SceneTreeExplorer({
     if (node.kind === 'control' || node.kind === 'controls' || node.kind === 'asset-slot')
       setSharedOpen(true);
     onActivate(node);
+    if (
+      (node.kind === 'component-asset' ||
+        node.kind === 'component-source-layer' ||
+        node.targetKind === 'component-layer') &&
+      node.componentId &&
+      node.compositionId
+    ) {
+      const state = useProjectStore.getState();
+      if (state.activeCompositionId === node.compositionId)
+        openComponentEditor(
+          {
+            compositionId: node.compositionId,
+            componentId: node.componentId,
+            sourceLayerId: node.sourceLayerId,
+          },
+          treeRef.current?.ownerDocument,
+        );
+    } else if (node.kind === 'component-instance' && node.instanceId) {
+      const state = useProjectStore.getState();
+      const composition = state.project.compositions.find(
+        (item) => item.id === state.activeCompositionId,
+      );
+      useSelectionStore
+        .getState()
+        .selectMany(
+          composition?.layers
+            .filter(
+              (layer) =>
+                layer.componentLink?.instanceId === node.instanceId &&
+                layer.componentLink?.componentId === node.componentId,
+            )
+            .map((layer) => layer.id) ?? [],
+        );
+    } else if (node.kind === 'layer' && node.instanceId && node.targetId)
+      useSelectionStore.getState().select(node.targetId);
   };
   const navigate = (
     event: KeyboardEvent<HTMLDivElement>,
@@ -245,6 +304,15 @@ export function SceneTreeExplorer({
           ↔
         </button>
       </div>
+      <div className="scene-tree-columns" aria-hidden="true">
+        <span className="scene-tree-z-order" title="Z-order: higher numbers appear in front">
+          Z
+        </span>
+        <span className="scene-tree-visibility-heading" title="Visibility">
+          <SceneVisibilityIcon />
+        </span>
+        <span>Object</span>
+      </div>
       <div className="scene-tree-scroll">
         <div
           role="tree"
@@ -272,8 +340,7 @@ export function SceneTreeExplorer({
                 aria-expanded={hasChildren ? isExpanded : undefined}
                 aria-selected={node.id === selectedId}
                 tabIndex={node.id === focusId ? 0 : -1}
-                className={`scene-tree-row kind-${node.kind}${node.id === selectedId ? ' is-selected' : ''}${isActive ? ' is-active-template' : ''}`}
-                style={{ paddingLeft: 5 + depth * 16 }}
+                className={`scene-tree-row kind-${node.kind}${node.id === selectedId ? ' is-selected' : ''}${isActive ? ' is-active-template' : ''}${node.isVisible === false ? ' is-hidden' : ''}`}
                 title={node.referencePath ? `${node.label} · ${node.referencePath}` : node.label}
                 onClick={() => activate(node)}
                 onContextMenu={(event) => {
@@ -301,58 +368,109 @@ export function SceneTreeExplorer({
                 }}
                 onKeyDown={(event) => navigate(event, item, index)}
               >
-                <button
-                  type="button"
-                  className="scene-tree-chevron"
-                  tabIndex={-1}
-                  disabled={!hasChildren || searching}
-                  onDoubleClick={(event) => event.stopPropagation()}
-                  aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${node.label}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    toggle(node.id);
-                  }}
+                <span
+                  className="scene-tree-z-order"
+                  title={
+                    node.zOrder === undefined
+                      ? undefined
+                      : `Z-order ${node.zOrder} · Higher numbers appear in front`
+                  }
+                  aria-label={node.zOrder === undefined ? undefined : `Z-order ${node.zOrder}`}
                 >
-                  {hasChildren ? (isExpanded ? '▾' : '▸') : ''}
-                </button>
-                <SceneIcon kind={node.kind} />
-                {node.kind === 'set' && editingSetName ? (
-                  <input
-                    ref={setNameInputRef}
-                    className="scene-tree-name-input"
-                    aria-label="Template set name"
-                    aria-invalid={!!setNameError}
-                    value={setNameDraft}
-                    onClick={(event) => event.stopPropagation()}
+                  {node.zOrder ?? ''}
+                </span>
+                {node.isVisible === undefined ? (
+                  <span />
+                ) : (
+                  <button
+                    type="button"
+                    className="scene-tree-visibility"
+                    aria-label={`${node.label} visibility`}
+                    aria-pressed={node.isVisible}
+                    title={`${node.isVisible ? 'Hide' : 'Show'} ${node.label}`}
+                    disabled={!node.templateId || !node.compositionId}
                     onDoubleClick={(event) => event.stopPropagation()}
-                    onChange={(event) => {
-                      setSetNameDraft(event.currentTarget.value);
-                      setSetNameError('');
-                    }}
-                    onBlur={commitSetRename}
-                    onKeyDown={(event) => {
+                    onKeyDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
                       event.stopPropagation();
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        commitSetRename();
-                      } else if (event.key === 'Escape') {
-                        event.preventDefault();
-                        cancelSetNameRef.current = true;
-                        setEditingSetName(false);
-                        setSetNameError('');
+                      try {
+                        toggleSceneTreeNodeVisibility(node);
+                        setVisibilityError('');
+                      } catch (cause) {
+                        setVisibilityError(
+                          cause instanceof Error
+                            ? cause.message
+                            : 'Could not change object visibility.',
+                        );
                       }
                     }}
-                  />
-                ) : (
-                  <span className="scene-tree-name">{node.label}</span>
+                  >
+                    <SceneVisibilityIcon visible={node.isVisible} />
+                  </button>
                 )}
-                {node.kind === 'set' || node.kind === 'template' ? (
-                  <span className="scene-tree-badge">
-                    {node.kind === 'set' ? 'Template Set' : 'Template'}
-                  </span>
-                ) : null}
-                {isActive ? <span className="scene-tree-badge">Active</span> : null}
-                {node.inherited === false ? <span className="scene-tree-badge">Local</span> : null}
+                <div className="scene-tree-object" style={{ paddingLeft: depth * 16 }}>
+                  <button
+                    type="button"
+                    className="scene-tree-chevron"
+                    tabIndex={-1}
+                    disabled={!hasChildren || searching}
+                    onDoubleClick={(event) => event.stopPropagation()}
+                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${node.label}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggle(node.id);
+                    }}
+                  >
+                    {hasChildren ? (isExpanded ? '▾' : '▸') : ''}
+                  </button>
+                  <SceneIcon kind={node.kind} />
+                  {node.kind === 'set' && editingSetName ? (
+                    <input
+                      ref={setNameInputRef}
+                      className="scene-tree-name-input"
+                      aria-label="Template set name"
+                      aria-invalid={!!setNameError}
+                      value={setNameDraft}
+                      onClick={(event) => event.stopPropagation()}
+                      onDoubleClick={(event) => event.stopPropagation()}
+                      onChange={(event) => {
+                        setSetNameDraft(event.currentTarget.value);
+                        setSetNameError('');
+                      }}
+                      onBlur={commitSetRename}
+                      onKeyDown={(event) => {
+                        event.stopPropagation();
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          commitSetRename();
+                        } else if (event.key === 'Escape') {
+                          event.preventDefault();
+                          cancelSetNameRef.current = true;
+                          setEditingSetName(false);
+                          setSetNameError('');
+                        }
+                      }}
+                    />
+                  ) : (
+                    <span className="scene-tree-name">{node.label}</span>
+                  )}
+                  {node.kind === 'set' || node.kind === 'template' ? (
+                    <span className="scene-tree-badge">
+                      {node.kind === 'set' ? 'Template Set' : 'Template'}
+                    </span>
+                  ) : null}
+                  {isActive ? <span className="scene-tree-badge">Active</span> : null}
+                  {node.kind === 'component-asset' ||
+                  node.kind === 'component-source-layer' ||
+                  node.kind === 'component-instance' ? (
+                    <span className="scene-tree-badge">
+                      {node.kind === 'component-instance' ? 'Instance' : 'Source'}
+                    </span>
+                  ) : null}
+                  {node.inherited === false ? (
+                    <span className="scene-tree-badge">Local</span>
+                  ) : null}
+                </div>
               </div>
             );
           })}
@@ -375,7 +493,8 @@ export function SceneTreeExplorer({
         ) : null}
       </div>
       <div className="scene-tree-status" aria-live="polite">
-        {setNameError ||
+        {visibilityError ||
+          setNameError ||
           error ||
           `${visible.length} items · ${standalone ? 'Template' : 'Template Set'}`}
       </div>

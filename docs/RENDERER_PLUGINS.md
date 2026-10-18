@@ -163,6 +163,34 @@ animations. Backward and repeated seeks must produce the same output. Update cha
 `update()`; retain Studio's existing binding and update-animation semantics. Certification checks
 the actual exported renderer, including non-real-time seeks when requested.
 
+### Optional chart feature contracts
+
+The optional manifest `chartFeatures` array advertises supported extensions:
+`presentation-v1`, `canonical-data-v1`, `morph-update-v1`, and `mark-paint-v1`. Saved charts that
+use an extension require that exact provider feature; an older pin is not replaced automatically.
+
+`mark-paint-v1` supports the standard optional `ChartElement.fill` paint. When it is defined,
+`renderAtFrame()` draws the chart's base axes/grid without chart marks. The renderer must also
+implement this synchronous method, using the same sampled geometry:
+
+```ts
+renderMarkLayers(mask: HTMLCanvasElement, foreground: HTMLCanvasElement): void;
+```
+
+Clear/resize both supplied canvases to the rendered output dimensions on each sample. Draw only
+mark-fill coverage into the mask's alpha; exclude axes, grid, text and borders. Draw outlines,
+point details and value labels into the foreground with mark interiors transparent. Studio
+composites the native solid/gradient/shader/media paint between the base and foreground. Without
+`fill`, retain ordinary dataset colors and legacy gradients. Unsupported features or a missing
+`renderMarkLayers()` implementation fail rendering rather than treating the whole canvas as a
+paint mask.
+
+Shader paints use the normal composition clock and WebGL requirements. Media paints retain their
+existing muted playback, live-source readiness and real-time-only restrictions. Test transparent
+paints as well as opaque ones: a transparent fill must not reveal a duplicate original mark below
+it. Backward/repeated frame samples and data morphs must produce matching coverage and labels.
+Publish new provider bytes as a new reviewed snapshot; keep existing trusted pins unchanged.
+
 Bundle dependencies into `renderer.js`: imports, re-exports from other modules, dynamic imports,
 and `import.meta` are rejected. Network dependencies are not part of the supported portable
 contract. Limits are 2 MiB of source, 128 KiB of license text, and 64 KiB of manifest text; an

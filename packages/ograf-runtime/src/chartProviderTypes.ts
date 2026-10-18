@@ -8,6 +8,10 @@ import type {
 export interface ChartRenderer {
   renderAtFrame(frame: number): void;
   update(element: ChartElement): void;
+  /** Optional explicit Take replay; data morph providers otherwise retain their update origin. */
+  resetAnimation?(): void;
+  /** Paint override coverage and foreground only; never axes/grid in the mask. */
+  renderMarkLayers?(mask: HTMLCanvasElement, foreground: HTMLCanvasElement): void;
   dispose(): void;
 }
 

@@ -92,36 +92,53 @@ text finishes, transparent overlays, and the effect-only **Signal Glitch**. Buil
 
 ## File types
 
-| File                      | Purpose                              | How to open it                                                                                         |
-| ------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `.ogs`                    | Editable OGraf Studio source         | **File → Open Template**                                                                               |
-| `.ogp`                    | Editable set of `.ogs` templates     | **File → Open Template Set**                                                                           |
-| Remote `.ogs` URL         | Public/CORS-enabled editable source  | **File → Open Template from URL**                                                                      |
-| `.ograf.zip`              | Certified playout package            | **File → Import OGraf** for best-effort editable conversion, or extract it for an OGraf player/devtool |
-| `.ograf-set.zip`          | Bundle of certified template outputs | **File → Export All Templates…**                                                                       |
-| Loose OGraf package files | Manifest, `main.js`, and resources   | Select them together with **File → Import OGraf**                                                      |
-| SVG and raster images     | Reusable image assets                | **Add Image** above the canvas, or drop files onto the canvas                                          |
-| Lottie `.json`            | Looping vector animation layer       | **+ Lottie JSON** above the canvas                                                                     |
+| File                       | Purpose                                          | How to open it                                                                                         |
+| -------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `.ogs`                     | Editable document with one or multiple templates | **File → Open Template**                                                                               |
+| `.ogp`                     | Legacy editable template-set archive             | **File → Open Template** or **Open Template Set**                                                      |
+| Remote `.ogs` / `.ogp` URL | Public/CORS-enabled editable document            | **File → Open Template from URL**                                                                      |
+| `.ograf.zip`               | Certified playout package                        | **File → Import OGraf** for best-effort editable conversion, or extract it for an OGraf player/devtool |
+| `.ograf-set.zip`           | Bundle of certified template outputs             | **File → Export All Templates…**                                                                       |
+| Loose OGraf package files  | Manifest, `main.js`, and resources               | Select them together with **File → Import OGraf**                                                      |
+| SVG and raster images      | Reusable image assets                            | **Add Image** above the canvas, or drop files onto the canvas                                          |
+| Lottie `.json`             | Looping vector animation layer                   | **+ Lottie JSON** above the canvas                                                                     |
 
 An `.ogs` file is not an OGraf manifest and should not be opened directly in an OGraf playout
 tool. A `.ograf.zip` is the deployable output, but arbitrary third-party JavaScript cannot always be
 reconstructed as editable layers. The import report lists everything recovered, defaulted, or lost.
 
-The Open dialog offers separate **OGS project files** (`*.ogs`), **JSON files** (`*.json`), and
+The Open dialog offers **OGraf Studio documents** (`*.ogs`, `*.ogp`, `*.ogeproj`), **JSON files** (`*.json`), and
 **All files** (`*.*`) filters in browsers with native file picker support.
-Opening remains backward-compatible with legacy `.ogeproj` and `.ogeproj.json` source files. New
-browser downloads, picker saves, reference templates, and MCP saves use `.ogs` exclusively.
+Opening remains backward-compatible with legacy `.ogp`, `.ogeproj` and `.ogeproj.json` files.
+Standalone templates retain JSON source; template sets use a ZIP container with the same `.ogs`
+extension. Studio detects contents automatically, preserving every member of a multi-template file.
 
 ### Template sets
 
 Use **File → New Template Set** to start a set from the open project. **Add .ogs Template…** adds
-another editable source; **Save Template Set…** writes one portable `.ogp` containing the child `.ogs`
-files, shared controls, and set assets. Each child source remains independently editable.
+another editable source; **Save Template Set…** writes one portable `.ogs` containing template
+sources, shared controls and dependencies. Compact saves store identical font/resource bytes and set
+component sources once. Opening restores complete editable templates with the same IDs, bindings,
+animation and overrides. Extracted compact member files require the set's shared data; use **Save
+Template** or **Export All Templates…** for independent output.
+Saving shows template/resource/compression progress and runs archive generation in a worker, so
+the editor and its bridge can keep responding. Edits made during saving remain in the open document.
 
 A new set starts as **Untitled Template Set**. Double-click its root in Scene Tree, or select it
-and press **F2**, to rename the set. Saving the `.ogp` under a different filename updates the set
+and press **F2**, to rename the set. Saving the set `.ogs` under a different filename updates the set
 name and the archive's root. Saving a child `.ogs` updates that template's name; the container keeps
 its own name. Scene Tree labels roots as **Template Set** or **Template** to show the document type.
+
+Compact sets use archive schema 6. Choose compatible storage when sharing with a version that reads
+schema 5: that copy retains the older archive layout and can be larger; newer features are not
+down-converted. Current Studio still
+opens older schema 1–5 sets. Older Studio versions that expect JSON `.ogs` cannot read any
+multi-template `.ogs` archive.
+**Export Legacy Template Set (.ogp)…** writes a separate copy for versions with `.ogp` support:
+component instances become ordinary editable layers, preserving appearance, IDs, tracks, bindings
+and dependencies. The open linked set is unchanged. Other newer features are not down-converted;
+the receiving version must support them. **Add .ogs Template…** accepts a single template only;
+open a multi-template document as a set to retain all members.
 
 The **Templates** pane switches the canvas between set members. Drag a thumbnail above or below another
 to reorder templates; the insertion line shows the drop position. The active template and its edits
@@ -138,6 +155,9 @@ The explorer follows the active template and selected layer, and works with stan
 It shows
 the set's templates, compositions, layer hierarchy, data fields, media cues, asset definitions, and
 asset instances. Selecting an asset instance navigates to its owning layer when applicable.
+The first column shows **Z-order**, starting at 1; higher numbers appear in front. The eye column
+shows or hides an object. Component instance eyes control all their layers, and source-layer eyes
+edit the parent component, propagating to instances that inherit visibility. These changes support Undo.
 
 Expand **Shared controls and asset slots** in Scene Tree to define parent controls and shared
 assets. Add a shared control from a template data field, then link compatible fields in other
@@ -152,23 +172,29 @@ not saved. Each `.ograf.zip` remains a regular OGraf playout package.
 ### Cropping
 
 Select any visual layer, including rectangles, shaders, patterns, text, and images, then choose
-**Properties → Crop → Crop…** or right-click it and choose **Crop…**. Select a group or several layers
-to crop them with one rectangle. Draw the retained region or enter pixel values and choose
-**Apply crop**. The layer remains at its original position and size; only the visible area is trimmed.
+**Properties → Crop → Crop** or right-click it and choose **Crop**. Select a group or several layers
+to crop them with one rectangle. Crop handles appear directly on the canvas: drag an edge or corner
+to resize the retained region, or drag inside it to move it. **C** starts cropping the selection, or
+the canvas when nothing is selected. The crop toolbar shows the retained dimensions. Press **Enter**
+or choose **Apply** to save; **Escape** or **Cancel** discards the adjustment. Arrow keys move the crop
+by one pixel; hold **Shift** for ten pixels. A focused handle resizes its edge with the same keys.
+The layer remains at its original position and size; only the visible area is trimmed.
 **Reset Crop** in Properties or the context menu restores the complete layer. Crops follow the
 layer's transforms and remain independent of Animate In / Out wipes.
 
-For an image, image sequence, or Media paint, **Crop Source…** trims and fits the source inside the
-existing layer frame. Video cues also
-offer cropping under **Video target**. Draw a crop rectangle, drag its handles, or enter percentages;
-**Apply crop** saves it. **Reset crop** restores the complete source. The original asset is preserved,
-and the crop stays on that layer or media instance. **Contain**, **Cover**, and **Stretch** determine
-how the cropped region fits into the layer's existing frame.
+For an image, image sequence, or Media paint, **Crop Source** shows the full source on the canvas
+with adjustable crop handles. Video cues also offer this control under **Video target**. Apply or
+cancel from the same crop toolbar; **Reset crop** in Properties restores the complete source.
+The original asset is preserved, and the crop stays on that layer or media instance. **Contain**,
+**Cover**, and **Stretch** determine how the cropped region fits into the layer's existing frame.
+When cropping a component's source paint, the component editor temporarily hides and returns after
+applying or cancelling the crop.
 
-Use **Crop Canvas…** above the canvas to choose an output region in pixels. The authoring canvas and
-animation coordinates stay unchanged; the shaded area is excluded from output. Preview, thumbnails,
-and OGraf export use the cropped dimensions. Choose **Reset** and **Apply crop** to restore the full
-canvas. Crop changes are undoable and are stored in `.ogs` and `.ogp` documents.
+With no layer selected, use **Properties → Composition → Crop Canvas** to adjust the output region
+directly on the canvas. The authoring canvas and animation coordinates stay unchanged; the shaded
+area is excluded from output. Preview, thumbnails, and OGraf export use the cropped dimensions.
+Choose **Reset** and **Apply** in the crop toolbar to restore the full canvas. Crop changes are
+undoable and stored in `.ogs` documents and legacy `.ogp` sets.
 
 ### Template set preferences
 
@@ -186,7 +212,7 @@ editing a field creates an **Overridden** value for that property only. Click **
 the current value without changing it, or **Reset** to follow the set again. Other properties keep
 inheriting. Whole-template opt-out remains available.
 Each template keeps its own guides and timeline folders. Defaults and inheritance choices are saved
-in `.ogp` files and autosaves.
+in set `.ogs` documents, legacy `.ogp` files and autosaves.
 
 ### Master Brand Kit
 
@@ -224,7 +250,7 @@ and always render beneath artwork.
 Media backgrounds are muted and real-time-only. Imported clips and live tags use the same playback
 and renderer requirements as object Media paints. Webcam preview starts only when explicitly
 requested; device selection and camera frames never enter saved source. Shared clip/font bytes are
-stored once in `.ogp` and restored on opening; save/export individual templates through Studio to
+stored once in set `.ogs` archives and restored on opening; save/export individual templates through Studio to
 get resolved self-contained assets. The generated CSS view includes typography and static paints;
 GLSL/video/live backgrounds use the OGraf paint renderer, not CSS URLs or an external stylesheet.
 
@@ -274,9 +300,10 @@ as non-blocking playout warnings because both configurations remain legal OGraf 
 
 ### Remote project URLs
 
-Use **File → Open Template from URL** to download editable `.ogs` source from an absolute HTTP or HTTPS URL. OGraf
+Use **File → Open Template from URL** to download editable `.ogs` documents or legacy `.ogp` sets from an absolute HTTP or HTTPS URL. OGraf
 Studio sends no credentials, follows only HTTP(S) redirects, limits the response to 32 MiB, parses
-and validates the source before loading, and asks before replacing the current project. The remote
+and validates the source before loading, and asks before replacing the current document. Archives
+retain the whole set and use the local reader's integrity checks. The remote
 server must allow browser CORS access.
 
 A public GitHub repository is suitable storage. Use the raw-file URL, not the normal `/blob/` page:
@@ -504,35 +531,161 @@ bound content, so a longer live name moves following siblings and grows the pare
 same deterministic solver runs on the Studio canvas and in exported realtime and non-realtime
 playback; nested Auto layout containers move with their descendants.
 
+### Modifiers
+
+Open **Window → Modifiers**. The compact pane docks beside Properties and can also float or open
+in a separate window. Select one object, choose **+ Add Modifier**, then select a behavior:
+
+- **Max Text Width** caps a text object's measured width. **Squeeze** compresses horizontally
+  without changing letter height; **Shrink** scales proportionally, respecting Minimum Font Size.
+- **Auto Size** fits an object to a referenced object or group. Choose Width, Height or Both,
+  padding, optional size limits and the anchor that stays in place.
+- **Auto Follow** attaches an object to a referenced edge or anchor. Right, Left, Above, Below and
+  Center presets provide useful starting points; offsets control the remaining spacing.
+- **Hide on Empty** reads text/image content or a data field and hides the owner or a chosen
+  object/group. Whitespace handling and inversion are explicit. Numeric zero and false are not empty.
+- **Grid Arrange** places the selected object's child objects (parent them in the Scene tree) in
+  rows and columns. Set Columns, Rows (0 = as many as needed), Spread X/Y (distance between
+  neighbouring cells), the start corner and whether to fill across rows or down columns. Children
+  beyond Columns × Rows are hidden. Each child's own children move with it.
+- **Radial Arrange** places the child objects around the object's center. Count (0 = all), Inner
+  Radius, Start/End Angle (0° = right, 90° = down; a full 360° spaces them evenly, an open arc runs
+  end to end) and **Point outward** with a Base Rotation. Advanced adds rings between Inner and
+  Outer Radius, an Equal or Radiate (spokes) arrangement and Start from outer. Animate Start and End
+  Angle together to spin a carousel.
+- **Justify** aligns the combined bounds of the visible children to the object's box: Left,
+  Center or Right and Top, Center or Bottom, with offsets. Place it below Grid or Radial Arrange
+  so the arrangement re-centers when a child is hidden.
+- **Look At** rotates the object around its transform origin so its right side (X axis) or bottom
+  side (Y axis) faces another object or group; Flip and Rotation Offset adjust the result.
+- **Spline Path** moves the object along a path layer. It is the same link as Properties → Motion
+  path: animate Progress (◇ opens it in the Timeline), choose Follow path direction and set a Base
+  Orientation that is added to the path direction, plus X/Y offsets.
+
+To build a row like a team line-up, draw a background, parent the cards to it, add Grid Arrange
+with one row and the card pitch as Spread X, then Justify → Center. Hiding a card (hide its label
+too, because visibility is not inherited) closes the gap and keeps the row centered.
+
+For a smart lower-third, cap the title's width, size its backing to the title, and attach the logo
+to the backing with Auto Follow. Add Hide on Empty to hide an optional subtitle and its backing
+together when the subtitle is cleared. Manual text and bound-data edits both update the result.
+
+Each card can be bypassed, reset, duplicated, moved or removed. Duplicates start disabled to avoid
+two behaviors driving the same size/position. Numeric controls have **Timeline** and **Data**
+shortcuts. Reordering retains their stable animation/binding paths. Properties indicates when a
+modifier drives the rendered result; authored base values remain editable, and bypass restores them.
+On a bound numeric parameter, runtime data takes precedence over its animation keys.
+
+The same dependency-ordered evaluator is included in exported playback. Cycles, missing references,
+guide references and conflicting geometry drivers are rejected. Auto Size/Follow cannot also own
+geometry driven by a Motion Path or Auto Layout in this first version; Max Text Width can take
+part in a flow. Group references and hide targets are supported. Grid/Radial Arrange and Justify
+cannot be combined with the same object's Auto Layout, and an arranged child cannot also follow a
+Motion Path or another position modifier. Look At cannot be combined with an oriented Motion Path.
+Radial Arrange and Look At work in the 2D canvas plane; there is no 3D depth or camera.
+
 ### Visual rules
 
 Open the dockable **Rules** pane from the Window menu to edit ordered rules across the composition;
 optionally filter to the selected object, which also lists rules on other objects that change it.
-Its default undocked width is 800 px; a saved custom width is preserved. If the composition has no
-Data fields, **+ Add Rule** creates a text condition field automatically; enter its value in the
-Data pane or through playout data to activate the new rule.
+The left sidebar lists object rules with search, summaries and status. Select a rule to edit it
+on the right. Rules have **Trigger (WHEN)**, **Conditions (IF)** and **Actions (THEN)** sections,
+preserving the **When → Condition → Then → Action → Target** order. **Options** and **Timing**
+stay collapsed until needed. Each rule has an editable name; **Active / Paused**, Duplicate and
+Delete live in the rule list. Less-used commands remain in the overflow menu.
 
-**Conditions.** A data condition compares a field with a value or, through the **value** menu, with
+Choose **+ New rule** to create and open a rule immediately on the selected editable object, or
+the first editable scene object when none is selected. Edit **When**, **Only if** and **Then** in
+the main editor. New rules start with a data condition; if no data field exists, one is created
+with the rule. New rules are named **Rule #1**, **Rule #2**, and so on across the template.
+Use **Target** above **When** to move a rule to another editable object or group. The selector
+uses the same object/group list as action targets. Conditions and actions are preserved;
+implicit self actions follow the owner, applying to every member when the owner is a group.
+Explicit action targets stay unchanged. A group rule runs once for data/playout events, and
+pointer events on any member can trigger it. Each action's **Target** still chooses what that
+action changes. Undo restores the previous owner or removes a newly created rule.
+
+The rule list holds each rule's **Active** checkbox, **Duplicate** and **Delete** controls.
+Drag the divider between the list and settings to resize them; the split is saved locally with
+the UI layout. The divider also supports arrow keys, Home/End and double-click to reset.
+
+Template lanes, entry and exit timing, shared elements and make-room behavior are authored in the
+**Transitions** pane. Rules can issue Take, Update, Out and Clear commands to those lanes.
+
+**Conditions.** A data rule's comparison sits on the **When** row, so the rule reads like a
+sentence — _When Name is not empty_ — and **Only if** holds only extra conditions (**Always** when
+there are none). A comparison checks a field against a value or, through the **value** menu,
 another field — for example _Home score_ **Greater than** _Away score_. Operators cover equality,
 numeric comparison (**Greater than**, **At least**, **Less than**, **At most**, **Between**), text
 (**Contains**, **Starts with**, **Ends with**, **Is one of** a comma-separated list), emptiness, and
 **Changed** / **Increased** / **Decreased**. Equality treats `5` and `"5"`, and `true` and `"true"`,
-as the same value; **Aa** makes text comparisons ignore letter case. **+ and / or** adds more
+as the same value; **Aa** makes text comparisons ignore letter case. **+ Add condition** adds more
 conditions, combined with **and** or **or**. Inside a runtime collection prototype, a condition on
 the collection's field reads that row's own item, so each row can colour itself.
 
-**Triggers.** Beside **Data condition**, a rule can start from the pointer — **While hovered**,
-**Clicked**, **Double-clicked**, **Mouse over**, **Mouse leave** — or from playout: **Played in**
+Choose **Mouse X** or **Mouse Y** in a comparison to use the pointer's position in composition
+pixels, measured from the composition's top-left corner. They are available as the primary
+**When** condition, an **Only if** condition, or a comparison operand. Values become available
+when the pointer enters the preview and update as it moves; mouse conditions are false before
+entry and after leaving. Change operators require an earlier known position. Use **Preview &
+Export** or interactive exported playback to try them. They are virtual Rules inputs, not data
+fields or OGraf GDD controls, and non-real-time playback has no live mouse input.
+
+**Triggers.** Beside **Data condition**, a rule can start from the mouse. **While hovered** is a
+state: its changes hold while the pointer is over the object and undo themselves when it leaves.
+**Mouse enters**, **Mouse leaves**, **Mouse pressed**, **Mouse released**, **Clicked** and
+**Double-clicked** happen once, and their changes stay until another rule changes them. A rule can
+also start from playout: **Played in**
 (the first step is reached), **Step reached** (a chosen step or any step), **Taken out**, or
-**Custom action ran**. On these triggers, **+ condition** adds an _only if_ guard, and **after N fr**
+**Custom action ran**. On these triggers, **+ Add condition** adds an _only if_ guard, and **after N fr**
 delays the actions.
 
-**Actions.** A rule can show, hide or (on event triggers) toggle an object; set bindable visual,
+**Actions.** Choose **Show object**, **Hide object** or, on event triggers, **Toggle object
+visibility**; a rule can also set bindable visual,
 effect or exposed shader properties; trigger a custom action or shader-animation action; play a
 Sound Event; or start an audio/video/live Media Cue. Show/hide/toggle and property actions change
 the rule's own object by default; choose another object in the target menu to build tabs,
-reveal panels, or winner highlights. **fade N fr** fades visibility and **over N fr** animates
+reveal panels, or winner highlights. The target menu tags each entry **object** or **group**: a
+group (made with **Edit → Group**) applies the action to every object in it. **fade N fr** fades visibility and **over N fr** animates
 numeric and colour property values instead of switching them.
+Object actions are numbered in authored order, with Move up, Move down, Duplicate and Remove
+controls. Later actions writing the same property win. Media and custom actions can overlap;
+their numbers do not imply that one waits for the previous action to finish.
+
+**Conditional size and position.** A property action offers **Position X**, **Position Y**,
+**Width** and **Height** in pixels. These set the object's actual position or dimensions while the
+rule holds, so changing a panel's height also resizes its masking and clipping geometry. Use
+**Move horizontally** or **Move vertically** for an offset added to the animation instead.
+Coordinates must be finite numbers; sizes must also be zero or more. Older templates whose rules
+use `x`, `y`, `width` or `height` already use this behavior without re-authoring. Auto layout,
+modifiers, masks and crops continue to operate on the resulting geometry. Explicit shared-element
+values controlled by **Transitions** keep priority over a rule targeting the same channel.
+
+**Playout actions.** In **Then**, choose **Take**, **Update**, **Out** or **Clear** from the
+**Playout** section, then choose a **Lane**. Configure the lane and its templates in **Transitions**
+first. These actions use the same transition planner as Preview & Export and exported packages;
+entry/exit timing, make-room resizing, shared elements and **Take out with** dependencies stay in
+Transitions.
+
+| Action     | Target and result                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Take**   | Choose a template in the lane. It goes on air through its configured transition.                                    |
+| **Update** | Update the current on-air template. An optional template selection guards the update; it does not switch templates. |
+| **Out**    | Animate the lane and its dependent lanes out through their own Take out transitions.                                |
+| **Clear**  | Remove the lane and its dependents immediately, without an Out animation.                                           |
+
+Open the action's **Data** options to choose custom field values. Take otherwise uses the target
+template's retained values or defaults. Update otherwise copies the triggering template's current
+effective data, matching the target's field keys; custom values merge with retained target data.
+Choosing custom data with no fields applies no data patch. An Update on an Off lane has no on-air
+template to change. Out and Clear preserve editorial data while resetting dependent activation
+intent, so taking the parent in again does not restore its dependents.
+
+Data-condition and hover playout actions issue a command once when the rule starts matching,
+without automatically undoing the command when it stops. Use a separate rule for an Out or Clear.
+Event rules can delay these commands through **Timing**. Test them in **Preview & Export**;
+**Try on canvas** only simulates visual object actions. A template with an active playout rule
+requires coordinated set preview/export, rather than a standalone template package.
 
 **State and events.** Data-condition and **While hovered** rules are states: their results hold
 while the condition holds and revert when it stops, so a hover highlight needs one rule. Every other
@@ -540,12 +693,13 @@ trigger, and conditions that watch for a change, are events: their results stay 
 replaces them. When a state rule starts matching, it takes back the properties and visibility an
 earlier event set on the same object. Rules run after ordinary bindings, in authored order; when
 two matching state rules set the same property on one object, the later one wins and the earlier
-card shows **Overridden**. Hidden rule results participate in Auto layout's **Collapse hidden**
+row shows **Overridden**. Hidden rule results participate in Auto layout's **Collapse hidden**
 spacing.
 
-**Trying rules.** Data-condition cards show **Matched** or **Not matched** for the current test
-values. Event rule cards have **▶**, which applies their show/hide and property actions to the
-editing canvas; **Reset test** clears those results. Pointer rules run in the OGraf Preview and
+**Trying rules.** The selected data rule shows **Matched** or **Not matched** for the current test
+values. The editor header's preview icon opens **Preview & Export**. An event object's overflow menu also
+offers **Try on canvas** for its show/hide and property actions; the list options menu's
+**Reset canvas test** clears those results. Pointer rules run in the OGraf Preview and
 exported real-time HTML graphic, where click/tap uses the object's rectangular bounds and hover
 applies to mouse or pen; Studio's editing canvas keeps clicks for selecting and editing. If both
 click and double-click rules exist on the same object, a single-click action waits briefly so a
@@ -648,14 +802,296 @@ layer retains one transform, outline, animation, and data identity. A content bi
 styled runs while its value matches the authored text. New operator text replaces them with plain
 text to avoid applying stale character ranges.
 
+### Clocks and timers
+
+Choose **Clock / Timer** from the add-object toolbar. It has the same font, alignment, fill,
+outline and effects controls as text, with a **Clock / Timer** section in Properties.
+
+- **Clock** displays system time. Choose local time, UTC or an IANA zone such as `Europe/Istanbul`,
+  12- or 24-hour display, and AM/PM casing.
+- **Count up** starts at the initial value and can stop or loop at an optional limit.
+- **Count down** starts at the initial value and stops at zero, continues into negative overtime,
+  or loops. Whole-second displays round up while time remains.
+
+Choose a format such as `hh:mm:ss`, `hh:mm`, `mm:ss`, `ss` or `hh:mm:ss.SSS`; control the leading
+zeros independently. Timers show total minutes or seconds when larger units are omitted, so
+`mm:ss` can show `90:00`. Custom formats accept `h`, `m`, `s`, `d` (or doubled forms), `SSS` for
+milliseconds, `A`/`a` for meridiem, and `[literal text]`. Prefix and suffix add surrounding text.
+
+**Automatic** uses the system clock or runs the timer. Timers have Start, Pause, Reset and Restart
+preview controls, **Auto-start** on Take In, and **Pause when off air**. Reset returns to the initial
+value and pauses; Restart returns to the initial value and runs.
+
+Choose **Manual (external data)** to display a supplied time without advancing it. Set a fallback
+and choose an **External value** data field; connect that field to your feed in Data or change it
+from Preview & Export. Numeric values are milliseconds. Clock fields also accept `14:30:05`,
+`2:30 PM`, or an ISO date/time with an explicit offset, such as `2026-01-01T14:30:05Z`. Timer fields
+accept `mm:ss` or `hh:mm:ss`, optional milliseconds and a minus sign for overtime. An invalid feed
+value leaves the fallback visible. Switching back to Automatic preserves the field binding for
+later use.
+
+Choose an effect in **Update text FX** and enable **Replay on time change** to animate displayed
+clock or timer changes. Keep the animation shorter than the update interval.
+System clocks use real time during live playback; saved reference time keeps offline frame
+captures and scrubbing repeatable. Automatic timers use elapsed time rather than counting ticks.
+
+### Transitions
+
+Transitions decides how the templates of a set go on and off air together. Open the
+**Transitions** tab (docked beside Timeline, or from **Window → Transitions**). Links that used to
+open Transition Logic, including `?pane=transition-logic`, open Transitions.
+
+#### First run
+
+If the set has no playout yet, Transitions proposes one from the templates:
+
+1. **Lanes.** Templates that cover much of the same area replace each other in one lane, such as
+   three lower thirds. Templates elsewhere on screen, such as a ticker, get their own lane and can
+   be on air together with it. Rename a lane, or move a template to another lane or a new one.
+2. **Stays on screen and morphs.** Components placed in two or more templates of a lane are
+   checked. They stay on screen and glide to each template's layout instead of fading out and in.
+3. **House style.** A style and a speed for every moment of every lane.
+
+**Create playout** builds it as one undoable step. Each template's values for an element come from
+where that template places it, so nothing is typed.
+
+#### The map
+
+Each lane is a card, top lane first. It shows the templates as thumbnails (their **⋯** menu moves
+one to another lane or removes it), **+ Add template**, and the elements that **Morph
+automatically**, with **×** to stop keeping one on screen and **+ Keep a component on screen…** to
+add one. Edit the lane's name in its header, use **↑**/**↓** to change drawing order and **×** to
+remove an empty lane. **+ Add lane** adds one.
+
+**Take out with** links a lane's lifetime to another lane. For example, choose **Lower third**
+on a ticker that should leave with its lower third. The parent's **Out** also plays each dependent
+lane's own Take out; **Clear** removes them immediately. This follows dependencies through multiple
+levels. Each lane is **Independent** by default; a lane cannot follow itself or its descendants.
+Taking the parent in again leaves its dependents Off until you take them in explicitly. Their
+editorial data is retained, but previous active/prepared selections are reset. A dependent Take is
+rejected while the parent is leaving. This setting is separate from drawing order and making room;
+leave it Independent when the ticker should remain on air after the lower third leaves.
+
+For a takeover across lanes, expand **Take out before entering** under the incoming template's
+thumbnail and check the lanes that must leave. For example, on **Breaking**, select **Headline**,
+**Second line** and **Header**. Breaking is prepared first, then the selected lanes and their
+dependents play their own Take out timings. Breaking enters only after they are Off. Unselected
+lanes, such as the channel bug and ticker, stay on air. Taking Breaking out leaves those earlier
+lanes Off; their data is retained for the next manual Take. Updating the same on-air template does
+not repeat the takeover. To let a normal headline replace Breaking, check **Breaking** in that
+headline's own **Take out before entering** list. Both directions can be authored independently.
+A reverse Take prepares first and waits for Breaking's Out; it never restores a previous second
+line or header automatically. If preparation fails, the current output stays on. Missing lanes,
+duplicate targets, self references and targets whose dependents include the incoming lane are
+rejected.
+
+Below, **Every moment in this lane** is a grid: rows are where the lane comes from (Off, then each
+template) and columns where it goes (each template, then Off). Each cell is one moment: **Take
+in** from Off, **Update** from a template to itself (new data), **Switch** to another template and
+**Take out** to Off. A cell shows its style, speed and length, with bars for when the old content
+leaves (orange), the new content arrives (blue) and the elements morph (green). **Custom** marks a
+cell with its own timing; every other cell follows its lane. Select a cell to see a summary, then
+**Open on stage**, or double-click it.
+
+The side column has **▶ Play the show**, **Checks**, and **Together on air** for each pair of
+lanes.
+
+#### Shaping a moment on stage
+
+The stage plays the moment with the exported coordinated player: Play runs real playout, and the
+slider scrubs to any frame. **⇄ Reverse** shows a switch the other way round. Below the stage, the
+timeline has a row for each part. Drag a bar's end to change its length, drag a movable bar (new
+content, room) to move it, or click a row to jump there. **What morphs** lists every element
+property that changes, with its values in both templates.
+
+The inspector sets:
+
+| Control      | Choices                                                                                                                                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Style        | **Morph** (elements glide, content crossfades), **Slide** (content slides up out and in), **Wipe** (new content wipes in from the left), **Sequence** (elements first, then content), **Dissolve**, **Cut** |
+| Speed        | **Snappy** 0.45 s, **Natural** 0.64 s, **Gentle** 0.90 s                                                                                                                                                    |
+| Feel         | **Smooth** (ease in and out), **Settle** (ease out), **Even** (linear)                                                                                                                                      |
+| Use this for | **Every** moment of this kind in the lane, or **Only** this cell. Choosing the lane again removes the cell's own timing.                                                                                    |
+
+**Exact frames** shows the frame fields for when old content leaves, when new content arrives and
+for how long, how long elements morph, and the hold after.
+
+**Move elements** parks the stage on the last frame and outlines the lane's elements where they
+land. Drag one to move it. The new position is kept as a deliberate difference from the template's
+layout; Checks doesn't report it as drift.
+
+#### Together on air
+
+Choose a lane pair to see both on screen. The status shows whether the top lane covers the other
+and by how many pixels; the list shows this for every template.
+
+The stage outlines the elements that stay on screen in the covered lane. Select one and drag a
+corner to resize it; its anchor stays in place, and the size applies to every template of the lane
+while the other lane is on air. Under **Resize in** _lane_ choose the object, its exact **Width**,
+**Height** and **Anchor** (corners, edge centers or center), and **Reset size**. Choose whether to
+edit when the other lane **appears** or **leaves**, and its **Start** and **Duration**; the
+timeline's **Room opens/closes** bar can also be dragged. **Make room first, then show** reserves
+space before the other lane enters and restores it after it leaves; **Both at once** resizes while
+it appears. When lanes clash, **Clear it automatically** shortens the tallest element and lifts
+what sits below it.
+
+Several lanes can adjust the same object: second line and header can each grow a panel, while a
+ticker lifts it. Their active adjustments add together using each lane's own timing; one leaving
+removes only its contribution. An explicit template pose is the starting value, followed by these
+layout adjustments. The editor checks the combined limits across every template and rejects sizes
+that could become negative or values that could overflow, even when each adjustment alone is safe.
+
+Only elements that stay on screen can make room; each template's own content keeps its place.
+Objects with rotation or a transform parent show why they can't be resized yet.
+
+#### Play the show
+
+**▶ Play the show** rehearses a rundown with real timing. It starts with every template of the
+bottom lane in turn and the other lanes going on and off; each step uses the transition that would
+really play and holds briefly on air. Select a step to jump there, **×** to remove it, or add a step
+for any lane (a template, or **Take it off**). **Reset rundown** restores the starting rundown.
+
+#### Checks
+
+| Check                                 | Means                                                                 | Fix                                                |
+| ------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
+| _Lane_ covers _lane_                  | Two lanes overlap when on air together and nothing makes room.        | **Make room…** opens Together on air.              |
+| _Element_ doesn't match its templates | A stored value differs from where a template places the element.      | **Use template values**, or **Keep these values**. |
+| Content runs off the frame            | Part of a template reaches past the frame edge while on air.          | Adjust the template.                               |
+| _Element_ isn't in every template     | A template doesn't place the element; it uses its Off position there. | Place it in that template.                         |
+| A moment has no timing                | Two timings claim a moment, or a timing is missing.                   | **Open** the moment and pick a style.              |
+
+Every change saves at once as its own undoable step. If an older unapplied draft exists, a banner
+offers **Apply it** or **Discard it**. **Turn off playout…** at the end of the side column removes
+lanes and timings but keeps templates and components; it can be undone. Save the template set to
+write the playout to `.ogs`.
+
+#### MCP authoring
+
+MCP integrations can apply a complete definition through **ograf_update_template_set** with
+`operation:{type:"set_transition_logic",definition}` and the latest set revision. Template and
+component references are validated before one undoable edit. An older unapplied draft must be
+applied or discarded first. Use `definition:null` to remove it; removal or replacement with a
+different definition ID requires `confirm:true`. A loaded live playout session keeps its existing
+snapshot until explicitly reloaded.
+
+#### Behavior preview
+
+A moment's **▶ Preview** uses the existing **Preview & Export** viewport. It uses the current
+definition and unsaved template edits, including the affected graphics and elements that stay on
+screen. The compact data fields control the selected graphic. Fullscreen shows the same combined
+output and starts with its data panel hidden. There is no additional preview-mode selector.
+Selecting another template restores its ordinary lifecycle preview. Behavior preview is isolated
+from MCP live output and does not export a package.
+
+#### Live playout through MCP
+
+MCP integrations use **ograf_get_playout** to read the session and **ograf_control_playout** to
+send `load`, `prepare`, `take`, `update`, `out`, `clear` or `unload`. Commands require the playout
+revision and a unique request ID. Admission is immediate; inspect command status/readiness before
+assuming completion. Reusing an identical request ID does not execute another take. Playout
+revisions are separate from authoring and template-set revisions.
+
+`load` snapshots the applied definition and current template edits, initially Off. Prepare stages
+resources and data; Take uses the selected state or prepared snapshot; Update changes on-air data.
+Out follows the authored route, while Clear removes output immediately. Editing or switching the
+authoring template does not replace this session. Load again to apply changes, or Unload to stop it.
+The session remains alive while Studio is open and is separate from the selected-template preview.
+
+#### News example
+
+Open **Help → Transitions example** for an independent news demonstration. It contains
+Correspondent, Headline, Breaking news and Ticker templates, with a persistent shared panel, logo
+and clock. Taking another lower third changes the content and panel geometry while the shader
+sheen and clock continue. The ticker has its own playout layer.
+
+Ticker text scrolls continuously from right to left inside a clipped viewport while its label
+stays fixed. On ticker entry, the lower third first reserves its 62-pixel row and raises the clock,
+then the ticker appears. On exit, the ticker disappears before the lower third expands into that
+area. Ticker data updates keep the reserved space. The same make-room settings are included in the
+editable source and exported package. Change the offsets under the **Ticker** layer's **Make room
+in other layers**, and the timing in its **Take in** and **Take out**.
+A separately timed Make room or Restore room row uses Transition Logic definition v3; existing
+v1/v2 definitions remain readable and keep their timing until you add one.
+
+The controls support Take, data update, Out and immediate Clear. Requests made during a transition
+replace the pending request; the current transition finishes first. An incoming graphic must be
+ready before it takes over. The preparation-failure control demonstrates retaining current output.
+Replay scrubbing reconstructs the session from its event log.
+
+**Download .ogs** saves the editable templates, linked component sources and the versioned
+transition definition. Template-set source schema 5 preserves these definitions and reads older
+sets. Opening or selecting a template in Studio changes the editing selection; it does not take a
+graphic to air.
+
+Shared-state animation supports numeric layer transforms. Legacy `.ogp` cannot preserve the
+coordinator; keep the editable template set in `.ogs`.
+
+#### Coordinated package export
+
+Choose **Export package…** or **Download package** in the Transitions tab's toolbar, or **File
+→ Export Coordinated Package…**. Studio exports one `.ograf.zip` containing the controller,
+referenced templates, shared components and their resources. Sets without Transition Logic
+continue to use the independent `.ograf-set.zip` delivery format. An older unapplied draft must be
+applied or discarded before export. The exporter snapshots current edits and certifies the exact
+package before saving.
+
+The exported graphic starts Off. Its public data is a `slots` object: each slot contains a
+`stateId` and that template's `data`; the empty string `""` selects Off. The manifest supplies default selections and typed data
+schemas. Standard **play** takes the selected states; **stop** takes all slots Out. Updating data
+on an active slot requests its next appearance through the same transition planner.
+
+Playout integrations can address individual slots through these OGraf custom actions:
+
+| Action                                     | Payload                    | Result                                                     |
+| ------------------------------------------ | -------------------------- | ---------------------------------------------------------- |
+| `transition.take`                          | `{slotId, stateId, data?}` | Prepare and take a state, or update the active state       |
+| `transition.out`                           | `{slotId}`                 | Animate a slot to Off                                      |
+| `transition.clear`                         | `{slotId?}`                | Immediately clear one slot, or all slots if omitted        |
+| `loop.pause` / `loop.resume` / `loop.next` | `{slotId, groupId}`        | Control one timed loop group while other graphics continue |
+
+The package includes an operator guide with the actual slot/state IDs and example payloads.
+Shared instances remain mounted between takes. Incoming resources must be ready before they
+replace the current output; newer pending requests replace older pending requests. The current
+transition finishes first. The coordinator plays each layer's authored Start-to-first-Step IN
+and final-Step-to-End OUT within the selected transition timing, including masks and effect tracks.
+Retained shared elements morph without replaying their entrance. Independent loops, shaders and
+text/clock effects continue. Timed loop groups expose a hold-duration field and independent
+Pause/Resume/Next controls in Preview & Export.
+Choose **Authored animation** as the transition style to use those layer tracks without an
+additional whole-graphic fade. Existing Dissolve, Slide and Wipe styles keep their chosen overlay motion.
+
+Non-real-time packages accept scheduled actions and deterministic `goToTime` seeking, including
+backward seeking. Coordinated Rules support data conditions and change events, pointer input
+(including once-per-entry hover commands), Played in, the first Step reached, and Taken out.
+Take/Update/Out/Clear commands can be delayed on event rules. Pointer input requires real-time
+playback. Export requires matching output dimensions and frame rates. Audio/media cues,
+template custom actions, Custom action ran triggers, shader/media/custom/set-data rule actions,
+animated persistent rule properties and loops outside the first on-air step remain unsupported
+and are reported before saving. Use the original
+`.ogs` for editing; Import OGraf cannot reconstruct a coordinated template set from its runtime package.
+
 ### Text animation presets
 
-Select a text layer and open the separate **Animation** section below **Text** in Properties. Choose
-**Typewriter**, **Fade in**, **Rise in**, **Pop in**, or **Word reveal**. Typewriter reveals letters or
-words in steps and can draw a blinking bar or block cursor. Fade in changes each segment's opacity;
-Rise in moves it upward while fading; Pop in grows it with a small overshoot; Word reveal slides each
-word upward through its own mask. The first four presets can split by Unicode-safe Characters or
-Words. Word reveal always splits by words.
+Select a text layer and open **Text animation** in Properties, or **Update text FX** for a clock or
+timer. Choose **Typewriter**, **Fade in**, **Rise in**, **Pop in**, **Word reveal**, **Flip**, **Blur in**,
+**Rotate in**, **Stretch in**, **Count up**, **Count down**, **Roll up**, or **Roll down**. Typewriter reveals letters or words in steps and can draw a blinking
+bar or block cursor. Fade in changes each segment's opacity; Rise in moves it upward while fading;
+Pop in grows it with a small overshoot; Word reveal slides each word upward through its own mask.
+Flip turns each segment around its horizontal axis; Blur in sharpens it while fading in; Rotate in
+turns it from a quarter rotation; Stretch in expands it horizontally. These reveals can split by
+Unicode-safe Characters or Words. Word reveal always splits by words.
+
+**Count up** and **Count down** animate a single number and finish at the value written in the text.
+Set **From** to choose the starting value, or leave it empty for an automatic start. Currency or
+other surrounding text, decimal precision, thousands separators and leading zeros are retained.
+Text containing multiple numbers, such as `12:34`, stays unchanged; use a single-number clock format
+when applying these effects to a clock/timer. Counting uses the same Duration and Replay controls.
+Choose **Digit motion → Roll up / Roll down** to combine counting with rolling digits.
+
+**Roll up** and **Roll down** move the previous and new characters through a clipped vertical window.
+Enable **Replay on update** (or **Replay on time change** for clocks) to roll changed digits while
+unchanged characters stay still. These effects work with complete clock formats such as `hh:mm:ss`.
 
 Set a fixed frame duration for any preset. For Typewriter, **Typing speed** converts the current
 sample text into a fixed duration. Timeline scrubbing and non-real-time OGraf seeking sample these
@@ -831,34 +1267,160 @@ groups. Template and template-set actions appear together. **File → Export…*
 
 **Edit** has Undo, Redo, Cut, Copy, Paste, Duplicate, Delete, Group or Ungroup, Select all, and
 Deselect all, with the same shortcuts on the canvas (**Ctrl+X/C/V**, **Ctrl+G**,
-**Ctrl+Shift+G**). Text fields keep their own copy, paste, and undo. **Window → Reset layout** puts docked panes back where Studio
-first placed them. **Help** lists every keyboard shortcut, links to this guide, and shows the
+**Ctrl+Shift+G**). Text fields keep their own copy, paste, and undo. **Window → Workspaces → Default** restores the original panel arrangement.
+**Help** lists every keyboard shortcut, links to this guide, and shows the
 version.
 
-## Fullscreen preview
+## Workspaces
 
-**Preview & Export** plays the exported graphic the way playout does: **Take In ▶** plays it in,
+**Window → Workspaces** switches between **Default**, **Design**, **Animation**, **Data & Rules**,
+**Dual Monitor**, and your saved presets. A workspace includes panel visibility, dock groups, tab
+order and active tabs, panel sizes, floating panes, and detached window positions and sizes.
+
+Use **Save Workspace As…** to name the current arrangement. **Update Current Workspace** replaces
+a custom preset with the current arrangement; built-in presets stay available as starting points.
+**Reset Current Workspace** restores the selected preset. Rearranging panels updates session recovery
+automatically and marks the workspace as modified, while the named preset changes only when updated.
+**Manage Workspaces…** applies, renames, deletes, imports, and exports custom presets as JSON.
+Names are unique without regard to case; imports receive a numbered suffix if a name is already used.
+
+Under **File → Preferences → Application → Workspace**, choose whether startup restores the last
+session or a specific preset, and whether to reopen detached windows. These application preferences
+save immediately and are independent of template-set output defaults.
+
+Detached panes remember their last position even after Dock Back or closing that pane. Reloading
+Studio preserves the window arrangement. If the browser blocks reopening windows, use **Restore
+Detached Windows** in the Window menu or **Restore Windows** in the recovery notice. The panes remain
+available in the main editor. Missing displays fall back to an available screen when the browser can
+identify the monitor layout; precise multi-monitor placement depends on browser support and permission.
+
+Browser builds save workspaces in the current browser profile and address, including its port.
+The standalone build also saves a per-user `OGrafStudio/workspaces.json` profile in the operating
+system's application settings directory (`%LOCALAPPDATA%` on Windows). Use preset import/export to
+transfer arrangements between browsers or computers. Workspace preferences do not affect rendered
+graphics or template-set settings.
+
+## Live components
+
+Select objects and choose **Resources → Components → + Create Component**. Studio creates a
+reusable asset and turns the selected objects into its first linked instance, preserving their
+layer IDs and appearance. **Insert Instance** adds another linked instance; **Insert Copy** makes
+an independent copy.
+
+**Edit Component** opens the source editor with its source layers, preview frame, text, font, paint,
+dimensions, effects and field defaults. Source changes update linked instances automatically.
+Editing a linked object creates a local override for the changed property; other properties keep
+inheriting. Instance placement remains independent.
+
+In **Properties → Component instance**, use the property's **Reset**, **Reset Layer** or
+**Reset Instance** to resume inheritance. **Select Instance** selects its members. **Make Unique**
+creates a separate asset for that instance. **Update from Selection** publishes selected instance
+content back to its asset. Deleting an asset is disabled while instances use it.
+
+To add a new object to a component, select the edited instance's members together with the new
+object and choose **Update from Selection**. The new object joins that instance in place: existing
+layer IDs, masks, bindings, animation and references are preserved. Other linked instances receive
+one corresponding child, while their local overrides remain. Select one instance at a time; layers
+from another component and locked selected layers are rejected. A selection containing only
+independent objects becomes a new linked source instance of the chosen component.
+
+When a shared component is used by **Transitions**, Studio checks its prospective source layers
+before publishing an edit. Removing a source used by a shared instance, template state or resize
+target is rejected without changing the templates or Undo history. Retarget or remove those
+references in **Transitions** first, then update the component again. The same protection applies
+to connected MCP edits and Undo/Redo.
+
+A template set shares set-scoped component assets between its templates. Saved `.ogs` templates
+also carry their resolved layers and required component dependencies, so exported OGraf graphics
+play without Studio or an external component library. Older independent copies remain independent;
+local differences in older linked instances become overrides when opened.
+
+## Preview and export
+
+**Preview & Export** has one viewport with playback, data fields, diagnostics and export settings.
+It normally follows the template selected in **Templates**. The **▶ Preview** button of a playout
+layer's **Take in**, **Update** or **Take out** shows the coordinated graphics in that same
+viewport, including fullscreen. Selecting another template returns to its ordinary preview.
+**File → Export…** opens the pane directly.
+
+### Browse and play templates
+
+Open an editable `.ogs` document from **File → Open Template** or **Open Template Set**. Selecting a
+thumbnail in **Templates** automatically shows that template in **Preview & Export**. Previous/next
+controls move through the set and update the selection in **Templates** too. Reorder templates in
+the **Templates** pane when needed. Navigation is manual; each template retains its animations and
+loops.
+
+Switching the selected template loads it into the preview automatically. **Take In** plays its
+native animation, **Next** advances its lifecycle steps and **Take Out** plays it out. Template
+navigation and lifecycle steps have separate controls. Editing a template rebuilds its preview.
+
+Data fields appear below the preview with their native controls, including checkboxes for Boolean
+values and the standard color picker with editable hex for color fields. They update the loaded
+preview only. The data panel starts hidden each time fullscreen opens. Move along the top edge
+to reveal the navigation and controls bar beside the pointer. **Show controls** opens a compact
+panel below its button with a 50% transparent background. Drag the panel header to move it.
+Click outside the panel or press **D** to close it.
+
+When the set has Transition Logic, this panel also includes a template selector and **Take / Out**
+controls for each playout layer. Taking a graphic starts the combined preview in the same
+viewport; subsequent takes preserve the other layers and use the configured playout timing.
+**Pause / Resume**, **Replay**, and **Clear all** control this preview. Replay refreshes it from
+the current draft; these controls do not command a separate live or MCP output.
+
+Choose **Preview** in the main menu to enter fullscreen, including when the pane was closed.
+To use another display, detach **Preview & Export**, move its window
+there, then use the detached window's **Preview** button. Fullscreen preserves composition
+proportions. With focus in Preview, **Left/Right Arrow** visit the template's previous/next Step.
+At a Step boundary they select the previous/next template: moving forward lands on its first Step,
+moving backward on its last Step. **Right Arrow** takes an off-air template to its first Step.
+At the ends of the template set, navigation stops. **Space** retains the native lifecycle behavior,
+including Take Out after the last Step, and **D** toggles the data panel. Text fields keep their
+editing keys. The previous/next template buttons switch templates directly.
+
+### Save and export
+
+Save the editable template or complete set from **File**. Preview & Export contains the selected
+template's export settings and compatibility checks. The File menu also exports complete sets:
+
+- A single template produces a certified `.ograf.zip`.
+- A set with Transition Logic produces one coordinated `.ograf.zip`.
+- A set without Transition Logic produces an `.ograf-set.zip` containing a certified package for
+  each template.
+
+Package exports run the compatibility checks before saving. Keep the `.ogs` document to reopen
+and edit its templates in Studio.
+
+### Single-template lifecycle preview
+
+The preview plays the exported graphic the way playout does: **Take In ▶** plays it in,
 **Next ⏭** continues to the next Step (or out after the last one), **⏮ Back** returns one Step,
 and **Take Out** plays it out. **Live** plays in real time; **Rendered** steps through time exactly,
 like a video renderer. The raw OGraf call log and the scheduled-action tester are under
 **Developer**; the log's heading shows **error** when a call fails.
 
-In **Preview & Export**, choose **Fullscreen** to fill the current display with the graphic.
-To use another monitor, first open the pane in a new window and move that window to the display.
-The detached window's **Fullscreen** button opens the same presentation view.
+Choose **Fullscreen** for the active template's lifecycle preview.
 
-Use **Space** or **Right Arrow** for the next OGraf step and **Left Arrow** for the previous step.
-These keys also work when the preview image has keyboard focus. **Escape** exits fullscreen and
-restores the controls without restarting the graphic. Fullscreen fits the composition to the
-display while preserving its proportions, with black margins where needed.
+A compact data panel with a 50% transparent background lets you edit the template's data fields in
+fullscreen, with checkboxes for Boolean values and the standard color picker for color fields.
+Changes update the running preview automatically. Move along the top edge to reveal the bar beside
+the pointer; **Show controls** opens the panel below its button. Drag the panel header to reposition
+it. Choose **Hide controls**, click outside, or press **D** when you are not editing a control to
+close it. These controls appear only in Studio; they are not included in exported graphics.
+
+In the template lifecycle preview, **Left/Right Arrow** move between Steps first and then between
+templates at the boundaries. **Space** advances the native lifecycle. Data-entry controls keep their
+editing keys. **Escape** exits fullscreen without
+restarting the graphic. Fullscreen fits the composition to the display while preserving its
+proportions, with black margins where needed.
 
 ## Compatibility notes
 
 - Importing arbitrary third-party OGraf packages is best-effort; opaque JavaScript cannot always
   be recovered as editable layers.
 - Package font assets when consistent typography across computers matters. Embedded project fonts stay active even when Resources is closed, and are included in captures, review images, contact sheets, and saved/exported thumbnails. Detached windows register their own copies.
-- Refreshing a linked component replaces its local content/style edits. Use independent instances
-  when those edits must be retained.
+- Linked components preserve local overrides when their asset changes. Reset an override to inherit
+  again, or use **Make Unique** for a separate reusable asset.
 - Runtime collections have explicit capacity and truncate overflow. Validate representative data
   and test the exported package with your target player.
 - Large embedded assets can exhaust browser storage. Save editable source regularly.

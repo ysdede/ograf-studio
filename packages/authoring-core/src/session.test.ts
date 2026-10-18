@@ -3,14 +3,79 @@ import {
   computeKeyframeFrames,
   createFieldDefinition,
   createLayerOfKind,
+  createLayerKeyframe,
+  defaultTransformForRole,
   createProject,
   createMediaCue,
   getEffectStack,
   getLayerTransformAtFrame,
+  buildComponentDefinition,
+  instantiateComponentDefinition,
+  linkExistingComponentLayers,
 } from '@ograf-editor/scene-model';
 import { AuthoringSession, RevisionConflictError } from './session';
 
 describe('AuthoringSession', () => {
+  it('updates a component with a newly added mask in place and restores it exactly through undo/redo', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const panel = createLayerOfKind('rectangle');
+    panel.keyframes = [createLayerKeyframe(0, defaultTransformForRole('rectangle', 'step'))];
+    panel.name = 'Panel';
+    composition.layers.push(panel);
+    const asset = buildComponentDefinition(composition, [panel.id], 'Panel component');
+    composition.components.push(asset);
+    const original = linkExistingComponentLayers(composition, asset, [panel.id]);
+    const sibling = instantiateComponentDefinition(composition, asset);
+    composition.layers.push(...sibling.layers);
+    const mask = createLayerOfKind('rectangle');
+    mask.keyframes = [createLayerKeyframe(0, defaultTransformForRole('rectangle', 'step'))];
+    mask.name = 'New mask';
+    composition.layers.push(mask);
+    panel.mask = { sourceLayerId: mask.id, mode: 'alpha', inverted: false };
+    const session = new AuthoringSession(project, 'component-new-child-update');
+    const before = session.snapshot().project;
+    const updated = session.apply({
+      expectedRevision: 0,
+      operations: [
+        {
+          type: 'update_component_from_layers',
+          componentId: asset.id,
+          layerIds: [panel.id, mask.id],
+        },
+      ],
+    });
+    expect(updated.validation.errors).toEqual([]);
+    const after = updated.project;
+    const result = after.compositions[0]!;
+    expect(result.layers.filter((layer) => layer.id === mask.id)).toHaveLength(1);
+    expect(result.layers.find((layer) => layer.id === mask.id)!.componentLink).toMatchObject({
+      instanceId: original.instanceId,
+      sourceLayerId: mask.id,
+    });
+    const siblingMask = result.layers.filter(
+      (layer) =>
+        layer.componentLink?.instanceId === sibling.instanceId &&
+        layer.componentLink.sourceLayerId === mask.id,
+    );
+    expect(siblingMask).toHaveLength(1);
+    expect(
+      result.layers.find((layer) => layer.id === sibling.layerIds[panel.id])!.mask?.sourceLayerId,
+    ).toBe(siblingMask[0]!.id);
+    expect(session.undo(1).project).toEqual(before);
+    expect(session.redo(2).project).toEqual(after);
+    const repeated = session.apply({
+      expectedRevision: 3,
+      operations: [
+        {
+          type: 'update_component_from_layers',
+          componentId: asset.id,
+          layerIds: [panel.id, mask.id],
+        },
+      ],
+    });
+    expect(repeated.project).toEqual(after);
+  });
   it('authors one synchronized effects stack across a persistent canvas group', () => {
     const project = createProject(),
       composition = project.compositions[0]!,
@@ -1508,10 +1573,10 @@ describe('AuthoringSession', () => {
     });
     const refreshedInstance = refreshed.summary.componentInstances[0]!;
     const refreshedLayerId = Object.values(refreshedInstance.layers)[0]!;
-    expect(refreshedLayerId).not.toBe(firstLayerId);
+    expect(refreshedLayerId).toBe(firstLayerId);
     expect(
-      refreshed.project.compositions[0]!.layers.find((layer) => layer.id === firstLayerId),
-    ).toBeUndefined();
+      refreshed.project.compositions[0]!.layers.filter((layer) => layer.id === firstLayerId),
+    ).toHaveLength(1);
     expect(
       refreshed.project.compositions[0]!.layers.find((layer) => layer.id === refreshedLayerId)!
         .element,

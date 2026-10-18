@@ -28,9 +28,13 @@ const MEDIA_PAINT_WARNING =
 
 interface PaintEditorProps {
   value: Paint | undefined;
+  /** Only set for a paint on an actual scene layer, not a component source or shared style. */
+  layerId?: string;
   onChange: (value: Paint | undefined) => void;
   /** Media keeps its original pixels until a shader fill is chosen. */
   media?: boolean;
+  /** Optional native appearance, such as per-dataset chart colors. */
+  originalLabel?: string;
   allowShader?: boolean;
   allowGradient?: boolean;
   allowMedia?: boolean;
@@ -50,8 +54,10 @@ const isNonePaint = (value: Paint | undefined) =>
 
 export function PaintEditor({
   value,
+  layerId,
   onChange,
   media = false,
+  originalLabel,
   allowShader = true,
   allowGradient = true,
   allowMedia = true,
@@ -156,7 +162,9 @@ export function PaintEditor({
             }}
           >
             {!media && <option value="none">None</option>}
-            {media && <option value="original">Original pixels</option>}
+            {(media || originalLabel) && (
+              <option value="original">{originalLabel ?? 'Original pixels'}</option>
+            )}
             {!media && (
               <>
                 <option value="solid">Solid</option>
@@ -188,6 +196,7 @@ export function PaintEditor({
           ) : null}
           <MediaPaintControls
             value={activeMedia}
+            layerId={layerId}
             disabled={disabled}
             onChange={(next) => {
               if (!isMediaPaint(next)) return;
@@ -368,10 +377,12 @@ export function PaintEditor({
 
 function MediaPaintControls({
   value,
+  layerId,
   disabled,
   onChange,
 }: {
   value: MediaPaint;
+  layerId?: string;
   disabled: boolean;
   onChange: (value: Paint) => void;
 }) {
@@ -575,6 +586,7 @@ function MediaPaintControls({
         </select>
       </PropertyRow>
       <SourceCropEditor
+        layerId={layerId}
         value={value.crop}
         src={cropPreview}
         video={value.source.kind === 'clip'}

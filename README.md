@@ -18,7 +18,7 @@ lower thirds, scoreboards, tickers, full-screen graphics and reusable templates.
 
 ## Key features
 
-- **Template sets** — Organize `.ogs` templates in one `.ogp` set, with thumbnail navigation,
+- **Template sets** — Save one template or a complete template set as `.ogs`, with thumbnail navigation,
   shared controls/assets, inherited canvas defaults, and a scene explorer.
 - **Cropping** — Trim visual layers, image/video sources, and output canvases while preserving
   editable assets and animation.

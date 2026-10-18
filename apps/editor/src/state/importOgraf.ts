@@ -1009,6 +1009,24 @@ async function importEntries(entries: Map<string, Uint8Array>): Promise<OgrafImp
   const warnings: string[] = [];
   addManifestValidationWarnings(manifest, warnings);
 
+  const manifestDirectory = dirname(manifestPath);
+  let mainPath = '';
+  try {
+    mainPath = resolvePackagePath(manifestDirectory, manifest.main) ?? '';
+  } catch {
+    warnings.push(`Manifest main path "${manifest.main}" is unsafe.`);
+  }
+  const mainBytes = mainPath ? entries.get(mainPath) : undefined;
+  const mainSource = mainBytes ? decodeText(mainBytes) : '';
+  if (
+    Object.prototype.hasOwnProperty.call(manifest, 'v_ografTransitionLogic') ||
+    /\b(?:const|let|var)\s+exportedTransitionDescriptor\s*=/.test(mainSource)
+  ) {
+    throw new Error(
+      'This is a coordinated playout runtime package. Use Open Template Set to open the original .ogs document for editing. Import OGraf cannot recover its complete template set, shared scene, and routes from the runtime package.',
+    );
+  }
+
   const embedded = importEmbeddedProject(entries);
   if (embedded) {
     warnings.push(
@@ -1023,20 +1041,12 @@ async function importEntries(entries: Map<string, Uint8Array>): Promise<OgrafImp
   }
 
   const dataFields = fieldsFromManifest(manifest, warnings);
-  const manifestDirectory = dirname(manifestPath);
-  let mainPath = '';
-  try {
-    mainPath = resolvePackagePath(manifestDirectory, manifest.main) ?? '';
-  } catch {
-    warnings.push(`Manifest main path "${manifest.main}" is unsafe.`);
-  }
-  const mainBytes = mainPath ? entries.get(mainPath) : undefined;
   if (!mainBytes) {
     warnings.push(
       `The manifest entry module "${manifest.main}" was not selected; only manifest metadata was imported.`,
     );
   }
-  const descriptor = mainBytes ? extractCompiledDescriptor(decodeText(mainBytes), warnings) : null;
+  const descriptor = mainBytes ? extractCompiledDescriptor(mainSource, warnings) : null;
   if (descriptor) {
     const project = projectFromDescriptor(
       manifest,

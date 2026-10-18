@@ -52,6 +52,7 @@ export function LayerListPanel() {
   const layers = [...composition.layers].reverse();
 
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [parentError, setParentError] = useState('');
   const [cropMenu, setCropMenu] = useState<LayerCropMenuPosition | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     layerId: string;
@@ -62,7 +63,12 @@ export function LayerListPanel() {
     if (!draggedId || draggedId === targetId) return;
     if (intent === 'parent') {
       if (canAssignLayerParent(composition.layers, draggedId, targetId)) {
-        setLayerParent(draggedId, targetId);
+        try {
+          setLayerParent(draggedId, targetId);
+          setParentError('');
+        } catch (cause) {
+          setParentError(cause instanceof Error ? cause.message : String(cause));
+        }
       }
       return;
     }
@@ -74,6 +80,11 @@ export function LayerListPanel() {
 
   return (
     <Panel title="Layers">
+      {parentError && (
+        <p role="alert" className="layer-list-error">
+          {parentError}
+        </p>
+      )}
       <CollapsibleSection
         sectionId="layers.stack"
         title={`Layer stack (${layers.length})`}

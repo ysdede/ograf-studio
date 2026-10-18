@@ -95,6 +95,35 @@ function stateSnapshot() {
 }
 
 describe('Template Set MCP bridge inheritance and themes', () => {
+  it('pages and filters complete projects without switching the active template or revising the set', () => {
+    fixture();
+    const before = read();
+    const ids = before.templateSet.templates.map((template) => template.id);
+    const page = handleTemplateSetRequest({
+      action: 'read',
+      includeProjects: true,
+      offset: 1,
+      limit: 1,
+    });
+    expect(page).toMatchObject({
+      revision: before.revision,
+      activeTemplateId: ids[0],
+      pagination: { total: 2, offset: 1, returned: 1, nextOffset: null },
+      templateSet: { templates: [{ id: ids[1], project: { id: expect.any(String) } }] },
+    });
+    const filtered = handleTemplateSetRequest({
+      action: 'read',
+      templateIds: [ids[0]!],
+      includeProjects: true,
+    });
+    expect(filtered).toMatchObject({
+      revision: before.revision,
+      pagination: { total: 1, returned: 1 },
+    });
+    expect(read().templateSet.templates).toHaveLength(2);
+    for (const invalid of [{ limit: 0 }, { offset: -1 }, { templateIds: ['missing'] }])
+      expect(() => handleTemplateSetRequest({ action: 'read', ...invalid })).toThrow();
+  });
   beforeEach(() => {
     useProjectSetStore.getState().clearProjectSet();
     useProjectStore.getState().newProject();

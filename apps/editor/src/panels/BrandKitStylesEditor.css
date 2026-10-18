@@ -18,7 +18,20 @@
   gap: 3px;
 }
 .brand-kit-style-origin-row {
-  justify-content: space-between;
+  justify-content: flex-end;
+}
+.brand-kit-style-origin-row > button {
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.brand-kit-style-origin-row > .brand-kit-origin {
+  display: inline-flex;
+  align-items: center;
 }
 .brand-kit-style-add button {
   min-height: var(--ui-control-height);

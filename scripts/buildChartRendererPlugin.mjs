@@ -55,6 +55,7 @@ const snapshot = createRendererPluginSnapshot({
       'radar',
       'polar-area',
     ],
+    chartFeatures: ['presentation-v1', 'canonical-data-v1', 'morph-update-v1', 'mark-paint-v1'],
   },
   source,
   licenseText,

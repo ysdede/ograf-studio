@@ -69,6 +69,9 @@ describe('portable animation definitions and provenance validation', () => {
     composition.layers = [];
     expect(validateProject(project).errors).toEqual([]);
     composition.animationPresetPlugins = [];
+    // Saved components retain their own portable pinned definitions independently of the host.
+    expect(validateProject(project).errors).toEqual([]);
+    composition.components[0]!.context!.animationPresetPlugins = [];
     expect(validateProject(project).errors.join(' ')).toContain('missing pinned definition');
   });
 

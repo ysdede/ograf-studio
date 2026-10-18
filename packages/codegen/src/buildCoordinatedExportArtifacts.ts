@@ -1,0 +1,1166 @@
+import {
+  OGRAF_MANIFEST_SCHEMA_URL,
+  type CompiledTransitionLogicDescriptor,
+  type OGrafManifest,
+} from '@ograf-editor/ograf-types';
+import {
+  compositionWithShaderParameterFields,
+  compositionPlayoutActionErrors,
+  createComposition,
+  createProject,
+  isMediaPaint,
+  transitionLogicErrors,
+  type ComponentDefinition,
+  type Composition,
+  type LayerVisualRule,
+  type Project,
+  type TransitionLogicDefinition,
+} from '@ograf-editor/scene-model';
+import { validateManifest, validateProject } from '@ograf-editor/validation';
+import { assembleManifest } from './assembleManifest';
+import {
+  EXPORTED_RESOURCE_URLS_KEY,
+  packageDescriptorResources,
+  validatePackageLayout,
+  type ExportArtifacts,
+} from './buildExportArtifacts';
+import { compileDataSchema } from './compileDataSchema';
+import { compileDescriptor } from './compileDescriptor';
+import { projectForExportProfile, type ExportProfile } from './exportProfiles';
+
+/** Portable input. Callers resolve inherited set defaults before compiling. */
+export interface CoordinatedExportInput {
+  id: string;
+  name: string;
+  definition: TransitionLogicDefinition;
+  templates: Array<{ id: string; name: string; project: Project }>;
+  componentAssets: ComponentDefinition[];
+}
+
+type PackagedComposition = ReturnType<typeof packageDescriptorResources>;
+
+interface DataResourcePaths {
+  templates: Record<string, string[][]>;
+  shared: Record<string, string[][]>;
+}
+
+function dataResourcePaths(packaged: PackagedComposition): string[][] {
+  const paths: string[][] = [];
+  function fieldPaths(field: Composition['dataFields'][number], path: string[]): void {
+    if (field.type === 'image-url') paths.push(path);
+    else if (field.type === 'object')
+      for (const child of field.properties) fieldPaths(child, [...path, child.key]);
+    else if (field.type === 'array' && field.items) fieldPaths(field.items, path);
+  }
+  for (const field of packaged.composition.dataFields) fieldPaths(field, [field.key]);
+  for (const layer of [
+    ...packaged.descriptor.layers,
+    ...(packaged.descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+  ])
+    if (layer.element.type === 'image')
+      for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
+        if (binding.targetProperty === 'src' && !binding.valueMap)
+          paths.push([binding.dataKey, ...(binding.sourcePath ?? [])]);
+  return [...new Map(paths.map((path) => [JSON.stringify(path), path])).values()];
+}
+
+function resourceValues(packaged: PackagedComposition): string[] {
+  const values: string[] = [];
+  const descriptor = packaged.descriptor;
+  for (const layer of [
+    ...descriptor.layers,
+    ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+  ]) {
+    const element = layer.element;
+    if ((element.type === 'image' || element.type === 'audio') && element.src)
+      values.push(element.src);
+    if (element.type === 'image-sequence') values.push(...element.frames);
+    const fill = 'fill' in element ? element.fill : undefined;
+    if (isMediaPaint(fill))
+      values.push(fill.source.kind === 'clip' ? fill.source.src : (fill.source.fallback ?? ''));
+    if (element.type === 'image')
+      for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
+        if (binding.targetProperty === 'src')
+          values.push(
+            ...Object.values(binding.valueMap ?? {}).filter(
+              (value): value is string => typeof value === 'string',
+            ),
+          );
+  }
+  values.push(...(descriptor.fonts ?? []).map((font) => font.source));
+  values.push(
+    ...(descriptor.rendererPlugins ?? []).flatMap((plugin) =>
+      plugin.moduleUrl ? [plugin.moduleUrl] : [],
+    ),
+  );
+  const defaults = dataDefaults(packaged.composition);
+  function collect(value: unknown, path: string[]): void {
+    if (Array.isArray(value)) for (const item of value) collect(item, path);
+    else if (!path.length && typeof value === 'string') values.push(value);
+    else if (value && typeof value === 'object' && path.length)
+      collect((value as Record<string, unknown>)[path[0]!], path.slice(1));
+  }
+  for (const path of dataResourcePaths(packaged)) collect(defaults, path);
+  return [...new Set(values.filter(Boolean))];
+}
+
+function dataDefaults(composition: Composition): Record<string, unknown> {
+  return Object.fromEntries(
+    compositionWithShaderParameterFields(composition).dataFields.map((field) => [
+      field.key,
+      structuredClone(field.defaultValue),
+    ]),
+  );
+}
+
+/**
+ * The template placement each shared instance drives: the one under its own instance ID, else the
+ * template's first unclaimed placement of its component (editor-added elements get fresh IDs).
+ * Matches how template-derived element values are read.
+ */
+function sharedPlacements(
+  composition: {
+    layers: Array<{
+      isGuide: boolean;
+      componentLink: { instanceId: string; componentId: string } | null;
+    }>;
+  },
+  definition: {
+    sharedInstances: Array<{ id: string; componentAssetId: string; slotId?: string }>;
+    states: Array<{ templateId: string; slotId: string }>;
+  },
+  templateId: string,
+): Map<string, string> {
+  const links = composition.layers.flatMap((layer) =>
+    layer.componentLink && !layer.isGuide ? [layer.componentLink] : [],
+  );
+  const slotIds = new Set(
+    definition.states
+      .filter((state) => state.templateId === templateId)
+      .map((state) => state.slotId),
+  );
+  const placements = new Map<string, string>();
+  const claimed = new Set<string>();
+  for (const instance of definition.sharedInstances)
+    if (
+      links.some(
+        (link) => link.instanceId === instance.id && link.componentId === instance.componentAssetId,
+      )
+    ) {
+      placements.set(instance.id, instance.id);
+      claimed.add(instance.id);
+    }
+  for (const instance of definition.sharedInstances) {
+    if (placements.has(instance.id) || (instance.slotId && !slotIds.has(instance.slotId))) continue;
+    const first = links.find(
+      (link) => link.componentId === instance.componentAssetId && !claimed.has(link.instanceId),
+    );
+    if (!first) continue;
+    placements.set(instance.id, first.instanceId);
+    claimed.add(first.instanceId);
+  }
+  return placements;
+}
+
+/** Gate only side effects which the shared coordinator cannot execute yet. */
+export function coordinatedVisualRuleIssues(rule: LayerVisualRule): string[] {
+  const issues: string[] = [];
+  for (const action of rule.actions) {
+    if (
+      action.type !== 'property' &&
+      action.type !== 'visibility' &&
+      action.type !== 'toggle-visibility' &&
+      action.type !== 'set-data' &&
+      action.type !== 'custom-action' &&
+      action.type !== 'playout'
+    )
+      issues.push(`uses unsupported ${action.type} actions`);
+  }
+  return [...new Set(issues)];
+}
+
+/** Coordinated lifecycle playback uses the first on-air Step; reject unsupported later-step actions. */
+function coordinatedCompositionErrors(composition: Composition): string[] {
+  const errors: string[] = [];
+  const hold = composition.keyframes.find((key) => key.role === 'step')?.id;
+  if (composition.mediaCues.length)
+    errors.push('Media cues require standalone template playout and cannot be coordinated yet.');
+  for (const layer of composition.layers.filter((candidate) => !candidate.isGuide)) {
+    const prefix = `Layer "${layer.name}": `;
+    if (layer.element.type === 'audio') errors.push(`${prefix}audio playout is not supported.`);
+    if (layer.element.type === 'chart' && !layer.element.provider)
+      errors.push(`${prefix}select a pinned chart renderer provider before exporting.`);
+    if (layer.loop?.activation.type === 'customAction')
+      errors.push(`${prefix}custom-action loop activation is not supported.`);
+    if (layer.loop?.activation.type === 'step' && layer.loop.activation.stepKeyframeId !== hold)
+      errors.push(
+        `${prefix}loops must activate at the first on-air step or for the whole lifecycle.`,
+      );
+    for (const rule of layer.visualRules ?? []) {
+      if (!rule.enabled) continue;
+      if (rule.trigger === 'step' && rule.eventId && rule.eventId !== hold)
+        errors.push(
+          `${prefix}rule "${rule.name}" targets a later template step; coordinated playout supports the first on-air step only.`,
+        );
+      for (const issue of coordinatedVisualRuleIssues(rule))
+        errors.push(`${prefix}rule "${rule.name}" ${issue}.`);
+    }
+  }
+  return errors;
+}
+
+function ruleExecutionSignature(rule: LayerVisualRule): string {
+  const { id: _id, name: _name, ...behavior } = rule;
+  return JSON.stringify(behavior, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.entries(value).sort(([left], [right]) => left.localeCompare(right)),
+        )
+      : value,
+  );
+}
+
+function sharedComposition(
+  asset: ComponentDefinition,
+  instance: TransitionLogicDefinition['sharedInstances'][number],
+  reference: Composition,
+): Composition {
+  const context = asset.context;
+  return createComposition({
+    id: `shared-${instance.id}`,
+    name: instance.name,
+    width: reference.width,
+    height: reference.height,
+    ...(reference.crop ? { crop: structuredClone(reference.crop) } : {}),
+    frameRate: reference.frameRate,
+    backgroundColor: 'transparent',
+    layers: structuredClone(asset.layers),
+    dataFields: structuredClone(asset.dataFields),
+    assets: structuredClone(asset.resources ?? []),
+    patterns: structuredClone(asset.patterns ?? []),
+    ...(context
+      ? {
+          keyframes: structuredClone(context.keyframes),
+          transitions: structuredClone(context.transitions),
+          customActions: structuredClone(context.customActions),
+          mediaCues: structuredClone(context.mediaCues ?? []),
+          rendererPlugins: structuredClone(context.rendererPlugins ?? []),
+          ...(context.designSystem ? { designSystem: structuredClone(context.designSystem) } : {}),
+        }
+      : {
+          // Stable lifecycle identities keep repeated exports byte-stable for context-free assets.
+          keyframes: [
+            { id: 'shared-start', name: 'Start', role: 'start' as const },
+            { id: 'shared-hold', name: 'On air', role: 'step' as const },
+            { id: 'shared-end', name: 'End', role: 'end' as const },
+          ],
+          transitions: [
+            {
+              id: 'shared-in',
+              fromKeyframeId: 'shared-start',
+              toKeyframeId: 'shared-hold',
+              durationFrames: 0,
+              easing: 'linear' as const,
+            },
+            {
+              id: 'shared-out',
+              fromKeyframeId: 'shared-hold',
+              toKeyframeId: 'shared-end',
+              durationFrames: 0,
+              easing: 'linear' as const,
+            },
+          ],
+        }),
+  });
+}
+
+function controlSchema(
+  definition: TransitionLogicDefinition,
+  templates: Map<string, PackagedComposition>,
+  defaults: NonNullable<CompiledTransitionLogicDescriptor['dataDefaults']>,
+  errors: string[],
+): Record<string, unknown> {
+  const publicDefaults = {
+    slots: Object.fromEntries(
+      Object.entries(defaults.slots).map(([id, value]) => [
+        id,
+        { ...value, stateId: value.stateId ?? '' },
+      ]),
+    ),
+  };
+  function mergeSchema(
+    left: Record<string, unknown>,
+    right: Record<string, unknown>,
+    label: string,
+  ): Record<string, unknown> {
+    if (JSON.stringify(left) === JSON.stringify(right)) return left;
+    if (left.type !== right.type) {
+      errors.push(
+        `${label} has incompatible data field types across states (${String(left.type)} / ${String(right.type)}). Use distinct public field keys for different types.`,
+      );
+      return left;
+    }
+    const merged: Record<string, unknown> = {
+      type: left.type,
+      ...(left.title ? { title: left.title } : {}),
+      ...(left.default !== undefined ? { default: left.default } : {}),
+      ...(left.gddType === right.gddType && left.gddType ? { gddType: left.gddType } : {}),
+      anyOf: [...(Array.isArray(left.anyOf) ? left.anyOf : [left]), right],
+    };
+    if (left.type === 'object') {
+      const properties = {
+        ...(left.properties as Record<string, Record<string, unknown>>),
+      };
+      for (const [key, property] of Object.entries(
+        (right.properties as Record<string, Record<string, unknown>>) ?? {},
+      ))
+        properties[key] = properties[key]
+          ? mergeSchema(properties[key]!, property, `${label}.${key}`)
+          : property;
+      merged.properties = properties;
+    } else if (left.type === 'array') {
+      merged.items = mergeSchema(
+        left.items as Record<string, unknown>,
+        right.items as Record<string, unknown>,
+        `${label}[]`,
+      );
+    }
+    if (Array.isArray(left.enum) && Array.isArray(right.enum))
+      merged.enum = [...new Set([...left.enum, ...right.enum])];
+    if (left.gddOptions || right.gddOptions)
+      merged.gddOptions = {
+        ...((left.gddOptions ?? {}) as Record<string, unknown>),
+        ...((right.gddOptions ?? {}) as Record<string, unknown>),
+        labels: {
+          ...(left.gddOptions as { labels?: Record<string, string> })?.labels,
+          ...(right.gddOptions as { labels?: Record<string, string> })?.labels,
+        },
+      };
+    return merged;
+  }
+  const slots = Object.fromEntries(
+    definition.slots.map((slot) => {
+      const states = definition.states.filter((state) => state.slotId === slot.id);
+      const properties: Record<string, unknown> = {};
+      for (const state of states) {
+        const schema = compileDataSchema(templates.get(state.templateId)!.composition);
+        for (const [key, property] of Object.entries(schema.properties)) {
+          if (properties[key] === undefined) properties[key] = property;
+          else
+            properties[key] = mergeSchema(
+              properties[key] as Record<string, unknown>,
+              property as unknown as Record<string, unknown>,
+              `Slot "${slot.name}", field "${key}"`,
+            );
+        }
+      }
+      return [
+        slot.id,
+        {
+          type: 'object',
+          title: slot.name,
+          default: publicDefaults.slots[slot.id],
+          properties: {
+            stateId: {
+              type: 'string',
+              title: 'State',
+              enum: ['', ...states.map((state) => state.id)],
+              default: publicDefaults.slots[slot.id]!.stateId,
+              gddType: 'select',
+              gddOptions: {
+                labels: Object.fromEntries([
+                  ['', 'Off'],
+                  ...states.map((state) => [state.id, state.name]),
+                ]),
+              },
+            },
+            data: {
+              type: 'object',
+              title: 'Template data',
+              properties,
+              default: defaults.slots[slot.id]!.data,
+            },
+          },
+          additionalProperties: false,
+        },
+      ];
+    }),
+  );
+  return {
+    type: 'object',
+    properties: {
+      slots: {
+        type: 'object',
+        title: 'Playout slots',
+        properties: slots,
+        default: publicDefaults.slots,
+        additionalProperties: false,
+      },
+    },
+    default: publicDefaults,
+    additionalProperties: false,
+  };
+}
+
+function operatorReadme(descriptor: CompiledTransitionLogicDescriptor): string {
+  const lines = [
+    `# ${descriptor.name} — coordinated OGraf graphic`,
+    '',
+    'This package contains one manifest and one controller for all template states. Load the manifest in an OGraf renderer; do not instantiate its internal templates independently.',
+    '',
+    `Output: ${descriptor.width} × ${descriptor.height}, ${descriptor.frameRate} fps.`,
+    '',
+    '## Slots and states',
+    '',
+  ];
+  for (const slot of descriptor.definition.slots) {
+    lines.push(`### ${slot.name} (${JSON.stringify(slot.id)})`, '');
+    if (slot.admission?.requireOnSlotIds?.length)
+      lines.push(
+        `- Take requires these lanes fully On: ${slot.admission.requireOnSlotIds.map((id) => JSON.stringify(id)).join(', ')}.`,
+      );
+    if (slot.admission?.blockWhileActiveSlotIds?.length)
+      lines.push(
+        `- Take is blocked until these lanes are fully Off: ${slot.admission.blockWhileActiveSlotIds.map((id) => JSON.stringify(id)).join(', ')}.`,
+      );
+    for (const state of descriptor.definition.states.filter((item) => item.slotId === slot.id))
+      lines.push(
+        `- ${state.name}: stateId ${JSON.stringify(state.id)}; templateId ${JSON.stringify(state.templateId)}.`,
+      );
+    lines.push('- Off: stateId "" (an empty string).', '');
+  }
+  const first = descriptor.definition.states[0];
+  const slotId = first?.slotId ?? descriptor.definition.slots[0]?.id;
+  const stateId = first?.id ?? null;
+  const data = {
+    ...descriptor.templates.find((template) => template.id === first?.templateId)?.dataDefaults,
+    ...first?.dataDefaults,
+  };
+  lines.push(
+    '## Data and lifecycle',
+    '',
+    'load prepares resources and stores selections without taking content on air. playAction takes the selected states; stopAction takes every slot out through its authored routes. updateAction updates the selected slot data and transitions on-air slots. Omitted slots retain their selection. Set stateId to an empty string ("") to take a slot out.',
+    '',
+    'Each new state starts with its template defaults plus its named state preset. Explicit operator data and retained edits for that state take precedence. Provide per-slot data using the following structure:',
+    '',
+    '```json',
+    JSON.stringify({ slots: { [slotId ?? '']: { stateId, data } } }, null, 2),
+    '```',
+    '',
+    '## Custom actions',
+    '',
+    'Take or update one slot:',
+    '',
+    '```json',
+    JSON.stringify({ id: 'transition.take', payload: { slotId, stateId, data } }, null, 2),
+    '```',
+    '',
+    'Take one slot out through its authored route:',
+    '',
+    '```json',
+    JSON.stringify({ id: 'transition.out', payload: { slotId } }, null, 2),
+    '```',
+    '',
+    'Immediately clear one slot (omit slotId to clear all slots):',
+    '',
+    '```json',
+    JSON.stringify({ id: 'transition.clear', payload: { slotId } }, null, 2),
+    '```',
+    '',
+    'Run an authored custom action on the template currently on air in one slot (the actionId is listed in its compiled template descriptor). Its Rules and Text FX use the coordinator clock:',
+    '',
+    '```json',
+    JSON.stringify(
+      { id: 'template.action', payload: { slotId, actionId: 'show-advertising' } },
+      null,
+      2,
+    ),
+    '```',
+    '',
+    'A new request waits for resource readiness. When a transition is running, the latest pending request follows it. Shared component instances persist across template changes.',
+    '',
+    'Take conditions are enforced before preparation and checked again before entry. Require On lanes must have finished entering; blocking lanes include preparation and their complete exit. A rejected Take does not change occupancy and is not queued for later revival. Establish any required lanes explicitly before taking a dependent. Take out with remains a separate Out/Clear dependency.',
+    '',
+    '## Animation and rendering',
+    '',
+    'The coordinator owns transition timing and plays authored per-layer IN and OUT tracks around the first on-air Step. Shaders, Text FX, clocks, masks, effects, data bindings and independent loops remain active. Loop groups support a data-controlled hold and pause/resume/next commands. Rules can run Take, Update, Out and Clear against lanes, respecting timing and dependencies. Template custom actions can trigger Rules and Text FX. Local data-writing actions and animated rule properties run on the shared frame clock, including delayed actions and deterministic replay. Template-specific later-step playback, audio/media cues, timeline/shader clips and custom-action loop activation remain unsupported; export refuses these actions.',
+    '',
+    'Clock/timer displays use their automatic source or bound manual data. Per-layer timer start/pause/reset actions remain unavailable in coordinated playout.',
+    '',
+    'For non-real-time output, setActionsSchedule records OGraf actions with millisecond timestamps and goToTime evaluates the complete schedule deterministically. Send image/media URLs as absolute URLs or package-relative resource paths from this archive; paths are resolved against main.js, including nested data fields and scheduled actions.',
+    '',
+    '## Default selections',
+    '',
+    '```json',
+    JSON.stringify(
+      {
+        slots: Object.fromEntries(
+          Object.entries(descriptor.dataDefaults?.slots ?? {}).map(([id, slot]) => [
+            id,
+            { ...slot, stateId: slot.stateId ?? '' },
+          ]),
+        ),
+      },
+      null,
+      2,
+    ),
+    '```',
+    '',
+  );
+  return lines.join('\n');
+}
+
+/** One resource-aware entry module, including nested controls and scheduled/custom payloads. */
+export function generateCoordinatedMainJs(
+  descriptor: CompiledTransitionLogicDescriptor,
+  runtimeSource: string,
+  resourcePaths: readonly string[],
+  dataPaths: DataResourcePaths = { templates: {}, shared: {} },
+): string {
+  return `${runtimeSource}
+const exportedModuleBaseUrl = import.meta.url;
+const exportedResourcePaths = new Set(${JSON.stringify(resourcePaths)});
+function exportedResourceValue(value) {
+  if (typeof value === 'string' && exportedResourcePaths.has(value)) {
+    if (exportedModuleBaseUrl.startsWith('blob:')) {
+      const url = globalThis[${JSON.stringify(EXPORTED_RESOURCE_URLS_KEY)}]?.[exportedModuleBaseUrl]?.[value];
+      if (!url) throw new Error('Packaged resource is unavailable in the blob module: ' + value);
+      return url;
+    }
+    // Archive entries are literal filenames, so #, ?, and % are not URL syntax.
+    return new URL(value.split('/').map(encodeURIComponent).join('/'), exportedModuleBaseUrl).href;
+  }
+  return value;
+}
+const exportedDataPaths = ${JSON.stringify(dataPaths)};
+function exportedDataPath(value, path) {
+  if (Array.isArray(value)) return value.map((item) => exportedDataPath(item, path));
+  if (!path.length) return exportedResourceValue(value);
+  if (!value || typeof value !== 'object' || !Object.hasOwn(value, path[0])) return value;
+  return { ...value, [path[0]]: exportedDataPath(value[path[0]], path.slice(1)) };
+}
+function exportedTemplateData(data, paths) {
+  for (const path of paths ?? []) data = exportedDataPath(data, path);
+  return data;
+}
+function exportedPrepareDescriptor(descriptor) {
+  const paint = (value) => {
+    if (value?.type !== 'media') return;
+    if (value.source?.kind === 'clip') value.source.src = exportedResourceValue(value.source.src);
+    else if (value.source?.kind === 'live' && value.source.fallback) value.source.fallback = exportedResourceValue(value.source.fallback);
+  };
+  for (const layer of [...descriptor.layers, ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers)]) {
+    paint(layer.element.fill);
+    if (layer.element.type === 'image' || layer.element.type === 'audio') layer.element.src = exportedResourceValue(layer.element.src);
+    if (layer.element.type === 'image-sequence') layer.element.frames = layer.element.frames.map(exportedResourceValue);
+    if (layer.element.type === 'image')
+      for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
+        if (binding.targetProperty === 'src' && binding.valueMap)
+          binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key, value]) => [key, exportedResourceValue(value)]));
+  }
+  for (const font of descriptor.fonts ?? []) font.source = exportedResourceValue(font.source);
+  for (const plugin of descriptor.rendererPlugins ?? []) if (plugin.moduleUrl) plugin.moduleUrl = exportedResourceValue(plugin.moduleUrl);
+  for (const cue of descriptor.mediaCues ?? []) for (const source of cue.sources) {
+    if (source.kind === 'clip') source.src = exportedResourceValue(source.src);
+    else if (source.fallback) source.fallback = exportedResourceValue(source.fallback);
+  }
+}
+const exportedTransitionDescriptor = ${JSON.stringify(descriptor)};
+for (const template of exportedTransitionDescriptor.templates) {
+  exportedPrepareDescriptor(template.descriptor);
+  template.dataDefaults = exportedTemplateData(template.dataDefaults, exportedDataPaths.templates[template.id]);
+}
+for (const state of exportedTransitionDescriptor.definition.states) {
+  if (state.dataDefaults) state.dataDefaults = exportedTemplateData(state.dataDefaults, exportedDataPaths.templates[state.templateId]);
+}
+for (const instance of exportedTransitionDescriptor.sharedInstances) {
+  exportedPrepareDescriptor(instance.descriptor);
+  instance.dataDefaults = exportedTemplateData(instance.dataDefaults, exportedDataPaths.shared[instance.id]);
+}
+for (const slot of Object.values(exportedTransitionDescriptor.dataDefaults?.slots ?? {})) {
+  const templateId = exportedTransitionDescriptor.definition.states.find((state) => state.id === slot.stateId)?.templateId;
+  slot.data = exportedTemplateData(slot.data, templateId === undefined ? [] : exportedDataPaths.templates[templateId]);
+}
+class ExportedCoordinatedGraphic extends CoordinatedGraphicElement {
+  static transitionDescriptor = exportedTransitionDescriptor;
+  resolveTemplateData(templateId, data) {
+    return exportedTemplateData(data, exportedDataPaths.templates[templateId]);
+  }
+}
+export default ExportedCoordinatedGraphic;
+`;
+}
+
+/** Compile a template set into one OGraf graphic with a shared transition coordinator. */
+export function buildCoordinatedExportArtifactsWithRuntime(
+  input: CoordinatedExportInput,
+  runtimeSource: string,
+  profile?: ExportProfile,
+): ExportArtifacts {
+  const definition = structuredClone(input.definition);
+  const assets = new Map(input.componentAssets.map((asset) => [asset.id, asset]));
+  const graphErrors = transitionLogicErrors(definition, {
+    templateIds: input.templates.map((template) => template.id),
+    componentLayers: Object.fromEntries(
+      input.componentAssets.map((asset) => [
+        asset.id,
+        asset.layers.filter((layer) => !layer.isGuide).map((layer) => layer.id),
+      ]),
+    ),
+  });
+  if (new Set(input.templates.map((template) => template.id)).size !== input.templates.length)
+    graphErrors.push('Template IDs must be unique in a coordinated package.');
+  if (assets.size !== input.componentAssets.length)
+    graphErrors.push('Component asset IDs must be unique in a coordinated package.');
+  if (graphErrors.length) throw new Error(graphErrors.join('\n'));
+  const referenced = new Set(definition.states.map((state) => state.templateId));
+  const templates = input.templates.filter((template) => referenced.has(template.id));
+  if (!templates.length)
+    throw new Error('Coordinated export requires at least one template state.');
+  const sourceCompositions = new Map(
+    templates.map((template) => {
+      const composition = template.project.compositions.find(
+        (item) => item.id === template.project.mainCompositionId,
+      );
+      if (!composition) throw new Error(`Template "${template.name}" has no main composition.`);
+      return [template.id, compositionWithShaderParameterFields(composition)];
+    }),
+  );
+  const first = sourceCompositions.get(templates[0]!.id)!;
+  const width = first.crop?.width ?? first.width;
+  const height = first.crop?.height ?? first.height;
+  const frameRate = first.frameRate;
+  const baseProject = {
+    ...templates[0]!.project,
+    id: input.id,
+    name: input.name,
+    supportsRealTime: templates.every((template) => template.project.supportsRealTime),
+    supportsNonRealTime: templates.every((template) => template.project.supportsNonRealTime),
+  };
+  const outputProject = profile ? projectForExportProfile(baseProject, profile) : baseProject;
+  const projectErrors: string[] = [];
+  const packagedTemplates = new Map<string, PackagedComposition>();
+  const packagedShared = new Map<string, PackagedComposition>();
+  const resources = new Map<string, ExportArtifacts['resources'][number]>();
+  function registerResource(resource: ExportArtifacts['resources'][number], label: string): void {
+    const previous = resources.get(resource.path);
+    if (
+      previous &&
+      (previous.data !== resource.data ||
+        previous.base64 !== resource.base64 ||
+        previous.mimeType !== resource.mimeType)
+    )
+      projectErrors.push(`${label}: packaged resources disagree at "${resource.path}".`);
+    else resources.set(resource.path, resource);
+  }
+  const manifests: OGrafManifest[] = [];
+  const fontOrigins = new Map<string, { source: string; label: string }>();
+  function compile(
+    composition: Composition,
+    project: Project,
+    namespace: string,
+    label: string,
+  ): PackagedComposition {
+    const validationProject = {
+      ...project,
+      supportsRealTime: outputProject.supportsRealTime,
+      supportsNonRealTime: outputProject.supportsNonRealTime,
+    };
+    for (const error of validateProject(validationProject).errors)
+      projectErrors.push(`${label}: ${error}`);
+    for (const error of coordinatedCompositionErrors(composition))
+      projectErrors.push(`${label}: ${error}`);
+    for (const error of compositionPlayoutActionErrors(composition, definition))
+      projectErrors.push(`${label}: ${error}`);
+    for (const asset of composition.assets.filter((item) => item.kind === 'font')) {
+      const key = JSON.stringify([
+        asset.fontFamily || asset.name.replace(/\.[^.]+$/, ''),
+        asset.fontWeight || '100 900',
+        asset.fontStyle || 'normal',
+      ]);
+      const previous = fontOrigins.get(key);
+      if (previous && previous.source !== asset.dataUri)
+        projectErrors.push(
+          `${label}: font "${asset.fontFamily || asset.name}" conflicts with the same family/style/weight in ${previous.label}. Use distinct font family names.`,
+        );
+      else fontOrigins.set(key, { source: asset.dataUri, label });
+    }
+    const packaged = packageDescriptorResources(
+      composition,
+      compileDescriptor(composition),
+      namespace,
+    );
+    const availablePaths = new Set(packaged.resources.map((resource) => resource.path));
+    for (const value of resourceValues(packaged))
+      if (!availablePaths.has(value) && !/^(https?:|data:)/i.test(value))
+        projectErrors.push(
+          `${label}: resource "${value}" is not packaged or an absolute HTTP(S)/data URL. Import the resource into the template before exporting.`,
+        );
+    for (const resource of packaged.resources) registerResource(resource, label);
+    manifests.push(assembleManifest(project, packaged.composition, packaged.descriptor));
+    return packaged;
+  }
+  templates.forEach((template, index) => {
+    const composition = sourceCompositions.get(template.id)!;
+    if (
+      (composition.crop?.width ?? composition.width) !== width ||
+      (composition.crop?.height ?? composition.height) !== height ||
+      composition.frameRate !== frameRate
+    )
+      projectErrors.push(
+        `Template "${template.name}" must use the same output size (${width} × ${height}) and frame rate (${frameRate}) as the other states.`,
+      );
+    packagedTemplates.set(
+      template.id,
+      compile(composition, template.project, `templates/${index}`, `Template "${template.name}"`),
+    );
+  });
+  const shared = definition.sharedInstances.map((instance, index) => {
+    const asset = assets.get(instance.componentAssetId)!;
+    if (asset.context && asset.context.frameRate !== frameRate)
+      projectErrors.push(`Shared component "${instance.name}" must use ${frameRate} fps.`);
+    const composition = compositionWithShaderParameterFields(
+      sharedComposition(asset, instance, first),
+    );
+    const project = createProject({
+      id: `${input.id}-shared-${index}`,
+      name: instance.name,
+      mainCompositionId: composition.id,
+      compositions: [composition],
+    });
+    const packaged = compile(
+      composition,
+      project,
+      `shared/${index}`,
+      `Shared component "${instance.name}"`,
+    );
+    packagedShared.set(instance.id, packaged);
+    return {
+      id: instance.id,
+      descriptor: packaged.descriptor,
+      dataDefaults: dataDefaults(packaged.composition),
+    };
+  });
+  // A Rules payload belongs to its owner, while its image fields belong to the selected target.
+  // Keep the final archive paths global so resolveTemplateData can resolve them after selection.
+  for (const [ownerId, owner] of [...packagedTemplates, ...packagedShared]) {
+    for (const layer of [
+      ...owner.descriptor.layers,
+      ...(owner.descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+    ])
+      for (const rule of layer.visualRules ?? []) {
+        if (!rule.enabled) continue;
+        for (const action of rule.actions) {
+          if (action.type !== 'playout' || action.data === undefined) continue;
+          const targetPaths = definition.states
+            .filter(
+              (state) =>
+                state.slotId === action.slotId &&
+                (action.stateId === undefined || state.id === action.stateId),
+            )
+            .flatMap((state) => {
+              const target = packagedTemplates.get(state.templateId);
+              return target ? dataResourcePaths(target) : [];
+            });
+          const paths = [
+            ...new Map(targetPaths.map((path) => [JSON.stringify(path), path])).values(),
+          ];
+          const rewrite = (value: unknown, path: string[]): unknown => {
+            if (Array.isArray(value)) return value.map((item) => rewrite(item, path));
+            if (!path.length && typeof value === 'string') {
+              const uri = owner.packageResourceUri(value);
+              if (
+                uri &&
+                !resources.has(uri) &&
+                !owner.resources.some((resource) => resource.path === uri) &&
+                !/^(https?:|data:)/i.test(uri)
+              )
+                throw new Error(
+                  `Resource "${uri}" is not packaged or an absolute HTTP(S)/data URL.`,
+                );
+              return uri;
+            }
+            if (
+              !path.length ||
+              !value ||
+              typeof value !== 'object' ||
+              !Object.hasOwn(value, path[0]!)
+            )
+              return value;
+            const record = value as Record<string, unknown>;
+            return { ...record, [path[0]!]: rewrite(record[path[0]!], path.slice(1)) };
+          };
+          try {
+            for (const path of paths)
+              action.data = rewrite(action.data, path) as typeof action.data;
+          } catch (cause) {
+            projectErrors.push(
+              `Rules in "${ownerId}", layer "${layer.id}", rule "${rule.name}": ${cause instanceof Error ? cause.message : String(cause)}`,
+            );
+          }
+        }
+      }
+    for (const resource of owner.resources) registerResource(resource, `Rules in "${ownerId}"`);
+  }
+  const presetResourceValues: string[] = [];
+  const presetValidationBaseline = new Map<string, Set<string>>();
+  for (const state of definition.states) {
+    if (!state.dataDefaults) continue;
+    const owner = packagedTemplates.get(state.templateId)!;
+    const source = sourceCompositions.get(state.templateId)!;
+    const template = templates.find((item) => item.id === state.templateId)!;
+    const fields = new Map(source.dataFields.map((field) => [field.key, field]));
+    for (const key of Object.keys(state.dataDefaults))
+      if (!fields.has(key))
+        projectErrors.push(`State "${state.name}" preset references unknown data field "${key}".`);
+    const validationProject = {
+      ...template.project,
+      supportsRealTime: outputProject.supportsRealTime,
+      supportsNonRealTime: outputProject.supportsNonRealTime,
+      compositions: template.project.compositions.map((composition) =>
+        composition.id === source.id ? source : composition,
+      ),
+    };
+    if (!presetValidationBaseline.has(template.id))
+      presetValidationBaseline.set(template.id, new Set(validateProject(validationProject).errors));
+    const baseline = presetValidationBaseline.get(template.id)!;
+    const withPreset = {
+      ...source,
+      dataFields: source.dataFields.map((field) =>
+        Object.hasOwn(state.dataDefaults!, field.key)
+          ? { ...field, defaultValue: state.dataDefaults![field.key] as typeof field.defaultValue }
+          : field,
+      ),
+    };
+    for (const error of validateProject({
+      ...validationProject,
+      compositions: validationProject.compositions.map((composition) =>
+        composition.id === source.id ? withPreset : composition,
+      ),
+    }).errors)
+      if (!baseline.has(error)) projectErrors.push(`State "${state.name}" preset: ${error}`);
+    const rewrite = (value: unknown, path: string[]): unknown => {
+      if (Array.isArray(value)) return value.map((item) => rewrite(item, path));
+      if (!path.length && typeof value === 'string') {
+        const uri = owner.packageResourceUri(value);
+        if (
+          uri &&
+          !resources.has(uri) &&
+          !owner.resources.some((resource) => resource.path === uri) &&
+          !/^(https?:|data:)/i.test(uri)
+        )
+          throw new Error(`Resource "${uri}" is not packaged or an absolute HTTP(S)/data URL.`);
+        if (uri) presetResourceValues.push(uri);
+        return uri;
+      }
+      if (!path.length || !value || typeof value !== 'object' || !Object.hasOwn(value, path[0]!))
+        return value;
+      const record = value as Record<string, unknown>;
+      return { ...record, [path[0]!]: rewrite(record[path[0]!], path.slice(1)) };
+    };
+    try {
+      for (const path of dataResourcePaths(owner))
+        state.dataDefaults = rewrite(state.dataDefaults, path) as typeof state.dataDefaults;
+    } catch (cause) {
+      projectErrors.push(
+        `State "${state.name}" preset: ${cause instanceof Error ? cause.message : String(cause)}`,
+      );
+    }
+    // A preset can be the only owner of an embedded resource; collect late additions too.
+    for (const resource of owner.resources)
+      registerResource(resource, `State "${state.name}" preset`);
+  }
+  const transitionDescriptor: CompiledTransitionLogicDescriptor = {
+    version: 1,
+    id: `${input.id}${profile?.graphicIdSuffix ?? ''}`,
+    name: input.name,
+    width,
+    height,
+    frameRate,
+    definition,
+    templates: templates.map((template) => {
+      const composition = sourceCompositions.get(template.id)!;
+      const packaged = packagedTemplates.get(template.id)!;
+      const placements = sharedPlacements(composition, definition, template.id);
+      const sharedLayers = composition.layers.flatMap((layer) => {
+        const link = layer.componentLink;
+        const instance =
+          link &&
+          definition.sharedInstances.find(
+            (item) =>
+              item.componentAssetId === link.componentId &&
+              placements.get(item.id) === link.instanceId,
+          );
+        if (!link || !instance || layer.isGuide) return [];
+        if (
+          !assets
+            .get(instance.componentAssetId)
+            ?.layers.some((source) => source.id === link.sourceLayerId && !source.isGuide)
+        )
+          projectErrors.push(
+            `Template "${template.name}": shared layer "${layer.name}" has a missing canonical source.`,
+          );
+        if (
+          composition.runtimeCollections.some((collection) =>
+            collection.prototypeLayerIds.includes(layer.id),
+          )
+        )
+          projectErrors.push(
+            `Template "${template.name}": shared proxies cannot be runtime collection prototypes.`,
+          );
+        return [{ layerId: layer.id, instanceId: instance.id, sourceLayerId: link.sourceLayerId }];
+      });
+      const hiddenIds = new Set(sharedLayers.map((layer) => layer.layerId));
+      for (const owner of composition.layers)
+        for (const rule of owner.visualRules ?? []) {
+          if (!rule.enabled) continue;
+          const groupIds = [
+            ...(rule.hostGroupId ? [rule.hostGroupId] : []),
+            ...rule.actions.flatMap((action) =>
+              'targetGroupId' in action && action.targetGroupId ? [action.targetGroupId] : [],
+            ),
+          ];
+          if (
+            !groupIds.some((groupId) =>
+              composition.layers.some(
+                (member) => member.groupId === groupId && hiddenIds.has(member.id),
+              ),
+            )
+          )
+            continue;
+          const inherited =
+            hiddenIds.has(owner.id) &&
+            owner.componentLink?.baseline?.visualRules?.some(
+              (baseline) =>
+                baseline.id === rule.id &&
+                ruleExecutionSignature(baseline) === ruleExecutionSignature(rule),
+            );
+          if (!inherited)
+            projectErrors.push(
+              `Template "${template.name}", rule "${rule.name}": template-local group rules cannot change retained shared components. Author this rule on the component asset, or select a group of template-local objects.`,
+            );
+        }
+      const sharedDataBindings = definition.sharedInstances.flatMap((instance) => {
+        const placement = placements.get(instance.id);
+        if (!placement) return [];
+        const link = composition.layers.find(
+          (layer) =>
+            layer.componentLink?.instanceId === placement &&
+            layer.componentLink?.componentId === instance.componentAssetId,
+        )?.componentLink;
+        if (!link) return [];
+        const sourceFields = packagedShared.get(instance.id)!.composition.dataFields;
+        return [
+          {
+            instanceId: instance.id,
+            fields: Object.fromEntries(
+              sourceFields.map((field) => {
+                const generated = field.generatedShaderParameter;
+                const localLayer =
+                  generated &&
+                  composition.layers.find(
+                    (layer) =>
+                      layer.componentLink?.instanceId === placement &&
+                      layer.componentLink?.componentId === instance.componentAssetId &&
+                      layer.componentLink?.sourceLayerId === generated.layerId,
+                  );
+                const localField =
+                  composition.dataFields.find(
+                    (candidate) => candidate.id === link.fieldIds?.[field.id],
+                  ) ??
+                  (generated && localLayer
+                    ? composition.dataFields.find(
+                        (candidate) =>
+                          candidate.generatedShaderParameter?.layerId === localLayer.id &&
+                          candidate.generatedShaderParameter.name === generated.name &&
+                          (candidate.generatedShaderParameter.paintSlot ?? 'fill') ===
+                            (generated.paintSlot ?? 'fill'),
+                      )
+                    : undefined);
+                return [field.key, localField?.key ?? field.key];
+              }),
+            ),
+          },
+        ];
+      });
+      return {
+        id: template.id,
+        name: template.name,
+        descriptor: packaged.descriptor,
+        dataDefaults: dataDefaults(packaged.composition),
+        sharedLayers,
+        sharedDataBindings,
+      };
+    }),
+    sharedInstances: shared,
+  };
+  transitionDescriptor.dataDefaults = {
+    slots: Object.fromEntries(
+      definition.slots.map((slot) => {
+        const state = definition.states.find((item) => item.slotId === slot.id);
+        return [
+          slot.id,
+          {
+            stateId: state?.id ?? null,
+            data: state
+              ? structuredClone({
+                  ...transitionDescriptor.templates.find(
+                    (template) => template.id === state.templateId,
+                  )!.dataDefaults!,
+                  ...state.dataDefaults,
+                })
+              : {},
+          },
+        ];
+      }),
+    ),
+  };
+  const project = outputProject;
+  if (!project.supportsRealTime && !project.supportsNonRealTime)
+    projectErrors.push(
+      'The referenced templates have no common render mode. Choose a coordinated export profile explicitly.',
+    );
+  const slotIds = definition.slots.map((slot) => slot.id);
+  const stateIds = definition.states.map((state) => state.id);
+  const manifest: OGrafManifest & { v_ografTransitionLogic: { version: 1 } } = {
+    $schema: OGRAF_MANIFEST_SCHEMA_URL,
+    id: project.id,
+    name: input.name,
+    main: 'main.js',
+    v_ografTransitionLogic: { version: 1 },
+    version: project.version,
+    supportsRealTime: project.supportsRealTime,
+    supportsNonRealTime: project.supportsNonRealTime,
+    ...(project.description ? { description: project.description } : {}),
+    ...(project.author.name ? { author: { ...project.author } } : {}),
+    stepCount: 1,
+    schema: controlSchema(
+      definition,
+      packagedTemplates,
+      transitionDescriptor.dataDefaults,
+      projectErrors,
+    ),
+    customActions: [
+      {
+        id: 'transition.take',
+        name: 'Take / update a slot',
+        schema: {
+          type: 'object',
+          properties: {
+            slotId: { type: 'string', enum: slotIds },
+            stateId: { type: 'string', enum: ['', ...stateIds] },
+            data: { type: 'object', properties: {}, additionalProperties: true },
+          },
+          required: ['slotId', 'stateId'],
+          additionalProperties: false,
+        },
+      },
+      {
+        id: 'transition.out',
+        name: 'Take a slot out',
+        schema: {
+          type: 'object',
+          properties: { slotId: { type: 'string', enum: slotIds } },
+          required: ['slotId'],
+          additionalProperties: false,
+        },
+      },
+      {
+        id: 'transition.clear',
+        name: 'Clear slots immediately',
+        schema: {
+          type: 'object',
+          properties: { slotId: { type: 'string', enum: slotIds } },
+          additionalProperties: false,
+        },
+      },
+      {
+        id: 'template.action',
+        name: 'Run an on-air template action',
+        schema: {
+          type: 'object',
+          properties: {
+            slotId: { type: 'string', enum: slotIds },
+            actionId: { type: 'string', minLength: 1, maxLength: 256 },
+            data: { type: 'object', properties: {}, additionalProperties: true },
+          },
+          required: ['slotId', 'actionId'],
+          additionalProperties: false,
+        },
+      },
+      ...(['pause', 'resume', 'next'] as const).map((action) => ({
+        id: `loop.${action}`,
+        name: `${action === 'next' ? 'Advance' : action === 'pause' ? 'Pause' : 'Resume'} a loop group`,
+        schema: {
+          type: 'object' as const,
+          properties: {
+            slotId: { type: 'string' as const, enum: slotIds },
+            groupId: { type: 'string' as const, minLength: 1, maxLength: 256 },
+          },
+          required: ['slotId', 'groupId'],
+          additionalProperties: false,
+        },
+      })),
+    ],
+    actionDurations: [
+      { type: 'playAction', duration: -1 },
+      { type: 'updateAction', duration: -1 },
+      { type: 'stopAction', duration: -1 },
+      { type: 'customAction', customActionId: 'transition.take', duration: -1 },
+      { type: 'customAction', customActionId: 'transition.out', duration: -1 },
+      { type: 'customAction', customActionId: 'transition.clear', duration: 0 },
+      { type: 'customAction', customActionId: 'template.action', duration: -1 },
+      { type: 'customAction', customActionId: 'loop.pause', duration: 0 },
+      { type: 'customAction', customActionId: 'loop.resume', duration: 0 },
+      { type: 'customAction', customActionId: 'loop.next', duration: 0 },
+    ],
+    renderRequirements: [
+      {
+        resolution: { width: { exact: width }, height: { exact: height } },
+        frameRate: { exact: frameRate },
+        accessToPublicInternet: {
+          exact:
+            presetResourceValues.some((value) => /^https?:/i.test(value)) ||
+            [...packagedTemplates.values(), ...packagedShared.values()].some((packaged) =>
+              resourceValues(packaged).some((value) => /^https?:/i.test(value)),
+            ),
+        },
+        ...(manifests.some((item) =>
+          item.renderRequirements?.some((requirement) => requirement.engine?.length),
+        )
+          ? { engine: [{ type: 'ZeroDensityHTML', version: { min: '1.0' } }] }
+          : {}),
+      },
+    ],
+  };
+  resources.set('README.md', {
+    path: 'README.md',
+    data: operatorReadme(transitionDescriptor),
+    base64: false,
+    mimeType: 'text/markdown',
+  });
+  const manifestErrors = validateManifest(manifest).errors;
+  const result: ExportArtifacts = {
+    transitionDescriptor,
+    manifest,
+    manifestFileName: `${manifest.id}.ograf.json`,
+    mainJs: generateCoordinatedMainJs(transitionDescriptor, runtimeSource, [...resources.keys()], {
+      templates: Object.fromEntries(
+        [...packagedTemplates].map(([id, packaged]) => [id, dataResourcePaths(packaged)]),
+      ),
+      shared: Object.fromEntries(
+        [...packagedShared].map(([id, packaged]) => [id, dataResourcePaths(packaged)]),
+      ),
+    }),
+    resources: [...resources.values()],
+    projectErrors,
+    manifestErrors,
+    errors: [],
+    valid: false,
+    ...(profile ? { profile } : {}),
+  };
+  projectErrors.push(...validatePackageLayout(result));
+  result.errors = [...projectErrors, ...manifestErrors];
+  result.valid = result.errors.length === 0;
+  return result;
+}

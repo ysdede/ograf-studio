@@ -3,6 +3,7 @@ import {
   createMediaPaint,
   createRectangleElement,
   createTextElement,
+  createChartElement,
   LIVE_MEDIA_ELEMENT_TAG,
   type Element,
 } from '@ograf-editor/scene-model';
@@ -190,6 +191,35 @@ describe('Media paint masks on repeated frames', () => {
     vi.stubGlobal('HTMLImageElement', FakeImage);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('retains the chart media decoder when values change, with separate mark coverage', async () => {
+    const element = createChartElement({
+      fill: createMediaPaint({ source: { kind: 'clip', src: 'synthetic-clip.mp4' }, fit: 'fill' }),
+    });
+    const mounted = fixture('clip', [shapeMask()], { width: 2, height: 2 }, element);
+    await waitForMediaPaintContentReady(mounted.host);
+    const decoder = mounted.document.created.find(
+      (entry) => entry instanceof FakeVideo,
+    ) as FakeVideo;
+    decoder.currentTime = 10;
+    const mask = {
+      ready: Promise.resolve(),
+      update: vi.fn(async () => shapeMask()),
+      dispose: vi.fn(),
+    };
+    maskFactory.create.mockReturnValueOnce(mask);
+    const updated = structuredClone(element);
+    updated.data.datasets[0]!.data[0] = 80;
+    expect(updateMediaPaintContent(mounted.host, updated, {})).toBe(true);
+    await waitForMediaPaintContentReady(mounted.host);
+    expect(mounted.document.created.filter((entry) => entry instanceof FakeVideo)).toEqual([
+      decoder,
+    ]);
+    expect(decoder.load).toHaveBeenCalledTimes(1);
+    expect(mounted.native.render).toHaveBeenCalledTimes(2);
+    expect(mounted.context.pixels).toEqual([0, 1, 0, 0]);
+    disposeMediaPaintContent(mounted.host);
+  });
 
   it('hides styled text base colors without losing typography or changing authored runs', async () => {
     const element = createTextElement({

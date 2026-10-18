@@ -1,4 +1,8 @@
-import type { CompiledGraphicDescriptor, OGrafManifest } from '@ograf-editor/ograf-types';
+import type {
+  CompiledGraphicDescriptor,
+  CompiledTransitionLogicDescriptor,
+  OGrafManifest,
+} from '@ograf-editor/ograf-types';
 import {
   isMediaPaint,
   getElementShaderPaints,
@@ -16,6 +20,8 @@ import { RUNTIME_DEPENDENCY_LICENSES } from './runtimeLicenses';
 export interface ExportArtifacts {
   /** Exact packaged descriptor, available before importing the generated entry module. */
   descriptor?: CompiledGraphicDescriptor;
+  /** Coordinated set descriptor; the package has one controller for all template states. */
+  transitionDescriptor?: CompiledTransitionLogicDescriptor;
   manifest: OGrafManifest;
   manifestFileName: string;
   mainJs: string;
@@ -136,13 +142,16 @@ export default ExportedGraphic;
 `;
 }
 
-function packageDescriptorResources(
+export function packageDescriptorResources(
   composition: Composition,
   descriptor: CompiledGraphicDescriptor,
+  namespace = '',
 ): {
   descriptor: CompiledGraphicDescriptor;
   composition: Composition;
   resources: ExportArtifacts['resources'];
+  /** Late-bound Rules payloads use the owner's resource namespace and the target's field paths. */
+  packageResourceUri(uri: string): string;
 } {
   const packaged = structuredClone(descriptor);
   const packagedComposition = structuredClone(composition);
@@ -187,6 +196,8 @@ function packageDescriptorResources(
   const pathByDataUri = new Map<string, string>();
   const pathByAssetId = new Map<string, string>();
   let fallbackCounter = 0;
+  const pathByOriginalPath = new Map<string, string>();
+  const namespaced = (path: string) => (namespace ? `${namespace}/${path}` : path);
 
   const parseDataUri = (uri: string) => {
     const match = /^data:([^;,]+)(;base64)?,(.*)$/s.exec(uri);
@@ -201,12 +212,21 @@ function packageDescriptorResources(
   for (const asset of composition.assets) {
     const parsed = parseDataUri(asset.dataUri);
     const extension = EXTENSION_BY_MIME[asset.mimeType || parsed.mimeType] ?? 'bin';
+    const originalPath = asset.packagePath?.trim() || `assets/${asset.id}.${extension}`;
     const existingPath = pathByDataUri.get(asset.dataUri);
     if (existingPath) {
       pathByAssetId.set(asset.id, existingPath);
+      pathByOriginalPath.set(originalPath, existingPath);
+      if (asset.licenseText?.trim())
+        resources.push({
+          path: namespaced(`licenses/${asset.id}-LICENSE.txt`),
+          data: asset.licenseText,
+          base64: false,
+        });
       continue;
     }
-    const path = asset.packagePath?.trim() || `assets/${asset.id}.${extension}`;
+    const path = namespaced(originalPath);
+    pathByOriginalPath.set(originalPath, path);
     resources.push({
       path,
       data: parsed.data,
@@ -217,7 +237,7 @@ function packageDescriptorResources(
     pathByDataUri.set(asset.dataUri, path);
     if (asset.licenseText?.trim()) {
       resources.push({
-        path: `licenses/${asset.id}-LICENSE.txt`,
+        path: namespaced(`licenses/${asset.id}-LICENSE.txt`),
         data: asset.licenseText,
         base64: false,
       });
@@ -230,14 +250,14 @@ function packageDescriptorResources(
       if (!path) throw new Error(`Cannot package unknown asset reference "${uri}".`);
       return path;
     }
-    if (!uri.startsWith('data:')) return uri;
+    if (!uri.startsWith('data:')) return pathByOriginalPath.get(uri) ?? uri;
     const existing = pathByDataUri.get(uri);
     if (existing) return existing;
     const parsed = parseDataUri(uri);
     const registered = composition.assets.find((asset) => asset.dataUri === uri);
     const basename = registered?.id ?? `embedded-${fallbackCounter++}`;
     const extension = EXTENSION_BY_MIME[parsed.mimeType] ?? 'bin';
-    const path = `assets/${basename}.${extension}`;
+    const path = namespaced(`assets/${basename}.${extension}`);
     resources.push({ path, data: parsed.data, base64: parsed.base64, mimeType: parsed.mimeType });
     pathByDataUri.set(uri, path);
     return path;
@@ -263,8 +283,17 @@ function packageDescriptorResources(
   for (const layer of packagedLayers) {
     if ('fill' in layer.element && layer.element.fill)
       layer.element.fill = packagePaint(layer.element.fill) as typeof layer.element.fill;
-    if (layer.element.type === 'image' && layer.element.src) {
-      layer.element.src = packageUri(layer.element.src);
+    if (layer.element.type === 'image') {
+      if (layer.element.src) layer.element.src = packageUri(layer.element.src);
+      for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : [])) {
+        if (binding.targetProperty === 'src' && binding.valueMap)
+          binding.valueMap = Object.fromEntries(
+            Object.entries(binding.valueMap).map(([key, value]) => [
+              key,
+              typeof value === 'string' ? packageUri(value) : value,
+            ]),
+          );
+      }
     } else if (layer.element.type === 'audio' && layer.element.src) {
       layer.element.src = packageUri(layer.element.src);
     } else if (layer.element.type === 'image-sequence') {
@@ -316,7 +345,33 @@ function packageDescriptorResources(
   for (const field of packagedComposition.dataFields) {
     field.defaultValue = packageFieldValue(field, field.defaultValue);
   }
-  return { descriptor: packaged, composition: packagedComposition, resources };
+  const packageBoundValue = (
+    value: Composition['dataFields'][number]['defaultValue'],
+    path: readonly string[],
+  ): typeof value => {
+    if (Array.isArray(value)) return value.map((item) => packageBoundValue(item, path));
+    if (!path.length) return typeof value === 'string' ? packageUri(value) : value;
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, path[0]!)) return value;
+    const record = value as Record<string, typeof value>;
+    return { ...record, [path[0]!]: packageBoundValue(record[path[0]!]!, path.slice(1)) };
+  };
+  // Image bindings may use a text/file-path field or an object/collection child. Package the
+  // actual bound default as well; value-map inputs remain keys, not resource URLs.
+  for (const layer of packagedLayers) {
+    if (layer.element.type !== 'image') continue;
+    for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : [])) {
+      if (binding.targetProperty !== 'src' || binding.valueMap) continue;
+      const field = packagedComposition.dataFields.find((item) => item.key === binding.dataKey);
+      if (field)
+        field.defaultValue = packageBoundValue(field.defaultValue, binding.sourcePath ?? []);
+    }
+  }
+  return {
+    descriptor: packaged,
+    composition: packagedComposition,
+    resources,
+    packageResourceUri: packageUri,
+  };
 }
 
 /** Shared exact-artifact compiler used by the editor and the MCP authoring host. */
@@ -334,6 +389,18 @@ export function buildExportArtifactsWithRuntime(
   const manifestValidation = validateManifest(manifest);
   const projectErrors = [
     ...projectValidation.errors,
+    ...[
+      ...sourceDescriptor.layers,
+      ...(sourceDescriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+    ].flatMap((layer) =>
+      (layer.visualRules ?? []).some(
+        (rule) => rule.enabled && rule.actions.some((action) => action.type === 'playout'),
+      )
+        ? [
+            `Layer "${layer.id}" uses Rules playout actions. Export the coordinated template set from Transitions instead of a single template.`,
+          ]
+        : [],
+    ),
     ...[
       ...sourceDescriptor.layers,
       ...(sourceDescriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),

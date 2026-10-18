@@ -44,6 +44,7 @@ import { AnimationGraphEditor } from './AnimationGraphEditor';
 import { SoundEventEditor } from './SoundEventEditor';
 import { EASING_OPTION_GROUPS, easingLabel } from './easingOptions';
 import { EasingCurveEditor } from './EasingCurveEditor';
+import { LoopTimingEditor } from './LoopTimingEditor';
 import { buildTimelineEntries } from './timelineFolders';
 import { buildTimelineLoopBadges } from './timelineLoopBadges';
 import { isTimelineKeyDrag } from './timelinePointerIntent';
@@ -2268,6 +2269,7 @@ export function TimelinePanel({ style }: { style?: CSSProperties }) {
                           </select>
                         </label>
                       </div>
+                      <LoopTimingEditor layer={selectedLayer} composition={composition} />
                       <details className="timeline-loop-advanced">
                         {selectedLayer.lighting && (
                           <p className="inspector-hint">

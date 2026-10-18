@@ -1,13 +1,41 @@
 import JSZip from 'jszip';
-import { isMediaPaint, mediaPaintAssetReferences } from '@ograf-editor/scene-model';
+import {
+  SetResourcePool,
+  assertCompleteCompactProject,
+  assertCompactResourcePlaceholdersResolved,
+  extractSetComponents,
+  extractSetResources,
+  hydrateSetComponents,
+  hydrateSetResources,
+  setResourcePath,
+  type SetResourceRecord,
+  type SetResourceReference,
+  type SetComponentReference,
+  type SharedComponentRecord,
+} from './compactSetStorage';
+import {
+  applySetComponentLibrary,
+  componentLibraryFromTemplates,
+  synchronizeSetComponentLibrary,
+} from './componentSetLibrary';
+import {
+  isMediaPaint,
+  mediaPaintAssetReferences,
+  transitionLogicErrors,
+  compositionPlayoutActionErrors,
+  validatePresenterDefinition,
+} from '@ograf-editor/scene-model';
 import type {
   Asset,
   DesignSystem,
   FieldDefinition,
   FieldValue,
   Project,
+  ComponentDefinition,
+  TransitionLogicDefinition,
+  PresenterDefinition,
 } from '@ograf-editor/scene-model';
-import { parseProjectSource } from './fileIO';
+import { parseProjectSource } from './studioDocument';
 import {
   applyTemplateSetSettings,
   templateSetSettingsErrors,
@@ -27,7 +55,7 @@ import {
 } from './templateSetTheme';
 
 export const PROJECT_SET_FORMAT = 'ograf-template-set';
-export const PROJECT_SET_SCHEMA_VERSION = 4;
+export const PROJECT_SET_SCHEMA_VERSION = 6;
 export const DEFAULT_PROJECT_SET_NAME = 'Untitled Template Set';
 const MANIFEST_PATH = 'manifest.json';
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
@@ -92,8 +120,14 @@ export interface ProjectSetDocument {
   controls: ProjectSetControl[];
   assetSlots: ProjectSetAssetSlot[];
   assets: Asset[];
+  /** Shared sources are stored once in compact archives and hydrated into ordinary child projects. */
+  componentAssets?: ComponentDefinition[];
   settings?: TemplateSetSettings;
   brandKit?: DesignSystem;
+  /** Optional coordinated playout definitions; omitted sets retain independent templates. */
+  transitionLogic?: TransitionLogicDefinition;
+  /** Optional editorial sequence; does not change the order of authored templates. */
+  presenter?: PresenterDefinition;
 }
 
 export type ProjectSetSceneNodeKind =
@@ -102,6 +136,11 @@ export type ProjectSetSceneNodeKind =
   | 'composition'
   | 'layers'
   | 'layer'
+  | 'component-assets'
+  | 'component-asset'
+  | 'component-source-layer'
+  | 'component-instances'
+  | 'component-instance'
   | 'assets'
   | 'asset'
   | 'asset-instance'
@@ -121,14 +160,20 @@ export interface ProjectSetSceneNode {
   templateId?: string;
   compositionId?: string;
   assetId?: string;
+  componentId?: string;
+  sourceLayerId?: string;
   /** Stable identity shared by the asset-owned instance and its scene/data cross-link. */
   instanceId?: string;
   /** Owning canvas/data/media item for an asset instance; used for selection and reveal. */
   targetId?: string;
-  targetKind?: 'layer' | 'field' | 'media-cue' | 'font-use' | 'asset-binding';
+  targetKind?: 'layer' | 'field' | 'media-cue' | 'font-use' | 'asset-binding' | 'component-layer';
   referencePath?: string;
   groupId?: string;
   inherited?: boolean;
+  /** One-based position in the owning composition or source layer stack; higher is in front. */
+  zOrder?: number;
+  /** Authored visibility, or whether any layer in a component instance is visible. */
+  isVisible?: boolean;
   children: ProjectSetSceneNode[];
 }
 
@@ -144,6 +189,17 @@ export function createProjectSet(name: string, project: Project): ProjectSetDocu
     name: name.trim() || DEFAULT_PROJECT_SET_NAME,
     nameOrigin: !name.trim() || name.trim() === DEFAULT_PROJECT_SET_NAME ? 'default' : 'custom',
     activeTemplateId: template.id,
+    ...(project.presenter
+      ? {
+          presenter: {
+            ...structuredClone(project.presenter),
+            entries: project.presenter.entries.map((entry) => ({
+              ...entry,
+              templateId: entry.templateId === project.id ? template.id : entry.templateId,
+            })),
+          },
+        }
+      : {}),
     ...(templateSetSettingsErrors(defaults).length ? {} : { settings: defaults }),
     templates: [template],
     controls: [],
@@ -154,6 +210,7 @@ export function createProjectSet(name: string, project: Project): ProjectSetDocu
 
 /** Upgrades older autosaves and set archives to the current in-memory contract. */
 export function migrateProjectSetDocument(set: ProjectSetDocument): ProjectSetDocument {
+  if (set.presenter !== undefined) validatePresenterDefinition(set.presenter);
   const templates = Array.isArray(set.templates) ? set.templates : [];
   const defaultName =
     set.nameOrigin === 'default' ||
@@ -162,6 +219,7 @@ export function migrateProjectSetDocument(set: ProjectSetDocument): ProjectSetDo
   const activeTemplateId = templates.some((template) => template.id === set.activeTemplateId)
     ? set.activeTemplateId
     : templates[0]?.id;
+  const library = componentLibraryFromTemplates({ ...set, templates });
   return {
     ...set,
     name: defaultName && set.name === 'Untitled Template' ? DEFAULT_PROJECT_SET_NAME : set.name,
@@ -184,6 +242,7 @@ export function migrateProjectSetDocument(set: ProjectSetDocument): ProjectSetDo
       })),
     })),
     assets: Array.isArray(set.assets) ? set.assets : [],
+    ...(library.length ? { componentAssets: library } : {}),
   };
 }
 
@@ -295,6 +354,10 @@ export function removeProjectSetTemplate(
 ): ProjectSetDocument {
   if (!set.templates.some((template) => template.id === templateId))
     throw new Error(`Template not found: ${templateId}`);
+  if (set.transitionLogic?.states.some((state) => state.templateId === templateId))
+    throw new Error(
+      'This template is used by playout transitions. Remove its transition states before removing the template.',
+    );
   return {
     ...set,
     templates: set.templates.filter((template) => template.id !== templateId),
@@ -356,6 +419,9 @@ export function saveProjectSetTemplateEdits(
 ): ProjectSetDocument {
   const source = set.templates.find((template) => template.id === templateId);
   if (!source) throw new Error(`Template not found: ${templateId}`);
+  // Project replacement can arrive independently of set synchronization. A stale active row
+  // must never adopt a different document merely because a snapshot or autosave was requested.
+  if (source.project.id !== editedProject.id) return set;
   const before = resolveProjectSetTemplate(set, templateId);
   const settingsOverrides = [
     ...new Set([
@@ -446,7 +512,7 @@ export function saveProjectSetTemplateEdits(
     }
   }
 
-  return {
+  const updated = {
     ...set,
     templates: set.templates.map((template) =>
       template.id === templateId
@@ -463,6 +529,7 @@ export function saveProjectSetTemplateEdits(
         : template,
     ),
   };
+  return synchronizeSetComponentLibrary(updated, templateId, project, source.project);
 }
 
 function replaceAssetIds(value: FieldValue, replacements: Map<string, string>): FieldValue {
@@ -864,8 +931,10 @@ function layerTree(
   usesByLayerId: Map<string, ProjectSetSceneNode[]>,
   templateId: string,
   compositionId: string,
+  compositionLayers: Project['compositions'][number]['layers'] = layers,
 ): ProjectSetSceneNode[] {
   const displayLayers = [...layers].reverse();
+  const zOrderById = new Map(compositionLayers.map((layer, index) => [layer.id, index + 1]));
   const nodeById = new Map(
     displayLayers.map((layer) => [
       layer.id,
@@ -877,7 +946,17 @@ function layerTree(
         compositionId,
         targetId: layer.id,
         targetKind: 'layer' as const,
+        zOrder: zOrderById.get(layer.id),
+        isVisible: layer.isVisible,
         ...(layer.groupId ? { groupId: layer.groupId } : {}),
+        ...(layer.componentLink
+          ? {
+              componentId: layer.componentLink.componentId,
+              instanceId: layer.componentLink.instanceId,
+              sourceLayerId: layer.componentLink.sourceLayerId,
+              inherited: !layer.componentLink.overridePaths?.length,
+            }
+          : {}),
         children: usesByLayerId.get(layer.id) ?? [],
       },
     ]),
@@ -903,6 +982,99 @@ function layerTree(
     else roots.push(node);
   }
   return roots;
+}
+
+function componentAssetTree(
+  definition: ComponentDefinition,
+  scope: string,
+  owners: Array<{ template: ProjectSetTemplate; composition: Project['compositions'][number] }>,
+  preferredTemplateId?: string,
+): ProjectSetSceneNode {
+  const canOwn = ({ composition }: (typeof owners)[number]) =>
+    composition.components.some((component) => component.id === definition.id);
+  const owner =
+    owners.find((item) => item.template.id === preferredTemplateId && canOwn(item)) ??
+    owners.find(canOwn);
+  const id = `${scope}/component:${definition.id}`;
+  const sourceById = new Map<string, ProjectSetSceneNode>();
+  for (const [index, layer] of definition.layers.entries())
+    sourceById.set(layer.id, {
+      id: `${id}/source:${layer.id}`,
+      kind: 'component-source-layer',
+      label: layer.name,
+      templateId: owner?.template.id,
+      compositionId: owner?.composition.id,
+      componentId: definition.id,
+      sourceLayerId: layer.id,
+      zOrder: index + 1,
+      isVisible: layer.isVisible,
+      children: [],
+    });
+  const sourceRoots: ProjectSetSceneNode[] = [];
+  for (const layer of definition.layers) {
+    const node = sourceById.get(layer.id)!;
+    const parent =
+      layer.parentId && layer.parentId !== layer.id ? sourceById.get(layer.parentId) : undefined;
+    if (parent) parent.children.push(node);
+    else sourceRoots.push(node);
+  }
+  const instances: ProjectSetSceneNode[] = [];
+  for (const { template, composition } of owners) {
+    const groups = new Map<string, typeof composition.layers>();
+    for (const layer of composition.layers) {
+      if (layer.componentLink?.componentId !== definition.id) continue;
+      const instanceId = layer.componentLink.instanceId;
+      groups.set(instanceId, [...(groups.get(instanceId) ?? []), layer]);
+    }
+    for (const [instanceId, layers] of groups) {
+      const instanceNodeId = `${id}/template:${template.id}/composition:${composition.id}/instance:${instanceId}`;
+      instances.push({
+        id: instanceNodeId,
+        kind: 'component-instance',
+        label: `${template.name} · Instance ${instances.length + 1}`,
+        templateId: template.id,
+        compositionId: composition.id,
+        componentId: definition.id,
+        instanceId,
+        targetId: layers[0]?.id,
+        targetKind: 'layer',
+        groupId: layers[0]?.groupId ?? undefined,
+        isVisible: layers.some((layer) => layer.isVisible),
+        children: layerTree(
+          layers,
+          instanceNodeId,
+          new Map(),
+          template.id,
+          composition.id,
+          composition.layers,
+        ),
+      });
+    }
+  }
+  return {
+    id,
+    kind: 'component-asset',
+    label: definition.name,
+    componentId: definition.id,
+    templateId: owner?.template.id,
+    compositionId: owner?.composition.id,
+    children: [
+      {
+        id: `${id}/source`,
+        kind: 'layers',
+        label: `Source layers (${definition.layers.length})`,
+        componentId: definition.id,
+        children: sourceRoots,
+      },
+      {
+        id: `${id}/instances`,
+        kind: 'component-instances',
+        label: `Instances (${instances.length})`,
+        componentId: definition.id,
+        children: instances,
+      },
+    ],
+  };
 }
 
 function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
@@ -937,6 +1109,7 @@ function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
       targetId: string,
       targetKind: NonNullable<ProjectSetSceneNode['targetKind']>,
       referencePath: string,
+      componentId?: string,
     ) => {
       let assetNode = assetNodes.get(assetId);
       if (!assetNode) {
@@ -954,7 +1127,7 @@ function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
           missingAssetNodes.set(assetId, assetNode);
         }
       }
-      const instanceId = `${assetNode.id}/use:${encodeURIComponent(`${targetKind}/${targetId}/${referencePath}`)}`;
+      const instanceId = `${assetNode.id}/use:${encodeURIComponent(`${targetKind}/${componentId ? `${componentId}/` : ''}${targetId}/${referencePath}`)}`;
       const instanceNode: ProjectSetSceneNode = {
         id: instanceId,
         kind: 'asset-instance',
@@ -966,6 +1139,7 @@ function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
         targetId,
         targetKind,
         referencePath,
+        ...(componentId ? { componentId, sourceLayerId: targetId } : {}),
         children: [],
       };
       assetNode.children.push(instanceNode);
@@ -1005,6 +1179,35 @@ function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
       }
     }
 
+    for (const definition of composition.components) {
+      for (const layer of definition.layers) {
+        for (const reference of assetReferences(layer.element, 'element'))
+          attachUse(
+            reference.assetId,
+            `${definition.name} · ${layer.name}`,
+            layer.id,
+            'component-layer',
+            reference.path,
+            definition.id,
+          );
+        if (layer.element.type === 'text') {
+          const families = layer.element.fontFamily
+            .split(',')
+            .map((family) => family.trim().replace(/^(['"])(.*)\1$/, '$2'));
+          for (const asset of composition.assets)
+            if (asset.kind === 'font' && asset.fontFamily && families.includes(asset.fontFamily))
+              attachUse(
+                asset.id,
+                `${definition.name} · ${layer.name} · Font`,
+                layer.id,
+                'component-layer',
+                'fontFamily',
+                definition.id,
+              );
+        }
+      }
+    }
+
     for (const field of composition.dataFields) {
       for (const reference of assetReferences(field.defaultValue, 'defaultValue')) {
         attachUse(
@@ -1036,6 +1239,22 @@ function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
       templateId: template.id,
       compositionId: composition.id,
       children: [
+        {
+          id: `template:${template.id}/composition:${composition.id}/components`,
+          kind: 'component-assets',
+          label: 'Component Assets',
+          templateId: template.id,
+          compositionId: composition.id,
+          children: composition.components
+            .filter((definition) => definition.scope !== 'set')
+            .map((definition) =>
+              componentAssetTree(
+                definition,
+                `template:${template.id}/composition:${composition.id}`,
+                [{ template, composition }],
+              ),
+            ),
+        },
         {
           id: `template:${template.id}/composition:${composition.id}/layers`,
           kind: 'layers',
@@ -1148,6 +1367,17 @@ export function buildProjectSetSceneTree(set: ProjectSetDocument): ProjectSetSce
   }
 
   const templates = set.templates.map(templateSceneNode);
+  const componentOwners = set.templates.flatMap((template) =>
+    template.project.compositions.map((composition) => ({ template, composition })),
+  );
+  const componentAssetsNode: ProjectSetSceneNode = {
+    id: `set:${set.id}/components`,
+    kind: 'component-assets',
+    label: 'Component Assets',
+    children: componentLibraryFromTemplates(set).map((definition) =>
+      componentAssetTree(definition, `set:${set.id}`, componentOwners, set.activeTemplateId),
+    ),
+  };
   const controlsNode: ProjectSetSceneNode = {
     id: `set:${set.id}/controls`,
     kind: 'controls',
@@ -1186,7 +1416,7 @@ export function buildProjectSetSceneTree(set: ProjectSetDocument): ProjectSetSce
     id: `set:${set.id}`,
     kind: 'set',
     label: set.name,
-    children: [...templates, controlsNode, setAssets],
+    children: [...templates, componentAssetsNode, controlsNode, setAssets],
   };
 }
 
@@ -1199,6 +1429,11 @@ interface ProjectSetArchiveManifest {
   activeTemplateId?: string;
   settings?: TemplateSetSettings;
   brandKit?: DesignSystem;
+  transitionLogic?: TransitionLogicDefinition;
+  presenter?: PresenterDefinition;
+  resources?: SetResourceRecord[];
+  resourceRefs?: SetResourceReference[];
+  sharedComponents?: SharedComponentRecord;
   templates: Array<{
     id: string;
     name: string;
@@ -1212,6 +1447,8 @@ interface ProjectSetArchiveManifest {
     backgroundOverrides?: string[];
     backgroundOverridden?: boolean;
     sharedAssets?: Array<{ compositionId: string; assetId: string; setAssetId: string }>;
+    resourceRefs?: SetResourceReference[];
+    componentRefs?: SetComponentReference[];
   }>;
   controls: ProjectSetControl[];
   assetSlots: ProjectSetAssetSlot[];
@@ -1236,6 +1473,31 @@ function archiveFile(zip: JSZip, path: string): JSZip.JSZipObject {
   if (file.unsafeOriginalName && file.unsafeOriginalName !== path)
     throw new Error(`Template-set archive contains an unsafe entry for ${path}.`);
   return file;
+}
+
+/** Reject advertised ZIP bombs before inflation, and verify the actual inflated byte count. */
+async function boundedArchiveBytes(
+  zip: JSZip,
+  path: string,
+  limit: number,
+): Promise<Uint8Array> {
+  const file = archiveFile(zip, path);
+  const advertised = (file as JSZip.JSZipObject & { _data?: { uncompressedSize?: unknown } })._data
+    ?.uncompressedSize;
+  if (typeof advertised !== 'number' || !Number.isSafeInteger(advertised) || advertised < 0 || advertised > limit)
+    throw new Error(`Template-set entry exceeds its size limit: ${path}.`);
+  const bytes = await file.async('uint8array');
+  if (bytes.byteLength !== advertised || bytes.byteLength > limit)
+    throw new Error(`Template-set entry has an invalid byte count: ${path}.`);
+  return bytes;
+}
+
+function archiveJson(bytes: Uint8Array, label: string): unknown {
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    throw new Error(`${label} is not valid UTF-8 JSON.`);
+  }
 }
 
 function templateSource(project: Project): string {
@@ -1270,6 +1532,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 }
 
 function validateSet(set: ProjectSetDocument): void {
+  if (set.presenter !== undefined) validatePresenterDefinition(set.presenter);
   if (set.settings !== undefined) {
     const errors = templateSetSettingsErrors(set.settings);
     if (errors.length) throw new Error(errors.join(' '));
@@ -1328,6 +1591,27 @@ function validateSet(set: ProjectSetDocument): void {
   }
   if (set.activeTemplateId && !templateById.has(set.activeTemplateId))
     throw new Error('The active template is missing from this template set.');
+  if (set.transitionLogic !== undefined) {
+    if (set.templates.length === 0)
+      throw new Error('Insert a template before saving a set with playout transitions.');
+    const errors = transitionLogicErrors(set.transitionLogic, {
+      templateIds: [...templateById.keys()],
+      componentLayers: Object.fromEntries(
+        componentLibraryFromTemplates(set).map((component) => [
+          component.id,
+          component.layers.map((layer) => layer.id),
+        ]),
+      ),
+    });
+    if (errors.length) throw new Error(errors.join(' '));
+  }
+
+  for (const template of set.templates) {
+    for (const composition of template.project.compositions) {
+      const errors = compositionPlayoutActionErrors(composition, set.transitionLogic);
+      if (errors.length) throw new Error(`Template "${template.name}": ${errors.join(' ')}`);
+    }
+  }
 
   const assetById = new Map(set.assets.map((asset) => [asset.id, asset]));
   if (assetById.size !== set.assets.length) throw new Error('Duplicate set-level asset ID.');
@@ -1601,23 +1885,73 @@ export function resolveProjectSetTemplate(set: ProjectSetDocument, templateId: s
     }
   }
 
-  return project;
+  return applySetComponentLibrary(project, componentLibraryFromTemplates(set));
 }
 
-/** Builds a portable ZIP containing regular, self-contained child .ogs documents. */
-export async function createProjectSetArchive(set: ProjectSetDocument): Promise<Blob> {
+/** Builds a portable set ZIP; compact storage is hydrated when opened or exported alone. */
+export interface ProjectSetArchiveProgress {
+  phase: 'validating' | 'templates' | 'resources' | 'compressing' | 'complete';
+  percent: number;
+  message: string;
+}
+
+export async function createProjectSetArchive(
+  set: ProjectSetDocument,
+  options: {
+    legacyFormat?: boolean;
+    archiveMode?: 'compact' | 'compatible';
+    onProgress?: (progress: ProjectSetArchiveProgress) => void;
+  } = {},
+): Promise<Blob> {
+  let lastProgress = '';
+  const progress = (phase: ProjectSetArchiveProgress['phase'], percent: number, message: string) => {
+    const signature = `${phase}/${Math.floor(percent)}/${message}`;
+    if (signature === lastProgress) return;
+    lastProgress = signature;
+    options.onProgress?.({ phase, percent, message });
+  };
+  progress('validating', 0, 'Checking the template set…');
+  if (options.archiveMode !== undefined && !['compact', 'compatible'].includes(options.archiveMode))
+    throw new Error('Invalid template-set archive mode.');
+  const compactMode = !options.legacyFormat && options.archiveMode !== 'compatible';
+  if (options.legacyFormat && set.presenter !== undefined)
+    throw new Error(
+      'Legacy .ogp export does not preserve Presenter settings. Save as .ogs instead.',
+    );
+  if (options.legacyFormat && set.transitionLogic !== undefined)
+    throw new Error(
+      'Legacy .ogp export does not support playout transitions. Save the template set as .ogs to retain its coordinated playout definitions.',
+    );
   validateSet(set);
   const zip = new JSZip();
+  const resourcePool = new SetResourcePool();
   const archiveAssets = new Map<string, Uint8Array>();
+  // Shared-scene assets need to survive even when no template has placed an instance yet.
+  // Keep their source and resources in the existing, bounded child-project payloads.
+  const componentLibrary = componentLibraryFromTemplates(set).map((component) => ({
+    ...component,
+    scope: 'set' as const,
+  }));
+  if (!compactMode && !set.templates.length && componentLibrary.length)
+    throw new Error(
+      'Compatible and legacy archives need at least one template to retain shared components. Add a template or save the compact .ogs format.',
+    );
+  if (compactMode && (componentLibrary.length > 4096 ||
+    new Set((set.componentAssets ?? []).map((definition) => definition.id)).size !== (set.componentAssets ?? []).length))
+    throw new Error('Shared component library count or identities are invalid.');
   const manifest: ProjectSetArchiveManifest = {
     format: PROJECT_SET_FORMAT,
-    schemaVersion: PROJECT_SET_SCHEMA_VERSION,
+    schemaVersion: options.legacyFormat ? 4 : compactMode ? PROJECT_SET_SCHEMA_VERSION : 5,
     id: set.id,
     name: set.name,
     ...(set.nameOrigin ? { nameOrigin: set.nameOrigin } : {}),
     ...(set.activeTemplateId ? { activeTemplateId: set.activeTemplateId } : {}),
     ...(set.settings ? { settings: structuredClone(set.settings) } : {}),
     ...(set.brandKit ? { brandKit: structuredClone(set.brandKit) } : {}),
+    ...(set.transitionLogic !== undefined
+      ? { transitionLogic: structuredClone(set.transitionLogic) }
+      : {}),
+    ...(set.presenter !== undefined ? { presenter: structuredClone(set.presenter) } : {}),
     templates: [],
     controls: structuredClone(set.controls),
     assetSlots: structuredClone(set.assetSlots),
@@ -1625,12 +1959,20 @@ export async function createProjectSetArchive(set: ProjectSetDocument): Promise<
   };
 
   for (const template of set.templates) {
-    // .ogp stores promoted clip/font bytes once; standalone .ogs/OGraf saves still embed them.
-    const compact = structuredClone(template.project);
+    progress(
+      'templates',
+      5 + (manifest.templates.length / Math.max(1, set.templates.length)) * 55,
+      `Preparing template ${manifest.templates.length + 1} of ${set.templates.length}: ${template.name}`,
+    );
+    // Set archives store promoted clip/font bytes once; standalone saves still embed them.
+    const compact = compactMode
+      ? structuredClone(template.project)
+      : structuredClone(applySetComponentLibrary(template.project, componentLibrary));
+    const componentRefs = compactMode ? extractSetComponents(compact, componentLibrary) : [];
     const sharedAssets: NonNullable<
       ProjectSetArchiveManifest['templates'][number]['sharedAssets']
     > = [];
-    for (const composition of compact.compositions)
+    if (!compactMode) for (const composition of compact.compositions)
       for (const asset of composition.assets) {
         const shared = set.assets.find(
           (item) =>
@@ -1646,7 +1988,14 @@ export async function createProjectSetArchive(set: ProjectSetDocument): Promise<
         });
         asset.dataUri = '';
       }
-    const source = templateSource(compact);
+    const resourceRefs = compactMode ? await extractSetResources(compact, resourcePool) : [];
+    const source = templateSource(compactMode && (componentRefs.length || resourceRefs.length)
+      ? Object.assign(compact, { archiveFragment: {
+          format: 'ograf-template-fragment', schemaVersion: 1,
+          resourceReferenceCount: resourceRefs.length,
+          componentReferenceCount: componentRefs.reduce((count, reference) => count + reference.componentIds.length, 0),
+        } })
+      : compact);
     if (new TextEncoder().encode(source).byteLength > MAX_TEMPLATE_SOURCE_BYTES)
       throw new Error(`Template source exceeds the 32 MiB limit: ${template.name}.`);
     zip.file(templateSourcePath(template.id), source);
@@ -1655,6 +2004,8 @@ export async function createProjectSetArchive(set: ProjectSetDocument): Promise<
       name: template.name,
       projectId: template.project.id,
       ...(sharedAssets.length ? { sharedAssets } : {}),
+      ...(componentRefs.length ? { componentRefs } : {}),
+      ...(resourceRefs.length ? { resourceRefs } : {}),
       ...(template.inheritSettings !== undefined
         ? { inheritSettings: template.inheritSettings }
         : {}),
@@ -1675,6 +2026,17 @@ export async function createProjectSetArchive(set: ProjectSetDocument): Promise<
   }
 
   for (const asset of set.assets) {
+    progress(
+      'resources',
+      60,
+      `Preparing shared resources (${manifest.assets.length + 1}/${set.assets.length})…`,
+    );
+    if (compactMode) {
+      const hash = await resourcePool.add(asset.dataUri);
+      const { dataUri: _dataUri, ...metadata } = asset;
+      manifest.assets.push({ ...metadata, path: setResourcePath(hash), sha256: hash });
+      continue;
+    }
     const bytes = dataUriToBytes(asset.dataUri);
     const hash = await sha256(bytes);
     const path = assetDataPath(hash);
@@ -1682,23 +2044,57 @@ export async function createProjectSetArchive(set: ProjectSetDocument): Promise<
     const { dataUri: _dataUri, ...metadata } = asset;
     manifest.assets.push({ ...metadata, path, sha256: hash });
   }
+  if (compactMode) {
+    if (componentLibrary.length) {
+      const library = structuredClone(componentLibrary);
+      const resourceRefs = await extractSetResources(library, resourcePool);
+      const source = JSON.stringify(library);
+      const bytes = new TextEncoder().encode(source);
+      if (bytes.byteLength > MAX_TEMPLATE_SOURCE_BYTES)
+        throw new Error('Shared component sources exceed the 32 MiB limit.');
+      zip.file('components/shared.json', bytes);
+      manifest.sharedComponents = {
+        path: 'components/shared.json',
+        sha256: await sha256(bytes),
+        componentIds: library.map((definition) => definition.id),
+        resourceReferenceCount: resourceRefs.length,
+        ...(resourceRefs.length ? { resourceRefs } : {}),
+      };
+    }
+    // Settings, tokens and control values may also contain embedded paint/media payloads.
+    const resourceRefs = await extractSetResources(manifest, resourcePool);
+    if (resourceRefs.length) manifest.resourceRefs = resourceRefs;
+    manifest.resources = [...resourcePool.entries.values()].map((entry) => entry.record);
+    for (const { record, bytes } of resourcePool.entries.values()) zip.file(record.path, bytes);
+  }
   for (const [hash, bytes] of archiveAssets) zip.file(assetDataPath(hash), bytes);
   const manifestText = JSON.stringify(manifest, null, 2);
   if (new TextEncoder().encode(manifestText).byteLength > MAX_MANIFEST_BYTES)
     throw new Error('Template-set manifest exceeds the size limit.');
   zip.file(MANIFEST_PATH, manifestText);
 
-  const archive = await zip.generateAsync({
-    type: 'blob',
-    mimeType: 'application/x-ograf-template-set',
-    compression: 'DEFLATE',
-  });
+  progress('compressing', 65, 'Compressing the template set…');
+  const archive = await zip.generateAsync(
+    {
+      type: 'blob',
+      mimeType: 'application/x-ograf-template-set',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 1 },
+    },
+    ({ percent }) =>
+      progress(
+        'compressing',
+        65 + percent * 0.34,
+        `Compressing the template set… ${Math.floor(percent)}%`,
+      ),
+  );
   if (archive.size > MAX_PROJECT_SET_ARCHIVE_BYTES)
     throw new Error('Template-set archive exceeds the 256 MiB size limit.');
+  progress('complete', 100, 'Template set ready.');
   return archive;
 }
 
-/** Opens and validates a .ogp archive without mutating any child template. */
+/** Opens legacy and compact set archives into self-contained ordinary child projects. */
 export async function openProjectSetArchive(
   input: Blob | ArrayBuffer | Uint8Array,
 ): Promise<ProjectSetDocument> {
@@ -1706,8 +2102,8 @@ export async function openProjectSetArchive(
   if (inputSize > MAX_PROJECT_SET_ARCHIVE_BYTES)
     throw new Error('Template-set archive exceeds the 256 MiB size limit.');
   const zip = await JSZip.loadAsync(input);
-  const manifestFile = archiveFile(zip, MANIFEST_PATH);
-  const manifestText = await manifestFile.async('string');
+  const manifestBytes = await boundedArchiveBytes(zip, MANIFEST_PATH, MAX_MANIFEST_BYTES);
+  const manifestText = new TextDecoder().decode(manifestBytes);
   if (new TextEncoder().encode(manifestText).byteLength > MAX_MANIFEST_BYTES)
     throw new Error('Template-set manifest exceeds the size limit.');
 
@@ -1722,8 +2118,10 @@ export async function openProjectSetArchive(
   const manifest = unknownManifest as ProjectSetArchiveManifest;
   if (manifest.format !== PROJECT_SET_FORMAT)
     throw new Error('This archive is not an OGraf template set.');
-  if (![1, 2, 3, PROJECT_SET_SCHEMA_VERSION].includes(manifest.schemaVersion))
+  if (![1, 2, 3, 4, 5, PROJECT_SET_SCHEMA_VERSION].includes(manifest.schemaVersion))
     throw new Error(`Unsupported template-set version: ${String(manifest.schemaVersion)}`);
+  if (manifest.transitionLogic !== undefined && manifest.schemaVersion < 5)
+    throw new Error('Playout transitions require template-set version 5 or later.');
   if (
     manifest.nameOrigin !== undefined &&
     manifest.nameOrigin !== 'default' &&
@@ -1742,15 +2140,81 @@ export async function openProjectSetArchive(
 
   const templates: ProjectSetTemplate[] = [];
   let totalContentBytes = 0;
+  let expandedContentBytes = manifestBytes.byteLength;
+  const accountExpandedBytes = (bytes: number) => {
+    expandedContentBytes += bytes;
+    if (expandedContentBytes > MAX_PROJECT_SET_CONTENT_BYTES)
+      throw new Error('Hydrated template-set contents exceed the 512 MiB size limit.');
+  };
+  const compactResources = new Map<string, string>();
+  const sharedComponents = new Map<string, ComponentDefinition>();
+  if (manifest.schemaVersion < 6 &&
+    (manifest.resources !== undefined || manifest.resourceRefs !== undefined || manifest.sharedComponents !== undefined ||
+      manifest.templates.some((item) => item.resourceRefs !== undefined || item.componentRefs !== undefined)))
+    throw new Error('Compact resources and components require template-set version 6.');
+  if (manifest.schemaVersion >= 6) {
+    if (!Array.isArray(manifest.resources) || manifest.resources.length > 8192)
+      throw new Error('Compact template-set resource pool is invalid.');
+    for (const resource of manifest.resources) {
+      if (!resource || typeof resource !== 'object' ||
+        Object.keys(resource).some((key) => !['sha256', 'path', 'byteLength', 'encoding'].includes(key)) ||
+        typeof resource.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(resource.sha256) ||
+        resource.path !== setResourcePath(resource.sha256) || compactResources.has(resource.sha256) ||
+        resource.encoding !== 'data-uri-utf8' || !Number.isSafeInteger(resource.byteLength) ||
+        resource.byteLength <= 0 || resource.byteLength > MAX_SET_ASSET_BYTES)
+        throw new Error('Compact template-set resource metadata is invalid.');
+      const bytes = await boundedArchiveBytes(zip, resource.path, MAX_SET_ASSET_BYTES);
+      totalContentBytes += bytes.byteLength;
+      if (totalContentBytes > MAX_PROJECT_SET_CONTENT_BYTES)
+        throw new Error('Template-set contents exceed the 512 MiB size limit.');
+      if (bytes.byteLength !== resource.byteLength || await sha256(bytes) !== resource.sha256)
+        throw new Error('Compact embedded resource failed integrity verification.');
+      let uri: string;
+      try { uri = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+      catch { throw new Error('Compact embedded resource is not valid UTF-8.'); }
+      if (!/^data:[^,]*,/i.test(uri)) throw new Error('Compact embedded resource is not a data URI.');
+      compactResources.set(resource.sha256, uri);
+    }
+    hydrateSetResources(manifest, manifest.resourceRefs, compactResources, accountExpandedBytes);
+    const record = manifest.sharedComponents;
+    if (record !== undefined) {
+      if (!record || typeof record !== 'object' ||
+        Object.keys(record).some((key) => !['path', 'sha256', 'componentIds', 'resourceReferenceCount', 'resourceRefs'].includes(key)) ||
+        record.path !== 'components/shared.json' || typeof record.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(record.sha256) ||
+        !Array.isArray(record.componentIds) || record.componentIds.length > 4096 ||
+        record.componentIds.some((id) => typeof id !== 'string' || !safeId(id)) ||
+        new Set(record.componentIds).size !== record.componentIds.length)
+        throw new Error('Shared component library metadata is invalid.');
+      const bytes = await boundedArchiveBytes(zip, record.path, MAX_TEMPLATE_SOURCE_BYTES);
+      totalContentBytes += bytes.byteLength;
+      if (totalContentBytes > MAX_PROJECT_SET_CONTENT_BYTES)
+        throw new Error('Template-set contents exceed the 512 MiB size limit.');
+      if (await sha256(bytes) !== record.sha256)
+        throw new Error('Shared component library failed integrity verification.');
+      const library = archiveJson(bytes, 'Shared component library');
+      if (!Array.isArray(library) || library.length !== record.componentIds.length)
+        throw new Error('Shared component library identities do not match the manifest.');
+      if (record.resourceReferenceCount !== (record.resourceRefs?.length ?? 0))
+        throw new Error('Shared component library resource reference count is invalid.');
+      hydrateSetResources(library, record.resourceRefs, compactResources, accountExpandedBytes);
+      assertCompactResourcePlaceholdersResolved(library);
+      for (let index = 0; index < library.length; index++) {
+        const definition = library[index] as ComponentDefinition;
+        if (!definition || typeof definition !== 'object' || definition.id !== record.componentIds[index] ||
+          definition.scope !== 'set' || !Array.isArray(definition.layers) || !Array.isArray(definition.dataFields))
+          throw new Error('Shared component library contains an invalid source.');
+        sharedComponents.set(definition.id, definition);
+      }
+    }
+  }
   const sharedPayloads = new Map<string, Uint8Array>();
   const sharedDataUris = new Map<string, string>();
   let decodedSharedBytes = 0;
   for (const item of manifest.templates) {
     if (!safeId(item.id) || item.source !== templateSourcePath(item.id))
       throw new Error(`Invalid source path for template ${String(item.id)}.`);
-    const file = archiveFile(zip, item.source);
-    const source = await file.async('string');
-    const sourceBytes = new TextEncoder().encode(source);
+    const sourceBytes = await boundedArchiveBytes(zip, item.source, MAX_TEMPLATE_SOURCE_BYTES);
+    const source = new TextDecoder('utf-8', { fatal: true }).decode(sourceBytes);
     if (sourceBytes.byteLength > MAX_TEMPLATE_SOURCE_BYTES)
       throw new Error(`Template source exceeds the 32 MiB limit: ${item.name}.`);
     totalContentBytes += sourceBytes.byteLength;
@@ -1760,7 +2224,35 @@ export async function openProjectSetArchive(
       throw new Error(`Invalid source checksum for template ${item.name}.`);
     if ((await sha256(sourceBytes)) !== item.sha256)
       throw new Error(`Template source failed integrity verification: ${item.name}`);
-    const project = parseProjectSource(source);
+    accountExpandedBytes(sourceBytes.byteLength);
+    const project = manifest.schemaVersion >= 6
+      ? (() => {
+          const raw = archiveJson(sourceBytes, 'Template source');
+          if (!raw || typeof raw !== 'object' || !('compositions' in raw) || !Array.isArray(raw.compositions))
+            throw new Error('Compact template source is not a project.');
+          hydrateSetResources(raw, item.resourceRefs, compactResources, accountExpandedBytes);
+          hydrateSetComponents(raw as Project, item.componentRefs, sharedComponents, accountExpandedBytes);
+          assertCompleteCompactProject(raw as Project, sharedComponents);
+          if ('archiveFragment' in raw) {
+            const marker = raw.archiveFragment as {
+              format?: unknown; schemaVersion?: unknown;
+              resourceReferenceCount?: unknown; componentReferenceCount?: unknown;
+            };
+            if (!marker || marker.format !== 'ograf-template-fragment' || marker.schemaVersion !== 1 ||
+              marker.resourceReferenceCount !== (item.resourceRefs?.length ?? 0) ||
+              marker.componentReferenceCount !== (item.componentRefs ?? []).reduce((count, reference) => count + reference.componentIds.length, 0) ||
+              Object.keys(marker).some((key) => !['format', 'schemaVersion', 'resourceReferenceCount', 'componentReferenceCount'].includes(key)))
+              throw new Error('Compact template fragment marker is invalid.');
+            delete raw.archiveFragment;
+          } else if (item.resourceRefs?.length || item.componentRefs?.length)
+            throw new Error('Compact template fragment marker is missing.');
+          if ('presenter' in raw && raw.presenter !== undefined)
+            validatePresenterDefinition(raw.presenter as PresenterDefinition);
+          return raw as Project;
+        })()
+      : parseProjectSource(source);
+    if (manifest.schemaVersion >= 6 && item.sharedAssets !== undefined)
+      throw new Error('Compact templates must use the resource pool instead of legacy asset references.');
     if (item.sharedAssets !== undefined) {
       if (
         !Array.isArray(item.sharedAssets) ||
@@ -1797,7 +2289,7 @@ export async function openProjectSetArchive(
           throw new Error('Shared template asset identity does not match the manifest.');
         let bytes = sharedPayloads.get(shared.sha256);
         if (!bytes) {
-          bytes = await archiveFile(zip, shared.path).async('uint8array');
+          bytes = await boundedArchiveBytes(zip, shared.path, MAX_SET_ASSET_BYTES);
           if (
             bytes.byteLength > MAX_SET_ASSET_BYTES ||
             decodedSharedBytes + bytes.byteLength > MAX_PROJECT_SET_CONTENT_BYTES
@@ -1852,12 +2344,21 @@ export async function openProjectSetArchive(
   const assets: Asset[] = [];
   const verifiedAssets = new Map<string, Uint8Array>();
   for (const item of manifest.assets) {
+    if (manifest.schemaVersion >= 6) {
+      if (!item || typeof item !== 'object' || !/^[a-f0-9]{64}$/.test(item.sha256) ||
+        item.path !== setResourcePath(item.sha256) || !compactResources.has(item.sha256))
+        throw new Error('Compact set-level asset reference is invalid.');
+      const { path: _path, sha256: _hash, ...metadata } = item;
+      const dataUri = compactResources.get(item.sha256)!;
+      accountExpandedBytes(new TextEncoder().encode(dataUri).byteLength);
+      assets.push({ ...metadata, dataUri });
+      continue;
+    }
     if (!/^[a-f0-9]{64}$/.test(item.sha256) || item.path !== assetDataPath(item.sha256))
       throw new Error(`Invalid asset path for ${item.id}.`);
     let bytes = verifiedAssets.get(item.sha256);
     if (!bytes) {
-      const file = archiveFile(zip, item.path);
-      bytes = sharedPayloads.get(item.sha256) ?? (await file.async('uint8array'));
+      bytes = sharedPayloads.get(item.sha256) ?? (await boundedArchiveBytes(zip, item.path, MAX_SET_ASSET_BYTES));
       if (bytes.byteLength > MAX_SET_ASSET_BYTES)
         throw new Error(`Set-level asset exceeds the 128 MiB limit: ${item.id}`);
       totalContentBytes += bytes.byteLength;
@@ -1882,6 +2383,11 @@ export async function openProjectSetArchive(
     ...(manifest.activeTemplateId ? { activeTemplateId: manifest.activeTemplateId } : {}),
     ...(manifest.settings !== undefined ? { settings: manifest.settings } : {}),
     ...(manifest.brandKit !== undefined ? { brandKit: manifest.brandKit } : {}),
+    ...(manifest.transitionLogic !== undefined
+      ? { transitionLogic: manifest.transitionLogic }
+      : {}),
+    ...(manifest.presenter !== undefined ? { presenter: manifest.presenter } : {}),
+    ...(sharedComponents.size ? { componentAssets: [...sharedComponents.values()] } : {}),
     templates,
     controls: manifest.controls,
     assetSlots: manifest.assetSlots,

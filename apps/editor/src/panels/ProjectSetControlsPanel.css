@@ -33,7 +33,7 @@
 }
 
 .project-set-add-row select,
-.project-set-value-editor input:not([type='checkbox']):not([type='file']),
+.project-set-value-editor > input:not([type='checkbox']):not([type='file']),
 .project-set-value-editor select,
 .project-set-value-editor textarea,
 .project-set-binding-row select {
@@ -107,7 +107,7 @@
   font-size: var(--ui-font-size-compact);
 }
 
-.project-set-value-editor input:not([type='checkbox']):not([type='file']),
+.project-set-value-editor > input:not([type='checkbox']):not([type='file']),
 .project-set-value-editor select,
 .project-set-value-editor textarea,
 .project-set-binding-row select {

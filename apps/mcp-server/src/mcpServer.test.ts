@@ -891,6 +891,7 @@ describe('OGraf MCP authoring host', () => {
         'ograf_delete_session',
         'ograf_certify_project',
         'ograf_save_project',
+        'ograf_save_template_set',
         'ograf_export_package',
       ]),
     );
@@ -903,10 +904,10 @@ describe('OGraf MCP authoring host', () => {
     ).toContain('iChannel0=input');
   });
 
-  it('renders a bounded sixteen-tool in-app surface from the same canonical records', () => {
+  it('renders a bounded eighteen-tool in-app surface from the same canonical records', () => {
     const records = createOGrafToolRecords(host.workspace, host.bridge);
     const inApp = filterInAppToolRecords(records);
-    expect(inApp).toHaveLength(16);
+    expect(inApp).toHaveLength(18);
     expect(inApp.map((tool) => tool.name)).not.toEqual(
       expect.arrayContaining([
         'ograf_certify_project',
@@ -1807,7 +1808,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
         path: 'fixtures/mcp-import/note.txt',
       },
     });
-    expect(asset.isError).not.toBe(true);
+    expect(asset.isError, JSON.stringify(asset.content)).not.toBe(true);
     expect(asset.structuredContent).toMatchObject({
       revision: 1,
       assets: [{ mimeType: 'text/plain' }],
@@ -1821,7 +1822,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
         paths: ['fixtures/mcp-import/lower.svg', 'fixtures/mcp-import/lower.css'],
       },
     });
-    expect(bundle.isError).not.toBe(true);
+    expect(bundle.isError, JSON.stringify(bundle.content)).not.toBe(true);
     expect(bundle.structuredContent).toMatchObject({
       revision: 2,
       svgAsset: { mimeType: 'image/svg+xml' },
@@ -3111,6 +3112,78 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
     expect(JSON.stringify(result.content)).toContain('Project path must end in .ogs');
   });
 
+  it('exposes revision-checked compact and compatible set saves over MCP', async () => {
+    const listed = await client.listTools();
+    const tool = listed.tools.find((item) => item.name === 'ograf_save_template_set');
+    expect(tool).toBeDefined();
+    expect(tool?.inputSchema).toMatchObject({
+      required: expect.arrayContaining(['expectedRevision', 'path', 'confirm']),
+      properties: { archiveMode: { default: 'compact', enum: ['compact', 'compatible'] } },
+    });
+    const capabilities = await client.callTool({
+      name: 'ograf_get_capabilities',
+      arguments: { sections: ['templateSets'] },
+    });
+    expect(capabilities.structuredContent).toMatchObject({
+      templateSets: {
+        save: 'ograf_save_template_set',
+        storage: { archiveSchemaVersion: 6, compatibleArchiveSchemaVersion: 5 },
+        transitionLogic: {
+          definitionVersion: 4,
+          readableDefinitionVersions: [1, 2, 3, 4],
+          slotAdmission: {
+            minimumDefinitionVersion: 4,
+            field: 'slot.admission',
+            fields: ['requireOnSlotIds', 'blockWhileActiveSlotIds'],
+            requireOn: 'settled-on',
+            blockingPhases: ['preparing', 'entering', 'on', 'leaving'],
+            rejectedTakeQueued: false,
+          },
+          statePresets: {
+            minimumDefinitionVersion: 4,
+            field: 'state.dataDefaults',
+            precedenceLowToHigh: [
+              'template-defaults',
+              'state-defaults',
+              'retained-state-data',
+              'explicit-data',
+            ],
+          },
+        },
+      },
+    });
+    const result = await client.callTool({
+      name: 'ograf_save_template_set',
+      arguments: {
+        expectedRevision: 'unopened-set:0',
+        path: 'fixtures/disconnected-set.ogs',
+        confirm: true,
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('live editor to be connected');
+  });
+
+  it('advertises chart mark Paint support with its explicit provider feature requirement', async () => {
+    const capabilities = await client.callTool({
+      name: 'ograf_get_capabilities',
+      arguments: { sections: ['elements'] },
+    });
+    expect(capabilities.structuredContent).toMatchObject({
+      elementSchemas: {
+        chart: {
+          fill: {
+            optional: true,
+            type: 'Paint',
+            requiredFeature: 'mark-paint-v1',
+            supported: ['solid', 'linear', 'radial', 'conic', 'shader', 'media'],
+          },
+        },
+      },
+      paintSchemas: { shader: { supportedElements: expect.arrayContaining(['chart']) } },
+    });
+  });
+
   it('keeps certified save and export closed when the editor is disconnected', async () => {
     for (const [name, path] of [
       ['ograf_save_project', 'fixtures/disconnected-gate.ogs'],
@@ -3180,13 +3253,6 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       socket.once('open', resolve);
       socket.once('error', reject);
     });
-    socket.send(
-      JSON.stringify({
-        type: 'editor.hello',
-        project: host.workspace.get('editor').snapshot().project,
-      }),
-    );
-    await new Promise<void>((resolve) => socket.once('message', () => resolve()));
     const before = host.workspace.get('editor').revision;
 
     const transparentPixel =
@@ -3308,6 +3374,17 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       }
     });
 
+    // Install the heartbeat responder before hello: ack and the first heartbeat may share one
+    // WebSocket read, so awaiting ack before installing this listener can lose the heartbeat.
+    const acknowledged = new Promise<void>((resolve) => socket.once('message', () => resolve()));
+    socket.send(
+      JSON.stringify({
+        type: 'editor.hello',
+        project: host.workspace.get('editor').snapshot().project,
+      }),
+    );
+    await acknowledged;
+
     const result = await client.callTool({
       name: 'ograf_capture',
       arguments: {
@@ -3370,7 +3447,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       name: 'ograf_measure_text',
       arguments: { sessionId: 'editor', layerId: textLayer!.id, text: 'A long title' },
     });
-    expect(measurement.isError).not.toBe(true);
+    expect(measurement.isError, JSON.stringify(measurement.content)).not.toBe(true);
     expect(measurement.structuredContent).toMatchObject({
       frame: expect.any(Number),
       overflowsParent: true,

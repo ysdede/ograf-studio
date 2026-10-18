@@ -2,6 +2,7 @@ import type { CompiledGraphicDescriptor } from '@ograf-editor/ograf-types';
 import { GraphicElement } from './GraphicElement';
 
 export { GraphicElement } from './GraphicElement';
+export { CoordinatedGraphicElement } from './CoordinatedGraphicElement';
 export {
   applyLayerBackdropFilter,
   backdropBorderRadius,
@@ -22,6 +23,18 @@ export type {
   ChartRendererHostAPI,
 } from './chartProviderTypes';
 export { buildRuntimeTimeline } from './buildRuntimeTimeline';
+export {
+  createClockTimerRuntime,
+  clockTimerAnimationFrameAtTime,
+  clockTimerTextAnimationAtTime,
+  clockTimerStateAtTime,
+  resolveClockTimerText,
+  type ClockTimerRuntime,
+  type ClockTimerRuntimeOptions,
+  type ClockTimerEvent,
+  type ClockTimerState,
+} from './clockTimerRuntime';
+export { renderTextAnimationAtFrame, setTextAnimationPrevious } from './textAnimationRendering';
 export {
   FramePlayer,
   tickFramePlayers,
@@ -69,10 +82,14 @@ export {
 } from './loopRendering';
 export { applyCompiledAutoLayout } from './autoLayoutRendering';
 export { applyCompiledMotionPaths } from './motionPathRendering';
+export { applyCompiledModifiers } from './modifierRendering';
+export { resolveModifierElement, type CompiledModifierContext } from './modifierRendering';
+export { prepareModifierTextElement, applyModifierTextFit } from './modifierTextRendering';
 export { resolveMediaTimelinePosition } from './mediaTimeline';
 export { MediaCueRuntime, mediaCueAutomaticStartMs } from './mediaCueRuntime';
 export {
   createRuntimeVisualRuleEngine,
+  publishRuntimeVisualRuleEffect,
   layerHasRuntimeVisualInputs,
   resolveVisualRuleEffects,
   resolveVisualRuleElement,
@@ -82,6 +99,11 @@ export {
   type RuntimeVisualRuleEffect,
 } from './runtimeVisualRules';
 export { expandRuntimeCollections, isRuntimeCollectionLayerActive } from './runtimeCollections';
+export {
+  mountTransitionLogicComposition,
+  sharedLayerKey,
+  type TransitionLogicMount,
+} from './transitionLogicRendering';
 export { resolvePlayTarget, type LifecycleTarget } from './lifecycle';
 
 /** A concrete (non-abstract), constructible GraphicElement subclass — `typeof GraphicElement`

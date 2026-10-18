@@ -4,9 +4,11 @@ import { PropertyRow } from '../components/PropertyRow';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { WebcamPreviewControls } from '../components/WebcamPreviewControls';
 import { TemplateSettingOrigin, TemplateSettingValue } from '../components/TemplateSettingOrigin';
+import { InheritanceIcon, ResetInheritanceIcon } from '../components/InheritanceIcons';
 import { useRef, useState } from 'react';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
 import { colorPickerValue } from '../canvas/compositionBackground';
+import { CanvasCropEditor } from '../canvas/CanvasCropEditor';
 import { COMPOSITION_PRESETS, matchesCompositionPreset } from './compositionPresets';
 import { FrameDurationControl } from './FrameDurationControl';
 import { BrandBackgroundPaintEditor } from './BrandKitStylesEditor';
@@ -247,6 +249,15 @@ export function CompositionSettings({
           </div>
 
           <PropertyRow
+            as="div"
+            help="Choose the canvas output region without moving or resizing the authored layers."
+            className="inspector-row"
+          >
+            <span>Canvas crop</span>
+            <CanvasCropEditor />
+          </PropertyRow>
+
+          <PropertyRow
             help={
               'Frames per second used by the timeline and exported graphic. This determines how frame durations convert to seconds.'
             }
@@ -340,13 +351,12 @@ export function CompositionSettings({
             Style{' '}
             <small
               className={`inspector-brand-origin is-${backgroundOrigin.origin}`}
-              title={backgroundOrigin.sourceName}
+              title={`${backgroundOrigin.origin}: ${backgroundOrigin.sourceName ?? 'local background'}`}
+              aria-label={`${backgroundOrigin.origin} background style`}
             >
-              {backgroundOrigin.origin === 'inherited'
-                ? 'Inherited'
-                : backgroundOrigin.origin === 'overridden'
-                  ? 'Override'
-                  : 'Local'}
+              {backgroundOrigin.origin === 'local' ? null : (
+                <InheritanceIcon overridden={backgroundOrigin.origin === 'overridden'} />
+              )}
               {backgroundOrigin.origin === 'overridden' && (
                 <button
                   type="button"
@@ -358,7 +368,7 @@ export function CompositionSettings({
                     backgroundChange(resetCompositionBackground);
                   }}
                 >
-                  ↶
+                  <ResetInheritanceIcon />
                 </button>
               )}
             </small>

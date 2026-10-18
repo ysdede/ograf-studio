@@ -1,0 +1,607 @@
+import { readFileSync } from 'node:fs';
+import Ajv2020 from 'ajv/dist/2020';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  createAsset,
+  createCustomActionDefinition,
+  createFieldDefinition,
+  createImageLayer,
+  createLayerKeyframe,
+  createLayerLoopClip,
+  createLayerOfKind,
+  createMediaCue,
+  defaultTransformFor,
+  type ComponentDefinition,
+  type Composition,
+  type LayerVisualRule,
+  type Project,
+  type TransitionLogicDefinition,
+} from '@ograf-editor/scene-model';
+import type { CompiledTransitionLogicDescriptor } from '@ograf-editor/ograf-types';
+import {
+  buildCoordinatedExportArtifactsWithRuntime,
+  type CoordinatedExportInput,
+} from './buildCoordinatedExportArtifacts';
+import { EXPORTED_RESOURCE_URLS_KEY, validatePackageLayout } from './buildExportArtifacts';
+import { BUILT_IN_EXPORT_PROFILES } from './exportProfiles';
+
+const runtime = readFileSync(
+  new URL('../../ograf-runtime/dist/graphic-runtime.js', import.meta.url),
+  'utf8',
+);
+const runtimeStub = 'class CoordinatedGraphicElement {}';
+const schema = (name: string) =>
+  JSON.parse(
+    readFileSync(new URL(`../../../fixtures/ograf-schema/${name}`, import.meta.url), 'utf8'),
+  );
+const ajv = new Ajv2020({ strict: false, allErrors: true });
+const schemaBase = 'https://ograf.ebu.io/v1/specification/json-schemas';
+for (const [file, path] of [
+  ['number', 'lib/constraints/number'],
+  ['boolean', 'lib/constraints/boolean'],
+  ['gdd-basic-types', 'gdd/basic-types'],
+  ['gdd-types', 'gdd/gdd-types'],
+  ['gdd-object', 'gdd/object'],
+  ['action', 'lib/action'],
+])
+  ajv.addSchema(schema(`${file}.json`), `${schemaBase}/${path}.json`);
+const validateOfficialManifest = ajv.compile(schema('graphics-schema.json'));
+
+// Integration fixtures live in the editor, whose TypeScript settings differ from codegen's.
+// Load them through Vitest without bringing the entire editor into codegen's rootDir.
+interface NewsSet {
+  id: string;
+  name: string;
+  transitionLogic?: TransitionLogicDefinition;
+  templates: Array<{ id: string; name: string; project: Project }>;
+}
+let createTransitionLogicNewsExample: (referenceTime: number) => NewsSet;
+let componentLibraryFromTemplates: (set: NewsSet) => ComponentDefinition[];
+let resolveProjectSetTemplate: (set: NewsSet, templateId: string) => Project;
+beforeAll(async () => {
+  const load = (path: string) => import(/* @vite-ignore */ new URL(path, import.meta.url).href);
+  ({ createTransitionLogicNewsExample } = await load(
+    '../../../apps/editor/src/examples/transitionLogicNews.ts',
+  ));
+  ({ componentLibraryFromTemplates } = await load(
+    '../../../apps/editor/src/state/componentSetLibrary.ts',
+  ));
+  ({ resolveProjectSetTemplate } = await load('../../../apps/editor/src/state/projectSet.ts'));
+});
+
+function newsInput(): CoordinatedExportInput {
+  const set = createTransitionLogicNewsExample(1_700_000_000_000);
+  return {
+    id: set.id,
+    name: set.name,
+    definition: set.transitionLogic!,
+    templates: set.templates.map((template) => ({
+      id: template.id,
+      name: template.name,
+      project: resolveProjectSetTemplate(set, template.id),
+    })),
+    componentAssets: componentLibraryFromTemplates(set),
+  };
+}
+
+function firstComposition(input: CoordinatedExportInput): Composition {
+  const project = input.templates[0]!.project;
+  return project.compositions.find((composition) => composition.id === project.mainCompositionId)!;
+}
+
+function resourcesInput() {
+  const input = newsInput();
+  const composition = firstComposition(input);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><title>News ö</title></svg>';
+  const asset = createAsset({
+    id: 'network-logo',
+    name: 'Network logo',
+    mimeType: 'image/svg+xml',
+    dataUri: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+    packagePath: 'images/logo.svg',
+  });
+  composition.assets.push(asset);
+  const image = createImageLayer();
+  image.keyframes = [createLayerKeyframe(0, defaultTransformFor('image'))];
+  if (image.element.type !== 'image') throw new Error('Expected image');
+  image.element.src = `asset:${asset.id}`;
+  const field = createFieldDefinition('array', {
+    key: 'items',
+    items: createFieldDefinition('object', {
+      properties: [
+        createFieldDefinition('image-url', { key: 'icon', defaultValue: `asset:${asset.id}` }),
+        createFieldDefinition('text', { key: 'caption', defaultValue: 'images/logo.svg' }),
+      ],
+    }),
+    defaultValue: [{ icon: `asset:${asset.id}`, caption: 'images/logo.svg' }],
+  });
+  composition.dataFields.push(field);
+  composition.layers.push(image);
+  return { input, svg, path: 'templates/0/images/logo.svg' };
+}
+
+function evaluateResourceWrapper(mainJs: string, moduleUrl: string) {
+  return new Function(
+    mainJs
+      .replaceAll('import.meta.url', JSON.stringify(moduleUrl))
+      .replace('export default ExportedCoordinatedGraphic;', 'return ExportedCoordinatedGraphic;'),
+  )() as {
+    new (): { resolveTemplateData(templateId: string, data: unknown): unknown };
+    transitionDescriptor: CompiledTransitionLogicDescriptor;
+  };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('coordinated news export', () => {
+  it('preserves a cross-lane takeover policy in compiled output and rejects missing lanes', () => {
+    const input = newsInput();
+    const incoming = input.definition.states.find((state) => state.id === 'breaking')!;
+    incoming.takeOutSlotIds = ['ticker'];
+    const before = structuredClone(input);
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid, result.errors.join('\n')).toBe(true);
+    expect(
+      result.transitionDescriptor!.definition.states.find((state) => state.id === 'breaking'),
+    ).toMatchObject({ takeOutSlotIds: ['ticker'] });
+    expect(result.mainJs).toContain('takeOutSlotIds');
+    expect(input).toEqual(before);
+
+    incoming.takeOutSlotIds = ['missing-lane'];
+    expect(() => buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub)).toThrow(
+      /missing-lane/,
+    );
+  });
+
+  it.each(BUILT_IN_EXPORT_PROFILES)(
+    'compiles the news example with the actual runtime for $name',
+    (profile) => {
+      const input = newsInput();
+      const before = structuredClone(input);
+      const artifacts = buildCoordinatedExportArtifactsWithRuntime(input, runtime, profile);
+      expect(artifacts.errors).toEqual([]);
+      expect(artifacts.valid).toBe(true);
+      expect(
+        validateOfficialManifest(artifacts.manifest),
+        JSON.stringify(validateOfficialManifest.errors),
+      ).toBe(true);
+      expect(validatePackageLayout(artifacts)).toEqual([]);
+      expect(artifacts.mainJs.startsWith(runtime)).toBe(true);
+      expect(artifacts.mainJs).toContain(
+        'class ExportedCoordinatedGraphic extends CoordinatedGraphicElement',
+      );
+      expect(artifacts.manifest).toMatchObject({
+        id: `${input.id}${profile.graphicIdSuffix}`,
+        supportsRealTime: profile.mode !== 'non-realtime',
+        supportsNonRealTime: profile.mode !== 'realtime',
+        main: 'main.js',
+        stepCount: 1,
+      });
+      expect(artifacts.transitionDescriptor).toMatchObject({
+        id: artifacts.manifest.id,
+        width: 1920,
+        height: 1080,
+        frameRate: 50,
+      });
+      expect(input).toEqual(before);
+    },
+  );
+
+  it('preserves all state mappings, shared sources, exposed data, shader, and rolling clock', () => {
+    const input = newsInput();
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtime);
+    const descriptor = result.transitionDescriptor!;
+    expect(descriptor.definition).toEqual(input.definition);
+    expect(descriptor.templates.map((template) => template.id)).toEqual(
+      input.templates.map((template) => template.id),
+    );
+    expect(descriptor.sharedInstances).toHaveLength(3);
+    const sharedLayers = descriptor.sharedInstances.flatMap(
+      (instance) => instance.descriptor.layers,
+    );
+    expect(sharedLayers.find((layer) => layer.id === 'news-glass')?.element).toMatchObject({
+      fill: { type: 'shader' },
+    });
+    expect(sharedLayers.find((layer) => layer.id === 'news-clock')?.element).toMatchObject({
+      clock: { timeZone: 'UTC', format: 'hh:mm:ss' },
+      textAnimation: { type: 'roll-up' },
+    });
+    for (const template of descriptor.templates.filter(
+      (item) => item.id !== 'news-template-ticker',
+    )) {
+      expect(template.sharedLayers).toHaveLength(6);
+      expect(template.sharedDataBindings).toHaveLength(3);
+      expect(template.dataDefaults?.headline).toBe('WORLD LEADERS AGREE ON CLIMATE FRAMEWORK');
+    }
+    expect(
+      descriptor.templates.find((item) => item.id === 'news-template-ticker')?.sharedLayers,
+    ).toEqual([]);
+    expect(result.manifest.customActions?.map((action) => action.id)).toEqual([
+      'transition.take',
+      'transition.out',
+      'transition.clear',
+      'template.action',
+      'loop.pause',
+      'loop.resume',
+      'loop.next',
+    ]);
+    const guide = result.resources.find((resource) => resource.path === 'README.md')!.data;
+    for (const state of input.definition.states) expect(guide).toContain(JSON.stringify(state.id));
+    expect(guide).toContain('goToTime');
+    expect(guide).toContain('setActionsSchedule');
+    expect(result.manifest.renderRequirements?.[0]?.accessToPublicInternet).toEqual({
+      exact: false,
+    });
+  });
+
+  it('produces repeatable artifacts from the same resolved snapshot', () => {
+    const input = newsInput();
+    expect(buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub)).toEqual(
+      buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub),
+    );
+  });
+
+  it('excludes unreferenced templates from resources and restrictions', () => {
+    const input = newsInput();
+    const unused = structuredClone(input.templates[0]!);
+    unused.id = 'unused';
+    unused.project.compositions[0]!.layers.push(createLayerOfKind('audio'));
+    input.templates.push(unused);
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(result.transitionDescriptor!.templates).toHaveLength(4);
+  });
+
+  it.each([
+    [
+      'media cue',
+      (composition: Composition) => composition.mediaCues.push(createMediaCue()),
+      'Media cues',
+    ],
+    [
+      'audio layer',
+      (composition: Composition) => composition.layers.push(createLayerOfKind('audio')),
+      'audio playout',
+    ],
+    [
+      'unassigned chart',
+      (composition: Composition) => composition.layers.push(createLayerOfKind('chart')),
+      'pinned chart renderer',
+    ],
+  ] as const)('blocks unsupported %s with an actionable error', (_name, modify, message) => {
+    const input = newsInput();
+    modify(firstComposition(input));
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join('\n')).toContain(message);
+  });
+
+  it('blocks inconsistent template output size and frame rate', () => {
+    const input = newsInput();
+    input.templates[1]!.project.compositions[0]!.width = 1280;
+    input.templates[1]!.project.compositions[0]!.frameRate = 25;
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join('\n')).toContain('same output size');
+  });
+
+  it('rejects missing references and duplicate identities before compiling', () => {
+    const input = newsInput();
+    input.definition.states[0]!.templateId = 'missing';
+    expect(() => buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub)).toThrow(
+      /missing/i,
+    );
+    input.definition.states[0]!.templateId = input.templates[0]!.id;
+    input.templates.push(structuredClone(input.templates[0]!));
+    expect(() => buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub)).toThrow(
+      'Template IDs must be unique',
+    );
+  });
+
+  it.each([
+    ['delayed data rule', { delayFrames: 5 }, 'delay applies only to event triggers'],
+    ['custom action', { actions: [{ type: 'custom-action', actionId: 'missing' }] }, 'missing'],
+  ] satisfies Array<[string, Partial<LayerVisualRule>, string]>)(
+    'blocks unsupported %s rules',
+    (_name, overrides, message) => {
+      const input = newsInput();
+      const composition = firstComposition(input);
+      composition.layers.at(-1)!.visualRules = [
+        {
+          id: 'unsupported',
+          name: 'Unsupported',
+          enabled: true,
+          fieldId: composition.dataFields[0]!.id,
+          sourcePath: [],
+          operator: 'not-empty',
+          actions: [{ type: 'property', targetProperty: 'opacity', value: 0.5 }],
+          ...overrides,
+        },
+      ];
+      const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+      expect(result.valid).toBe(false);
+      expect(result.errors.join('\n')).toContain(message);
+    },
+  );
+
+  it('coordinates template actions, local data writes, animated Rules and custom-action Text FX', () => {
+    const input = newsInput();
+    const composition = firstComposition(input);
+    composition.customActions.push(
+      createCustomActionDefinition({
+        id: 'show-ad-definition',
+        actionId: 'show-ad',
+        name: 'Show advertising',
+      }),
+    );
+    const field = createFieldDefinition('boolean', { key: 'advertising', defaultValue: false });
+    composition.dataFields.push(field);
+    const text = createLayerOfKind('text');
+    text.keyframes = [createLayerKeyframe(0, defaultTransformFor('text'))];
+    if (text.element.type !== 'text') throw new Error('Expected text');
+    text.element.textAnimation = {
+      type: 'fade',
+      split: 'grapheme',
+      durationFrames: 10,
+      cursor: 'none',
+      cursorBlinkFrames: 10,
+      replayOnUpdate: false,
+      customActionId: 'show-ad',
+    };
+    text.visualRules = [
+      {
+        id: 'ad-trigger',
+        name: 'Show advertising',
+        enabled: true,
+        trigger: 'custom-action',
+        eventId: 'show-ad',
+        fieldId: '',
+        sourcePath: [],
+        operator: 'not-empty',
+        actions: [
+          { type: 'set-data', fieldId: field.id, mode: 'set', value: true },
+          { type: 'property', targetProperty: 'opacity', value: 0.5, transitionFrames: 10 },
+        ],
+      },
+    ];
+    composition.layers.push(text);
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+    expect(result.transitionDescriptor!.templates[0]!.descriptor.customActions).toContainEqual(
+      expect.objectContaining({ id: 'show-ad', name: 'Show advertising' }),
+    );
+    expect(result.manifest.customActions).toContainEqual(
+      expect.objectContaining({
+        id: 'template.action',
+        schema: expect.objectContaining({ required: ['slotId', 'actionId'] }),
+      }),
+    );
+    expect(
+      validateOfficialManifest(result.manifest),
+      JSON.stringify(validateOfficialManifest.errors),
+    ).toBe(true);
+    const guide = result.resources.find((resource) => resource.path === 'README.md')!.data;
+    expect(guide).toContain('template.action');
+    expect(guide).toContain('animated rule properties run on the shared frame clock');
+  });
+
+  it('keeps pointer-triggered rules available in coordinated output', () => {
+    const input = newsInput();
+    firstComposition(input).layers.at(-1)!.visualRules = [
+      {
+        id: 'pointer',
+        name: 'Pointer rule',
+        enabled: true,
+        trigger: 'click',
+        fieldId: '',
+        sourcePath: [],
+        operator: 'not-empty',
+        actions: [{ type: 'property', targetProperty: 'opacity', value: 0.5 }],
+      },
+    ];
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid, result.errors.join('\n')).toBe(true);
+  });
+
+  it('keeps static data rules available', () => {
+    const input = newsInput();
+    const composition = firstComposition(input);
+    composition.layers.at(-1)!.visualRules = [
+      {
+        id: 'static',
+        name: 'Static data rule',
+        enabled: true,
+        fieldId: composition.dataFields[0]!.id,
+        sourcePath: [],
+        operator: 'not-empty',
+        actions: [{ type: 'property', targetProperty: 'opacity', value: 0.5 }],
+      },
+    ];
+    expect(buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub).errors).toEqual([]);
+  });
+
+  it('rejects loops triggered at an unsupported later step', () => {
+    const input = newsInput();
+    const composition = firstComposition(input);
+    composition.layers.at(-1)!.loop = createLayerLoopClip({
+      activation: { type: 'step', stepKeyframeId: composition.keyframes.at(-1)!.id },
+    });
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join('\n')).toContain('loops must activate at the first on-air step');
+  });
+
+  it('rejects incompatible public field types within one slot', () => {
+    const input = newsInput();
+    const field = input.templates[1]!.project.compositions[0]!.dataFields[0]!;
+    field.type = 'number';
+    field.defaultValue = 12;
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join('\n')).toContain('incompatible data field types');
+  });
+
+  it('requires a common render mode unless an output profile explicitly supplies it', () => {
+    const input = newsInput();
+    input.templates[0]!.project.supportsNonRealTime = false;
+    input.templates[1]!.project.supportsRealTime = false;
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join('\n')).toContain('no common render mode');
+    expect(
+      buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub, BUILT_IN_EXPORT_PROFILES[0])
+        .errors,
+    ).toEqual([]);
+  });
+
+  it('blocks conflicting fonts with the same family, style, and weight', () => {
+    const input = newsInput();
+    input.templates.slice(0, 2).forEach((template, index) =>
+      template.project.compositions[0]!.assets.push(
+        createAsset({
+          kind: 'font',
+          name: 'News.woff2',
+          fontFamily: 'News',
+          mimeType: 'font/woff2',
+          dataUri: `data:font/woff2;base64,${index ? 'AAAB' : 'AAAA'}`,
+        }),
+      ),
+    );
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join('\n')).toContain('conflicts with the same family/style/weight');
+  });
+});
+
+describe('coordinated package resources', () => {
+  it('packages exact image bytes and nested image defaults with template namespaces', () => {
+    const { input, svg, path } = resourcesInput();
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(result.resources).toContainEqual({
+      path,
+      data: svg,
+      mimeType: 'image/svg+xml',
+      base64: false,
+    });
+    expect(result.transitionDescriptor!.templates[0]!.dataDefaults?.items).toEqual([
+      { icon: path, caption: 'images/logo.svg' },
+    ]);
+  });
+
+  it('resolves descriptor and nested operator data against main.js without changing text', () => {
+    const { input, path } = resourcesInput();
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    const Graphic = evaluateResourceWrapper(
+      result.mainJs,
+      'https://renderer.example/package/main.js',
+    );
+    const expected = [{ icon: `https://renderer.example/package/${path}`, caption: path }];
+    const data = { items: [{ icon: path, caption: path }] };
+    expect(new Graphic().resolveTemplateData(input.templates[0]!.id, data)).toEqual({
+      items: expected,
+    });
+    expect(data.items[0]!.icon).toBe(path);
+    expect(Graphic.transitionDescriptor.templates[0]!.dataDefaults?.items).toEqual([
+      { icon: `https://renderer.example/package/${path}`, caption: 'images/logo.svg' },
+    ]);
+    expect(
+      Graphic.transitionDescriptor.templates[0]!.descriptor.layers.at(-1)!.element,
+    ).toMatchObject({ src: `https://renderer.example/package/${path}` });
+  });
+
+  it('uses exact blob resource maps and refuses missing bytes', () => {
+    const { input, path } = resourcesInput();
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    const url = 'blob:https://renderer.example/package';
+    expect(() => evaluateResourceWrapper(result.mainJs, url)).toThrow(
+      'Packaged resource is unavailable',
+    );
+    vi.stubGlobal(EXPORTED_RESOURCE_URLS_KEY, {
+      [url]: { [path]: 'blob:https://renderer.example/logo' },
+    });
+    const Graphic = evaluateResourceWrapper(result.mainJs, url);
+    expect(Graphic.transitionDescriptor.templates[0]!.dataDefaults?.items).toEqual([
+      { icon: 'blob:https://renderer.example/logo', caption: 'images/logo.svg' },
+    ]);
+  });
+
+  it('packages image value maps even when the unbound image source is empty', () => {
+    const { input, path } = resourcesInput();
+    const composition = firstComposition(input);
+    const image = composition.layers.at(-1)!;
+    if (image.element.type !== 'image') throw new Error('Expected image');
+    image.element.src = '';
+    const field = createFieldDefinition('select', {
+      key: 'network',
+      options: [{ value: 'northline', label: 'Northline' }],
+      defaultValue: 'northline',
+    });
+    composition.dataFields.push(field);
+    image.bindings = [
+      { fieldId: field.id, targetProperty: 'src', valueMap: { northline: 'asset:network-logo' } },
+    ];
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(
+      result.transitionDescriptor!.templates[0]!.descriptor.layers.at(-1)!.bindings?.[0]?.valueMap,
+    ).toEqual({ northline: path });
+    const Graphic = evaluateResourceWrapper(
+      result.mainJs,
+      'https://renderer.example/package/main.js',
+    );
+    expect(
+      Graphic.transitionDescriptor.templates[0]!.descriptor.layers.at(-1)!.bindings?.[0]?.valueMap,
+    ).toEqual({ northline: `https://renderer.example/package/${path}` });
+  });
+
+  it('encodes literal archive filenames instead of interpreting query and fragment characters', () => {
+    const { input } = resourcesInput();
+    const asset = firstComposition(input).assets.find((item) => item.id === 'network-logo')!;
+    asset.packagePath = 'images/news #1?50%.svg';
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(
+      result.resources.some((resource) => resource.path === 'templates/0/images/news #1?50%.svg'),
+    ).toBe(true);
+    const Graphic = evaluateResourceWrapper(
+      result.mainJs,
+      'https://renderer.example/package/main.js',
+    );
+    expect(
+      Graphic.transitionDescriptor.templates[0]!.descriptor.layers.at(-1)!.element,
+    ).toMatchObject({
+      src: 'https://renderer.example/package/templates/0/images/news%20%231%3F50%25.svg',
+    });
+  });
+
+  it.each(['images/missing.png', 'blob:https://editor.example/stale', 'file:///C:/logo.png'])(
+    'blocks unpackaged source %s',
+    (source) => {
+      const input = newsInput();
+      const image = createImageLayer();
+      if (image.element.type !== 'image') throw new Error('Expected image');
+      image.element.src = source;
+      firstComposition(input).layers.push(image);
+      const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+      expect(result.valid).toBe(false);
+      expect(result.errors.join('\n')).toContain('not packaged or an absolute HTTP(S)/data URL');
+    },
+  );
+
+  it('declares external image requirements', () => {
+    const input = newsInput();
+    firstComposition(input).dataFields.push(
+      createFieldDefinition('image-url', {
+        key: 'photo',
+        defaultValue: 'https://example.com/photo.png',
+      }),
+    );
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.errors).toEqual([]);
+    expect(result.manifest.renderRequirements?.[0]?.accessToPublicInternet).toEqual({
+      exact: true,
+    });
+  });
+});

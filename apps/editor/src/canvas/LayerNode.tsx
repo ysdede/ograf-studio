@@ -6,12 +6,15 @@ import {
   getEffectStack,
   hasElementMediaPaint,
   hasElementShaderPaint,
+  layerRuleModifiers,
+  applyLayerRuleGeometry,
   shaderParameterTarget,
   type Element,
   type Asset,
   type FieldDefinition,
   type Layer,
   type LayerTransform,
+  type TextElement,
   type TilingPattern,
 } from '@ograf-editor/scene-model';
 import {
@@ -28,6 +31,11 @@ import {
   renderElementContent,
   setLottieDeterministicRendering,
   waitForElementContentReady,
+  createClockTimerRuntime,
+  renderTextAnimationAtFrame,
+  setTextAnimationPrevious,
+  prepareModifierTextElement,
+  type ClockTimerRuntime,
 } from '@ograf-editor/ograf-runtime';
 import {
   editorVisualRuleEffects,
@@ -35,7 +43,11 @@ import {
   resolveEffectiveEffects,
   resolveEffectiveVisibility,
 } from '../state/dataBinding';
-import { useActiveComposition } from '../state/projectStore';
+import { useActiveComposition, useProjectStore } from '../state/projectStore';
+import {
+  registerClockTimerPreview,
+  publishClockTimerPreviewState,
+} from '../state/clockTimerPreviewStore';
 import { useTestDataStore } from '../state/testDataStore';
 import { useTimelineStore } from '../state/timelineStore';
 import type { ShaderPreviewClock } from './shaderPreviewClock';
@@ -71,6 +83,7 @@ interface LayerNodeProps {
   editingInlineText: boolean;
   inlineTextCaretPoint?: InlineTextCaretPoint;
   onPreviewInlineText: (layer: Layer, value: string) => void;
+  onClockDisplay?: (layerId: string, display: TextElement | null) => void;
 }
 
 /**
@@ -89,7 +102,7 @@ function emptyContentLabel(element: Element): string | null {
 
 export function LayerNode({
   layer,
-  pose: transform,
+  pose: authoredTransform,
   isSelected,
   onSelect,
   registerRef,
@@ -105,10 +118,12 @@ export function LayerNode({
   editingInlineText,
   inlineTextCaretPoint,
   onPreviewInlineText,
+  onClockDisplay,
 }: LayerNodeProps) {
   const testValues = useTestDataStore((s) => s.values);
   const ruleOverrides = useTestDataStore((s) => s.visualRuleStateOverrides);
   const composition = useActiveComposition();
+  const projectId = useProjectStore((state) => state.project.id);
   const compositionLayers = composition.layers;
   const rendererPlugins = useMemo(
     () => composition.rendererPlugins ?? [],
@@ -122,6 +137,8 @@ export function LayerNode({
     testValues,
     ruleOverrides,
   ).get(layer.id);
+  const ruleModifiers = layerRuleModifiers(ruleEffect?.properties);
+  const transform = applyLayerRuleGeometry(authoredTransform, ruleModifiers);
   const contentRef = useRef<HTMLDivElement>(null);
   const readinessGeneration = useRef(0);
   const [contentError, setContentError] = useState<string | null>(null);
@@ -149,10 +166,17 @@ export function LayerNode({
       };
     }
   }, [assets, dataFields, layer, testValues, patterns, ruleEffect]);
-  const element = resolvedContent.element;
+  const element = useMemo(
+    () => prepareModifierTextElement(resolvedContent.element, layer.modifiers),
+    [resolvedContent.element, layer.modifiers],
+  );
   const effectiveVisible = resolveEffectiveVisibility(layer, testValues, dataFields, ruleEffect);
   const hasShaderPaint = hasElementShaderPaint(element);
   const hasMediaPaint = hasElementMediaPaint(element);
+  const isClock = element.type === 'text' && !!element.clock;
+  const clockRuntimeRef = useRef<ClockTimerRuntime | null>(null);
+  const clockRegistrationRef = useRef<(() => void) | null>(null);
+  const clockDisplayRef = useRef<TextElement | null>(null);
   const lottieBackingSize = useMemo(() => lottieBackingSizeForLayer(layer), [layer]);
   const shaderBackingSize = useMemo(() => shaderBackingSizeForLayer(layer), [layer]);
   const shaderStrokePadding = useMemo(() => shaderStrokePaddingForLayer(layer), [layer]);
@@ -169,6 +193,47 @@ export function LayerNode({
       },
     );
   }, []);
+  const clockRenderContext = useRef({
+    layer,
+    compositionFrameRate,
+    rendererPlugins,
+    shaderBackingSize,
+    shaderStrokePadding,
+    hasShaderPaint,
+    hasMediaPaint,
+    shaderPreviewClock,
+    testValues,
+    dataFields,
+    ruleEffect,
+    onClockDisplay,
+  });
+  clockRenderContext.current = {
+    layer,
+    compositionFrameRate,
+    rendererPlugins,
+    shaderBackingSize,
+    shaderStrokePadding,
+    hasShaderPaint,
+    hasMediaPaint,
+    shaderPreviewClock,
+    testValues,
+    dataFields,
+    ruleEffect,
+    onClockDisplay,
+  };
+
+  useLayoutEffect(
+    () => () => {
+      clockRuntimeRef.current?.dispose();
+      clockRuntimeRef.current = null;
+      clockRegistrationRef.current?.();
+      clockRegistrationRef.current = null;
+      clockDisplayRef.current = null;
+      clockRenderContext.current.onClockDisplay?.(layer.id, null);
+      if (contentRef.current) delete contentRef.current.dataset.ografTextAnimationFrame;
+    },
+    [projectId, composition.id, layer.id, effectiveVisible, pluginPolicyRevision],
+  );
 
   useLayoutEffect(() => {
     if (!editingInlineText) return;
@@ -253,8 +318,96 @@ export function LayerNode({
   useLayoutEffect(() => {
     if (editingInlineText) return;
     const host = contentRef.current;
+    if (!isClock && clockRuntimeRef.current) {
+      clockRuntimeRef.current.dispose();
+      clockRuntimeRef.current = null;
+      clockRegistrationRef.current?.();
+      clockRegistrationRef.current = null;
+      clockDisplayRef.current = null;
+      if (host) delete host.dataset.ografTextAnimationFrame;
+    }
     if (host) {
       try {
+        if (element.type === 'text' && element.clock) {
+          const refreshClockEffects = () => {
+            const current = clockRenderContext.current;
+            const root = host.parentElement;
+            if (!root) return;
+            const frame = useTimelineStore.getState().currentFrame;
+            applyLayerEffectsFilter(
+              root,
+              resolveEffectiveEffects(
+                current.layer,
+                getLayerEffectsAtFrame(current.layer, frame),
+                current.testValues,
+                current.dataFields,
+                current.ruleEffect,
+              ),
+              current.shaderPreviewClock.sample(performance.now()),
+            );
+          };
+          if (!clockRuntimeRef.current) {
+            const runtime = createClockTimerRuntime({
+              element,
+              frameRate: compositionFrameRate,
+              owner: host.ownerDocument.defaultView,
+              render: (display) => {
+                try {
+                  const current = clockRenderContext.current;
+                  clockDisplayRef.current = display;
+                  renderElementContent(host, display, 0, {
+                    frameRate: current.compositionFrameRate,
+                    rendererPlugins: current.rendererPlugins,
+                    ...(current.hasShaderPaint || current.hasMediaPaint
+                      ? {
+                          shaderBackingSize: current.shaderBackingSize,
+                          shaderStrokePadding: current.shaderStrokePadding,
+                        }
+                      : {}),
+                  });
+                  applyAnimatedPaint(
+                    host,
+                    current.layer.animationTracks,
+                    useTimelineStore.getState().currentFrame,
+                  );
+                  current.onClockDisplay?.(current.layer.id, display);
+                  refreshClockEffects();
+                  if (current.hasShaderPaint || current.hasMediaPaint) watchContentReadiness(host);
+                  else setContentError(null);
+                } catch (error) {
+                  setContentError(error instanceof Error ? error.message : String(error));
+                }
+              },
+              animate: (display, frame, previous) => {
+                try {
+                  host.dataset.ografTextAnimationFrame = String(frame);
+                  setTextAnimationPrevious(host, previous);
+                  renderTextAnimationAtFrame(host, display, frame);
+                  const current = clockRenderContext.current;
+                  if (current.hasShaderPaint || current.hasMediaPaint)
+                    renderAnimatedElementAtTime(
+                      host,
+                      display,
+                      current.shaderPreviewClock.sample(performance.now()),
+                      { playing: current.shaderPreviewClock.running },
+                    );
+                  refreshClockEffects();
+                } catch (error) {
+                  setContentError(error instanceof Error ? error.message : String(error));
+                }
+              },
+              onState: (state) => publishClockTimerPreviewState(layer.id, state.running),
+            });
+            clockRuntimeRef.current = runtime;
+            clockRegistrationRef.current = registerClockTimerPreview(layer.id, {
+              projectId,
+              compositionId: composition.id,
+              command: (command) => runtime.command(command),
+            });
+          } else clockRuntimeRef.current.configure(element, compositionFrameRate);
+          clockRuntimeRef.current.startRealtime();
+          return;
+        }
         renderElementContent(host, element, 0, {
           frameRate: compositionFrameRate,
           rendererPlugins,
@@ -292,6 +445,10 @@ export function LayerNode({
     editingInlineText,
     rendererPlugins,
     pluginPolicyRevision,
+    isClock,
+    projectId,
+    composition.id,
+    layer.id,
   ]);
 
   useLayoutEffect(() => {
@@ -363,9 +520,14 @@ export function LayerNode({
             setLottieDeterministicRendering(host, !shaderPreviewClock.running);
           // The master timeline and Stage's local-loop sampler own animated uniforms. This
           // independent clock advances iTime only, so a held loop's values are never replaced.
-          renderAnimatedElementAtTime(host, element, shaderPreviewClock.sample(performance.now()), {
-            playing: shaderPreviewClock.running,
-          });
+          renderAnimatedElementAtTime(
+            host,
+            clockDisplayRef.current ?? element,
+            shaderPreviewClock.sample(performance.now()),
+            {
+              playing: shaderPreviewClock.running,
+            },
+          );
           if (!shaderPreviewClock.running && !hasMediaPaint) watchContentReadiness(host);
         } catch (error) {
           setContentError(error instanceof Error ? error.message : String(error));
@@ -386,6 +548,7 @@ export function LayerNode({
         if (animationFrame !== null) cancelAnimationFrame(animationFrame);
       };
     }
+    if (isClock) return;
     const renderAtFrame = (frame: number, playing: boolean) => {
       const host = contentRef.current;
       if (host) {
@@ -422,6 +585,7 @@ export function LayerNode({
     watchContentReadiness,
     rendererPlugins,
     pluginPolicyRevision,
+    isClock,
   ]);
 
   useLayoutEffect(() => {
@@ -487,6 +651,22 @@ export function LayerNode({
     clipPath,
   };
 
+  // Rule-driven move/rotate/scale/opacity preview on the content, so selection handles keep the
+  // authored box. The move is counter-rotated to stay in canvas axes, as it is at runtime.
+  let contentStyle: CSSProperties | undefined;
+  if (ruleModifiers) {
+    const angle = (-transform.rotation * Math.PI) / 180;
+    const localX =
+      ruleModifiers.offsetX * Math.cos(angle) - ruleModifiers.offsetY * Math.sin(angle);
+    const localY =
+      ruleModifiers.offsetX * Math.sin(angle) + ruleModifiers.offsetY * Math.cos(angle);
+    contentStyle = {
+      transform: `translate(${localX}px, ${localY}px) rotate(${ruleModifiers.rotation}deg) scale(${ruleModifiers.scale})`,
+      transformOrigin: style.transformOrigin,
+      opacity: ruleModifiers.opacity,
+    };
+  }
+
   const placeholder = emptyContentLabel(element);
   const visibleError = resolvedContent.error ?? (hasShaderPaint ? null : contentError);
 
@@ -519,7 +699,7 @@ export function LayerNode({
       }}
       style={style}
     >
-      <div className="layer-content-host" ref={contentRef} />
+      <div className="layer-content-host" ref={contentRef} style={contentStyle} />
       {editingInlineText && inlineTarget?.type === 'bound' ? (
         <div className="layer-inline-text-badge">Bound to: {inlineTarget.label}</div>
       ) : null}

@@ -9,7 +9,9 @@ import { compactProviderSchema } from '../packages/agent-tools/src/compactProvid
 
 const CONTRACT_VERSION = 1;
 // Includes template-set commands and crop geometry alongside renderer/preset contracts.
-const MAX_CONTRACT_BYTES = 205_000;
+// Includes validated clock/timer settings and typed text-animation options.
+// Includes live playout inspection/control, with guarded preparation and bounded operator data.
+const MAX_CONTRACT_BYTES = 224_000;
 
 function markdownFor(tools: Awaited<ReturnType<Client['listTools']>>['tools']): string {
   const rows = tools.map((tool) => {

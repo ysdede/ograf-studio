@@ -9,6 +9,9 @@ import {
   createMediaPaint,
   createRectangleLayer,
   createShaderPaint,
+  createTextElement,
+  createLayerModifier,
+  normalizeClockTimerSettings,
   resolveShaderParameters,
   sampleShaderAnimationValues,
   type Element,
@@ -29,6 +32,12 @@ const mock = vi.hoisted(() => {
     firstElementChild: Host | null = null;
     shadowRoot: Host | null = null;
     ownerDocument = {};
+    modifierGlyph: { style: Record<string, string>; dataset: Record<string, string> } | null = null;
+    querySelectorAll(selector: string) {
+      return selector === '[data-ograf-modifier-text]' && this.modifierGlyph
+        ? [this.modifierGlyph]
+        : [];
+    }
     attachShadow() {
       return (this.shadowRoot = new Host());
     }
@@ -63,6 +72,8 @@ const mock = vi.hoisted(() => {
     paint: vi.fn(),
     content: vi.fn(),
     render: vi.fn(),
+    previousText: vi.fn(),
+    text: vi.fn((_host: HTMLElement, element: Element, frame: number) => ({ element, frame })),
     chart: vi.fn((host: HTMLElement, element: Element, frame: number) => ({
       element,
       frame: Number(host.dataset.ografChartAnimationFrame ?? frame),
@@ -96,6 +107,11 @@ vi.mock('./chartRendering', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./chartRendering')>()),
   renderChartAnimationAtFrame: mock.chart,
 }));
+vi.mock('./textAnimationRendering', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./textAnimationRendering')>()),
+  renderTextAnimationAtFrame: mock.text,
+  setTextAnimationPrevious: mock.previousText,
+}));
 vi.mock('lottie-web/build/player/lottie_light_canvas.js', () => ({ default: {} }));
 vi.mock('./maskRendering', () => ({ applyCompiledMasks: () => {} }));
 vi.mock('./renderElement', async (importOriginal) => {
@@ -105,6 +121,11 @@ vi.mock('./renderElement', async (importOriginal) => {
     renderElementContent: (host: HTMLElement, element: Element) => {
       mock.render(host, element);
       host.dataset.ografRenderedElement = JSON.stringify(element);
+      if (element.type === 'text')
+        (host as unknown as InstanceType<typeof mock.Host>).modifierGlyph = {
+          style: {},
+          dataset: { ografTextBaseline: String(element.baselineShift) },
+        };
     },
     renderAnimatedElementAtTime: mock.content,
     applyAnimatedPaint: mock.paint,
@@ -163,6 +184,106 @@ describe('pointer-triggered visual rules', () => {
     layerHost.emit('pointerleave', { pointerType: 'mouse' });
     expect(layerHost.style.display).toBe('');
 
+    expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+  });
+
+  it('changes data and the layer pose from rules in realtime playback', async () => {
+    const compiled = descriptor();
+    compiled.layers[0]!.visualRules = [
+      {
+        id: 'count',
+        name: 'Count clicks',
+        enabled: true,
+        trigger: 'click',
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        actions: [{ type: 'set-data', fieldId: 'clicks', dataKey: 'clicks', mode: 'increase' }],
+      },
+      {
+        id: 'grow',
+        name: 'Grow after two clicks',
+        enabled: true,
+        trigger: 'data',
+        dataKey: 'clicks',
+        sourcePath: [],
+        operator: 'greater-or-equal',
+        value: 2,
+        actions: [{ type: 'property', targetProperty: 'layer.scale', value: 1.5 }],
+      },
+    ];
+    class Graphic extends GraphicElement {
+      static descriptor = compiled;
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({
+        renderType: 'realtime',
+        renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+        data: {},
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    const layerHost = (
+      graphic.shadowRoot as unknown as InstanceType<typeof mock.Host>
+    ).children.find((child) => child.style.position === 'absolute')!;
+
+    vi.useFakeTimers();
+    try {
+      layerHost.emit('click', { detail: 1 });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(layerHost.style.transform).not.toContain('scale(1.5)');
+      layerHost.emit('click', { detail: 1 });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(layerHost.style.transform).toContain('scale(1.5)');
+    } finally {
+      vi.useRealTimers();
+      expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+    }
+  });
+
+  it('runs press and release rules only for a press that started on the layer', async () => {
+    const compiled = descriptor();
+    const pointerRule = (trigger: 'pointer-down' | 'pointer-up', scale: number) => ({
+      id: trigger,
+      name: trigger,
+      enabled: true,
+      trigger,
+      dataKey: '',
+      sourcePath: [],
+      operator: 'equals' as const,
+      actions: [{ type: 'property' as const, targetProperty: 'layer.scale', value: scale }],
+    });
+    compiled.layers[0]!.visualRules = [
+      pointerRule('pointer-down', 0.9),
+      pointerRule('pointer-up', 1.2),
+    ];
+    class Graphic extends GraphicElement {
+      static descriptor = compiled;
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({
+        renderType: 'realtime',
+        renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+        data: {},
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    const layerHost = (
+      graphic.shadowRoot as unknown as InstanceType<typeof mock.Host>
+    ).children.find((child) => child.style.position === 'absolute')!;
+    const emit = (type: string, button = 0) =>
+      layerHost.emit(type, { button, pointerId: 1 } as { pointerType?: string; detail?: number });
+
+    emit('pointerup');
+    expect(layerHost.style.transform).not.toContain('scale(1.2)');
+    emit('pointerdown', 2);
+    expect(layerHost.style.transform).not.toContain('scale(0.9)');
+    emit('pointerdown');
+    expect(layerHost.style.transform).toContain('scale(0.9)');
+    emit('pointerup');
+    expect(layerHost.style.transform).toContain('scale(1.2)');
     expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
   });
 
@@ -336,6 +457,91 @@ beforeEach(() => {
   mock.frames.length = 0;
 });
 
+describe('clock modifier glyph replacement', () => {
+  function clockDescriptor() {
+    const result = descriptor(),
+      layer = result.layers[0]!;
+    layer.element = createTextElement({
+      content: 'X',
+      clock: normalizeClockTimerSettings({
+        mode: 'count-up',
+        format: 's',
+        initialValueMs: 9000,
+        autoStart: true,
+      }),
+    });
+    layer.bindings = [];
+    layer.loop = null;
+    layer.modifiers = [createLayerModifier('max-text-width', { maxWidth: 100 })];
+    return result;
+  }
+  it('reapplies Max Text Width after deterministic clock callbacks, including scheduled and backward seeks', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = clockDescriptor();
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({ renderType: 'non-realtime', renderCharacteristics: {} }),
+    ).toMatchObject({ statusCode: 200 });
+    const host = (graphic.shadowRoot as unknown as InstanceType<typeof mock.Host>).children.find(
+      (child) => child.style.position === 'absolute',
+    )!;
+    const assertFit = (content: string) => {
+      expect(JSON.parse(host.dataset.ografRenderedElement!).content).toBe(content);
+      expect(host.modifierGlyph!.dataset.ografModifierScaleX).toBe(String(100 / 640));
+      expect(host.modifierGlyph!.style.transform).toBe(`scale(${100 / 640}, 1) translateY(0px)`);
+    };
+    for (const [timestamp, text] of [
+      [0, '9'],
+      [1000, '10'],
+      [0, '9'],
+      [1000, '10'],
+    ] as const) {
+      expect(await graphic.goToTime({ timestamp })).toMatchObject({ statusCode: 200 });
+      assertFit(text);
+    }
+    await graphic.setActionsSchedule({
+      schedule: [{ timestamp: 0, action: { type: 'playAction', params: { skipAnimation: true } } }],
+    });
+    for (const [timestamp, text] of [
+      [2000, '11'],
+      [0, '9'],
+      [2000, '11'],
+    ] as const) {
+      expect(await graphic.goToTime({ timestamp })).toMatchObject({ statusCode: 200 });
+      assertFit(text);
+    }
+    expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+  });
+  it('reapplies the fit when the independent realtime timer replaces its glyph DOM', async () => {
+    let now = 1000;
+    const time = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      class Graphic extends GraphicElement {
+        static descriptor = clockDescriptor();
+      }
+      const graphic = new Graphic();
+      graphic.connectedCallback();
+      expect(
+        await graphic.load({ renderType: 'realtime', renderCharacteristics: {} }),
+      ).toMatchObject({ statusCode: 200 });
+      expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+      const host = (graphic.shadowRoot as unknown as InstanceType<typeof mock.Host>).children.find(
+        (child) => child.style.position === 'absolute',
+      )!;
+      now = 2100;
+      const pending = mock.frames.splice(0);
+      for (const callback of pending) callback(now);
+      expect(JSON.parse(host.dataset.ografRenderedElement!).content).toBe('10');
+      expect(host.modifierGlyph!.dataset.ografModifierScaleX).toBe(String(100 / 640));
+      expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+    } finally {
+      time.mockRestore();
+    }
+  });
+});
+
 describe('realtime Media paint playback', () => {
   it('keeps rendering Media frames after load', async () => {
     class Graphic extends GraphicElement {
@@ -503,6 +709,125 @@ function chartData(values: number[]): string {
   });
 }
 
+function rollingTextDescriptor(): CompiledGraphicDescriptor {
+  const result = descriptor();
+  const element = createTextElement({ content: '100' });
+  element.textAnimation = {
+    ...element.textAnimation,
+    type: 'roll-up',
+    durationFrames: 10,
+    replayOnUpdate: true,
+  };
+  return {
+    ...result,
+    layers: [
+      {
+        ...result.layers[0]!,
+        id: 'rolling-text',
+        element,
+        bindings: [{ dataKey: 'score', targetProperty: 'content' }],
+        loop: null,
+      },
+    ],
+  };
+}
+
+function latestTextSample() {
+  const sample = mock.text.mock.results.at(-1)?.value;
+  if (!sample || sample.element.type !== 'text') throw Error('Expected text render');
+  return {
+    frame: sample.frame,
+    content: sample.element.content,
+    previous: mock.previousText.mock.calls.at(-1)?.[1]?.content ?? null,
+  };
+}
+
+describe('rolling text update integration', () => {
+  it('captures the previous bound text before applying a realtime data update', async () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    class Graphic extends GraphicElement {
+      static descriptor = rollingTextDescriptor();
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({
+        renderType: 'realtime',
+        renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+        data: { score: '100' },
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    now = 1000;
+    expect(await graphic.updateAction({ data: { score: '200' } })).toMatchObject({
+      statusCode: 200,
+    });
+    expect(latestTextSample()).toEqual({ content: '200', previous: '100', frame: 0 });
+    now = 1500;
+    for (const callback of mock.frames.splice(0)) callback(now);
+    expect(latestTextSample()).toEqual({ content: '200', previous: '100', frame: 5 });
+    expect(await graphic.updateAction({ data: { score: '200' } })).toMatchObject({
+      statusCode: 200,
+    });
+    expect(latestTextSample()).toEqual({ content: '200', previous: '100', frame: 5 });
+    now = 2000;
+    expect(await graphic.updateAction({ data: { score: '300' } })).toMatchObject({
+      statusCode: 200,
+    });
+    expect(latestTextSample()).toEqual({ content: '300', previous: '200', frame: 0 });
+    expect(
+      await graphic.updateAction({ data: { score: '400' }, skipAnimation: true }),
+    ).toMatchObject({
+      statusCode: 200,
+    });
+    expect(latestTextSample()).toEqual({ content: '400', previous: null, frame: 10 });
+    expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+    clock.mockRestore();
+  });
+
+  it('reconstructs each scheduled predecessor on backward seeks and settles skipped updates', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = rollingTextDescriptor();
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({
+        renderType: 'non-realtime',
+        renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+        data: { score: '100' },
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    expect(
+      await graphic.setActionsSchedule({
+        schedule: [
+          { timestamp: 0, action: { type: 'playAction', params: {} } },
+          { timestamp: 1000, action: { type: 'updateAction', params: { data: { score: '200' } } } },
+          { timestamp: 1200, action: { type: 'updateAction', params: { data: { score: '200' } } } },
+          { timestamp: 2000, action: { type: 'updateAction', params: { data: { score: '300' } } } },
+          {
+            timestamp: 2600,
+            action: {
+              type: 'updateAction',
+              params: { data: { score: '400' }, skipAnimation: true },
+            },
+          },
+        ],
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    const sample = async (timestamp: number) => {
+      expect(await graphic.goToTime({ timestamp })).toMatchObject({ statusCode: 200 });
+      return latestTextSample();
+    };
+    expect(await sample(1500)).toEqual({ content: '200', previous: '100', frame: 5 });
+    expect(await sample(2500)).toEqual({ content: '300', previous: '200', frame: 5 });
+    expect(await sample(1500)).toEqual({ content: '200', previous: '100', frame: 5 });
+    expect(await sample(500)).toEqual({ content: '100', previous: null, frame: 5 });
+    expect(await sample(2700)).toEqual({ content: '400', previous: null, frame: 10 });
+    expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+  });
+});
+
 function latestChartSample() {
   const sample = mock.chart.mock.results.at(-1)?.value;
   if (!sample || sample.element.type !== 'chart') throw Error('Expected chart render');
@@ -510,6 +835,25 @@ function latestChartSample() {
 }
 
 describe('chart lifecycle animation replay', () => {
+  it('rejects an invalid distribution before committing any on-air fields', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = chartDescriptor();
+    }
+    const graphic = new Graphic();
+    const initialData = chartData([10, 20, 30, 40]);
+    graphic.connectedCallback();
+    expect(await graphic.load({ renderType: 'realtime', renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 }, data: { chartData: initialData, headline: 'Existing' } })).toMatchObject({ statusCode: 200 });
+    await graphic.playAction({ skipAnimation: true });
+    const before = latestChartSample();
+    const invalid = JSON.stringify({ mode: 'percentages', rows: [{ id: 'first', label: 'First', value: 90 }] });
+    const response = await graphic.updateAction({ data: { chartData: invalid, headline: 'Changed' } });
+    expect(response?.statusCode).not.toBe(200);
+    expect(response?.statusMessage).toContain('missing 10%');
+    expect(latestChartSample()).toEqual(before);
+    expect(await graphic.updateAction({ data: { headline: 'Valid unrelated update' } })).toMatchObject({ statusCode: 200 });
+    expect(latestChartSample().data).toEqual(JSON.parse(initialData));
+    expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+  });
   it('replays changed JSON data at its scheduled update and reproduces backward seeks', async () => {
     class Graphic extends GraphicElement {
       static descriptor = chartDescriptor();

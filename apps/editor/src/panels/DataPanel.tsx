@@ -1,5 +1,6 @@
 import { PropertyRow } from '../components/PropertyRow';
 import { CollapsibleSection } from '../components/CollapsibleSection';
+import { ColorInput } from '../components/ColorInput';
 import { DataConnectionsSection } from './DataConnectionsSection';
 import { Fragment, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
@@ -657,10 +658,11 @@ function DefaultValueInput({
   }
   if (type === 'color') {
     return (
-      <input
-        type="color"
+      <ColorInput
+        label={field.label || field.key}
         value={String(value)}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
+        alpha={field.generatedShaderParameter?.glslType === 'vec4'}
+        onChange={onChange}
       />
     );
   }

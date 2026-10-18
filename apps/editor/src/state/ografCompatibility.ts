@@ -7,7 +7,13 @@ import {
   type ExportArtifacts,
   type ExportProfile,
 } from '@ograf-editor/codegen';
-import type { CompiledGraphicDescriptor, Graphic, OGrafManifest } from '@ograf-editor/ograf-types';
+import type {
+  CompiledGraphicDescriptor,
+  CompiledTransitionLogicDescriptor,
+  Graphic,
+  OGrafManifest,
+  ScheduledAction,
+} from '@ograf-editor/ograf-types';
 import {
   lottiePlayerFrameAtTime,
   getElementShaderPaints,
@@ -16,6 +22,12 @@ import {
   type Project,
 } from '@ograf-editor/scene-model';
 import { createCertificationResourceUrls } from './certificationResources';
+import {
+  certificationMethodTiming,
+  certificationPromiseWithTimeout,
+  type CertificationMethodTiming,
+} from './certificationTiming';
+import { coordinatedCertificationCases } from './coordinatedCertification';
 import {
   assertStudioRendererPluginsAllowed,
   rendererPluginAllowed,
@@ -88,25 +100,6 @@ export function certificationSeekTimestamps(elements: Element[]): {
   return { target, rewind: 2_000.5, exercisesAllLotties: false };
 }
 
-function promiseWithTimeout<T>(promise: Promise<T>, method: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timeout = window.setTimeout(
-      () => reject(new Error(`${method}() did not resolve within the devtool's 3000 ms limit.`)),
-      3000,
-    );
-    promise.then(
-      (value) => {
-        clearTimeout(timeout);
-        resolve(value);
-      },
-      (error: unknown) => {
-        clearTimeout(timeout);
-        reject(error);
-      },
-    );
-  });
-}
-
 function validateReturnPayload(
   method: string,
   payload: unknown,
@@ -141,13 +134,28 @@ function validateReturnPayload(
 
 type CallableGraphic = HTMLElement & Graphic & Record<string, unknown>;
 
+/** Coordinated packages isolate each retained scene in its own shadow tree. */
+function graphicElements<T extends HTMLElement>(
+  graphic: Pick<CallableGraphic, 'shadowRoot'>,
+  selector: string,
+): T[] {
+  const result: T[] = [];
+  const visit = (root: ShadowRoot) => {
+    result.push(...root.querySelectorAll<T>(selector));
+    for (const element of root.querySelectorAll('*'))
+      if (element.shadowRoot) visit(element.shadowRoot);
+  };
+  if (graphic.shadowRoot) visit(graphic.shadowRoot);
+  return result;
+}
+
 export async function canvasPixelSignatures(
   graphic: Pick<CallableGraphic, 'shadowRoot'>,
 ): Promise<{ signatures: string[]; shaderCanvasCount: number; errors: string[] }> {
   const snapshots: Array<{ width: number; height: number; pixels: Uint8Array }> = [];
   const errors: string[] = [];
   let shaderCanvasCount = 0;
-  const canvases = [...(graphic.shadowRoot?.querySelectorAll<HTMLCanvasElement>('canvas') ?? [])];
+  const canvases = graphicElements<HTMLCanvasElement>(graphic, 'canvas');
   for (const [index, canvas] of canvases.entries()) {
     if (canvas.width <= 0 || canvas.height <= 0) {
       errors.push(
@@ -258,18 +266,243 @@ async function callGraphicMethod(
   method: keyof Graphic,
   params: unknown,
   extraKeys: string[] = [],
+  timing: CertificationMethodTiming = certificationMethodTiming(
+    undefined,
+    method,
+    params,
+    'realtime',
+  ),
 ): Promise<string[]> {
   const fn = graphic[method];
   if (typeof fn !== 'function') return [`Graphic does not have a ${method}() method.`];
   try {
-    const payload = await promiseWithTimeout(
+    const payload = await certificationPromiseWithTimeout(
       (fn as (params: unknown) => Promise<unknown>).call(graphic, params),
       method,
+      timing,
     );
     return validateReturnPayload(method, payload, extraKeys);
   } catch (error) {
     return [`${method}() failed: ${error instanceof Error ? error.message : String(error)}`];
   }
+}
+
+function coordinatedCanvasCounts(descriptors: CompiledGraphicDescriptor[]) {
+  let canvases = 0;
+  let shaders = 0;
+  for (const descriptor of descriptors) {
+    const groups = [
+      { layers: descriptor.layers, copies: 1 },
+      ...(descriptor.collections ?? []).map((collection) => ({
+        layers: collection.prototypeLayers,
+        copies: collection.capacity,
+      })),
+    ];
+    for (const { layers, copies } of groups)
+      for (const layer of layers) {
+        const paints = getElementShaderPaints(layer.element).length;
+        shaders += paints * copies;
+        canvases +=
+          (paints + (layer.element.type === 'lottie' && layer.element.animationData ? 1 : 0)) *
+          copies;
+      }
+  }
+  return { canvases, shaders };
+}
+
+/** Certify the exact coordinated module, including every reachable template state. */
+async function validateCoordinatedLifecycle(
+  realm: CertificationRealm,
+  tagName: string,
+  manifest: OGrafManifest,
+  descriptor: CompiledTransitionLogicDescriptor,
+): Promise<string[]> {
+  const errors: string[] = [];
+  const definition = descriptor.definition;
+  const sharedDescriptors = descriptor.sharedInstances.map((instance) => instance.descriptor);
+  const templates = new Map(descriptor.templates.map((template) => [template.id, template]));
+  let cases: ReturnType<typeof coordinatedCertificationCases>;
+  try {
+    cases = coordinatedCertificationCases(definition);
+  } catch (cause) {
+    return [
+      `Coordinated Take admission: ${cause instanceof Error ? cause.message : String(cause)}`,
+    ];
+  }
+  const statePayload = (state: (typeof definition.states)[number]) => ({
+    slotId: state.slotId,
+    stateId: state.id,
+    data: {
+      ...(templates.get(state.templateId)?.dataDefaults ?? {}),
+      ...(state.dataDefaults ?? {}),
+    },
+  });
+  const modes = [
+    ...(manifest.supportsRealTime ? (['realtime'] as const) : []),
+    ...(manifest.supportsNonRealTime ? (['non-realtime'] as const) : []),
+  ];
+  for (const renderType of modes) {
+    const graphic = realm.document.createElement(tagName) as CallableGraphic;
+    graphic.style.cssText = 'position:fixed;left:-100000px;top:-100000px;visibility:hidden;';
+    realm.document.body.appendChild(graphic);
+    const call = async (method: keyof Graphic, params: unknown, extra: string[] = []) => {
+      const issues = await callGraphicMethod(
+        graphic,
+        method,
+        params,
+        extra,
+        certificationMethodTiming(descriptor, method, params, renderType),
+      );
+      errors.push(...issues.map((issue) => `Coordinated ${renderType}: ${issue}`));
+      return issues.length === 0;
+    };
+    const inspect = async (templateId: string, label: string) => {
+      const template = templates.get(templateId);
+      if (!template) return null;
+      if (
+        !graphicElements<HTMLElement>(graphic, '[data-ograf-transition-template]').some(
+          (host) => host.dataset.ografTransitionTemplate === templateId,
+        )
+      )
+        errors.push(`Coordinated ${renderType}: ${label} did not mount its template.`);
+      const expected = coordinatedCanvasCounts([template.descriptor, ...sharedDescriptors]);
+      const pixels = await canvasPixelSignatures(graphic);
+      errors.push(...pixels.errors.map((issue) => `${label}: ${issue}`));
+      if (pixels.signatures.length < expected.canvases)
+        errors.push(`${label}: expected at least ${expected.canvases} rendered canvases.`);
+      if (pixels.shaderCanvasCount < expected.shaders)
+        errors.push(`${label}: expected at least ${expected.shaders} inspectable shader canvases.`);
+      return pixels.signatures;
+    };
+    try {
+      if (
+        !(await call('load', {
+          renderType,
+          renderCharacteristics: {
+            resolution: { width: descriptor.width, height: descriptor.height },
+            frameRate: descriptor.frameRate,
+          },
+          data: defaultsFromManifest(manifest),
+        }))
+      )
+        continue;
+      if (renderType === 'realtime') {
+        const retained = new Map(
+          graphicElements<HTMLElement>(graphic, '[data-ograf-transition-shared]').map((host) => [
+            host.dataset.ografTransitionShared!,
+            host,
+          ]),
+        );
+        for (const instance of definition.sharedInstances)
+          if (!retained.has(instance.id))
+            errors.push(`Coordinated output did not prepare shared instance ${instance.name}.`);
+        for (const { state, prerequisites } of cases) {
+          await call('customAction', { id: 'transition.clear', payload: {} });
+          for (const prerequisite of prerequisites)
+            await call('customAction', {
+              id: 'transition.take',
+              payload: statePayload(prerequisite),
+              skipAnimation: true,
+            });
+          if (
+            await call('customAction', {
+              id: 'transition.take',
+              payload: statePayload(state),
+              skipAnimation: true,
+            })
+          )
+            await inspect(state.templateId, state.name);
+          const hosts = graphicElements<HTMLElement>(graphic, '[data-ograf-transition-shared]');
+          for (const [id, host] of retained)
+            if (!hosts.includes(host) || host.dataset.ografTransitionShared !== id)
+              errors.push(`Shared instance ${id} was replaced during ${state.name}.`);
+        }
+        const lastState = cases.at(-1)?.state;
+        await call('updateAction', {
+          data: {
+            slots: lastState
+              ? {
+                  [lastState.slotId]: { stateId: lastState.id, data: statePayload(lastState).data },
+                }
+              : {},
+          },
+          skipAnimation: true,
+        });
+        for (const slot of definition.slots)
+          await call('customAction', {
+            id: 'transition.out',
+            payload: { slotId: slot.id },
+            skipAnimation: true,
+          });
+        await call('stopAction', { skipAnimation: true });
+        await call('customAction', { id: 'transition.clear', payload: {} });
+      } else {
+        const longest = Math.max(1, ...definition.transitions.map((item) => item.durationFrames));
+        const intervalFrames = longest * 2 + descriptor.frameRate;
+        const ms = (frame: number) => (frame * 1000) / descriptor.frameRate;
+        const schedule: ScheduledAction[] = [];
+        const samples: Array<{ timestamp: number; templateId: string; name: string }> = [];
+        let frame = 0;
+        for (const { state, prerequisites } of cases) {
+          schedule.push({
+            timestamp: ms(frame++),
+            action: { type: 'customAction', params: { id: 'transition.clear', payload: {} } },
+          });
+          for (const prerequisite of prerequisites)
+            schedule.push({
+              timestamp: ms(frame++),
+              action: {
+                type: 'customAction',
+                params: {
+                  id: 'transition.take',
+                  payload: statePayload(prerequisite),
+                  skipAnimation: true,
+                },
+              },
+            });
+          schedule.push({
+            timestamp: ms(frame),
+            action: {
+              type: 'customAction',
+              params: {
+                id: 'transition.take',
+                payload: statePayload(state),
+              },
+            },
+          });
+          samples.push({
+            timestamp: ms(frame + longest + 1),
+            templateId: state.templateId,
+            name: state.name,
+          });
+          frame += intervalFrames;
+        }
+        schedule.push({ timestamp: ms(frame), action: { type: 'stopAction', params: {} } });
+        if (await call('setActionsSchedule', { schedule })) {
+          let lastPixels: string[] | null = null;
+          for (const sample of samples)
+            if (await call('goToTime', { timestamp: sample.timestamp }))
+              lastPixels = await inspect(sample.templateId, sample.name);
+          const last = samples.at(-1);
+          if (last) {
+            await call('goToTime', { timestamp: 0 });
+            if (await call('goToTime', { timestamp: last.timestamp })) {
+              const repeated = await inspect(last.templateId, last.name);
+              if (lastPixels && JSON.stringify(lastPixels) !== JSON.stringify(repeated))
+                errors.push(
+                  'Coordinated output pixels changed after backward and repeated seeking.',
+                );
+            }
+          }
+          await call('goToTime', { timestamp: ms(frame + longest + 1) });
+        }
+      }
+    } finally {
+      await call('dispose', {});
+      graphic.remove();
+    }
+  }
+  return errors;
 }
 
 async function validateModuleAndLifecycle(
@@ -317,6 +550,29 @@ async function validateModuleAndLifecycle(
       }
     }
     if (moduleErrors.length > 0) return { moduleErrors, lifecycleErrors };
+
+    if (artifacts.transitionDescriptor) {
+      const compiled = (
+        graphicModule.default as CustomElementConstructor & {
+          transitionDescriptor?: CompiledTransitionLogicDescriptor;
+        }
+      ).transitionDescriptor;
+      if (
+        !compiled ||
+        compiled.id !== artifacts.transitionDescriptor.id ||
+        JSON.stringify(compiled.definition) !==
+          JSON.stringify(artifacts.transitionDescriptor.definition)
+      ) {
+        moduleErrors.push(
+          'The exported coordinated definition does not match the compiled package.',
+        );
+        return { moduleErrors, lifecycleErrors };
+      }
+      lifecycleErrors.push(
+        ...(await validateCoordinatedLifecycle(realm, tagName, artifacts.manifest, compiled)),
+      );
+      return { moduleErrors, lifecycleErrors };
+    }
 
     const initialData = defaultsFromManifest(artifacts.manifest);
     const compiledDescriptor = (
@@ -375,12 +631,20 @@ async function validateModuleAndLifecycle(
       const graphic = realm.document.createElement(tagName) as CallableGraphic;
       graphic.style.cssText = 'position:fixed;left:-100000px;top:-100000px;visibility:hidden;';
       realm.document.body.appendChild(graphic);
-      lifecycleErrors.push(...(await callGraphicMethod(graphic, 'load', { renderType })));
+      const call = (method: keyof Graphic, params: unknown, extraKeys: string[] = []) =>
+        callGraphicMethod(
+          graphic,
+          method,
+          params,
+          extraKeys,
+          certificationMethodTiming(compiledDescriptor, method, params, renderType),
+        );
+      lifecycleErrors.push(...(await call('load', { renderType })));
       if (renderType === 'realtime') {
         lifecycleErrors.push(
-          ...(await callGraphicMethod(graphic, 'updateAction', { data: initialData })),
-          ...(await callGraphicMethod(graphic, 'playAction', {}, ['currentStep'])),
-          ...(await callGraphicMethod(graphic, 'stopAction', {})),
+          ...(await call('updateAction', { data: initialData })),
+          ...(await call('playAction', {}, ['currentStep'])),
+          ...(await call('stopAction', {})),
         );
       } else {
         if (!seekTimestamps.exercisesAllLotties) {
@@ -389,7 +653,7 @@ async function validateModuleAndLifecycle(
           );
         }
         lifecycleErrors.push(
-          ...(await callGraphicMethod(graphic, 'setActionsSchedule', {
+          ...(await call('setActionsSchedule', {
             schedule: [
               { timestamp: 0, action: { type: 'updateAction', params: { data: initialData } } },
               { timestamp: 1000, action: { type: 'playAction', params: {} } },
@@ -400,7 +664,7 @@ async function validateModuleAndLifecycle(
               { timestamp: 7000, action: { type: 'stopAction', params: {} } },
             ],
           })),
-          ...(await callGraphicMethod(graphic, 'goToTime', {
+          ...(await call('goToTime', {
             timestamp: seekTimestamps.target,
           })),
         );
@@ -426,10 +690,10 @@ async function validateModuleAndLifecycle(
               `${element.dataset.ografCollectionId}:${element.dataset.ografCollectionIndex}`,
           );
         lifecycleErrors.push(
-          ...(await callGraphicMethod(graphic, 'goToTime', {
+          ...(await call('goToTime', {
             timestamp: seekTimestamps.rewind,
           })),
-          ...(await callGraphicMethod(graphic, 'goToTime', {
+          ...(await call('goToTime', {
             timestamp: seekTimestamps.target,
           })),
         );
@@ -472,7 +736,7 @@ async function validateModuleAndLifecycle(
           );
         }
       }
-      lifecycleErrors.push(...(await callGraphicMethod(graphic, 'dispose', { renderType })));
+      lifecycleErrors.push(...(await call('dispose', { renderType })));
       graphic.remove();
     }
   } catch (error) {
@@ -494,7 +758,15 @@ export async function certifyExportArtifacts(
   artifacts: ExportArtifacts,
 ): Promise<OGrafCompatibilityResult> {
   const policyErrors: string[] = [];
-  const snapshots = artifacts.descriptor?.rendererPlugins ?? [];
+  const snapshots = [
+    ...(artifacts.descriptor?.rendererPlugins ?? []),
+    ...(artifacts.transitionDescriptor?.templates.flatMap(
+      (template) => template.descriptor.rendererPlugins ?? [],
+    ) ?? []),
+    ...(artifacts.transitionDescriptor?.sharedInstances.flatMap(
+      (instance) => instance.descriptor.rendererPlugins ?? [],
+    ) ?? []),
+  ];
   if (snapshots.length) await useRendererPluginSettingsStore.getState().initialize();
   try {
     assertStudioRendererPluginsAllowed(snapshots);

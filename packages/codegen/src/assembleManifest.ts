@@ -68,11 +68,36 @@ export function assembleManifest(
   descriptor: CompiledGraphicDescriptor,
 ): OGrafManifest {
   const schema = compileDataSchema(composition);
-  const customActions = compileCustomActions(composition);
+  const customActions: NonNullable<OGrafManifest['customActions']> =
+    compileCustomActions(composition);
   const compiledLayers = [
     ...descriptor.layers,
     ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
   ];
+  const loopGroups = [
+    ...new Set(
+      compiledLayers.flatMap((layer) => (layer.loop?.timing ? [layer.loop.timing.groupId] : [])),
+    ),
+  ];
+  if (loopGroups.length) {
+    for (const action of ['pause', 'resume', 'next']) {
+      const id = `loop.${action}`;
+      if (customActions.some((existing) => existing.id === id))
+        throw new Error(
+          `Custom action ${id} is reserved by timed loop controls. Rename the custom action.`,
+        );
+      customActions.push({
+        id,
+        name: `${action === 'next' ? 'Advance' : action === 'pause' ? 'Pause' : 'Resume'} a loop group`,
+        schema: {
+          type: 'object',
+          properties: { groupId: { type: 'string', enum: loopGroups } },
+          required: ['groupId'],
+          additionalProperties: false,
+        },
+      });
+    }
+  }
   const mediaPaints = compiledLayers.flatMap((layer) => {
     const fill = 'fill' in layer.element ? layer.element.fill : undefined;
     return isMediaPaint(fill) ? [fill] : [];
@@ -134,6 +159,13 @@ export function assembleManifest(
   if (Object.keys(schema.properties).length > 0)
     manifest.schema = schema as unknown as Record<string, unknown>;
   if (customActions.length > 0) manifest.customActions = customActions;
+  if (loopGroups.length)
+    for (const action of ['pause', 'resume', 'next'])
+      manifest.actionDurations!.push({
+        type: 'customAction',
+        customActionId: `loop.${action}`,
+        duration: 0,
+      });
 
   return manifest;
 }
