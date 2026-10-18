@@ -1476,15 +1476,16 @@ function archiveFile(zip: JSZip, path: string): JSZip.JSZipObject {
 }
 
 /** Reject advertised ZIP bombs before inflation, and verify the actual inflated byte count. */
-async function boundedArchiveBytes(
-  zip: JSZip,
-  path: string,
-  limit: number,
-): Promise<Uint8Array> {
+async function boundedArchiveBytes(zip: JSZip, path: string, limit: number): Promise<Uint8Array> {
   const file = archiveFile(zip, path);
   const advertised = (file as JSZip.JSZipObject & { _data?: { uncompressedSize?: unknown } })._data
     ?.uncompressedSize;
-  if (typeof advertised !== 'number' || !Number.isSafeInteger(advertised) || advertised < 0 || advertised > limit)
+  if (
+    typeof advertised !== 'number' ||
+    !Number.isSafeInteger(advertised) ||
+    advertised < 0 ||
+    advertised > limit
+  )
     throw new Error(`Template-set entry exceeds its size limit: ${path}.`);
   const bytes = await file.async('uint8array');
   if (bytes.byteLength !== advertised || bytes.byteLength > limit)
@@ -1904,7 +1905,11 @@ export async function createProjectSetArchive(
   } = {},
 ): Promise<Blob> {
   let lastProgress = '';
-  const progress = (phase: ProjectSetArchiveProgress['phase'], percent: number, message: string) => {
+  const progress = (
+    phase: ProjectSetArchiveProgress['phase'],
+    percent: number,
+    message: string,
+  ) => {
     const signature = `${phase}/${Math.floor(percent)}/${message}`;
     if (signature === lastProgress) return;
     lastProgress = signature;
@@ -1936,8 +1941,12 @@ export async function createProjectSetArchive(
     throw new Error(
       'Compatible and legacy archives need at least one template to retain shared components. Add a template or save the compact .ogs format.',
     );
-  if (compactMode && (componentLibrary.length > 4096 ||
-    new Set((set.componentAssets ?? []).map((definition) => definition.id)).size !== (set.componentAssets ?? []).length))
+  if (
+    compactMode &&
+    (componentLibrary.length > 4096 ||
+      new Set((set.componentAssets ?? []).map((definition) => definition.id)).size !==
+        (set.componentAssets ?? []).length)
+  )
     throw new Error('Shared component library count or identities are invalid.');
   const manifest: ProjectSetArchiveManifest = {
     format: PROJECT_SET_FORMAT,
@@ -1972,30 +1981,39 @@ export async function createProjectSetArchive(
     const sharedAssets: NonNullable<
       ProjectSetArchiveManifest['templates'][number]['sharedAssets']
     > = [];
-    if (!compactMode) for (const composition of compact.compositions)
-      for (const asset of composition.assets) {
-        const shared = set.assets.find(
-          (item) =>
-            item.kind === asset.kind &&
-            item.mimeType === asset.mimeType &&
-            item.dataUri === asset.dataUri,
-        );
-        if (!shared) continue;
-        sharedAssets.push({
-          compositionId: composition.id,
-          assetId: asset.id,
-          setAssetId: shared.id,
-        });
-        asset.dataUri = '';
-      }
+    if (!compactMode)
+      for (const composition of compact.compositions)
+        for (const asset of composition.assets) {
+          const shared = set.assets.find(
+            (item) =>
+              item.kind === asset.kind &&
+              item.mimeType === asset.mimeType &&
+              item.dataUri === asset.dataUri,
+          );
+          if (!shared) continue;
+          sharedAssets.push({
+            compositionId: composition.id,
+            assetId: asset.id,
+            setAssetId: shared.id,
+          });
+          asset.dataUri = '';
+        }
     const resourceRefs = compactMode ? await extractSetResources(compact, resourcePool) : [];
-    const source = templateSource(compactMode && (componentRefs.length || resourceRefs.length)
-      ? Object.assign(compact, { archiveFragment: {
-          format: 'ograf-template-fragment', schemaVersion: 1,
-          resourceReferenceCount: resourceRefs.length,
-          componentReferenceCount: componentRefs.reduce((count, reference) => count + reference.componentIds.length, 0),
-        } })
-      : compact);
+    const source = templateSource(
+      compactMode && (componentRefs.length || resourceRefs.length)
+        ? Object.assign(compact, {
+            archiveFragment: {
+              format: 'ograf-template-fragment',
+              schemaVersion: 1,
+              resourceReferenceCount: resourceRefs.length,
+              componentReferenceCount: componentRefs.reduce(
+                (count, reference) => count + reference.componentIds.length,
+                0,
+              ),
+            },
+          })
+        : compact,
+    );
     if (new TextEncoder().encode(source).byteLength > MAX_TEMPLATE_SOURCE_BYTES)
       throw new Error(`Template source exceeds the 32 MiB limit: ${template.name}.`);
     zip.file(templateSourcePath(template.id), source);
@@ -2148,48 +2166,78 @@ export async function openProjectSetArchive(
   };
   const compactResources = new Map<string, string>();
   const sharedComponents = new Map<string, ComponentDefinition>();
-  if (manifest.schemaVersion < 6 &&
-    (manifest.resources !== undefined || manifest.resourceRefs !== undefined || manifest.sharedComponents !== undefined ||
-      manifest.templates.some((item) => item.resourceRefs !== undefined || item.componentRefs !== undefined)))
+  if (
+    manifest.schemaVersion < 6 &&
+    (manifest.resources !== undefined ||
+      manifest.resourceRefs !== undefined ||
+      manifest.sharedComponents !== undefined ||
+      manifest.templates.some(
+        (item) => item.resourceRefs !== undefined || item.componentRefs !== undefined,
+      ))
+  )
     throw new Error('Compact resources and components require template-set version 6.');
   if (manifest.schemaVersion >= 6) {
     if (!Array.isArray(manifest.resources) || manifest.resources.length > 8192)
       throw new Error('Compact template-set resource pool is invalid.');
     for (const resource of manifest.resources) {
-      if (!resource || typeof resource !== 'object' ||
-        Object.keys(resource).some((key) => !['sha256', 'path', 'byteLength', 'encoding'].includes(key)) ||
-        typeof resource.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(resource.sha256) ||
-        resource.path !== setResourcePath(resource.sha256) || compactResources.has(resource.sha256) ||
-        resource.encoding !== 'data-uri-utf8' || !Number.isSafeInteger(resource.byteLength) ||
-        resource.byteLength <= 0 || resource.byteLength > MAX_SET_ASSET_BYTES)
+      if (
+        !resource ||
+        typeof resource !== 'object' ||
+        Object.keys(resource).some(
+          (key) => !['sha256', 'path', 'byteLength', 'encoding'].includes(key),
+        ) ||
+        typeof resource.sha256 !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(resource.sha256) ||
+        resource.path !== setResourcePath(resource.sha256) ||
+        compactResources.has(resource.sha256) ||
+        resource.encoding !== 'data-uri-utf8' ||
+        !Number.isSafeInteger(resource.byteLength) ||
+        resource.byteLength <= 0 ||
+        resource.byteLength > MAX_SET_ASSET_BYTES
+      )
         throw new Error('Compact template-set resource metadata is invalid.');
       const bytes = await boundedArchiveBytes(zip, resource.path, MAX_SET_ASSET_BYTES);
       totalContentBytes += bytes.byteLength;
       if (totalContentBytes > MAX_PROJECT_SET_CONTENT_BYTES)
         throw new Error('Template-set contents exceed the 512 MiB size limit.');
-      if (bytes.byteLength !== resource.byteLength || await sha256(bytes) !== resource.sha256)
+      if (bytes.byteLength !== resource.byteLength || (await sha256(bytes)) !== resource.sha256)
         throw new Error('Compact embedded resource failed integrity verification.');
       let uri: string;
-      try { uri = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-      catch { throw new Error('Compact embedded resource is not valid UTF-8.'); }
-      if (!/^data:[^,]*,/i.test(uri)) throw new Error('Compact embedded resource is not a data URI.');
+      try {
+        uri = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        throw new Error('Compact embedded resource is not valid UTF-8.');
+      }
+      if (!/^data:[^,]*,/i.test(uri))
+        throw new Error('Compact embedded resource is not a data URI.');
       compactResources.set(resource.sha256, uri);
     }
     hydrateSetResources(manifest, manifest.resourceRefs, compactResources, accountExpandedBytes);
     const record = manifest.sharedComponents;
     if (record !== undefined) {
-      if (!record || typeof record !== 'object' ||
-        Object.keys(record).some((key) => !['path', 'sha256', 'componentIds', 'resourceReferenceCount', 'resourceRefs'].includes(key)) ||
-        record.path !== 'components/shared.json' || typeof record.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(record.sha256) ||
-        !Array.isArray(record.componentIds) || record.componentIds.length > 4096 ||
+      if (
+        !record ||
+        typeof record !== 'object' ||
+        Object.keys(record).some(
+          (key) =>
+            !['path', 'sha256', 'componentIds', 'resourceReferenceCount', 'resourceRefs'].includes(
+              key,
+            ),
+        ) ||
+        record.path !== 'components/shared.json' ||
+        typeof record.sha256 !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(record.sha256) ||
+        !Array.isArray(record.componentIds) ||
+        record.componentIds.length > 4096 ||
         record.componentIds.some((id) => typeof id !== 'string' || !safeId(id)) ||
-        new Set(record.componentIds).size !== record.componentIds.length)
+        new Set(record.componentIds).size !== record.componentIds.length
+      )
         throw new Error('Shared component library metadata is invalid.');
       const bytes = await boundedArchiveBytes(zip, record.path, MAX_TEMPLATE_SOURCE_BYTES);
       totalContentBytes += bytes.byteLength;
       if (totalContentBytes > MAX_PROJECT_SET_CONTENT_BYTES)
         throw new Error('Template-set contents exceed the 512 MiB size limit.');
-      if (await sha256(bytes) !== record.sha256)
+      if ((await sha256(bytes)) !== record.sha256)
         throw new Error('Shared component library failed integrity verification.');
       const library = archiveJson(bytes, 'Shared component library');
       if (!Array.isArray(library) || library.length !== record.componentIds.length)
@@ -2200,8 +2248,14 @@ export async function openProjectSetArchive(
       assertCompactResourcePlaceholdersResolved(library);
       for (let index = 0; index < library.length; index++) {
         const definition = library[index] as ComponentDefinition;
-        if (!definition || typeof definition !== 'object' || definition.id !== record.componentIds[index] ||
-          definition.scope !== 'set' || !Array.isArray(definition.layers) || !Array.isArray(definition.dataFields))
+        if (
+          !definition ||
+          typeof definition !== 'object' ||
+          definition.id !== record.componentIds[index] ||
+          definition.scope !== 'set' ||
+          !Array.isArray(definition.layers) ||
+          !Array.isArray(definition.dataFields)
+        )
           throw new Error('Shared component library contains an invalid source.');
         sharedComponents.set(definition.id, definition);
       }
@@ -2225,34 +2279,65 @@ export async function openProjectSetArchive(
     if ((await sha256(sourceBytes)) !== item.sha256)
       throw new Error(`Template source failed integrity verification: ${item.name}`);
     accountExpandedBytes(sourceBytes.byteLength);
-    const project = manifest.schemaVersion >= 6
-      ? (() => {
-          const raw = archiveJson(sourceBytes, 'Template source');
-          if (!raw || typeof raw !== 'object' || !('compositions' in raw) || !Array.isArray(raw.compositions))
-            throw new Error('Compact template source is not a project.');
-          hydrateSetResources(raw, item.resourceRefs, compactResources, accountExpandedBytes);
-          hydrateSetComponents(raw as Project, item.componentRefs, sharedComponents, accountExpandedBytes);
-          assertCompleteCompactProject(raw as Project, sharedComponents);
-          if ('archiveFragment' in raw) {
-            const marker = raw.archiveFragment as {
-              format?: unknown; schemaVersion?: unknown;
-              resourceReferenceCount?: unknown; componentReferenceCount?: unknown;
-            };
-            if (!marker || marker.format !== 'ograf-template-fragment' || marker.schemaVersion !== 1 ||
-              marker.resourceReferenceCount !== (item.resourceRefs?.length ?? 0) ||
-              marker.componentReferenceCount !== (item.componentRefs ?? []).reduce((count, reference) => count + reference.componentIds.length, 0) ||
-              Object.keys(marker).some((key) => !['format', 'schemaVersion', 'resourceReferenceCount', 'componentReferenceCount'].includes(key)))
-              throw new Error('Compact template fragment marker is invalid.');
-            delete raw.archiveFragment;
-          } else if (item.resourceRefs?.length || item.componentRefs?.length)
-            throw new Error('Compact template fragment marker is missing.');
-          if ('presenter' in raw && raw.presenter !== undefined)
-            validatePresenterDefinition(raw.presenter as PresenterDefinition);
-          return raw as Project;
-        })()
-      : parseProjectSource(source);
+    const project =
+      manifest.schemaVersion >= 6
+        ? (() => {
+            const raw = archiveJson(sourceBytes, 'Template source');
+            if (
+              !raw ||
+              typeof raw !== 'object' ||
+              !('compositions' in raw) ||
+              !Array.isArray(raw.compositions)
+            )
+              throw new Error('Compact template source is not a project.');
+            hydrateSetResources(raw, item.resourceRefs, compactResources, accountExpandedBytes);
+            hydrateSetComponents(
+              raw as Project,
+              item.componentRefs,
+              sharedComponents,
+              accountExpandedBytes,
+            );
+            assertCompleteCompactProject(raw as Project, sharedComponents);
+            if ('archiveFragment' in raw) {
+              const marker = raw.archiveFragment as {
+                format?: unknown;
+                schemaVersion?: unknown;
+                resourceReferenceCount?: unknown;
+                componentReferenceCount?: unknown;
+              };
+              if (
+                !marker ||
+                marker.format !== 'ograf-template-fragment' ||
+                marker.schemaVersion !== 1 ||
+                marker.resourceReferenceCount !== (item.resourceRefs?.length ?? 0) ||
+                marker.componentReferenceCount !==
+                  (item.componentRefs ?? []).reduce(
+                    (count, reference) => count + reference.componentIds.length,
+                    0,
+                  ) ||
+                Object.keys(marker).some(
+                  (key) =>
+                    ![
+                      'format',
+                      'schemaVersion',
+                      'resourceReferenceCount',
+                      'componentReferenceCount',
+                    ].includes(key),
+                )
+              )
+                throw new Error('Compact template fragment marker is invalid.');
+              delete raw.archiveFragment;
+            } else if (item.resourceRefs?.length || item.componentRefs?.length)
+              throw new Error('Compact template fragment marker is missing.');
+            if ('presenter' in raw && raw.presenter !== undefined)
+              validatePresenterDefinition(raw.presenter as PresenterDefinition);
+            return raw as Project;
+          })()
+        : parseProjectSource(source);
     if (manifest.schemaVersion >= 6 && item.sharedAssets !== undefined)
-      throw new Error('Compact templates must use the resource pool instead of legacy asset references.');
+      throw new Error(
+        'Compact templates must use the resource pool instead of legacy asset references.',
+      );
     if (item.sharedAssets !== undefined) {
       if (
         !Array.isArray(item.sharedAssets) ||
@@ -2345,8 +2430,13 @@ export async function openProjectSetArchive(
   const verifiedAssets = new Map<string, Uint8Array>();
   for (const item of manifest.assets) {
     if (manifest.schemaVersion >= 6) {
-      if (!item || typeof item !== 'object' || !/^[a-f0-9]{64}$/.test(item.sha256) ||
-        item.path !== setResourcePath(item.sha256) || !compactResources.has(item.sha256))
+      if (
+        !item ||
+        typeof item !== 'object' ||
+        !/^[a-f0-9]{64}$/.test(item.sha256) ||
+        item.path !== setResourcePath(item.sha256) ||
+        !compactResources.has(item.sha256)
+      )
         throw new Error('Compact set-level asset reference is invalid.');
       const { path: _path, sha256: _hash, ...metadata } = item;
       const dataUri = compactResources.get(item.sha256)!;
@@ -2358,7 +2448,9 @@ export async function openProjectSetArchive(
       throw new Error(`Invalid asset path for ${item.id}.`);
     let bytes = verifiedAssets.get(item.sha256);
     if (!bytes) {
-      bytes = sharedPayloads.get(item.sha256) ?? (await boundedArchiveBytes(zip, item.path, MAX_SET_ASSET_BYTES));
+      bytes =
+        sharedPayloads.get(item.sha256) ??
+        (await boundedArchiveBytes(zip, item.path, MAX_SET_ASSET_BYTES));
       if (bytes.byteLength > MAX_SET_ASSET_BYTES)
         throw new Error(`Set-level asset exceeds the 128 MiB limit: ${item.id}`);
       totalContentBytes += bytes.byteLength;

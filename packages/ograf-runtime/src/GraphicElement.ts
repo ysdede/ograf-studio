@@ -90,7 +90,13 @@ import {
 } from './runtimeVisualRules';
 import { MediaCueRuntime } from './mediaCueRuntime';
 import { renderTextAnimationAtFrame, setTextAnimationPrevious } from './textAnimationRendering';
-import { chartAnimationEndFrame, renderChartAnimationAtFrame, resetChartAnimation, renderChartAnimationHistoryAtFrame, type ChartAnimationHistoryEntry } from './chartRendering';
+import {
+  chartAnimationEndFrame,
+  renderChartAnimationAtFrame,
+  resetChartAnimation,
+  renderChartAnimationHistoryAtFrame,
+  type ChartAnimationHistoryEntry,
+} from './chartRendering';
 import {
   createClockTimerRuntime,
   type ClockTimerRuntime,
@@ -2244,15 +2250,31 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     const textAnimationSkipped = new Set<string>();
     const chartAnimationEpochs = new Map<string, { timestamp: number; skip: boolean }>();
     const chartAnimationHistory = new Map<string, ChartAnimationHistoryEntry[]>();
-    const recordChartHistory = (values: Record<string, unknown>, at: number, reset = false, skip = false) => {
+    const recordChartHistory = (
+      values: Record<string, unknown>,
+      at: number,
+      reset = false,
+      skip = false,
+    ) => {
       for (const layer of this.activeDescriptor.layers) {
-        if (layer.element.type !== 'chart' || layer.element.animation?.updateMode !== 'morph') continue;
+        if (layer.element.type !== 'chart' || layer.element.animation?.updateMode !== 'morph')
+          continue;
         const element = this.#resolveLayerElement(layer, values);
         if (element.type !== 'chart') continue;
         const entries = chartAnimationHistory.get(layer.id) ?? [];
-        if (!reset && entries.length && JSON.stringify(entries.at(-1)!.element.data) === JSON.stringify(element.data)) continue;
+        if (
+          !reset &&
+          entries.length &&
+          JSON.stringify(entries.at(-1)!.element.data) === JSON.stringify(element.data)
+        )
+          continue;
         const epoch = chartAnimationEpochs.get(layer.id);
-        entries.push({ frame: at * this.activeDescriptor.frameRate / 1000, element, reset, skip: skip || Boolean(epoch?.timestamp === at && epoch.skip) });
+        entries.push({
+          frame: (at * this.activeDescriptor.frameRate) / 1000,
+          element,
+          reset,
+          skip: skip || Boolean(epoch?.timestamp === at && epoch.skip),
+        });
         chartAnimationHistory.set(layer.id, entries);
       }
     };
@@ -2788,7 +2810,15 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
             : Math.max(0, ((timestamp - epoch.timestamp) / 1000) * this.activeDescriptor.frameRate);
       host.dataset.ografChartAnimationFrame = String(frame);
       const history = chartAnimationHistory.get(layer.id);
-      if (history && renderChartAnimationHistoryAtFrame(host, history, timestamp * this.activeDescriptor.frameRate / 1000)) continue;
+      if (
+        history &&
+        renderChartAnimationHistoryAtFrame(
+          host,
+          history,
+          (timestamp * this.activeDescriptor.frameRate) / 1000,
+        )
+      )
+        continue;
       renderChartAnimationAtFrame(host, element, frame);
     }
   }

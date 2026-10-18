@@ -189,7 +189,10 @@ function normalizeElement(element: Element): Element {
   if (element.type === 'chart')
     return {
       ...element,
-      data: element.data?.mode !== undefined || element.data?.rows !== undefined ? parseChartData(element.data) : element.data,
+      data:
+        element.data?.mode !== undefined || element.data?.rows !== undefined
+          ? parseChartData(element.data)
+          : element.data,
       provider: element.provider ?? null,
       textColor: element.textColor ?? '#e5e7eb',
       fontSize: element.fontSize ?? 28,

@@ -842,15 +842,28 @@ describe('chart lifecycle animation replay', () => {
     const graphic = new Graphic();
     const initialData = chartData([10, 20, 30, 40]);
     graphic.connectedCallback();
-    expect(await graphic.load({ renderType: 'realtime', renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 }, data: { chartData: initialData, headline: 'Existing' } })).toMatchObject({ statusCode: 200 });
+    expect(
+      await graphic.load({
+        renderType: 'realtime',
+        renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+        data: { chartData: initialData, headline: 'Existing' },
+      }),
+    ).toMatchObject({ statusCode: 200 });
     await graphic.playAction({ skipAnimation: true });
     const before = latestChartSample();
-    const invalid = JSON.stringify({ mode: 'percentages', rows: [{ id: 'first', label: 'First', value: 90 }] });
-    const response = await graphic.updateAction({ data: { chartData: invalid, headline: 'Changed' } });
+    const invalid = JSON.stringify({
+      mode: 'percentages',
+      rows: [{ id: 'first', label: 'First', value: 90 }],
+    });
+    const response = await graphic.updateAction({
+      data: { chartData: invalid, headline: 'Changed' },
+    });
     expect(response?.statusCode).not.toBe(200);
     expect(response?.statusMessage).toContain('missing 10%');
     expect(latestChartSample()).toEqual(before);
-    expect(await graphic.updateAction({ data: { headline: 'Valid unrelated update' } })).toMatchObject({ statusCode: 200 });
+    expect(
+      await graphic.updateAction({ data: { headline: 'Valid unrelated update' } }),
+    ).toMatchObject({ statusCode: 200 });
     expect(latestChartSample().data).toEqual(JSON.parse(initialData));
     expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
   });

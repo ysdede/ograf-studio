@@ -36,13 +36,23 @@ describe('empty template-set archive compatibility', () => {
     if (text.element.type !== 'text') throw new Error('Expected text layer.');
     text.element.content = 'DATA: STOCKS RISE';
     composition.layers.push(text);
-    composition.dataFields.push(createFieldDefinition('text', {
-      id: 'data-prefixed-field', key: 'dataPrefixedText', defaultValue: 'data: unavailable',
-    }));
-    composition.assets.push(createAsset({
-      id: 'real-data-resource', name: 'Embedded logo', kind: 'image',
-      mimeType: 'image/png', dataUri: 'data:image/png;base64,AQID', byteSize: 3,
-    }));
+    composition.dataFields.push(
+      createFieldDefinition('text', {
+        id: 'data-prefixed-field',
+        key: 'dataPrefixedText',
+        defaultValue: 'data: unavailable',
+      }),
+    );
+    composition.assets.push(
+      createAsset({
+        id: 'real-data-resource',
+        name: 'Embedded logo',
+        kind: 'image',
+        mimeType: 'image/png',
+        dataUri: 'data:image/png;base64,AQID',
+        byteSize: 3,
+      }),
+    );
     const set = createProjectSet('DATA: Market graphics', project);
     const archive = await createProjectSetArchive(set);
     const reopened = await openProjectSetArchive(new Uint8Array(await archive.arrayBuffer()));
@@ -57,10 +67,15 @@ describe('empty template-set archive compatibility', () => {
       const set = createProjectSet('Unplaced sources', createProject());
       set.templates = [];
       delete set.activeTemplateId;
-      set.componentAssets = [{
-        id: 'unplaced-component', name: 'Unplaced component', scope: 'set',
-        layers: [], dataFields: [],
-      }];
+      set.componentAssets = [
+        {
+          id: 'unplaced-component',
+          name: 'Unplaced component',
+          scope: 'set',
+          layers: [],
+          dataFields: [],
+        },
+      ];
       await expect(createProjectSetArchive(set, options)).rejects.toThrow(
         /at least one template.*shared components.*compact/i,
       );

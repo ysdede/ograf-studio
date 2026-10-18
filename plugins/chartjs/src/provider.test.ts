@@ -26,7 +26,12 @@ vi.mock('chart.js/auto', async (importOriginal) => {
 });
 
 function canvasFixture() {
-  const calls: Array<{ method: PropertyKey; args: unknown[]; fillStyle: unknown; strokeStyle: unknown }> = [];
+  const calls: Array<{
+    method: PropertyKey;
+    args: unknown[];
+    fillStyle: unknown;
+    strokeStyle: unknown;
+  }> = [];
   const canvas = {
     width: 640,
     height: 360,
@@ -43,7 +48,12 @@ function canvasFixture() {
       get(target, property) {
         if (property in target) return target[property as keyof typeof target];
         return (...args: unknown[]) => {
-          calls.push({ method: property, args, fillStyle: Reflect.get(target, 'fillStyle'), strokeStyle: Reflect.get(target, 'strokeStyle') });
+          calls.push({
+            method: property,
+            args,
+            fillStyle: Reflect.get(target, 'fillStyle'),
+            strokeStyle: Reflect.get(target, 'strokeStyle'),
+          });
         };
       },
     },
@@ -52,7 +62,17 @@ function canvasFixture() {
   Object.assign(canvas, { calls });
   return canvas;
 }
-const canvasCalls = (canvas: HTMLCanvasElement) => (canvas as unknown as { calls: Array<{ method: PropertyKey; args: unknown[]; fillStyle: unknown; strokeStyle: unknown }> }).calls;
+const canvasCalls = (canvas: HTMLCanvasElement) =>
+  (
+    canvas as unknown as {
+      calls: Array<{
+        method: PropertyKey;
+        args: unknown[];
+        fillStyle: unknown;
+        strokeStyle: unknown;
+      }>;
+    }
+  ).calls;
 
 const hostAPI = {
   apiVersion: 1 as const,
@@ -95,28 +115,52 @@ function geometry(chart: Chart) {
 }
 
 describe('standalone Chart.js provider with real controllers', () => {
-  it.each(presets)('%s separates mark-only paint coverage from axes and preserves foreground options', (preset) => {
-    const canvas = canvasFixture();
-    const mask = canvasFixture();
-    const foreground = canvasFixture();
-    const element = createChartElement({ preset, animation, fill: '#ffffff', presentation: { valueLabels: { show: true, suffix: '%' } } });
-    const renderer = chartJsProvider.create(canvas, element, hostAPI);
-    if ('then' in renderer) throw new Error('Expected synchronous provider.');
-    const chart = Chart.getChart(canvas)!;
-    renderer.renderAtFrame(20);
-    const originals = chart.data.datasets.flatMap((_, index) => chart.getDatasetMeta(index).data.map((point) => point.options));
-    expect(renderer.renderMarkLayers).toBeTypeOf('function');
-    renderer.renderMarkLayers!(mask, foreground);
-    expect(canvasCalls(mask).some((call) => call.method === 'fillText')).toBe(false);
-    expect(canvasCalls(mask).some((call) => call.method === 'fill' && call.fillStyle === '#ffffff')).toBe(true);
-    expect(chart.data.datasets.flatMap((_, index) => chart.getDatasetMeta(index).data.map((point) => point.options))).toEqual(originals);
-    expect(chart.canvas).toBe(canvas);
-    if (['bar', 'horizontal-bar', 'stacked-bar'].includes(preset)) {
-      expect(canvasCalls(foreground).some((call) => call.method === 'fillText' && String(call.args[0]).endsWith('%'))).toBe(true);
-      expect(canvasCalls(canvas).some((call) => call.method === 'fillText' && String(call.args[0]).endsWith('%'))).toBe(false);
-    }
-    renderer.dispose();
-  });
+  it.each(presets)(
+    '%s separates mark-only paint coverage from axes and preserves foreground options',
+    (preset) => {
+      const canvas = canvasFixture();
+      const mask = canvasFixture();
+      const foreground = canvasFixture();
+      const element = createChartElement({
+        preset,
+        animation,
+        fill: '#ffffff',
+        presentation: { valueLabels: { show: true, suffix: '%' } },
+      });
+      const renderer = chartJsProvider.create(canvas, element, hostAPI);
+      if ('then' in renderer) throw new Error('Expected synchronous provider.');
+      const chart = Chart.getChart(canvas)!;
+      renderer.renderAtFrame(20);
+      const originals = chart.data.datasets.flatMap((_, index) =>
+        chart.getDatasetMeta(index).data.map((point) => point.options),
+      );
+      expect(renderer.renderMarkLayers).toBeTypeOf('function');
+      renderer.renderMarkLayers!(mask, foreground);
+      expect(canvasCalls(mask).some((call) => call.method === 'fillText')).toBe(false);
+      expect(
+        canvasCalls(mask).some((call) => call.method === 'fill' && call.fillStyle === '#ffffff'),
+      ).toBe(true);
+      expect(
+        chart.data.datasets.flatMap((_, index) =>
+          chart.getDatasetMeta(index).data.map((point) => point.options),
+        ),
+      ).toEqual(originals);
+      expect(chart.canvas).toBe(canvas);
+      if (['bar', 'horizontal-bar', 'stacked-bar'].includes(preset)) {
+        expect(
+          canvasCalls(foreground).some(
+            (call) => call.method === 'fillText' && String(call.args[0]).endsWith('%'),
+          ),
+        ).toBe(true);
+        expect(
+          canvasCalls(canvas).some(
+            (call) => call.method === 'fillText' && String(call.args[0]).endsWith('%'),
+          ),
+        ).toBe(false);
+      }
+      renderer.dispose();
+    },
+  );
   it.each(presets)('%s grows and restores geometry after backward seeks', (preset) => {
     const canvas = canvasFixture();
     const element = createChartElement({ preset, animation });

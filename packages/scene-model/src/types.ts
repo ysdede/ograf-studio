@@ -111,7 +111,9 @@ export interface RendererPluginManifest {
   name: string;
   presets: ChartPreset[];
   /** Optional declared contracts; omitted by legacy providers. */
-  chartFeatures?: Array<'presentation-v1' | 'canonical-data-v1' | 'morph-update-v1' | 'mark-paint-v1'>;
+  chartFeatures?: Array<
+    'presentation-v1' | 'canonical-data-v1' | 'morph-update-v1' | 'mark-paint-v1'
+  >;
   /** Optional embedded PNG/WebP toolbar icon, limited to 32 KiB of decoded bytes. */
   icon?: string;
   description?: string;

@@ -123,7 +123,10 @@ describe('Chart.js authoring data', () => {
     const project = createProject();
     const layer = createChartLayer();
     if (layer.element.type !== 'chart') throw new Error('Expected chart.');
-    layer.element.data = { mode: 'percentages', rows: [{ id: 'only', label: 'Only category', value: 100 }] } as typeof layer.element.data;
+    layer.element.data = {
+      mode: 'percentages',
+      rows: [{ id: 'only', label: 'Only category', value: 100 }],
+    } as typeof layer.element.data;
     project.compositions[0]!.layers.push(layer);
     const migrated = migrateProject(project).compositions[0]!.layers[0]!.element;
     expect(migrated.type === 'chart' && migrated.data.labels).toEqual(['Only category']);

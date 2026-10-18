@@ -63,7 +63,12 @@ export class SetResourcePool {
             throw new Error('Shared embedded resources exceed the 512 MiB limit.');
           this.#totalBytes += bytes.byteLength;
           this.entries.set(hash, {
-            record: { sha256: hash, path: setResourcePath(hash), byteLength: bytes.byteLength, encoding: 'data-uri-utf8' },
+            record: {
+              sha256: hash,
+              path: setResourcePath(hash),
+              byteLength: bytes.byteLength,
+              encoding: 'data-uri-utf8',
+            },
             bytes,
           });
         }
@@ -117,25 +122,35 @@ export function hydrateSetResources(
   }
   const seen = new Set<string>();
   for (const reference of references as SetResourceReference[]) {
-    if (!reference || typeof reference !== 'object' ||
+    if (
+      !reference ||
+      typeof reference !== 'object' ||
       Object.keys(reference).some((key) => !['path', 'sha256'].includes(key)) ||
-      !Array.isArray(reference.path) || !reference.path.length || reference.path.length > 64 ||
-      typeof reference.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(reference.sha256))
+      !Array.isArray(reference.path) ||
+      !reference.path.length ||
+      reference.path.length > 64 ||
+      typeof reference.sha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(reference.sha256)
+    )
       throw new Error('Invalid embedded resource reference.');
     const identity = JSON.stringify(reference.path);
     if (seen.has(identity)) throw new Error('Duplicate embedded resource reference.');
     seen.add(identity);
     const uri = resources.get(reference.sha256);
-    if (uri === undefined) throw new Error('An embedded resource reference is missing its resource.');
+    if (uri === undefined)
+      throw new Error('An embedded resource reference is missing its resource.');
     let parent: unknown = value;
     for (let index = 0; index < reference.path.length; index++) {
       const key = reference.path[index]!;
-      if ((typeof key !== 'string' && typeof key !== 'number') ||
+      if (
+        (typeof key !== 'string' && typeof key !== 'number') ||
         (typeof key === 'string' && UNSAFE_KEYS.has(key)) ||
         (typeof key === 'number' && (!Number.isSafeInteger(key) || key < 0)) ||
-        !parent || typeof parent !== 'object' ||
+        !parent ||
+        typeof parent !== 'object' ||
         (Array.isArray(parent) ? typeof key !== 'number' : typeof key !== 'string') ||
-        !Object.hasOwn(parent, key))
+        !Object.hasOwn(parent, key)
+      )
         throw new Error('An embedded resource reference has an invalid path.');
       const target = parent as Record<string | number, unknown>;
       if (index === reference.path.length - 1) {
@@ -163,7 +178,8 @@ export function extractSetComponents(
     const indices: number[] = [];
     const used = new Set<string>();
     composition.components.forEach((definition, index) => {
-      if (used.has(definition.id)) throw new Error('Duplicate component identity in a composition.');
+      if (used.has(definition.id))
+        throw new Error('Duplicate component identity in a composition.');
       used.add(definition.id);
       if (canonical.has(definition.id)) {
         if (definition.scope !== 'set')
@@ -173,15 +189,18 @@ export function extractSetComponents(
       }
     });
     // Unplaced parents remain available just as they do in compatible archives.
-    for (const definition of library) if (!used.has(definition.id)) {
-      ids.push(definition.id);
-      indices.push(0);
-    }
+    for (const definition of library)
+      if (!used.has(definition.id)) {
+        ids.push(definition.id);
+        indices.push(0);
+      }
     // Missing definitions append after all original positions, in stable library order.
     let nextIndex = composition.components.length;
     for (let index = 0; index < ids.length; index++)
       if (!used.has(ids[index]!)) indices[index] = nextIndex++;
-    composition.components = composition.components.filter((definition) => !canonical.has(definition.id));
+    composition.components = composition.components.filter(
+      (definition) => !canonical.has(definition.id),
+    );
     if (ids.length) references.push({ compositionId: composition.id, componentIds: ids, indices });
   }
   return references;
@@ -199,12 +218,19 @@ export function hydrateSetComponents(
   const seenCompositions = new Set<string>();
   let count = 0;
   for (const reference of references as SetComponentReference[]) {
-    if (!reference || typeof reference !== 'object' ||
-      Object.keys(reference).some((key) => !['compositionId', 'componentIds', 'indices'].includes(key)) ||
-      typeof reference.compositionId !== 'string' || seenCompositions.has(reference.compositionId) ||
-      !Array.isArray(reference.componentIds) || !Array.isArray(reference.indices) ||
+    if (
+      !reference ||
+      typeof reference !== 'object' ||
+      Object.keys(reference).some(
+        (key) => !['compositionId', 'componentIds', 'indices'].includes(key),
+      ) ||
+      typeof reference.compositionId !== 'string' ||
+      seenCompositions.has(reference.compositionId) ||
+      !Array.isArray(reference.componentIds) ||
+      !Array.isArray(reference.indices) ||
       reference.componentIds.length !== reference.indices.length ||
-      reference.componentIds.length > 4096)
+      reference.componentIds.length > 4096
+    )
       throw new Error('Invalid shared component reference.');
     seenCompositions.add(reference.compositionId);
     const composition = project.compositions.find((item) => item.id === reference.compositionId);
@@ -214,12 +240,20 @@ export function hydrateSetComponents(
     const result: ComponentDefinition[] = new Array(finalLength);
     const ids = new Set(composition.components.map((definition) => definition.id));
     for (let index = 0; index < reference.componentIds.length; index++) {
-      if (++count > MAX_REFERENCES) throw new Error('Shared component reference count exceeds the limit.');
+      if (++count > MAX_REFERENCES)
+        throw new Error('Shared component reference count exceeds the limit.');
       const id = reference.componentIds[index]!;
       const position = reference.indices[index]!;
       const definition = library.get(id);
-      if (typeof id !== 'string' || !definition || ids.has(id) ||
-        !Number.isSafeInteger(position) || position < 0 || position >= finalLength || result[position])
+      if (
+        typeof id !== 'string' ||
+        !definition ||
+        ids.has(id) ||
+        !Number.isSafeInteger(position) ||
+        position < 0 ||
+        position >= finalLength ||
+        result[position]
+      )
         throw new Error('Shared component identity or position is invalid.');
       ids.add(id);
       let byteLength = componentByteLengths.get(definition);
@@ -243,10 +277,18 @@ export function assertCompleteCompactProject(
   library: ReadonlyMap<string, ComponentDefinition>,
 ): void {
   for (const composition of project.compositions) {
-    if (!composition || !Array.isArray(composition.components) || !Array.isArray(composition.assets))
+    if (
+      !composition ||
+      !Array.isArray(composition.components) ||
+      !Array.isArray(composition.assets)
+    )
       throw new Error('Compact template composition is invalid.');
     for (const id of library.keys())
-      if (composition.components.filter((definition) => definition.id === id && definition.scope === 'set').length !== 1)
+      if (
+        composition.components.filter(
+          (definition) => definition.id === id && definition.scope === 'set',
+        ).length !== 1
+      )
         throw new Error('Shared component references are incomplete.');
   }
   assertCompactResourcePlaceholdersResolved(project);
