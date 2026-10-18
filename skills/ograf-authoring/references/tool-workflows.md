@@ -370,3 +370,9 @@ Paths must stay under the MCP server's configured workspace root. Both file tool
 The MCP file tools do not import or reverse-engineer an existing `.ograf.zip`. For that request, use
 the visible editor's **Import OGraf** command and preserve its best-effort recovery report. Never
 execute an imported third-party `main.js` merely to make conversion appear more complete.
+
+Use `ograf_export_coordinated_package` with the current set revision, explicit profile/path,
+`confirm:true`, unique `operationId`, and authorized overwrite choice. Follow the snapshot,
+recovery, and graph-inclusion rules in [template sets](./template-sets-and-crops.md).
+Separate standalone imports do not verify Reality Hub host coordination; test the coordinated
+package in the actual host. Do not claim Windows runtime validation from cross-compilation.

@@ -171,7 +171,8 @@ export interface EditorBridgePort {
 }
 
 export interface TemplateSetRequest {
-  action: 'read' | 'command' | 'archive';
+  action: 'read' | 'command' | 'archive' | 'export-coordinated';
+  profile?: 'realtime' | 'non-realtime' | 'dual';
   expectedRevision?: string;
   /** Saves a snapshot copy; compact deduplicates source payloads, compatible retains the v5 layout. */
   archiveMode?: 'compact' | 'compatible';

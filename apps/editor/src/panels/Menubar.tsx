@@ -13,7 +13,11 @@ import { flushSync } from 'react-dom';
 import { useProjectStore } from '../state/projectStore';
 import { useProjectSetStore } from '../state/projectSetStore';
 import { insertTemplateProject } from '../state/templateCommands';
-import { exportProjectSetAsZip } from '../state/projectSetExport';
+import {
+  exportProjectSetAsZip,
+  retryCertifiedCoordinatedSave,
+  hasCertifiedCoordinatedSave,
+} from '../state/projectSetExport';
 import { useSelectionStore } from '../state/selectionStore';
 import {
   openProjectFromFile,
@@ -106,6 +110,7 @@ export function Menubar({
   const selectMany = useSelectionStore((s) => s.selectMany);
   const selectedLayerIds = useSelectionStore((s) => s.selectedLayerIds);
   const [status, setStatus] = useState('');
+  const [certifiedSaveAvailable, setCertifiedSaveAvailable] = useState(false);
   const [setExportBusy, setSetExportBusy] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
@@ -493,21 +498,25 @@ export function Menubar({
     setSetExportBusy(true);
     setStatus(
       current.transitionLogic
-        ? 'Certifying the coordinated playout package…'
+        ? 'Choose a destination, then certify the coordinated playout package…'
         : 'Certifying and exporting every template…',
     );
     try {
-      const result = await exportProjectSetAsZip(current);
+      const result = await exportProjectSetAsZip(current, undefined, {
+        onProgress: (stage) => setStatus(`Coordinated export: ${stage}…`),
+      });
+      setCertifiedSaveAvailable(hasCertifiedCoordinatedSave());
       if (result.saveResult === 'cancelled') {
         setStatus('Template-set export cancelled.');
         return;
       }
       setStatus(
         result.mode === 'coordinated'
-          ? `${result.saveResult === 'saved' ? 'Exported' : 'Downloaded'} certified coordinated package "${result.fileName}".`
+          ? `${result.saveResult === 'saved' ? 'Saved and verified' : 'Download requested for'} certified coordinated package "${result.fileName}" (${result.templates.length} overlays).${result.unreferencedTemplates?.length ? ` Unreferenced: ${result.unreferencedTemplates.map((template) => template.name).join(', ')}.` : ''}`
           : `${result.saveResult === 'saved' ? 'Exported' : 'Downloaded'} ${result.templates.length} certified templates in "${result.fileName}".`,
       );
     } catch (err) {
+      setCertifiedSaveAvailable(hasCertifiedCoordinatedSave());
       setStatus(err instanceof Error ? err.message : 'Failed to export template set');
     } finally {
       setSetExportBusy(false);
@@ -776,6 +785,31 @@ export function Menubar({
                     : projectSet.transitionLogic
                       ? 'Export Coordinated Package…'
                       : 'Export All Templates…'}
+                </button>
+              ) : null}
+              {certifiedSaveAvailable ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={setExportBusy}
+                  onClick={() => {
+                    closeMenus();
+                    setSetExportBusy(true);
+                    void retryCertifiedCoordinatedSave()
+                      .then((result) => {
+                        setStatus(
+                          result.saveResult === 'saved'
+                            ? `Saved and verified certified package "${result.fileName}".`
+                            : `Download requested for certified package "${result.fileName}"; check browser downloads.`,
+                        );
+                      })
+                      .catch((error: unknown) =>
+                        setStatus(error instanceof Error ? error.message : String(error)),
+                      )
+                      .finally(() => setSetExportBusy(false));
+                  }}
+                >
+                  Save Certified Package Again…
                 </button>
               ) : null}
               <div className="menubar-menu-separator" role="separator" />

@@ -26,6 +26,7 @@ export const STRIPPED_IN_APP_GUIDANCE = [
   'ograf_save_project',
   'ograf_save_template_set',
   'ograf_export_package',
+  'ograf_export_coordinated_package',
   'ograf_create_project',
   'ograf_reset_project',
   'ograf_open_project',

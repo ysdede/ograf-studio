@@ -3077,6 +3077,31 @@
       "execution": { "taskSupport": "forbidden" }
     },
     {
+      "name": "ograf_export_coordinated_package",
+      "title": "Export certified coordinated OGraf package",
+      "description": "Export the frozen applied graph and unsaved artwork through Studio certification. Rejects stale revisions, unapplied drafts and changes during certification. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "expectedRevision": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "operationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "confirm": { "type": "boolean", "const": true },
+          "overwrite": { "default": false, "type": "boolean" },
+          "profile": { "enum": ["realtime", "non-realtime", "dual"] }
+        },
+        "required": ["path", "expectedRevision", "operationId", "confirm", "profile"],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
       "name": "ograf_save_template_set",
       "title": "Save the open template set",
       "description": "Save a revision-checked whole-set .ogs snapshot copy. Compact stores shared payloads once; compatible writes schema 5 for older set readers. Workspace paths only, up to 64 MiB compressed. Does not certify playout or rename the open document.",

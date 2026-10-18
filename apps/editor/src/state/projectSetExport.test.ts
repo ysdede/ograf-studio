@@ -18,6 +18,15 @@ vi.mock('./coordinatedExport', () => ({
   createCertifiedCoordinatedPackage: mocks.createCoordinatedPackage,
 }));
 
+vi.mock('./certifiedArtifactSave', () => ({
+  chooseCertifiedArtifactWriter: vi.fn(
+    async (name: string) => (blob: Blob) =>
+      mocks.saveBlob(blob, name, [
+        { description: 'Coordinated OGraf package', accept: { 'application/zip': ['.ograf.zip'] } },
+      ]),
+  ),
+}));
+
 // These tests cover the export transaction; history capture is not involved in exporting.
 vi.mock('./historyStore', () => ({
   resetHistory: vi.fn(),
@@ -30,7 +39,7 @@ vi.mock('./fileIO', async (importOriginal) => {
 });
 
 import { addProjectSetTemplate, createProjectSet } from './projectSet';
-import { exportProjectSetAsZip } from './projectSetExport';
+import { exportProjectSetAsZip, retryCertifiedCoordinatedSave } from './projectSetExport';
 import { createDefaultTransitionLogic } from './transitionLogicEditing';
 import { useTransitionLogicDraftStore } from './transitionLogicDraftStore';
 import { useProjectSetStore } from './projectSetStore';
@@ -51,15 +60,17 @@ describe('template-set batch export', () => {
     useProjectSetStore.getState().clearProjectSet();
     mocks.saveBlob.mockResolvedValue('downloaded');
     mocks.createPackage.mockImplementation(async (project, composition) => ({
-      artifacts: {} as ExportArtifacts,
+      artifacts: { transitionDescriptor: { templates: [] } } as unknown as ExportArtifacts,
       compatibility: { valid: true, errors: [], checks: [] },
       blob: new Blob([JSON.stringify({ project: project.name, composition: composition.name })]),
     }));
-    mocks.createCoordinatedPackage.mockResolvedValue({
-      artifacts: {} as ExportArtifacts,
+    mocks.createCoordinatedPackage.mockImplementation(async (set) => ({
+      artifacts: {
+        transitionDescriptor: { templates: set.templates },
+      } as unknown as ExportArtifacts,
       compatibility: { valid: true, errors: [], checks: [] },
       blob: new Blob(['coordinated package']),
-    });
+    }));
   });
 
   it('exports one standalone package per resolved template and includes an index', async () => {
@@ -208,11 +219,13 @@ describe('template-set batch export', () => {
         release = resolve;
       });
       return {
+        artifacts: { transitionDescriptor: { templates: set.templates } },
         blob: new Blob(['package']),
         compatibility: { valid: true, errors: [], checks: [] },
       };
     });
     const pending = exportProjectSetAsZip(set);
+    await Promise.resolve();
     const captured = mocks.createCoordinatedPackage.mock.calls[0]![0] as typeof set;
     expect(captured.templates[0]!.project.compositions[0]!.name).toBe('Unsaved artwork');
     expect(captured.templates[0]!.project).not.toBe(edited);
@@ -250,6 +263,7 @@ describe('template-set batch export', () => {
     );
     const set = coordinatedFixture();
     const pending = exportProjectSetAsZip(set);
+    await Promise.resolve();
     await expect(exportProjectSetAsZip(set)).rejects.toThrow('already in progress');
     fail(new Error('Certification failed'));
     await expect(pending).rejects.toThrow('Certification failed');
@@ -262,6 +276,19 @@ describe('template-set batch export', () => {
     mocks.saveBlob.mockResolvedValueOnce('cancelled');
     await expect(exportProjectSetAsZip(set)).resolves.toMatchObject({ saveResult: 'cancelled' });
     await expect(exportProjectSetAsZip(set)).resolves.toMatchObject({ saveResult: 'downloaded' });
+  });
+
+  it('retries the same certified blob after a write failure without compiling newer artwork', async () => {
+    const set = coordinatedFixture();
+    mocks.saveBlob.mockRejectedValueOnce(new Error('write-failed: disk unavailable'));
+    await expect(exportProjectSetAsZip(set)).rejects.toThrow('write-failed');
+    const blob = mocks.saveBlob.mock.calls[0]![0];
+    set.name = 'Newer source';
+    await expect(retryCertifiedCoordinatedSave()).resolves.toMatchObject({
+      fileName: 'Evening-News.ograf.zip',
+    });
+    expect(mocks.createCoordinatedPackage).toHaveBeenCalledOnce();
+    expect(mocks.saveBlob.mock.calls[1]![0]).toBe(blob);
   });
 
   it('rejects an empty set before any compiler or file writer is called', async () => {

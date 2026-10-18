@@ -19,3 +19,9 @@ export interface TemplateSetArchiveResult {
   templateCount: number;
   sha256: string;
 }
+
+export interface CoordinatedExportRequest {
+  action: 'export-coordinated';
+  expectedRevision: string;
+  profile: 'realtime' | 'non-realtime' | 'dual';
+}

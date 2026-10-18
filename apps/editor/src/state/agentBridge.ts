@@ -27,8 +27,15 @@ import {
   type AgentStripRequest,
 } from './agentCapture';
 import type { AgentLayerReference } from './agentLayerReference';
-import { archiveTemplateSetForBridge, handleTemplateSetRequest } from './templateSetBridge';
-import type { TemplateSetArchiveRequest } from '@ograf-editor/agent-tools/template-set-storage';
+import {
+  archiveTemplateSetForBridge,
+  exportCoordinatedSetForBridge,
+  handleTemplateSetRequest,
+} from './templateSetBridge';
+import type {
+  TemplateSetArchiveRequest,
+  CoordinatedExportRequest,
+} from '@ograf-editor/agent-tools/template-set-storage';
 import { handleLivePlayoutRequest } from './livePlayoutStore';
 
 interface AgentBridgeStatus {
@@ -345,7 +352,10 @@ type BridgeMessage =
       type: 'template-set.request';
       requestId: string;
       expiresAt: number;
-      request: Parameters<typeof handleTemplateSetRequest>[0] | TemplateSetArchiveRequest;
+      request:
+        | Parameters<typeof handleTemplateSetRequest>[0]
+        | TemplateSetArchiveRequest
+        | CoordinatedExportRequest;
     }
   | { type: 'editor.ack'; revision: number }
   | { type: 'editor.error'; message: string }
@@ -754,7 +764,12 @@ export function useAgentBridge(): void {
                         onProgress: (message) =>
                           status({ activity: `Saving template set: ${message}` }),
                       })
-                    : handleTemplateSetRequest(message.request);
+                    : message.request.action === 'export-coordinated'
+                      ? await exportCoordinatedSetForBridge(message.request, {
+                          expiresAt: message.expiresAt,
+                          onProgress: (message) => status({ activity: message }),
+                        })
+                      : handleTemplateSetRequest(message.request);
                 send({
                   type: 'template-set.result',
                   requestId: message.requestId,

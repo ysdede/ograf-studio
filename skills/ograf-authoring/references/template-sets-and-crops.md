@@ -235,7 +235,25 @@ real-time only. Audio/media cues, shader/media Rule side effects, custom-action 
 and loops activated at later steps remain unsupported.
 Runtime packages cannot be reverse-imported
 as complete template sets; preserve the original `.ogs`.
-MCP live controls are available as described below; coordinated-set file export remains a Studio action. Ordinary
+Use `ograf_export_coordinated_package` for coordinated file output. First read
+`ograf_get_template_set` and pass its `expectedRevision`, an explicit `profile`
+(`realtime`, `non-realtime`, or `dual`), workspace `.ograf.zip` path,
+`confirm:true`, and a unique `operationId`. Request `overwrite:true` only after
+replacement is authorized. The tool snapshots current unsaved artwork and the applied graph;
+unapplied drafts and source changes during certification are rejected. It uses Studio's
+coordinated compiler and exact-artifact certification, then verifies the transferred bytes,
+writes them transactionally, and verifies the saved hash. It reports included template/state IDs
+and unreferenced templates; never silently add an unreferenced template to the graph.
+
+On an uncertain response, reuse the same operation ID and identical arguments. IDs are retained
+for this server process (up to 32 exports); concurrent retries join the existing operation,
+completed retries recheck the output hash, and write retries reuse retained certified bytes.
+Do not restart the server to recover an uncertain export. After restart, inspect the output and
+hash before intentionally creating a new operation. Failures retain outcome, stage, and details.
+Studio chooses its destination before certification and offers **Save Certified Package Again**
+to retry unchanged certified bytes. A browser download request does not verify disk delivery.
+
+MCP live controls are available as described below. Ordinary
 `ograf_export_package` still exports only the active composition, without the set coordinator.
 
 ## Template preview

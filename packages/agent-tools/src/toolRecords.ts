@@ -1,3 +1,4 @@
+import { coordinatedExportFile } from './coordinatedExportFile';
 import {
   getShaderAnimatableProperties,
   shaderAnimationPropertySpec,
@@ -1851,6 +1852,7 @@ export function createOGrafToolRecords(
   workspace: AuthoringWorkspacePort,
   bridge: EditorBridgePort,
 ): AgentToolRecord[] {
+  const exportCoordinated = coordinatedExportFile(workspace, bridge);
   const records: AgentToolRecord[] = [];
   const server: ToolRegistrar = {
     registerTool(name, config, handler) {
@@ -1922,6 +1924,7 @@ export function createOGrafToolRecords(
           'ograf_get_template_set',
           'ograf_update_template_set',
           'ograf_save_template_set',
+          'ograf_export_coordinated_package',
           'ograf_get_playout',
           'ograf_control_playout',
           'ograf_capture',
@@ -1989,7 +1992,7 @@ export function createOGrafToolRecords(
             behavior:
               'The active transition finishes before the latest pending ready request; Clear is immediate. Preparation failures keep current output. Editor selection is separate from playout state.',
             limits:
-              'Rules can issue Take/Update/Out/Clear; transition definitions remain in Transitions or set_transition_logic. Coordinated Rules supports data/change, pointer/entry hover, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Shader/media Rule side effects and later-step behavior remain unsupported. Playout rules require coordinated set output; standalone exports reject them. Preview snapshots unsaved edits; failed replacement preparation preserves working output and details remain expandable. Only older unapplied drafts need Apply/Discard. Save Template Set writes .ogs; coordinated export certifies exact artifacts. MCP live output loads the applied set separately. Coordinated-set export has no MCP file tool; ograf_export_package exports only the active composition. Legacy .ogp cannot preserve the coordinator.',
+              'Rules can issue Take/Update/Out/Clear; transition definitions remain in Transitions or set_transition_logic. Coordinated Rules supports data/change, pointer/entry hover, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Shader/media Rule side effects and later-step behavior remain unsupported. Playout rules require coordinated set output; standalone exports reject them. Preview snapshots unsaved edits; failed replacement preparation preserves working output and details remain expandable. Only older unapplied drafts need Apply/Discard. Save Template Set writes .ogs; coordinated export certifies exact artifacts. MCP live output loads the applied set separately. ograf_export_coordinated_package exports a certified revision-checked set with operationId recovery; ograf_export_package exports the active composition. Legacy .ogp cannot preserve the coordinator.',
             livePlayout: {
               available: editor.playoutReady === true,
               read: 'ograf_get_playout',
@@ -4820,6 +4823,36 @@ export function createOGrafToolRecords(
         { sessionId, path: target, profile, certification, thumbnailFrame: renderedFrame },
         `Certified and exported ${target}`,
       );
+    },
+  );
+
+  server.registerTool(
+    'ograf_export_coordinated_package',
+    {
+      title: 'Export certified coordinated OGraf package',
+      description:
+        'Export the frozen applied graph and unsaved artwork through Studio certification. Rejects stale revisions, unapplied drafts and changes during certification. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.',
+      inputSchema: {
+        path: z.string().min(1),
+        expectedRevision: z.string().min(1).max(256),
+        operationId: z.string().min(1).max(128),
+        confirm: z.literal(true),
+        overwrite: z.boolean().default(false),
+        profile: z.enum(['realtime', 'non-realtime', 'dual']),
+      },
+      annotations: mutation,
+    },
+    async (input) => {
+      const result = await exportCoordinated(input);
+      return {
+        ...textResult(
+          result,
+          result.outcome === 'saved'
+            ? `Certified, saved and verified ${result.path}`
+            : String(result.message ?? result.outcome),
+        ),
+        ...(result.outcome !== 'saved' ? { isError: true } : {}),
+      };
     },
   );
 

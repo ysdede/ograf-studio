@@ -1,3 +1,7 @@
+import { getExportProfile } from '@ograf-editor/codegen';
+import { createCertifiedCoordinatedPackage } from './coordinatedExport';
+import { exportFailure } from './certifiedArtifactSave';
+import type { CoordinatedExportRequest } from '@ograf-editor/agent-tools/template-set-storage';
 import {
   hasElementMediaPaint,
   isMediaPaint,
@@ -617,4 +621,83 @@ export async function archiveTemplateSetForBridge(
     templateCount: set.templates.length,
     sha256,
   };
+}
+
+/** Frozen applied graph plus current unsaved artwork; never mutates or applies editor drafts. */
+export async function exportCoordinatedSetForBridge(
+  request: CoordinatedExportRequest,
+  options: { expiresAt?: number; onProgress?: (message: string) => void } = {},
+): Promise<Record<string, unknown>> {
+  let stage = 'snapshot';
+  const progress: string[] = [stage];
+  try {
+    const check = () => {
+      if (request.expectedRevision !== `${epoch}:${revision}`)
+        throw new Error(
+          'Template-set revision conflict. Re-read ograf_get_template_set and retry intentionally.',
+        );
+      if (options.expiresAt !== undefined && Date.now() >= options.expiresAt)
+        throw new Error('Coordinated export request expired; no file was written.');
+      const current = useProjectSetStore.getState().projectSet;
+      const currentDraft = current && useTransitionLogicDraftStore.getState().drafts[current.id];
+      if (currentDraft && transitionLogicDraftChanged(currentDraft))
+        throw new Error('Playout transitions have unapplied edits. Apply or Revert before export.');
+    };
+    check();
+    const set = structuredClone(requireSet());
+    const draft = useTransitionLogicDraftStore.getState().drafts[set.id];
+    if (draft && transitionLogicDraftChanged(draft))
+      throw new Error('Playout transitions have unapplied edits. Apply or Revert before export.');
+    if (!['realtime', 'non-realtime', 'dual'].includes(request.profile))
+      throw new Error('Invalid export profile.');
+    options.onProgress?.('Compiling and certifying frozen coordinated snapshot');
+    stage = 'certification';
+    const { blob, artifacts, compatibility } = await createCertifiedCoordinatedPackage(
+      set,
+      getExportProfile(request.profile),
+      {
+        onProgress: (next) => {
+          stage = next;
+          progress.push(next);
+          options.onProgress?.(`Coordinated export: ${next}`);
+        },
+      },
+    );
+    stage = 'snapshot';
+    check();
+    stage = 'verification';
+    if (blob.size > MAX_TEMPLATE_SET_MCP_ARCHIVE_BYTES)
+      throw new Error('Coordinated package exceeds the 64 MiB MCP transfer limit.');
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', buffer));
+    const sha256 = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const chunks: string[] = [];
+    for (let offset = 0; offset < bytes.length; offset += 0x6000)
+      chunks.push(btoa(String.fromCharCode(...bytes.subarray(offset, offset + 0x6000))));
+    const includedTemplateIds = artifacts.transitionDescriptor!.templates.map(
+      (template) => template.id,
+    );
+    check();
+    return {
+      outcome: 'certified',
+      stage: 'certification',
+      progress: [...progress, 'verification'],
+      revision: request.expectedRevision,
+      snapshotPolicy: 'frozen-unsaved-artwork-applied-graph-reject-changes',
+      profile: request.profile,
+      includedTemplateIds,
+      includedStateIds: set.transitionLogic!.states.map((state) => state.id),
+      unreferencedTemplates: set.templates
+        .filter((template) => !includedTemplateIds.includes(template.id))
+        .map(({ id, name }) => ({ id, name })),
+      certification: compatibility,
+      archiveBase64: chunks.join(''),
+      archiveBytes: bytes.length,
+      sha256,
+    };
+  } catch (error) {
+    const failure = exportFailure(error, stage);
+    return { outcome: failure.outcome, stage: failure.stage, progress, message: failure.message };
+  }
 }

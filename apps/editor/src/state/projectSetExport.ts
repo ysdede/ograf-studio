@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { chooseCertifiedArtifactWriter } from './certifiedArtifactSave';
 import type { ExportProfile } from '@ograf-editor/codegen';
 import { createCertifiedProjectPackage } from './exportPackage';
 import type { OGrafCompatibilityResult } from './ografCompatibility';
@@ -18,6 +19,7 @@ export interface ProjectSetExportResult {
   templates: Array<{ id: string; name: string; packagePath: string }>;
   certifications: Array<{ templateId: string; result: OGrafCompatibilityResult }>;
   compatibility?: OGrafCompatibilityResult;
+  unreferencedTemplates?: Array<{ id: string; name: string }>;
 }
 
 function fileSlug(value: string): string {
@@ -39,7 +41,11 @@ let exportInProgress = false;
 export async function exportProjectSetAsZip(
   set: ProjectSetDocument,
   profile?: ExportProfile,
-  options: { downloadOnly?: boolean; ownerWindow?: Window } = {},
+  options: {
+    downloadOnly?: boolean;
+    ownerWindow?: Window;
+    onProgress?: (stage: string) => void;
+  } = {},
 ): Promise<ProjectSetExportResult> {
   if (exportInProgress)
     throw new Error('A template-set export is already in progress. Wait for it to finish.');
@@ -60,37 +66,76 @@ export async function exportProjectSetAsZip(
   }
 }
 
+let certifiedSave: { blob: Blob; result: ProjectSetExportResult } | undefined;
+export function hasCertifiedCoordinatedSave(): boolean {
+  return !!certifiedSave;
+}
+/** Retry exact certified bytes, including when the editor has since changed. */
+export async function retryCertifiedCoordinatedSave(): Promise<ProjectSetExportResult> {
+  if (!certifiedSave) throw new Error('No certified coordinated artifact is available to save.');
+  if (exportInProgress) throw new Error('A template-set export is already in progress.');
+  const cached = certifiedSave;
+  exportInProgress = true;
+  try {
+    const writer = await chooseCertifiedArtifactWriter(cached.result.fileName);
+    return {
+      ...cached.result,
+      fileName: writer.fileName ?? cached.result.fileName,
+      saveResult: await writer(cached.blob),
+    };
+  } finally {
+    exportInProgress = false;
+  }
+}
 async function exportCoordinatedSet(
   set: ProjectSetDocument,
   profile?: ExportProfile,
-  options: { downloadOnly?: boolean; ownerWindow?: Window } = {},
+  options: {
+    downloadOnly?: boolean;
+    ownerWindow?: Window;
+    onProgress?: (stage: string) => void;
+  } = {},
 ): Promise<ProjectSetExportResult> {
-  const { blob, compatibility } = await createCertifiedCoordinatedPackage(set, profile);
   const fileName = `${fileSlug(set.name)}${profile?.fileNameSuffix ?? ''}.ograf.zip`;
-  const saveResult = await saveBlobToFile(
-    blob,
-    fileName,
-    [{ description: 'Coordinated OGraf package', accept: { 'application/zip': ['.ograf.zip'] } }],
-    ...(Object.keys(options).length ? [options] : []),
+  options.onProgress?.('picker');
+  const writer = await chooseCertifiedArtifactWriter(fileName, options);
+  const { blob, compatibility, artifacts } = options.onProgress
+    ? await createCertifiedCoordinatedPackage(set, profile, { onProgress: options.onProgress })
+    : await createCertifiedCoordinatedPackage(set, profile);
+  const included = new Set(
+    artifacts.transitionDescriptor?.templates.map((template) => template.id),
   );
-  return {
+  const result: ProjectSetExportResult = {
     mode: 'coordinated',
-    fileName,
-    saveResult,
-    templates: set.templates.map((template) => ({
-      id: template.id,
-      name: template.name,
-      packagePath: fileName,
-    })),
+    fileName: writer.fileName ?? fileName,
+    saveResult: 'cancelled',
+    templates: set.templates
+      .filter((template) => included.has(template.id))
+      .map((template) => ({
+        id: template.id,
+        name: template.name,
+        packagePath: fileName,
+      })),
     certifications: [],
     compatibility,
+    unreferencedTemplates: set.templates
+      .filter((template) => !included.has(template.id))
+      .map(({ id, name }) => ({ id, name })),
   };
+  certifiedSave = { blob, result };
+  options.onProgress?.('write');
+  result.saveResult = await writer(blob);
+  return result;
 }
 
 async function exportIndependentSet(
   set: ProjectSetDocument,
   profile?: ExportProfile,
-  options: { downloadOnly?: boolean; ownerWindow?: Window } = {},
+  options: {
+    downloadOnly?: boolean;
+    ownerWindow?: Window;
+    onProgress?: (stage: string) => void;
+  } = {},
 ): Promise<ProjectSetExportResult> {
   const zip = new JSZip();
   const templates: ProjectSetExportResult['templates'] = [];
