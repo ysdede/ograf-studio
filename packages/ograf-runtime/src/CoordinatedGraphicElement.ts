@@ -45,6 +45,10 @@ import {
   type RuntimePlayoutRuleAction,
 } from './transitionLogicRendering';
 import type { TransitionLogicLifecyclePose } from './transitionLogicLifecycle';
+import {
+  applyTransitionLogicContentPose,
+  sampleTransitionLogicContentAnimation,
+} from './transitionLogicContentAnimation';
 
 const TIMEOUT_MS = 30_000;
 const MAX_SCHEDULE = 10_000;
@@ -78,6 +82,8 @@ function contentPose(
   if (host.style.opacity !== String(opacity)) host.style.opacity = String(opacity);
   if (host.style.transform !== transform) host.style.transform = transform;
   if (host.style.clipPath !== clipPath) host.style.clipPath = clipPath;
+  if (host.style.transformOrigin) host.style.transformOrigin = '';
+  if (host.style.filter) host.style.filter = '';
 }
 
 class SupersededOperation extends Error {}
@@ -1663,7 +1669,14 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           : lifecycle.phase === 'out'
             ? frame < lifecycle.startFrame + lifecycle.durationFrames
             : true;
-      const sharedOpacity = recipe?.contentMotion === 'authored' ? (sharedVisible ? '1' : '0') : '';
+      const sharedChoice =
+        lifecycle.phase === 'in' ? recipe?.incomingAnimation : recipe?.outgoingAnimation;
+      const sharedOpacity =
+        recipe?.contentMotion === 'authored' || sharedChoice?.type === 'template'
+          ? sharedVisible
+            ? '1'
+            : '0'
+          : '';
       if (mount.host.style.opacity !== sharedOpacity) mount.host.style.opacity = sharedOpacity;
       if (skipAnimation) mount.settleText();
       mount.render(
@@ -1714,7 +1727,43 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         if (lifecycle.phase === 'in')
           this.#loopStarts.set(mount, lifecycle.startFrame + lifecycle.durationFrames);
         lifecycle.loopStartFrame = this.#loopStarts.get(mount) ?? mount.startFrame;
-        contentPose(mount.host, opacity, motion, leaving, this.#descriptor!.height);
+        const choice = leaving ? recipe?.outgoingAnimation : recipe?.incomingAnimation;
+        if (!sameInstance && choice && lifecycle.phase !== 'hold') {
+          const shown =
+            lifecycle.phase === 'in'
+              ? frame >= lifecycle.startFrame
+              : frame < lifecycle.startFrame + lifecycle.durationFrames;
+          if (choice.type === 'template' || lifecycle.durationFrames <= 0)
+            contentPose(mount.host, shown ? 1 : 0, 'authored', leaving, this.#descriptor!.height);
+          else {
+            const animation =
+              this.#descriptor!.contentAnimations?.[recipe!.id]?.[
+                leaving ? 'outgoing' : 'incoming'
+              ];
+            if (!animation)
+              throw new Error(
+                `Missing compiled ${leaving ? 'outgoing' : 'incoming'} animation for ${recipe!.id}.`,
+              );
+            applyTransitionLogicContentPose(
+              mount.host,
+              sampleTransitionLogicContentAnimation(
+                animation,
+                lifecycle,
+                frame,
+                this.#descriptor!.width,
+                this.#descriptor!.height,
+              ),
+            );
+          }
+          if (choice.type !== 'template') lifecycle.contentAtHold = true;
+        } else
+          contentPose(
+            mount.host,
+            opacity,
+            sameInstance && choice ? 'fade' : motion,
+            leaving,
+            this.#descriptor!.height,
+          );
         if (skipAnimation) mount.settleText();
         mount.render(
           frame,
@@ -1960,6 +2009,17 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#session = createTransitionLogicSession(this.#definition);
       this.#loaded = true;
       this.#initializeDom();
+      for (const recipe of this.#definition.transitions)
+        for (const side of ['incoming', 'outgoing'] as const) {
+          const choice = recipe[`${side}Animation`];
+          if (
+            choice &&
+            choice.type !== 'template' &&
+            recipe[`${side}Frames`] > 0 &&
+            !this.#descriptor.contentAnimations?.[recipe.id]?.[side]
+          )
+            throw new Error(`Missing compiled ${side} animation for ${recipe.id}.`);
+        }
       await this.#bounded(
         Promise.all([...this.#shared.values()].map((mount) => mount.ready)),
         generation,

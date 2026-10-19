@@ -26,7 +26,7 @@ after a conflict or uncertain response. Queued requests expire without executing
 
 ## Transition Logic
 
-Template-set snapshots may include `transitionLogic` (definition version 4; versions 1–3 remain readable). It declares playout
+Template-set snapshots may include `transitionLogic` (definition version 5; versions 1–4 remain readable). It declares playout
 slots, template states, shared component instances, transition timing and routes. Source archive
 schema 6 preserves the definition; compatible storage writes archive schema 5. Archive layout and
 Transition Logic version are independent. Shared targets currently
@@ -77,7 +77,7 @@ template-default object that overwrites them. Initial selected-state and explici
 preserve their own presets. Data is bounded JSON (64 KiB, 4096 values, 16 levels); export validates
 field keys/types, nested schemas and constraints and packages preset image assets with that template.
 
-Both features require `transitionLogic.version:4`. Keep that version when applying the complete
+Both features require `transitionLogic.version:4` or higher. Preserve that version when applying the complete
 definition or saving/exporting it. Older v3 runtimes must reject the definition; lowering its
 version would bypass the intended safety boundary. Compatible archive mode does not down-convert
 guards or presets. Keep old v1–v3 definitions unchanged when these features are not authored.
@@ -131,6 +131,43 @@ room/Restore room maps to `layoutPhase`, old content to `outgoingFrames`, new co
 copy recipes before changing them so unrelated moments retain their behavior. **Together on air**
 edits how a pair of lanes reserves and restores space. Offsets require existing shared-instance
 identities and numeric baselines; matching asset names alone is insufficient.
+
+### Incoming and outgoing content animations (version 5)
+
+Optional recipe `incomingAnimation` and `outgoingAnimation` select each side independently.
+Omitting a side preserves its existing `contentMotion`/transition-style behavior. Choices are:
+
+- `{type:"template"}`: play that side's authored layer tracks without another whole-content fade.
+- `{type:"builtin",motion:{style,direction?,distance?,easing?}}`: use the existing Animate In/Out
+  motion contract, excluding duration/offset. Recipe `incomingFrames`/`outgoingFrames` own duration.
+- `{type:"plugin",reference:{id,version,sha256},presetId,parameters?}`: use an exact data-only pack
+  from `definition.animationPresetPlugins`. Copy only an inspected source or human-installed
+  snapshot; MCP does not install/trust plugins. Preserve pins in complete graph updates. Presets
+  must support the requested side and rectangle wrappers, parameters must satisfy declared bounds,
+  and normalized keys must fit the chosen frame count.
+
+Built-in/plugin choices animate full non-shared content as one wrapper, not each object separately.
+They do not rewrite source tracks or double-play their entrances/exits. Shared objects keep morph
+and make-room behavior; same-instance score/text updates do not replay entrances. Use each object's
+normal animation tools for independent/staggered motion. UI selectors expose applicable direction,
+distance, easing or pack controls; duration stays in the existing phase timing rows.
+
+A recipe can contain:
+
+```json
+{
+  "incomingAnimation": {
+    "type": "builtin",
+    "motion": { "style": "slide", "direction": "up", "distance": 80, "easing": "cubic-out" }
+  },
+  "outgoingAnimation": { "type": "template" }
+}
+```
+
+Keep `transitionLogic.version:5` for selectors or the pinned catalog. Versions 1–4 remain readable
+without these fields; lowering the version is not a compatibility conversion. Compact schema 6
+and compatible schema 5 archives retain the graph. Export bakes numeric wrapper tracks, so the
+playout machine needs no installed animation pack or executable plugin code.
 
 **Explicit resize.** In **Transitions → Together on air**, or **Resize objects…** from a transition,
 choose a shared object, destination width/height and one of nine anchors. The selected template's

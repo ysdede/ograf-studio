@@ -65,6 +65,7 @@ export * from './textAnimation';
 export * from './textCrawl';
 export * from './clockTimer';
 export * from './transitionLogic';
+export * from './transitionContentAnimation';
 export * from './transitionLogicPlanner';
 export * from './presenter';
 export * from './playoutCompatibility';

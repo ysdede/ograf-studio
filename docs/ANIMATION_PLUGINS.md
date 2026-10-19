@@ -17,6 +17,20 @@ removing a local pack hides it from the chooser but does not prevent playback of
 Editable source retains exact preset definitions and last-applied settings for reapplication;
 exported OGraf graphics need only the ordinary tracks, not the preset pack.
 
+### Use in Transition Logic
+
+The Transitions pane's **Incoming animation** and **Outgoing animation** selectors also list
+compatible presets. They apply to the whole incoming/outgoing non-shared content, modeled as a
+rectangle wrapper; only presets supporting that target and the requested side are offered.
+The transition's existing phase timing owns duration. Controls use the pack's declared bounds.
+
+Selecting a preset pins its exact definition/version/digest once in the set's Transition Logic
+catalog. It creates a transition-specific override, not a destructive edit to the template's
+layer tracks. Shared objects continue to morph, and ordinary data updates do not replay entrances.
+**Template animation** instead plays the template's authored layer animations; **Transition style
+(default)** retains the existing style. Version 5 preserves these choices in compact and compatible
+`.ogs` sets; coordinated exports contain baked tracks with no executable plugin dependency.
+
 Use the gear inside the plugin card for installation settings; right-click **Manage plugin…** opens the same controls.
 
 ## Bundle format

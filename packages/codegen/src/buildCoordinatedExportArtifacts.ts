@@ -30,6 +30,7 @@ import {
 } from './buildExportArtifacts';
 import { compileDataSchema, fieldValueForExport } from './compileDataSchema';
 import { compileDescriptor } from './compileDescriptor';
+import { compileTransitionContentAnimations } from './compileTransitionContentAnimations';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
 
 /** Portable input. Callers resolve inherited set defaults before compiling. */
@@ -1186,6 +1187,12 @@ export function buildCoordinatedExportArtifactsWithRuntime(
     for (const resource of owner.resources)
       registerResource(resource, `State "${state.name}" preset`);
   }
+  const contentAnimations = compileTransitionContentAnimations(
+    definition,
+    width,
+    height,
+    frameRate,
+  );
   const transitionDescriptor: CompiledTransitionLogicDescriptor = {
     version: 1,
     id: `${input.id}${profile?.graphicIdSuffix ?? ''}`,
@@ -1194,6 +1201,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
     height,
     frameRate,
     definition,
+    ...(contentAnimations ? { contentAnimations } : {}),
     templates: templates.map((template) => {
       const composition = sourceCompositions.get(template.id)!;
       const packaged = packagedTemplates.get(template.id)!;

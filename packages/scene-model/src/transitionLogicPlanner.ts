@@ -861,8 +861,10 @@ function sampleShared(
   const previous = new Map(
     plan.sharedFrom.map((value) => [contextValueKey(context, value), value]),
   );
+  const recipe = context.recipes.get(plan.transitionId);
+  const choice = plan.to ? recipe?.incomingAnimation : recipe?.outgoingAnimation;
   const authoredLifetime =
-    context.recipes.get(plan.transitionId)?.contentMotion === 'authored' &&
+    (recipe?.contentMotion === 'authored' || choice?.type === 'template') &&
     (!plan.from || !plan.to);
   return plan.sharedTo.map((value) => {
     const from = previous.get(contextValueKey(context, value))?.value ?? value.value;

@@ -7,7 +7,9 @@ import type {
 } from '@ograf-editor/ograf-types';
 import {
   clockTimerActionId,
+  createDefaultTransform,
   createLayerEffects,
+  createRectangleLayer,
   createTextElement,
   normalizeClockTimerSettings,
   type TransitionLogicSharedValue,
@@ -1224,6 +1226,212 @@ afterEach(async () => {
 });
 
 describe('coordinated realtime playout', () => {
+  function contentAnimationSource() {
+    const source = descriptor();
+    source.definition.version = 5;
+    const recipe = source.definition.transitions[0]!;
+    recipe.incomingAnimation = { type: 'builtin', motion: { style: 'fly', direction: 'left' } };
+    recipe.outgoingAnimation = { type: 'builtin', motion: { style: 'wipe', direction: 'right' } };
+    const key = (frame: number, value: number) => ({
+      id: String(frame),
+      frame,
+      value,
+      easing: 'linear' as const,
+    });
+    const layer = {
+      id: 'wrapper',
+      element: createRectangleLayer().element,
+      isVisible: true,
+      effects: createLayerEffects(),
+      bindings: [],
+      keyframes: [
+        {
+          id: 'start',
+          frame: 0,
+          easing: 'linear' as const,
+          transform: createDefaultTransform({ x: 0, y: 0, width: 1920, height: 1080 }),
+        },
+      ],
+      animationTracks: {},
+    };
+    source.contentAnimations = {
+      dissolve: {
+        incoming: {
+          durationFrames: 100,
+          layer: { ...layer, animationTracks: { x: [key(0, -2000), key(100, 0)] } },
+        },
+        outgoing: {
+          durationFrames: 100,
+          layer: { ...layer, animationTracks: { clipRight: [key(100, 0), key(200, 1)] } },
+        },
+      },
+    };
+    return source;
+  }
+
+  it('plays independent wrapper presets without extra fades or changing retained shared morphs', async () => {
+    const graphic = await create('realtime', contentAnimationSource());
+    const panel = shared();
+    const entering = take(graphic, 'headline');
+    await flush();
+    await tick(10);
+    const content = visible()[0]!;
+    expect(content.host.style.opacity).toBe('1');
+    expect(content.host.style.transform).toBe('translate(-1000px, 0px) rotate(0deg) scale(1, 1)');
+    expect(content.render.mock.lastCall?.[3]).toMatchObject({ phase: 'in', contentAtHold: true });
+    expect(shared()).toBe(panel);
+    expect(panel.host.style.transform).toBeUndefined();
+    expect(panel.render.mock.lastCall?.[3].contentAtHold).toBeUndefined();
+    expect(panel.render.mock.lastCall?.[1]).toContainEqual({
+      instanceId: 'panel',
+      sourceLayerId: 'backing',
+      property: 'opacity',
+      value: 0.5,
+    });
+    await tick(20);
+    await entering;
+    expect(content.host.style).toMatchObject({
+      opacity: '1',
+      transform: '',
+      clipPath: '',
+      filter: '',
+    });
+    const leaving = outMain(graphic);
+    await flush();
+    await tick(30);
+    expect(content.host.style.opacity).toBe('1');
+    expect(content.host.style.clipPath).toBe('inset(0% 50% 0% 0%)');
+    expect(content.render.mock.lastCall?.[3]).toMatchObject({ phase: 'out', contentAtHold: true });
+    await tick(40);
+    await leaving;
+    expect(content.disposed).toBe(true);
+    expect(panel.host.style.visibility).toBe('hidden');
+  });
+
+  it('keeps same-instance edits at the on-air pose and crossfades data without replaying presets', async () => {
+    const graphic = await create('realtime', contentAnimationSource());
+    await take(graphic, 'headline', { headline: 'Before' }, true);
+    const updating = take(graphic, 'headline', { headline: 'After' });
+    await flush();
+    await tick(10);
+    expect(visible()).toHaveLength(2);
+    for (const content of visible()) {
+      expect(content.host.style.opacity).toBe('0.5');
+      expect(content.host.style.transform).toBe('');
+      expect(content.host.style.clipPath).toBe('');
+      expect(content.render.mock.lastCall?.[3].phase).toBe('hold');
+    }
+    await tick(20);
+    await updating;
+  });
+
+  it('gates delayed zero-duration presets as cuts without requiring baked tracks', async () => {
+    const source = contentAnimationSource();
+    source.definition.transitions[0]!.incomingFrames = 0;
+    source.definition.transitions[0]!.incomingStartFrame = 5;
+    source.definition.transitions[0]!.outgoingFrames = 0;
+    delete source.contentAnimations;
+    const graphic = await create('realtime', source);
+    const entering = take(graphic, 'headline');
+    await flush();
+    await tick(4);
+    expect(visible()).toHaveLength(0);
+    await tick(5);
+    expect(visible()[0]?.host.style).toMatchObject({ opacity: '1', transform: '', clipPath: '' });
+    expect(visible()[0]?.render.mock.lastCall?.[3]).toMatchObject({ contentAtHold: true });
+    await tick(20);
+    await entering;
+    const leaving = outMain(graphic);
+    await flush();
+    expect(visible()).toHaveLength(0);
+    await tick(40);
+    await leaving;
+  });
+
+  it('rejects a selected positive-duration preset whose baked artifact is absent', async () => {
+    const source = contentAnimationSource();
+    delete source.contentAnimations;
+    class Graphic extends CoordinatedGraphicElement {
+      static transitionDescriptor = source;
+    }
+    const graphic = new Graphic();
+    instances.push(graphic);
+    expect(
+      await graphic.load({
+        renderType: 'non-realtime',
+        data: {},
+        renderCharacteristics: { resolution: { width: 1920, height: 1080 }, frameRate: 50 },
+      }),
+    ).toMatchObject({
+      statusCode: 550,
+      statusMessage: expect.stringContaining('Missing compiled incoming animation'),
+    });
+  });
+
+  it('uses explicit template animations without adding aggregate fades to content or shared objects', async () => {
+    const source = descriptor();
+    source.definition.version = 5;
+    source.definition.transitions[0]!.incomingAnimation = { type: 'template' };
+    source.definition.transitions[0]!.outgoingAnimation = { type: 'template' };
+    const graphic = await create('realtime', source);
+    const entering = take(graphic, 'headline');
+    await flush();
+    await tick(5);
+    expect(visible()[0]!.host.style.opacity).toBe('1');
+    expect(visible()[0]!.render.mock.lastCall?.[3].contentAtHold).toBeUndefined();
+    expect(shared().host.style.opacity).toBe('1');
+    expect(shared().render.mock.lastCall?.[1]).toContainEqual({
+      instanceId: 'panel',
+      sourceLayerId: 'backing',
+      property: 'opacity',
+      value: 1,
+    });
+    await tick(20);
+    await entering;
+    const leaving = outMain(graphic);
+    await flush();
+    await tick(25);
+    expect(visible()[0]!.host.style.opacity).toBe('1');
+    expect(shared().host.style.opacity).toBe('1');
+    await tick(40);
+    await leaving;
+  });
+
+  it('reproduces wrapper poses across backward and repeated non-realtime seeks', async () => {
+    const graphic = await create('non-realtime', contentAnimationSource());
+    const action = (
+      timestamp: number,
+      id: string,
+      payload: Record<string, unknown>,
+    ): ScheduledAction => ({
+      timestamp,
+      action: { type: 'customAction', params: { id, payload } },
+    });
+    await graphic.setActionsSchedule({
+      schedule: [
+        action(0, 'transition.take', { slotId: 'main', stateId: 'headline' }),
+        action(600, 'transition.out', { slotId: 'main' }),
+        action(1000, 'transition.take', { slotId: 'main', stateId: 'correspondent' }),
+      ],
+    });
+    const snapshot = () =>
+      visible().map((mount) => ({
+        state: mount.host.dataset.ografTransitionState,
+        style: { ...mount.host.style },
+      }));
+    await graphic.goToTime({ timestamp: 1200 });
+    const reentered = snapshot();
+    expect(reentered[0]?.style.transform).toBe('translate(-1000px, 0px) rotate(0deg) scale(1, 1)');
+    await graphic.goToTime({ timestamp: 800 });
+    expect(snapshot()[0]?.style.clipPath).toBe('inset(0% 50% 0% 0%)');
+    await graphic.goToTime({ timestamp: 200 });
+    expect(snapshot()[0]?.style.transform).toBe('translate(-1000px, 0px) rotate(0deg) scale(1, 1)');
+    await graphic.goToTime({ timestamp: 1200 });
+    expect(snapshot()).toEqual(reentered);
+    await graphic.goToTime({ timestamp: 1200 });
+    expect(snapshot()).toEqual(reentered);
+  });
+
   it('plays authored layer tracks without an additional template or shared opacity fade', async () => {
     const source = descriptor();
     source.definition.transitions[0]!.contentMotion = 'authored';

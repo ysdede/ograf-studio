@@ -112,7 +112,7 @@ export const templateSetOperationSchema = z.discriminatedUnion('type', [
       definition: transitionLogicDefinition
         .nullable()
         .describe(
-          'Complete definition/null. v4 adds slot.admission and state.dataDefaults; v1–v3 readable. Require settled On; block active/pending lanes; reject invalid IDs, cycles and On/Off conflicts. Never queue/start parents. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore. Defaults use declared keys; operator data wins.',
+          'Definition/null. v5: recipe incomingAnimation/outgoingAnimation (template/builtin/plugin), pinned animationPresetPlugins; reads v1–v4. Overrides move nonshared content; shared objects morph. v4 admission/state guards, defaults and operator precedence retained. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore.',
         ),
     })
     .strict(),

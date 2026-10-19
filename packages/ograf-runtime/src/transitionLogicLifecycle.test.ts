@@ -77,6 +77,28 @@ const outgoing: TransitionLogicLifecyclePose = {
 };
 
 describe('coordinated authored lifecycle sampling', () => {
+  it('holds authored entrance/exit channels during a wrapper override while retaining loop timing', () => {
+    const panel = layer();
+    panel.animationTracks.width = [key(0, 0), key(25, 400), key(50, 0)];
+    panel.loop = createLayerLoopClip({
+      durationFrames: 100,
+      tracks: { x: [key(0, 0), key(100, 100)] },
+    });
+    const compiled = descriptor([panel]);
+    const sample = (frame: number, lifecycle: TransitionLogicLifecyclePose) =>
+      sampleTransitionLogicLayerVisualState(
+        compiled,
+        panel,
+        sampleTransitionLogicLifecycle(compiled, frame, 100, { ...lifecycle, contentAtHold: true }),
+        {},
+      ).transform;
+    expect(sample(125, incoming)).toMatchObject({ width: 400, x: 0 });
+    expect(sample(175, { ...incoming, phase: 'hold' })).toMatchObject({ width: 400, x: 25 });
+    // Out keeps the existing deterministic boundary freeze, but never replays authored Out.
+    expect(sample(225, outgoing)).toMatchObject({ width: 400, x: 50 });
+    expect(sample(250, outgoing)).toMatchObject({ width: 400, x: 50 });
+  });
+
   it('maps delayed and stretched coordinator segments to the exact authored timeline', () => {
     const compiled = descriptor();
     expect(sampleTransitionLogicLifecycle(compiled, 90, 100, incoming).frame).toBe(0);
