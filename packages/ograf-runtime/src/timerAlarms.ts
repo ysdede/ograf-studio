@@ -124,6 +124,29 @@ export function createClockTimerAlarmTracker(
       timestamp = at;
       return result;
     }
+    // Alarm-free clocks still need their current phase for definitions added later.
+    // Integrate that phase arithmetically rather than replaying empty loop cycles.
+    if (!alarms.length) {
+      const destination = value + (at - timestamp) * direction;
+      if (
+        boundary !== null &&
+        settings.endBehavior !== 'continue' &&
+        (destination - boundary) * direction >= 0
+      ) {
+        if (settings.endBehavior === 'loop') {
+          const span = (boundary - settings.initialValueMs) * direction;
+          const travelled = (destination - settings.initialValueMs) * direction;
+          run += Math.floor(travelled / span);
+          value = settings.initialValueMs + (travelled % span) * direction;
+          fired.clear();
+        } else {
+          value = boundary;
+          running = false;
+        }
+      } else value = destination;
+      timestamp = at;
+      return [];
+    }
     // Live resumption only needs the latest cycle; skip arbitrarily many old cycles arithmetically.
     if (coalesceExpired && settings.endBehavior === 'loop' && boundary !== null) {
       const span = (boundary - settings.initialValueMs) * direction;
@@ -228,8 +251,12 @@ export function createClockTimerAlarmTracker(
   return {
     advanceTo,
     command,
-    setAlarms(next: readonly ClockTimerAlarmDefinition[]) {
+    setAlarms(next: readonly ClockTimerAlarmDefinition[], pruneReleasedSubscriptions = false) {
       alarms = next;
+      if (pruneReleasedSubscriptions) {
+        const active = new Set(next.map(alarmKey));
+        for (const key of fired) if (!active.has(key)) fired.delete(key);
+      }
     },
     configureSettings(next: ClockTimerSettings) {
       settings = next;

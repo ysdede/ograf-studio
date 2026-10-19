@@ -139,7 +139,8 @@ state, and a draft with no actions remains editable but is omitted from executab
 
 Crossings fire once per run, including values skipped by a dropped frame or manual update.
 Reset/Restart rearm; Pause/Resume retain fired state. Reset alone does not run the timer or replay
-its alarms. Each runtime instance has independent latches. Live playback coalesces obsolete
+its alarms. Alarm actions keep the normal Rules persistence; add Reset/Restart custom-action
+Rules to restore warning/ending artwork when required. Each runtime instance has independent latches. Live playback coalesces obsolete
 warnings when a jump has already reached the final zero alarm; deterministic rendering rebuilds
 visual results at their actual scheduled times. Scrubbing must not send live operator commands.
 

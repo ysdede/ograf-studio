@@ -337,6 +337,42 @@ async function take(graphic: CoordinatedGraphicElement) {
 }
 
 describe('external Rules driven by retained shared timers', () => {
+  it('keeps simultaneous instances of the same template in different lanes independent', async () => {
+    const source = fixture();
+    source.definition.slots.push({ id: 'score', name: 'Score', order: 1 });
+    source.definition.states.push({
+      ...structuredClone(source.definition.states[0]!),
+      id: 'score-question',
+      name: 'Score question',
+      slotId: 'score',
+      templateId: 'question',
+      sharedValues: [],
+    });
+    const graphic = await create('realtime', false, source);
+    await take(graphic);
+    expect(
+      await graphic.customAction({
+        id: 'transition.take',
+        payload: { slotId: 'score', stateId: 'score-question' },
+        skipAnimation: true,
+      }),
+    ).toEqual({ statusCode: 200 });
+    await command(graphic, 'start');
+    await tick(250);
+    const counts = (field: string) =>
+      Object.values(graphic.getPlayoutSnapshot().slots).map((slot) => slot.current?.data[field]);
+    expect(counts('warning-clock-a')).toEqual([1, 1]);
+    expect(
+      await graphic.customAction({
+        id: 'transition.take',
+        payload: { slotId: 'score', stateId: 'score-question', data: { revision: 2 } },
+        skipAnimation: true,
+      }),
+    ).toEqual({ statusCode: 200 });
+    await tick(500);
+    expect(counts('warning-clock-a')).toEqual([1, 1]);
+    expect(counts('ending-clock-a')).toEqual([1, 1]);
+  });
   it('follows only canonical Start/Pause/Reset/Restart and disambiguates same-ID owners', async () => {
     const graphic = await create();
     await take(graphic);
@@ -576,16 +612,29 @@ describe('external Rules driven by retained shared timers', () => {
     const timer = source.sharedInstances[0]!.descriptor.layers[0]!.element;
     if (timer.type !== 'text' || !timer.clock) throw Error('Expected timer');
     timer.clock.initialValueMs = 5000;
-    source.templates[0]!.descriptor.layers.find((layer) => layer.id === 'warning-clock-a')!
-      .visualRules![0]!.actions.push({ type: 'custom-action',
-        actionId: clockTimerActionId('proxy-clock-a', 'restart') });
+    source.templates[0]!.descriptor.layers.find(
+      (layer) => layer.id === 'warning-clock-a',
+    )!.visualRules![0]!.actions.push({
+      type: 'custom-action',
+      actionId: clockTimerActionId('proxy-clock-a', 'restart'),
+    });
     const graphic = await create('non-realtime', false, source);
-    await graphic.setActionsSchedule({ schedule: [
-      { timestamp: 0, action: { type: 'customAction', params: {
-        id: 'transition.take', payload: { slotId: 'game', stateId: 'question' }, skipAnimation: true,
-      } } },
-      { timestamp: 0, action: { type: 'customAction', params: commandParams('start') } },
-    ] });
+    await graphic.setActionsSchedule({
+      schedule: [
+        {
+          timestamp: 0,
+          action: {
+            type: 'customAction',
+            params: {
+              id: 'transition.take',
+              payload: { slotId: 'game', stateId: 'question' },
+              skipAnimation: true,
+            },
+          },
+        },
+        { timestamp: 0, action: { type: 'customAction', params: commandParams('start') } },
+      ],
+    });
     expect(await graphic.goToTime({ timestamp: 0 })).toMatchObject({
       statusMessage: expect.stringContaining('Rules playout cycle stopped'),
     });

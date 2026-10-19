@@ -211,11 +211,20 @@ describe('timer alarm executable export contract', () => {
         );
       expect(result.mainJs).toContain('"thresholdMs":5000');
       expect(result.mainJs).toContain('"thresholdMs":0');
-      expect(result.manifest.customActions?.map((action) => action.id)).toEqual(
-        manual
-          ? ['transition.take', 'transition.out', 'transition.clear']
-          : ['transition.take', 'transition.out', 'transition.clear', 'template.action'],
-      );
+      expect(result.manifest.customActions?.map((action) => action.id)).toEqual([
+        'transition.take',
+        'transition.out',
+        'transition.clear',
+        'template.action',
+      ]);
+      const control = result.manifest.customActions!.find(
+        (action) => action.id === 'template.action',
+      )!;
+      const validateAction = ajv.compile(control.schema!);
+      for (const command of ['start', 'pause', 'reset', 'restart'] as const)
+        expect(
+          validateAction({ slotId: 'game', actionId: clockTimerActionId(timer.id, command) }),
+        ).toBe(!manual || command === 'reset' || command === 'restart');
       expect(JSON.stringify(result.manifest.customActions)).not.toContain('timer-alarm');
       expect(input).toEqual(before);
     },
@@ -288,6 +297,17 @@ describe('timer alarm executable export contract', () => {
       sourceLayerId: timer.id,
       instanceId: 'retained-timer',
     });
+    const control = result.manifest.customActions!.find(
+      (action) => action.id === 'template.action',
+    )!;
+    const validateAction = ajv.compile(control.schema!);
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const)
+      expect(
+        validateAction({
+          slotId: 'game',
+          actionId: clockTimerActionId(instance.layerIds[timer.id]!, command),
+        }),
+      ).toBe(command === 'reset' || command === 'restart');
     expect(
       validateOfficialManifest(result.manifest),
       JSON.stringify(validateOfficialManifest.errors),

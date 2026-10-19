@@ -14,6 +14,7 @@ import {
   isMediaPaint,
   transitionLogicErrors,
   type ComponentDefinition,
+  type ClockTimerCommand,
   type Composition,
   type LayerVisualRule,
   type Project,
@@ -510,10 +511,14 @@ function coordinatedCommandTargets(descriptor: CompiledTransitionLogicDescriptor
       collection.capacity > 0 ? collection.prototypeLayers : [],
     ),
   ];
-  const executableTimer = (layer: ReturnType<typeof layersFor>[number] | undefined) =>
+  const executableTimer = (
+    layer: ReturnType<typeof layersFor>[number] | undefined,
+    command: ClockTimerCommand,
+  ) =>
     layer?.element.type === 'text' &&
-    layer.element.clock?.source === 'automatic' &&
-    layer.element.clock.mode !== 'clock';
+    !!layer.element.clock &&
+    layer.element.clock.mode !== 'clock' &&
+    (layer.element.clock.source === 'automatic' || command === 'reset' || command === 'restart');
   for (const slot of [...descriptor.definition.slots].sort((a, b) => a.order - b.order)) {
     const actionLabels = new Map<string, Set<string>>();
     const loopLabels = new Map<string, Set<string>>();
@@ -544,9 +549,9 @@ function coordinatedCommandTargets(descriptor: CompiledTransitionLogicDescriptor
                   .descriptor,
               ).find((candidate) => candidate.id === sharedLink.sourceLayerId)
             : layers.find((candidate) => candidate.id === clock.layerId);
-          // System clocks and manual data feeds deliberately ignore timer commands. Resolve
-          // hidden shared proxies to the retained source; collections target every live row.
-          if (!executableTimer(layer)) continue;
+          // Manual Reset/Restart rearm alarms without changing the external value. Start/Pause
+          // cannot advance an external feed. Resolve shared proxies to their retained source.
+          if (!executableTimer(layer, clock.command)) continue;
           if (sharedLink) {
             const key = JSON.stringify([
               sharedLink.instanceId,
@@ -580,7 +585,10 @@ function coordinatedCommandTargets(descriptor: CompiledTransitionLogicDescriptor
         const clock = parseClockTimerActionId(action.id);
         if (
           clock &&
-          executableTimer(layers.find((layer) => layer.id === clock.layerId)) &&
+          executableTimer(
+            layers.find((layer) => layer.id === clock.layerId),
+            clock.command,
+          ) &&
           relatedTemplates.some(
             ({ template }) =>
               !sharedTimerAliases
@@ -772,7 +780,7 @@ function operatorReadme(
     '',
     'The coordinator owns transition timing and plays authored per-layer IN and OUT tracks around the first on-air Step. Shaders, Text FX, clocks, masks, effects, data bindings and independent loops remain active. Loop groups support a data-controlled hold and pause/resume/next commands. Rules can run Take, Update, Out and Clear against lanes, respecting timing and dependencies. Template custom actions can trigger Rules and Text FX. Local data-writing actions and animated rule properties run on the shared frame clock, including delayed actions and deterministic replay. Template-specific later-step playback, audio/media cues, timeline/shader clips and custom-action loop activation remain unsupported; export refuses these actions.',
     '',
-    'Automatic count-up/count-down timers expose their existing clock:<encoded layer ID>:start, :pause, :reset and :restart actions through template.action. Start continues from the current value; Pause holds it; Reset returns to the initial value and stops; Restart returns to the initial value and runs. Commands reach retained shared timers and every live runtime-collection row without restarting unrelated timers. System clocks keep reading their automatic time source; manual clocks/timers keep using bound data and intentionally ignore timer commands, so these inert targets are omitted from the controls.',
+    'Automatic count-up/count-down timers expose their existing clock:<encoded layer ID>:start, :pause, :reset and :restart actions through template.action. Start continues from the current value; Pause holds it; Reset returns to the initial value and stops; Restart returns to the initial value and runs. Manual count-up/count-down timers expose Reset and Restart to rearm alarms without changing the bound value; Start and Pause are omitted because only external updates advance the feed. Commands reach retained shared timers and every live runtime-collection row without restarting unrelated timers. System clocks keep reading their time source and are omitted from timer controls.',
     '',
     'For non-real-time output, setActionsSchedule records OGraf actions with millisecond timestamps and goToTime evaluates the complete schedule deterministically. Send image/media URLs as absolute URLs or package-relative resource paths from this archive; paths are resolved against main.js, including nested data fields and scheduled actions.',
     '',

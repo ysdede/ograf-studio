@@ -1078,8 +1078,8 @@ Pause/Resume/Next controls in Preview & Export.
 Generated clock/timer Start, Pause, Reset and Restart commands are available through
 `template.action`. The dropdown labels identify the template and timer; take that template on
 air before issuing its command. Start resumes, Pause holds the value, Reset restores the initial
-value and pauses, and Restart restores it and runs. System clocks and manual data sources ignore
-timer commands. These commands keep the existing transition timing and dependencies; their
+value and pauses, and Restart restores it and runs. System clocks ignore timer commands. Manual
+Reset/Restart rearms alarms without replacing the feed. These commands keep transition timing and dependencies; their
 non-real-time event times replay deterministically during seeks.
 Choose **Authored animation** as the transition style to use those layer tracks without an
 additional whole-graphic fade. Existing Dissolve, Slide and Wipe styles keep their chosen overlay motion.

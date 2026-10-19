@@ -130,6 +130,52 @@ describe('timer alarm raw-value latches', () => {
     ]);
   });
 
+  it('releases removed subscription latches while preserving active identities', () => {
+    const tracker = createClockTimerAlarmTracker(
+      {
+        ...countdown,
+        source: 'manual',
+        manualValue: 10000,
+      },
+      alarms,
+    );
+    expect(
+      tracker.command({ timestamp: 1, command: 'set-value', value: 4000 }).map((event) => event.id),
+    ).toEqual(['warning']);
+    tracker.setAlarms(alarms);
+    tracker.command({ timestamp: 2, command: 'set-value', value: 10000 });
+    expect(tracker.command({ timestamp: 3, command: 'set-value', value: 4000 })).toEqual([]);
+    tracker.setAlarms([], true);
+    tracker.command({ timestamp: 4, command: 'set-value', value: 10000 });
+    tracker.setAlarms(alarms);
+    expect(
+      tracker.command({ timestamp: 5, command: 'set-value', value: 4000 }).map((event) => event.id),
+    ).toEqual(['warning']);
+  });
+
+  it('preserves an authored alarm latch across disable/re-enable until Reset', () => {
+    const tracker = createClockTimerAlarmTracker(
+      {
+        ...countdown,
+        source: 'manual',
+        manualValue: 10000,
+      },
+      alarms,
+    );
+    expect(
+      tracker.command({ timestamp: 1, command: 'set-value', value: 4000 }).map((event) => event.id),
+    ).toEqual(['warning']);
+    tracker.setAlarms([]);
+    tracker.command({ timestamp: 2, command: 'set-value', value: 10000 });
+    tracker.setAlarms(alarms);
+    expect(tracker.command({ timestamp: 3, command: 'set-value', value: 4000 })).toEqual([]);
+    tracker.command({ timestamp: 4, command: 'reset' });
+    tracker.command({ timestamp: 5, command: 'set-value', value: 10000 });
+    expect(
+      tracker.command({ timestamp: 6, command: 'set-value', value: 4000 }).map((event) => event.id),
+    ).toEqual(['warning']);
+  });
+
   it('fires an automatic start exactly on its threshold, but not a manual initial value or Reset', () => {
     const tracker = createClockTimerAlarmTracker(
       { ...countdown, initialValueMs: 5000 },
@@ -168,6 +214,24 @@ describe('timer alarm raw-value latches', () => {
     expect(() => clockTimerAlarmEventsAtTime(loop, [alarms[1]!], 20000)).toThrow(
       'Timer alarm replay exceeded 10000 events.',
     );
+  });
+
+  it('skips empty loop histories in constant time and retains phase for alarms added later', () => {
+    const loop = { ...countdown, initialValueMs: 1, endBehavior: 'loop' as const };
+    expect(clockTimerAlarmEventsAtTime(loop, [], 1_000_000_000_000)).toEqual([]);
+    const tracker = createClockTimerAlarmTracker(loop, []);
+    expect(tracker.advanceTo(1_000_000_000_000)).toEqual([]);
+    tracker.setAlarms([{ id: 'half', thresholdMs: 0.5, direction: 'down' }]);
+    expect(tracker.advanceTo(1_000_000_000_000.5)).toEqual([
+      { id: 'half', timestamp: 1_000_000_000_000.5, valueMs: 0.5, run: 1_000_000_000_000 },
+    ]);
+    expect(() =>
+      clockTimerAlarmEventsAtTime(
+        loop,
+        [{ id: 'wrong-way', thresholdMs: 0.5, direction: 'up' }],
+        1_000_000_000_000,
+      ),
+    ).toThrow('Timer alarm replay exceeded 10000 events.');
   });
 
   it('fires independently in each loop and count-up run', () => {

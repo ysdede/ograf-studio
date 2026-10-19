@@ -210,7 +210,7 @@
     {
       "name": "ograf_get_timeline",
       "title": "Get OGraf property timeline",
-      "description": "Read tracks/lifecycle/loops by layerIds. Easing belongs to the incoming segment.",
+      "description": "Read layer tracks/lifecycle/loops. Easing applies to the incoming segment.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -231,7 +231,7 @@
     {
       "name": "ograf_sample_tracks",
       "title": "Sample resolved OGraf layer geometry",
-      "description": "Sample geometry/lights/patterns without a browser; loopElapsedFrame is absolute on-air time.",
+      "description": "Sample geometry/lights/patterns; loopElapsedFrame is absolute on-air time. No browser.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1632,8 +1632,19 @@
                               "play",
                               "step",
                               "stop",
-                              "custom-action"
+                              "custom-action",
+                              "timer-alarm"
                             ]
+                          },
+                          "timerAlarm": {
+                            "type": "object",
+                            "properties": {
+                              "sourceLayerId": { "$ref": "#/$defs/3" },
+                              "thresholdMs": { "$ref": "#/$defs/k" },
+                              "direction": { "enum": ["up", "down"] }
+                            },
+                            "required": ["sourceLayerId", "thresholdMs", "direction"],
+                            "additionalProperties": false
                           },
                           "fieldId": { "type": "string" },
                           "sourcePath": { "$ref": "#/$defs/a" },
@@ -2786,7 +2797,7 @@
     {
       "name": "ograf_measure_text",
       "title": "Measure OGraf text in the browser",
-      "description": "Measure browser text fitting/overflow/clipping at a frame.",
+      "description": "Measure browser text fit/overflow/clipping at frame.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3139,7 +3150,7 @@
     {
       "name": "ograf_get_template_set",
       "title": "Inspect the open template set",
-      "description": "Read editor set, shared settings and revision. Projects opt-in; use templateIds or offset/limit for large sets.",
+      "description": "Read set/revision/defaults; projects opt-in. Filter templateIds or page offset/limit.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3165,7 +3176,7 @@
     {
       "name": "ograf_update_template_set",
       "title": "Manage templates and shared set defaults",
-      "description": "Apply a set command with opaque expectedRevision from get_template_set; confirm removal/replacement. File dialogs use UI.",
+      "description": "Apply set command using get_template_set revision. Confirm removal/replacement; file pickers use UI.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3577,7 +3588,7 @@
     {
       "name": "ograf_get_playout",
       "title": "Inspect Studio live playout",
-      "description": "Read the live coordinator session, opaque revision, available states and per-slot readiness/current/pending/errors. Does not load or change output.",
+      "description": "Read coordinator revision, states and lane readiness/current/pending/errors; never mutates output.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -3594,7 +3605,7 @@
     {
       "name": "ograf_control_playout",
       "title": "Control Studio live playout",
-      "description": "Load/unload the open set or prepare/take/update/out/clear a slot. template-action {slotId,actionId,data?} runs an authored action or generated clock/timer command on that on-air template; read templates.customActions for IDs. Requires playout expectedRevision and unique requestId. Returns admission status; read playout for completion. Omit take stateId to take prepared data; update stateId optionally guards the active state. Parent Out/Clear also takes dependent slots off air and resets their activation intent, preserving editorial data; parent Take never revives them. Preserve requestId after uncertain results; never retry automatically with a fresh ID.",
+      "description": "Playout: load/unload set; prepare/take/update/out/clear lane. template-action {slotId,actionId,data?}: on-air authored/clock command (templates.customActions IDs). Use playout revision + unique requestId; read status for completion. Take: omit stateId for prepared; Update: stateId guards active. Parent Out/Clear takes dependents Off and resets intent, keeping data; Take never restores them. Uncertain result: reuse requestId, never fresh retry.",
       "inputSchema": {
         "type": "object",
         "properties": {

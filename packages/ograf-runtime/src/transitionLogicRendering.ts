@@ -627,7 +627,15 @@ export function mountTransitionLogicComposition(options: {
             })),
           );
         const alarms = [...compiledTimerAlarms(descriptor.layers, id), ...forwarded];
-        if (!alarms.length) continue;
+        const active = new Set(
+          alarms.map((alarm) => JSON.stringify([alarm.ownerLayerId, alarm.id])),
+        );
+        for (const key of clock.firedAlarms.keys())
+          if (!active.has(key)) clock.firedAlarms.delete(key);
+        if (!alarms.length) {
+          clock.alarmPlayback?.tracker.setAlarms([], true);
+          continue;
+        }
         let playback = clock.alarmPlayback;
         const previousTime = playback?.timestamp ?? 0;
         if (
@@ -642,7 +650,7 @@ export function mountTransitionLogicComposition(options: {
             eventCount: clock.events.length,
           };
         }
-        playback.tracker.setAlarms(alarms);
+        playback.tracker.setAlarms(alarms, true);
         const crossings = [];
         while (
           playback.eventIndex < clock.events.length &&

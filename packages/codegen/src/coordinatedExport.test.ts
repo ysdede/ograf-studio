@@ -622,9 +622,20 @@ describe('coordinated news export', () => {
         actionId: control.properties.actionId.default,
       }),
     ).toBe(true);
-    expect(lowerThird.enum.join(' ')).not.toMatch(/manual-feed|wall-clock|guide-timer/);
+    for (const command of ['reset', 'restart'] as const) {
+      const id = clockTimerActionId('manual-feed', command);
+      expect(lowerThird.enum).toContain(id);
+      expect(validateAction({ slotId: 'lower-third', actionId: id })).toBe(true);
+      expect(tickerActions.enum).not.toContain(id);
+    }
+    for (const command of ['start', 'pause'] as const)
+      expect(lowerThird.enum).not.toContain(clockTimerActionId('manual-feed', command));
+    expect(lowerThird.enum.join(' ')).not.toMatch(/wall-clock|guide-timer/);
     const guide = result.resources.find((resource) => resource.path === 'README.md')!.data;
     expect(guide).toContain('Reset returns to the initial value and stops');
+    expect(guide).toContain(
+      'Manual count-up/count-down timers expose Reset and Restart to rearm alarms without changing the bound value',
+    );
     expect(guide).not.toContain('timer start/pause/reset actions remain unavailable');
     expect(input).toEqual(before);
   });

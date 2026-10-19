@@ -984,7 +984,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           link.layerId,
           canonical,
           link.sourceLayerId,
-          JSON.stringify([template.id, link.layerId]),
+          JSON.stringify([slotId, selection.instanceId, template.id, link.layerId]),
         );
     }
     if (

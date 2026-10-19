@@ -2019,7 +2019,7 @@ export function createOGrafToolRecords(
             exportControl:
               'Exported data is {slots:{[slotId]:{stateId,data}}}; empty stateId is Off. Standard play/stop control selected states/all slots. Custom actions: transition.take {slotId,stateId,data?}, transition.out {slotId}, transition.clear {slotId?}, template.action {slotId,actionId,data?}, loop.pause/resume/next {slotId,groupId}. Labeled GDD selects have matching defaults; allOf if/then narrows stateId to that lane plus Off. Target selects union executable authored actions, generated clock/timer commands or timed loop groups across relevant states; lane lists exclude lanes without targets. Commands/durations are omitted when no targets exist. Runtime validates the current on-air template. Filtering/reset requires a conditional-aware host; other controllers show flat unions and must select matching IDs. Clear defaults to one lane; API omission still clears all. Non-real-time packages accept scheduled actions and goToTime; the operator guide lists IDs. A standard manifest PNG thumbnail is generated before exact-artifact certification.',
             exportLimits:
-              'Recipe contentMotion fade/slide/wipe uses first on-air poses; authored samples each template layer lifecycle motion across its incoming/outgoing phase. Independent layoutPhase controls reservation timing, with additive layout rules. Live loops/text/clock effects supported; matching output dimensions/frame rates required. Coordinated Rules supports data/change, pointer/once-per-entry hover, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Authored template actions, Text FX and generated clock:<encodedLayerId>:start/pause/reset/restart commands use template.action {slotId,actionId,data?} on the active lane. Automatic count-up/down timers use the shared playout clock and deterministic non-real-time event replay; system-clock/manual sources ignore timer commands. Pointer input requires real time. Audio/media cues, shader/media Rule side effects, custom-action loop activation and later-step loops are rejected. Preserve .ogs source: coordinated packages cannot be reverse-imported as editable sets.',
+              'Recipe contentMotion fade/slide/wipe uses first on-air poses; authored samples each template layer lifecycle motion across its incoming/outgoing phase. Independent layoutPhase controls reservation timing, with additive layout rules. Live loops/text/clock effects supported; matching output dimensions/frame rates required. Coordinated Rules supports data/change, pointer/once-per-entry hover, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Authored template actions, Text FX and generated clock:<encodedLayerId>:start/pause/reset/restart commands use template.action {slotId,actionId,data?} on the active lane. Automatic count-up/down timers use the shared playout clock and deterministic non-real-time event replay; system clocks ignore commands; manual Reset/Restart rearm alarms without replacing the feed. Pointer input requires real time. Audio/media cues, shader/media Rule side effects, custom-action loop activation and later-step loops are rejected. Preserve .ogs source: coordinated packages cannot be reverse-imported as editable sets.',
           },
           revision:
             'Opaque editor-session token, distinct from numeric project revisions; re-read after conflicts.',
@@ -3401,8 +3401,7 @@ export function createOGrafToolRecords(
     'ograf_get_timeline',
     {
       title: 'Get OGraf property timeline',
-      description:
-        'Read tracks/lifecycle/loops by layerIds. Easing belongs to the incoming segment.',
+      description: 'Read layer tracks/lifecycle/loops. Easing applies to the incoming segment.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3439,7 +3438,7 @@ export function createOGrafToolRecords(
     {
       title: 'Sample resolved OGraf layer geometry',
       description:
-        'Sample geometry/lights/patterns without a browser; loopElapsedFrame is absolute on-air time.',
+        'Sample geometry/lights/patterns; loopElapsedFrame is absolute on-air time. No browser.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -4276,7 +4275,7 @@ export function createOGrafToolRecords(
     'ograf_measure_text',
     {
       title: 'Measure OGraf text in the browser',
-      description: 'Measure browser text fitting/overflow/clipping at a frame.',
+      description: 'Measure browser text fit/overflow/clipping at frame.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -4937,7 +4936,7 @@ export function createOGrafToolRecords(
     {
       title: 'Inspect the open template set',
       description:
-        'Read editor set, shared settings and revision. Projects opt-in; use templateIds or offset/limit for large sets.',
+        'Read set/revision/defaults; projects opt-in. Filter templateIds or page offset/limit.',
       inputSchema: {
         includeProjects: z.boolean().default(false),
         templateIds: z.array(z.string().min(1).max(256)).max(256).optional(),
@@ -4965,7 +4964,7 @@ export function createOGrafToolRecords(
     {
       title: 'Manage templates and shared set defaults',
       description:
-        'Apply a set command with opaque expectedRevision from get_template_set; confirm removal/replacement. File dialogs use UI.',
+        'Apply set command using get_template_set revision. Confirm removal/replacement; file pickers use UI.',
       inputSchema: {
         expectedRevision: z.string().min(1),
         operation: templateSetOperationSchema,
@@ -4991,7 +4990,7 @@ export function createOGrafToolRecords(
     {
       title: 'Inspect Studio live playout',
       description:
-        'Read the live coordinator session, opaque revision, available states and per-slot readiness/current/pending/errors. Does not load or change output.',
+        'Read coordinator revision, states and lane readiness/current/pending/errors; never mutates output.',
       inputSchema: {},
       annotations: readOnly,
     },
@@ -5006,7 +5005,7 @@ export function createOGrafToolRecords(
     {
       title: 'Control Studio live playout',
       description:
-        'Load/unload the open set or prepare/take/update/out/clear a slot. template-action {slotId,actionId,data?} runs an authored action or generated clock/timer command on that on-air template; read templates.customActions for IDs. Requires playout expectedRevision and unique requestId. Returns admission status; read playout for completion. Omit take stateId to take prepared data; update stateId optionally guards the active state. Parent Out/Clear also takes dependent slots off air and resets their activation intent, preserving editorial data; parent Take never revives them. Preserve requestId after uncertain results; never retry automatically with a fresh ID.',
+        'Playout: load/unload set; prepare/take/update/out/clear lane. template-action {slotId,actionId,data?}: on-air authored/clock command (templates.customActions IDs). Use playout revision + unique requestId; read status for completion. Take: omit stateId for prepared; Update: stateId guards active. Parent Out/Clear takes dependents Off and resets intent, keeping data; Take never restores them. Uncertain result: reuse requestId, never fresh retry.',
       inputSchema: {
         expectedRevision: z.string().min(1).max(256),
         requestId: z.string().min(1).max(256),
