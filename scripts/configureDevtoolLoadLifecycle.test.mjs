@@ -229,10 +229,9 @@ test('an old non-realtime seek cannot consume or reset the replacement seek queu
     loadLayerGraphic,
     ResourceProvider: { loadGraphicModule: async (path) => module(path) },
   };
-  const source = patchDevtoolLayerLoads(upstream.layer + '\n' + upstream.seek).replace(
-    /^import .*\n/gm,
-    '',
-  );
+  const source = patchDevtoolLayerLoads(
+    upstream.layer + '\n' + upstream.seek + '\n' + upstream.schedule,
+  ).replace(/^import .*\n/gm, '');
   runInNewContext(
     `class Layer { async _handleError(_,fn) { return fn(); } ${source} } this.Layer = Layer`,
     context,
@@ -277,6 +276,98 @@ function rendererClass() {
   );
   return context.Renderer;
 }
+
+function scheduleLayer(patched = true) {
+  const env = environment();
+  const context = {
+    document: env.document,
+    console: { log() {}, error() {} },
+    clearLayerGraphic,
+    loadLayerGraphic,
+    ResourceProvider: { loadGraphicModule: async (path) => module(path) },
+  };
+  const original = upstream.layer + '\n' + upstream.seek + '\n' + upstream.schedule;
+  const source = (patched ? patchDevtoolLayerLoads(original) : original).replace(
+    /^import .*\n/gm,
+    '',
+  );
+  runInNewContext(
+    `class Layer { async _handleError(_,fn) { return fn(); } ${source} } this.Layer = Layer`,
+    context,
+  );
+  const layer = new context.Layer();
+  layer.shadowRoot = env.host;
+  return layer;
+}
+
+test('schedule changes invalidate cached timestamps so reloading at a nonzero playhead paints', async () => {
+  for (const patched of [false, true]) {
+    const layer = scheduleLayer(patched);
+    await layer.loadGraphic({ ...settings, realtime: false }, 'fixture', {});
+    let scheduled = false;
+    const frames = [];
+    layer.currentGraphic.element.goToTime = async () => frames.push(scheduled ? 'on' : 'off');
+    layer.currentGraphic.element.setActionsSchedule = async ({ schedule }) => {
+      assert.equal(schedule.length, 1, 'Initial Data remains a host concern');
+      scheduled = true;
+    };
+    await layer.goToTime(14000);
+    await layer.setActionsSchedule([
+      { timestamp: 0, action: { type: 'initialData', params: { data: {} } } },
+      { timestamp: 0, action: { type: 'playAction', params: {} } },
+    ]);
+    await layer.goToTime(14000);
+    assert.deepEqual(frames, patched ? ['off', 'on'] : ['off']);
+  }
+});
+
+test('a schedule edit while an old sample is pending replays the same timestamp after it settles', async () => {
+  const layer = scheduleLayer();
+  await layer.loadGraphic({ ...settings, realtime: false }, 'fixture', {});
+  const firstFrame = deferred();
+  const frames = [];
+  layer.currentGraphic.element.goToTime = async ({ timestamp }) => {
+    frames.push(timestamp);
+    if (frames.length === 1) await firstFrame.promise;
+  };
+  layer.currentGraphic.element.setActionsSchedule = async () => {};
+  const first = layer.goToTime(14000);
+  await layer.setActionsSchedule([{ timestamp: 0, action: { type: 'playAction', params: {} } }]);
+  const current = layer.goToTime(14000);
+  firstFrame.resolve();
+  await first;
+  await current;
+  assert.deepEqual(frames, [14000, 14000]);
+  assert.equal(layer.isSeeking, false);
+});
+
+test('an old schedule completion cannot invalidate the replacement instance timestamp cache', async () => {
+  const layer = scheduleLayer();
+  await layer.loadGraphic({ ...settings, realtime: false }, 'old', {});
+  const scheduled = deferred();
+  layer.currentGraphic.element.setActionsSchedule = () => scheduled.promise;
+  const old = layer.setActionsSchedule([]);
+  await layer.loadGraphic({ ...settings, realtime: false }, 'new', {});
+  const frames = [];
+  layer.currentGraphic.element.goToTime = async ({ timestamp }) => frames.push(timestamp);
+  await layer.goToTime(14000);
+  scheduled.resolve();
+  await old;
+  assert.equal(layer.lastGoToTime, 14000);
+  await layer.goToTime(14000);
+  assert.deepEqual(frames, [14000]);
+});
+
+test('a rejected schedule preserves its real error and the previously valid sample cache', async () => {
+  const layer = scheduleLayer();
+  await layer.loadGraphic({ ...settings, realtime: false }, 'fixture', {});
+  layer.lastGoToTime = 14000;
+  layer.currentGraphic.element.setActionsSchedule = async () => {
+    throw new Error('Invalid schedule');
+  };
+  await assert.rejects(layer.setActionsSchedule([]), /Invalid schedule/);
+  assert.equal(layer.lastGoToTime, 14000);
+});
 
 test('renderer does not drop rapid loads and stale clear/load completions do not overwrite its state', async () => {
   const first = deferred();
@@ -399,7 +490,7 @@ test('a superseded manifest fetch cannot publish stale schema or action metadata
 
 test('patches are repeatable, preserve CRLF and fail closed on changed lifecycle source', () => {
   for (const [transform, source] of [
-    [patchDevtoolLayerLoads, upstream.layer + upstream.seek],
+    [patchDevtoolLayerLoads, upstream.layer + upstream.seek + upstream.schedule],
     [patchDevtoolRendererLoads, upstream.rendererLoad + upstream.rendererClear],
     [patchDevtoolReloadRequests, upstream.manifest + upstream.reload + upstream.trigger],
   ]) {

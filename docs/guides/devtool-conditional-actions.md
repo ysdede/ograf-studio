@@ -101,6 +101,14 @@ load finishes. Delayed cleanup only touches its own instance. Previous
 non-real-time seeks cannot consume or reset the replacement's seek queue.
 Dynamic imports themselves are browser-managed and cannot be canceled.
 
+After a non-real-time schedule changes, the integration invalidates the current
+instance's cached seek timestamp. A fresh preview can be sampled while its
+schedule is still empty during reload; replaying the same timestamp after the
+schedule arrives must paint the scheduled graphics. Verify the visible frame at
+the same playhead after a schedule edit, reload, or duration change, including a
+nonzero timestamp. A pending sample retains its queue, and a superseded schedule
+completion cannot invalidate a replacement instance's cache.
+
 The regression suite reproduces the original duplicate-host failure using the
 upstream lifecycle excerpts, and checks delayed imports, loads, disposals,
 manifest responses, failures, and seek queues. The script backs up changed
@@ -181,8 +189,9 @@ await graphic.customAction({
 Copy actual lane and action IDs from the package's operator guide. Commands are
 validated against the current on-air template; the static dropdown can include
 commands from other templates in the same lane. An unavailable target is rejected
-without changing the active graphics. System-clock mode and externally fed manual
-values intentionally ignore timer commands. Automatic timers retain their format,
+without changing the active graphics. System-clock mode ignores timer commands.
+For manual timers with alarms, the exported Reset and Restart commands rearm alarm
+latches while the external feed keeps its value. Automatic timers retain their format,
 limits, end behavior, bindings, paints and update Text FX. Commands do not alter
 transition timing or dependencies.
 

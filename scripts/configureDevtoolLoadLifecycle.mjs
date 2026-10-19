@@ -56,6 +56,19 @@ const patched = {
       '\t\t})().finally(() => {',
       '\t\t})().finally(() => {\n\t\t\tif (this.currentGraphic !== seekGraphic) return',
     ),
+  schedule: `\tasync setActionsSchedule(schedule) {
+\t\tconst scheduleGraphic = this.currentGraphic
+\t\tif (!scheduleGraphic) return
+\t\tconst actionsOnly = Array.isArray(schedule) ? schedule.filter((item) => item.action?.type !== 'initialData') : []
+\t\treturn this._handleError('setActionsSchedule', async () => {
+\t\t\tconsole.log('setActionsSchedule', actionsOnly)
+\t\t\tconst result = await scheduleGraphic.element.setActionsSchedule({ schedule: actionsOnly })
+\t\t\t// The same timestamp represents different output after the schedule changes.
+\t\t\t// Preserve an in-flight seek's queue, but force its next sample to replay.
+\t\t\tif (this.currentGraphic === scheduleGraphic) this.lastGoToTime = undefined
+\t\t\treturn result
+\t\t})
+\t}`,
   rendererLoad: original.rendererLoad
     .replace(/\t\tif \(this.graphicState === 'pre-load'\) \{[\s\S]*?\n\t\t\}\n/, '')
     .replace(
@@ -124,7 +137,7 @@ function patch(source, keys) {
 }
 
 export function patchDevtoolLayerLoads(source) {
-  let output = patch(source, ['layer', 'seek']);
+  let output = patch(source, ['layer', 'seek', 'schedule']);
   const line = "import { clearLayerGraphic, loadLayerGraphic } from './graphicLoadLifecycle.js'";
   if (!output.includes(line)) output = line + (output.includes('\r\n') ? '\r\n' : '\n') + output;
   return output;

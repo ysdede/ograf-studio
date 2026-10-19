@@ -53,7 +53,9 @@ an obsolete warning.
 Export the set as a coordinated `.ograf.zip` with the **dual** profile for
 real-time playback and deterministic non-real-time sampling in OGraf Devtool.
 The package contains the three states in the **Game timer** lane, their linked
-Rules, and generated clock Start/Pause/Reset/Restart actions.
+Rules, and generated timer actions. Automatic timers expose **Start**, **Pause**,
+**Reset** and **Restart**. The manual timer exposes **Reset** and **Restart** only;
+its external feed controls the value and does not need Start/Pause commands.
 
 In Devtool, select the lane/state under **Take / update a slot**, then use **Run an
 on-air template action** for the timer commands. Before sending data with the main

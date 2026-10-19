@@ -159,3 +159,7 @@ graphic instance must load from the same packaged resources and cleanly dispose 
 the primary preview. For remote packages, reopen via the exact manifest URL if folder discovery is
 unsupported; do not change the manifest's public-internet permissions merely because a local test
 server uses a separate loopback port. Separate viewer/remote-loading failures from template defects.
+For non-realtime Devtool testing, verify the visible frame again at the same timestamp after a
+schedule edit, reload, or duration change, including a nonzero playhead. Its seek cache must allow
+the changed schedule to replay. Use the maintained Devtool load-lifecycle integration when needed;
+official schemas, validators, and lifecycle checkers remain unchanged.

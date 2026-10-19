@@ -1465,3 +1465,7 @@ proportions, with black margins where needed.
   and test the exported package with your target player.
 - Large embedded assets can exhaust browser storage. Save editable source regularly.
 - Browser certification and visual captures require a responsive Studio window.
+- For official OGraf Devtool tests, follow the [local integration guide](guides/devtool-conditional-actions.md).
+  In non-real-time mode, verify the visible frame at the same playhead after editing a schedule,
+  reloading, or changing duration. The maintained integration refreshes cached samples after a
+  schedule change, including when the playhead is already at a nonzero time.
