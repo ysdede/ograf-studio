@@ -38,6 +38,8 @@ const mock = vi.hoisted(() => {
     querySelectorAll() {
       return [];
     }
+    addEventListener() {}
+    removeEventListener() {}
     remove() {
       if (this.parent)
         this.parent.children = this.parent.children.filter((child) => child !== this);
@@ -153,6 +155,175 @@ function mount(
 beforeEach(() => vi.clearAllMocks());
 
 describe('coordinated composition rendering', () => {
+  it('schedules two timer alarms once per run and retains latches across data snapshots', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-down',
+          initialValueMs: 10000,
+          autoStart: true,
+          endBehavior: 'stop',
+        }),
+      }),
+    );
+    timer.id = 'timer';
+    timer.visualRules = [5000, 0].map((threshold) => ({
+      id: `alarm-${threshold}`,
+      name: `Alarm ${threshold}`,
+      enabled: true,
+      trigger: 'timer-alarm',
+      timerAlarm: { sourceLayerId: timer.id, thresholdMs: threshold, direction: 'down' },
+      dataKey: '',
+      sourcePath: [],
+      operator: 'equals',
+      actions: [
+        {
+          type: 'set-data',
+          fieldId: 'status',
+          dataKey: 'status',
+          mode: 'set',
+          value: threshold === 0 ? 'TIME UP' : 'WARNING',
+        },
+      ],
+    }));
+    const work: TransitionLogicRuleWork[] = [];
+    const changed = vi.fn();
+    const rendered = mount([timer], {
+      deterministic: true,
+      scheduleRule: (entry) => work.push(entry),
+      ruleDataChanged: changed,
+    });
+    await rendered.ready;
+    rendered.setOnAir(true, 50);
+    rendered.render(50, [], false);
+    expect(rendered.nextAlarmFrame!(50)).toBe(300);
+    rendered.render(300, [], false);
+    expect(work).toHaveLength(1);
+    expect(work.shift()!.frame).toBe(300);
+    rendered.render(300, [], false);
+    expect(work).toHaveLength(0);
+    rendered.render(550, [], false);
+    expect(work).toHaveLength(1);
+    expect(work[0]!.frame).toBe(550);
+    work.shift()!.run();
+    expect(changed).toHaveBeenLastCalledWith({ status: 'TIME UP' }, 550);
+    const next = mount([timer], {
+      startFrame: 600,
+      deterministic: true,
+      scheduleRule: (entry) => work.push(entry),
+    });
+    next.inheritRules(rendered, {});
+    next.setOnAir(true, 600);
+    next.render(650, [], false);
+    expect(work).toHaveLength(0);
+    next.customAction!(clockTimerActionId(timer.id, 'restart'), 650);
+    next.render(900, [], false);
+    expect(work).toHaveLength(1);
+    expect(work[0]!.frame).toBe(900);
+    rendered.dispose();
+    next.dispose();
+  });
+
+  it('replays externally fed alarm crossings in travel order and live expiry skips obsolete warnings', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-down',
+          source: 'manual',
+          manualValue: 6000,
+        }),
+      }),
+    );
+    timer.bindings = [{ dataKey: 'remaining', targetProperty: 'clock.manualValue' }];
+    timer.visualRules = [0, 5000].map((threshold) => ({
+      id: `alarm-${threshold}`,
+      name: `Alarm ${threshold}`,
+      enabled: true,
+      trigger: 'timer-alarm',
+      timerAlarm: { sourceLayerId: timer.id, thresholdMs: threshold, direction: 'down' },
+      dataKey: '',
+      sourcePath: [],
+      operator: 'equals',
+      actions: [
+        {
+          type: 'set-data',
+          fieldId: 'status',
+          dataKey: 'status',
+          mode: 'set',
+          value: threshold === 0 ? 'TIME UP' : 'WARNING',
+        },
+      ],
+    }));
+    for (const deterministic of [false, true]) {
+      const work: TransitionLogicRuleWork[] = [];
+      const changed = vi.fn();
+      const rendered = mount([timer], {
+        deterministic,
+        data: { remaining: 6000 },
+        scheduleRule: (entry) => work.push(entry),
+        ruleDataChanged: changed,
+      });
+      await rendered.ready;
+      rendered.setOnAir(true, 0);
+      rendered.render(0, [], true);
+      rendered.setData({ remaining: 0 }, 50);
+      rendered.render(50, [], true);
+      expect(work.map((entry) => entry.id)).toEqual(
+        deterministic ? ['["text","alarm-5000"]', '["text","alarm-0"]'] : ['["text","alarm-0"]'],
+      );
+      for (const entry of work) entry.run();
+      expect(changed).toHaveBeenLastCalledWith({ status: 'TIME UP' }, 50);
+      rendered.customAction!(clockTimerActionId(timer.id, 'reset'), 60);
+      rendered.setData({ remaining: 10000 }, 70);
+      rendered.setData({ remaining: 4000 }, 80);
+      rendered.render(80, [], true);
+      expect(work.at(-1)!.id).toBe('["text","alarm-5000"]');
+      rendered.dispose();
+    }
+  });
+  it('replaces authored entrance geometry with the hold pose without remounting content or losing update effects', async () => {
+    const text = layer(
+      createTextElement({
+        content: 'Before',
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'typewriter',
+          durationFrames: 60,
+          replayOnUpdate: true,
+        },
+      }),
+    );
+    const key = (frame: number, value: number) => ({
+      id: String(frame),
+      frame,
+      value,
+      easing: 'linear' as const,
+    });
+    text.animationTracks.width = [key(0, 0), key(25, 400), key(50, 0)];
+    text.bindings = [{ dataKey: 'value', targetProperty: 'content' }];
+    const rendered = mount([text], { startFrame: 100, data: { value: 'Before' } });
+    await rendered.ready;
+    rendered.setOnAir(true, 100);
+    const lifecycle = {
+      phase: 'in' as const,
+      startFrame: 100,
+      durationFrames: 50,
+      contentAtHold: true,
+    };
+    rendered.render(110, [], false, lifecycle);
+    expect(mock.state.mock.lastCall?.[1].transform.width).toBe(400);
+    expect(mock.animated.mock.lastCall?.[2]).toBe(200);
+    expect(mock.text.mock.lastCall?.[2]).toBe(60);
+    const contentRenders = mock.render.mock.calls.length;
+    rendered.render(120, [], false, lifecycle);
+    expect(mock.render.mock.calls.length).toBe(contentRenders);
+    expect(mock.animated.mock.lastCall?.[2]).toBe(400);
+    rendered.setData({ value: 'After' }, 120);
+    rendered.render(125, [], false, lifecycle);
+    expect(mock.text.mock.lastCall?.[2]).toBe(5);
+    rendered.dispose();
+  });
+
   it('replays inherited chart morph history from the previous snapshot and keeps the update clock', () => {
     const chartData = (values: number[]) =>
       JSON.stringify({

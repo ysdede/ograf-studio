@@ -56,6 +56,8 @@ import { clearBehaviorPreview, requestRulePlayoutPreview } from '../state/behavi
 import { useProjectSetStore } from '../state/projectSetStore';
 import { runDiscreteHistoryStep } from '../state/historyStore';
 import { useTimelineStore } from '../state/timelineStore';
+import { formatTimerAlarmThreshold, nextTimerAlarm } from '../state/timerAlarmRules';
+import { TimerAlarmThresholdInput } from './TimerAlarmThresholdInput';
 import './RulesPanel.css';
 
 /** Menu choices: show/hide split visibility; clock commands are built-in custom actions. */
@@ -102,6 +104,7 @@ const LAYER_PROPERTY_STARTS: Partial<Record<LayerRuleProperty, number>> = {
 
 const TRIGGER_GROUPS: Array<{ label: string; options: Array<[VisualRuleTrigger, string]> }> = [
   { label: 'Data', options: [['data', 'Data condition']] },
+  { label: 'Timers', options: [['timer-alarm', 'Timer alarm']] },
   // A state undoes its changes by itself; an event's changes stay until another rule changes them.
   { label: 'Mouse: while true', options: [['hover', 'While hovered']] },
   {
@@ -546,6 +549,7 @@ export function RulesPanel() {
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState('');
+  const ruleRequest = usePaneRequestStore((state) => state.ruleRequest);
   const projectSet = useProjectSetStore((state) => state.projectSet);
   const activeTemplateId = useProjectSetStore((state) => state.activeTemplateId);
   const newRuleOwner =
@@ -692,9 +696,11 @@ export function RulesPanel() {
     const objectItems = visibleEntries.map(({ layer, rule }) => {
       const trigger = visualRuleTrigger(rule);
       const event =
-        TRIGGER_GROUPS.flatMap((group) => group.options).find(
-          ([value]) => value === trigger,
-        )?.[1] ?? trigger;
+        trigger === 'timer-alarm' && rule.timerAlarm
+          ? `Timer alarm · ${formatTimerAlarmThreshold(rule.timerAlarm.thresholdMs)}`
+          : (TRIGGER_GROUPS.flatMap((group) => group.options).find(
+              ([value]) => value === trigger,
+            )?.[1] ?? trigger);
       const field = [...composition.dataFields, ...MOUSE_RULE_FIELDS].find(
         (candidate) => candidate.id === rule.fieldId,
       );
@@ -727,6 +733,12 @@ export function RulesPanel() {
   useEffect(() => {
     if (!listItems.some((item) => item.id === expandedId)) setExpandedId(listItems[0]?.id ?? null);
   }, [listItems, expandedId]);
+  useEffect(() => {
+    if (!ruleRequest || ruleRequest.compositionId !== composition.id) return;
+    setSelectedOnly(false);
+    setSearch('');
+    setExpandedId(`object:${ruleRequest.layerId}:${ruleRequest.ruleId}`);
+  }, [ruleRequest, composition.id]);
   const mediaCues = (composition.mediaCues ?? []).filter((cue) => !isSoundEventCue(cue));
   // Rules can play any audio cue, including manual ones that never play from the timeline.
   const ruleSounds = (composition.mediaCues ?? []).filter(
@@ -821,7 +833,11 @@ export function RulesPanel() {
       {TRIGGER_GROUPS.map((group) => (
         <optgroup key={group.label} label={group.label}>
           {group.options.map(([value, label]) => (
-            <option key={value} value={value}>
+            <option
+              key={value}
+              value={value}
+              disabled={value === 'timer-alarm' && !clockLayers.length}
+            >
               {label}
             </option>
           ))}
@@ -1096,9 +1112,12 @@ export function RulesPanel() {
                 const field = [...composition.dataFields, ...MOUSE_RULE_FIELDS].find(
                   (entry) => entry.id === rule.fieldId,
                 );
-                const conditionLabel = isData
-                  ? `${field?.label || field?.key || 'Data'} ${OPERATOR_OPTIONS.find(([value]) => value === rule.operator)?.[1]?.toLowerCase() ?? rule.operator}`
-                  : triggerLabel;
+                const conditionLabel =
+                  trigger === 'timer-alarm' && rule.timerAlarm
+                    ? `${layerById.get(rule.timerAlarm.sourceLayerId)?.name ?? 'Missing timer'} reaches ${formatTimerAlarmThreshold(rule.timerAlarm.thresholdMs)}`
+                    : isData
+                      ? `${field?.label || field?.key || 'Data'} ${OPERATOR_OPTIONS.find(([value]) => value === rule.operator)?.[1]?.toLowerCase() ?? rule.operator}`
+                      : triggerLabel;
                 const actionSummary = rule.actions
                   .map((action) => {
                     if (action.type === 'visibility')
@@ -1197,7 +1216,7 @@ export function RulesPanel() {
                         >
                           Move down
                         </button>
-                        {hasPlayoutAction ? (
+                        {hasPlayoutAction || trigger === 'timer-alarm' ? (
                           <button type="button" onClick={openRulePreview}>
                             Open Preview & Export
                           </button>
@@ -1249,6 +1268,23 @@ export function RulesPanel() {
                                   withoutUndefined<LayerVisualRule>({
                                     ...rule,
                                     trigger: next,
+                                    timerAlarm:
+                                      next === 'timer-alarm'
+                                        ? (rule.timerAlarm ??
+                                          (() => {
+                                            const source =
+                                              clockLayers.find((clock) => clock.id === layer.id) ??
+                                              clockLayers[0];
+                                            return source?.element.type === 'text' &&
+                                              source.element.clock
+                                              ? nextTimerAlarm(
+                                                  composition.layers,
+                                                  source.id,
+                                                  source.element.clock,
+                                                )
+                                              : undefined;
+                                          })())
+                                        : undefined,
                                     eventId:
                                       next === 'custom-action'
                                         ? (composition.customActions[0]?.actionId ?? '')
@@ -1288,6 +1324,83 @@ export function RulesPanel() {
                                   )
                                 }
                               />
+                            </div>
+                          ) : null}
+                          {trigger === 'timer-alarm' ? (
+                            <div className="rules-timer-alarm">
+                              <select
+                                aria-label="Alarm source timer"
+                                value={rule.timerAlarm?.sourceLayerId ?? ''}
+                                onChange={(event) => {
+                                  const source = clockLayers.find(
+                                    (clock) => clock.id === event.currentTarget.value,
+                                  );
+                                  if (source?.element.type !== 'text' || !source.element.clock)
+                                    return;
+                                  updateRule(layer.id, rule.id, {
+                                    timerAlarm: rule.timerAlarm
+                                      ? { ...rule.timerAlarm, sourceLayerId: source.id }
+                                      : nextTimerAlarm(
+                                          composition.layers,
+                                          source.id,
+                                          source.element.clock,
+                                        ),
+                                  });
+                                }}
+                              >
+                                {!rule.timerAlarm ||
+                                !clockLayers.some(
+                                  (clock) => clock.id === rule.timerAlarm?.sourceLayerId,
+                                ) ? (
+                                  <option value={rule.timerAlarm?.sourceLayerId ?? ''}>
+                                    Choose timer
+                                  </option>
+                                ) : null}
+                                {clockLayers.map((clock) => (
+                                  <option key={clock.id} value={clock.id}>
+                                    {clock.name}
+                                  </option>
+                                ))}
+                              </select>
+                              {rule.timerAlarm ? (
+                                <>
+                                  <span>At</span>
+                                  <TimerAlarmThresholdInput
+                                    value={rule.timerAlarm.thresholdMs}
+                                    onChange={(thresholdMs) =>
+                                      updateRule(layer.id, rule.id, {
+                                        timerAlarm: { ...rule.timerAlarm!, thresholdMs },
+                                      })
+                                    }
+                                  />
+                                  <select
+                                    aria-label="Alarm crossing direction"
+                                    value={rule.timerAlarm.direction}
+                                    onChange={(event) =>
+                                      updateRule(layer.id, rule.id, {
+                                        timerAlarm: {
+                                          ...rule.timerAlarm!,
+                                          direction: event.currentTarget.value as 'up' | 'down',
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <option value="down">Counting down</option>
+                                    <option value="up">Counting up</option>
+                                  </select>
+                                </>
+                              ) : null}
+                              {clockLayers.some(
+                                (clock) =>
+                                  clock.id === rule.timerAlarm?.sourceLayerId &&
+                                  clock.element.type === 'text' &&
+                                  clock.element.clock?.mode === 'clock',
+                              ) ? (
+                                <small className="rule-editor-note">
+                                  Select Count up or Count down in the timer’s Properties to run
+                                  alarms.
+                                </small>
+                              ) : null}
                             </div>
                           ) : null}
                           {trigger === 'step' ? (

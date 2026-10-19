@@ -89,6 +89,15 @@ export function buildComponentDefinition(
   for (const source of selected) {
     const canonical = canonicalLayers.get(source.id)!;
     const original = existing?.layers.find((layer) => layer.id === canonical);
+    for (const rule of source.visualRules ?? [])
+      if (
+        rule.trigger === 'timer-alarm' &&
+        rule.timerAlarm?.sourceLayerId &&
+        !wanted.has(rule.timerAlarm.sourceLayerId)
+      )
+        throw new Error(
+          `Include the timer alarm source when saving component layer "${source.name}".`,
+        );
     if (source.groupId) canonicalGroups.set(source.groupId, original?.groupId ?? source.groupId);
     for (const reference of layerModifierGeometryReferences(source)) {
       if (reference.kind === 'layer') {
@@ -324,7 +333,7 @@ export function buildComponentDefinition(
           !action.targetLayerId ||
           wanted.has(action.targetLayerId),
       );
-      return actions.length
+      return actions.length || (rule.trigger === 'timer-alarm' && rule.actions.length === 0)
         ? [
             remapVisualRule(
               { ...rule, actions },

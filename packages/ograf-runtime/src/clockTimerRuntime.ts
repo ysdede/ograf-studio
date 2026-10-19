@@ -6,6 +6,11 @@ import {
   type ClockTimerSettings,
   type TextElement,
 } from '@ograf-editor/scene-model';
+import {
+  createClockTimerAlarmTracker,
+  type ClockTimerAlarmDefinition,
+  type ClockTimerAlarmEvent,
+} from './timerAlarms';
 
 export type ClockTimerCommand = 'start' | 'pause' | 'reset' | 'restart';
 export interface ClockTimerEvent {
@@ -220,6 +225,9 @@ export interface ClockTimerRuntimeOptions {
   render: (resolvedText: TextElement, timeMs: number) => void;
   animate?: (resolvedText: TextElement, frame: number, previous?: TextElement | null) => void;
   onState?: (state: ClockTimerState) => void;
+  alarms?: readonly ClockTimerAlarmDefinition[];
+  /** Live threshold crossings only; deterministic renderAtTime is deliberately silent. */
+  onAlarm?: (event: ClockTimerAlarmEvent) => void;
   owner?: Window | null;
   /** Exported graphics arm auto-start on Take In; editor previews start immediately. */
   lifecycleDriven?: boolean;
@@ -232,6 +240,7 @@ export interface ClockTimerRuntime {
   setClockOwner(owner: Window | null): void;
   setOnAir(onAir: boolean): void;
   command(command: ClockTimerCommand): void;
+  configureAlarms(alarms: readonly ClockTimerAlarmDefinition[]): void;
   renderAtTime(
     timeMs: number,
     events?: readonly ClockTimerEvent[],
@@ -247,6 +256,9 @@ export function createClockTimerRuntime(options: ClockTimerRuntimeOptions): Cloc
   let frameRate = Math.max(1, options.frameRate);
   let owner = options.owner ?? null;
   const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
+  let alarmEpoch = now();
+  let alarms = options.alarms ?? [];
+  let alarmTracker = createClockTimerAlarmTracker(settings, alarms, options.lifecycleDriven);
   let state = {
     ...initialState(settings, settings.autoStart && !options.lifecycleDriven),
     timestamp: now(),
@@ -269,6 +281,11 @@ export function createClockTimerRuntime(options: ClockTimerRuntimeOptions): Cloc
   let deterministicTime = 0;
   let deterministicEvents: readonly ClockTimerEvent[] = [];
   let deterministicLifecycle = false;
+
+  function publishAlarms(events: readonly ClockTimerAlarmEvent[]): void {
+    if (!active || !onAir || disposed) return;
+    for (const event of events) options.onAlarm?.(event);
+  }
 
   function publish(
     value: ClockTimerState,
@@ -315,12 +332,14 @@ export function createClockTimerRuntime(options: ClockTimerRuntimeOptions): Cloc
   function realtimeSnapshot(): void {
     const at = now();
     state = advance(settings, state, at);
+    const alarmEvents = alarmTracker.advanceTo(at - alarmEpoch, true);
     publish(
       settings.mode === 'clock' && settings.source !== 'manual'
         ? { valueMs: Date.now(), running: true }
         : state,
       at,
     );
+    publishAlarms(alarmEvents);
   }
   function schedule(): void {
     if (!active || disposed || request !== null) return;
@@ -388,8 +407,25 @@ export function createClockTimerRuntime(options: ClockTimerRuntimeOptions): Cloc
       visual = visualIdentity(element);
       settings = next;
       frameRate = Math.max(1, nextFrameRate ?? frameRate);
-      if (restart)
+      if (restart) {
         state = { ...initialState(settings, settings.autoStart && onAir), timestamp: now() };
+        alarmEpoch = now();
+        alarmTracker = createClockTimerAlarmTracker(settings, alarms, !onAir);
+      } else {
+        alarmTracker.configureSettings(settings);
+      }
+      if (!restart && settings.source === 'manual') {
+        publishAlarms(
+          alarmTracker.command(
+            {
+              timestamp: now() - alarmEpoch,
+              command: 'set-value',
+              value: settings.manualValue,
+            },
+            true,
+          ),
+        );
+      }
       if (active) {
         realtimeSnapshot();
         schedule();
@@ -414,6 +450,15 @@ export function createClockTimerRuntime(options: ClockTimerRuntimeOptions): Cloc
     setOnAir(nextOnAir) {
       if (disposed || nextOnAir === onAir) return;
       onAir = nextOnAir;
+      publishAlarms(
+        alarmTracker.command(
+          {
+            timestamp: now() - alarmEpoch,
+            command: onAir ? 'take-in' : 'take-out',
+          },
+          true,
+        ),
+      );
       state = applyCommand(settings, state, onAir ? 'take-in' : 'take-out', now());
       if (active) {
         realtimeSnapshot();
@@ -421,10 +466,17 @@ export function createClockTimerRuntime(options: ClockTimerRuntimeOptions): Cloc
       }
     },
     command(command) {
-      if (disposed || settings.mode === 'clock' || settings.source === 'manual') return;
+      if (disposed || settings.mode === 'clock') return;
+      publishAlarms(alarmTracker.command({ timestamp: now() - alarmEpoch, command }, true));
+      // Manual feeds remain authoritative. Reset/Restart only rearm their alarm latches.
+      if (settings.source === 'manual') return;
       state = applyCommand(settings, state, command, now());
       realtimeSnapshot();
       schedule();
+    },
+    configureAlarms(next) {
+      alarms = next;
+      alarmTracker.setAlarms(next);
     },
     renderAtTime,
     dispose() {

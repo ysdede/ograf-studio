@@ -53,6 +53,13 @@ removes the rule. Moving directly between members does not leave and re-enter th
 
 ## Triggers
 
+`timer-alarm` observes the raw count-up/down value of `timerAlarm.sourceLayerId` at
+`timerAlarm.thresholdMs`, crossing in `timerAlarm.direction` (`up` or `down`). Multiple alarm
+Rules can share one timer, with independent enabled states, guards and actions. The source is
+explicit and remains unchanged when the Rule owner moves. See
+[timer alarms](./clocks-and-timers.md#multiple-timercounter-alarms) for creation, reset/restart,
+external data, instance isolation and export verification.
+
 - `data` and `hover` are **states**: show/hide and property results hold while the conditions (or
   the pointer) hold and revert afterwards. One `hover` rule makes a hover highlight.
 - `pointer-enter`, `pointer-leave`, `pointer-down`, `pointer-up`, `click` and `double-click` are

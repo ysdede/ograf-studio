@@ -59,8 +59,8 @@ supported nested scalar values.
 
 Generated public custom actions use `clock:<encodeURIComponent(layerId)>:start`, `:pause`, `:reset`
 and `:restart`. Do not create duplicate custom action definitions. Reset restores the initial value
-and pauses; Restart restores it and runs. IDs remain stable across source/mode changes, where
-system clocks and manual values ignore timer commands. Copies and component instances remap
+and pauses; Restart restores it and runs. IDs remain stable across source/mode changes. System
+clocks ignore timer commands; manual Reset/Restart only rearm alarms. Copies and component instances remap
 these references to their own layer IDs.
 
 ### Coordinated template sets
@@ -85,14 +85,67 @@ guessing a layer ID. The action dropdown contains labeled timer commands alongsi
 with a valid lane/action default. A conditional-aware host filters this list when the lane changes.
 The list combines that lane's templates, so the chosen command must belong to its active template.
 Unknown or inactive targets are rejected; issuing a timer command does not take a template on air
-or change transition timing and dependencies. System clocks and manual sources continue to ignore
-timer commands, preserving their existing behavior.
+or change transition timing and dependencies. System clocks ignore timer commands. Manual values
+remain externally controlled: Start/Pause do not advance the feed, while Reset/Restart rearm its
+alarms without replacing the supplied value.
 
 Coordinated timers use the shared playout clock. Non-real-time scheduled commands and replayed
 seeks use the same event times, including backward/repeated `goToTime` sampling; do not drive
 offline timer values with wall time. Existing formatting, bindings, paints and update Text FX stay
 on the normal text renderer. Standard OGraf `customActions`/GDD describe the controls; conditional
 dropdown filtering is a controller UI capability, not an additional graphic runtime requirement.
+
+## Multiple timer/counter alarms
+
+Alarms are ordinary Rules. Use `set_layer_visual_rules` with `trigger:"timer-alarm"` and
+`timerAlarm:{sourceLayerId,thresholdMs,direction:"down"|"up"}`. The source is a same-composition,
+non-guide text clock layer. Thresholds are finite, nonnegative milliseconds; display formatting
+does not drive comparisons. Count-up/down modes run alarms; time-of-day mode retains the rules
+without firing them. Numeric Count up/down Text FX is a separate text animation.
+
+Read existing Rules and preserve them when replacing the array. Create one stable Rule ID per
+alarm; do not create custom actions to simulate timer ticks. The rule owner may differ from its
+timer source, and ordinary action targets, conditions, delays and transition frames still apply.
+For a seven-second countdown, a five-second warning and a zero-time ending can be authored as:
+
+```json
+[
+  {
+    "id": "five-second-warning",
+    "name": "Five seconds remaining",
+    "enabled": true,
+    "trigger": "timer-alarm",
+    "timerAlarm": { "sourceLayerId": "timer-id", "thresholdMs": 5000, "direction": "down" },
+    "actions": [{ "type": "visibility", "targetLayerId": "warning-id", "visible": true }]
+  },
+  {
+    "id": "time-up",
+    "name": "Time up",
+    "enabled": true,
+    "trigger": "timer-alarm",
+    "timerAlarm": { "sourceLayerId": "timer-id", "thresholdMs": 0, "direction": "down" },
+    "actions": [
+      { "type": "visibility", "targetLayerId": "warning-id", "visible": false },
+      { "type": "visibility", "targetLayerId": "ending-id", "visible": true }
+    ]
+  }
+]
+```
+
+Replace the example IDs with the actual timer and target IDs. Keep warning/ending artwork hidden
+in its initial authored pose. Properties → Clock / Timer → Alarms creates these same Rule records;
+Edit rule selects the linked record in the unified Rules pane. Its checkbox is the Rule's Active
+state, and a draft with no actions remains editable but is omitted from executable output.
+
+Crossings fire once per run, including values skipped by a dropped frame or manual update.
+Reset/Restart rearm; Pause/Resume retain fired state. Reset alone does not run the timer or replay
+its alarms. Each runtime instance has independent latches. Live playback coalesces obsolete
+warnings when a jump has already reached the final zero alarm; deterministic rendering rebuilds
+visual results at their actual scheduled times. Scrubbing must not send live operator commands.
+
+Test five seconds and zero, delayed/large updates, reset and restart, manual `clock.manualValue`
+feeds, independent component instances, and forward/backward/repeated offline seeks. Review actual
+standalone and coordinated export pixels; an alarm declaration alone does not prove its action ran.
 
 Use existing `element.textAnimation`, with a non-`none` type and `replayOnUpdate:true`, to animate
 displayed-value changes. `flip` rotates segments around the horizontal axis; `blur` fades from

@@ -45,6 +45,7 @@ import {
   hasElementShaderPaint,
   resolveShaderParameters,
   clockTimerActionId,
+  normalizeClockTimerSettings,
   visualRuleSetDataValue,
   type TextElement,
   type VisualRuleAction,
@@ -103,6 +104,7 @@ import {
   type ClockTimerCommand,
   type ClockTimerEvent,
 } from './clockTimerRuntime';
+import { clockTimerAlarmEventsAtTime, compiledTimerAlarms } from './timerAlarms';
 
 /** How deep rule -> custom action -> rule chains may go before rules stop answering. */
 const MAX_RULE_CUSTOM_ACTION_DEPTH = 4;
@@ -255,6 +257,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #textAnimationPrevious = new Map<string, TextElement>();
   #clocks = new Map<string, ClockTimerRuntime>();
   #clockText = new Map<string, TextElement>();
+  #clockAlarmRuleDepth = 0;
   #chartAnimationFrame: number | null = null;
   #chartAnimationEpochs = new Map<string, number>();
   #contentPlaybackError: Error | null = null;
@@ -452,6 +455,25 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           frameRate: this.activeDescriptor.frameRate,
           owner: this.ownerDocument.defaultView,
           lifecycleDriven: true,
+          alarms: compiledTimerAlarms(this.activeDescriptor.layers, layer.id),
+          onAlarm: (alarm) => {
+            if (
+              this.#renderType !== 'realtime' ||
+              !this.#rules ||
+              this.#clockAlarmRuleDepth >= MAX_RULE_CUSTOM_ACTION_DEPTH
+            )
+              return;
+            this.#runRules(
+              this.#rules.eventFired('timer-alarm', this.#lastData, {
+                hostLayerId: layer.id,
+                eventId: alarm.id,
+                ...(alarm.ownerLayerId === undefined
+                  ? {}
+                  : { timerAlarmOwnerLayerId: alarm.ownerLayerId }),
+              }),
+              this.#clockAlarmRuleDepth,
+            );
+          },
           render: (resolved) => {
             this.#clockText.set(layer.id, resolved);
             renderElementContent(
@@ -2113,9 +2135,15 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         return { statusCode: 404, statusMessage: `Unknown customAction id: "${params.id}"` };
       }
       await this.#awaitContentReady();
-      for (const [layerId, clock] of this.#clocks) {
-        const command = this.#clockCommandFor(layerId, params.id);
-        if (command) clock.command(command);
+      const previousAlarmDepth = this.#clockAlarmRuleDepth;
+      this.#clockAlarmRuleDepth = ruleDepth;
+      try {
+        for (const [layerId, clock] of this.#clocks) {
+          const command = this.#clockCommandFor(layerId, params.id);
+          if (command) clock.command(command);
+        }
+      } finally {
+        this.#clockAlarmRuleDepth = previousAlarmDepth;
       }
       const previousText =
         params.payload && typeof params.payload === 'object'
@@ -2300,12 +2328,57 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           /** How many rule-driven data changes led here; bounds set-data chains. */
           depth?: number;
         }
-      | { kind: 'event'; trigger: 'play' | 'step' | 'stop' | 'custom-action'; eventId?: string }
+      | {
+          kind: 'event';
+          trigger: 'play' | 'step' | 'stop' | 'custom-action' | 'timer-alarm';
+          eventId?: string;
+          hostLayerId?: string;
+          timerAlarmOwnerLayerId?: string;
+          alarmRun?: number;
+          depth?: number;
+        }
       | { kind: 'rule'; fired: FiredRuntimeVisualRule; depth?: number };
     const pendingRules: Array<{ at: number; order: number; work: PendingRuleWork }> = [];
     let pendingOrder = 0;
     const queueRuleWork = (at: number, work: PendingRuleWork) =>
       pendingRules.push({ at, order: pendingOrder++, work });
+    const queuedAlarms = new Set<string>();
+    const queueTimerAlarms = (until: number, depth = 0): void => {
+      for (const layer of this.activeDescriptor.layers) {
+        const events = clockEvents.get(layer.id);
+        if (!events) continue;
+        const base = this.#resolveLayerElement(layer, this.#scheduleBaseData);
+        if (base.type !== 'text' || !base.clock) continue;
+        for (const alarm of clockTimerAlarmEventsAtTime(
+          normalizeClockTimerSettings(base.clock),
+          compiledTimerAlarms(this.activeDescriptor.layers, layer.id),
+          until,
+          events,
+          true,
+        )) {
+          const key = JSON.stringify([
+            layer.id,
+            alarm.ownerLayerId,
+            alarm.id,
+            alarm.run,
+            alarm.timestamp,
+          ]);
+          if (queuedAlarms.has(key)) continue;
+          queuedAlarms.add(key);
+          queueRuleWork(alarm.timestamp, {
+            kind: 'event',
+            trigger: 'timer-alarm',
+            hostLayerId: layer.id,
+            eventId: alarm.id,
+            ...(alarm.ownerLayerId === undefined
+              ? {}
+              : { timerAlarmOwnerLayerId: alarm.ownerLayerId }),
+            alarmRun: alarm.run,
+            depth,
+          });
+        }
+      }
+    };
     const flushRules = (until: number): void => {
       if (!rules) return;
       for (;;) {
@@ -2323,6 +2396,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         const [{ at, work }] = pendingRules.splice(next, 1) as [(typeof pendingRules)[number]];
         if (work.kind === 'data') {
           recordChartHistory(work.current, at);
+          recordManualClockValues(work.current, at);
+          queueTimerAlarms(until);
           ruleData = work.current;
           for (const fired of rules.dataChanged(work.previous, work.current))
             queueRuleWork(at + rules.delayMs(fired), {
@@ -2331,15 +2406,73 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
               ...(work.depth ? { depth: work.depth } : {}),
             });
         } else if (work.kind === 'event') {
-          for (const fired of rules.eventFired(
-            work.trigger,
-            ruleData,
-            work.eventId === undefined ? {} : { eventId: work.eventId },
-          ))
-            queueRuleWork(at + rules.delayMs(fired), { kind: 'rule', fired });
+          if (work.trigger === 'timer-alarm') {
+            const layer = this.activeDescriptor.layers.find(
+              (layer) => layer.id === work.hostLayerId,
+            );
+            const base = layer && this.#resolveLayerElement(layer, this.#scheduleBaseData);
+            const valid =
+              base?.type === 'text' &&
+              base.clock &&
+              clockTimerAlarmEventsAtTime(
+                normalizeClockTimerSettings(base.clock),
+                compiledTimerAlarms(this.activeDescriptor.layers, layer!.id),
+                at,
+                clockEvents.get(layer!.id),
+                true,
+              ).some(
+                (alarm) =>
+                  alarm.id === work.eventId &&
+                  alarm.ownerLayerId === work.timerAlarmOwnerLayerId &&
+                  alarm.run === work.alarmRun &&
+                  alarm.timestamp === at,
+              );
+            if (!valid) continue;
+          }
+          for (const fired of rules.eventFired(work.trigger, ruleData, {
+            ...(work.eventId === undefined ? {} : { eventId: work.eventId }),
+            ...(work.hostLayerId === undefined ? {} : { hostLayerId: work.hostLayerId }),
+            ...(work.timerAlarmOwnerLayerId === undefined
+              ? {}
+              : { timerAlarmOwnerLayerId: work.timerAlarmOwnerLayerId }),
+          }))
+            queueRuleWork(at + rules.delayMs(fired), {
+              kind: 'rule',
+              fired,
+              ...(work.depth === undefined ? {} : { depth: work.depth }),
+            });
         } else {
           const depth = work.depth ?? 0;
-          const patch = this.#setDataPatch(rules.run(work.fired), ruleData);
+          const actions = rules.run(work.fired);
+          const patch = this.#setDataPatch(actions, ruleData);
+          if (depth < MAX_RULE_CUSTOM_ACTION_DEPTH)
+            for (const action of actions) {
+              if (action.type !== 'custom-action' && action.type !== 'shader-animation') continue;
+              for (const [layerId, events] of clockEvents) {
+                const command = this.#clockCommandFor(layerId, action.actionId);
+                if (command) events.push({ timestamp: at, command });
+              }
+              customActionEpochs.set(action.actionId, at);
+              for (const layer of this.activeDescriptor.layers) {
+                if (
+                  layer.element.type !== 'text' ||
+                  layer.element.clock ||
+                  normalizeTextAnimation(layer.element.textAnimation).customActionId !==
+                    action.actionId
+                )
+                  continue;
+                textAnimationSkipped.delete(layer.id);
+                textAnimationEpochs.set(layer.id, at);
+                textAnimationPrevious.delete(layer.id);
+              }
+              queueRuleWork(at, {
+                kind: 'event',
+                trigger: 'custom-action',
+                eventId: action.actionId,
+                depth: depth + 1,
+              });
+              queueTimerAlarms(until, depth + 1);
+            }
           if (patch && depth < MAX_RULE_CUSTOM_ACTION_DEPTH) {
             // A rule's data change shows at once and is what later controller updates build on.
             data = { ...data, ...patch };
@@ -2450,6 +2583,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     };
 
     for (const scheduled of due) {
+      queueTimerAlarms(scheduled.timestamp);
       flushRules(scheduled.timestamp);
       advanceTo(scheduled.timestamp);
       advanceDataTo(scheduled.timestamp);
@@ -2770,6 +2904,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     }
 
     advanceDataTo(timestamp);
+    queueTimerAlarms(timestamp);
     flushRules(timestamp);
     rules?.publish(timestamp);
     this.#lastData = displayData;

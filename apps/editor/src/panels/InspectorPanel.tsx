@@ -576,6 +576,7 @@ const VISUAL_RULE_TRIGGER_LABELS: Record<VisualRuleTrigger, string> = {
   step: 'Step reached',
   stop: 'Taken out',
   'custom-action': 'Custom action',
+  'timer-alarm': 'Timer alarm',
 };
 
 function BrandBindingOrigin({

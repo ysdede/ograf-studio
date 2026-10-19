@@ -1072,3 +1072,26 @@ fieldset.rule-editor-form {
   flex: 1 1 280px;
   min-width: 0;
 }
+
+.rules-timer-alarm {
+  display: flex;
+  flex: 1 1 280px;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.rules-timer-alarm > select {
+  flex: 1 1 100px;
+  min-width: 70px;
+  width: 0;
+}
+.rules-timer-alarm > span {
+  color: var(--text-dim);
+}
+.rules-timer-alarm > .timer-alarm-threshold {
+  flex: 0 1 75px;
+  min-width: 60px;
+  width: 75px;
+  font-variant-numeric: tabular-nums;
+}

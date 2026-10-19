@@ -1257,6 +1257,14 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
           enabled: z.boolean(),
           hostGroupId: z.string().min(1).optional(),
           trigger: z.enum(VISUAL_RULE_TRIGGER_VALUES).optional(),
+          timerAlarm: z
+            .object({
+              sourceLayerId: z.string().min(1),
+              thresholdMs: z.number().finite().min(0).max(MAX_TIMER_VALUE_MS),
+              direction: z.enum(['up', 'down']),
+            })
+            .strict()
+            .optional(),
           ...visualRuleConditionShape,
           fieldId: z.string().optional(),
           conditions: z.array(z.record(z.string(), z.unknown())).optional(),
@@ -1322,6 +1330,13 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         .strict()
         .superRefine((rule, context) => {
           const trigger = rule.trigger ?? 'data';
+          if (trigger === 'timer-alarm' && !rule.timerAlarm) {
+            context.addIssue({
+              code: 'custom',
+              path: ['timerAlarm'],
+              message: 'Timer alarm rules require sourceLayerId, thresholdMs and direction.',
+            });
+          }
           for (const [index, condition] of (rule.conditions ?? []).entries()) {
             const parsed = visualRuleConditionSchema.safeParse(condition);
             if (!parsed.success)

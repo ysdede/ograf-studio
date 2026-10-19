@@ -3,6 +3,7 @@ import type {
   FieldType,
   Layer,
   LayerVisualRule,
+  TimerAlarmTrigger,
   VisualRuleAction,
   VisualRuleCondition,
   VisualRuleMatch,
@@ -10,7 +11,7 @@ import type {
   VisualRuleTrigger,
 } from './types';
 import { createId } from './id';
-import { clockTimerActionId, remapClockTimerActionId } from './clockTimer';
+import { clockTimerActionId, MAX_TIMER_VALUE_MS, remapClockTimerActionId } from './clockTimer';
 import { canonicalLayerRuleProperty } from './layerRuleProperties';
 
 export function visualRuleValue(root: unknown, path: string[] = []): unknown {
@@ -70,6 +71,7 @@ export const VISUAL_RULE_TRIGGER_VALUES = [
   'step',
   'stop',
   'custom-action',
+  'timer-alarm',
 ] as const satisfies readonly VisualRuleTrigger[];
 
 export const VISUAL_RULE_OPERATOR_VALUES = [
@@ -429,6 +431,7 @@ export interface VisualRuleLike<
   hostGroupId?: string;
   scopeLayerIds?: string[];
   trigger?: VisualRuleTrigger;
+  timerAlarm?: TimerAlarmTrigger;
   conditions?: C[];
   match?: VisualRuleMatch;
   eventId?: string;
@@ -820,7 +823,8 @@ export function firedVisualRuleDataRules<
 
 /**
  * Event rules answering one trigger. Pointer triggers belong to the layer under the pointer;
- * lifecycle triggers are global and may name a step or custom action in `eventId`.
+ * lifecycle triggers are global and may name a step or custom action in `eventId`. Timer alarms
+ * use the explicit timer source plus the rule id; retargeting the owner never changes the source.
  */
 export function firedVisualRuleEventRules<
   C extends VisualRuleConditionLike,
@@ -830,13 +834,29 @@ export function firedVisualRuleEventRules<
   engine: VisualRuleEngine<C, R, D>,
   trigger: Exclude<VisualRuleTrigger, 'data' | 'hover'>,
   data: D,
-  scope: { hostLayerId?: string; relatedHostLayerId?: string; eventId?: string } = {},
+  scope: {
+    hostLayerId?: string;
+    relatedHostLayerId?: string;
+    eventId?: string;
+    /** Timer alarm rule IDs are local to their owner; this disambiguates equal IDs on two hosts. */
+    timerAlarmOwnerLayerId?: string;
+  } = {},
 ): FiredVisualRule<R>[] {
   const fired: FiredVisualRule<R>[] = [];
   for (const host of engine.hosts) {
     for (const rule of host.rules) {
       if (!rule.enabled || visualRuleTrigger(rule) !== trigger) continue;
       if (
+        trigger === 'timer-alarm' &&
+        (!rule.timerAlarm ||
+          rule.timerAlarm.sourceLayerId !== scope.hostLayerId ||
+          rule.id !== scope.eventId ||
+          (scope.timerAlarmOwnerLayerId !== undefined &&
+            scope.timerAlarmOwnerLayerId !== host.layerId))
+      )
+        continue;
+      if (
+        trigger !== 'timer-alarm' &&
         scope.hostLayerId !== undefined &&
         !visualRuleScopeLayerIds(engine, host.layerId, rule).includes(scope.hostLayerId)
       )
@@ -946,6 +966,7 @@ export function createLayerVisualRule(overrides: Partial<LayerVisualRule> = {}):
     enabled: overrides.enabled ?? true,
     ...(overrides.hostGroupId ? { hostGroupId: overrides.hostGroupId } : {}),
     trigger: overrides.trigger ?? 'data',
+    ...(overrides.timerAlarm ? { timerAlarm: { ...overrides.timerAlarm } } : {}),
     fieldId: overrides.fieldId ?? '',
     sourcePath: overrides.sourcePath ?? [],
     operator: overrides.operator ?? 'equals',
@@ -1008,6 +1029,48 @@ export function visualRuleTargetLayerIds(rule: LayerVisualRule): string[] {
   ];
 }
 
+/** Every layer a rule refers to, including its timer source and action targets. */
+export function visualRuleReferencedLayerIds(rule: LayerVisualRule): string[] {
+  return [
+    ...new Set([
+      ...(rule.trigger === 'timer-alarm' && rule.timerAlarm?.sourceLayerId
+        ? [rule.timerAlarm.sourceLayerId]
+        : []),
+      ...visualRuleTargetLayerIds(rule),
+    ]),
+  ];
+}
+
+/** Validate authored alarm data before it enters a document; playback must not repair thresholds. */
+export function validateTimerAlarmTrigger(
+  value: unknown,
+  layers?: readonly Pick<Layer, 'id' | 'isGuide' | 'element'>[],
+): string[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return ['Timer alarm must specify a source, threshold and direction.'];
+  const input = value as Record<string, unknown>;
+  const errors: string[] = [];
+  if (typeof input.sourceLayerId !== 'string' || !input.sourceLayerId.trim())
+    errors.push('Timer alarm sourceLayerId must name a clock/timer layer.');
+  else if (layers) {
+    const source = layers.find((layer) => layer.id === input.sourceLayerId);
+    if (!source || source.isGuide || source.element.type !== 'text' || !source.element.clock)
+      errors.push('Timer alarm source must be an existing non-guide clock/timer layer.');
+  }
+  if (
+    typeof input.thresholdMs !== 'number' ||
+    !Number.isFinite(input.thresholdMs) ||
+    input.thresholdMs < 0 ||
+    input.thresholdMs > MAX_TIMER_VALUE_MS
+  )
+    errors.push(
+      'Timer alarm thresholdMs must be a non-negative finite duration of at most 100 years.',
+    );
+  if (input.direction !== 'up' && input.direction !== 'down')
+    errors.push('Timer alarm direction must be up or down.');
+  return errors;
+}
+
 /**
  * A copy for a duplicated layer or component instance: fresh id, and layer/field references
  * pointed at their copies. References outside the maps are kept.
@@ -1038,6 +1101,15 @@ export function remapVisualRule(
       ? { hostGroupId: maps.groupIds?.get(copy.hostGroupId) ?? copy.hostGroupId }
       : {}),
     ...(copy.conditions ? { conditions: copy.conditions.map(condition) } : {}),
+    ...(copy.timerAlarm
+      ? {
+          timerAlarm: {
+            ...copy.timerAlarm,
+            sourceLayerId:
+              maps.layerIds?.get(copy.timerAlarm.sourceLayerId) ?? copy.timerAlarm.sourceLayerId,
+          },
+        }
+      : {}),
     ...(copy.trigger === 'custom-action' && copy.eventId
       ? { eventId: actionId(copy.eventId) }
       : {}),
@@ -1072,6 +1144,11 @@ export function pruneVisualRuleReferences(
   >,
 ): void {
   const layerIds = new Set(composition.layers.map((layer) => layer.id));
+  const timerIds = new Set(
+    composition.layers.flatMap((layer) =>
+      !layer.isGuide && layer.element.type === 'text' && layer.element.clock ? [layer.id] : [],
+    ),
+  );
   const groupIds = new Set(visualRuleGroupMembers(composition.layers).keys());
   const fieldIds = new Set(composition.dataFields.map((field) => field.id));
   const actionIds = new Set(composition.customActions.map((action) => action.actionId));
@@ -1106,6 +1183,11 @@ export function pruneVisualRuleReferences(
     layer.visualRules = layer.visualRules.flatMap((rule) => {
       const trigger = visualRuleTrigger(rule);
       let next: LayerVisualRule = rule;
+      if (
+        trigger === 'timer-alarm' &&
+        (!rule.timerAlarm || !timerIds.has(rule.timerAlarm.sourceLayerId))
+      )
+        return [];
       if (trigger === 'data') {
         const primary = keepCondition(rule);
         if (!primary) return [];
@@ -1145,7 +1227,9 @@ export function pruneVisualRuleReferences(
         if (action.type === 'playout') return true;
         return !missing(action.cueId, cueIds);
       });
-      if (actions.length === 0) return [];
+      // Alarm properties can create a linked rule before its actions have been chosen.
+      if (actions.length === 0 && !(trigger === 'timer-alarm' && rule.actions.length === 0))
+        return [];
       return [actions.length === rule.actions.length ? next : { ...next, actions }];
     });
   }

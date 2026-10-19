@@ -146,4 +146,19 @@ describe('dockable Rules pane', () => {
     expect(css).toMatch(/\.rules-action\s*\{[^}]*width:\s*100%;/s);
     expect(css).toMatch(/\.rules-owner\s*\{[^}]*max-width:\s*none;[^}]*white-space:\s*nowrap;/s);
   });
+
+  it('authors alarm rules in the existing editor and exposes linked Properties rows without a separate dialog', () => {
+    const rules = source('./RulesPanel.tsx');
+    const alarms = source('./ClockTimerAlarms.tsx');
+    expect(rules).toContain("{ label: 'Timers', options: [['timer-alarm', 'Timer alarm']] }");
+    expect(rules).toContain('aria-label="Alarm source timer"');
+    expect(rules).toContain('aria-label="Alarm crossing direction"');
+    expect(rules).toContain('setExpandedId(`object:${ruleRequest.layerId}:${ruleRequest.ruleId}`)');
+    expect(alarms).toContain('sortedTimerAlarmRules(composition.layers, layerId, clock.mode)');
+    expect(alarms).toContain('checked={rule.enabled}');
+    expect(alarms).toContain('.revealRule(composition.id, owner.id, rule.id)');
+    expect(alarms).toContain('removeRule(owner.id, rule.id)');
+    expect(alarms).not.toContain('<dialog');
+    expect(alarms).not.toContain('clock.alarms');
+  });
 });

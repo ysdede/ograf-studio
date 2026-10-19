@@ -34,6 +34,12 @@ export {
   type ClockTimerEvent,
   type ClockTimerState,
 } from './clockTimerRuntime';
+export {
+  createClockTimerAlarmTracker,
+  clockTimerAlarmEventsAtTime,
+  type ClockTimerAlarmDefinition,
+  type ClockTimerAlarmEvent,
+} from './timerAlarms';
 export { renderTextAnimationAtFrame, setTextAnimationPrevious } from './textAnimationRendering';
 export {
   FramePlayer,

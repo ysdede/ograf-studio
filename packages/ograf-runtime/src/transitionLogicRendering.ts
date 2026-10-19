@@ -50,6 +50,7 @@ import {
   type Element as SceneElement,
   type LayerTransform,
   normalizeClockTimerSettings,
+  clockTimerActionId,
   parseClockTimerActionId,
   normalizeTextAnimation,
   normalizeChartAnimation,
@@ -64,6 +65,12 @@ import {
   resolveClockTimerText,
   type ClockTimerEvent,
 } from './clockTimerRuntime';
+import {
+  compiledTimerAlarms,
+  createClockTimerAlarmTracker,
+  type ClockTimerAlarmDefinition,
+  type ClockTimerAlarmEvent,
+} from './timerAlarms';
 
 const fontLoads = new WeakMap<Document, Map<string, Promise<unknown>>>();
 const mountedRules = new WeakMap<TransitionLogicMount, RuntimeVisualRules>();
@@ -80,6 +87,13 @@ interface MountedClock {
   originFrame: number;
   inherited?: boolean;
   onAir: boolean;
+  firedAlarms: Map<string, { run: number; timestamp: number }>;
+  alarmPlayback?: {
+    tracker: ReturnType<typeof createClockTimerAlarmTracker>;
+    eventIndex: number;
+    timestamp: number;
+    eventCount: number;
+  };
 }
 const mountedClocks = new WeakMap<TransitionLogicMount, Map<string, MountedClock>>();
 
@@ -164,6 +178,20 @@ export interface TransitionLogicMount {
   ): void;
   controlLoop?(action: 'pause' | 'resume' | 'next', groupId: string, frame: number): boolean;
   getLoopGroups?(): { groupId: string; name: string; paused: boolean }[];
+  /** Upcoming timer thresholds are replay boundaries, just like delayed Rules. */
+  nextAlarmFrame?(after: number): number | undefined;
+  observeTimerAlarms?(
+    sourceLayerId: string,
+    registrationId: string,
+    alarms: readonly ClockTimerAlarmDefinition[],
+    receive: (alarm: ClockTimerAlarmEvent, frame: number) => void,
+  ): () => void;
+  bindTimerAlarmSource?(
+    proxyLayerId: string,
+    canonical: TransitionLogicMount,
+    sourceLayerId: string,
+    registrationId: string,
+  ): void;
   dispose(): void;
 }
 
@@ -257,6 +285,16 @@ export function mountTransitionLogicComposition(options: {
   const previousText = new Map<string, TextElement>();
   const clocks = new Map<string, MountedClock>();
   const ownedClockEvents = new Set<ClockTimerEvent>();
+  const alarmObservers = new Map<
+    string,
+    {
+      sourceLayerId: string;
+      alarms: readonly ClockTimerAlarmDefinition[];
+      receive: (alarm: ClockTimerAlarmEvent, frame: number) => void;
+    }
+  >();
+  const unbindTimerAlarms: Array<() => void> = [];
+  const canonicalClocks = new Map<string, { mount: TransitionLogicMount; sourceLayerId: string }>();
   let onAir = false;
   let dataActivated = false;
   let playedIn = false;
@@ -432,7 +470,7 @@ export function mountTransitionLogicComposition(options: {
         if (animation.updateMode === 'morph') pendingChartReplay.add(layer.id);
       }
     }
-    if (resolved.type === 'text' && resolved.clock) {
+    if (resolved.type === 'text' && resolved.clock && !hiddenLayers?.has(layer.id)) {
       const signature = JSON.stringify({ ...resolved.clock, manualValue: undefined });
       const existing = clocks.get(layer.id);
       const timestamp =
@@ -443,6 +481,7 @@ export function mountTransitionLogicComposition(options: {
           signature,
           originFrame: mount.startFrame,
           onAir,
+          firedAlarms: new Map(),
           events: onAir ? [{ timestamp, command: 'take-in' }] : [],
         });
       } else if (old?.type === 'text' && old.clock?.manualValue !== resolved.clock.manualValue) {
@@ -572,6 +611,97 @@ export function mountTransitionLogicComposition(options: {
     }
   }
 
+  function sampleTimerAlarms(frame: number): void {
+    if (onAir && options.scheduleRule)
+      for (const [id, clock] of clocks) {
+        const settings = normalizeClockTimerSettings(clock.base.clock);
+        const elapsed = (Math.max(0, frame - clock.originFrame) * 1000) / descriptor.frameRate;
+        const forwarded = [...alarmObservers.entries()]
+          .filter(([, observer]) => observer.sourceLayerId === id)
+          .flatMap(([registration, observer]) =>
+            observer.alarms.map((alarm) => ({
+              ...alarm,
+              id: JSON.stringify([registration, alarm.id]),
+              originalId: alarm.id,
+              receive: observer.receive,
+            })),
+          );
+        const alarms = [...compiledTimerAlarms(descriptor.layers, id), ...forwarded];
+        if (!alarms.length) continue;
+        let playback = clock.alarmPlayback;
+        const previousTime = playback?.timestamp ?? 0;
+        if (
+          !playback ||
+          playback.timestamp > elapsed ||
+          clock.events.slice(playback.eventCount).some((event) => event.timestamp < previousTime)
+        ) {
+          playback = clock.alarmPlayback = {
+            tracker: createClockTimerAlarmTracker(settings, alarms, true),
+            eventIndex: 0,
+            timestamp: 0,
+            eventCount: clock.events.length,
+          };
+        }
+        playback.tracker.setAlarms(alarms);
+        const crossings = [];
+        while (
+          playback.eventIndex < clock.events.length &&
+          clock.events[playback.eventIndex]!.timestamp <= elapsed
+        )
+          crossings.push(
+            ...playback.tracker.command(
+              clock.events[playback.eventIndex++]!,
+              !options.deterministic,
+            ),
+          );
+        crossings.push(...playback.tracker.advanceTo(elapsed, !options.deterministic));
+        playback.timestamp = elapsed;
+        playback.eventCount = clock.events.length;
+        const newlyCrossed = crossings.filter((alarm) => {
+          const identity = JSON.stringify([alarm.ownerLayerId, alarm.id]);
+          const previous = clock.firedAlarms.get(identity);
+          if (
+            previous &&
+            (previous.run > alarm.run ||
+              (previous.run === alarm.run && previous.timestamp >= alarm.timestamp))
+          )
+            return false;
+          clock.firedAlarms.set(identity, { run: alarm.run, timestamp: alarm.timestamp });
+          return true;
+        });
+        const zero =
+          !options.deterministic &&
+          newlyCrossed.some(
+            (alarm) =>
+              alarm.valueMs === 0 &&
+              alarms.some(
+                (definition) => definition.id === alarm.id && definition.direction === 'down',
+              ),
+          );
+        for (const alarm of newlyCrossed) {
+          if (zero && alarm.valueMs !== 0) continue;
+          const at = clock.originFrame + (alarm.timestamp * descriptor.frameRate) / 1000;
+          const subscriber = forwarded.find(
+            (entry) => entry.id === alarm.id && entry.ownerLayerId === alarm.ownerLayerId,
+          );
+          if (subscriber) {
+            subscriber.receive({ ...alarm, id: subscriber.originalId }, at);
+            continue;
+          }
+          scheduleRules(
+            rules.eventFired('timer-alarm', data, {
+              hostLayerId: id,
+              eventId: alarm.id,
+              ...(alarm.ownerLayerId === undefined
+                ? {}
+                : { timerAlarmOwnerLayerId: alarm.ownerLayerId }),
+            }),
+            at,
+          );
+        }
+      }
+  }
+
   const mount: TransitionLogicMount = {
     host,
     get startFrame() {
@@ -601,6 +731,7 @@ export function mountTransitionLogicComposition(options: {
         clock.originFrame = before.originFrame;
         clock.inherited = true;
         clock.onAir = before.onAir;
+        clock.firedAlarms = new Map(before.firedAlarms);
         // Bound manual values are replayed in the same history as timer commands. The base
         // value must predate those edits, while the rendered style remains the new snapshot's.
         clock.base = {
@@ -723,6 +854,14 @@ export function mountTransitionLogicComposition(options: {
       if (disposed || !onAir) return;
       currentFrame = frame;
       const clockAction = executeTimer ? parseClockTimerActionId(actionId) : null;
+      if (clockAction) {
+        const canonical = canonicalClocks.get(clockAction.layerId);
+        canonical?.mount.customAction?.(
+          clockTimerActionId(canonical.sourceLayerId, clockAction.command),
+          frame,
+          skipAnimation,
+        );
+      }
       if (clockAction)
         for (const layer of descriptor.layers) {
           if (
@@ -758,6 +897,7 @@ export function mountTransitionLogicComposition(options: {
             }
           }
         }
+      sampleTimerAlarms(frame);
       scheduleRules(rules.eventFired('custom-action', data, { eventId: actionId }), frame);
       for (const layer of descriptor.layers) {
         const resolved = content.get(layer.id);
@@ -782,6 +922,44 @@ export function mountTransitionLogicComposition(options: {
           .flatMap((layer) => (layer.loop?.timing ? [layer.loop.timing.groupId] : [])),
       );
       return loopPlayback.groups().filter((group) => visible.has(group.groupId));
+    },
+    nextAlarmFrame(after) {
+      if (!onAir || disposed) return;
+      let next: number | undefined;
+      for (const clock of clocks.values()) {
+        const at = clock.alarmPlayback?.tracker.nextAlarmTimestamp();
+        if (at === undefined) continue;
+        const frame = clock.originFrame + (at * descriptor.frameRate) / 1000;
+        if (frame > after && (next === undefined || frame < next)) next = frame;
+      }
+      return next;
+    },
+    observeTimerAlarms(sourceLayerId, registrationId, alarms, receive) {
+      const observer = { sourceLayerId, alarms, receive };
+      alarmObservers.set(registrationId, observer);
+      return () => {
+        if (alarmObservers.get(registrationId) === observer) alarmObservers.delete(registrationId);
+      };
+    },
+    bindTimerAlarmSource(proxyLayerId, canonical, sourceLayerId, registrationId) {
+      canonicalClocks.set(proxyLayerId, { mount: canonical, sourceLayerId });
+      const alarms = compiledTimerAlarms(descriptor.layers, proxyLayerId);
+      if (!alarms.length || !canonical.observeTimerAlarms) return;
+      unbindTimerAlarms.push(
+        canonical.observeTimerAlarms(sourceLayerId, registrationId, alarms, (alarm, frame) => {
+          if (disposed || !onAir || frame < startFrame) return;
+          scheduleRules(
+            rules.eventFired('timer-alarm', data, {
+              hostLayerId: proxyLayerId,
+              eventId: alarm.id,
+              ...(alarm.ownerLayerId === undefined
+                ? {}
+                : { timerAlarmOwnerLayerId: alarm.ownerLayerId }),
+            }),
+            frame,
+          );
+        }),
+      );
     },
     async waitReady() {
       if (disposed) return;
@@ -811,6 +989,7 @@ export function mountTransitionLogicComposition(options: {
       if (disposed) return;
       currentFrame = frame;
       currentLifecycle = lifecycle;
+      sampleTimerAlarms(frame);
       rules.publish((frame * 1000) / descriptor.frameRate);
       for (const layer of descriptor.layers) refreshContent(layer, layerEls.get(layer.id)!);
       const elapsedFrames = Math.max(0, frame - mount.startFrame);
@@ -905,7 +1084,7 @@ export function mountTransitionLogicComposition(options: {
           visualRuleLayerVisible(layer, data) && isRuntimeCollectionLayerActive(layer, data)
             ? ''
             : 'none';
-        if (resolved.type === 'text' && resolved.clock) {
+        if (resolved.type === 'text' && resolved.clock && clocks.has(layer.id)) {
           const snapshot = clockSnapshots.get(layer.id)!;
           const text = clockDisplays.get(layer.id)!;
           if (element.dataset.ografRenderedElement !== JSON.stringify(text))
@@ -981,6 +1160,9 @@ export function mountTransitionLogicComposition(options: {
       settleTextRequested = false;
     },
     dispose() {
+      for (const unbind of unbindTimerAlarms.splice(0)) unbind();
+      alarmObservers.clear();
+      canonicalClocks.clear();
       if (disposed) return;
       disposed = true;
       mountedRules.delete(mount);

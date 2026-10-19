@@ -2234,8 +2234,15 @@ export function createOGrafToolRecords(
                 'Clock uses the system clock in realtime and referenceTimeMs plus sampled time for offline frames. Timers measure elapsed monotonic time; count-down displays rounded-up seconds until zero. Timers retain total hours, or total minutes/seconds when higher units are omitted.',
               manual:
                 'Manual source displays the supplied value without advancing. Bind clock.manualValue to a numeric or text field for external data; invalid feeds retain the authored fallback. Switching to automatic ignores but preserves the binding.',
+              alarms: {
+                operation: 'set_layer_visual_rules',
+                trigger: 'timer-alarm',
+                configuration: 'rule.timerAlarm: {sourceLayerId,thresholdMs,direction:"up"|"down"}',
+                behavior:
+                  'Multiple alarm Rules may reference one count-up/count-down clock. Each fires once per run on a raw-value crossing, independently of text formatting. Reset/Restart rearm alarms; Pause/Resume retain fired state. Manual feed jumps are supported; Reset/Restart rearm without replacing the feed value. The Alarms property list and Rules edit the same records. Preserve existing rules when replacing the array.',
+              },
               actions:
-                'Generated custom action IDs: clock:<encodeURIComponent(layerId)>:start, :pause, :reset, :restart. Start resumes; Pause holds; Reset restores initial value and pauses; Restart restores it and runs. Stable across source/mode changes; manual and system clocks ignore commands. Coordinated exports route them through standard template.action {slotId,actionId}; the matching template must be on air. Non-real-time commands replay on the shared playout clock. Do not add duplicate definitions.',
+                'Generated custom action IDs: clock:<encodeURIComponent(layerId)>:start, :pause, :reset, :restart. Start resumes; Pause holds; Reset restores the automatic timer and pauses; Restart restores it and runs. Reset/Restart rearm alarms; manual values stay externally controlled. System clocks ignore commands. Coordinated exports use standard template.action {slotId,actionId} on the active template; offline schedules replay on the shared clock. Do not add duplicate definitions.',
               updateFx:
                 'Set textAnimation.replayOnUpdate:true and a non-none textAnimation.type to replay the text effect when the displayed value changes.',
             },
@@ -2649,6 +2656,7 @@ export function createOGrafToolRecords(
               'step',
               'stop',
               'custom-action',
+              'timer-alarm',
             ],
             operators: [
               'equals',
@@ -2672,6 +2680,8 @@ export function createOGrafToolRecords(
             ],
             semantics:
               'data and hover rules are states: their show/hide and property actions hold while the conditions (or the pointer) hold and revert afterwards. Every other trigger, and data rules using changed/increased/decreased, is an event whose show/hide/property results persist until a later rule replaces them; a state rule that starts matching takes its properties back. Data rules require fieldId; conditions[] add more comparisons combined by match all/any, and on non-data triggers act as a guard. compareFieldId compares with another field instead of value; equality coerces numbers and booleans. Inside a runtime collection prototype the collection field reads the current row item.',
+            timerAlarms:
+              'Use trigger:"timer-alarm" and timerAlarm:{sourceLayerId,thresholdMs,direction:"up"|"down"}. The source is a non-guide text clock layer; thresholdMs is finite and nonnegative. Alarm Rule IDs are stable, actions use the ordinary Rules targets and conditions are optional guards. The owner can differ from the timer source. Empty-action alarm drafts are retained for authoring and omitted from executable output. Copies/components remap source references; removing the source prunes its alarm rules.',
             mouseOperands: {
               fieldIds: ['$mouse.x', '$mouse.y'],
               units: 'Composition pixels from the top-left corner.',

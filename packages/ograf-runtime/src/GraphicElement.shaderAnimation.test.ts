@@ -11,6 +11,7 @@ import {
   createShaderPaint,
   createTextElement,
   createLayerModifier,
+  clockTimerActionId,
   normalizeClockTimerSettings,
   resolveShaderParameters,
   sampleShaderAnimationValues,
@@ -455,6 +456,209 @@ function customActionDescriptor(): CompiledGraphicDescriptor {
 beforeEach(() => {
   vi.clearAllMocks();
   mock.frames.length = 0;
+});
+
+describe('timer alarms through exported Graphic Rules', () => {
+  function alarmDescriptor(manual = false): CompiledGraphicDescriptor {
+    const result = descriptor();
+    const timer = result.layers[0]!;
+    timer.id = 'timer';
+    timer.element = createTextElement({
+      clock: normalizeClockTimerSettings({
+        mode: 'count-down',
+        initialValueMs: 10000,
+        source: manual ? 'manual' : 'automatic',
+        manualValue: 10000,
+        autoStart: true,
+        endBehavior: 'stop',
+        format: 'ss.SSS',
+      }),
+    });
+    timer.loop = null;
+    timer.bindings = manual ? [{ dataKey: 'remaining', targetProperty: 'clock.manualValue' }] : [];
+    timer.visualRules = [0, 5000].map((threshold) => ({
+      id: `alarm-${threshold}`,
+      name: `Alarm ${threshold}`,
+      enabled: true,
+      trigger: 'timer-alarm',
+      timerAlarm: { sourceLayerId: 'timer', thresholdMs: threshold, direction: 'down' },
+      dataKey: '',
+      sourcePath: [],
+      operator: 'equals',
+      actions: [
+        {
+          type: 'set-data',
+          fieldId: 'status',
+          dataKey: 'status',
+          mode: 'set',
+          value: threshold === 0 ? 'TIME UP' : 'WARNING',
+        },
+      ],
+    }));
+    result.layers.push({
+      ...structuredClone(timer),
+      id: 'status',
+      visualRules: [],
+      element: createTextElement({ content: 'READY' }),
+      bindings: [{ dataKey: 'status', targetProperty: 'content' }],
+    });
+    result.customActions = ['start', 'pause', 'reset', 'restart'].map((command) => ({
+      id: clockTimerActionId('timer', command as 'start'),
+      name: command,
+      durationFrames: 0,
+    }));
+    return result;
+  }
+
+  function status(graphic: GraphicElement): string {
+    const hosts = (graphic.shadowRoot as unknown as InstanceType<typeof mock.Host>).children;
+    const host =
+      hosts.find((entry) => entry.dataset.layerId === 'status') ??
+      hosts.filter((entry) => entry.style.position === 'absolute').at(-1)!;
+    return JSON.parse(host.dataset.ografRenderedElement!).content;
+  }
+
+  it('replays warning, zero, Reset and Restart with actual data actions and backward seeks', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = alarmDescriptor();
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({
+        renderType: 'non-realtime',
+        renderCharacteristics: {},
+        data: { status: 'READY' },
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    await graphic.setActionsSchedule({
+      schedule: [
+        { timestamp: 0, action: { type: 'playAction', params: { skipAnimation: true } } },
+        {
+          timestamp: 12000,
+          action: { type: 'customAction', params: { id: clockTimerActionId('timer', 'reset') } },
+        },
+        {
+          timestamp: 13000,
+          action: { type: 'customAction', params: { id: clockTimerActionId('timer', 'restart') } },
+        },
+        {
+          timestamp: 13000,
+          action: { type: 'updateAction', params: { data: { status: 'READY' } } },
+        },
+      ],
+    });
+    for (const [timestamp, expected] of [
+      [4999, 'READY'],
+      [5001, 'WARNING'],
+      [10000, 'TIME UP'],
+      [17000, 'READY'],
+      [18000, 'WARNING'],
+      [23000, 'TIME UP'],
+      [1000, 'READY'],
+      [23000, 'TIME UP'],
+    ] as const) {
+      expect(await graphic.goToTime({ timestamp })).toMatchObject({ statusCode: 200 });
+      expect(status(graphic)).toBe(expected);
+    }
+    await graphic.dispose();
+  });
+
+  it('orders jumped manual warning and zero so the final alarm wins, then rearms without rewriting feed', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = alarmDescriptor(true);
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({
+        renderType: 'non-realtime',
+        renderCharacteristics: {},
+        data: { status: 'READY', remaining: 6000 },
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    await graphic.setActionsSchedule({
+      schedule: [
+        { timestamp: 0, action: { type: 'playAction', params: { skipAnimation: true } } },
+        {
+          timestamp: 1000,
+          action: { type: 'updateAction', params: { skipAnimation: true, data: { remaining: 0 } } },
+        },
+        {
+          timestamp: 2000,
+          action: { type: 'customAction', params: { id: clockTimerActionId('timer', 'reset') } },
+        },
+        {
+          timestamp: 3000,
+          action: {
+            type: 'updateAction',
+            params: { skipAnimation: true, data: { remaining: 10000, status: 'READY' } },
+          },
+        },
+        {
+          timestamp: 4000,
+          action: {
+            type: 'updateAction',
+            params: { skipAnimation: true, data: { remaining: 4000 } },
+          },
+        },
+        {
+          timestamp: 5000,
+          action: { type: 'updateAction', params: { skipAnimation: true, data: { remaining: 0 } } },
+        },
+      ],
+    });
+    for (const [timestamp, expected] of [
+      [1000, 'TIME UP'],
+      [3000, 'READY'],
+      [4000, 'WARNING'],
+      [5000, 'TIME UP'],
+      [0, 'READY'],
+      [5000, 'TIME UP'],
+    ] as const) {
+      expect(await graphic.goToTime({ timestamp })).toMatchObject({ statusCode: 200 });
+      expect(status(graphic)).toBe(expected);
+    }
+    await graphic.dispose();
+  });
+
+  it('bounds an initial-threshold alarm that restarts its own timer in live and scheduled playback', async () => {
+    for (const renderType of ['realtime', 'non-realtime'] as const) {
+      const source = alarmDescriptor();
+      const timer = source.layers[0]!;
+      if (timer.element.type !== 'text' || !timer.element.clock) throw Error('Expected timer');
+      timer.element.clock.initialValueMs = 5000;
+      timer.visualRules = timer.visualRules!.filter(
+        (rule) => rule.timerAlarm!.thresholdMs === 5000,
+      );
+      timer.visualRules[0]!.actions = [
+        { type: 'set-data', fieldId: 'status', dataKey: 'status', mode: 'increase', value: 1 },
+        { type: 'custom-action', actionId: clockTimerActionId('timer', 'restart') },
+      ];
+      class Graphic extends GraphicElement {
+        static descriptor = source;
+      }
+      const graphic = new Graphic();
+      graphic.connectedCallback();
+      expect(
+        await graphic.load({ renderType, renderCharacteristics: {}, data: { status: 0 } }),
+      ).toMatchObject({ statusCode: 200 });
+      if (renderType === 'realtime') {
+        await graphic.playAction({ skipAnimation: true });
+        for (let index = 0; index < 100; index++) await Promise.resolve();
+      } else {
+        await graphic.setActionsSchedule({
+          schedule: [
+            { timestamp: 0, action: { type: 'playAction', params: { skipAnimation: true } } },
+          ],
+        });
+        expect(await graphic.goToTime({ timestamp: 0 })).toMatchObject({ statusCode: 200 });
+      }
+      expect(Number(status(graphic))).toBeGreaterThan(0);
+      expect(Number(status(graphic))).toBeLessThanOrEqual(4);
+      await graphic.dispose();
+    }
+  });
 });
 
 describe('clock modifier glyph replacement', () => {

@@ -5,7 +5,7 @@ import {
   getResolvedLayerAnimationTracks,
   TRANSFORM_ANIMATION_PROPERTIES,
 } from './layerAnimation';
-import { remapVisualRule, visualRuleFieldIds } from './visualRules';
+import { remapVisualRule, visualRuleFieldIds, visualRuleReferencedLayerIds } from './visualRules';
 import type {
   ComponentDefinition,
   Composition,
@@ -1082,8 +1082,7 @@ function referencesOutside(composition: Composition, removed: Set<string>): Set<
           if (member.groupId === reference.groupId) references.add(member.id);
     }
     for (const rule of layer.visualRules ?? [])
-      for (const action of rule.actions)
-        if ('targetLayerId' in action && action.targetLayerId) references.add(action.targetLayerId);
+      for (const id of visualRuleReferencedLayerIds(rule)) references.add(id);
   }
   for (const cue of composition.mediaCues ?? [])
     if (cue.visual.targetLayerId) references.add(cue.visual.targetLayerId);
@@ -1105,6 +1104,12 @@ function retainRemovedChildAsPrivateAsset(composition: Composition, layer: Layer
       ),
     );
   source.visualRules = source.visualRules.flatMap((rule) => {
+    if (
+      rule.trigger === 'timer-alarm' &&
+      rule.timerAlarm?.sourceLayerId &&
+      rule.timerAlarm.sourceLayerId !== layer.id
+    )
+      return [];
     const actions = rule.actions.filter((action) => {
       if ('targetLayerId' in action && action.targetLayerId && action.targetLayerId !== layer.id)
         return false;
@@ -1114,7 +1119,9 @@ function retainRemovedChildAsPrivateAsset(composition: Composition, layer: Layer
       }
       return true;
     });
-    return actions.length ? [{ ...rule, actions }] : [];
+    return actions.length || (rule.trigger === 'timer-alarm' && rule.actions.length === 0)
+      ? [{ ...rule, actions }]
+      : [];
   });
   const definition = buildComponentDefinition(
     { ...composition, layers: [source] },

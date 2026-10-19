@@ -6,6 +6,8 @@ interface PaneRequestState {
   request: { id: number; pane: DockPaneId } | null;
   /** Brings a pane into view, reopening it if it was closed. */
   reveal: (pane: DockPaneId) => void;
+  ruleRequest: { id: number; compositionId: string; layerId: string; ruleId: string } | null;
+  revealRule: (compositionId: string, layerId: string, ruleId: string) => void;
   /** Changes on every request to put the docked panes back where Studio first placed them. */
   resetRequest: number;
   resetLayout: () => void;
@@ -14,6 +16,12 @@ interface PaneRequestState {
 export const usePaneRequestStore = create<PaneRequestState>((set, get) => ({
   request: null,
   reveal: (pane) => set({ request: { id: (get().request?.id ?? 0) + 1, pane } }),
+  ruleRequest: null,
+  revealRule: (compositionId, layerId, ruleId) =>
+    set({
+      request: { id: (get().request?.id ?? 0) + 1, pane: 'rules' },
+      ruleRequest: { id: (get().ruleRequest?.id ?? 0) + 1, compositionId, layerId, ruleId },
+    }),
   resetRequest: 0,
   resetLayout: () => set({ resetRequest: get().resetRequest + 1 }),
 }));

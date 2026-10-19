@@ -162,6 +162,7 @@ import {
   type Asset,
   type AudioElement,
   type ChartElement,
+  type ClockTimerSettings,
   type BlendMode,
   type DesignToken,
   type DesignTokenTargetProperty,
@@ -224,6 +225,7 @@ import {
   type DistributionMode,
 } from '../canvas/layoutGeometry';
 import { useTimelineStore } from './timelineStore';
+import { nextTimerAlarm } from './timerAlarmRules';
 import { useLayerClipboardStore } from './layerClipboardStore';
 import { planLifecycleRetime, type LifecycleRetimePlan } from './lifecycleRetime';
 import { buildSvgBundle } from './svgBundleImport';
@@ -285,8 +287,10 @@ export type { NewLayerKind } from '@ograf-editor/scene-model';
 export type ElementFields = { fill: Paint } & Omit<RectangleElement, 'type' | 'fill'> & {
     patternId: string;
   } & Omit<EllipseElement, 'type' | 'fill'> &
-  Omit<TextElement, 'type' | 'fill'> &
-  Omit<ImageElement, 'type' | 'fill'> &
+  Omit<TextElement, 'type' | 'fill' | 'clock'> & { clock?: ClockTimerSettings | null } & Omit<
+    ImageElement,
+    'type' | 'fill'
+  > &
   Omit<AudioElement, 'type'> &
   Omit<PathElement, 'type' | 'fill'> &
   Omit<ImageSequenceElement, 'type' | 'fill'> &
@@ -524,6 +528,8 @@ interface ProjectActions {
   setLayerUpdateTransition: (layerId: string, patch: Partial<Layer['updateTransition']>) => void;
   setLayerMotionPath: (layerId: string, link: Layer['motionPath']) => void;
   addLayerVisualRule: (layerId: string, trigger?: VisualRuleTrigger) => string | null;
+  /** Create one linked alarm and its ordinary Rule atomically. */
+  addClockTimerAlarm: (layerId: string) => string | null;
   updateLayerVisualRule: (
     layerId: string,
     ruleId: string,
@@ -2918,7 +2924,7 @@ export const useProjectStore = create<ProjectStore>()(
                 ...patch.textAnimation,
               });
             }
-            if (layer.element.type === 'text' && patch.clock !== undefined)
+            if (layer.element.type === 'text' && patch.clock != null)
               patch.clock = normalizeClockTimerSettings({ ...layer.element.clock, ...patch.clock });
             if (
               layer.element.type === 'text' &&
@@ -2929,9 +2935,17 @@ export const useProjectStore = create<ProjectStore>()(
               layer.element.runs = [];
             }
             Object.assign(layer.element, patch);
+            if (
+              layer.element.type === 'text' &&
+              Object.hasOwn(patch, 'clock') &&
+              patch.clock == null
+            )
+              delete layer.element.clock;
             enforceMediaRuntimeProfile(state.project);
             syncShaderParameterFields(composition, layer);
             pruneInvalidGradientStopTracks(layer);
+            if (Object.hasOwn(patch, 'clock') && patch.clock == null)
+              pruneVisualRuleReferences(composition);
           }
         }),
 
@@ -3644,7 +3658,10 @@ export const useProjectStore = create<ProjectStore>()(
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((l) => l.id === layerId);
-          if (layer) layer.isGuide = !layer.isGuide;
+          if (layer) {
+            layer.isGuide = !layer.isGuide;
+            if (layer.isGuide) pruneVisualRuleReferences(composition);
+          }
         }),
 
       setLayerBlendMode: (layerId, blendMode) =>
@@ -4121,12 +4138,49 @@ export const useProjectStore = create<ProjectStore>()(
           if (errors.length) throw new Error(errors.join('\n'));
         }, true),
 
+      addClockTimerAlarm: (layerId) => {
+        let id: string | null = null;
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const layer = composition.layers.find((candidate) => candidate.id === layerId);
+          if (
+            !layer ||
+            layer.isLocked ||
+            layer.isGuide ||
+            layer.element.type !== 'text' ||
+            !layer.element.clock
+          )
+            return;
+          const rule = createLayerVisualRule({
+            name: nextVisualRuleName(composition),
+            trigger: 'timer-alarm',
+            timerAlarm: nextTimerAlarm(composition.layers, layer.id, layer.element.clock),
+            actions: [],
+          });
+          (layer.visualRules ??= []).push(rule);
+          id = rule.id;
+        });
+        return id;
+      },
+
       addLayerVisualRule: (layerId, trigger = 'data') => {
         let id: string | null = null;
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((candidate) => candidate.id === layerId);
           if (!layer || layer.isLocked) return;
+          const alarmSource =
+            trigger === 'timer-alarm'
+              ? layer.element.type === 'text' && layer.element.clock
+                ? layer
+                : composition.layers.find(
+                    (candidate) =>
+                      !candidate.isGuide &&
+                      candidate.element.type === 'text' &&
+                      candidate.element.clock,
+                  )
+              : null;
+          if (trigger === 'timer-alarm' && !alarmSource) return;
           const createdField = trigger === 'data' && composition.dataFields.length === 0;
           const field =
             trigger === 'data'
@@ -4136,6 +4190,16 @@ export const useProjectStore = create<ProjectStore>()(
             name: nextVisualRuleName(composition),
             trigger,
             fieldId: field?.id ?? '',
+            ...(alarmSource?.element.type === 'text' && alarmSource.element.clock
+              ? {
+                  timerAlarm: nextTimerAlarm(
+                    composition.layers,
+                    alarmSource.id,
+                    alarmSource.element.clock,
+                  ),
+                  actions: [],
+                }
+              : {}),
             ...(createdField ? { operator: 'not-empty' as const } : {}),
           });
           layer.visualRules ??= [];

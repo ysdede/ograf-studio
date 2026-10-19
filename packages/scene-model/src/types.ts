@@ -708,7 +708,17 @@ export type VisualRuleTrigger =
   /** The graphic started leaving towards its End state. */
   | 'stop'
   /** A custom action ran; `eventId` names the public custom action id. */
-  | 'custom-action';
+  | 'custom-action'
+  /** A linked count-up/down timer crossed this rule's threshold once during its current run. */
+  | 'timer-alarm';
+
+/** A timer alarm is stored on its ordinary Rule, independently from the rule's action owner. */
+export interface TimerAlarmTrigger {
+  sourceLayerId: string;
+  /** Threshold in milliseconds, inclusive from zero through MAX_TIMER_VALUE_MS. */
+  thresholdMs: number;
+  direction: 'up' | 'down';
+}
 
 export type VisualRuleMatch = 'all' | 'any';
 
@@ -804,6 +814,8 @@ export interface LayerVisualRule extends VisualRuleCondition {
   hostGroupId?: string;
   /** Missing in older projects means a data condition. */
   trigger?: VisualRuleTrigger;
+  /** Required for timer-alarm; its source remains stable when the rule owner changes. */
+  timerAlarm?: TimerAlarmTrigger;
   conditions?: VisualRuleCondition[];
   /** How the conditions combine; absent means `all`. */
   match?: VisualRuleMatch;

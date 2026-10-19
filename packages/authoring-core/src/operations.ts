@@ -30,6 +30,7 @@ import {
   normalizeTextCrawl,
   normalizeClockTimerSettings,
   validateClockTimerSettings,
+  validateTimerAlarmTrigger,
   formatClockTimerValue,
   parseClockTimerManualValue,
   remapClockTimerLayerActions,
@@ -2140,6 +2141,7 @@ export function applyAuthoringOperations(
         if (operation.isGuide !== undefined) layer.isGuide = operation.isGuide;
         if (operation.isMaskOnly !== undefined) layer.isMaskOnly = operation.isMaskOnly;
         if (operation.blendMode !== undefined) layer.blendMode = operation.blendMode;
+        if (operation.isGuide === true) pruneVisualRuleReferences(composition);
         break;
       }
       case 'set_layer_layout': {
@@ -2298,6 +2300,10 @@ export function applyAuthoringOperations(
         const layerIds = new Set(composition.layers.map((candidate) => candidate.id));
         for (const rule of rules) {
           const trigger = rule.trigger ?? 'data';
+          if (trigger === 'timer-alarm') {
+            const errors = validateTimerAlarmTrigger(rule.timerAlarm, composition.layers);
+            if (errors.length) throw new Error(errors.join(' '));
+          }
           if (rule.hostGroupId && layer.groupId !== rule.hostGroupId)
             throw new Error(
               `Visual rule owner group does not contain this layer: ${rule.hostGroupId}`,
@@ -2589,6 +2595,7 @@ export function applyAuthoringOperations(
           delete layer.element.crawl;
         if (layer.element.type === 'text' && elementPatch.clock === null)
           delete layer.element.clock;
+        if (elementPatch.clock === null) pruneVisualRuleReferences(composition);
         if ('clock' in elementPatch) refreshClockFallbackText(layer);
         markTypographyOverrides(layer, Object.keys(elementPatch));
         for (const binding of layer.designTokenBindings) {

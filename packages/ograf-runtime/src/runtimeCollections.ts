@@ -106,6 +106,15 @@ function offsetLayer(
   if (layer.visualRules)
     layer.visualRules = layer.visualRules.map((rule) => ({
       ...rule,
+      ...(rule.timerAlarm
+        ? {
+            timerAlarm: {
+              ...rule.timerAlarm,
+              sourceLayerId:
+                idByPrototypeId.get(rule.timerAlarm.sourceLayerId) ?? rule.timerAlarm.sourceLayerId,
+            },
+          }
+        : {}),
       ...(rule.scopeLayerIds
         ? { scopeLayerIds: rule.scopeLayerIds.map((id) => idByPrototypeId.get(id) ?? id) }
         : {}),

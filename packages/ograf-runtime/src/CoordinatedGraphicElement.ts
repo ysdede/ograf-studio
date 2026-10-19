@@ -666,6 +666,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       const next = Math.min(
         target,
         ...this.#ruleWork.filter((entry) => entry.frame >= this.#frame).map((entry) => entry.frame),
+        ...[...this.#mounts.values(), ...this.#shared.values()].flatMap((mount) => {
+          const alarm = mount.nextAlarmFrame?.(this.#frame);
+          return alarm === undefined ? [] : [alarm];
+        }),
         ...Object.values(this.#session!.slots).flatMap((slot) =>
           slot.transition && slot.transition.endFrame > this.#frame
             ? [slot.transition.endFrame]
@@ -973,6 +977,16 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       ruleDataChanged: (patch, frame) => this.#patchSelectionData(slotId, key, patch, frame),
     });
     this.#mountRuleCauses.set(mount, this.#requestRuleCauses.get(selection.requestId) ?? []);
+    for (const link of template.sharedLayers) {
+      const canonical = this.#shared.get(link.instanceId);
+      if (canonical)
+        mount.bindTimerAlarmSource?.(
+          link.layerId,
+          canonical,
+          link.sourceLayerId,
+          JSON.stringify([template.id, link.layerId]),
+        );
+    }
     if (
       previous?.templateId === selection.templateId &&
       previous.instanceId === selection.instanceId

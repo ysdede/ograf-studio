@@ -49,6 +49,7 @@ export interface CompiledLayerVisualRule extends CompiledVisualRuleCondition {
   /** Exported members of the owning group. The rule remains stored once on its owner. */
   scopeLayerIds?: string[];
   trigger?: import('@ograf-editor/scene-model').VisualRuleTrigger;
+  timerAlarm?: import('@ograf-editor/scene-model').TimerAlarmTrigger;
   conditions?: CompiledVisualRuleCondition[];
   match?: import('@ograf-editor/scene-model').VisualRuleMatch;
   eventId?: string;

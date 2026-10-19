@@ -837,6 +837,20 @@ clock or timer changes. Keep the animation shorter than the update interval.
 System clocks use real time during live playback; saved reference time keeps offline frame
 captures and scrubbing repeatable. Automatic timers use elapsed time rather than counting ticks.
 
+#### Alarms
+
+In **Clock / Timer → Alarms**, use **+ Add alarm** for each threshold. A game-show countdown can
+have a warning at **00:05** and an ending at **00:00**. Each row has its own checkbox, time and
+**Edit rule** button. Edit opens the same record in the unified Rules pane, where you choose
+conditions, actions and targets. A new alarm has no action until you configure one.
+
+Alarms fire once per run on a value crossing, including skipped frames or external data jumps.
+Reset/Restart rearms them; Pause/Resume retains their fired state. Manual Reset/Restart rearms
+alarms without replacing the external value. Disabling an alarm keeps its configuration.
+Countdown rows appear from higher thresholds to lower ones; count-up rows use ascending order.
+Time-of-day mode retains the settings without running these timer alarms. Playback and testing
+remain in Preview & Export; editing and scrubbing do not issue live operator commands.
+
 ### Transitions
 
 Transitions decides how the templates of a set go on and off air together. Open the

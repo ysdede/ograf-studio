@@ -274,8 +274,16 @@ an existing Data field; `hover` (a state), `pointer-enter`, `pointer-leave`, `po
 `pointer-up`, `click`, and `double-click` react to the pointer; `play`, `step`, `stop`, and `custom-action` react to playout. `conditions` adds more
 comparisons (`match: "all" | "any"`), `compareFieldId` compares two fields, and visibility,
 `toggle-visibility`, and property actions accept `targetLayerId` to drive another layer, or
-`targetGroupId` to drive every layer of an editor group. For example,
-after creating a rectangle named `Tab A` and a panel named `Panel A`, add this operation:
+`targetGroupId` to drive every layer of an editor group.
+
+Timer/counter alarms use `trigger:"timer-alarm"` and
+`timerAlarm:{sourceLayerId,thresholdMs,direction:"up"|"down"}` on the same Rule records. Multiple
+alarms may share a timer. Thresholds are nonnegative milliseconds; the source is a text clock
+layer. Reset/Restart rearm alarms, including externally fed values, without replacing manual
+data. Preserve the other Rules when replacing the array. See the authoring skill's clock/timer
+reference for a five-second/zero example and export checks.
+
+For example, after creating a rectangle named `Tab A` and a panel named `Panel A`, add this operation:
 
 ```json
 {

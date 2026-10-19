@@ -15,6 +15,7 @@ import {
   useClockTimerPreviewStore,
 } from '../state/clockTimerPreviewStore';
 import './ClockTimerEditor.css';
+import { ClockTimerAlarms } from './ClockTimerAlarms';
 
 const FORMATS = ['hh:mm:ss', 'hh:mm', 'mm:ss', 'ss', 'hh:mm:ss.SSS', 'dd:hh:mm:ss'];
 
@@ -543,6 +544,7 @@ export function ClockTimerEditor({
             {layerId ? <PreviewControls layerId={layerId} /> : null}
           </>
         ) : null}
+        {layerId ? <ClockTimerAlarms layerId={layerId} clock={value} /> : null}
         <PropertyRow
           help="Pad these time units to two digits when using hh, mm, or ss. Single-letter format tokens remain unpadded."
           className="inspector-row"

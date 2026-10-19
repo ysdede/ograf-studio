@@ -521,7 +521,12 @@ export class RuntimeVisualRules {
   eventFired(
     trigger: Exclude<VisualRuleTrigger, 'data' | 'hover'>,
     data: RuntimeData,
-    scope: { hostLayerId?: string; relatedHostLayerId?: string; eventId?: string } = {},
+    scope: {
+      hostLayerId?: string;
+      relatedHostLayerId?: string;
+      eventId?: string;
+      timerAlarmOwnerLayerId?: string;
+    } = {},
   ): FiredRuntimeVisualRule[] {
     return firedVisualRuleEventRules(this.engine, trigger, this.#withPointer(data), scope);
   }

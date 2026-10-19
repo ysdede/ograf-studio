@@ -16,6 +16,7 @@ import {
   textAnimationErrors,
   textCrawlErrors,
   validateClockTimerSettings,
+  validateTimerAlarmTrigger,
   clockTimerActionId,
   parseClockTimerManualValue,
   isClockTimerActionId,
@@ -1865,6 +1866,9 @@ function validateComposition(composition: Composition, errors: string[], warning
           `${ruleLabel} must be stored on a member of its owning group "${rule.hostGroupId}".`,
         );
       const trigger = rule.trigger ?? 'data';
+      if (trigger === 'timer-alarm')
+        for (const message of validateTimerAlarmTrigger(rule.timerAlarm, composition.layers))
+          errors.push(`${ruleLabel}: ${message}`);
       if (!VISUAL_RULE_TRIGGERS.has(trigger)) {
         errors.push(`${prefix}: layer "${layer.name}" visual rule has an unknown trigger.`);
       }
@@ -1923,7 +1927,7 @@ function validateComposition(composition: Composition, errors: string[], warning
         else if (isState && rule.delayFrames > 0)
           errors.push(`${ruleLabel} delay applies only to event triggers.`);
       }
-      if (rule.actions.length === 0) {
+      if (rule.actions.length === 0 && trigger !== 'timer-alarm') {
         errors.push(`${prefix}: layer "${layer.name}" visual rule "${rule.name}" has no actions.`);
       }
       for (const action of rule.actions) {

@@ -87,3 +87,66 @@
   color: var(--text-dim);
   cursor: pointer;
 }
+
+.clock-timer-alarms {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.clock-timer-alarms-heading,
+.clock-timer-alarm-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.clock-timer-alarms-heading {
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.clock-timer-alarm-row {
+  margin: 4px 0;
+}
+.clock-timer-alarm-row > input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+}
+.clock-timer-alarm-row > fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  width: 66px;
+  flex: 0 1 66px;
+}
+.clock-timer-alarm-row .timer-alarm-threshold {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+.clock-timer-alarm-at {
+  color: var(--text-dim);
+}
+.clock-timer-alarm-name {
+  min-width: 32px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+.clock-timer-alarm-row > button {
+  flex: none;
+  padding: 2px 5px;
+  font-size: 10px;
+}
+.clock-timer-alarm-row > .clock-timer-alarm-remove {
+  width: 20px;
+  padding: 2px;
+}
+.clock-timer-alarms > .inspector-hint {
+  margin: 4px 0 0;
+}
