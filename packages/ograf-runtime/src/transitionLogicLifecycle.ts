@@ -28,6 +28,8 @@ export interface TransitionLogicLifecyclePose {
   stepKeyframeId?: string;
   /** The global frame at which independent on-air loops became active. */
   loopStartFrame?: number;
+  /** A content-wrapper preset replaces authored In/Out geometry, not independent clocks/loops. */
+  contentAtHold?: boolean;
 }
 
 export interface TransitionLogicLifecycleSample {
@@ -66,8 +68,10 @@ export function sampleTransitionLogicLifecycle(
     startFrame: start,
     loopHeldFrames: Math.max(0, loopFrame - loopStart),
     loopSampleFrame: loopFrame,
-    transitioning: lifecycle !== undefined && lifecycle.phase !== 'hold',
+    transitioning:
+      lifecycle !== undefined && lifecycle.phase !== 'hold' && !lifecycle.contentAtHold,
   };
+  if (lifecycle?.contentAtHold) return { ...common, frame: hold };
   if (lifecycle?.phase === 'in') return { ...common, frame: start + (hold - start) * progress };
   if (lifecycle?.phase === 'out') {
     const finalHold = keyFrame(descriptor.stepKeyframeIds.at(-1), hold);

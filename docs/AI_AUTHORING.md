@@ -346,6 +346,17 @@ all baseline/state dimensions; separate reservations can be safe alone and inval
 
 ```json
 [
+**Incoming/outgoing content animations require Transition Logic v5.** Optional recipe
+`incomingAnimation` / `outgoingAnimation` select `{type:"template"}`, a built-in
+`{type:"builtin",motion:{style,direction?,distance?,easing?}}`, or a data-only
+`{type:"plugin",reference:{id,version,sha256},presetId,parameters?}`. Pin inspected pack snapshots
+once in `definition.animationPresetPlugins`. Preserve omitted sides for legacy transition-style
+behavior. Duration comes from the recipe phase fields, not the choice. Overrides animate whole
+non-shared content, keep shared objects morphing, and never rewrite template layer tracks or
+replay entrance motion on same-instance data changes. Native/plugin motion replaces that side's
+authored layer entrance/exit, avoiding double motion. Export bakes normal tracks and needs no
+installed animation pack. Read the authoring skill's set reference for validation and compatibility.
+
   { "type": "playout", "operation": "take", "slotId": "ticker", "stateId": "ticker" },
   {
     "type": "playout",

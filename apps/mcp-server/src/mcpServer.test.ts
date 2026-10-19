@@ -3181,8 +3181,14 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
         save: 'ograf_save_template_set',
         storage: { archiveSchemaVersion: 6, compatibleArchiveSchemaVersion: 5 },
         transitionLogic: {
-          definitionVersion: 4,
-          readableDefinitionVersions: [1, 2, 3, 4],
+          definitionVersion: 5,
+          readableDefinitionVersions: [1, 2, 3, 4, 5],
+          contentAnimations: {
+            minimumDefinitionVersion: 5,
+            fields: ['recipe.incomingAnimation', 'recipe.outgoingAnimation'],
+            choices: ['template', 'builtin', 'plugin'],
+            scope: 'whole-nonshared-template-content',
+          },
           slotAdmission: {
             minimumDefinitionVersion: 4,
             field: 'slot.admission',

@@ -961,7 +961,9 @@ export function mountTransitionLogicComposition(options: {
                 ? fx.durationFrames
                 : fx.customActionId && customStart !== undefined
                   ? Math.max(0, frame - customStart)
-                  : (previous && !fx.replayOnUpdate) || fx.customActionId
+                  : (previous && !fx.replayOnUpdate) ||
+                      fx.customActionId ||
+                      (lifecycle?.contentAtHold && !previous)
                     ? fx.durationFrames
                     : previous || !lifecycle || lifecycle.phase !== 'in'
                       ? Math.max(0, frame - (textStarts.get(layer.id) ?? mount.startFrame))

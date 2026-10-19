@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { TransitionLogicState } from '@ograf-editor/scene-model';
+import type {
+  AnimationPresetPluginSnapshot,
+  TransitionLogicState,
+} from '@ograf-editor/scene-model';
 import { resolveProjectSetTemplate } from '../state/projectSet';
 import {
   inspectTransitionPhaseRule,
@@ -20,6 +23,8 @@ import type { TransitionBehaviorPhase } from '../state/transitionBehaviors';
 import { RuleEditorItem, RuleEditorSection } from './RuleEditorItem';
 import { TransitionBehaviorTiming } from './TransitionBehaviorTiming';
 import { behaviorSeconds } from './transitionBehaviorFormatting';
+import { TransitionContentAnimationEditor } from './TransitionContentAnimationEditor';
+import { pinTransitionAnimationPlugin } from '../state/transitionContentAnimationEditing';
 import './CompactTransitionRuleRows.css';
 
 export interface CompactTransitionRuleRowsProps extends TransitionRuleEditorProps {
@@ -230,14 +235,19 @@ function TransitionRuleRow(props: RowProps) {
             { key: 'incomingStartFrame', label: 'Reveal starts after' },
             { key: 'incomingFrames', label: 'Reveal new content' },
           ];
-  const commitTiming = () => {
+  const commitInput = (snapshot?: AnimationPresetPluginSnapshot) => {
     if (JSON.stringify(inputRef.current) === originalRef.current) return;
     if (blocked) {
       setError(disabledReason || 'Resolve the definition changes before editing this timing.');
       return;
     }
     const result = commit(
-      (current) => upsertTransitionPhaseRule(current, inputRef.current, references(props)),
+      (current) =>
+        upsertTransitionPhaseRule(
+          pinTransitionAnimationPlugin(current, snapshot),
+          inputRef.current,
+          references(props),
+        ),
       { expectedFingerprint: baselineRef.current },
     );
     if (!result.ok) {
@@ -249,6 +259,7 @@ function TransitionRuleRow(props: RowProps) {
       JSON.stringify(result.definition),
     );
   };
+  const commitTiming = () => commitInput();
   const preview = () => {
     if (
       JSON.stringify(inputRef.current) !== originalRef.current ||
@@ -393,7 +404,56 @@ function TransitionRuleRow(props: RowProps) {
                 open={optionsOpen}
                 onToggle={(event) => setOptionsOpen(event.currentTarget.open)}
               >
-                <summary>{action.openMakeRoom ? 'Options' : 'Timing'}</summary>
+                <summary>{action.openMakeRoom ? 'Options' : 'Animation & timing'}</summary>
+                {phase !== 'update' ? (
+                  <div className="rule-editor-content-animation">
+                    {phase !== 'exit' && (
+                      <TransitionContentAnimationEditor
+                        definition={definition}
+                        side="in"
+                        value={input.incomingAnimation ?? undefined}
+                        frames={input.incomingFrames}
+                        frameRate={frameRate}
+                        disabled={blocked}
+                        onChange={(value, snapshot) => {
+                          inputRef.current = {
+                            ...inputRef.current,
+                            incomingAnimation: value ?? null,
+                          };
+                          setInput(inputRef.current);
+                          commitInput(snapshot);
+                        }}
+                      />
+                    )}
+                    {phase !== 'enter' && (
+                      <TransitionContentAnimationEditor
+                        definition={definition}
+                        side="out"
+                        value={input.outgoingAnimation ?? undefined}
+                        frames={input.outgoingFrames}
+                        frameRate={frameRate}
+                        disabled={blocked}
+                        onChange={(value, snapshot) => {
+                          inputRef.current = {
+                            ...inputRef.current,
+                            outgoingAnimation: value ?? null,
+                          };
+                          setInput(inputRef.current);
+                          commitInput(snapshot);
+                        }}
+                      />
+                    )}
+                    <p className="rule-editor-note">
+                      Applies to whole template content. Shared objects keep their morph; template
+                      layer tracks are unchanged.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="rule-editor-note">
+                    Data updates stay on air and use the update crossfade without replaying entrance
+                    or exit animations.
+                  </p>
+                )}
                 <div hidden={action.openMakeRoom} className="rule-editor-timing">
                   {fields.map(({ key, label }) => (
                     <label className="rule-editor-field" key={key}>

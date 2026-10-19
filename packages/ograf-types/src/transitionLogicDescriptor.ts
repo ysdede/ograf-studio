@@ -2,7 +2,7 @@ import type {
   TransitionLogicDefinition,
   TransitionLogicSelection,
 } from '@ograf-editor/scene-model';
-import type { CompiledGraphicDescriptor } from './descriptor';
+import type { CompiledGraphicDescriptor, CompiledLayer } from './descriptor';
 
 /** Public controls for the coordinator. Missing slots retain their current selection. */
 export interface TransitionLogicControlData {
@@ -28,6 +28,14 @@ export interface CompiledTransitionLogicDescriptor {
   height: number;
   frameRate: number;
   definition: TransitionLogicDefinition;
+  /** Baked numeric wrapper motion; incoming samples 0..D and outgoing D..2D. */
+  contentAnimations?: Record<
+    string,
+    {
+      incoming?: { layer: CompiledLayer; durationFrames: number };
+      outgoing?: { layer: CompiledLayer; durationFrames: number };
+    }
+  >;
   templates: CompiledTransitionLogicTemplate[];
   sharedInstances: Array<{
     id: string;

@@ -1,5 +1,6 @@
 import {
   createId,
+  TRANSITION_LOGIC_VERSION,
   transitionLogicErrors,
   type TransitionLogicDefinition,
   type TransitionLogicRecipe,
@@ -59,6 +60,8 @@ export interface TransitionPhaseRuleInput {
   outgoingFrames: number;
   incomingStartFrame: number;
   incomingFrames: number;
+  incomingAnimation?: TransitionLogicRecipe['incomingAnimation'] | null;
+  outgoingAnimation?: TransitionLogicRecipe['outgoingAnimation'] | null;
 }
 
 export interface TransitionPhaseRuleInspection {
@@ -100,6 +103,12 @@ export function inspectTransitionPhaseRule(
       outgoingFrames: recipe?.outgoingFrames ?? 0,
       incomingStartFrame: recipe?.incomingStartFrame ?? 0,
       incomingFrames: recipe?.incomingFrames ?? 0,
+      ...(recipe?.incomingAnimation
+        ? { incomingAnimation: structuredClone(recipe.incomingAnimation) }
+        : {}),
+      ...(recipe?.outgoingAnimation
+        ? { outgoingAnimation: structuredClone(recipe.outgoingAnimation) }
+        : {}),
     },
     recipe,
     ...(card?.routeId ? { routeId: card.routeId } : {}),
@@ -144,9 +153,17 @@ export function upsertTransitionPhaseRule(
   const source = inspection.recipe!;
   const recipe = structuredClone(source);
   if (input.phase !== 'enter') recipe.outgoingFrames = input.outgoingFrames;
+  if (input.phase !== 'enter') {
+    if (input.outgoingAnimation === null) delete recipe.outgoingAnimation;
+    else if (input.outgoingAnimation !== undefined)
+      recipe.outgoingAnimation = structuredClone(input.outgoingAnimation);
+  }
   if (input.phase !== 'exit') {
     recipe.incomingStartFrame = input.incomingStartFrame;
     recipe.incomingFrames = input.incomingFrames;
+    if (input.incomingAnimation === null) delete recipe.incomingAnimation;
+    else if (input.incomingAnimation !== undefined)
+      recipe.incomingAnimation = structuredClone(input.incomingAnimation);
   }
   const layout = source.layoutPhase;
   if (
@@ -172,7 +189,9 @@ export function upsertTransitionPhaseRule(
   if (
     recipe.outgoingFrames === source.outgoingFrames &&
     recipe.incomingStartFrame === source.incomingStartFrame &&
-    recipe.incomingFrames === source.incomingFrames
+    recipe.incomingFrames === source.incomingFrames &&
+    JSON.stringify(recipe.incomingAnimation) === JSON.stringify(source.incomingAnimation) &&
+    JSON.stringify(recipe.outgoingAnimation) === JSON.stringify(source.outgoingAnimation)
   )
     return structuredClone(definition);
   const state = definition.states.find((entry) => entry.id === input.stateId)!;
@@ -190,6 +209,8 @@ export function upsertTransitionPhaseRule(
       (input.phase === 'exit' && currentRoute.from === '*' && currentRoute.to === null));
   const ownsRoute = exact || singleStateBoundary;
   const updated = structuredClone(definition);
+  if (recipe.incomingAnimation || recipe.outgoingAnimation)
+    updated.version = TRANSITION_LOGIC_VERSION;
   let route: TransitionLogicRoute;
   if (ownsRoute) route = updated.routes.find((entry) => entry.id === currentRoute!.id)!;
   else {

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { TransitionLogicDefinition, TransitionLogicSlot } from '@ograf-editor/scene-model';
+import {
+  TRANSITION_LOGIC_VERSION,
+  type TransitionLogicDefinition,
+  type TransitionLogicSlot,
+} from '@ograf-editor/scene-model';
 import {
   setLayerAdmission,
   setTemplateDataDefaults,
@@ -39,8 +43,12 @@ describe('Take conditions and editorial preset authoring', () => {
   it('upgrades legacy authoring only when adding an admission guard or preset', () => {
     const before = definition();
     before.version = 3;
-    expect(setLayerAdmission(before, 'header', { requireOnSlotIds: ['headline'] }).version).toBe(4);
-    expect(setTemplateDataDefaults(before, 'source', { label: 'SOURCE' }).version).toBe(4);
+    expect(setLayerAdmission(before, 'header', { requireOnSlotIds: ['headline'] }).version).toBe(
+      TRANSITION_LOGIC_VERSION,
+    );
+    expect(setTemplateDataDefaults(before, 'source', { label: 'SOURCE' }).version).toBe(
+      TRANSITION_LOGIC_VERSION,
+    );
     expect(setLayerAdmission(before, 'header', {}).version).toBe(3);
     expect(setTemplateDataDefaults(before, 'source', {}).version).toBe(3);
     expect(before.version).toBe(3);

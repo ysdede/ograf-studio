@@ -1955,11 +1955,19 @@ export function createOGrafToolRecords(
           },
           transitionLogic: {
             definitionVersion: TRANSITION_LOGIC_VERSION,
-            readableDefinitionVersions: [1, 2, 3, 4],
+            readableDefinitionVersions: [1, 2, 3, 4, 5],
             authoring:
               'ograf_update_template_set operation set_transition_logic accepts a complete definition object or null. Uses the opaque set revision, validates graph/template/component references, and applies one undoable edit. JSON payload is bounded to 1 MiB, 32768 values and 32 levels. Unapplied UI drafts must be Applied or Reverted first. Removing the graph or replacing its ID requires confirm:true; editing the same ID does not. Loaded playout is unchanged until explicitly reloaded.',
             source:
-              'Optional transitionLogic in the template-set snapshot. Definition v4 adds explicit Take admission and named-state data presets; v1–v3 remain readable. New features require v4 so older runtimes reject them instead of ignoring guards. Source archive schema 6 and compatible schema 5 preserve the definition; archive compatibility does not down-convert graph features.',
+              'Optional transitionLogic in the template-set snapshot. Definition v5 adds independent incoming/outgoing content animations; v4 adds Take admission and named-state data presets. Definitions v1–v4 remain readable. New selectors require v5 so older runtimes reject unsupported motion. Source archive schema 6 and compatible schema 5 preserve the graph; archive compatibility does not down-convert graph features.',
+            contentAnimations: {
+              minimumDefinitionVersion: 5,
+              fields: ['recipe.incomingAnimation', 'recipe.outgoingAnimation'],
+              choices: ['template', 'builtin', 'plugin'],
+              scope: 'whole-nonshared-template-content',
+              contract:
+                'Omit a side to preserve its existing transition style. type:template plays that side of the template authored tracks without an extra wrapper fade. type:builtin takes motion {style,direction?,distance?,easing?}; type:plugin takes exact reference {id,version,sha256}, presetId and numeric parameters from definition.animationPresetPlugins. Recipe incomingFrames/outgoingFrames own duration. Native/plugin overrides move one full-canvas content wrapper without rewriting source tracks or double-playing their entrance/exit. Shared objects retain morph and make-room behavior. Same-instance data updates do not replay these animations. Plugin presets must support that side and rectangle wrappers; catalog pins stay editable and exports bake ordinary tracks without executable plugin dependencies.',
+            },
             layoutRules:
               'Optional layoutRules {id,name,slotId,whenSlotId,sharedOffsets}. The owning slot adds numeric x/y/width/height offsets while another slot enters/on-air/exits. Contributions from independent observed lanes add together; releasing one preserves the others. Updates preserve reserved space. Targets require baseline values and cannot create negative combined dimensions.',
             layoutTiming:

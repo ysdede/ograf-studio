@@ -1,7 +1,16 @@
 import { visualRulePlayoutDataErrors } from './visualRules';
+import {
+  transitionAnimationCatalogErrors,
+  transitionContentAnimationErrors,
+} from './transitionContentAnimation';
+import type {
+  AnimationPresetPluginSnapshot,
+  LayerMotionSpec,
+  StudioPluginReference,
+} from './types';
 
 /** Portable authoring definitions for coordinated template-set playout. */
-export const TRANSITION_LOGIC_VERSION = 4 as const;
+export const TRANSITION_LOGIC_VERSION = 5 as const;
 
 export type TransitionLogicData = Record<string, unknown>;
 export type TransitionLogicPropertyValue = number | string | boolean;
@@ -84,7 +93,21 @@ export interface TransitionLogicRecipe {
   layoutPhase?: { startFrame: number; durationFrames: number };
   /** How template content leaves and arrives; authored preserves each layer's own animation. */
   contentMotion?: TransitionLogicContentMotion;
+  /** Overrides only this recipe's non-shared incoming content; omitted preserves legacy style. */
+  incomingAnimation?: TransitionLogicContentAnimation;
+  /** Overrides only this recipe's non-shared outgoing content; shared objects still morph. */
+  outgoingAnimation?: TransitionLogicContentAnimation;
 }
+
+export type TransitionLogicContentAnimation =
+  | { type: 'template' }
+  | { type: 'builtin'; motion: Omit<LayerMotionSpec, 'durationFrames' | 'offsetFrames'> }
+  | {
+      type: 'plugin';
+      reference: StudioPluginReference;
+      presetId: string;
+      parameters?: Record<string, number>;
+    };
 
 export const TRANSITION_LOGIC_CONTENT_MOTIONS = ['fade', 'slide', 'wipe', 'authored'] as const;
 export type TransitionLogicContentMotion = (typeof TRANSITION_LOGIC_CONTENT_MOTIONS)[number];
@@ -110,7 +133,7 @@ export interface TransitionLogicLayoutRule {
 }
 
 export interface TransitionLogicDefinition {
-  version: 1 | 2 | 3 | typeof TRANSITION_LOGIC_VERSION;
+  version: 1 | 2 | 3 | 4 | typeof TRANSITION_LOGIC_VERSION;
   id: string;
   name: string;
   slots: TransitionLogicSlot[];
@@ -123,6 +146,8 @@ export interface TransitionLogicDefinition {
   layoutRules?: TransitionLogicLayoutRule[];
   /** A rundown to rehearse in the editor; playout ignores it. Steps for removed lanes are skipped. */
   rehearsal?: TransitionLogicRehearsalStep[];
+  /** Immutable data-only preset packs pinned once for portable transition-specific animations. */
+  animationPresetPlugins?: AnimationPresetPluginSnapshot[];
 }
 
 /** Take a template in its lane, or take the lane off (stateId null). */
@@ -345,6 +370,7 @@ export function transitionLogicErrors(
     value.version !== 1 &&
     value.version !== 2 &&
     value.version !== 3 &&
+    value.version !== 4 &&
     value.version !== TRANSITION_LOGIC_VERSION
   )
     errors.push('Unsupported Transition Logic version.');
@@ -369,6 +395,13 @@ export function transitionLogicErrors(
   const shared = collection('sharedInstances', 512);
   const initial = collection('initialSharedValues', 8192);
   const layoutRules = value.layoutRules === undefined ? [] : collection('layoutRules', 256);
+  const animationCatalogErrors = transitionAnimationCatalogErrors(value.animationPresetPlugins);
+  errors.push(...animationCatalogErrors);
+  const animationCatalog = animationCatalogErrors.length
+    ? []
+    : ((value.animationPresetPlugins ?? []) as AnimationPresetPluginSnapshot[]);
+  if (value.animationPresetPlugins !== undefined && value.version !== TRANSITION_LOGIC_VERSION)
+    errors.push('Transition animation catalogs require Transition Logic version 5.');
   if (value.rehearsal !== undefined) {
     const steps = value.rehearsal;
     if (!Array.isArray(steps) || steps.length > 1024)
@@ -387,6 +420,7 @@ export function transitionLogicErrors(
     layoutRules.length &&
     value.version !== 2 &&
     value.version !== 3 &&
+    value.version !== 4 &&
     value.version !== TRANSITION_LOGIC_VERSION
   )
     errors.push('Shared layout rules require Transition Logic version 2 or later.');
@@ -424,7 +458,7 @@ export function transitionLogicErrors(
         errors.push(`Slot ${String(slot.id)} cannot depend on itself.`);
     }
     if (slot.admission !== undefined) {
-      if (value.version !== TRANSITION_LOGIC_VERSION)
+      if (value.version !== 4 && value.version !== TRANSITION_LOGIC_VERSION)
         errors.push(`Slot ${String(slot.id)} Take admission requires Transition Logic version 4.`);
       if (
         !object(slot.admission) ||
@@ -519,8 +553,25 @@ export function transitionLogicErrors(
       !(TRANSITION_LOGIC_CONTENT_MOTIONS as readonly unknown[]).includes(recipe.contentMotion)
     )
       errors.push(`Transition ${String(recipe.id)} has unsupported content motion.`);
+    for (const [property, side, duration] of [
+      ['incomingAnimation', 'in', recipe.incomingFrames],
+      ['outgoingAnimation', 'out', recipe.outgoingFrames],
+    ] as const) {
+      if (recipe[property] !== undefined && value.version !== TRANSITION_LOGIC_VERSION)
+        errors.push(
+          `Transition ${String(recipe.id)} ${property} requires Transition Logic version 5.`,
+        );
+      errors.push(
+        ...transitionContentAnimationErrors(
+          recipe[property],
+          side,
+          frame(duration) ? duration : 0,
+          animationCatalog,
+        ).map((error) => `Transition ${String(recipe.id)} ${property}: ${error}`),
+      );
+    }
     if (recipe.layoutPhase !== undefined) {
-      if (value.version !== 3 && value.version !== TRANSITION_LOGIC_VERSION)
+      if (value.version !== 3 && value.version !== 4 && value.version !== TRANSITION_LOGIC_VERSION)
         errors.push(
           `Transition ${String(recipe.id)} layout phase requires Transition Logic version 3.`,
         );
@@ -626,7 +677,7 @@ export function transitionLogicErrors(
     if (state.family !== undefined && !name(state.family))
       errors.push(`State ${String(state.id)} family must be a nonempty name.`);
     if (state.dataDefaults !== undefined)
-      if (value.version !== TRANSITION_LOGIC_VERSION)
+      if (value.version !== 4 && value.version !== TRANSITION_LOGIC_VERSION)
         errors.push(`State ${String(state.id)} defaults require Transition Logic version 4.`);
     if (state.dataDefaults !== undefined)
       errors.push(

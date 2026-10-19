@@ -63,6 +63,9 @@ export interface TimingPatch {
   layoutPhase?: { startFrame: number; durationFrames: number } | null;
   /** Slide or wipe the content; null (or 'fade') fades it, the default. */
   contentMotion?: TransitionLogicRecipe['contentMotion'] | null;
+  /** Content-only overrides; null restores the selected transition style. */
+  incomingAnimation?: TransitionLogicRecipe['incomingAnimation'] | null;
+  outgoingAnimation?: TransitionLogicRecipe['outgoingAnimation'] | null;
 }
 
 // Probe values that only wildcard selectors match: "a template" without naming one.
@@ -360,6 +363,13 @@ export function setPhaseTiming(
   if (patch.easing) recipe.easing = patch.easing;
   if (patch.contentMotion === null || patch.contentMotion === 'fade') delete recipe.contentMotion;
   else if (patch.contentMotion) recipe.contentMotion = patch.contentMotion;
+  for (const key of ['incomingAnimation', 'outgoingAnimation'] as const) {
+    if (patch[key] === null) delete recipe[key];
+    else if (patch[key] !== undefined) {
+      recipe[key] = structuredClone(patch[key]);
+      definition.version = TRANSITION_LOGIC_VERSION;
+    }
+  }
   const layoutPhase = patch.layoutPhase;
   if (layoutPhase === null) delete recipe.layoutPhase;
   else if (layoutPhase) {

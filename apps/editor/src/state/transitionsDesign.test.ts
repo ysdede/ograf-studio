@@ -73,12 +73,23 @@ const recipe = (patch: Partial<TransitionLogicRecipe> = {}): TransitionLogicReci
 
 /** What setPhaseTiming would store for these fields. */
 function withPatch(base: TransitionLogicRecipe, patch: TimingPatch): TransitionLogicRecipe {
-  const { layoutPhase, holdFrames: _hold, contentMotion, ...fields } = patch;
+  const {
+    layoutPhase,
+    holdFrames: _hold,
+    contentMotion,
+    incomingAnimation,
+    outgoingAnimation,
+    ...fields
+  } = patch;
   const next: TransitionLogicRecipe = { ...base, ...fields };
   if (contentMotion === null || contentMotion === 'fade') delete next.contentMotion;
   else if (contentMotion) next.contentMotion = contentMotion;
   if (layoutPhase === null) delete next.layoutPhase;
   else if (layoutPhase) next.layoutPhase = layoutPhase;
+  if (incomingAnimation === null) delete next.incomingAnimation;
+  else if (incomingAnimation) next.incomingAnimation = incomingAnimation;
+  if (outgoingAnimation === null) delete next.outgoingAnimation;
+  else if (outgoingAnimation) next.outgoingAnimation = outgoingAnimation;
   return next;
 }
 

@@ -104,6 +104,8 @@ import { TransitionsToolbar, TurnOffPlayout } from './TransitionsToolbar';
 import { useTransitionsFocusStore } from '../state/transitionsFocusStore';
 import { applyLandingMove, moveElementInTemplate } from '../state/transitionsLanding';
 import { TransitionResizeEditor } from './TransitionResizeEditor';
+import { TransitionContentAnimationEditor } from './TransitionContentAnimationEditor';
+import { pinTransitionAnimationPlugin } from '../state/transitionContentAnimationEditing';
 import { setResizeTiming } from '../state/transitionResizeTiming';
 import {
   applyResize,
@@ -1448,6 +1450,63 @@ function StageView({
                   }
                 />
               </section>
+              {phase !== 'update' ? (
+                <section>
+                  <h4>Content animation</h4>
+                  {phase !== 'exit' && (
+                    <TransitionContentAnimationEditor
+                      definition={definition}
+                      side="in"
+                      value={recipe.incomingAnimation}
+                      frames={recipe.incomingFrames}
+                      frameRate={frameRate}
+                      disabled={!!locked}
+                      onChange={(value, snapshot) =>
+                        run((current) =>
+                          applyCellTiming(
+                            pinTransitionAnimationPlugin(current, snapshot),
+                            cell,
+                            { incomingAnimation: value ?? null },
+                            scope,
+                            references,
+                          ),
+                        )
+                      }
+                    />
+                  )}
+                  {phase !== 'enter' && (
+                    <TransitionContentAnimationEditor
+                      definition={definition}
+                      side="out"
+                      value={recipe.outgoingAnimation}
+                      frames={recipe.outgoingFrames}
+                      frameRate={frameRate}
+                      disabled={!!locked}
+                      onChange={(value, snapshot) =>
+                        run((current) =>
+                          applyCellTiming(
+                            pinTransitionAnimationPlugin(current, snapshot),
+                            cell,
+                            { outgoingAnimation: value ?? null },
+                            scope,
+                            references,
+                          ),
+                        )
+                      }
+                    />
+                  )}
+                  <p className="tr-muted">
+                    Animates the whole incoming or outgoing content, not individual layers. Shared
+                    objects keep their morph between template layouts. Template animation uses the
+                    existing layer In/Out tracks.
+                  </p>
+                </section>
+              ) : (
+                <p className="tr-muted">
+                  Data updates stay on air and use the existing update crossfade, without replaying
+                  entrance or exit animations.
+                </p>
+              )}
               <section>
                 <h4>Feel</h4>
                 <Segmented

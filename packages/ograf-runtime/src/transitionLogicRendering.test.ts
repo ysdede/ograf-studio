@@ -153,6 +153,49 @@ function mount(
 beforeEach(() => vi.clearAllMocks());
 
 describe('coordinated composition rendering', () => {
+  it('replaces authored entrance geometry with the hold pose without remounting content or losing update effects', async () => {
+    const text = layer(
+      createTextElement({
+        content: 'Before',
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'typewriter',
+          durationFrames: 60,
+          replayOnUpdate: true,
+        },
+      }),
+    );
+    const key = (frame: number, value: number) => ({
+      id: String(frame),
+      frame,
+      value,
+      easing: 'linear' as const,
+    });
+    text.animationTracks.width = [key(0, 0), key(25, 400), key(50, 0)];
+    text.bindings = [{ dataKey: 'value', targetProperty: 'content' }];
+    const rendered = mount([text], { startFrame: 100, data: { value: 'Before' } });
+    await rendered.ready;
+    rendered.setOnAir(true, 100);
+    const lifecycle = {
+      phase: 'in' as const,
+      startFrame: 100,
+      durationFrames: 50,
+      contentAtHold: true,
+    };
+    rendered.render(110, [], false, lifecycle);
+    expect(mock.state.mock.lastCall?.[1].transform.width).toBe(400);
+    expect(mock.animated.mock.lastCall?.[2]).toBe(200);
+    expect(mock.text.mock.lastCall?.[2]).toBe(60);
+    const contentRenders = mock.render.mock.calls.length;
+    rendered.render(120, [], false, lifecycle);
+    expect(mock.render.mock.calls.length).toBe(contentRenders);
+    expect(mock.animated.mock.lastCall?.[2]).toBe(400);
+    rendered.setData({ value: 'After' }, 120);
+    rendered.render(125, [], false, lifecycle);
+    expect(mock.text.mock.lastCall?.[2]).toBe(5);
+    rendered.dispose();
+  });
+
   it('replays inherited chart morph history from the previous snapshot and keeps the update clock', () => {
     const chartData = (values: number[]) =>
       JSON.stringify({

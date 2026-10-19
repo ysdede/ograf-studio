@@ -908,12 +908,12 @@ property that changes, with its values in both templates.
 
 The inspector sets:
 
-| Control      | Choices                                                                                                                                                                                                     |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Style        | **Morph** (elements glide, content crossfades), **Slide** (content slides up out and in), **Wipe** (new content wipes in from the left), **Sequence** (elements first, then content), **Dissolve**, **Cut** |
-| Speed        | **Snappy** 0.45 s, **Natural** 0.64 s, **Gentle** 0.90 s                                                                                                                                                    |
-| Feel         | **Smooth** (ease in and out), **Settle** (ease out), **Even** (linear)                                                                                                                                      |
-| Use this for | **Every** moment of this kind in the lane, or **Only** this cell. Choosing the lane again removes the cell's own timing.                                                                                    |
+| Control      | Choices                                                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Style        | **Morph** (elements glide, content crossfades), **Authored animation**, **Slide**, **Wipe**, **Sequence**, **Dissolve**, **Cut** |
+| Speed        | **Snappy** 0.45 s, **Natural** 0.64 s, **Gentle** 0.90 s                                                                         |
+| Feel         | **Smooth** (ease in and out), **Settle** (ease out), **Even** (linear)                                                           |
+| Use this for | **Every** moment of this kind in the lane, or **Only** this cell. Choosing the lane again removes the cell's own timing.         |
 
 **Exact frames** shows the frame fields for when old content leaves, when new content arrives and
 for how long, how long elements morph, and the hold after.
@@ -932,6 +932,20 @@ corner to resize it; its anchor stays in place, and the size applies to every te
 while the other lane is on air. Under **Resize in** _lane_ choose the object, its exact **Width**,
 **Height** and **Anchor** (corners, edge centers or center), and **Reset size**. Choose whether to
 edit when the other lane **appears** or **leaves**, and its **Start** and **Duration**; the
+**Incoming animation** and **Outgoing animation** choose motion independently for a Take in,
+Take out or template switch. **Transition style (default)** keeps the selected style's behavior;
+**Template animation** plays that side's existing layer tracks without an extra whole-content
+fade. Other choices use the same built-in Animate In/Out presets and compatible installed
+animation plugins. Direction, distance, easing and plugin controls appear where applicable;
+the existing incoming/outgoing timing fields set duration.
+
+Built-in/plugin overrides move the template's non-shared content as one unit, without rewriting
+its layer keyframes or playing its authored entrance/exit twice. **Shared objects still morph**
+between layouts. Score/text updates keep their existing update behavior rather than replaying an
+entrance. Retained plugin definitions stay pinned in the set, so a pack update/removal does not
+silently change playback. Exports bake ordinary tracks and need no installed animation pack.
+These selectors require Transition Logic version 5; older definitions keep their previous behavior.
+
 timeline's **Room opens/closes** bar can also be dragged. **Make room first, then show** reserves
 space before the other lane enters and restores it after it leaves; **Both at once** resizes while
 it appears. When lanes clash, **Clear it automatically** shortens the tallest element and lifts
