@@ -341,7 +341,10 @@ function configuration(state: ChartState): ChartConfiguration {
       })),
     },
     options: {
-      responsive: true,
+      // Studio owns the authored box. Chart.js' responsive DOM platform measures transformed
+      // bounding rectangles and writes that viewport size back as canvas CSS pixels, applying
+      // editor/preview zoom twice and separating axes from the full-size native paint layers.
+      responsive: false,
       maintainAspectRatio: false,
       devicePixelRatio: 1,
       animation: clockAnimation,
@@ -435,19 +438,57 @@ export const chartJsProvider: ChartRendererProvider = {
       hostAPI,
       wrappedMarks: new WeakMap(),
     };
+    const containerSize = () => {
+      const parent = canvas.parentElement;
+      const width = parent?.clientWidth;
+      const height = parent?.clientHeight;
+      return typeof width === 'number' &&
+        Number.isFinite(width) &&
+        width > 0 &&
+        typeof height === 'number' &&
+        Number.isFinite(height) &&
+        height > 0
+        ? { width, height }
+        : null;
+    };
+    const fitDisplay = () => {
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+    };
+    const resizeToContainer = () => {
+      const chart = state.chart;
+      const size = containerSize();
+      // A hidden mount must retain a valid bitmap until it has a positive layout box. Do not
+      // feed zero sizes to Chart.js or the host's mark/shader compositors while a pane settles.
+      if (!chart || !size) return;
+      if (chart.width !== size.width || chart.height !== size.height)
+        chart.resize(size.width, size.height);
+      // Explicit resize also writes fixed CSS pixels; all three chart canvases must instead
+      // share the authored percentage box, independent of ancestor CSS transforms.
+      fitDisplay();
+    };
     const mount = () => {
+      const size = containerSize();
+      // Set intrinsic attributes before construction: DomPlatform otherwise derives them from
+      // computed CSS, which may be zero for a hidden preview or a just-created shader wrapper.
+      canvas.width = size?.width ?? Math.max(1, canvas.width || 1);
+      canvas.height = size?.height ?? Math.max(1, canvas.height || 1);
+      fitDisplay();
       state.chart = new Chart(canvas, configuration(state));
+      resizeToContainer();
     };
     mount();
     return {
       renderAtFrame(frame) {
         state.frame = frame;
+        resizeToContainer();
         applyGeometry(state);
         state.chart?.draw();
       },
       update(nextElement) {
         assertMarkSupport(nextElement);
         const normalized = normalizedElement(nextElement);
+        resizeToContainer();
         if (JSON.stringify(state.element) === JSON.stringify(normalized)) return;
         const chart = state.chart;
         const sameType = state.element.preset === normalized.preset;
@@ -477,9 +518,11 @@ export const chartJsProvider: ChartRendererProvider = {
         state.updateFrom = undefined;
         state.updateValues = undefined;
         state.frame = 0;
+        resizeToContainer();
         state.chart?.update('none');
       },
       renderMarkLayers(mask, foreground) {
+        resizeToContainer();
         const chart = state.chart;
         if (!chart) return;
         const mutable = chart as unknown as {

@@ -158,6 +158,13 @@ presets and Studio's chart options. See the typed contract in
 `chartAnimationProgress`, `normalizeChartAnimation`, and `chartAnimationEndFrame`. Initialization
 has a bounded wait; late-created instances are disposed after cancellation.
 
+Size chart output in the host's **untransformed local CSS pixels**. Editor zoom and fitted previews
+apply ancestor transforms; `getBoundingClientRect()` includes those transforms and must not be used
+as the chart's authored size. Keep the base chart, coverage mask and foreground in the same
+coordinate space. Chart.js adapter 1.3.1 uses explicit local sizing rather than the library's
+responsive measurement. It retries after an initially hidden host becomes measurable, without
+shrinking backing canvases when only the ancestor zoom changes.
+
 Derive animation from the requested frame, not `Date.now()`, timers, or uncontrolled library
 animations. Backward and repeated seeks must produce the same output. Update chart data through
 `update()`; retain Studio's existing binding and update-animation semantics. Certification checks

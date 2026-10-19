@@ -441,6 +441,96 @@ describe('standalone Chart.js provider with real controllers', () => {
     expect(Chart.getChart(canvas)).toBeUndefined();
   });
 
+  it.each(presets)(
+    '%s sizes axes and native paint layers in authored pixels, not a transformed viewport',
+    (preset) => {
+      const canvas = canvasFixture();
+      const mask = canvasFixture();
+      const foreground = canvasFixture();
+      const parent = {
+        clientWidth: 1636,
+        clientHeight: 620,
+        // Studio may show this box at 75%, 25%, or under a rotated animation. None of
+        // those viewport dimensions are the chart's authored coordinate system.
+        getBoundingClientRect: vi.fn(() => ({ width: 1227, height: 465 })),
+      };
+      Object.assign(canvas, { parentElement: parent });
+      const element = createChartElement({ preset, animation, fill: '#ffffff' });
+      const renderer = chartJsProvider.create(canvas, element, hostAPI);
+      if ('then' in renderer) throw new Error('Expected synchronous provider.');
+      const chart = Chart.getChart(canvas)!;
+      expect(chart.options.responsive).toBe(false);
+      expect([chart.width, chart.height, canvas.width, canvas.height]).toEqual([
+        1636, 620, 1636, 620,
+      ]);
+      renderer.renderAtFrame(20);
+      const onAir = geometry(chart);
+      parent.getBoundingClientRect.mockReturnValue({ width: 409, height: 155 });
+      renderer.renderAtFrame(20);
+      expect(geometry(chart)).toEqual(onAir);
+      expect(parent.getBoundingClientRect).not.toHaveBeenCalled();
+
+      parent.clientWidth = 1280;
+      parent.clientHeight = 720;
+      renderer.renderAtFrame(10);
+      const resizedMiddle = geometry(chart);
+      renderer.renderMarkLayers!(mask, foreground);
+      expect([chart.width, chart.height]).toEqual([1280, 720]);
+      for (const layer of [canvas, mask, foreground])
+        expect([layer.width, layer.height]).toEqual([1280, 720]);
+      expect([canvas.style.width, canvas.style.height]).toEqual(['100%', '100%']);
+      renderer.renderAtFrame(20);
+      renderer.renderAtFrame(10);
+      expect(geometry(chart)).toEqual(resizedMiddle);
+
+      // A presentation refresh can arrive before the next frame; unchanged source must not
+      // bypass a real authored resize, and resizing must not replace the chart instance.
+      parent.clientWidth = 960;
+      parent.clientHeight = 540;
+      renderer.update(element);
+      expect(Chart.getChart(canvas)).toBe(chart);
+      expect([chart.width, chart.height]).toEqual([960, 540]);
+      expect([canvas.style.width, canvas.style.height]).toEqual(['100%', '100%']);
+      renderer.dispose();
+    },
+  );
+
+  it('keeps a positive bitmap through hidden initialization, temporary hiding and reappearance', () => {
+    const canvas = canvasFixture();
+    canvas.width = canvas.height = 0;
+    const parent = { clientWidth: 0, clientHeight: 0 };
+    Object.assign(canvas, { parentElement: parent });
+    const element = createChartElement({ animation, fill: '#ffffff' });
+    const renderer = chartJsProvider.create(canvas, element, hostAPI);
+    if ('then' in renderer) throw new Error('Expected synchronous provider.');
+    const chart = Chart.getChart(canvas)!;
+    const mask = canvasFixture();
+    const foreground = canvasFixture();
+    renderer.renderAtFrame(0);
+    renderer.renderMarkLayers!(mask, foreground);
+    expect([canvas.width, canvas.height]).toEqual([1, 1]);
+    expect([mask.width, mask.height, foreground.width, foreground.height]).toEqual([1, 1, 1, 1]);
+
+    parent.clientWidth = 640;
+    parent.clientHeight = 360;
+    renderer.renderAtFrame(10);
+    const middle = geometry(chart);
+    parent.clientWidth = parent.clientHeight = 0;
+    renderer.renderAtFrame(10);
+    renderer.renderMarkLayers!(mask, foreground);
+    expect([canvas.width, canvas.height, mask.width, mask.height]).toEqual([640, 360, 640, 360]);
+    expect(geometry(chart)).toEqual(middle);
+
+    parent.clientWidth = 800;
+    parent.clientHeight = 400;
+    // A mark pass can be requested immediately after revealing the host, before a frame call.
+    renderer.renderMarkLayers!(mask, foreground);
+    expect([canvas.width, canvas.height, mask.width, mask.height]).toEqual([800, 400, 800, 400]);
+    expect([foreground.width, foreground.height]).toEqual([800, 400]);
+    expect(Chart.getChart(canvas)).toBe(chart);
+    renderer.dispose();
+  });
+
   it('uses a fixed percentage axis, bounded row thickness and one numeric label source', () => {
     const canvas = canvasFixture();
     const element = createChartElement({

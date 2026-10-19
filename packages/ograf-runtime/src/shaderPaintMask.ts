@@ -750,7 +750,10 @@ export function createShaderPaintMask(
           );
           if (!source)
             throw new Error('Chart mark coverage is unavailable; use a mark-paint-v1 renderer.');
-          context.drawImage(source, 0, 0, canvas.width, canvas.height);
+          // Hidden or newly mounted charts can have no backing pixels yet. Publish the
+          // cleared coverage now; its size/revision key will repaint when it becomes visible.
+          if (source.width > 0 && source.height > 0)
+            context.drawImage(source, 0, 0, canvas.width, canvas.height);
           break;
         }
         case 'shader':

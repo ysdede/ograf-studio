@@ -200,3 +200,12 @@ stationary. Gradients/shaders/media follow the moving coverage. Whole-layer Anim
 independent. Export bakes compact numeric curves with no installed animation pack dependency.
 Review entrance/exit, data updates, mark fills, backward/repeated seeks and source reopen; certify
 the exported artifacts under their declared modes. This does not authorize installing/trusting a pack.
+
+## Live preview sizing (Chart.js renderer 1.3.1+)
+
+Use the reviewed 1.3.1 provider to keep axes, labels and painted marks aligned under editor zoom
+and fitted/fullscreen previews. Installation alone preserves existing chart pins; select the
+new renderer explicitly. Verify the live editor at multiple zoom levels and the actual preview
+after resizing, not only an untransformed composition capture. Check early and settled frames,
+backward seeks and initially hidden charts becoming visible; all chart passes must share local
+authored dimensions.

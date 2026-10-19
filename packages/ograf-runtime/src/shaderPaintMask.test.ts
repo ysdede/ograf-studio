@@ -15,6 +15,44 @@ import {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('chart mark shader/media coverage', () => {
+  it('clears empty chart coverage without drawing a zero-size source and recovers on resize', async () => {
+    const { host, contexts, query } = fixture();
+    const source = { width: 0, height: 0, dataset: { ografChartRevision: '1' } };
+    query.mockImplementation((...args: unknown[]) =>
+      String(args[0]).includes('chart-fill-mask') ? source : null,
+    );
+    const mask = createShaderPaintMask(host, createChartElement({ fill: '#ffffff' }), {
+      width: 200,
+      height: 100,
+    });
+    const context = contexts[0]!;
+    context.drawImage.mockImplementation((input: unknown) => {
+      const canvas = input as HTMLCanvasElement;
+      if (canvas.width <= 0 || canvas.height <= 0) throw new Error('zero-size canvas');
+    });
+
+    await expect(mask.update(0)).resolves.not.toBeNull();
+    expect(context.clearRect).toHaveBeenCalledTimes(1);
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(await mask.update(1)).toBeNull();
+
+    source.width = 640;
+    source.height = 360;
+    await expect(mask.update(2)).resolves.not.toBeNull();
+    expect(context.drawImage).toHaveBeenCalledWith(source, 0, 0, 200, 100);
+
+    source.width = 0;
+    context.drawImage.mockClear();
+    await expect(mask.update(3)).resolves.not.toBeNull();
+    expect(context.clearRect).toHaveBeenCalledTimes(3);
+    expect(context.drawImage).not.toHaveBeenCalled();
+
+    source.width = 640;
+    await expect(mask.update(4)).resolves.not.toBeNull();
+    expect(context.drawImage).toHaveBeenCalledTimes(1);
+    mask.dispose();
+  });
+
   it('reads only the provider mark mask and invalidates it when the chart frame changes', async () => {
     const { host, contexts, query } = fixture();
     const source = { width: 640, height: 360, dataset: { ografChartRevision: '1' } };
