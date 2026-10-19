@@ -918,20 +918,6 @@ The inspector sets:
 **Exact frames** shows the frame fields for when old content leaves, when new content arrives and
 for how long, how long elements morph, and the hold after.
 
-**Move elements** parks the stage on the last frame and outlines the lane's elements where they
-land. Drag one to move it. The new position is kept as a deliberate difference from the template's
-layout; Checks doesn't report it as drift.
-
-#### Together on air
-
-Choose a lane pair to see both on screen. The status shows whether the top lane covers the other
-and by how many pixels; the list shows this for every template.
-
-The stage outlines the elements that stay on screen in the covered lane. Select one and drag a
-corner to resize it; its anchor stays in place, and the size applies to every template of the lane
-while the other lane is on air. Under **Resize in** _lane_ choose the object, its exact **Width**,
-**Height** and **Anchor** (corners, edge centers or center), and **Reset size**. Choose whether to
-edit when the other lane **appears** or **leaves**, and its **Start** and **Duration**; the
 **Incoming animation** and **Outgoing animation** choose motion independently for a Take in,
 Take out or template switch. **Transition style (default)** keeps the selected style's behavior;
 **Template animation** plays that side's existing layer tracks without an extra whole-content
@@ -946,6 +932,20 @@ entrance. Retained plugin definitions stay pinned in the set, so a pack update/r
 silently change playback. Exports bake ordinary tracks and need no installed animation pack.
 These selectors require Transition Logic version 5; older definitions keep their previous behavior.
 
+**Move elements** parks the stage on the last frame and outlines the lane's elements where they
+land. Drag one to move it. The new position is kept as a deliberate difference from the template's
+layout; Checks doesn't report it as drift.
+
+#### Together on air
+
+Choose a lane pair to see both on screen. The status shows whether the top lane covers the other
+and by how many pixels; the list shows this for every template.
+
+The stage outlines the elements that stay on screen in the covered lane. Select one and drag a
+corner to resize it; its anchor stays in place, and the size applies to every template of the lane
+while the other lane is on air. Under **Resize in** _lane_ choose the object, its exact **Width**,
+**Height** and **Anchor** (corners, edge centers or center), and **Reset size**. Choose whether to
+edit when the other lane **appears** or **leaves**, and its **Start** and **Duration**; the
 timeline's **Room opens/closes** bar can also be dragged. **Make room first, then show** reserves
 space before the other lane enters and restores it after it leaves; **Both at once** resizes while
 it appears. When lanes clash, **Clear it automatically** shortens the tallest element and lifts

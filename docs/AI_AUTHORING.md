@@ -338,14 +338,6 @@ Export validates preset fields and packages their image resources. Definitions v
 readable without these features; compatible archive storage does not make v4 features readable by
 older runtimes. Discover `templateSets.transitionLogic` capabilities before authoring them.
 
-Multiple `layoutRules` may add offsets to the same shared property. Baseline/state pose is sampled
-first, then every observed lane contributes its timed numeric delta. Replacements retain occupancy;
-preparation alone contributes zero. Keep each property's owner in one lane and avoid duplicate
-property entries inside a rule. Validate the complete combined negative and positive bounds against
-all baseline/state dimensions; separate reservations can be safe alone and invalid together.
-
-```json
-[
 **Incoming/outgoing content animations require Transition Logic v5.** Optional recipe
 `incomingAnimation` / `outgoingAnimation` select `{type:"template"}`, a built-in
 `{type:"builtin",motion:{style,direction?,distance?,easing?}}`, or a data-only
@@ -357,6 +349,14 @@ replay entrance motion on same-instance data changes. Native/plugin motion repla
 authored layer entrance/exit, avoiding double motion. Export bakes normal tracks and needs no
 installed animation pack. Read the authoring skill's set reference for validation and compatibility.
 
+Multiple `layoutRules` may add offsets to the same shared property. Baseline/state pose is sampled
+first, then every observed lane contributes its timed numeric delta. Replacements retain occupancy;
+preparation alone contributes zero. Keep each property's owner in one lane and avoid duplicate
+property entries inside a rule. Validate the complete combined negative and positive bounds against
+all baseline/state dimensions; separate reservations can be safe alone and invalid together.
+
+```json
+[
   { "type": "playout", "operation": "take", "slotId": "ticker", "stateId": "ticker" },
   {
     "type": "playout",
