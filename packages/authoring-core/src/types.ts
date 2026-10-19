@@ -523,8 +523,11 @@ export type AuthoringOperation =
       reference: RendererPluginReference;
       presetId: string;
       side: 'in' | 'out';
+      target?: 'layer' | 'chart-marks';
       durationFrames: number;
       offsetFrames?: number;
+      delayFrames?: number;
+      staggerFrames?: number;
       parameters?: Record<string, number>;
     }
   | {

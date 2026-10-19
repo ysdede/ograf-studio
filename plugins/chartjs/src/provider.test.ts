@@ -6,6 +6,7 @@ import {
   normalizeChartAnimation,
   createChartElement,
   parseChartData,
+  type ChartMarkPose,
   type ChartPreset,
 } from '@ograf-editor/scene-model';
 import { chartJsProvider } from './provider';
@@ -31,6 +32,8 @@ function canvasFixture() {
     args: unknown[];
     fillStyle: unknown;
     strokeStyle: unknown;
+    globalAlpha: unknown;
+    filter: unknown;
   }> = [];
   const canvas = {
     width: 640,
@@ -41,11 +44,43 @@ function canvasFixture() {
   const context = new Proxy(
     {
       canvas,
+      globalAlpha: 1,
+      filter: 'none',
+      stack: [] as Array<Record<string, unknown>>,
       measureText: (value: string) => ({ width: value.length * 6 }),
       createLinearGradient: () => ({ addColorStop: () => {} }),
     },
     {
       get(target, property) {
+        if (property === 'save')
+          return () => {
+            target.stack.push({
+              globalAlpha: target.globalAlpha,
+              filter: target.filter,
+              fillStyle: Reflect.get(target, 'fillStyle'),
+              strokeStyle: Reflect.get(target, 'strokeStyle'),
+            });
+            calls.push({
+              method: property,
+              args: [],
+              fillStyle: Reflect.get(target, 'fillStyle'),
+              strokeStyle: Reflect.get(target, 'strokeStyle'),
+              globalAlpha: target.globalAlpha,
+              filter: target.filter,
+            });
+          };
+        if (property === 'restore')
+          return () => {
+            Object.assign(target, target.stack.pop());
+            calls.push({
+              method: property,
+              args: [],
+              fillStyle: Reflect.get(target, 'fillStyle'),
+              strokeStyle: Reflect.get(target, 'strokeStyle'),
+              globalAlpha: target.globalAlpha,
+              filter: target.filter,
+            });
+          };
         if (property in target) return target[property as keyof typeof target];
         return (...args: unknown[]) => {
           calls.push({
@@ -53,6 +88,8 @@ function canvasFixture() {
             args,
             fillStyle: Reflect.get(target, 'fillStyle'),
             strokeStyle: Reflect.get(target, 'strokeStyle'),
+            globalAlpha: target.globalAlpha,
+            filter: target.filter,
           });
         };
       },
@@ -70,6 +107,8 @@ const canvasCalls = (canvas: HTMLCanvasElement) =>
         args: unknown[];
         fillStyle: unknown;
         strokeStyle: unknown;
+        globalAlpha: unknown;
+        filter: unknown;
       }>;
     }
   ).calls;
@@ -100,6 +139,25 @@ const animation = {
   easing: 'linear' as const,
   replayOnUpdate: true,
 };
+const markAnimation = {
+  reference: { id: 'test.animation', version: '1.0.0', sha256: 'a'.repeat(64) },
+  presetId: 'test',
+  durationFrames: 20,
+  delayFrames: 0,
+  staggerFrames: 2,
+};
+const markPose = (opacity = 1): ChartMarkPose => ({
+  x: 15,
+  y: -8,
+  rotation: 20,
+  scale: 0.8,
+  opacity,
+  clipLeft: 0.1,
+  clipRight: 0,
+  clipTop: 0,
+  clipBottom: 0,
+  blur: 3,
+});
 
 function geometry(chart: Chart) {
   return chart.data.datasets.map((_, index) =>
@@ -115,6 +173,178 @@ function geometry(chart: Chart) {
 }
 
 describe('standalone Chart.js provider with real controllers', () => {
+  it.each(['bar', 'horizontal-bar', 'stacked-bar', 'pie', 'doughnut', 'polar-area'] as const)(
+    '%s samples individual mark poses in native, mask and foreground rendering',
+    (preset) => {
+      const canvas = canvasFixture();
+      const mask = canvasFixture();
+      const foreground = canvasFixture();
+      let opacity = 0.25;
+      const sampled = vi.fn((index: number) => ({ ...markPose(opacity), x: index * 15 }));
+      const element = createChartElement({
+        preset,
+        animation,
+        fill: '#ffffff',
+        markAnimations: { in: markAnimation, out: markAnimation },
+        presentation: { valueLabels: { show: true, suffix: '%' } },
+      });
+      const renderer = chartJsProvider.create(canvas, element, {
+        ...hostAPI,
+        sampleChartMarkAnimation: sampled,
+      });
+      if ('then' in renderer) throw new Error('Expected synchronous provider.');
+      const chart = Chart.getChart(canvas)!;
+      renderer.renderAtFrame(0);
+      const first = geometry(chart);
+      renderer.renderAtFrame(20);
+      // A plugin entrance replaces internal Grow, but never mutates the real mark geometry.
+      expect(geometry(chart)).toEqual(first);
+      renderer.renderMarkLayers!(mask, foreground);
+      expect(sampled).toHaveBeenCalledWith(0);
+      expect(sampled).toHaveBeenCalledWith(1);
+      expect(
+        canvasCalls(mask).some(
+          (call) =>
+            call.method === 'fill' && call.fillStyle === '#ffffff' && call.globalAlpha === 0.25,
+        ),
+      ).toBe(true);
+      expect(canvasCalls(mask).some((call) => call.method === 'fillText')).toBe(false);
+      expect(
+        canvasCalls(canvas)
+          .filter((call) => call.method === 'fillText')
+          .every((call) => call.globalAlpha === 1 && call.filter === 'none'),
+      ).toBe(true);
+      if (['bar', 'horizontal-bar', 'stacked-bar'].includes(preset)) {
+        expect(
+          canvasCalls(foreground).some(
+            (call) =>
+              call.method === 'fillText' &&
+              String(call.args[0]).endsWith('%') &&
+              call.globalAlpha === 0.25 &&
+              call.filter === 'blur(3px)' &&
+              call.fillStyle === element.textColor,
+          ),
+        ).toBe(true);
+      }
+      for (const target of [canvas, mask, foreground]) {
+        const context = target.getContext('2d')!;
+        expect(context.globalAlpha).toBe(1);
+        expect(context.filter).toBe('none');
+        expect(canvasCalls(target).filter((call) => call.method === 'save')).toHaveLength(
+          canvasCalls(target).filter((call) => call.method === 'restore').length,
+        );
+      }
+      // The independent host clock, not the replay-local frame, controls Take Out/seek poses.
+      opacity = 0.75;
+      renderer.renderAtFrame(0);
+      renderer.renderMarkLayers!(mask, foreground);
+      expect(
+        canvasCalls(mask).some((call) => call.method === 'fill' && call.globalAlpha === 0.75),
+      ).toBe(true);
+      renderer.dispose();
+    },
+  );
+
+  it('fails closed for an old host or unsupported connected chart, without creating a chart', () => {
+    const canvas = canvasFixture();
+    expect(() =>
+      chartJsProvider.create(
+        canvas,
+        createChartElement({ markAnimations: { in: markAnimation } }),
+        hostAPI,
+      ),
+    ).toThrow('updated OGraf Studio/runtime host');
+    expect(() =>
+      chartJsProvider.create(
+        canvas,
+        createChartElement({ preset: 'line', markAnimations: { in: markAnimation } }),
+        { ...hostAPI, sampleChartMarkAnimation: () => markPose() },
+      ),
+    ).toThrow('not connected charts');
+    expect(Chart.getChart(canvas)).toBeUndefined();
+  });
+
+  it('removes and reapplies mark poses without nesting draw wrappers or changing dataset colors', () => {
+    const canvas = canvasFixture();
+    const element = createChartElement({ animation, markAnimations: { in: markAnimation } });
+    const sample = vi.fn(() => markPose(0.5));
+    const renderer = chartJsProvider.create(canvas, element, {
+      ...hostAPI,
+      sampleChartMarkAnimation: sample,
+    });
+    if ('then' in renderer) throw new Error('Expected synchronous provider.');
+    const chart = Chart.getChart(canvas)!;
+    renderer.renderAtFrame(20);
+    const colors = chart.getDatasetMeta(0).data.map((target) => target.options.backgroundColor);
+    const marks = chart.getDatasetMeta(0).data.length;
+    const without = structuredClone(element);
+    delete without.markAnimations;
+    renderer.update(without);
+    sample.mockClear();
+    renderer.renderAtFrame(20);
+    expect(sample).not.toHaveBeenCalled();
+    renderer.update(element);
+    sample.mockClear();
+    renderer.renderAtFrame(10);
+    expect(sample).toHaveBeenCalledTimes(marks);
+    renderer.resetAnimation?.();
+    sample.mockClear();
+    renderer.renderAtFrame(10);
+    expect(sample).toHaveBeenCalledTimes(marks);
+    expect(chart.getDatasetMeta(0).data.map((target) => target.options.backgroundColor)).toEqual(
+      colors,
+    );
+    renderer.dispose();
+  });
+
+  it('keeps displayed-origin geometry morphing with a mark entrance and refreshes every mark ordinal', () => {
+    const canvas = canvasFixture();
+    const sample = vi.fn((index: number) => ({ ...markPose(), x: index * 15 }));
+    const element = createChartElement({
+      preset: 'horizontal-bar',
+      animation: { ...animation, updateMode: 'morph' },
+      markAnimations: { in: markAnimation },
+      presentation: { valueAxis: { min: 0, max: 100 } },
+    });
+    element.data.datasets.push(structuredClone(element.data.datasets[0]!));
+    const renderer = chartJsProvider.create(canvas, element, {
+      ...hostAPI,
+      sampleChartMarkAnimation: sample,
+    });
+    if ('then' in renderer) throw new Error('Expected synchronous provider.');
+    const chart = Chart.getChart(canvas)!;
+    renderer.renderAtFrame(20);
+    const old = geometry(chart);
+    const changed = structuredClone(element);
+    changed.data.datasets[0]!.data[0]! += 10;
+    renderer.update(changed);
+    renderer.renderAtFrame(0);
+    expect(geometry(chart)).toEqual(old);
+    renderer.renderAtFrame(10);
+    const middle = geometry(chart);
+    renderer.renderAtFrame(20);
+    expect(geometry(chart)).not.toEqual(middle);
+    sample.mockClear();
+    renderer.renderAtFrame(10);
+    expect(geometry(chart)).toEqual(middle);
+    expect(sample.mock.calls.map((call) => call[0]).sort((left, right) => left - right)).toEqual(
+      Array.from({ length: element.data.labels.length * 2 }, (_, index) => index),
+    );
+    // Removing a point can reuse Chart.js objects. Their sampling indices must be refreshed.
+    changed.data.labels.splice(0, 1);
+    for (const dataset of changed.data.datasets) {
+      dataset.data.splice(0, 1);
+      if (Array.isArray(dataset.backgroundColor)) dataset.backgroundColor.splice(0, 1);
+    }
+    renderer.update(changed);
+    sample.mockClear();
+    renderer.renderAtFrame(20);
+    expect(sample.mock.calls.map((call) => call[0]).sort((left, right) => left - right)).toEqual(
+      Array.from({ length: changed.data.labels.length * 2 }, (_, index) => index),
+    );
+    renderer.dispose();
+  });
+
   it.each(presets)(
     '%s separates mark-only paint coverage from axes and preserves foreground options',
     (preset) => {

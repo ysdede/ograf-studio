@@ -12,6 +12,8 @@ import {
   type ComponentInstanceIdentity,
 } from './componentInheritance';
 import { computeKeyframeFrames } from './keyframeTiming';
+import { layerMotionWindows } from './layerMotion';
+import { retimeChartMarkAnimations } from './chartMarkAnimation';
 import { refreshComponentDependencies } from './componentDependencies';
 import { remapClockTimerActionId, remapClockTimerLayerActions } from './clockTimer';
 import {
@@ -261,6 +263,8 @@ export function buildComponentDefinition(
         reverseLifecycle.get(layer.loop.activation.stepKeyframeId) ??
         layer.loop.activation.stepKeyframeId;
     if (sourceClock) {
+      if (layer.element.type === 'chart')
+        retimeChartMarkAnimations(layer.element, layerMotionWindows(composition), canonicalFrame);
       for (const side of ['in', 'out'] as const) {
         const sourceBoundary =
           side === 'in'
@@ -395,9 +399,10 @@ export function buildComponentDefinition(
     layer.element.type === 'chart' && layer.element.provider ? [layer.element.provider] : [],
   );
   const presetRefs = layers.flatMap((layer) =>
-    Object.values(layer.animationPresets ?? {}).flatMap((preset) =>
-      preset ? [preset.reference] : [],
-    ),
+    [
+      ...Object.values(layer.animationPresets ?? {}),
+      ...Object.values(layer.element.type === 'chart' ? (layer.element.markAnimations ?? {}) : {}),
+    ].flatMap((preset) => (preset ? [preset.reference] : [])),
   );
   const matchesReference = (
     snapshot: { sha256: string; manifest: { id: string; version: string } },

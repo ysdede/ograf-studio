@@ -24,6 +24,28 @@ function fixture() {
   };
 }
 describe('standard chart mark paint', () => {
+  it.each([
+    [0, 0],
+    [0, 360],
+    [640, 0],
+  ])('defers %s by %s coverage without poisoning a later valid frame', (width, height) => {
+    const { canvas, mask, context } = fixture();
+    mask.width = width!;
+    mask.height = height!;
+    context.drawImage.mockImplementation((source: unknown) => {
+      const input = source as HTMLCanvasElement;
+      if (input.width <= 0 || input.height <= 0) throw new Error('zero-size canvas');
+    });
+    expect(() => drawChartPaint(canvas, mask, createDefaultGradient('radial'))).not.toThrow();
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(context.createRadialGradient).not.toHaveBeenCalled();
+    expect(context.clearRect).toHaveBeenCalled();
+    mask.width = 640;
+    mask.height = 360;
+    drawChartPaint(canvas, mask, '#ffffff');
+    expect(context.drawImage).toHaveBeenCalledWith(mask, 0, 0);
+    expect([canvas.width, canvas.height]).toEqual([640, 360]);
+  });
   it('clips a solid fill to exact provider coverage', () => {
     const { canvas, mask, context } = fixture();
     drawChartPaint(canvas, mask, '#2676ef');

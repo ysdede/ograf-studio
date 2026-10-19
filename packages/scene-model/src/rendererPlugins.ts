@@ -103,9 +103,13 @@ export function validateRendererPluginManifest(value: unknown): string[] {
     (!Array.isArray(value.chartFeatures) ||
       value.chartFeatures.some(
         (feature) =>
-          !['presentation-v1', 'canonical-data-v1', 'morph-update-v1', 'mark-paint-v1'].includes(
-            String(feature),
-          ),
+          ![
+            'presentation-v1',
+            'canonical-data-v1',
+            'morph-update-v1',
+            'mark-paint-v1',
+            'mark-animation-v1',
+          ].includes(String(feature)),
       ) ||
       new Set(value.chartFeatures).size !== value.chartFeatures.length)
   )

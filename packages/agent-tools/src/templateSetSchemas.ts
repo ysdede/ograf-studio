@@ -112,7 +112,7 @@ export const templateSetOperationSchema = z.discriminatedUnion('type', [
       definition: transitionLogicDefinition
         .nullable()
         .describe(
-          'Definition/null. v5: recipe incomingAnimation/outgoingAnimation (template/builtin/plugin), pinned animationPresetPlugins; reads v1–v4. Overrides move nonshared content; shared objects morph. v4 admission/state guards, defaults and operator precedence retained. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore.',
+          'Definition/null. v5: recipe incomingAnimation/outgoingAnimation (template/builtin/plugin), pinned animationPresetPlugins; reads v1–v4. Nonshared content moves; shared objects morph. Admission guards/defaults/precedence retained. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore.',
         ),
     })
     .strict(),

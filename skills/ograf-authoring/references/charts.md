@@ -160,3 +160,43 @@ edges independently. Certify shader fills in real-time and non-real-time when bo
 certify media fills using the real-time profile. Renderer trust is specific to exact bytes:
 installing a new 1.2.0 bundle requires the normal plugin review, while trusted 1.1.0 snapshots
 remain unchanged.
+
+## Per-mark animation plugins (Chart.js renderer 1.3.0+)
+
+Select an installed, reviewed provider declaring `mark-animation-v1`. Use **Properties → Chart →
+Bars / slices animation** for separate In/Out presets, Duration, Delay, Stagger and numeric pack
+controls; only Apply publishes the draft. The same packs used for whole-layer motion can animate
+individual bars, stacked segments, pie/doughnut slices and polar-area sectors. Line/area/radar
+marks are not supported. Presets must be unrestricted or target `chart` or the actual mark kind
+(`rectangle` for bars, `ellipse` for slices); text-only presets are rejected.
+
+Read the exact composition `animationPresetPlugins` pins and use the existing operation:
+
+```json
+{
+  "type": "apply_animation_preset",
+  "target": "chart-marks",
+  "layerName": "Results",
+  "reference": { "id": "example.motion", "version": "1.0.0", "sha256": "<inspected digest>" },
+  "presetId": "slide",
+  "side": "in",
+  "durationFrames": 10,
+  "delayFrames": 0,
+  "staggerFrames": 2,
+  "parameters": { "distance": 80 }
+}
+```
+
+The chart needs a compatible pinned renderer and a Start–Step–End lifecycle. Duration plus delay
+and `staggerFrames * (labels.length * datasets.length - 1)` must fit the selected side's window.
+There is no finish offset for marks. Source `element.markAnimations` pins each side's exact pack
+reference/preset/parameters; definitions are shared in the composition catalog. Reset both sides
+with `update_element.patch.markAnimations:{}`; preserve the other side when changing one.
+
+Mark In replaces the ordinary chart entrance rather than double-playing it. Data updates retain
+their existing chart replay/morph behavior and do not restart the mark lifecycle. Numeric value
+labels follow their marks but retain their text color; axes, category text, grid and legend stay
+stationary. Gradients/shaders/media follow the moving coverage. Whole-layer Animate In/Out remains
+independent. Export bakes compact numeric curves with no installed animation pack dependency.
+Review entrance/exit, data updates, mark fills, backward/repeated seeks and source reopen; certify
+the exported artifacts under their declared modes. This does not authorize installing/trusting a pack.

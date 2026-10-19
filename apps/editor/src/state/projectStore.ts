@@ -17,11 +17,14 @@ import {
   validateRendererPluginReference,
   validateRendererPluginSnapshot,
   applyAnimationPreset,
+  applyChartMarkAnimationPreset,
+  chartRendererFeatureErrors,
   isAnimationPresetPluginSnapshot,
   isShaderPackPluginSnapshot,
   resolveShaderPackPresetPaint,
   studioPluginReference,
   type AnimationPresetApplyOptions,
+  type ChartMarkAnimationOptions,
   type StudioPluginReference,
   type ShaderPackPluginSnapshot,
   type ShaderPackPresetTarget,
@@ -561,6 +564,14 @@ interface ProjectActions {
     side: LayerMotionSide,
     options: AnimationPresetApplyOptions,
   ) => void;
+  applyChartMarkPreset: (
+    layerId: string,
+    reference: StudioPluginReference,
+    presetId: string,
+    side: LayerMotionSide,
+    options: ChartMarkAnimationOptions,
+  ) => void;
+  clearChartMarkPreset: (layerId: string, side: LayerMotionSide) => void;
   /** Replaces a whole rule, which lets the editor drop optional keys. */
   replaceLayerVisualRule: (layerId: string, ruleId: string, rule: LayerVisualRule) => void;
   removeLayerVisualRule: (layerId: string, ruleId: string) => void;
@@ -4348,6 +4359,79 @@ export const useProjectStore = create<ProjectStore>()(
           composition.animationPresetPlugins = scope.animationPresetPlugins;
         });
       },
+
+      applyChartMarkPreset: (layerId, reference, presetId, side, options) => {
+        const referenceErrors = validateRendererPluginReference(reference);
+        if (referenceErrors.length) throw new Error(referenceErrors.join(' '));
+        const key = rendererPluginKey(reference);
+        const installed = useRendererPluginSettingsStore
+          .getState()
+          .installed.find(
+            (entry) =>
+              entry.enabled &&
+              entry.trusted &&
+              isAnimationPresetPluginSnapshot(entry.snapshot) &&
+              rendererPluginKey(studioPluginReference(entry.snapshot)) === key,
+          );
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const layer = composition.layers.find((entry) => entry.id === layerId);
+          if (!layer || layer.element.type !== 'chart' || layer.isLocked)
+            throw new Error('Select an unlocked chart before applying a mark animation.');
+          const retained = composition.animationPresetPlugins?.find(
+            (snapshot) => rendererPluginKey(studioPluginReference(snapshot)) === key,
+          );
+          const snapshot = installed?.snapshot ?? (retained ? current(retained) : undefined);
+          if (!snapshot || !isAnimationPresetPluginSnapshot(snapshot))
+            throw new Error(
+              'Install and enable the exact animation pack, or use one retained in this template.',
+            );
+          const prepared = structuredClone(current(layer));
+          const scope: Composition = {
+            ...current(composition),
+            layers: [prepared],
+            animationPresetPlugins: structuredClone(
+              composition.animationPresetPlugins ? current(composition.animationPresetPlugins) : [],
+            ),
+          };
+          applyChartMarkAnimationPreset(
+            scope,
+            prepared,
+            snapshot,
+            presetId,
+            side,
+            structuredClone(options),
+          );
+          if (prepared.element.type !== 'chart') throw new Error('Chart target changed.');
+          const provider = composition.rendererPlugins?.find(
+            (entry) =>
+              prepared.element.type === 'chart' &&
+              prepared.element.provider &&
+              rendererPluginKey({ ...entry.manifest, sha256: entry.sha256 }) ===
+                rendererPluginKey(prepared.element.provider),
+          );
+          if (!provider)
+            throw new Error('Choose a chart renderer supporting mark animations first.');
+          const errors = chartRendererFeatureErrors(prepared.element, provider.manifest);
+          if (errors.length) throw new Error(errors.join(' '));
+          layer.element = prepared.element;
+          composition.animationPresetPlugins = scope.animationPresetPlugins;
+        });
+      },
+
+      clearChartMarkPreset: (layerId, side) =>
+        set((state) => {
+          if (side !== 'in' && side !== 'out')
+            throw new Error('Mark animation side must be In or Out.');
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const layer = composition.layers.find((entry) => entry.id === layerId);
+          if (!layer || layer.element.type !== 'chart' || layer.isLocked)
+            throw new Error('Select an unlocked chart before clearing its mark animation.');
+          if (!layer.element.markAnimations) return;
+          delete layer.element.markAnimations[side];
+          if (!layer.element.markAnimations.in && !layer.element.markAnimations.out)
+            delete layer.element.markAnimations;
+        }),
 
       setLayerMotion: (layerIds, side, spec, stagger) =>
         set((state) => {

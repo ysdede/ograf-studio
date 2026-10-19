@@ -37,6 +37,7 @@ import {
   isClockTimerActionId,
   applyLayerMotion,
   applyAnimationPreset,
+  applyChartMarkAnimationPreset,
   layerMotionDirections,
   layerMotionStyleAvailable,
   layerMotionWindows,
@@ -2245,6 +2246,41 @@ export function applyAuthoringOperations(
           throw new Error(
             'The exact animation preset pack is not present in this composition. Install and apply it through Configuration and Animate In/Out first.',
           );
+        if (operation.target === 'chart-marks') {
+          if (operation.offsetFrames !== undefined)
+            throw new Error(
+              'Chart mark presets use delayFrames and staggerFrames, not finish offset.',
+            );
+          applyChartMarkAnimationPreset(
+            composition,
+            layer,
+            snapshot,
+            operation.presetId,
+            operation.side,
+            {
+              durationFrames: operation.durationFrames,
+              delayFrames: operation.delayFrames ?? 0,
+              staggerFrames: operation.staggerFrames ?? 0,
+              ...(operation.parameters === undefined ? {} : { parameters: operation.parameters }),
+            },
+          );
+          if (layer.element.type === 'chart') {
+            const provider = composition.rendererPlugins?.find(
+              (entry) =>
+                layer.element.type === 'chart' &&
+                layer.element.provider &&
+                rendererPluginKey({ ...entry.manifest, sha256: entry.sha256 }) ===
+                  rendererPluginKey(layer.element.provider),
+            );
+            if (!provider)
+              throw new Error('Chart mark animation requires a pinned compatible renderer.');
+            const errors = chartRendererFeatureErrors(layer.element, provider.manifest);
+            if (errors.length) throw new Error(errors.join(' '));
+          }
+          break;
+        }
+        if (operation.delayFrames !== undefined || operation.staggerFrames !== undefined)
+          throw new Error('Mark delay/stagger require target chart-marks.');
         applyAnimationPreset(composition, layer, snapshot, operation.presetId, operation.side, {
           durationFrames: operation.durationFrames,
           ...(operation.offsetFrames === undefined ? {} : { offsetFrames: operation.offsetFrames }),
@@ -2268,9 +2304,12 @@ export function applyAuthoringOperations(
           ...composition.layers,
           ...composition.components.flatMap((component) => component.layers),
         ].filter((layer) =>
-          Object.values(layer.animationPresets ?? {}).some(
-            (application) => application && rendererPluginKey(application.reference) === key,
-          ),
+          [
+            ...Object.values(layer.animationPresets ?? {}),
+            ...Object.values(
+              layer.element.type === 'chart' ? (layer.element.markAnimations ?? {}) : {},
+            ),
+          ].some((application) => application && rendererPluginKey(application.reference) === key),
         );
         if (users.length)
           throw new Error(

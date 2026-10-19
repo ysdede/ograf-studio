@@ -11,6 +11,9 @@ export function drawChartPaint(
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Chart paint requires Canvas 2D rendering.');
   context.clearRect(0, 0, canvas.width, canvas.height);
+  // A provider can still be mounting, or temporarily have a zero-size responsive canvas.
+  // Clear stale pixels now; the provider's next valid coverage frame repaints normally.
+  if (mask.width <= 0 || mask.height <= 0) return;
   context.save();
   try {
     if (typeof paint === 'string') context.fillStyle = paint;

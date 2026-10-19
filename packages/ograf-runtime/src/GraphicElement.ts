@@ -16,6 +16,7 @@ import {
   type UpdateActionParams,
 } from '@ograf-editor/ograf-types';
 import { buildRuntimeTimeline } from './buildRuntimeTimeline';
+import { chartMarkLifecycleFrame } from './chartMarkLifecycle';
 import { LoopPlaybackController, type LoopPlaybackAction } from './loopPlayback';
 import { applyCompiledMasks } from './maskRendering';
 import { resolvePlayTarget } from './lifecycle';
@@ -124,6 +125,7 @@ function contentOptions(
   return {
     frameRate,
     rendererPlugins,
+    chartMarkAnimations: layer.chartMarkAnimations,
     ...(layer.element.type === 'lottie'
       ? { lottieBackingSize: lottieBackingSizeForLayer(layer) }
       : {}),
@@ -635,7 +637,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       const settle = skipAnimation || this.#renderType !== 'realtime';
       const frame = settle ? chartAnimationEndFrame(element) : 0;
       host.dataset.ografChartAnimationFrame = String(frame);
-      renderChartAnimationAtFrame(host, element, frame);
+      renderChartAnimationAtFrame(host, element, frame, this.#chartMarkFrame());
       if (settle) this.#chartAnimationEpochs.delete(layer.id);
       else this.#chartAnimationEpochs.set(layer.id, now);
     }
@@ -666,7 +668,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           Math.max(0, ((now - epoch) / 1000) * this.activeDescriptor.frameRate),
         );
         host.dataset.ografChartAnimationFrame = String(frame);
-        renderChartAnimationAtFrame(host, element, frame);
+        renderChartAnimationAtFrame(host, element, frame, this.#chartMarkFrame());
         // Keep the completed snapshot while parked at a Step or during OUT. Returning to the
         // lifecycle's earlier frame must not replay the chart's entrance after an update.
         if (frame >= endFrame) this.#chartAnimationEpochs.delete(layerId);
@@ -822,6 +824,13 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#activeLoopEpochs.clear();
   }
 
+  #chartMarkFrame(
+    frame = this.#timeline?.frame() ?? 0,
+    direct = this.#directLifecycleTransition,
+  ): number {
+    return chartMarkLifecycleFrame(this.activeDescriptor, frame, direct);
+  }
+
   #renderLoopSnapshot(clockMs: number, epochs = this.#activeLoopEpochs): void {
     const baseFrame = this.#timeline?.frame() ?? 0;
     const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
@@ -936,7 +945,19 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     for (const layer of this.activeDescriptor.layers) {
       const element = this.#layerEls.get(layer.id);
       const state = states.get(layer.id);
-      if (element && state) applyCompiledLayerVisualState(element, state, this.#contentElapsedMs);
+      if (element && state) {
+        applyCompiledLayerVisualState(element, state, this.#contentElapsedMs);
+        if (layer.element.type === 'chart' && layer.chartMarkAnimations) {
+          const resolved = this.#resolveLayerElement(layer);
+          if (resolved.type === 'chart')
+            renderChartAnimationAtFrame(
+              element,
+              resolved,
+              baseFrame,
+              this.#chartMarkFrame(baseFrame),
+            );
+        }
+      }
     }
     applyCompiledClipPaths(this.activeDescriptor, this.#layerEls, states);
     applyCompiledMasks(this.activeDescriptor, this.#layerEls, states, this.#lastData);
@@ -968,6 +989,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   #renderDirectLifecycleTransition(transition: DirectLifecycleTransition, progress: number): void {
+    const frame =
+      transition.startFrame + (transition.targetFrame - transition.startFrame) * progress;
     const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
     for (const layer of this.activeDescriptor.layers) {
       const resolved = transition.layers.get(layer.id);
@@ -1002,7 +1025,19 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     for (const layer of this.activeDescriptor.layers) {
       const element = this.#layerEls.get(layer.id);
       const state = states.get(layer.id);
-      if (element && state) applyCompiledLayerVisualState(element, state, this.#contentElapsedMs);
+      if (element && state) {
+        applyCompiledLayerVisualState(element, state, this.#contentElapsedMs);
+        if (layer.element.type === 'chart' && layer.chartMarkAnimations) {
+          const resolved = this.#resolveLayerElement(layer);
+          if (resolved.type === 'chart')
+            renderChartAnimationAtFrame(
+              element,
+              resolved,
+              frame,
+              this.#chartMarkFrame(frame, transition),
+            );
+        }
+      }
     }
     applyCompiledClipPaths(this.activeDescriptor, this.#layerEls, states);
     applyCompiledMasks(this.activeDescriptor, this.#layerEls, states, this.#lastData);
@@ -1520,7 +1555,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#contentAnimationFrame = this.#requestFrame(render);
   }
 
-  #renderAnimatedContentAt(timestampMs: number, playing = false): void {
+  #renderAnimatedContentAt(
+    timestampMs: number,
+    playing = false,
+    chartMarkFrame = this.#chartMarkFrame(),
+  ): void {
     this.#contentElapsedMs = timestampMs;
     this.#mediaCueRuntime?.renderAtTime(timestampMs, { includeAudio: false });
     for (const layer of this.activeDescriptor.layers) {
@@ -1551,7 +1590,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           el,
           this.#clockText.get(layer.id) ?? layer.element,
           timestampMs,
-          { playing },
+          { playing, chartMarkFrame },
         );
       if (shaderEffect) {
         const state = sampleCompiledLayerVisualState(
@@ -1609,7 +1648,12 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           );
         }
         if (element.type === 'chart') {
-          renderChartAnimationAtFrame(el, element, this.#timeline?.frame() ?? 0);
+          renderChartAnimationAtFrame(
+            el,
+            element,
+            this.#timeline?.frame() ?? 0,
+            this.#chartMarkFrame(),
+          );
         }
       }
     }
@@ -2225,7 +2269,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
    * entries) is what makes scrubbing backward correct: a key set by an action that's since fallen
    * out of the qualifying prefix reverts to the baseline instead of staying stuck at its old value.
    */
-  #applySchedule(timestamp: number): void {
+  #applySchedule(timestamp: number): number {
     const due = this.#schedule.filter((a) => a.timestamp <= timestamp);
     const clockEvents = new Map<string, ClockTimerEvent[]>(
       [...this.#clocks.keys()].map((layerId) => [layerId, []]),
@@ -2914,6 +2958,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     advanceTo(timestamp);
     this.#renderClocksAt(timestamp, clockEvents);
     this.#timeline?.seek(positionSeconds * this.activeDescriptor.frameRate, true);
+    const chartMarkFrame = this.#chartMarkFrame(
+      positionSeconds * this.activeDescriptor.frameRate,
+      directSample?.transition ?? null,
+    );
     const epochs = loopEpochsAt(timestamp);
     if (directSample) {
       this.#renderDirectLifecycleTransition(directSample.transition, directSample.progress);
@@ -2955,11 +3003,13 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           host,
           history,
           (timestamp * this.activeDescriptor.frameRate) / 1000,
+          chartMarkFrame,
         )
       )
         continue;
-      renderChartAnimationAtFrame(host, element, frame);
+      renderChartAnimationAtFrame(host, element, frame, chartMarkFrame);
     }
+    return chartMarkFrame;
   }
 
   async goToTime(params: GoToTimeParams): Promise<ReturnPayload | undefined> {
@@ -2986,14 +3036,15 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#timeline?.seek((params.timestamp / 1000) * this.activeDescriptor.frameRate, true);
       this.#mediaCueRuntime?.reset();
       this.#mediaCueRuntime?.renderAtTime(params.timestamp);
-      if (this.#schedule.length > 0) this.#applySchedule(params.timestamp);
+      let chartMarkFrame: number | undefined;
+      if (this.#schedule.length > 0) chartMarkFrame = this.#applySchedule(params.timestamp);
       else {
         this.#renderClocksAt(params.timestamp);
         this.#renderLoopSnapshot(params.timestamp, new Map());
       }
-      this.#renderAnimatedContentAt(params.timestamp);
+      this.#renderAnimatedContentAt(params.timestamp, false, chartMarkFrame);
       await this.#awaitContentReady();
-      this.#renderAnimatedContentAt(params.timestamp);
+      this.#renderAnimatedContentAt(params.timestamp, false, chartMarkFrame);
       if (this.#schedule.length > 0) this.#applySchedule(params.timestamp);
       else {
         this.#renderClocksAt(params.timestamp);

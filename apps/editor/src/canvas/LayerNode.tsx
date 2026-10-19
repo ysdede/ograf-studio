@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   applyElementDataValue,
+  bakeChartMarkAnimations,
+  layerMotionWindows,
   getLayerEffectsAtFrame,
   effectEnabled,
   getEffectStack,
@@ -171,6 +173,23 @@ export function LayerNode({
     [resolvedContent.element, layer.modifiers],
   );
   const effectiveVisible = resolveEffectiveVisibility(layer, testValues, dataFields, ruleEffect);
+  const chartMarkContent = useMemo(() => {
+    try {
+      return {
+        compiled:
+          layer.element.type === 'chart'
+            ? bakeChartMarkAnimations(
+                layer.element,
+                composition.animationPresetPlugins ?? [],
+                layerMotionWindows(composition),
+              )
+            : undefined,
+        error: null,
+      };
+    } catch (error) {
+      return { compiled: undefined, error: error instanceof Error ? error.message : String(error) };
+    }
+  }, [layer.element, composition]);
   const hasShaderPaint = hasElementShaderPaint(element);
   const hasMediaPaint = hasElementMediaPaint(element);
   const isClock = element.type === 'text' && !!element.clock;
@@ -408,9 +427,11 @@ export function LayerNode({
           clockRuntimeRef.current.startRealtime();
           return;
         }
+        if (chartMarkContent.error) throw new Error(chartMarkContent.error);
         renderElementContent(host, element, 0, {
           frameRate: compositionFrameRate,
           rendererPlugins,
+          chartMarkAnimations: chartMarkContent.compiled,
           ...(element.type === 'lottie' ? { lottieBackingSize } : {}),
           ...(hasShaderPaint || hasMediaPaint ? { shaderBackingSize, shaderStrokePadding } : {}),
         });
@@ -445,6 +466,7 @@ export function LayerNode({
     editingInlineText,
     rendererPlugins,
     pluginPolicyRevision,
+    chartMarkContent,
     isClock,
     projectId,
     composition.id,
@@ -480,6 +502,8 @@ export function LayerNode({
       } else if (previewing) {
         renderElementContent(host, element, 0, {
           frameRate: compositionFrameRate,
+          rendererPlugins,
+          chartMarkAnimations: chartMarkContent.compiled,
           shaderBackingSize,
           shaderStrokePadding,
         });
@@ -497,6 +521,8 @@ export function LayerNode({
     layer.id,
     shaderBackingSize,
     shaderStrokePadding,
+    rendererPlugins,
+    chartMarkContent,
   ]);
 
   // Value-only shader edits reuse the mounted GPU program. Release it only when the host leaves
@@ -526,6 +552,7 @@ export function LayerNode({
             shaderPreviewClock.sample(performance.now()),
             {
               playing: shaderPreviewClock.running,
+              chartMarkFrame: useTimelineStore.getState().currentFrame,
             },
           );
           if (!shaderPreviewClock.running && !hasMediaPaint) watchContentReadiness(host);
@@ -556,6 +583,7 @@ export function LayerNode({
           setLottieDeterministicRendering(host, !playing);
           renderAnimatedElementAtTime(host, element, (frame / compositionFrameRate) * 1000, {
             playing,
+            chartMarkFrame: frame,
           });
           if (element.type === 'lottie') watchContentReadiness(host);
         } catch (error) {

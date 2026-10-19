@@ -65,7 +65,12 @@ export function requiredProjectStudioPlugins(project: Project): StudioPluginSnap
     ];
     const selected = new Set(
       layers.flatMap((layer) =>
-        Object.values(layer.animationPresets ?? {}).flatMap((application) =>
+        [
+          ...Object.values(layer.animationPresets ?? {}),
+          ...Object.values(
+            layer.element.type === 'chart' ? (layer.element.markAnimations ?? {}) : {},
+          ),
+        ].flatMap((application) =>
           application && !validateRendererPluginReference(application.reference).length
             ? [rendererPluginKey(application.reference)]
             : [],

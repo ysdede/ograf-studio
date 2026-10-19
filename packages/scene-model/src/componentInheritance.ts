@@ -16,6 +16,8 @@ import type {
 } from './types';
 import { buildComponentDefinition } from './components';
 import { computeKeyframeFrames } from './keyframeTiming';
+import { layerMotionWindows } from './layerMotion';
+import { retimeChartMarkAnimations } from './chartMarkAnimation';
 import { remapClockTimerActionId, remapClockTimerLayerActions } from './clockTimer';
 
 /** Scene documents contain JSON values; cloning recursively also accepts Immer draft proxies. */
@@ -579,6 +581,12 @@ function materializeLayer(
     }),
   );
   if (context) {
+    if (layer.element.type === 'chart' && definition.context)
+      retimeChartMarkAnimations(
+        layer.element,
+        layerMotionWindows(definition.context),
+        context.frame,
+      );
     for (const key of layer.keyframes) key.frame = context.frame(key.frame);
     for (const entries of Object.values(layer.animationTracks))
       for (const key of entries ?? []) key.frame = context.frame(key.frame);

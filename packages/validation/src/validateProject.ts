@@ -56,6 +56,7 @@ import {
   chartPresentationErrors,
   chartRendererFeatureErrors,
   chartAnimationErrors,
+  chartMarkAnimationErrors,
   validateRendererPluginSnapshot,
   validateRendererPluginReference,
   rendererPluginKey,
@@ -2092,6 +2093,9 @@ function validateComposition(composition: Composition, errors: string[], warning
       }
       errors.push(
         ...chartAnimationErrors(layer.element.animation).map(
+          (error) => `${prefix}: layer "${layer.name}": ${error}`,
+        ),
+        ...chartMarkAnimationErrors(layer.element, animationPlugins, motionWindows).map(
           (error) => `${prefix}: layer "${layer.name}": ${error}`,
         ),
       );

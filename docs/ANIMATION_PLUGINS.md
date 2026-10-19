@@ -113,6 +113,25 @@ channel applicability are checked before any scene change. Presets are limited t
 16 numeric controls per preset, 64 keys per channel, and 2 MiB of definitions. ZIP, license and
 catalog size/path limits are shared with chart plugin bundles.
 
+## Individual chart marks
+
+Chart.js renderer 1.3.0+ accepts these same data-only presets through **Chart Properties →
+Bars / slices animation**. In/Out choices have duration, start delay and per-mark stagger. They
+animate bars, stacked segments and pie/doughnut/polar-area sectors, not the whole chart canvas.
+Unrestricted presets are accepted; restricted presets must support `chart` or the mark kind
+(`rectangle` for bars, `ellipse` for slices). Text-only presets are not compatible.
+
+For mark-local curves, the on-air anchor is zero for x/y/rotation/blur/clip insets and one for
+opacity/scale. Numeric parameters retain their normal validation. The complete staggered sequence
+must fit its lifecycle window. In replaces the chart's built-in entrance; update morphs and
+whole-layer motion remain separate. Saved sources pin definitions once; exports bake compact
+numeric curves once per side rather than duplicating keys for every mark.
+
+MCP uses `apply_animation_preset` with `target:"chart-marks"`, `durationFrames`, optional
+`delayFrames`/`staggerFrames`, and the normal exact `reference`, `presetId`, `side` and `parameters`.
+Finish offsets are only for whole-layer application. Reset chart marks using
+`update_element.patch.markAnimations:{}`. Removing an in-use source pack remains blocked.
+
 ## Package and verify
 
 The source example is in `plugins/broadcast-motion`. Build it with:

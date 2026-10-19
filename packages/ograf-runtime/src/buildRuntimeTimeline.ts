@@ -62,7 +62,7 @@ export function buildRuntimeTimeline(
       if (layer.element.type === 'chart' || layer.element.type === 'text') {
         const boundElement = resolveBoundElement(layer, data);
         if (boundElement.type === 'chart')
-          renderChartAnimationAtFrame(element, boundElement, frame);
+          renderChartAnimationAtFrame(element, boundElement, frame, frame);
         else if (
           boundElement.type === 'text' &&
           !boundElement.clock &&

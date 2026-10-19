@@ -1588,8 +1588,11 @@
                     "reference": { "$ref": "#/$defs/1d" },
                     "presetId": { "$ref": "#/$defs/3" },
                     "side": { "enum": ["in", "out"] },
+                    "target": { "enum": ["layer", "chart-marks"] },
                     "durationFrames": { "$ref": "#/$defs/q" },
                     "offsetFrames": { "$ref": "#/$defs/o" },
+                    "delayFrames": { "$ref": "#/$defs/o" },
+                    "staggerFrames": { "$ref": "#/$defs/o" },
                     "parameters": { "type": "object", "additionalProperties": { "type": "number" } }
                   },
                   "required": ["reference", "presetId", "side", "durationFrames"],
@@ -3188,7 +3191,7 @@
                   "type": { "const": "set_transition_logic" },
                   "definition": {
                     "anyOf": [{ "$ref": "#/$defs/1" }, { "type": "null" }],
-                    "description": "Definition/null. v5: recipe incomingAnimation/outgoingAnimation (template/builtin/plugin), pinned animationPresetPlugins; reads v1–v4. Overrides move nonshared content; shared objects morph. v4 admission/state guards, defaults and operator precedence retained. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore."
+                    "description": "Definition/null. v5: recipe incomingAnimation/outgoingAnimation (template/builtin/plugin), pinned animationPresetPlugins; reads v1–v4. Nonshared content moves; shared objects morph. Admission guards/defaults/precedence retained. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore."
                   }
                 },
                 "required": ["definition"],

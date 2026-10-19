@@ -9,6 +9,7 @@ import {
 import { ChartPresetGallery } from './ChartPresetGallery';
 import { ChartDataModeEditor } from './ChartDataModeEditor';
 import { ChartPresentationEditor } from './ChartPresentationEditor';
+import { ChartMarkAnimationEditor } from './ChartMarkAnimationEditor';
 import { EASING_OPTION_GROUPS } from './easingOptions';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
 import {
@@ -302,6 +303,12 @@ export function ChartEditor({
           </label>
         </>
       )}
+      <ChartMarkAnimationEditor
+        composition={composition}
+        element={element}
+        layerId={layerId}
+        supported={pinned?.manifest.chartFeatures?.includes('mark-animation-v1') ?? false}
+      />
       <label className="chart-editor-option">
         <span>Text color</span>
         <input

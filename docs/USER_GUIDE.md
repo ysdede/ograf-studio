@@ -392,6 +392,22 @@ the motion. **Replay on data update** replays the animation when playout sends c
 Timeline playback, scrubbing and OGraf preview use the same animation timing; native Studio
 keyframes can also move or fade the whole layer.
 
+For plugin motion on individual bars or slices, select **Chart.js renderer 1.3.0** (or a provider
+declaring `mark-animation-v1`), then expand **Bars / slices animation** in the chart's Properties.
+Choose an installed animation pack preset separately for **In** and **Out**. Set **Duration**,
+**Delay** and **Stagger** in frames, adjust its numeric controls, then press **Apply**. **Clear**
+removes only that side. Duration plus delay and the full staggered sequence must fit the
+template's In or Out window; lengthen that window in Timeline if needed.
+
+Each vertical/horizontal bar, stacked segment, pie/doughnut slice or polar-area sector moves
+independently. Stagger runs through each dataset in order. Value labels follow their marks;
+axes, category labels, grid and legend remain stationary. Gradients, shaders and media fills keep
+following the moving mark shapes. An In preset replaces the chart's built-in entrance; normal
+data-update animation remains available without restarting the mark entrance. **Animate In / Out**
+still controls the whole chart separately. Line, area and radar marks do not support these presets.
+Projects retain exact animation definitions; exports bake numeric curves, so playout needs no
+installed animation pack. Existing charts keep their pinned renderer until you explicitly change it.
+
 ### Procedural patterns
 
 Choose **Resources → Patterns → Add pattern**, or the pattern tool above the canvas. Pick a

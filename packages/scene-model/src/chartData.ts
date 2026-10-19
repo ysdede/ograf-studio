@@ -19,6 +19,7 @@ export function chartRendererFeatureErrors(
       ['canonical-data-v1', element.data.mode !== undefined],
       ['morph-update-v1', element.animation?.updateMode === 'morph'],
       ['mark-paint-v1', element.fill !== undefined],
+      ['mark-animation-v1', !!element.markAnimations?.in || !!element.markAnimations?.out],
     ] as const
   ).flatMap(([required, enabled]) =>
     enabled && !features.includes(required)

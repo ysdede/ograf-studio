@@ -2155,6 +2155,15 @@ export function createOGrafToolRecords(
                   'Morph changes existing bars from their current sampled geometry without recreating the Chart instance. Stable canonical row IDs preserve identity across reorder.',
               },
             },
+            markAnimations: {
+              requiredFeature: 'mark-animation-v1',
+              requires:
+                'Chart.js renderer 1.3.0+; bars, stacked bars, pie, doughnut and polar area.',
+              apply:
+                'apply_animation_preset with target:chart-marks, side:in|out, pinned reference, presetId, durationFrames, optional delayFrames/staggerFrames/parameters. Each mark moves independently in dataset-major order; axes/grid/legend stay still. In replaces the built-in chart entrance; updates retain their normal behavior. Whole-layer motion is separate.',
+              storage:
+                'Source pins composition.animationPresetPlugins. Export bakes numeric mark curves; no installed animation pack needed. Timing must fit lifecycle In/Out. Clear with update_element patch.markAnimations:{}.',
+            },
             timing:
               'Frame-sampled animation from lifecycle Start; deterministic under OGraf seeks.',
           },

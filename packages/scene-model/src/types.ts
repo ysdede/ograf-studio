@@ -72,6 +72,41 @@ export interface ChartAnimation {
   updateMode?: 'replay' | 'morph';
 }
 
+/** A data-only plugin preset applied to each bar or slice, never the chart axes or canvas. */
+export interface ChartMarkAnimationPhase {
+  reference: StudioPluginReference;
+  presetId: string;
+  parameters?: Record<string, number>;
+  durationFrames: number;
+  delayFrames: number;
+  /** Delay per mark in dataset-major order, including separate stacked segments. */
+  staggerFrames: number;
+}
+
+export type ChartMarkAnimationOptions = Omit<ChartMarkAnimationPhase, 'reference' | 'presetId'>;
+
+export interface ChartMarkAnimations {
+  in?: ChartMarkAnimationPhase;
+  out?: ChartMarkAnimationPhase;
+}
+
+/** Portable numeric curves resolved against a unit mark; no installed pack is needed to play. */
+export interface CompiledChartMarkAnimationPhase {
+  startFrame: number;
+  durationFrames: number;
+  staggerFrames: number;
+  /** Extra marks from runtime-bound data reuse the last authored stagger slot. */
+  staggerSlots: number;
+  tracks: Partial<Record<AnimationPresetTrackProperty, LayerPropertyKeyframe[]>>;
+}
+
+export interface CompiledChartMarkAnimations {
+  in?: CompiledChartMarkAnimationPhase;
+  out?: CompiledChartMarkAnimationPhase;
+}
+
+export type ChartMarkPose = Record<AnimationPresetTrackProperty, number>;
+
 export interface ChartDataRow {
   id: string;
   label: string;
@@ -112,7 +147,11 @@ export interface RendererPluginManifest {
   presets: ChartPreset[];
   /** Optional declared contracts; omitted by legacy providers. */
   chartFeatures?: Array<
-    'presentation-v1' | 'canonical-data-v1' | 'morph-update-v1' | 'mark-paint-v1'
+    | 'presentation-v1'
+    | 'canonical-data-v1'
+    | 'morph-update-v1'
+    | 'mark-paint-v1'
+    | 'mark-animation-v1'
   >;
   /** Optional embedded PNG/WebP toolbar icon, limited to 32 KiB of decoded bytes. */
   icon?: string;
@@ -288,6 +327,8 @@ export interface ChartElement {
   presentation?: ChartPresentation;
   /** Absent preserves the static rendering of charts authored before animation support. */
   animation?: ChartAnimation;
+  /** Independent plugin In/Out for bars and slices. Ordinary chart animation remains separate. */
+  markAnimations?: ChartMarkAnimations;
 }
 
 export interface TextRun {

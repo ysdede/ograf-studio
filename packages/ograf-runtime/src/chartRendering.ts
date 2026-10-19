@@ -4,6 +4,10 @@ import {
   chartPresentationErrors,
   chartRendererFeatureErrors,
   validatePaint,
+  sampleChartMarkAnimations,
+  ANIMATION_PRESET_TRACK_PROPERTIES,
+  CHART_ANIMATION_EASINGS,
+  type CompiledChartMarkAnimations,
   getPaintAtFrame,
   type LayerAnimationTracks,
   assertRendererPluginModule,
@@ -26,6 +30,7 @@ export type RendererPluginPolicy = (snapshot: RendererPluginSnapshot) => boolean
 export interface ChartRenderOptions {
   frameRate?: number;
   rendererPlugins?: readonly RuntimeRendererPluginSnapshot[] | undefined;
+  chartMarkAnimations?: CompiledChartMarkAnimations | undefined;
 }
 declare global {
   // Studio registers its installation policy. Portable exported graphics enforce integrity only.
@@ -41,6 +46,9 @@ interface MountedChart {
   revision: number;
   element: ChartElement;
   frame: number;
+  markFrame: number;
+  markFrameOverride?: number | undefined;
+  markAnimations?: CompiledChartMarkAnimations | undefined;
   frameRate: number;
   snapshot: RuntimeRendererPluginSnapshot;
   renderer?: ChartRenderer | undefined;
@@ -139,6 +147,59 @@ function normalizedChartElement(element: ChartElement): ChartElement {
   return { ...structuredClone(element), data: parseChartData(element.data) };
 }
 
+function assertChartMarkArtifacts(
+  element: ChartElement,
+  compiled: CompiledChartMarkAnimations | undefined,
+): void {
+  for (const side of ['in', 'out'] as const) {
+    const source = element.markAnimations?.[side];
+    const phase = compiled?.[side];
+    if (Boolean(source) !== Boolean(phase))
+      throw new Error(`Chart mark ${side} animation is missing or has stale compiled curves.`);
+    if (!phase) continue;
+    if (
+      !Number.isInteger(phase.startFrame) ||
+      phase.startFrame < 0 ||
+      !Number.isInteger(phase.durationFrames) ||
+      phase.durationFrames < 1 ||
+      phase.durationFrames > 1500 ||
+      !Number.isInteger(phase.staggerFrames) ||
+      phase.staggerFrames < 0 ||
+      phase.staggerFrames > 1500 ||
+      !Number.isInteger(phase.staggerSlots) ||
+      phase.staggerSlots < 1 ||
+      phase.staggerSlots > 1200 ||
+      !phase.tracks ||
+      typeof phase.tracks !== 'object' ||
+      Array.isArray(phase.tracks) ||
+      Object.keys(phase.tracks).length < 1
+    )
+      throw new Error('Chart mark animation has invalid compiled timing or tracks.');
+    for (const [property, keys] of Object.entries(phase.tracks)) {
+      if (
+        !ANIMATION_PRESET_TRACK_PROPERTIES.includes(property as never) ||
+        !Array.isArray(keys) ||
+        keys.length < 2 ||
+        keys.length > 64
+      )
+        throw new Error('Chart mark animation has invalid compiled tracks.');
+      let previous = -1;
+      for (const key of keys) {
+        if (
+          !Number.isInteger(key.frame) ||
+          key.frame <= previous ||
+          key.frame < 0 ||
+          key.frame > phase.durationFrames ||
+          !Number.isFinite(key.value) ||
+          !CHART_ANIMATION_EASINGS.includes(key.easing as never)
+        )
+          throw new Error('Chart mark animation has invalid compiled curve keys.');
+        previous = key.frame;
+      }
+    }
+  }
+}
+
 function providerShape(value: unknown): ChartRendererProvider {
   if (
     !value ||
@@ -224,13 +285,17 @@ function fail(state: MountedChart, error: unknown): void {
   finishReadiness(state);
 }
 
-function hostAPI(frameRate: number): ChartRendererHostAPI {
+function hostAPI(state: MountedChart): ChartRendererHostAPI {
   return Object.freeze({
     apiVersion: 1 as const,
-    frameRate,
+    frameRate: state.frameRate,
     chartAnimationProgress,
     normalizeChartAnimation,
     chartAnimationEndFrame,
+    sampleChartMarkAnimation: (index: number) =>
+      state.markAnimations
+        ? sampleChartMarkAnimations(state.markAnimations, state.markFrame, index)
+        : null,
   });
 }
 
@@ -294,6 +359,7 @@ export function mountChart(
 ): void {
   element = normalizedChartElement(element);
   const snapshot = selectedSnapshot(element, options);
+  assertChartMarkArtifacts(element, options.chartMarkAnimations);
   const host = container.ownerDocument.createElement('div');
   host.style.cssText =
     'position:relative;width:100%;height:100%;overflow:hidden;pointer-events:none';
@@ -331,6 +397,10 @@ export function mountChart(
     revision: 0,
     element: structuredClone(element),
     frame: 0,
+    markFrame: 0,
+    markAnimations: options.chartMarkAnimations
+      ? structuredClone(options.chartMarkAnimations)
+      : undefined,
     frameRate: Math.max(1, options.frameRate ?? 25),
     snapshot,
     disposed: false,
@@ -350,7 +420,7 @@ export function mountChart(
       assertRendererPluginPolicy([snapshot]);
       const initialElement = state.element;
       const renderer = rendererShape(
-        await provider.create(canvas, structuredClone(initialElement), hostAPI(state.frameRate)),
+        await provider.create(canvas, structuredClone(initialElement), hostAPI(state)),
       );
       if (state.disposed || state.error) {
         invokeSynchronously(() => renderer.dispose(), 'dispose()');
@@ -382,6 +452,7 @@ export function updateMountedChart(
   element = normalizedChartElement(element);
   // A mounted instance cannot substitute for a missing or modified project snapshot.
   const selected = selectedSnapshot(element, options);
+  assertChartMarkArtifacts(element, options.chartMarkAnimations);
   const previous = state.snapshot;
   if (
     rendererPluginKey({
@@ -399,6 +470,9 @@ export function updateMountedChart(
     return false;
   assertRendererPluginPolicy([selected]);
   state.element = structuredClone(element);
+  state.markAnimations = options.chartMarkAnimations
+    ? structuredClone(options.chartMarkAnimations)
+    : undefined;
   try {
     const renderer = state.renderer;
     if (renderer)
@@ -415,9 +489,12 @@ export function renderChartAnimationAtFrame(
   container: HTMLElement,
   _element: ChartElement,
   frame: number,
+  markFrame?: number,
 ): void {
   const state = mountedChart(container);
   if (!state) return;
+  if (markFrame !== undefined) state.markFrameOverride = markFrame;
+  state.markFrame = state.markFrameOverride ?? frame;
   const override = container.dataset.ografChartAnimationFrame;
   state.frame = override === undefined ? frame : Number(override);
   try {
@@ -426,6 +503,14 @@ export function renderChartAnimationAtFrame(
     fail(state, error);
     throw state.error;
   }
+}
+
+/** Paint wrappers may advance shader/media time without advancing the layer lifecycle. */
+export function setChartMarkAnimationFrame(container: HTMLElement, frame: number): void {
+  const state = mountedChart(container);
+  if (!state) return;
+  state.markFrameOverride = frame;
+  state.markFrame = frame;
 }
 
 /** A new Take replays the entrance; an operator data update may instead morph in place. */
@@ -448,10 +533,13 @@ export function renderChartAnimationHistoryAtFrame(
   container: HTMLElement,
   history: readonly ChartAnimationHistoryEntry[],
   frame: number,
+  markFrame?: number,
 ): boolean {
   const state = mountedChart(container);
   const renderer = state?.renderer;
   if (!state || state.disposed || !renderer || !history.length) return false;
+  if (markFrame !== undefined) state.markFrameOverride = markFrame;
+  state.markFrame = state.markFrameOverride ?? frame;
   let previous = history[0]!;
   for (const [index, entry] of history.entries()) {
     if (entry.frame > frame) break;

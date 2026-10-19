@@ -488,6 +488,7 @@ function buildCompositionDom(
         {
           frameRate: composition.frameRate,
           rendererPlugins: composition.rendererPlugins,
+          chartMarkAnimations: layer.chartMarkAnimations,
           shaderBackingSize: shaderBackingSizeForLayer(layer),
           shaderStrokePadding: shaderStrokePaddingForLayer(layer),
         },

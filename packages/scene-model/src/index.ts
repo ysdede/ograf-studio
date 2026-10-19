@@ -75,6 +75,7 @@ export * from './patternLighting';
 export * from './stylePackColorLinks';
 export * from './chartData';
 export * from './chartAnimation';
+export * from './chartMarkAnimation';
 export * from './rendererPlugins';
 export * from './rendererPluginModule';
 export * from './animationPresetPlugins';

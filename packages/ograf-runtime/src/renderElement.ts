@@ -12,6 +12,7 @@ import {
   type Element,
   type LayerAnimationTracks,
   type Paint,
+  type CompiledChartMarkAnimations,
   type LayerEffects,
 } from '@ograf-editor/scene-model';
 import type { CompiledLayer } from '@ograf-editor/ograf-types';
@@ -63,6 +64,7 @@ import {
   applyChartPaintTracks,
   mountChart,
   renderChartAnimationAtFrame,
+  setChartMarkAnimationFrame,
   updateMountedChart,
   waitForChartsReady,
   type RuntimeRendererPluginSnapshot,
@@ -153,6 +155,7 @@ export interface ElementContentRenderOptions {
   requiresImageAlpha?: boolean;
   frameRate?: number;
   rendererPlugins?: readonly RuntimeRendererPluginSnapshot[] | undefined;
+  chartMarkAnimations?: CompiledChartMarkAnimations | undefined;
 }
 
 function constrainLottieBackingSize(
@@ -1240,8 +1243,10 @@ export function renderAnimatedElementAtTime(
   container: HTMLElement,
   element: Element,
   elapsedMs: number,
-  options: { playing?: boolean } = {},
+  options: { playing?: boolean; chartMarkFrame?: number } = {},
 ): void {
+  if (element.type === 'chart' && options.chartMarkFrame !== undefined)
+    setChartMarkAnimationFrame(container, options.chartMarkFrame);
   if (element.type === 'text' && element.clock) {
     const frameRate = Math.max(1, Number(container.dataset.ografFrameRate) || 25);
     const resolved = resolveClockTimerText(

@@ -101,9 +101,10 @@ export function refreshComponentDependencies(
     layer.element.type === 'chart' && layer.element.provider ? [layer.element.provider] : [],
   );
   const presetRefs = definition.layers.flatMap((layer) =>
-    Object.values(layer.animationPresets ?? {}).flatMap((preset) =>
-      preset ? [preset.reference] : [],
-    ),
+    [
+      ...Object.values(layer.animationPresets ?? {}),
+      ...Object.values(layer.element.type === 'chart' ? (layer.element.markAnimations ?? {}) : {}),
+    ].flatMap((preset) => (preset ? [preset.reference] : [])),
   );
   const identity = (value: { sha256: string; manifest: { id: string; version: string } }) =>
     `${value.manifest.id}\0${value.manifest.version}\0${value.sha256}`;

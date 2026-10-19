@@ -499,6 +499,7 @@ export function mountTransitionLogicComposition(options: {
     renderElementContent(element, resolved, 0, {
       frameRate: descriptor.frameRate,
       rendererPlugins: descriptor.rendererPlugins,
+      chartMarkAnimations: layer.chartMarkAnimations,
       ...(resolved.type === 'lottie'
         ? { lottieBackingSize: lottieBackingSizeForLayer(layer) }
         : {}),
@@ -1114,7 +1115,10 @@ export function mountTransitionLogicComposition(options: {
               : snapshot.frame,
           );
         } else if (resolved.type !== 'audio') {
-          renderAnimatedElementAtTime(element, resolved, elapsedMs, { playing });
+          renderAnimatedElementAtTime(element, resolved, elapsedMs, {
+            playing,
+            chartMarkFrame: timing.frame,
+          });
           if (resolved.type === 'chart') {
             const history = chartHistory.get(layer.id);
             const entry = history?.at(-1);
@@ -1129,10 +1133,10 @@ export function mountTransitionLogicComposition(options: {
               (options.deterministic || pendingChartReplay.has(layer.id)) &&
               animation.updateMode === 'morph'
             ) {
-              if (renderChartAnimationHistoryAtFrame(element, history, frame))
+              if (renderChartAnimationHistoryAtFrame(element, history, frame, timing.frame))
                 pendingChartReplay.delete(layer.id);
-              else renderChartAnimationAtFrame(element, resolved, localFrame);
-            } else renderChartAnimationAtFrame(element, resolved, localFrame);
+              else renderChartAnimationAtFrame(element, resolved, localFrame, timing.frame);
+            } else renderChartAnimationAtFrame(element, resolved, localFrame, timing.frame);
           }
           if (resolved.type === 'text') {
             const previous = previousText.get(layer.id);

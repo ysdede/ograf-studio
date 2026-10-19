@@ -166,7 +166,7 @@ the actual exported renderer, including non-real-time seeks when requested.
 ### Optional chart feature contracts
 
 The optional manifest `chartFeatures` array advertises supported extensions:
-`presentation-v1`, `canonical-data-v1`, `morph-update-v1`, and `mark-paint-v1`. Saved charts that
+`presentation-v1`, `canonical-data-v1`, `morph-update-v1`, `mark-paint-v1`, and `mark-animation-v1`. Saved charts that
 use an extension require that exact provider feature; an older pin is not replaced automatically.
 
 `mark-paint-v1` supports the standard optional `ChartElement.fill` paint. When it is defined,
@@ -184,6 +184,23 @@ composites the native solid/gradient/shader/media paint between the base and for
 `fill`, retain ordinary dataset colors and legacy gradients. Unsupported features or a missing
 `renderMarkLayers()` implementation fail rendering rather than treating the whole canvas as a
 paint mask.
+
+`mark-animation-v1` adds mark-local animation (Chart.js adapter 1.3.0+). Source
+`ChartElement.markAnimations` holds independent In/Out pack references and duration/delay/stagger
+settings. Studio compiles them to numeric curves in `CompiledLayer.chartMarkAnimations` and the
+host exposes `sampleChartMarkAnimation(markIndex)`. The ordinal is dataset-major:
+`datasetIndex * labels.length + index`. The sampled pose contains x/y offsets, rotation in degrees,
+uniform scale, opacity, normalized clip insets and blur in pixels. Apply it around the mark's
+current bounding-box center; restore Canvas state after every mark. In and Out use the layer's
+lifecycle clock, not chart data-update replay time. Extra operator-supplied marks reuse the last
+authored stagger slot so Out still completes within the saved window.
+
+Chart.js supports bars, horizontal/stacked bars, pie/doughnut and polar-area sectors. Its native
+element draw methods are used for normal colors and both paint passes, preserving mark outlines.
+Value labels use the same transform/opacity but no mark clip or paint; axes/grid/legend stay still.
+A mark In preset replaces the built-in chart entrance, while data-update morphs remain available.
+Missing compiled phases, incompatible chart types and older providers fail explicitly. No
+animation pack or executable animation runtime is required on the playout machine.
 
 Shader paints use the normal composition clock and WebGL requirements. Media paints retain their
 existing muted playback, live-source readiness and real-time-only restrictions. Test transparent

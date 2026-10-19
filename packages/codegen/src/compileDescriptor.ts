@@ -8,6 +8,8 @@ import {
   compositionWithShaderParameterFields,
   compositionLayersWithBackground,
   getResolvedLayerAnimationTracks,
+  bakeChartMarkAnimations,
+  layerMotionWindows,
   layerModifierGeometryReferences,
   isContainerModifier,
   layerModifierFieldIds,
@@ -167,8 +169,17 @@ export function compileDescriptor(
             },
           }
         : layer.element;
+    const chartMarkAnimations =
+      element.type === 'chart'
+        ? bakeChartMarkAnimations(
+            element,
+            composition.animationPresetPlugins ?? [],
+            layerMotionWindows(composition),
+          )
+        : undefined;
     return {
       id: layer.id,
+      ...(chartMarkAnimations ? { chartMarkAnimations } : {}),
       ...(layer.groupId && modifierGroups.has(layer.groupId) ? { groupId: layer.groupId } : {}),
       ...(layer.modifiers?.length ? { modifiers: structuredClone(layer.modifiers) } : {}),
       isVisible: layer.isVisible,

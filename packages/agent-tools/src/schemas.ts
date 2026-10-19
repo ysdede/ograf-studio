@@ -1226,8 +1226,11 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         .strict(),
       presetId: z.string().min(1),
       side: z.enum(['in', 'out']),
+      target: z.enum(['layer', 'chart-marks']).optional(),
       durationFrames: z.number().int().positive(),
       offsetFrames: z.number().int().nonnegative().optional(),
+      delayFrames: z.number().int().nonnegative().optional(),
+      staggerFrames: z.number().int().nonnegative().optional(),
       parameters: z.record(z.string(), z.number().finite()).optional(),
     })
     .strict(),

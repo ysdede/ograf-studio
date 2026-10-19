@@ -74,6 +74,8 @@ export interface CompiledLayer {
   isVisible: boolean;
   blendMode?: BlendMode;
   element: Element;
+  /** Baked per-bar/per-slice plugin motion, independent of layer and data-replay animation. */
+  chartMarkAnimations?: import('@ograf-editor/scene-model').CompiledChartMarkAnimations;
   effects: LayerEffects;
   /** Independently timed transform keys on the shared composition frame ruler. */
   keyframes: CompiledLayerKeyframe[];

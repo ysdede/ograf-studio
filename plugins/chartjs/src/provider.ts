@@ -6,6 +6,7 @@ import {
   type ChartElement,
 } from '@ograf-editor/scene-model';
 import type { ChartRendererHostAPI, ChartRendererProvider } from '@ograf-editor/ograf-runtime';
+import { chartMarkBounds, drawChartMarkPose } from './markAnimation';
 
 const GEOMETRY_KEYS = [
   'x',
@@ -25,6 +26,7 @@ interface ChartGeometry {
   from: Geometry;
   to: Geometry;
   index: number;
+  markIndex: number;
   key: string;
   value: number;
   fromValue: number;
@@ -38,6 +40,7 @@ interface ChartState {
   updateFrom?: Map<string, Geometry> | undefined;
   updateValues?: Map<string, number> | undefined;
   paintLayer?: 'mask' | 'foreground';
+  wrappedMarks: WeakMap<object, { index: number }>;
 }
 
 function pointKey(element: ChartElement, datasetIndex: number, index: number): string {
@@ -51,7 +54,7 @@ function pointKey(element: ChartElement, datasetIndex: number, index: number): s
 function sampledValue(state: ChartState, entry: ChartGeometry): number {
   const animation = state.hostAPI.normalizeChartAnimation(state.element.animation);
   const progress =
-    animation.type === 'grow' || state.updateFrom
+    (animation.type === 'grow' && !state.element.markAnimations?.in) || state.updateFrom
       ? state.hostAPI.chartAnimationProgress(animation, state.frame, entry.index)
       : 1;
   return entry.fromValue + (entry.value - entry.fromValue) * progress;
@@ -75,7 +78,7 @@ function applyGeometry(state: ChartState): void {
   const animation = state.hostAPI.normalizeChartAnimation(state.element.animation);
   for (const { target, from, to, index } of state.geometry) {
     const progress =
-      animation.type === 'grow' || state.updateFrom
+      (animation.type === 'grow' && !state.element.markAnimations?.in) || state.updateFrom
         ? state.hostAPI.chartAnimationProgress(animation, state.frame, index)
         : 1;
     for (const key of GEOMETRY_KEYS) {
@@ -114,6 +117,7 @@ function animationPlugin(state: ChartState): Plugin {
           target: target as unknown as Record<string, unknown>,
           to: readGeometry(target as unknown as Record<string, unknown>),
           index,
+          markIndex: datasetIndex * state.element.data.labels.length + index,
           key: pointKey(state.element, datasetIndex, index),
           value: state.element.data.datasets[datasetIndex]!.data[index]!,
         })),
@@ -135,6 +139,29 @@ function animationPlugin(state: ChartState): Plugin {
             : baseline,
         };
       });
+      if (state.element.markAnimations) {
+        for (const { target, markIndex } of state.geometry) {
+          const existing = state.wrappedMarks.get(target);
+          if (existing) {
+            existing.index = markIndex;
+            continue;
+          }
+          const sampling = { index: markIndex };
+          const mark = target as unknown as { draw(ctx: CanvasRenderingContext2D): void };
+          const draw = mark.draw;
+          mark.draw = function (ctx) {
+            drawChartMarkPose(
+              ctx,
+              chartMarkBounds(this as unknown as Record<string, unknown>),
+              state.element.markAnimations
+                ? (state.hostAPI.sampleChartMarkAnimation?.(sampling.index) ?? null)
+                : null,
+              () => draw.call(this, ctx),
+            );
+          };
+          state.wrappedMarks.set(target, sampling);
+        }
+      }
       applyGeometry(state);
     },
     beforeDraw(chart) {
@@ -150,7 +177,7 @@ function animationPlugin(state: ChartState): Plugin {
     beforeDatasetsDraw(chart) {
       if (state.element.fill !== undefined && !state.paintLayer) return false;
       const animation = state.hostAPI.normalizeChartAnimation(state.element.animation);
-      if (state.updateFrom) return;
+      if (state.updateFrom || state.element.markAnimations?.in) return;
       const progress = Math.max(
         0,
         Math.min(1, state.hostAPI.chartAnimationProgress(animation, state.frame)),
@@ -207,23 +234,35 @@ function valueLabelPlugin(state: ChartState): Plugin {
           const label =
             (entry ? sampledValue(state, entry) : value).toFixed(settings.decimals ?? 0) + suffix;
           const width = ctx.measureText(label).width;
-          // Keep complete labels within the canvas even at 100% or with long/negative values.
-          if (horizontal) {
-            const preferred = value >= 0 ? bar.x + 6 : bar.x - width - 6;
-            ctx.textAlign = 'left';
-            ctx.fillText(label, Math.max(0, Math.min(chart.width - width, preferred)), bar.y);
-          } else {
-            ctx.textAlign = 'center';
-            const y =
-              value >= 0
-                ? bar.y - state.element.fontSize / 2 - 4
-                : bar.y + state.element.fontSize / 2 + 4;
-            ctx.fillText(
-              label,
-              Math.max(width / 2, Math.min(chart.width - width / 2, bar.x)),
-              Math.max(state.element.fontSize / 2, Math.min(chartArea.bottom, y)),
-            );
-          }
+          drawChartMarkPose(
+            ctx,
+            chartMarkBounds(point as unknown as Record<string, unknown>),
+            state.element.markAnimations
+              ? (state.hostAPI.sampleChartMarkAnimation?.(
+                  datasetIndex * state.element.data.labels.length + index,
+                ) ?? null)
+              : null,
+            () => {
+              // Labels follow their mark, but keep their own color and are not clipped to its fill.
+              if (horizontal) {
+                const preferred = value >= 0 ? bar.x + 6 : bar.x - width - 6;
+                ctx.textAlign = 'left';
+                ctx.fillText(label, Math.max(0, Math.min(chart.width - width, preferred)), bar.y);
+              } else {
+                ctx.textAlign = 'center';
+                const y =
+                  value >= 0
+                    ? bar.y - state.element.fontSize / 2 - 4
+                    : bar.y + state.element.fontSize / 2 + 4;
+                ctx.fillText(
+                  label,
+                  Math.max(width / 2, Math.min(chart.width - width / 2, bar.x)),
+                  Math.max(state.element.fontSize / 2, Math.min(chartArea.bottom, y)),
+                );
+              }
+            },
+            false,
+          );
         });
       }
       ctx.restore();
@@ -375,11 +414,26 @@ function configuration(state: ChartState): ChartConfiguration {
 export const chartJsProvider: ChartRendererProvider = {
   apiVersion: 1,
   create(canvas, element, hostAPI) {
+    const assertMarkSupport = (candidate: ChartElement) => {
+      if (candidate.markAnimations && !hostAPI.sampleChartMarkAnimation)
+        throw new Error('Chart mark animations require an updated OGraf Studio/runtime host.');
+      if (
+        candidate.markAnimations &&
+        !['bar', 'horizontal-bar', 'stacked-bar', 'pie', 'doughnut', 'polar-area'].includes(
+          candidate.preset,
+        )
+      )
+        throw new Error(
+          'Individual mark animations support bars and slices, not connected charts.',
+        );
+    };
+    assertMarkSupport(element);
     const state: ChartState = {
       element: normalizedElement(element),
       frame: 0,
       geometry: [],
       hostAPI,
+      wrappedMarks: new WeakMap(),
     };
     const mount = () => {
       state.chart = new Chart(canvas, configuration(state));
@@ -392,6 +446,7 @@ export const chartJsProvider: ChartRendererProvider = {
         state.chart?.draw();
       },
       update(nextElement) {
+        assertMarkSupport(nextElement);
         const normalized = normalizedElement(nextElement);
         if (JSON.stringify(state.element) === JSON.stringify(normalized)) return;
         const chart = state.chart;
