@@ -12,6 +12,11 @@ export interface ShaderPaintMask {
   ready: Promise<void>;
   /** Call after the native image/sequence/Lottie/pattern content has reached the requested time. */
   update(elapsedMs?: number): Promise<CanvasImageSource | null>;
+  /** Shader uploads can retain a complete chart frame without sharing its mutable Canvas backing. */
+  update(
+    elapsedMs: number,
+    options: { immutableChartSnapshot: true },
+  ): Promise<CanvasImageSource | ImageData | null>;
   dispose(): void;
 }
 
@@ -479,8 +484,9 @@ export function createShaderPaintMask(
   const canvas = baseHost.ownerDocument.createElement('canvas');
   canvas.width = Math.max(1, Math.round(size.width));
   canvas.height = Math.max(1, Math.round(size.height));
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('Shader paint alpha requires Canvas 2D rendering support.');
+  const maskContext = canvas.getContext('2d', { willReadFrequently: true });
+  if (!maskContext) throw new Error('Shader paint alpha requires Canvas 2D rendering support.');
+  const context = maskContext;
   let disposed = false;
   const pending = new AbortController();
   let previousKey = '';
@@ -519,7 +525,15 @@ export function createShaderPaintMask(
   let blurredRowCanvas: HTMLCanvasElement | undefined;
   let previousNativeCanvas: HTMLCanvasElement | null = null;
 
-  const update = async (elapsedMs = 0): Promise<CanvasImageSource | null> => {
+  function update(elapsedMs?: number): Promise<CanvasImageSource | null>;
+  function update(
+    elapsedMs: number,
+    options: { immutableChartSnapshot: true },
+  ): Promise<CanvasImageSource | ImageData | null>;
+  async function update(
+    elapsedMs = 0,
+    updateOptions?: { immutableChartSnapshot: true },
+  ): Promise<CanvasImageSource | ImageData | null> {
     await ready;
     if (disposed) throw new Error('Shader paint alpha has been disposed.');
     let layout = hostSize(baseHost, size);
@@ -583,6 +597,7 @@ export function createShaderPaintMask(
     context.globalAlpha = 1;
     context.globalCompositeOperation = 'source-over';
     context.filter = 'none';
+    let coverage: CanvasImageSource | ImageData = canvas;
     context.save();
     try {
       switch (element.type) {
@@ -760,6 +775,11 @@ export function createShaderPaintMask(
           context.fillRect(0, 0, canvas.width, canvas.height);
           break;
       }
+      if (element.type === 'chart' && updateOptions?.immutableChartSnapshot) {
+        // Resolve all raster tiles into owned pixels before WebGL uploads this frame. The
+        // next chart draw may reuse both the provider mask and this staging Canvas.
+        coverage = context.getImageData(0, 0, canvas.width, canvas.height);
+      }
       // Force a readable-origin check before upload, giving a useful CORS error instead of a blank fill.
       if (
         element.type === 'image' ||
@@ -779,8 +799,8 @@ export function createShaderPaintMask(
       context.restore();
     }
     previousKey = key;
-    return canvas;
-  };
+    return coverage;
+  }
   return {
     ready,
     update,

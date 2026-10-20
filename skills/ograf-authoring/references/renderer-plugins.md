@@ -7,22 +7,23 @@ New layer kinds, property schemas, runtime animation engines and per-letter text
 animation plugins are unsupported. Charts are plugin-only; native text animation remains available.
 
 Plugin installation, review, trust, enable/disable, removal, and new-chart defaults are human
-actions in **Configuration → Plugins**. MCP has no installation or trust mutation. Do not
+actions in the dockable **Plugins** pane. For a saved chart bundle, choose **Charts**, its provider
+and exact version, then the **settings gear → Review saved bundle → Trust & Install**. New code
+requires explicit user approval. MCP has no installation or trust mutation. Do not
 fabricate plugin snapshots or treat embedded JavaScript as automatically trusted.
 
-Configuration groups Applications & adapters by adapter ID and distinguishes upstream library
+Plugin settings group Applications & adapters by adapter ID and distinguish upstream library
 version/publisher/license from the Studio integration code's version/publisher/license. Metadata
 is declared, not authenticated or legally verified. Update review rejects a different ID or
 identical bytes and reports component/preset changes; approval installs alongside old versions.
 Use for new charts is an explicit default change, never a current-template auto-upgrade. Full
-source/notices remain in the package, not the configuration UI. API v1 cannot independently install/swap raw vendor code or
+source/notices remain in the package, not the settings UI. API v1 cannot independently install/swap raw vendor code or
 implement commercial BYOL. Never treat a permissive library label as covering the adapter.
 
-The **Plugins** toolbar is the visible creation entry point. Enabled, trusted providers appear
-automatically, grouped by plugin ID; a gallery version selector chooses the exact pin. Creating
-from that button must not substitute another global-default provider. Toolbar icons are optional
-embedded PNG/WebP manifest metadata, not code or external assets. The toolbar's Manage control
-opens Configuration, and unavailable providers vanish without rewriting existing chart pins.
+The **Plugins** toolbar opens the dockable pane. Choose **Charts**, a provider and exact version
+before creating from its gallery. Creation must preserve that pin. The provider's settings gear
+or **Manage plugin…** opens its installation controls, including unavailable versions. Icons are
+optional embedded PNG/WebP manifest metadata, not code or external assets.
 
 Read `get_project include:["plugins"]` for composition catalogs: it returns manifest, digest,
 and byte counts without module source. Chart `provider` pins `{id,version,sha256}`; absent/null
@@ -47,6 +48,14 @@ For a provider change, capture a held nonzero frame, seek backward, and certify 
 compiled package under the requested realtime/non-realtime profile. Provider initialization may
 be asynchronous, but subsequent frame sampling is synchronous and must use composition frames,
 not wall-clock animation. Media, effect, binding, and lifecycle contracts stay unchanged.
+
+For moving shader-filled chart marks, inspect live playback and replay in addition to
+deterministic stills. Compare the raw mark mask, shader coverage and final output across raster
+tile boundaries. Base, coverage and foreground must represent one complete sampled frame before
+the painted output is published. Check Studio, standalone and coordinated exports, including
+backward/repeated non-real-time seeks and data updates. Preserve mark animations, shader fill,
+template geometry and provider pins while diagnosing artifacts; removing them can conceal the
+failure. Media fills remain supported under their existing real-time restrictions.
 
 Chart renderer plugins are trusted page-level JavaScript, not a sandbox. A digest proves identity, not safety
 or authorship. Do not install unreviewed downloaded code to complete an authoring task. See

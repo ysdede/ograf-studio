@@ -37,7 +37,7 @@ function chartHost() {
             },
           },
         );
-        node.getContext = () => context;
+        node.getContext = vi.fn(() => context);
         canvases.push(node as unknown as HTMLCanvasElement);
       }
       return node;
@@ -99,6 +99,8 @@ function providerFixture(id: string, delayed = false) {
           update(next) { current = next; calls.updates++; },
           resetAnimation() { calls.resets++; },
           renderMarkLayers(mask, foreground) {
+            mask.getContext('2d');
+            foreground.getContext('2d');
             mask.width = foreground.width = 640;
             mask.height = foreground.height = 360;
           },
@@ -181,6 +183,33 @@ afterEach(() => {
 });
 
 describe('external renderer provider lifecycle', () => {
+  it('selects a readable hidden mark mask before the provider allocates its context', async () => {
+    const fixture = providerFixture('test.readable-mark-mask');
+    const snapshot = createRendererPluginSnapshot({
+      ...fixture.snapshot,
+      manifest: { ...fixture.snapshot.manifest, chartFeatures: ['mark-paint-v1'] },
+    });
+    const element = {
+      ...fixture.element,
+      provider: {
+        id: snapshot.manifest.id,
+        version: snapshot.manifest.version,
+        sha256: snapshot.sha256,
+      },
+      fill: '#ffffff',
+    };
+    const { host, canvases } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    const [chart, mask, paint, foreground] = canvases();
+    expect(mask!.getContext).toHaveBeenNthCalledWith(1, '2d', { willReadFrequently: true });
+    await waitForChartsReady(host);
+    expect(mask!.getContext).toHaveBeenNthCalledWith(2, '2d');
+    expect(foreground!.getContext).toHaveBeenNthCalledWith(1, '2d');
+    for (const canvas of [chart, paint, foreground])
+      expect(canvas!.getContext).not.toHaveBeenCalledWith('2d', { willReadFrequently: true });
+    disposeChart(host);
+  });
+
   it('defers early zero-size paint tracks while the provider mounts, then readies and draws valid coverage', async () => {
     const fixture = providerFixture('test.pending-paint-coverage', true);
     const snapshot = createRendererPluginSnapshot({

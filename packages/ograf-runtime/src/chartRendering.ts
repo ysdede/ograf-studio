@@ -370,6 +370,9 @@ export function mountChart(
   let markLayers: Pick<MountedChart, 'mask' | 'paintCanvas' | 'foreground'> = {};
   if (element.fill !== undefined) {
     const mask = container.ownerDocument.createElement('canvas');
+    // This hidden surface is read by the paint compositors on every animated chart frame.
+    // Select the readable backing before the provider first obtains its 2D context.
+    mask.getContext('2d', { willReadFrequently: true });
     mask.dataset.ografChartFillMask = 'true';
     mask.style.display = 'none';
     const paintCanvas = container.ownerDocument.createElement('canvas');

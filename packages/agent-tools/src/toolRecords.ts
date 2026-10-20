@@ -2103,6 +2103,8 @@ export function createOGrafToolRecords(
               requires: 'Pinned provider declares mark-paint-v1 (Chart.js 1.2.0+).',
               coverage:
                 'Provider mark coverage only; native paint does not recolor axes, grid, text, outlines or value labels.',
+              frameConsistency:
+                'Publish chart paint only after base, mark coverage and foreground represent the same complete sampled frame. Check moving shader-filled marks in live playback and replay as well as deterministic stills, including raster tile boundaries, backward/repeated non-real-time seeks and data updates in Studio, standalone and coordinated exports.',
               fallback: 'Omitted fill preserves dataset colors and legacy presentation.gradient.',
               reset:
                 'update_element.patch.fill:null removes the override and restores dataset colors.',
@@ -2614,13 +2616,13 @@ export function createOGrafToolRecords(
           kinds: ['chart'],
           packageFiles: ['manifest.json', 'renderer.js', 'LICENSE.txt'],
           installation:
-            'Configuration > Plugins manages .ogsplugin.zip bundles with Add plugin and reviewed Update. Installation and trust are explicit human actions, not MCP operations.',
+            'The Plugins pane manages .ogsplugin.zip bundles with Add plugin and reviewed Update. For a saved chart bundle, select Charts, the provider and exact version, then its settings gear > Review saved bundle > Trust & Install. Installation and trust are explicit human actions, not MCP operations.',
           components:
             'Top-level author/version/license describe the Studio adapter; optional library metadata describes the upstream engine separately. Declarations are not legal or identity verification. Bundled code contains both; independent vendor-file updates/BYOL are unsupported.',
           updates:
             'Same adapter ID/API/kind required. Review compares adapter/library versions and bytes, warns about downgrades and preset changes, then installs alongside old pins. Use for new charts changes only the default when explicitly chosen; existing templates never auto-upgrade.',
           toolbar:
-            'The Plugins toolbar above the canvas lists enabled, trusted chart providers grouped by plugin ID. Its versioned gallery pins the clicked provider independently of the global new-chart default. Manage plugins opens Configuration.',
+            'The Plugins toolbar opens the dockable Plugins pane. Select Charts, a provider and exact version to pin a gallery chart independently of the global new-chart default. The provider settings gear or Manage plugin opens its installation controls.',
           icons:
             'Optional manifest.icon is an embedded PNG/WebP data URL with matching signature and at most 32 KiB decoded bytes. Remote URLs and executable toolbar UI are unsupported; absent icons use a standard chart glyph.',
           selection:

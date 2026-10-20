@@ -53,8 +53,10 @@ Changing a chart's provider preserves its other controls and removes its former 
 when no layer or saved component still references it.
 
 An `.ogs` source carries the selected renderer's source and license. Opening a template never
-trusts that code automatically; manage the saved bundle and choose **Review saved bundle** for approval
-of its exact saved version. Disabled, missing, or untrusted renderers show a blocked chart and
+trusts that code automatically. In **Plugins → Charts**, select the provider and exact version,
+open its **settings gear**, choose **Review saved bundle**, then **Trust & Install** only after
+reviewing and approving that exact code. New code always requires user approval; a new installed
+version never upgrades existing chart pins automatically. Disabled, missing, or untrusted renderers show a blocked chart and
 prevent certification/export instead of silently substituting a different renderer.
 
 Exported OGraf graphics include their pinned code and do not need Studio's installed catalog or
@@ -192,6 +194,10 @@ composites the native solid/gradient/shader/media paint between the base and for
 `renderMarkLayers()` implementation fail rendering rather than treating the whole canvas as a
 paint mask.
 
+Publish native chart paint only after the base, mark coverage and foreground represent the same
+complete sampled frame. Keep these passes in the same dimensions and coordinate space through
+animation and data updates; a coherent still alone does not establish coherent live output.
+
 `mark-animation-v1` adds mark-local animation (Chart.js adapter 1.3.0+). Source
 `ChartElement.markAnimations` holds independent In/Out pack references and duration/delay/stagger
 settings. Studio compiles them to numeric curves in `CompiledLayer.chartMarkAnimations` and the
@@ -214,6 +220,13 @@ existing muted playback, live-source readiness and real-time-only restrictions. 
 paints as well as opaque ones: a transparent fill must not reveal a duplicate original mark below
 it. Backward/repeated frame samples and data morphs must produce matching coverage and labels.
 Publish new provider bytes as a new reviewed snapshot; keep existing trusted pins unchanged.
+
+For moving shader-filled marks, check live playback and replay as well as deterministic stills.
+Compare the raw mark mask, shader coverage and final output across raster tile boundaries. Run
+the same checks in Studio, standalone exports and coordinated exports, including backward and
+repeated non-real-time seeks and data updates. Preserve mark animations, shader fill, authored
+geometry and provider pins while diagnosing artifacts so those changes cannot conceal a failure.
+Media fills remain supported with their existing playback restrictions.
 
 Bundle dependencies into `renderer.js`: imports, re-exports from other modules, dynamic imports,
 and `import.meta` are rejected. Network dependencies are not part of the supported portable

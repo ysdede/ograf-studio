@@ -213,7 +213,7 @@ function drawRequestedFrame(mounted: MountedPaint): void {
     for (const entry of slots) {
       if (mounted.disposed || mounted.configuration !== configuration) return;
       await entry.mask!.ready;
-      const coverage = await entry.mask!.update(elapsedMs);
+      const coverage = await entry.mask!.update(elapsedMs, { immutableChartSnapshot: true });
       if (mounted.disposed || mounted.configuration !== configuration) return;
       if (coverage) setShaderCoverage(entry.host, coverage as TexImageSource);
       renderShaderAtTime(entry.host, elapsedMs);

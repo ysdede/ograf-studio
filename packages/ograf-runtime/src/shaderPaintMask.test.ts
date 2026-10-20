@@ -63,11 +63,95 @@ describe('chart mark shader/media coverage', () => {
       width: 200,
       height: 100,
     });
-    await mask.update(0);
+    const coverage = await mask.update(0);
     expect(contexts[0]!.drawImage).toHaveBeenCalledWith(source, 0, 0, 200, 100);
+    // Media paints use drawImage(), so the default API must keep returning a Canvas source.
+    expect(coverage).toHaveProperty('getContext');
+    expect(contexts[0]!.getImageData).not.toHaveBeenCalled();
     expect(await mask.update(100)).toBeNull();
     source.dataset.ografChartRevision = '2';
     expect(await mask.update(100)).not.toBeNull();
+    mask.dispose();
+  });
+
+  it('retains complete shader snapshots across chart revisions and disposal', async () => {
+    const { host, contexts, query } = fixture(2, 2);
+    const source = { width: 2, height: 2, dataset: { ografChartRevision: '1' }, alpha: 64 };
+    query.mockImplementation((...args: unknown[]) =>
+      String(args[0]).includes('chart-fill-mask') ? source : null,
+    );
+    const mask = createShaderPaintMask(host, createChartElement({ fill: '#ffffff' }), {
+      width: 2,
+      height: 2,
+    });
+    const context = contexts[0]!;
+    const stagingPixels = new Uint8ClampedArray(16);
+    context.clearRect.mockImplementation(() => stagingPixels.fill(0));
+    context.drawImage.mockImplementation(() => {
+      for (let offset = 3; offset < stagingPixels.length; offset += 4)
+        stagingPixels[offset] = source.alpha;
+    });
+    context.getImageData.mockImplementation(() => ({
+      width: 2,
+      height: 2,
+      data: stagingPixels.slice(),
+    }));
+    const options = { immutableChartSnapshot: true } as const;
+    const first = (await mask.update(0, options)) as ImageData;
+    expect(context.getImageData).toHaveBeenCalledWith(0, 0, 2, 2);
+    expect([...first.data]).toEqual([0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 64]);
+    expect(await mask.update(100, options)).toBeNull();
+    expect(context.getImageData).toHaveBeenCalledTimes(1);
+
+    source.alpha = 192;
+    source.dataset.ografChartRevision = '2';
+    const second = (await mask.update(100, options)) as ImageData;
+    expect(second).not.toBe(first);
+    expect(second.data).not.toBe(first.data);
+    expect(second.data[15]).toBe(192);
+    expect(first.data[15]).toBe(64);
+    mask.dispose();
+    stagingPixels.fill(0);
+    expect(first.data[15]).toBe(64);
+    expect(second.data[15]).toBe(192);
+  });
+
+  it('snapshots cleared hidden chart coverage and replaces it after resize', async () => {
+    const { host, contexts, query } = fixture();
+    const source = { width: 0, height: 0, dataset: { ografChartRevision: '1' } };
+    query.mockImplementation((...args: unknown[]) =>
+      String(args[0]).includes('chart-fill-mask') ? source : null,
+    );
+    const mask = createShaderPaintMask(host, createChartElement({ fill: '#ffffff' }), {
+      width: 200,
+      height: 100,
+    });
+    const context = contexts[0]!;
+    const options = { immutableChartSnapshot: true } as const;
+    const hidden = await mask.update(0, options);
+    expect(hidden).toBe(context.getImageData.mock.results[0]!.value);
+    expect(context.getImageData).toHaveBeenCalledWith(0, 0, 200, 100);
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(await mask.update(1, options)).toBeNull();
+    expect(context.getImageData).toHaveBeenCalledTimes(1);
+
+    source.width = 640;
+    source.height = 360;
+    const visible = await mask.update(2, options);
+    expect(visible).not.toBe(hidden);
+    expect(context.drawImage).toHaveBeenCalledWith(source, 0, 0, 200, 100);
+    expect(context.getImageData).toHaveBeenCalledTimes(2);
+    mask.dispose();
+  });
+
+  it('keeps non-chart shader coverage on its existing Canvas path', async () => {
+    const { host, contexts } = fixture();
+    const mask = createShaderPaintMask(host, createLayerOfKind('rectangle').element, {
+      width: 200,
+      height: 100,
+    });
+    expect(await mask.update(0, { immutableChartSnapshot: true })).toHaveProperty('getContext');
+    expect(contexts[0]!.getImageData).not.toHaveBeenCalled();
     mask.dispose();
   });
 });

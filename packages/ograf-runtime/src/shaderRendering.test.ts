@@ -434,6 +434,44 @@ void mainImage(out vec4 color, in vec2 coord) {
     expect(gl.deleteTexture).toHaveBeenCalledTimes(2);
   });
 
+  it('uploads owned ImageData coverage with the same orientation after context restoration', () => {
+    const { canvas, gl, setContextLost } = mockCanvas();
+    const renderer = createShaderRenderer(canvas, element, { width: 4, height: 2 }, () => {}, true);
+    const coverage = {
+      width: 4,
+      height: 2,
+      data: new Uint8ClampedArray(32),
+    } as ImageData;
+    coverage.data[3] = 64;
+    coverage.data[31] = 192;
+    renderer.setCoverage(coverage);
+    renderer.render(2500);
+    expect(gl.texImage2D).toHaveBeenLastCalledWith(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      coverage,
+    );
+    expect(gl.pixelStorei).toHaveBeenCalledWith(gl.UNPACK_FLIP_Y_WEBGL, true);
+    setContextLost(true);
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    setContextLost(false);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(gl.texImage2D).toHaveBeenLastCalledWith(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      coverage,
+    );
+    expect(gl.uniform1f).toHaveBeenLastCalledWith({ name: 'iTime' }, 5);
+    expect([coverage.data[3], coverage.data[31]]).toEqual([64, 192]);
+    renderer.dispose();
+  });
+
   it('compiles adapted declarations and uploads every supported GLSL parameter type', () => {
     const { canvas, gl } = mockCanvas();
     const renderer = createShaderRenderer(canvas, parameterElement, { width: 640, height: 360 });

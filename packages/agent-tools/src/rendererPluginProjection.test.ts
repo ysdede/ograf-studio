@@ -121,6 +121,27 @@ function projectedPlugins(payload: Record<string, unknown>): Array<Record<string
 }
 
 describe('renderer plugin MCP discovery and projections', () => {
+  it('discovers chart paint frame consistency without dropping standard fill capabilities', async () => {
+    const { call } = fixture();
+    const capabilities = await call('ograf_get_capabilities', { sections: ['elements'] });
+    expect(capabilities.elementSchemas).toMatchObject({
+      chart: {
+        fill: {
+          optional: true,
+          type: 'Paint',
+          supported: ['solid', 'linear', 'radial', 'conic', 'shader', 'media'],
+          requiredFeature: 'mark-paint-v1',
+          coverage: expect.any(String),
+          frameConsistency: expect.any(String),
+          media: expect.any(String),
+          trust: expect.any(String),
+        },
+        markAnimations: { requiredFeature: 'mark-animation-v1' },
+      },
+    });
+    expect(capabilities).not.toHaveProperty('rendererPlugins');
+  });
+
   it('discovers declarative animation packs without exposing license bytes or detailed key data', async () => {
     const { call, motion } = fixture();
     const capabilities = await call('ograf_get_capabilities', { sections: ['plugins'] });
