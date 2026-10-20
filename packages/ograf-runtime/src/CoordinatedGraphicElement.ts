@@ -232,6 +232,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   #rulePreparationCount = 0;
   #ruleMicrotaskPending = false;
   #playBatch: CoordinatedPlayBatch | null = null;
+  #startupPlay: { batch: CoordinatedPlayBatch; preparation: Promise<void> } | null = null;
   #playBatchNumber = 0;
   #playBatchMicrotaskPending = false;
   #realtimeAdvance: Promise<void> | null = null;
@@ -250,6 +251,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   }
 
   adoptedCallback(): void {
+    this.#cancelStartupPlay();
     this.#player?.setClockOwner(this.ownerDocument.defaultView);
     const generation = this.#generation;
     void Promise.all(
@@ -880,7 +882,17 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     batch.resources.clear();
   }
 
+  #cancelStartupPlay(): void {
+    const startup = this.#startupPlay;
+    if (!startup) return;
+    this.#startupPlay = null;
+    for (const requestId of startup.batch.requestIds) this.#preparations.get(requestId)?.();
+    this.#releasePlayResources(startup.batch);
+    startup.batch.reject(new SupersededOperation('Startup preparation was superseded.'));
+  }
+
   #cancelPlayBatch(message = 'Coordinated Play was superseded.'): void {
+    this.#cancelStartupPlay();
     const batch = this.#playBatch;
     if (!batch) return;
     this.#playBatch = null;
@@ -940,8 +952,64 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
 
   #assertPlayBatch(batch: CoordinatedPlayBatch): void {
     this.#assertLive(batch.generation);
-    if (this.#playBatch !== batch)
+    if (this.#playBatch !== batch && this.#startupPlay?.batch !== batch)
       throw new SupersededOperation('Coordinated Play was superseded.');
+  }
+
+  #createPlayBatch(
+    stages: CoordinatedPlayBatch['stages'],
+    skipAnimation = false,
+  ): CoordinatedPlayBatch {
+    let resolve = () => {};
+    let reject = (_cause: unknown) => {};
+    const completion = new Promise<void>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    void completion.catch(() => {});
+    return {
+      id: ++this.#playBatchNumber,
+      generation: this.#generation,
+      controls: jsonCopy(this.#controls),
+      stages,
+      resources: new Map(),
+      requestIds: new Set(),
+      index: 0,
+      waiting: null,
+      preparing: true,
+      committed: false,
+      finished: false,
+      skipAnimation,
+      cause: [...this.#activeRuleCause],
+      pointer: this.#activePointerRule,
+      work: null,
+      completion,
+      resolve,
+      reject,
+    };
+  }
+
+  /** Prepare only the initially selected Play, without publishing Prepare or changing occupancy. */
+  async #prepareStartupPlay(): Promise<void> {
+    const requested = Object.fromEntries(
+      Object.entries(this.#controls.slots).map(([id, value]) => [id, value.stateId]),
+    );
+    const planned = planTransitionLogicPlay(this.#definition!, this.#session!, requested, []);
+    // Invalid/conflicting operator selections retain their existing Play-time validation.
+    if (!planned.valid) return;
+    const batch = this.#createPlayBatch(planned.stages);
+    const startup = { batch, preparation: Promise.resolve() };
+    this.#startupPlay = startup;
+    startup.preparation = this.#preparePlayResources(batch).catch((cause: unknown) => {
+      if (this.#startupPlay === startup) this.#cancelStartupPlay();
+      throw cause;
+    });
+    try {
+      await startup.preparation;
+    } catch {
+      // A cold local renderer previously failed on Play, not Load. Release the hidden probe;
+      // a later Play retries through its ordinary resource/error barrier.
+    }
   }
 
   #completePlayBatch(batch: CoordinatedPlayBatch): void {
@@ -1086,6 +1154,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         }).session;
       }
     }
+    await this.#waitForPlayResources(batch);
+  }
+
+  async #waitForPlayResources(batch: CoordinatedPlayBatch): Promise<void> {
     await Promise.all(
       [...batch.resources.values()].map((resource) =>
         this.#bounded(
@@ -1355,6 +1427,13 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     }
   }
 
+  #clockOptions(): { clockEpoch?: number; getClockEpoch?: () => number } {
+    if (!this.#useClockEpoch) return {};
+    return this.#renderType === 'realtime'
+      ? { clockEpoch: this.#epoch, getClockEpoch: () => this.#epoch }
+      : { clockEpoch: this.#epoch };
+  }
+
   #mountSelection(
     selection: TransitionLogicSelection,
     resourceProbe = false,
@@ -1372,7 +1451,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       descriptor: template.descriptor,
       data: selection.data,
       startFrame: this.#starts.get(key) ?? this.#frame,
-      ...(this.#useClockEpoch ? { clockEpoch: this.#epoch } : {}),
+      ...this.#clockOptions(),
       deterministic: this.#renderType === 'non-realtime',
       sharedKeys: new Map(
         template.sharedLayers.map((link) => [
@@ -1543,7 +1622,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           descriptor: source.descriptor,
           data: values,
           startFrame: 0,
-          ...(this.#useClockEpoch ? { clockEpoch: this.#epoch } : {}),
+          ...this.#clockOptions(),
           deterministic: this.#renderType === 'non-realtime',
         });
         if (mount.host.style.visibility !== 'hidden') mount.host.style.visibility = 'hidden';
@@ -1958,6 +2037,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     );
     for (const entry of this.#prepared.values()) pending.add(entry.snapshot.requestId);
     for (const requestId of this.#playBatch?.requestIds ?? []) pending.add(requestId);
+    for (const requestId of this.#startupPlay?.batch.requestIds ?? []) pending.add(requestId);
     for (const [id, cancel] of this.#preparations)
       if (!pending.has(id)) {
         cancel();
@@ -2355,7 +2435,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         descriptor: source.descriptor,
         data: source.dataDefaults ?? {},
         startFrame: 0,
-        ...(this.#useClockEpoch ? { clockEpoch: this.#epoch } : {}),
+        ...this.#clockOptions(),
         deterministic: this.#renderType === 'non-realtime',
         sharedKeys: new Map(
           source.descriptor.layers.map((layer) => [
@@ -2427,6 +2507,13 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#render(0);
       await this.#readyVisible();
       if (params.renderType === 'realtime') {
+        await this.#prepareStartupPlay();
+        this.#assertLive(generation);
+      }
+      if (params.renderType === 'realtime') {
+        // Realtime frame zero starts after resource preparation. Hidden clock mounts read this
+        // epoch lazily; warmup must not leave system clocks behind the actual wall clock.
+        this.#epoch = Date.now();
         this.#player = new FramePlayer({
           frameRate: this.#descriptor.frameRate,
           durationFrames: this.#descriptor.frameRate * 60 * 60 * 24 * 365,
@@ -2540,41 +2627,27 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         .map(([id]) => id),
     );
     if (!planned.valid) throw new AdmissionDenied(planned.errors.join(' '));
+    const startup = this.#startupPlay;
+    const reuse =
+      startup && JSON.stringify(startup.batch.controls) === JSON.stringify(this.#controls);
+    if (reuse) this.#startupPlay = null;
     this.#cancelPlayBatch();
-    let resolve = () => {};
-    let reject = (_cause: unknown) => {};
-    const completion = new Promise<void>((yes, no) => {
-      resolve = yes;
-      reject = no;
-    });
-    void completion.catch(() => {});
-    const batch: CoordinatedPlayBatch = {
-      id: ++this.#playBatchNumber,
-      generation: this.#generation,
-      controls: jsonCopy(this.#controls),
-      stages: planned.stages,
-      resources: new Map(),
-      requestIds: new Set(),
-      index: 0,
-      waiting: null,
-      preparing: true,
-      committed: false,
-      finished: false,
-      skipAnimation: Boolean(params.skipAnimation),
-      cause: [...this.#activeRuleCause],
-      pointer: this.#activePointerRule,
-      work: null,
-      completion,
-      resolve,
-      reject,
-    };
+    // Keep the preparation's request identities: Rules callbacks belong to those snapshots.
+    const batch = reuse ? startup.batch : this.#createPlayBatch(planned.stages);
+    batch.preparing = true;
+    batch.skipAnimation = Boolean(params.skipAnimation);
+    batch.cause = [...this.#activeRuleCause];
+    batch.pointer = this.#activePointerRule;
     this.#playBatch = batch;
     try {
-      await this.#preparePlayResources(batch);
+      if (reuse) {
+        await startup.preparation;
+        await this.#waitForPlayResources(batch);
+      } else await this.#preparePlayResources(batch);
       this.#assertPlayBatch(batch);
       batch.preparing = false;
       await this.#progressPlayBatch();
-      if (this.#renderType === 'realtime') await completion;
+      if (this.#renderType === 'realtime') await batch.completion;
     } catch (cause) {
       const failure = batch.failure === undefined ? cause : batch.failure;
       if (this.#playBatch === batch) {

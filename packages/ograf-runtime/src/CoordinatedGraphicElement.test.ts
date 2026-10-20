@@ -1225,6 +1225,334 @@ afterEach(async () => {
   for (const graphic of instances.splice(0)) await graphic.dispose();
 });
 
+describe('coordinated hidden startup resources', () => {
+  function startupSource() {
+    const source = descriptor();
+    source.definition.slots = [{ id: 'main', name: 'Main', order: 0 }];
+    source.definition.states = source.definition.states.filter((state) =>
+      ['headline', 'breaking'].includes(state.id),
+    );
+    for (const state of source.definition.states) delete state.sharedValues;
+    source.definition.sharedInstances = [];
+    source.definition.initialSharedValues = [];
+    source.sharedInstances = [];
+    source.templates = source.templates
+      .filter((template) => ['headline', 'breaking'].includes(template.id))
+      .map((template) => ({ ...template, sharedLayers: [], sharedDataBindings: [] }));
+    return source;
+  }
+
+  it('prepares only selected local resources during Load and adopts them on first skipped Play', async () => {
+    const graphic = await create('realtime', startupSource());
+    const startup = live();
+    expect(startup).toHaveLength(1);
+    expect(startup[0]!.host.dataset.ografTransitionState).toBe('headline');
+    expect(startup[0]!.host.style.visibility).toBe('hidden');
+    expect(startup[0]!.host.style.opacity).toBe('0');
+    expect(startup[0]!.waitReady).toHaveBeenCalledOnce();
+    expect(startup[0]!.setOnAir).not.toHaveBeenCalled();
+    expect(startup[0]!.fireLifecycle).not.toHaveBeenCalled();
+    expect(graphic.getPlayoutSnapshot()).toMatchObject({
+      prepared: {},
+      slots: { main: { current: null, pending: null, transition: null } },
+    });
+    const count = mock.mounts.length;
+    await tick(37);
+    expect(startup[0]!.render).not.toHaveBeenCalled();
+    expect(await graphic.playAction({ goto: 0, skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+    expect(mock.mounts).toHaveLength(count);
+    expect(visible()).toEqual(startup);
+    expect(startup[0]!.startFrame).toBe(37);
+    expect(startup[0]!.setOnAir).toHaveBeenCalledWith(true, 37);
+  });
+
+  it('retains snapshot ownership for Rules data after adopting startup content', async () => {
+    const graphic = await create('realtime', startupSource());
+    const startup = live()[0]!;
+    await graphic.playAction({ goto: 0, skipAnimation: true });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.requestId).toBe(
+      startup.host.dataset.ografTransitionSnapshot,
+    );
+    startup.ruleDataChanged!({ headline: 'Rule edited startup' }, 1);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.headline).toBe(
+      'Rule edited startup',
+    );
+    const count = mock.mounts.length;
+    await graphic.playAction({ goto: 0, skipAnimation: true });
+    expect(mock.mounts).toHaveLength(count);
+    expect(startup.data.headline).toBe('Rule edited startup');
+  });
+
+  it('keeps prepared resources through unchanged initial and empty data updates', async () => {
+    const graphic = await create('realtime', startupSource());
+    const startup = live()[0]!,
+      count = mock.mounts.length;
+    await graphic.updateAction({
+      data: { slots: { main: { stateId: 'headline', data: { headline: 'headline' } } } },
+    });
+    await graphic.updateAction({ data: {} });
+    await graphic.playAction({ skipAnimation: true });
+    expect(mock.mounts).toHaveLength(count);
+    expect(visible()).toEqual([startup]);
+  });
+
+  it('rechecks hidden draw readiness before committing the prepared Play', async () => {
+    const graphic = await create('realtime', startupSource());
+    const startup = live()[0]!,
+      gate = pending();
+    startup.waitReady.mockImplementation(() => gate.promise);
+    const before = graphic.getPlayoutSnapshot();
+    const play = graphic.playAction({ skipAnimation: true });
+    await flush();
+    await tick(5);
+    expect(graphic.getPlayoutSnapshot().slots).toEqual(before.slots);
+    expect(startup.setOnAir).not.toHaveBeenCalled();
+    gate.reject(new Error('Prepared renderer draw failed'));
+    expect(await play).toMatchObject({
+      statusCode: 550,
+      statusMessage: 'Prepared renderer draw failed',
+    });
+    expect(startup.disposed).toBe(true);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+  });
+
+  it('does not turn conflicting initial controls into a new Load failure', async () => {
+    const source = admissionDescriptor();
+    source.dataDefaults = {
+      slots: { main: { stateId: 'headline', data: {} }, alert: { stateId: 'breaking', data: {} } },
+    };
+    const graphic = await create('realtime', source);
+    expect(live()).toHaveLength(0);
+    const count = mock.mounts.length;
+    expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 550 });
+    expect(mock.mounts).toHaveLength(count);
+    expect(
+      Object.values(graphic.getPlayoutSnapshot().slots).every(
+        (slot) => slot.current === null && slot.pending === null,
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['data', { data: { headline: 'Edited while Off' } }, 'headline'],
+    ['selector', { stateId: 'breaking', data: { headline: 'Edited while Off' } }, 'breaking'],
+  ] as const)(
+    'discards startup content after an Off %s edit',
+    async (_label, selection, stateId) => {
+      const graphic = await create('realtime', startupSource());
+      const startup = live()[0]!;
+      expect(await graphic.updateAction({ data: { slots: { main: selection } } })).toEqual({
+        statusCode: 200,
+      });
+      expect(startup.disposed).toBe(true);
+      expect(live()).toHaveLength(0);
+      expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+      await graphic.playAction({ goto: 0, skipAnimation: true });
+      expect(graphic.getPlayoutSnapshot().slots.main!.current).toMatchObject({
+        stateId,
+        data: { headline: 'Edited while Off' },
+      });
+      expect(visible()[0]).not.toBe(startup);
+    },
+  );
+
+  it('releases a cleared startup and does not reuse activated mounts for a later Take', async () => {
+    const graphic = await create('realtime', startupSource());
+    const startup = live()[0]!;
+    await graphic.customAction({ id: 'transition.clear', payload: {} });
+    expect(startup.disposed).toBe(true);
+    await graphic.playAction({ goto: 0, skipAnimation: true });
+    const first = visible()[0]!;
+    expect(first).not.toBe(startup);
+    await graphic.stopAction({ skipAnimation: true });
+    expect(first.disposed).toBe(true);
+    await graphic.playAction({ goto: 0, skipAnimation: true });
+    expect(visible()[0]).not.toBe(first);
+  });
+
+  it('keeps resource failures on Play and releases every failed hidden startup probe', async () => {
+    const source = startupSource();
+    source.templates[0]!.dataDefaults = { resource: 'startup-failure' };
+    const gate = pending();
+    mock.readiness.set('startup-failure', gate.promise);
+    const loading = create('realtime', source);
+    await flush();
+    expect(mock.mounts).toHaveLength(1);
+    expect(mock.mounts[0]!.host.style.visibility).toBe('hidden');
+    expect(mock.mounts[0]!.setOnAir).not.toHaveBeenCalled();
+    gate.reject(new Error('Startup texture unavailable'));
+    const graphic = await loading;
+    expect(mock.mounts.every((mount) => mount.disposed)).toBe(true);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({
+      statusCode: 550,
+      statusMessage: 'Startup texture unavailable',
+    });
+    expect(mock.mounts.every((mount) => mount.disposed)).toBe(true);
+    mock.readiness.delete('startup-failure');
+    expect(await graphic.playAction({ skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+  });
+
+  it('cancels pending startup preparation on disposal without revealing late resources', async () => {
+    const source = startupSource();
+    source.templates[0]!.dataDefaults = { resource: 'slow-startup' };
+    const gate = pending();
+    mock.readiness.set('slow-startup', gate.promise);
+    class Graphic extends CoordinatedGraphicElement {
+      static transitionDescriptor = source;
+    }
+    const graphic = new Graphic();
+    instances.push(graphic);
+    const loading = graphic.load({ renderType: 'realtime', renderCharacteristics: {} });
+    await flush();
+    expect(mock.mounts).toHaveLength(1);
+    await graphic.dispose();
+    expect(await loading).toMatchObject({ statusCode: 550 });
+    gate.resolve();
+    await flush();
+    expect(mock.mounts.every((mount) => mount.disposed)).toBe(true);
+    expect(mock.mounts.every((mount) => mount.setOnAir.mock.calls.length === 0)).toBe(true);
+    expect(graphic.getPlayoutSnapshot().loaded).toBe(false);
+  });
+
+  it.each(['clear', 'stop'] as const)(
+    'settles pending startup Load when %s cancels its hidden probes',
+    async (command) => {
+      const source = startupSource();
+      source.templates[0]!.dataDefaults = { resource: 'cancel-startup' };
+      const gate = pending();
+      mock.readiness.set('cancel-startup', gate.promise);
+      class Graphic extends CoordinatedGraphicElement {
+        static transitionDescriptor = source;
+      }
+      const graphic = new Graphic();
+      instances.push(graphic);
+      const loading = graphic.load({ renderType: 'realtime', renderCharacteristics: {} });
+      await flush();
+      const startup = live()[0]!;
+      expect(
+        await (command === 'clear'
+          ? graphic.customAction({ id: 'transition.clear', payload: {} })
+          : graphic.stopAction({ skipAnimation: true })),
+      ).toEqual({ statusCode: 200 });
+      expect(await loading).toEqual({ statusCode: 200 });
+      expect(startup.disposed).toBe(true);
+      gate.resolve();
+      await tick(10);
+      expect(live()).toHaveLength(0);
+      expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    },
+  );
+
+  it('adopts an in-progress startup only after readiness when Play overlaps Load', async () => {
+    const source = startupSource();
+    source.templates[0]!.dataDefaults = { resource: 'concurrent-startup' };
+    const gate = pending();
+    mock.readiness.set('concurrent-startup', gate.promise);
+    class Graphic extends CoordinatedGraphicElement {
+      static transitionDescriptor = source;
+    }
+    const graphic = new Graphic();
+    instances.push(graphic);
+    const loading = graphic.load({ renderType: 'realtime', renderCharacteristics: {} });
+    await flush();
+    const startup = live()[0]!,
+      count = mock.mounts.length;
+    const playing = graphic.playAction({ skipAnimation: true });
+    await flush();
+    expect(startup.setOnAir).not.toHaveBeenCalled();
+    gate.resolve();
+    expect(await loading).toEqual({ statusCode: 200 });
+    expect(await playing).toEqual({ statusCode: 200, currentStep: 0 });
+    expect(mock.mounts).toHaveLength(count);
+    expect(visible()).toEqual([startup]);
+  });
+
+  it('keeps overlapping Play hidden through its second draw-readiness barrier after Load finishes', async () => {
+    const source = startupSource();
+    source.templates[0]!.dataDefaults = { resource: 'overlapping-draw-barrier' };
+    const ready = pending(),
+      draw = pending();
+    mock.readiness.set('overlapping-draw-barrier', ready.promise);
+    class Graphic extends CoordinatedGraphicElement {
+      static transitionDescriptor = source;
+    }
+    const graphic = new Graphic();
+    instances.push(graphic);
+    const loading = graphic.load({ renderType: 'realtime', renderCharacteristics: {} });
+    await flush();
+    const startup = live()[0]!,
+      count = mock.mounts.length;
+    startup.waitReady
+      .mockImplementationOnce(async () => {})
+      .mockImplementationOnce(() => draw.promise);
+    let completed = false;
+    const playing = graphic.playAction({ skipAnimation: true }).then((result) => {
+      completed = true;
+      return result;
+    });
+    ready.resolve();
+    expect(await loading).toEqual({ statusCode: 200 });
+    await flush();
+    expect(startup.waitReady).toHaveBeenCalledTimes(2);
+    await tick(20);
+    expect(completed).toBe(false);
+    expect(startup.host.style.visibility).toBe('hidden');
+    expect(startup.setOnAir).not.toHaveBeenCalled();
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    draw.resolve();
+    expect(await playing).toEqual({ statusCode: 200, currentStep: 0 });
+    expect(mock.mounts).toHaveLength(count);
+    expect(startup.startFrame).toBe(20);
+    expect(visible()).toEqual([startup]);
+  });
+
+  it('releases an older startup on reload and adopts only the replacement generation', async () => {
+    const source = startupSource();
+    source.templates[0]!.dataDefaults = { resource: 'old-startup' };
+    const gate = pending();
+    mock.readiness.set('old-startup', gate.promise);
+    class Graphic extends CoordinatedGraphicElement {
+      static transitionDescriptor = source;
+    }
+    const graphic = new Graphic();
+    instances.push(graphic);
+    const oldLoad = graphic.load({ renderType: 'realtime', renderCharacteristics: {} });
+    await flush();
+    const old = live()[0]!;
+    Graphic.transitionDescriptor = startupSource();
+    expect(await graphic.load({ renderType: 'realtime', renderCharacteristics: {} })).toEqual({
+      statusCode: 200,
+    });
+    expect(await oldLoad).toMatchObject({ statusCode: 550 });
+    gate.resolve();
+    await flush();
+    expect(old.disposed).toBe(true);
+    const replacement = live()[0]!;
+    await graphic.playAction({ skipAnimation: true });
+    expect(visible()).toEqual([replacement]);
+    expect(replacement.data.resource).toBeUndefined();
+  });
+
+  it('does not prepare realtime startup resources for non-realtime schedules', async () => {
+    const graphic = await create('non-realtime', startupSource());
+    expect(mock.mounts).toHaveLength(0);
+    await graphic.setActionsSchedule({
+      schedule: [{ timestamp: 0, action: { type: 'playAction', params: { skipAnimation: true } } }],
+    });
+    await graphic.goToTime({ timestamp: 0 });
+    expect(visible()).toHaveLength(1);
+    await graphic.dispose();
+    expect(mock.mounts.every((mount) => mount.disposed)).toBe(true);
+  });
+});
+
 describe('coordinated realtime playout', () => {
   function contentAnimationSource() {
     const source = descriptor();

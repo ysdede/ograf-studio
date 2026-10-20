@@ -182,6 +182,16 @@ describe('template-set MCP snapshot saves', () => {
           archiveSchemaVersion: 6,
           compatibleArchiveSchemaVersion: 5,
         },
+        transitionLogic: {
+          exportStartup: {
+            defaults: 'compatible-baseline-in-stable-lane-order',
+            dependentLanes: 'off',
+            loadPreparation: expect.any(String),
+            skipAnimation: expect.any(String),
+            playPlanning: 'whole-selection-preflight-and-resource-preparation-before-output',
+            rejectedSelection: 'status-550-with-on-air-selections-unchanged',
+          },
+        },
       },
     });
   });

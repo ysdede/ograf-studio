@@ -218,6 +218,8 @@ export function mountTransitionLogicComposition(options: {
   data: Record<string, unknown>;
   startFrame: number;
   clockEpoch?: number;
+  /** A live coordinator can re-anchor its epoch after hidden startup resources become ready. */
+  getClockEpoch?(): number;
   sharedKeys?: Map<string, string>;
   hiddenLayers?: Set<string>;
   deterministic?: boolean;
@@ -267,8 +269,19 @@ export function mountTransitionLogicComposition(options: {
       data: Record<string, unknown>;
       effect: RuntimeVisualRuleEffect | undefined;
       startFrame: number;
+      clockEpoch: number | undefined;
     }
   >();
+  const systemClockLayers = new Set(
+    descriptor.layers
+      .filter(
+        (layer) =>
+          layer.element.type === 'text' &&
+          layer.element.clock?.mode === 'clock' &&
+          layer.element.clock.source !== 'manual',
+      )
+      .map((layer) => layer.id),
+  );
   let contentVersion = 0;
   let readiness: { version: number; document: Document; promise: Promise<void> } | null = null;
   const animatedReadiness = descriptor.layers.some(
@@ -410,7 +423,10 @@ export function mountTransitionLogicComposition(options: {
     return fontsReady;
   }
 
-  function resolveContent(layer: (typeof descriptor.layers)[number]): SceneElement {
+  function resolveContent(
+    layer: (typeof descriptor.layers)[number],
+    clockEpoch?: number,
+  ): SceneElement {
     let resolved = resolveBoundElement(layer, data);
     if (
       resolved.type === 'text' &&
@@ -422,7 +438,7 @@ export function mountTransitionLogicComposition(options: {
         clock: {
           ...resolved.clock,
           referenceTimeMs:
-            (options.clockEpoch ?? resolved.clock.referenceTimeMs) +
+            (clockEpoch ?? options.clockEpoch ?? resolved.clock.referenceTimeMs) +
             (mount.startFrame * 1000) / descriptor.frameRate,
         },
       };
@@ -432,12 +448,20 @@ export function mountTransitionLogicComposition(options: {
   function refreshContent(layer: (typeof descriptor.layers)[number], element: HTMLElement): void {
     const effect = visualRuleEffectFor(layer, data);
     const inputs = contentInputs.get(layer.id);
+    const clockEpoch = systemClockLayers.has(layer.id)
+      ? (options.getClockEpoch?.() ?? options.clockEpoch)
+      : undefined;
     // Published Rules retain their effect identity between changes; geometry-only frame
     // sampling does not require cloning bindings and serializing static text every tick.
-    if (inputs?.data === data && inputs.effect === effect && inputs.startFrame === startFrame)
+    if (
+      inputs?.data === data &&
+      inputs.effect === effect &&
+      inputs.startFrame === startFrame &&
+      inputs.clockEpoch === clockEpoch
+    )
       return;
-    contentInputs.set(layer.id, { data, effect, startFrame });
-    const resolved = resolveContent(layer);
+    contentInputs.set(layer.id, { data, effect, startFrame, clockEpoch });
+    const resolved = resolveContent(layer, clockEpoch);
     const signature = JSON.stringify(resolved);
     if (contentSignatures.get(layer.id) === signature) return;
     const old =

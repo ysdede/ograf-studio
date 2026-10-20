@@ -274,6 +274,19 @@ supersede unfinished stages; those stages must not revive. Individual Take/Prepa
 their parents already On and do not queue or activate parents automatically.
 The coordinator exposes one On-air step: ordinary Play after it advances Out. Use
 `playAction({goto:0})` to explicitly reapply selected On states.
+
+Realtime Load privately prepares the valid selected startup scene while lanes remain Off. The
+first matching Play reuses successful preparation after normal admission; this is not explicit
+Prepare or an On prerequisite. State/data changes, superseding commands, reload and disposal
+invalidate it. Invalid selections still fail at Play, and failed preparation is released for the
+ordinary Play readiness/error path. Non-real-time playback keeps its existing behavior.
+
+`skipAnimation:true` removes authored transition waits, while resource, rendering and GPU work
+still take finite time. In the actual exported package in OGraf Devtool, await successful Load,
+then time and await the first Play from Off. Check the response and capture ready output after
+completion; measure warm replay separately. Recheck state/data changes and report the actual
+template and host timings rather than a universal latency bound.
+
 Use `template.action` (`{slotId,actionId,data?}`) for an authored custom action or generated
 clock/timer Start, Pause, Reset or Restart command on the lane's
 active template. The public action ID is scoped by lane, so identical IDs in other templates do

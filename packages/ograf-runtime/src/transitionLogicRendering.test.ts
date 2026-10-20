@@ -35,6 +35,11 @@ const mock = vi.hoisted(() => {
         this.children.push(child);
       }
     }
+    replaceChildren(...children: Host[]) {
+      for (const child of this.children) child.parent = null;
+      this.children = [];
+      this.append(...children);
+    }
     querySelectorAll() {
       return [];
     }
@@ -946,6 +951,207 @@ describe('coordinated composition rendering', () => {
     rendered.setOnAir(true, 50);
     rendered.render(100, [], false);
     expect(mock.text.mock.lastCall?.[1].content).toBe('12:00:02');
+    rendered.dispose();
+  });
+
+  it('refreshes only system-clock content when a live coordinator epoch changes after warmup', async () => {
+    let epoch = Date.UTC(2026, 0, 1, 12, 0, 0);
+    const getClockEpoch = vi.fn(() => epoch);
+    const clock = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'clock',
+          format: 'hh:mm:ss.SSS',
+          timeZone: 'UTC',
+        }),
+      }),
+    );
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-down',
+          initialValueMs: 10000,
+          format: 'ss.SSS',
+          autoStart: true,
+        }),
+      }),
+    );
+    clock.id = 'clock';
+    timer.id = 'timer';
+    const rendered = mount([clock, timer], { getClockEpoch });
+    await rendered.ready;
+    const renderCount = mock.render.mock.calls.length;
+    epoch += 300;
+    rendered.render(0, [], false);
+    expect(
+      mock.text.mock.calls
+        .filter((call) => call[0].dataset.transitionLayerId === 'clock')
+        .at(-1)?.[1].content,
+    ).toBe('12:00:00.300');
+    expect(
+      mock.render.mock.calls
+        .slice(renderCount)
+        .filter((call) => call[0].dataset.transitionLayerId === 'timer'),
+    ).toHaveLength(0);
+    rendered.startFrame = 50;
+    rendered.setOnAir(true, 50);
+    rendered.render(100, [], false);
+    expect(
+      mock.text.mock.calls
+        .filter((call) => call[0].dataset.transitionLayerId === 'timer')
+        .at(-1)?.[1].content,
+    ).toBe('09.000');
+    rendered.dispose();
+    const manual = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'clock',
+          source: 'manual',
+          manualValue: '12:34:56',
+          format: 'hh:mm:ss',
+          timeZone: 'UTC',
+        }),
+      }),
+    );
+    getClockEpoch.mockClear();
+    const withoutSystemClock = mount([manual, timer], { getClockEpoch });
+    await withoutSystemClock.ready;
+    withoutSystemClock.render(50, [], false);
+    expect(getClockEpoch).not.toHaveBeenCalled();
+    withoutSystemClock.dispose();
+  });
+
+  it('anchors a delayed realtime startup to actual wall time and starts countdowns only on Take', async () => {
+    const epoch = Date.UTC(2026, 0, 1, 12, 0, 0),
+      now = vi.spyOn(Date, 'now').mockReturnValue(epoch);
+    const performanceNow = vi.spyOn(performance, 'now').mockReturnValue(0);
+    vi.stubGlobal('HTMLElement', mock.Host);
+    const { CoordinatedGraphicElement } = await import('./CoordinatedGraphicElement');
+    const { tickFramePlayers } = await import('./framePlayer');
+    const clock = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'clock',
+          format: 'hh:mm:ss.SSS',
+          timeZone: 'UTC',
+        }),
+      }),
+    );
+    clock.id = 'wall-clock';
+    const countdown = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-down',
+          format: 'ss.SSS',
+          initialValueMs: 10000,
+          autoStart: true,
+        }),
+      }),
+    );
+    countdown.id = 'countdown';
+    const definition = {
+      version: 1 as const,
+      id: 'clock-startup',
+      name: 'Clock startup',
+      defaultTransitionId: 'instant',
+      slots: [{ id: 'main', name: 'Main', order: 0 }],
+      states: [{ id: 'clock', name: 'Clock', slotId: 'main', templateId: 'clock' }],
+      transitions: [
+        {
+          id: 'instant',
+          name: 'Instant',
+          durationFrames: 0,
+          outgoingFrames: 0,
+          incomingStartFrame: 0,
+          incomingFrames: 0,
+          sharedFrames: 0,
+          easing: 'linear' as const,
+        },
+      ],
+      routes: [],
+      sharedInstances: [],
+      initialSharedValues: [],
+    };
+    class Graphic extends CoordinatedGraphicElement {
+      static transitionDescriptor = {
+        version: 1 as const,
+        id: 'clock-startup',
+        name: 'Clock startup',
+        width: 1920,
+        height: 1080,
+        frameRate: 50,
+        definition,
+        templates: [
+          {
+            id: 'clock',
+            name: 'Clock',
+            descriptor: descriptor([clock, countdown]),
+            sharedLayers: [],
+            sharedDataBindings: [],
+          },
+        ],
+        sharedInstances: [],
+      };
+    }
+    const graphic = new Graphic();
+    let ready = () => {};
+    mock.ready.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          ready = resolve;
+        }),
+    );
+    const displayed = (id: string) =>
+      mock.text.mock.calls.filter((call) => call[0].dataset.transitionLayerId === id).at(-1)?.[1]
+        .content;
+    try {
+      const loading = graphic.load({ renderType: 'realtime', renderCharacteristics: {} });
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      expect(mock.ready).toHaveBeenCalled();
+      now.mockReturnValue(epoch + 300);
+      ready();
+      expect(await loading).toEqual({ statusCode: 200 });
+      expect(graphic.getPlayoutSnapshot().clockEpochMs).toBe(epoch + 300);
+      expect(await graphic.playAction({ skipAnimation: true })).toEqual({
+        statusCode: 200,
+        currentStep: 0,
+      });
+      expect(displayed('wall-clock')).toBe('12:00:00.300');
+      expect(displayed('countdown')).toBe('10.000');
+      now.mockReturnValue(epoch + 1300);
+      tickFramePlayers(1000);
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      expect(displayed('wall-clock')).toBe('12:00:01.300');
+      expect(displayed('countdown')).toBe('09.000');
+    } finally {
+      await graphic.dispose();
+      now.mockRestore();
+      performanceNow.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps a fixed offline clock epoch through backward and repeated samples', async () => {
+    const clock = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'clock',
+          format: 'hh:mm:ss.SSS',
+          timeZone: 'UTC',
+        }),
+      }),
+    );
+    const rendered = mount([clock], {
+      deterministic: true,
+      clockEpoch: Date.UTC(2026, 0, 1, 12, 0, 0),
+    });
+    await rendered.ready;
+    const values = [];
+    for (const frame of [100, 50, 100]) {
+      rendered.render(frame, [], false);
+      values.push(mock.text.mock.lastCall?.[1].content);
+    }
+    expect(values).toEqual(['12:00:02.000', '12:00:01.000', '12:00:02.000']);
     rendered.dispose();
   });
 

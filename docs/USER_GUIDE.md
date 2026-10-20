@@ -1096,6 +1096,13 @@ and mutually conflicting states are not selected together. Independent lanes cho
 state in lane order. The custom **Take** form still suggests a valid state for its chosen lane;
 that suggestion does not activate the lane during startup.
 
+Real-time **Load** privately prepares resources for the valid selected startup scene while lanes
+remain Off. A matching first **Play** reuses successful preparation after normal admission. This
+does not create an explicit Prepare state or satisfy a lane's On prerequisite. Changing selected
+states or data, superseding commands, reload and disposal discard stale preparation. Invalid
+selections still fail on Play; failed preparation is released so Play can retry through its normal
+readiness and error handling. Non-real-time playback keeps its existing behavior.
+
 When the operator explicitly selects both a parent and its dependent lanes, **play** plans the
 whole selection and prepares its resources before changing output. It waits for required exits
 and completed parent entrances before starting the next stage. Conflicting selections or missing
@@ -1108,6 +1115,12 @@ The coordinator has one On-air step. A plain Play after that step advances Out; 
 `playAction({goto:0})` to reapply the current On selection explicitly. Export certification checks
 successful default startup as well as the API contract; a controller's green schema validation
 alone does not prove that a requested scene played successfully.
+
+`skipAnimation:true` skips authored transition waits; resource, rendering and GPU work still take
+time. Measure the actual exported package in OGraf Devtool: await successful Load, time and await
+the first Play from Off, then check the response and capture ready output. Keep cold first-Play
+measurements separate from warm replay and recheck after state/data changes. Latency depends on
+the template and host; no single timing bound applies to every graphic and GPU.
 
 Playout integrations can address individual slots through these OGraf custom actions:
 

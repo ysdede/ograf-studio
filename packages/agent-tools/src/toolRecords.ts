@@ -1992,6 +1992,10 @@ export function createOGrafToolRecords(
               playPlanning: 'whole-selection-preflight-and-resource-preparation-before-output',
               playTiming:
                 'prerequisite-entry-and-blocker-exit-barriers-in-realtime-and-non-realtime',
+              loadPreparation:
+                'Realtime Load privately prepares only valid selected startup resources while lanes remain Off; no public Prepare, occupancy or activation. First matching Play reuses successful preparation after normal admission. State/data changes and superseding commands invalidate it; failures release it for ordinary Play-time retry. Non-real-time behavior is unchanged.',
+              skipAnimation:
+                'Skips authored transition waits, while finite resource/render/GPU readiness still applies. Measure the actual exported package in Devtool: await Load, time and await the first Play from Off, then check success and capture ready output. Report cold and warm timings separately; no template- or hardware-independent latency bound.',
               rejectedSelection: 'status-550-with-on-air-selections-unchanged',
               supersession: 'newer-playout-commands-cancel-uncommitted-stages',
             },
