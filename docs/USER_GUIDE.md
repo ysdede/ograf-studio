@@ -1117,10 +1117,16 @@ successful default startup as well as the API contract; a controller's green sch
 alone does not prove that a requested scene played successfully.
 
 `skipAnimation:true` skips authored transition waits; resource, rendering and GPU work still take
-time. Measure the actual exported package in OGraf Devtool: await successful Load, time and await
-the first Play from Off, then check the response and capture ready output. Keep cold first-Play
+time. In OGraf Devtool, use the complete exported multilane scene: await successful Load, time and
+await the first Play from Off, then check the response and capture ready output. Keep cold first-Play
 measurements separate from warm replay and recheck after state/data changes. Latency depends on
 the template and host; no single timing bound applies to every graphic and GPU.
+
+For real-time batch Play with `skipAnimation:true`, prepared independent lanes in the same
+dependency stage share a final coherent frame and readiness pass outside nested Rules dispatch.
+Each lane retains its request, ready and advance events. Rules keep their order after stage
+readiness, and parent Rules or a superseding command can cancel later child stages. Direct Take,
+animated playback and non-real-time replay keep their existing behavior.
 
 Playout integrations can address individual slots through these OGraf custom actions:
 

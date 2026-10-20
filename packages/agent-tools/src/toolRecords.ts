@@ -1995,7 +1995,10 @@ export function createOGrafToolRecords(
               loadPreparation:
                 'Realtime Load privately prepares only valid selected startup resources while lanes remain Off; no public Prepare, occupancy or activation. First matching Play reuses successful preparation after normal admission. State/data changes and superseding commands invalidate it; failures release it for ordinary Play-time retry. Non-real-time behavior is unchanged.',
               skipAnimation:
-                'Skips authored transition waits, while finite resource/render/GPU readiness still applies. Measure the actual exported package in Devtool: await Load, time and await the first Play from Off, then check success and capture ready output. Report cold and warm timings separately; no template- or hardware-independent latency bound.',
+                'Skips authored transition waits, while finite resource/render/GPU readiness still applies. Measure the complete selected multilane export in Devtool: await Load, time and await the first Play from Off, then check success and capture ready output. Report cold and warm timings separately; no template- or hardware-independent latency bound.',
+              skipStageReadiness: 'coherent-frame-per-dependency-stage',
+              skipStageOrdering:
+                'Realtime skip batch Play shares final presentation for prepared independent lanes in one stage, outside nested Rules dispatch. Preserve each request/ready/advance event; release ordered Rules after stage readiness and check cancellation before the next stage. Direct Take, animated and non-real-time paths are unchanged.',
               rejectedSelection: 'status-550-with-on-air-selections-unchanged',
               supersession: 'newer-playout-commands-cancel-uncommitted-stages',
             },

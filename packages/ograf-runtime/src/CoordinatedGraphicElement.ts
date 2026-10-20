@@ -105,6 +105,7 @@ interface CoordinatedPlayBatch {
   index: number;
   waiting: Array<{ slotId: string; stateId: string | null }> | null;
   preparing: boolean;
+  presentationPending: boolean;
   committed: boolean;
   finished: boolean;
   skipAnimation: boolean;
@@ -604,7 +605,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   }
 
   async #drainRules(until: number): Promise<void> {
-    if (this.#drainingRules) return;
+    if (this.#drainingRules || this.#playBatch?.presentationPending) return;
     const generation = this.#generation;
     this.#drainingRules = true;
     let count = 0;
@@ -914,9 +915,11 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   /** One pending absolute frame target; async stage readiness cannot overlap or rewind RAFs. */
   #advanceRealtimeBatch(frame: number, generation: number): void {
     this.#realtimeFrameTarget = Math.max(this.#realtimeFrameTarget, frame);
+    if (this.#playBatch?.presentationPending) return;
     if (this.#realtimeAdvance) return;
     const work = (async () => {
       while (this.#loaded && generation === this.#generation && !this.#renderError) {
+        if (this.#playBatch?.presentationPending) return;
         const target = this.#realtimeFrameTarget;
         if (target <= this.#frame) return;
         if (this.#playBatch && !this.#playBatch.preparing) await this.#advanceWithRules(target);
@@ -944,6 +947,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           this.#loaded &&
           generation === this.#generation &&
           !this.#renderError &&
+          !this.#playBatch?.presentationPending &&
           this.#realtimeFrameTarget > this.#frame
         )
           this.#advanceRealtimeBatch(this.#realtimeFrameTarget, generation);
@@ -977,6 +981,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       index: 0,
       waiting: null,
       preparing: true,
+      presentationPending: false,
       committed: false,
       finished: false,
       skipAnimation,
@@ -1025,6 +1030,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     if (
       !batch ||
       batch.preparing ||
+      batch.presentationPending ||
       !batch.waiting ||
       batch.index !== batch.stages.length - 1 ||
       !this.#playTargetsSettled(this.#session!, batch.waiting)
@@ -1067,6 +1073,29 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     for (const slotId of stage.takeSlotIds)
       values.set(slotId, batch.controls.slots[slotId]!.stateId);
     return [...values].map(([slotId, stateId]) => ({ slotId, stateId }));
+  }
+
+  #deferSkippedStagePresentation(
+    batch: CoordinatedPlayBatch,
+    stage: CoordinatedPlayBatch['stages'][number],
+  ): boolean {
+    if (this.#renderType !== 'realtime' || !batch.skipAnimation || this.#drainingRules)
+      return false;
+    let requests = stage.outSlotIds.filter((id) => {
+      const slot = this.#session!.slots[id]!;
+      return slot.settled || slot.transition || slot.pending;
+    }).length;
+    for (const id of stage.takeSlotIds) {
+      const value = batch.controls.slots[id]!;
+      const state = this.#definition!.states.find((entry) => entry.id === value.stateId);
+      const data = state
+        ? dataRecord(this.resolveTemplateData(state.templateId, value.data))
+        : value.data;
+      if (this.#samePlaySelection(this.#session!, id, value.stateId, data)) continue;
+      if (!batch.resources.has(id)) return false;
+      requests++;
+    }
+    return requests > 1;
   }
 
   /** Simulate the complete intent on a copy, then prepare its exact resource snapshots Off air. */
@@ -1198,6 +1227,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     const batch = this.#playBatch;
     if (!batch || batch.preparing) return Promise.resolve();
     if (batch.work) return batch.work;
+    let deferredPresentation = false;
     const work = (async () => {
       for (;;) {
         if (batch.finished) return;
@@ -1229,49 +1259,97 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           this.#currentStep = 0;
         }
         batch.waiting = this.#playStageTargets(batch, stage);
+        const deferPresentation = this.#deferSkippedStagePresentation(batch, stage);
+        if (deferPresentation) {
+          deferredPresentation = true;
+          batch.presentationPending = true;
+          this.#rulePreparationCount++;
+        }
         const previousCause = this.#activeRuleCause;
         const previousPointer = this.#activePointerRule;
-        this.#activeRuleCause = batch.cause;
-        this.#activePointerRule = batch.pointer;
-        const requests: Promise<void>[] = [];
         try {
-          for (const id of stage.outSlotIds) {
-            if (batch.finished) break;
-            this.#assertPlayBatch(batch);
-            const request = this.#take(id, null, {}, batch.skipAnimation, undefined, false);
-            void request.catch(() => {});
-            requests.push(request);
+          this.#activeRuleCause = batch.cause;
+          this.#activePointerRule = batch.pointer;
+          const requests: Promise<void>[] = [];
+          try {
+            for (const id of stage.outSlotIds) {
+              if (batch.finished) break;
+              this.#assertPlayBatch(batch);
+              const request = this.#take(
+                id,
+                null,
+                {},
+                batch.skipAnimation,
+                undefined,
+                false,
+                deferPresentation,
+              );
+              void request.catch(() => {});
+              requests.push(request);
+            }
+            for (const id of stage.takeSlotIds) {
+              if (batch.finished) break;
+              this.#assertPlayBatch(batch);
+              const value = batch.controls.slots[id]!;
+              const selectedState = this.#definition!.states.find(
+                (state) => state.id === value.stateId,
+              );
+              const resolved = selectedState
+                ? dataRecord(this.resolveTemplateData(selectedState.templateId, value.data))
+                : value.data;
+              if (this.#samePlaySelection(this.#session!, id, value.stateId, resolved)) continue;
+              const request = this.#take(
+                id,
+                value.stateId,
+                value.data,
+                batch.skipAnimation,
+                batch.resources.get(id),
+                false,
+                deferPresentation,
+              );
+              void request.catch(() => {});
+              requests.push(request);
+            }
+          } finally {
+            this.#activeRuleCause = previousCause;
+            this.#activePointerRule = previousPointer;
           }
-          for (const id of stage.takeSlotIds) {
-            if (batch.finished) break;
+          await Promise.all(requests);
+          if (deferPresentation) {
             this.#assertPlayBatch(batch);
-            const value = batch.controls.slots[id]!;
-            const selectedState = this.#definition!.states.find(
-              (state) => state.id === value.stateId,
-            );
-            const resolved = selectedState
-              ? dataRecord(this.resolveTemplateData(selectedState.templateId, value.data))
-              : value.data;
-            if (this.#samePlaySelection(this.#session!, id, value.stateId, resolved)) continue;
-            const request = this.#take(
-              id,
-              value.stateId,
-              value.data,
-              batch.skipAnimation,
-              batch.resources.get(id),
-              false,
-            );
-            void request.catch(() => {});
-            requests.push(request);
+            // Each request retains its planner/lifecycle events. Present the complete skipped
+            // stage once, with Rules held until every resulting visible renderer is ready.
+            this.#render(this.#frame, true);
+            await this.#readyVisible();
+            this.#assertPlayBatch(batch);
+            for (const id of stage.takeSlotIds) batch.resources.delete(id);
+            batch.presentationPending = false;
+            // A final Played In Rule may Clear its own lane after On has been acknowledged.
+            this.#acknowledgeFinalPlayBarrier();
           }
         } finally {
-          this.#activeRuleCause = previousCause;
-          this.#activePointerRule = previousPointer;
+          if (deferPresentation) {
+            batch.presentationPending = false;
+            if (batch.generation === this.#generation) {
+              --this.#rulePreparationCount;
+              this.#kickRules();
+            }
+          }
         }
-        await Promise.all(requests);
         if (batch.finished) return;
         this.#assertPlayBatch(batch);
         for (const id of stage.takeSlotIds) batch.resources.delete(id);
+        if (deferPresentation) {
+          // Preserve dependency barriers: due parent Rules can cancel planned children before
+          // the next stage issues any request, including when all stages share one frame.
+          try {
+            await this.#drainRules(this.#frame);
+          } catch (cause) {
+            this.#failRules(cause);
+            throw cause;
+          }
+          this.#assertPlayBatch(batch);
+        }
       }
     })();
     batch.work = work;
@@ -1285,6 +1363,16 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       })
       .finally(() => {
         if (batch.work === work) batch.work = null;
+        if (
+          deferredPresentation &&
+          this.#renderType === 'realtime' &&
+          this.#loaded &&
+          batch.generation === this.#generation &&
+          !this.#renderError &&
+          !this.#playBatch?.presentationPending &&
+          this.#realtimeFrameTarget > this.#frame
+        )
+          this.#advanceRealtimeBatch(this.#realtimeFrameTarget, batch.generation);
       });
     return work;
   }
@@ -2281,6 +2369,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     skipAnimation: boolean,
     prepared?: PreparedSlotResources,
     waitForCompletion = true,
+    deferPresentation = false,
   ): Promise<void> {
     this.#validateState(slotId, stateId);
     this.#validateActivation(slotId, stateId);
@@ -2364,8 +2453,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             this.#session!.slots[id]!.transition!.endFrame = this.#frame;
         this.#dispatch({ type: 'advance', frame: this.#frame });
       }
-      this.#render(this.#frame, skipAnimation);
-      await this.#readyVisible();
+      if (!deferPresentation) {
+        this.#render(this.#frame, skipAnimation);
+        await this.#readyVisible();
+      }
       if (generation === this.#generation) {
         --this.#rulePreparationCount;
         preparingRules = false;
@@ -2519,6 +2610,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           durationFrames: this.#descriptor.frameRate * 60 * 60 * 24 * 365,
           renderFrame: (frame) => {
             if (!this.#loaded || generation !== this.#generation || this.#renderError) return;
+            if (this.#playBatch?.presentationPending) {
+              this.#realtimeFrameTarget = Math.max(this.#realtimeFrameTarget, frame);
+              return;
+            }
             if (this.#realtimeAdvance || (this.#playBatch && !this.#playBatch.preparing)) {
               this.#advanceRealtimeBatch(frame, generation);
               return;

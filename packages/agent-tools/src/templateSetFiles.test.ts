@@ -188,6 +188,8 @@ describe('template-set MCP snapshot saves', () => {
             dependentLanes: 'off',
             loadPreparation: expect.any(String),
             skipAnimation: expect.any(String),
+            skipStageReadiness: 'coherent-frame-per-dependency-stage',
+            skipStageOrdering: expect.any(String),
             playPlanning: 'whole-selection-preflight-and-resource-preparation-before-output',
             rejectedSelection: 'status-550-with-on-air-selections-unchanged',
           },

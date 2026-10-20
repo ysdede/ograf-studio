@@ -2752,3 +2752,295 @@ describe('coordinated Play transactions and dependency stages', () => {
     expect(graphic.getPlayoutSnapshot()).toEqual(complete);
   });
 });
+
+describe('prepared skipped-stage presentation', () => {
+  function source(dependent = false) {
+    const value = descriptor();
+    value.definition.version = 4;
+    const ids = dependent ? ['a', 'b', 'c', 'd', 'e'] : ['a', 'b', 'c'];
+    value.definition.slots = ids.map((id, order) => ({
+      id,
+      name: id,
+      order,
+      ...(dependent && ['d', 'e'].includes(id)
+        ? { parentSlotId: 'a', admission: { requireOnSlotIds: ['a'] } }
+        : {}),
+    }));
+    value.definition.states = ids.map((id) => ({ id, name: id, slotId: id, templateId: id }));
+    value.definition.sharedInstances = [];
+    value.definition.initialSharedValues = [];
+    value.sharedInstances = [];
+    value.templates = ids.map((id) => ({
+      id,
+      name: id,
+      descriptor: compiled,
+      sharedLayers: [],
+      sharedDataBindings: [],
+    }));
+    value.dataDefaults = {
+      slots: Object.fromEntries(ids.map((id) => [id, { stateId: id, data: {} }])),
+    };
+    return value;
+  }
+  const stateMount = (state: string) =>
+    live().find((mount) => mount.host.dataset.ografTransitionState === state)!;
+  const activeIds = (graphic: CoordinatedGraphicElement) =>
+    Object.entries(graphic.getPlayoutSnapshot().slots)
+      .filter(([, slot]) => slot.current !== null)
+      .map(([id]) => id);
+  const resetSpies = () => {
+    for (const mount of mock.mounts) {
+      mount.render.mockClear();
+      mount.waitReady.mockClear();
+    }
+  };
+
+  it('renders independent prepared lanes once and awaits one coherent visible-readiness pass', async () => {
+    const graphic = await create('realtime', source());
+    resetSpies();
+    const poses: string[][] = [];
+    for (const mount of live())
+      mount.render.mockImplementation(() => poses.push(activeIds(graphic)));
+    expect(await graphic.playAction({ skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+    for (const mount of live()) {
+      expect(mount.render).toHaveBeenCalledOnce();
+      // One hidden recheck before commit, one coherent presentation check afterwards.
+      expect(mount.waitReady).toHaveBeenCalledTimes(2);
+    }
+    expect(poses).toEqual([
+      ['a', 'b', 'c'],
+      ['a', 'b', 'c'],
+      ['a', 'b', 'c'],
+    ]);
+  });
+
+  it('retains separate parent and child presentation/readiness barriers at the same skipped frame', async () => {
+    const graphic = await create('realtime', source(true));
+    resetSpies();
+    const order: string[] = [];
+    stateMount('a').render.mockImplementation(() => order.push('parent-present'));
+    stateMount('d').setOnAir.mockImplementation(() => order.push('child-start'));
+    await graphic.playAction({ skipAnimation: true });
+    expect(stateMount('a').render).toHaveBeenCalledTimes(2);
+    expect(stateMount('d').render).toHaveBeenCalledOnce();
+    expect(stateMount('a').waitReady).toHaveBeenCalledTimes(3);
+    expect(stateMount('d').waitReady).toHaveBeenCalledTimes(2);
+    expect(order.indexOf('child-start')).toBeGreaterThan(order.indexOf('parent-present'));
+    expect(activeIds(graphic)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(graphic.getPlayoutSnapshot().frame).toBe(0);
+  });
+
+  it('acknowledges a final skipped On before its Played In Rule clears its own lane', async () => {
+    const graphic = await create('realtime', source());
+    const first = stateMount('a'),
+      order: string[] = [],
+      draw = pending();
+    first.render.mockImplementation(() => order.push('present'));
+    stateMount('b')
+      .waitReady.mockImplementationOnce(async () => {})
+      .mockImplementationOnce(() =>
+        draw.promise.then(() => {
+          order.push('ready');
+        }),
+      );
+    const play = graphic.playAction({ skipAnimation: true });
+    await flush();
+    first.scheduleRule!({
+      id: 'clear-own-on',
+      frame: 0,
+      data: {},
+      run: () => {
+        order.push('rule');
+        return [{ type: 'playout', operation: 'clear', slotId: 'a' }];
+      },
+    });
+    await flush();
+    expect(order).toEqual(['present']);
+    draw.resolve();
+    expect(await play).toEqual({ statusCode: 200, currentStep: 0 });
+    await flush();
+    expect(activeIds(graphic)).toEqual(['b', 'c']);
+    expect(order.indexOf('rule')).toBeGreaterThan(order.indexOf('present'));
+    expect(order.slice(0, order.indexOf('rule')).at(-1)).toBe('ready');
+    expect(graphic.getPlayoutSnapshot().error).toBeNull();
+  });
+
+  it('runs due parent Rules after stage readiness and before requesting planned children', async () => {
+    const graphic = await create('realtime', source(true));
+    const first = stateMount('a'),
+      children = [stateMount('d'), stateMount('e')],
+      draw = pending();
+    stateMount('b')
+      .waitReady.mockImplementationOnce(async () => {})
+      .mockImplementationOnce(() => draw.promise);
+    let childrenRequested = false;
+    const unsubscribe = graphic.subscribePlayout((snapshot) => {
+      if (snapshot.slots.d!.pending || snapshot.slots.e!.pending) childrenRequested = true;
+    });
+    const play = graphic.playAction({ skipAnimation: true });
+    await flush();
+    first.scheduleRule!({
+      id: 'clear-before-children',
+      frame: 0,
+      data: {},
+      run: () => [{ type: 'playout', operation: 'clear', slotId: 'a' }],
+    });
+    draw.resolve();
+    expect(await play).toMatchObject({ statusCode: 409 });
+    await flush();
+    for (const child of children) expect(child.setOnAir).not.toHaveBeenCalled();
+    expect(childrenRequested).toBe(false);
+    unsubscribe();
+    expect(activeIds(graphic)).toEqual(['b', 'c']);
+    expect(graphic.getPlayoutSnapshot().error).toBeNull();
+  });
+
+  it('keeps Play pending and queues RAFs until the complete skipped stage is draw-ready', async () => {
+    const graphic = await create('realtime', source());
+    resetSpies();
+    const draw = pending(),
+      slow = stateMount('b');
+    slow.waitReady
+      .mockImplementationOnce(async () => {})
+      .mockImplementationOnce(() => draw.promise);
+    let finished = false;
+    const play = graphic.playAction({ skipAnimation: true }).then((result) => {
+      finished = true;
+      return result;
+    });
+    await flush();
+    expect(slow.waitReady).toHaveBeenCalledTimes(2);
+    await tick(20);
+    expect(finished).toBe(false);
+    expect(graphic.getPlayoutSnapshot().frame).toBe(0);
+    for (const mount of live()) expect(mount.render).toHaveBeenCalledOnce();
+    draw.resolve();
+    expect(await play).toEqual({ statusCode: 200, currentStep: 0 });
+    await flush();
+    expect(graphic.getPlayoutSnapshot().frame).toBe(20);
+  });
+
+  it('keeps Clear authoritative while final skipped presentation readiness is pending', async () => {
+    const graphic = await create('realtime', source());
+    const draw = pending(),
+      previous = [...live()];
+    stateMount('b')
+      .waitReady.mockImplementationOnce(async () => {})
+      .mockImplementationOnce(() => draw.promise);
+    const play = graphic.playAction({ skipAnimation: true });
+    await flush();
+    expect(await graphic.customAction({ id: 'transition.clear', payload: {} })).toEqual({
+      statusCode: 200,
+    });
+    draw.resolve();
+    expect(await play).toMatchObject({ statusCode: 409 });
+    await tick(50);
+    expect(activeIds(graphic)).toEqual([]);
+    expect(previous.every((mount) => mount.disposed)).toBe(true);
+    expect(await graphic.playAction({ skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+  });
+
+  it('does not acknowledge final On before a late coherent draw failure is reported', async () => {
+    const graphic = await create('realtime', source());
+    const draw = pending();
+    stateMount('b')
+      .waitReady.mockImplementationOnce(async () => {})
+      .mockImplementationOnce(() => draw.promise);
+    const play = graphic.playAction({ skipAnimation: true });
+    await flush();
+    draw.reject(new Error('Coherent stage draw failed'));
+    expect(await play).toMatchObject({
+      statusCode: 550,
+      statusMessage: 'Coherent stage draw failed',
+    });
+    await graphic.customAction({ id: 'transition.clear', payload: {} });
+    expect(await graphic.playAction({ skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+  });
+
+  it('settles a skipped blocker-exit stage before presenting prepared replacement lanes', async () => {
+    const value = source();
+    value.definition.slots.push({ id: 'd', name: 'd', order: 3 });
+    value.definition.states.push({ id: 'd', name: 'd', slotId: 'd', templateId: 'd' });
+    value.templates.push({
+      id: 'd',
+      name: 'd',
+      descriptor: compiled,
+      sharedLayers: [],
+      sharedDataBindings: [],
+    });
+    for (const id of ['c', 'd']) {
+      value.definition.slots.find((slot) => slot.id === id)!.admission = {
+        blockWhileActiveSlotIds: ['a', 'b'],
+      };
+      value.dataDefaults!.slots[id] = { stateId: null, data: {} };
+    }
+    const graphic = await create('realtime', value);
+    await graphic.playAction({ skipAnimation: true });
+    const outgoing = [stateMount('a'), stateMount('b')];
+    const gate = pending();
+    mock.readiness.set('replacement-stage', gate.promise);
+    const changing = graphic.updateAction({
+      data: {
+        slots: {
+          a: { stateId: null },
+          b: { stateId: null },
+          c: { stateId: 'c', data: { resource: 'replacement-stage' } },
+          d: { stateId: 'd', data: { resource: 'replacement-stage' } },
+        },
+      },
+    });
+    await flush();
+    expect(graphic.getPlayoutSnapshot().slots.a!.outgoing).not.toBeNull();
+    const play = graphic.playAction({ goto: 0, skipAnimation: true });
+    await flush();
+    const incoming = [stateMount('c'), stateMount('d')];
+    const blockersAtStart: string[][] = [];
+    for (const mount of incoming)
+      mount.setOnAir.mockImplementation((on: boolean) => {
+        if (on) blockersAtStart.push(activeIds(graphic).filter((id) => ['a', 'b'].includes(id)));
+      });
+    gate.resolve();
+    expect(await play).toEqual({ statusCode: 200, currentStep: 0 });
+    expect(await changing).toEqual({ statusCode: 200 });
+    expect(blockersAtStart).toEqual([[], []]);
+    expect(outgoing.every((mount) => mount.disposed)).toBe(true);
+    expect(activeIds(graphic)).toEqual(['c', 'd']);
+    for (const mount of incoming) expect(mount.render).toHaveBeenCalledOnce();
+    expect(graphic.getPlayoutSnapshot().frame).toBe(0);
+  });
+
+  it('retains individual presentation for direct Takes and animated Play', async () => {
+    const graphic = await create('realtime', source());
+    const a = stateMount('a');
+    resetSpies();
+    const play = graphic.playAction({ goto: 0 });
+    await flush();
+    expect(a.render.mock.calls.length).toBeGreaterThan(1);
+    await tick(20);
+    expect(await play).toMatchObject({ statusCode: 200 });
+    await graphic.stopAction({ skipAnimation: true });
+    await graphic.customAction({
+      id: 'transition.take',
+      payload: { slotId: 'a', stateId: 'a' },
+      skipAnimation: true,
+    });
+    const direct = stateMount('a');
+    direct.render.mockClear();
+    await graphic.customAction({
+      id: 'transition.take',
+      payload: { slotId: 'b', stateId: 'b' },
+      skipAnimation: true,
+    });
+    expect(direct.render).toHaveBeenCalledOnce();
+    expect(stateMount('b').render).toHaveBeenCalledOnce();
+  });
+});

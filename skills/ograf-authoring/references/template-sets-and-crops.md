@@ -282,10 +282,16 @@ invalidate it. Invalid selections still fail at Play, and failed preparation is 
 ordinary Play readiness/error path. Non-real-time playback keeps its existing behavior.
 
 `skipAnimation:true` removes authored transition waits, while resource, rendering and GPU work
-still take finite time. In the actual exported package in OGraf Devtool, await successful Load,
-then time and await the first Play from Off. Check the response and capture ready output after
+still take finite time. In OGraf Devtool, use the complete exported multilane scene, await
+successful Load, then time and await the first Play from Off. Check the response and capture ready output after
 completion; measure warm replay separately. Recheck state/data changes and report the actual
 template and host timings rather than a universal latency bound.
+
+During real-time skip batch Play, prepared independent lanes in one dependency stage share a
+final coherent frame and readiness pass outside nested Rules dispatch. Each lane retains its
+request, ready and advance events. Rules run in order after stage readiness; parent Rules and
+cancellation checks complete before a later child stage starts. Direct Take, animated playback
+and non-real-time replay keep their existing paths.
 
 Use `template.action` (`{slotId,actionId,data?}`) for an authored custom action or generated
 clock/timer Start, Pause, Reset or Restart command on the lane's
