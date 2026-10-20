@@ -57,6 +57,13 @@ backward/repeated non-real-time seeks and data updates. Preserve mark animations
 template geometry and provider pins while diagnosing artifacts; removing them can conceal the
 failure. Media fills remain supported under their existing real-time restrictions.
 
+Check transparent gaps between marks and outside their geometry on transparent, light and dark
+mattes; no shader tint may cover the plot rectangle or duplicate fill darken the marks. Inspect
+raw shader RGBA and the composited output. Shader output must match its canvas alpha association:
+premultiplied output requires `RGBA(0,0,0,0)` at zero coverage, with RGB associated once using final
+alpha after masking and straight-alpha effect math. Preserve partial edge opacity; alpha zero
+alone does not prove that transparent pixels contain no RGB.
+
 Chart renderer plugins are trusted page-level JavaScript, not a sandbox. A digest proves identity, not safety
 or authorship. Do not install unreviewed downloaded code to complete an authoring task. See
 the repository's `docs/RENDERER_PLUGINS.md` for bundle format and provider API.

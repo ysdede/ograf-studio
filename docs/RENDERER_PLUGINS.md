@@ -198,6 +198,11 @@ Publish native chart paint only after the base, mark coverage and foreground rep
 complete sampled frame. Keep these passes in the same dimensions and coordinate space through
 animation and data updates; a coherent still alone does not establish coherent live output.
 
+Native shader output must match the WebGL canvas's alpha association. For premultiplied output,
+multiply final RGB by final alpha after mark coverage and straight-alpha effect blending. Zero
+coverage must produce `RGBA(0,0,0,0)`. Keep authored shader colors and effect intermediates in their
+existing straight-alpha form; associate RGB once at the final output boundary.
+
 `mark-animation-v1` adds mark-local animation (Chart.js adapter 1.3.0+). Source
 `ChartElement.markAnimations` holds independent In/Out pack references and duration/delay/stagger
 settings. Studio compiles them to numeric curves in `CompiledLayer.chartMarkAnimations` and the
@@ -227,6 +232,11 @@ the same checks in Studio, standalone exports and coordinated exports, including
 repeated non-real-time seeks and data updates. Preserve mark animations, shader fill, authored
 geometry and provider pins while diagnosing artifacts so those changes cannot conceal a failure.
 Media fills remain supported with their existing playback restrictions.
+
+Check gaps between marks and the area outside them on transparent, light and dark mattes. The
+shader must not tint the plot rectangle or darken marks through a duplicate fill; partially
+covered edges must preserve their intended opacity. Inspect raw shader RGBA as well as composited
+output: alpha zero with nonzero RGB violates premultiplied output even when a still appears clear.
 
 Bundle dependencies into `renderer.js`: imports, re-exports from other modules, dynamic imports,
 and `import.meta` are rejected. Network dependencies are not part of the supported portable

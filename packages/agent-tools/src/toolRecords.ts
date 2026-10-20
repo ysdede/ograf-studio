@@ -2104,7 +2104,7 @@ export function createOGrafToolRecords(
               coverage:
                 'Provider mark coverage only; native paint does not recolor axes, grid, text, outlines or value labels.',
               frameConsistency:
-                'Publish chart paint only after base, mark coverage and foreground represent the same complete sampled frame. Check moving shader-filled marks in live playback and replay as well as deterministic stills, including raster tile boundaries, backward/repeated non-real-time seeks and data updates in Studio, standalone and coordinated exports.',
+                'Publish base, mark coverage and foreground from one complete frame. Shader output must match canvas alpha association: premultiply final RGB only after straight-alpha effect math and masking, so zero coverage gives RGBA(0,0,0,0). Check moving marks live/replay/stills, tile boundaries, clear gaps on light/dark mattes, backward/repeated non-real-time seeks and data updates in Studio, standalone and coordinated exports.',
               fallback: 'Omitted fill preserves dataset colors and legacy presentation.gradient.',
               reset:
                 'update_element.patch.fill:null removes the override and restores dataset colors.',
