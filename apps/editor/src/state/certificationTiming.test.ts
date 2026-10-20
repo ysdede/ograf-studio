@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLayerOfKind, createProject } from '@ograf-editor/scene-model';
 import { compileDescriptor } from '@ograf-editor/codegen';
+import type { CompiledTransitionLogicDescriptor } from '@ograf-editor/ograf-types';
 import {
   CERTIFICATION_READINESS_ALLOWANCE_MS,
   MAX_CERTIFICATION_METHOD_TIMEOUT_MS,
@@ -103,5 +104,64 @@ describe('authored certification timing', () => {
       ),
     ).rejects.toThrow('Renderer failed');
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('budgets sequential parent entry and outgoing cascades for coordinated Play, while skip/NRT stays bounded', () => {
+    const descriptor: CompiledTransitionLogicDescriptor = {
+      version: 1,
+      id: 'news',
+      name: 'News',
+      width: 1920,
+      height: 1080,
+      frameRate: 25,
+      definition: {
+        version: 4,
+        id: 'news',
+        name: 'News',
+        slots: [
+          { id: 'headline', name: 'Headline', order: 0 },
+          {
+            id: 'subline',
+            name: 'Subline',
+            order: 1,
+            admission: { requireOnSlotIds: ['headline'] },
+          },
+          { id: 'header', name: 'Header', order: 2, admission: { requireOnSlotIds: ['subline'] } },
+        ],
+        states: [],
+        sharedInstances: [],
+        initialSharedValues: [],
+        routes: [],
+        defaultTransitionId: 'entry',
+        transitions: [
+          {
+            id: 'entry',
+            name: 'Entry',
+            durationFrames: 80,
+            outgoingFrames: 80,
+            incomingStartFrame: 0,
+            incomingFrames: 80,
+            sharedFrames: 80,
+            easing: 'linear',
+          },
+        ],
+      },
+      templates: [],
+      sharedInstances: [],
+    };
+    expect(
+      certificationMethodTiming(descriptor, 'playAction', {}, 'realtime').authoredDurationMs,
+    ).toBe(80 * 7 * 40);
+    for (const mode of ['realtime', 'non-realtime'] as const)
+      expect(
+        certificationMethodTiming(descriptor, 'playAction', { skipAnimation: true }, mode),
+      ).toEqual({
+        authoredDurationMs: 0,
+        timeoutMs: CERTIFICATION_READINESS_ALLOWANCE_MS,
+        capped: false,
+      });
+    expect(
+      certificationMethodTiming(descriptor, 'goToTime', {}, 'non-realtime').authoredDurationMs,
+    ).toBe(0);
   });
 });

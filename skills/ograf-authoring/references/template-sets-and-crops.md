@@ -263,6 +263,17 @@ The exported graphic receives `{slots:{[slotId]:{stateId,data}}}`, with `stateId
 It starts Off; standard play/stop
 take the selected states or take all slots Out. Slot custom actions are `transition.take`
 (`{slotId,stateId,data?}`), `transition.out` (`{slotId}`), and `transition.clear` (`{slotId?}`).
+Generated startup selections form a compatible baseline in stable lane order: required-parent
+children start Off and conflicting states are not selected together. These selections are separate from the custom
+Take form's valid state suggestion. If a batch Play explicitly selects parents and children, the
+coordinator validates the complete final intent, prepares resources before output changes, and
+waits for required exits and fully On parents before later stages. Missing selected prerequisites
+and conflicting selections return an error without changing on-air selections. Timing follows the
+same shared clock in real-time and scheduled non-real-time rendering. A newer playout command can
+supersede unfinished stages; those stages must not revive. Individual Take/Prepare still require
+their parents already On and do not queue or activate parents automatically.
+The coordinator exposes one On-air step: ordinary Play after it advances Out. Use
+`playAction({goto:0})` to explicitly reapply selected On states.
 Use `template.action` (`{slotId,actionId,data?}`) for an authored custom action or generated
 clock/timer Start, Pause, Reset or Restart command on the lane's
 active template. The public action ID is scoped by lane, so identical IDs in other templates do

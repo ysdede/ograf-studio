@@ -1982,7 +1982,18 @@ export function createOGrafToolRecords(
               blockingPhases: ['preparing', 'entering', 'on', 'leaving'],
               rejectedTakeQueued: false,
               contract:
-                'Require On lanes must have finished entering and must not be leaving. Blocking lanes include explicit prepared resources and pending activation intent until fully Off. Take/Prepare reject before changing controls, occupancy or preparation and recheck before entry, including stale prepared Takes. No automatic parent activation or later revival. Out/Clear remain available. Unknown/self references, repeated IDs, require-On cycles and the same lane required On and Off are invalid. Separate from Take out with; old dependencies keep their meaning.',
+                'Require On lanes must have finished entering and must not be leaving. Blocking lanes include explicit prepared resources and pending activation intent until fully Off. Individual Take/Prepare reject before changing controls, occupancy or preparation and recheck before entry. They do not activate parents or queue a later revival. Batch Play may sequence explicitly selected parents and children; unselected prerequisites remain an error. Out/Clear remain available. Unknown/self references, repeated IDs, require-On cycles and the same lane required On and Off are invalid. Separate from Take out with; old dependencies keep their meaning.',
+            },
+            exportStartup: {
+              defaults: 'compatible-baseline-in-stable-lane-order',
+              dependentLanes: 'off',
+              conflictingStates: 'excluded',
+              takeSuggestions: 'independent-first-valid-state',
+              playPlanning: 'whole-selection-preflight-and-resource-preparation-before-output',
+              playTiming:
+                'prerequisite-entry-and-blocker-exit-barriers-in-realtime-and-non-realtime',
+              rejectedSelection: 'status-550-with-on-air-selections-unchanged',
+              supersession: 'newer-playout-commands-cancel-uncommitted-stages',
             },
             statePresets: {
               minimumDefinitionVersion: 4,

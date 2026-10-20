@@ -10,6 +10,7 @@ import {
 import type {
   CompiledGraphicDescriptor,
   CompiledTransitionLogicDescriptor,
+  CoordinatedPlayoutSnapshot,
   Graphic,
   OGrafManifest,
   ScheduledAction,
@@ -27,7 +28,15 @@ import {
   certificationPromiseWithTimeout,
   type CertificationMethodTiming,
 } from './certificationTiming';
-import { coordinatedCertificationCases } from './coordinatedCertification';
+import {
+  coordinatedCertificationCases,
+  coordinatedCertificationConflicts,
+  coordinatedCertificationSuccessErrors,
+  coordinatedCertificationRejectionErrors,
+  coordinatedCertificationOutputIdentity,
+  coordinatedCertificationNextTransitionFrame,
+  createCoordinatedStartupEvidence,
+} from './coordinatedCertification';
 import {
   assertStudioRendererPluginsAllowed,
   rendererPluginAllowed,
@@ -272,6 +281,7 @@ async function callGraphicMethod(
     params,
     'realtime',
   ),
+  requireSuccess = false,
 ): Promise<string[]> {
   const fn = graphic[method];
   if (typeof fn !== 'function') return [`Graphic does not have a ${method}() method.`];
@@ -281,7 +291,12 @@ async function callGraphicMethod(
       method,
       timing,
     );
-    return validateReturnPayload(method, payload, extraKeys);
+    return [
+      ...validateReturnPayload(method, payload, extraKeys),
+      ...(requireSuccess
+        ? coordinatedCertificationSuccessErrors(payload).map((issue) => `${method}(): ${issue}`)
+        : []),
+    ];
   } catch (error) {
     return [`${method}() failed: ${error instanceof Error ? error.message : String(error)}`];
   }
@@ -345,16 +360,80 @@ async function validateCoordinatedLifecycle(
     const graphic = realm.document.createElement(tagName) as CallableGraphic;
     graphic.style.cssText = 'position:fixed;left:-100000px;top:-100000px;visibility:hidden;';
     realm.document.body.appendChild(graphic);
-    const call = async (method: keyof Graphic, params: unknown, extra: string[] = []) => {
+    const call = async (
+      method: keyof Graphic,
+      params: unknown,
+      extra: string[] = [],
+      requireSuccess = false,
+    ) => {
       const issues = await callGraphicMethod(
         graphic,
         method,
         params,
         extra,
         certificationMethodTiming(descriptor, method, params, renderType),
+        requireSuccess,
       );
       errors.push(...issues.map((issue) => `Coordinated ${renderType}: ${issue}`));
       return issues.length === 0;
+    };
+    const snapshot = (): CoordinatedPlayoutSnapshot | null => {
+      const read = graphic.getPlayoutSnapshot;
+      if (typeof read !== 'function') return null;
+      try {
+        return (read as () => CoordinatedPlayoutSnapshot).call(graphic);
+      } catch {
+        return null;
+      }
+    };
+    const startupExpected = Object.fromEntries(
+      definition.slots.map((slot) => [
+        slot.id,
+        descriptor.dataDefaults?.slots[slot.id]?.stateId ?? null,
+      ]),
+    );
+    const watchStartup = () => {
+      const evidence = createCoordinatedStartupEvidence(startupExpected);
+      const subscribe = graphic.subscribePlayout;
+      const dispose =
+        typeof subscribe === 'function'
+          ? (
+              subscribe as (listener: (value: CoordinatedPlayoutSnapshot) => void) => () => void
+            ).call(graphic, evidence.observe)
+          : () => {};
+      return {
+        evidence,
+        dispose,
+        assert() {
+          const current = snapshot();
+          evidence.observe(current);
+          errors.push(
+            ...evidence
+              .errors(current)
+              .map((issue) => `Coordinated ${renderType} default Play: ${issue}`),
+          );
+        },
+      };
+    };
+    const rejectPlayWithoutChangingOutput = async (name: string) => {
+      const before = snapshot();
+      try {
+        const params = { goto: 0, skipAnimation: true };
+        const payload = await certificationPromiseWithTimeout(
+          graphic.playAction(params),
+          'playAction',
+          certificationMethodTiming(descriptor, 'playAction', params, renderType),
+        );
+        errors.push(
+          ...coordinatedCertificationRejectionErrors(payload, before, snapshot()).map(
+            (issue) => `Coordinated ${renderType} ${name}: ${issue}`,
+          ),
+        );
+      } catch (cause) {
+        errors.push(
+          `Coordinated ${renderType} ${name}: rejected Play must return an error payload: ${cause instanceof Error ? cause.message : String(cause)}`,
+        );
+      }
     };
     const inspect = async (templateId: string, label: string) => {
       const template = templates.get(templateId);
@@ -376,16 +455,89 @@ async function validateCoordinatedLifecycle(
     };
     try {
       if (
-        !(await call('load', {
-          renderType,
-          renderCharacteristics: {
-            resolution: { width: descriptor.width, height: descriptor.height },
-            frameRate: descriptor.frameRate,
+        !(await call(
+          'load',
+          {
+            renderType,
+            renderCharacteristics: {
+              resolution: { width: descriptor.width, height: descriptor.height },
+              frameRate: descriptor.frameRate,
+            },
+            data: defaultsFromManifest(manifest),
           },
-          data: defaultsFromManifest(manifest),
-        }))
+          [],
+          true,
+        ))
       )
         continue;
+      // Exercise the actual generic controller entry point, not just individual custom Takes.
+      if (renderType === 'realtime') {
+        const normal = watchStartup();
+        try {
+          if (await call('playAction', { goto: 0 }, ['currentStep'], true)) normal.assert();
+        } finally {
+          normal.dispose();
+        }
+        await call('stopAction', { skipAnimation: true });
+        await call('updateAction', { data: defaultsFromManifest(manifest), skipAnimation: true });
+        const skipped = watchStartup();
+        try {
+          if (await call('playAction', { goto: 0, skipAnimation: true }, ['currentStep'], true))
+            skipped.assert();
+        } finally {
+          skipped.dispose();
+        }
+      } else {
+        const startup = watchStartup();
+        try {
+          if (
+            (await call(
+              'setActionsSchedule',
+              { schedule: [{ timestamp: 0, action: { type: 'playAction', params: { goto: 0 } } }] },
+              [],
+              true,
+            )) &&
+            (await call('goToTime', { timestamp: 0 }, [], true))
+          ) {
+            // Advance only through observed entry/exit barriers. A long unused recipe must not
+            // push this startup check past a legitimate later timer or Rules-triggered action.
+            for (let phase = 0; phase < definition.slots.length * 2 + 2; phase++) {
+              const current = snapshot();
+              startup.evidence.observe(current);
+              if (startup.evidence.entered) break;
+              const boundary = coordinatedCertificationNextTransitionFrame(current);
+              if (
+                boundary === null ||
+                !(await call(
+                  'goToTime',
+                  { timestamp: (boundary * 1000) / descriptor.frameRate },
+                  [],
+                  true,
+                ))
+              )
+                break;
+            }
+            startup.assert();
+          }
+        } finally {
+          startup.dispose();
+        }
+      }
+      // Invalid selections are staged while fully Off. Their rejected Play cannot partially Take
+      // siblings or alter preparation; this does not claim that active multi-lane Update is atomic.
+      await call('stopAction', { skipAnimation: true });
+      for (const conflict of coordinatedCertificationConflicts(definition)) {
+        await call('customAction', { id: 'transition.clear', payload: {} });
+        const slots = Object.fromEntries(
+          Object.entries(conflict.states).map(([id, stateId]) => [
+            id,
+            { stateId: stateId ?? '', data: {} },
+          ]),
+        );
+        if (await call('updateAction', { data: { slots }, skipAnimation: true }, [], true))
+          await rejectPlayWithoutChangingOutput(conflict.name);
+      }
+      await call('customAction', { id: 'transition.clear', payload: {} });
       if (renderType === 'realtime') {
         const retained = new Map(
           graphicElements<HTMLElement>(graphic, '[data-ograf-transition-shared]').map((host) => [
@@ -396,6 +548,56 @@ async function validateCoordinatedLifecycle(
         for (const instance of definition.sharedInstances)
           if (!retained.has(instance.id))
             errors.push(`Coordinated output did not prepare shared instance ${instance.name}.`);
+        const takeover = definition.states.find((state) => state.takeOutSlotIds?.length);
+        const occupiedCase =
+          takeover &&
+          [...cases]
+            .sort((left, right) => right.prerequisites.length - left.prerequisites.length)
+            .find(
+              (entry) =>
+                entry.state.slotId !== takeover.slotId &&
+                [...entry.prerequisites, entry.state].some((state) =>
+                  takeover.takeOutSlotIds!.includes(state.slotId),
+                ) &&
+                [...entry.prerequisites, entry.state].every(
+                  (state) => state.slotId !== takeover.slotId,
+                ),
+            );
+        if (takeover && occupiedCase) {
+          for (const state of [...occupiedCase.prerequisites, occupiedCase.state])
+            await call(
+              'customAction',
+              { id: 'transition.take', payload: statePayload(state), skipAnimation: true },
+              [],
+              true,
+            );
+          const before = snapshot();
+          await call(
+            'updateAction',
+            {
+              data: {
+                slots: {
+                  [takeover.slotId]: { stateId: takeover.id, data: statePayload(takeover).data },
+                },
+              },
+              skipAnimation: true,
+            },
+            [],
+            true,
+          );
+          const staged = snapshot();
+          if (
+            before &&
+            staged &&
+            coordinatedCertificationOutputIdentity(before) !==
+              coordinatedCertificationOutputIdentity(staged)
+          )
+            errors.push(
+              'Selecting an Off takeover lane changed existing on-air output before Play.',
+            );
+          await rejectPlayWithoutChangingOutput('conflicting takeover against on-air graphics');
+          await call('customAction', { id: 'transition.clear', payload: {} });
+        }
         for (const { state, prerequisites } of cases) {
           await call('customAction', { id: 'transition.clear', payload: {} });
           for (const prerequisite of prerequisites)

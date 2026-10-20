@@ -1091,6 +1091,24 @@ The exported graphic starts Off. Its public data is a `slots` object: each slot 
 schemas. Standard **play** takes the selected states; **stop** takes all slots Out. Updating data
 on an active slot requests its next appearance through the same transition planner.
 
+Initial selections form a compatible baseline: lanes requiring another lane fully On start Off,
+and mutually conflicting states are not selected together. Independent lanes choose a compatible
+state in lane order. The custom **Take** form still suggests a valid state for its chosen lane;
+that suggestion does not activate the lane during startup.
+
+When the operator explicitly selects both a parent and its dependent lanes, **play** plans the
+whole selection and prepares its resources before changing output. It waits for required exits
+and completed parent entrances before starting the next stage. Conflicting selections or missing
+selected prerequisites are rejected without changing on-air selections. The same stage timing is
+used for real-time playback and non-real-time scheduled rendering. A newer playout command can
+supersede unfinished stages; canceled stages do not return later. Individual **Take** commands
+continue to require their prerequisites already On.
+
+The coordinator has one On-air step. A plain Play after that step advances Out; use
+`playAction({goto:0})` to reapply the current On selection explicitly. Export certification checks
+successful default startup as well as the API contract; a controller's green schema validation
+alone does not prove that a requested scene played successfully.
+
 Playout integrations can address individual slots through these OGraf custom actions:
 
 | Action                                     | Payload                     | Result                                                                   |

@@ -2,9 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   type TransitionLogicDefinition,
   transitionLogicAdmissionError,
+  planTransitionLogicPlay,
 } from '@ograf-editor/scene-model';
+import type { CoordinatedPlayoutSnapshot } from '@ograf-editor/ograf-types';
 import { createTransitionLogicSession, reduceTransitionLogic } from '@ograf-editor/scene-model';
-import { coordinatedCertificationCases } from './coordinatedCertification';
+import {
+  coordinatedCertificationCases,
+  coordinatedCertificationConflicts,
+  coordinatedCertificationStateErrors,
+  coordinatedCertificationSuccessErrors,
+  coordinatedCertificationRejectionErrors,
+  coordinatedCertificationNextTransitionFrame,
+  createCoordinatedStartupEvidence,
+} from './coordinatedCertification';
 
 function fixture(): TransitionLogicDefinition {
   return {
@@ -115,5 +125,185 @@ describe('coordinated certification Take prerequisites', () => {
     expect(() => coordinatedCertificationCases(conflicting)).toThrow(
       /required lane subline must also be Off/,
     );
+  });
+});
+
+function output(states: Record<string, string | null>): CoordinatedPlayoutSnapshot {
+  return {
+    loaded: true,
+    definitionId: 'news',
+    definitionRevision: '1',
+    frame: 100,
+    frameRate: 25,
+    renderType: 'realtime',
+    paused: false,
+    recordingTruncated: false,
+    clockEpochMs: null,
+    error: null,
+    slots: Object.fromEntries(
+      Object.entries(states).map(([id, stateId]) => {
+        const selection = stateId
+          ? { requestId: id, instanceId: id, stateId, templateId: stateId, data: {} }
+          : null;
+        return [
+          id,
+          {
+            slotId: id,
+            name: id,
+            current: selection,
+            desired: selection,
+            outgoing: null,
+            incoming: null,
+            pending: null,
+            readiness: 'ready',
+            error: null,
+            transition: null,
+          },
+        ];
+      }),
+    ),
+    prepared: {},
+  };
+}
+
+describe('coordinated default Play certification', () => {
+  it('requires explicit status 200 instead of accepting a well-shaped failure or missing return', () => {
+    expect(coordinatedCertificationSuccessErrors({ statusCode: 200 })).toEqual([]);
+    for (const payload of [
+      undefined,
+      {},
+      { statusCode: 201 },
+      { statusCode: 400 },
+      { statusCode: 550 },
+    ])
+      expect(coordinatedCertificationSuccessErrors(payload)).not.toEqual([]);
+  });
+
+  it('checks the actual settled on-air selection, not pending or desired state', () => {
+    const expected = { headline: 'headline', subline: null };
+    const actual = output(expected);
+    expect(coordinatedCertificationStateErrors(expected, actual)).toEqual([]);
+    actual.slots.headline!.current = null;
+    expect(coordinatedCertificationStateErrors(expected, actual)).toEqual([
+      'Startup lane headline did not settle on state headline.',
+    ]);
+    actual.slots.headline!.current = actual.slots.headline!.desired;
+    actual.slots.headline!.pending = {
+      requestId: 'pending',
+      stateId: 'headline',
+      data: {},
+      ready: true,
+    };
+    expect(coordinatedCertificationStateErrors(expected, actual)).not.toEqual([]);
+    expect(coordinatedCertificationStateErrors(expected, null)).not.toEqual([]);
+    expect(
+      coordinatedCertificationStateErrors(expected, { ...output(expected), loaded: false }),
+    ).not.toEqual([]);
+  });
+
+  it('requires rejected conflicts to preserve selections and preparation while allowing the clock to advance', () => {
+    const before = output({ headline: 'headline', breaking: null });
+    const after = structuredClone(before);
+    after.frame += 1;
+    expect(coordinatedCertificationRejectionErrors({ statusCode: 550 }, before, after)).toEqual([]);
+    expect(coordinatedCertificationRejectionErrors({ statusCode: 200 }, before, after)).not.toEqual(
+      [],
+    );
+    after.slots.headline!.current = null;
+    expect(coordinatedCertificationRejectionErrors({ statusCode: 550 }, before, after)).toContain(
+      'Conflicting Play changed retained output or resource preparation.',
+    );
+    expect(coordinatedCertificationRejectionErrors(undefined, before, before)).not.toEqual([]);
+  });
+
+  it('samples observed startup completion boundaries without seeking to a later timer or unused recipe', () => {
+    const actual = output({ headline: null, subline: null });
+    actual.frame = 0;
+    actual.slots.headline!.transition = {
+      id: 'entry',
+      requestId: 'headline',
+      transitionId: 'entry',
+      startFrame: 0,
+      endFrame: 25,
+      progress: 0,
+    };
+    expect(coordinatedCertificationNextTransitionFrame(actual)).toBe(25);
+    actual.frame = 25;
+    actual.slots.headline!.transition = null;
+    actual.slots.subline!.transition = {
+      id: 'subline-entry',
+      requestId: 'subline',
+      transitionId: 'entry',
+      startFrame: 25,
+      endFrame: 50,
+      progress: 0,
+    };
+    expect(coordinatedCertificationNextTransitionFrame(actual)).toBe(50);
+    actual.frame = 50;
+    actual.slots.subline!.transition = null;
+    expect(coordinatedCertificationNextTransitionFrame(actual)).toBeNull();
+    // No 5-second alarm or unrelated 20-second recipe participates in this choice.
+    expect(coordinatedCertificationNextTransitionFrame(null)).toBeNull();
+  });
+
+  it('accepts authored post-Play Rules only after witnessing the complete settled baseline', () => {
+    const expected = { headline: 'headline', subline: null };
+    const evidence = createCoordinatedStartupEvidence(expected);
+    const off = output({ headline: null, subline: null });
+    evidence.observe(off);
+    expect(evidence.entered).toBe(false);
+    expect(evidence.errors(off)).not.toEqual([]);
+    const completed = output(expected);
+    evidence.observe(completed);
+    expect(evidence.entered).toBe(true);
+    // A final Played In/Step Rule may immediately Clear or replace the just-entered artwork.
+    expect(evidence.errors(off)).toEqual([]);
+    expect(evidence.errors({ ...off, error: 'Rules failed' })).not.toEqual([]);
+    expect(createCoordinatedStartupEvidence(expected).errors(off)).not.toEqual([]);
+  });
+
+  it('does not accept a partial or interrupted entry as evidence of startup completion', () => {
+    const expected = { headline: 'headline', subline: 'subline' };
+    const evidence = createCoordinatedStartupEvidence(expected);
+    evidence.observe(output({ headline: 'headline', subline: null }));
+    const transitioning = output(expected);
+    transitioning.slots.subline!.transition = {
+      id: 'entry',
+      requestId: 'subline',
+      transitionId: 'entry',
+      startFrame: 0,
+      endFrame: 25,
+      progress: 0.9,
+    };
+    evidence.observe(transitioning);
+    const interrupted = output({ headline: null, subline: null });
+    expect(evidence.entered).toBe(false);
+    expect(evidence.errors(interrupted)).not.toEqual([]);
+  });
+
+  it('builds negative Signal Blue admission and takeover intents without modifying the definition', () => {
+    const definition = fixture();
+    definition.states.find((state) => state.id === 'breaking')!.takeOutSlotIds = [
+      'headline',
+      'subline',
+      'header',
+    ];
+    const before = structuredClone(definition);
+    const cases = coordinatedCertificationConflicts(definition);
+    expect(
+      cases.some((entry) => entry.states.header === 'header' && entry.states.subline === null),
+    ).toBe(true);
+    expect(
+      cases.some(
+        (entry) => entry.states.headline === 'headline' && entry.states.breaking === 'breaking',
+      ),
+    ).toBe(true);
+    for (const entry of cases) {
+      const session = createTransitionLogicSession(definition);
+      const original = structuredClone(session);
+      expect(planTransitionLogicPlay(definition, session, entry.states).valid).toBe(false);
+      expect(session).toEqual(original);
+    }
+    expect(definition).toEqual(before);
   });
 });

@@ -29,6 +29,8 @@ import {
   sampleTransitionLogic,
   transitionLogicAdmissionError,
   transitionLogicOutSlotIds,
+  planTransitionLogicPlay,
+  safeTransitionLogicStartupStates,
   visualRulePlayoutActionErrors,
   type TransitionLogicDefinition,
   type TransitionLogicEvent,
@@ -92,6 +94,27 @@ interface PreparedSlotResources {
   snapshot: CoordinatedPreparedSlot;
   mount: TransitionLogicMount | null;
   shared: TransitionLogicMount[];
+}
+interface CoordinatedPlayBatch {
+  id: number;
+  generation: number;
+  controls: TransitionLogicControlData;
+  stages: Array<{ outSlotIds: string[]; takeSlotIds: string[] }>;
+  resources: Map<string, PreparedSlotResources>;
+  requestIds: Set<string>;
+  index: number;
+  waiting: Array<{ slotId: string; stateId: string | null }> | null;
+  preparing: boolean;
+  committed: boolean;
+  finished: boolean;
+  skipAnimation: boolean;
+  cause: string[];
+  pointer: boolean;
+  work: Promise<void> | null;
+  completion: Promise<void>;
+  resolve(): void;
+  reject(cause: unknown): void;
+  failure?: unknown;
 }
 const snapshotKey = (selection: TransitionLogicSelection) =>
   JSON.stringify([selection.instanceId, selection.requestId]);
@@ -208,6 +231,11 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   #drainingRules = false;
   #rulePreparationCount = 0;
   #ruleMicrotaskPending = false;
+  #playBatch: CoordinatedPlayBatch | null = null;
+  #playBatchNumber = 0;
+  #playBatchMicrotaskPending = false;
+  #realtimeAdvance: Promise<void> | null = null;
+  #realtimeFrameTarget = 0;
 
   get transitionDescriptor(): CompiledTransitionLogicDescriptor {
     return (this.constructor as typeof CoordinatedGraphicElement).transitionDescriptor;
@@ -395,6 +423,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   async cancelPreparedSlot(slotId?: string): Promise<ReturnPayload> {
     return this.#action(async () => {
       if (slotId !== undefined) this.#validateState(slotId, null);
+      this.#cancelPlayBatch('Preparation cancellation superseded Coordinated Play.');
       this.#cancelPrepared(slotId);
       return { statusCode: 200 };
     });
@@ -434,6 +463,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   }
 
   #reset(): void {
+    this.#cancelPlayBatch('Graphic was disposed or reloaded.');
     ++this.#generation;
     this.#loaded = false;
     this.#cancelPrepared(undefined, false);
@@ -478,6 +508,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     this.#drainingRules = false;
     this.#rulePreparationCount = 0;
     this.#ruleMicrotaskPending = false;
+    this.#playBatchMicrotaskPending = false;
+    this.#playBatchNumber = 0;
+    this.#realtimeAdvance = null;
+    this.#realtimeFrameTarget = 0;
     this.#publish(true);
   }
 
@@ -539,6 +573,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
 
   #failRules(cause: unknown): void {
     this.#renderError = cause instanceof Error ? cause : new Error(String(cause));
+    this.#failPlayBatch(this.#renderError);
     this.#ruleWork = [];
     this.#player?.pause();
     for (const waiter of this.#waiters.values()) waiter.reject(this.#renderError);
@@ -686,6 +721,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#render(next);
       await this.#readyVisible();
       await this.#drainRules(next);
+      await this.#progressPlayBatch();
       if (next >= target) return;
     }
   }
@@ -835,11 +871,357 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     }
   }
 
+  #releasePlayResources(batch: CoordinatedPlayBatch): void {
+    const mounted = new Set(this.#mounts.values());
+    for (const resource of batch.resources.values()) {
+      if (resource.mount && !mounted.has(resource.mount)) resource.mount.dispose();
+      for (const probe of resource.shared) probe.dispose();
+    }
+    batch.resources.clear();
+  }
+
+  #cancelPlayBatch(message = 'Coordinated Play was superseded.'): void {
+    const batch = this.#playBatch;
+    if (!batch) return;
+    this.#playBatch = null;
+    for (const requestId of batch.requestIds) this.#preparations.get(requestId)?.();
+    this.#releasePlayResources(batch);
+    batch.reject(new SupersededOperation(message));
+  }
+
+  #failPlayBatch(cause: unknown): void {
+    const batch = this.#playBatch;
+    if (!batch) return;
+    this.#playBatch = null;
+    batch.failure = cause;
+    for (const requestId of batch.requestIds) this.#preparations.get(requestId)?.();
+    this.#releasePlayResources(batch);
+    batch.reject(cause);
+  }
+
+  /** One pending absolute frame target; async stage readiness cannot overlap or rewind RAFs. */
+  #advanceRealtimeBatch(frame: number, generation: number): void {
+    this.#realtimeFrameTarget = Math.max(this.#realtimeFrameTarget, frame);
+    if (this.#realtimeAdvance) return;
+    const work = (async () => {
+      while (this.#loaded && generation === this.#generation && !this.#renderError) {
+        const target = this.#realtimeFrameTarget;
+        if (target <= this.#frame) return;
+        if (this.#playBatch && !this.#playBatch.preparing) await this.#advanceWithRules(target);
+        else {
+          this.#dispatch({ type: 'advance', frame: target });
+          this.#render(target);
+        }
+      }
+    })();
+    this.#realtimeAdvance = work;
+    void work
+      .catch((cause: unknown) => {
+        if (!this.#loaded || generation !== this.#generation) return;
+        this.#renderError = cause instanceof Error ? cause : new Error(String(cause));
+        this.#failPlayBatch(this.#renderError);
+        this.#player?.dispose();
+        for (const waiter of this.#waiters.values()) waiter.reject(this.#renderError);
+        this.#waiters.clear();
+        this.#publish(true);
+      })
+      .finally(() => {
+        if (this.#realtimeAdvance !== work) return;
+        this.#realtimeAdvance = null;
+        if (
+          this.#loaded &&
+          generation === this.#generation &&
+          !this.#renderError &&
+          this.#realtimeFrameTarget > this.#frame
+        )
+          this.#advanceRealtimeBatch(this.#realtimeFrameTarget, generation);
+      });
+  }
+
+  #assertPlayBatch(batch: CoordinatedPlayBatch): void {
+    this.#assertLive(batch.generation);
+    if (this.#playBatch !== batch)
+      throw new SupersededOperation('Coordinated Play was superseded.');
+  }
+
+  #completePlayBatch(batch: CoordinatedPlayBatch): void {
+    if (this.#playBatch !== batch || batch.finished) return;
+    batch.finished = true;
+    this.#playBatch = null;
+    this.#releasePlayResources(batch);
+    batch.resolve();
+  }
+
+  #acknowledgeFinalPlayBarrier(): void {
+    const batch = this.#playBatch;
+    if (
+      !batch ||
+      batch.preparing ||
+      !batch.waiting ||
+      batch.index !== batch.stages.length - 1 ||
+      !this.#playTargetsSettled(this.#session!, batch.waiting)
+    )
+      return;
+    this.#completePlayBatch(batch);
+  }
+
+  #playTargetsSettled(
+    session: TransitionLogicSession,
+    targets: Array<{ slotId: string; stateId: string | null }>,
+  ): boolean {
+    return targets.every(({ slotId, stateId }) => {
+      const slot = session.slots[slotId]!;
+      if (slot.transition || slot.pending) return false;
+      return stateId === null ? !slot.settled && !slot.desired : slot.settled?.stateId === stateId;
+    });
+  }
+
+  #samePlaySelection(
+    session: TransitionLogicSession,
+    slotId: string,
+    stateId: string | null,
+    data: Record<string, unknown>,
+  ): boolean {
+    const slot = session.slots[slotId]!;
+    if (slot.pending) return false;
+    const incoming = slot.transition ? slot.transition.to : slot.settled;
+    return (
+      stateId !== null &&
+      incoming?.stateId === stateId &&
+      JSON.stringify(incoming.data) === JSON.stringify(data)
+    );
+  }
+
+  #playStageTargets(batch: CoordinatedPlayBatch, stage: CoordinatedPlayBatch['stages'][number]) {
+    const values = new Map<string, string | null>();
+    for (const slotId of stage.outSlotIds)
+      for (const id of transitionLogicOutSlotIds(this.#definition!, slotId)) values.set(id, null);
+    for (const slotId of stage.takeSlotIds)
+      values.set(slotId, batch.controls.slots[slotId]!.stateId);
+    return [...values].map(([slotId, stateId]) => ({ slotId, stateId }));
+  }
+
+  /** Simulate the complete intent on a copy, then prepare its exact resource snapshots Off air. */
+  async #preparePlayResources(batch: CoordinatedPlayBatch): Promise<void> {
+    let projected = jsonCopy(this.#session!);
+    let frame = this.#frame;
+    for (const stage of batch.stages) {
+      for (const slotId of [...stage.outSlotIds, ...stage.takeSlotIds]) {
+        this.#assertPlayBatch(batch);
+        const stateId = stage.outSlotIds.includes(slotId)
+          ? null
+          : batch.controls.slots[slotId]!.stateId;
+        const state = this.#definition!.states.find((state) => state.id === stateId);
+        const values = batch.controls.slots[slotId]!.data;
+        const data = state
+          ? dataRecord(this.resolveTemplateData(state.templateId, values))
+          : values;
+        const current = projected.slots[slotId]!;
+        if (this.#samePlaySelection(projected, slotId, stateId, data)) continue;
+        if (
+          !current.transition &&
+          !current.pending &&
+          (stateId === null
+            ? current.settled === null
+            : current.settled?.stateId === stateId &&
+              JSON.stringify(current.settled.data) === JSON.stringify(data))
+        )
+          continue;
+        const requestId = `play-${batch.id}-${++this.#requestNumber}`;
+        batch.requestIds.add(requestId);
+        const requested = reduceTransitionLogic(this.#definition!, projected, {
+          type: 'request',
+          frame,
+          requestId,
+          slotId,
+          stateId,
+          data,
+        });
+        const rejected = requested.effects.find((effect) => effect.type === 'rejected');
+        if (rejected?.type === 'rejected') throw new AdmissionDenied(rejected.message);
+        projected = requested.session;
+        const selection = projected.slots[slotId]!.pending?.selection;
+        if (selection) {
+          this.#requestRuleCauses.set(requestId, [...batch.cause]);
+          const mount = this.#mountSelection(selection, true);
+          this.#mounts.delete(snapshotKey(selection));
+          mount.host.style.visibility = 'hidden';
+          const resource: PreparedSlotResources = {
+            snapshot: {
+              slotId,
+              stateId,
+              templateId: selection.templateId,
+              data,
+              requestId,
+              status: 'ready',
+              error: null,
+            },
+            mount,
+            shared: [],
+          };
+          batch.resources.set(slotId, resource);
+          resource.shared = this.#stageShared(slotId, selection);
+          projected = reduceTransitionLogic(this.#definition!, projected, {
+            type: 'ready',
+            frame,
+            requestId,
+            slotId,
+          }).session;
+        }
+      }
+      const targets = this.#playStageTargets(batch, stage);
+      let visits = 0;
+      while (!this.#playTargetsSettled(projected, targets)) {
+        if (++visits > MAX_PENDING_RULES)
+          throw new Error('Coordinated Play planning limit exceeded.');
+        const boundaries = Object.values(projected.slots).flatMap((slot) =>
+          slot.transition && slot.transition.endFrame > frame ? [slot.transition.endFrame] : [],
+        );
+        if (!boundaries.length)
+          throw new Error('Coordinated Play cannot satisfy its dependency barrier.');
+        frame = Math.min(...boundaries);
+        projected = reduceTransitionLogic(this.#definition!, projected, {
+          type: 'advance',
+          frame,
+        }).session;
+      }
+    }
+    await Promise.all(
+      [...batch.resources.values()].map((resource) =>
+        this.#bounded(
+          (async () => {
+            const mounts = [...(resource.mount ? [resource.mount] : []), ...resource.shared];
+            await Promise.all(mounts.map((mount) => mount.ready));
+            this.#assertPlayBatch(batch);
+            // Finish the renderer's current draw/decode readiness while every probe is hidden.
+            await Promise.all(mounts.map((mount) => mount.waitReady()));
+          })(),
+          batch.generation,
+          resource.snapshot.requestId,
+        ),
+      ),
+    );
+    this.#assertPlayBatch(batch);
+  }
+
+  #kickPlayBatch(): void {
+    if (
+      this.#renderType !== 'realtime' ||
+      !this.#playBatch ||
+      this.#playBatch.preparing ||
+      this.#playBatchMicrotaskPending
+    )
+      return;
+    this.#playBatchMicrotaskPending = true;
+    const generation = this.#generation;
+    queueMicrotask(() => {
+      if (generation !== this.#generation) return;
+      this.#playBatchMicrotaskPending = false;
+      void this.#progressPlayBatch().catch(() => {});
+    });
+  }
+
+  /** Starts the next stage at the actual barrier frame; never advances the clock itself. */
+  #progressPlayBatch(): Promise<void> {
+    const batch = this.#playBatch;
+    if (!batch || batch.preparing) return Promise.resolve();
+    if (batch.work) return batch.work;
+    const work = (async () => {
+      for (;;) {
+        if (batch.finished) return;
+        this.#assertPlayBatch(batch);
+        if (batch.waiting) {
+          if (!this.#playTargetsSettled(this.#session!, batch.waiting)) return;
+          batch.waiting = null;
+          batch.index++;
+        }
+        const stage = batch.stages[batch.index];
+        if (!stage) {
+          if (!batch.committed) this.#currentStep = 0;
+          this.#completePlayBatch(batch);
+          return;
+        }
+        if (!batch.committed) {
+          const checked = planTransitionLogicPlay(
+            this.#definition!,
+            this.#session!,
+            Object.fromEntries(
+              Object.entries(batch.controls.slots).map(([id, value]) => [id, value.stateId]),
+            ),
+            [...this.#prepared].flatMap(([id, value]) =>
+              value.snapshot.stateId !== null && value.snapshot.status !== 'failed' ? [id] : [],
+            ),
+          );
+          if (!checked.valid) throw new AdmissionDenied(checked.errors.join(' '));
+          batch.committed = true;
+          this.#currentStep = 0;
+        }
+        batch.waiting = this.#playStageTargets(batch, stage);
+        const previousCause = this.#activeRuleCause;
+        const previousPointer = this.#activePointerRule;
+        this.#activeRuleCause = batch.cause;
+        this.#activePointerRule = batch.pointer;
+        const requests: Promise<void>[] = [];
+        try {
+          for (const id of stage.outSlotIds) {
+            if (batch.finished) break;
+            this.#assertPlayBatch(batch);
+            const request = this.#take(id, null, {}, batch.skipAnimation, undefined, false);
+            void request.catch(() => {});
+            requests.push(request);
+          }
+          for (const id of stage.takeSlotIds) {
+            if (batch.finished) break;
+            this.#assertPlayBatch(batch);
+            const value = batch.controls.slots[id]!;
+            const selectedState = this.#definition!.states.find(
+              (state) => state.id === value.stateId,
+            );
+            const resolved = selectedState
+              ? dataRecord(this.resolveTemplateData(selectedState.templateId, value.data))
+              : value.data;
+            if (this.#samePlaySelection(this.#session!, id, value.stateId, resolved)) continue;
+            const request = this.#take(
+              id,
+              value.stateId,
+              value.data,
+              batch.skipAnimation,
+              batch.resources.get(id),
+              false,
+            );
+            void request.catch(() => {});
+            requests.push(request);
+          }
+        } finally {
+          this.#activeRuleCause = previousCause;
+          this.#activePointerRule = previousPointer;
+        }
+        await Promise.all(requests);
+        if (batch.finished) return;
+        this.#assertPlayBatch(batch);
+        for (const id of stage.takeSlotIds) batch.resources.delete(id);
+      }
+    })();
+    batch.work = work;
+    void work
+      .catch((cause: unknown) => {
+        if (this.#playBatch !== batch) return;
+        this.#playBatch = null;
+        for (const requestId of batch.requestIds) this.#preparations.get(requestId)?.();
+        this.#releasePlayResources(batch);
+        batch.reject(cause);
+      })
+      .finally(() => {
+        if (batch.work === work) batch.work = null;
+      });
+    return work;
+  }
+
   #defaultControls(): TransitionLogicControlData {
+    const startup = safeTransitionLogicStartupStates(this.#definition!);
     const slots = Object.fromEntries(
       this.#definition!.slots.map((slot) => {
-        const stateId =
-          this.#definition!.states.find((state) => state.slotId === slot.id)?.id ?? null;
+        const stateId = startup[slot.id] ?? null;
         return [slot.id, { stateId, data: this.#defaultData(stateId) }];
       }),
     );
@@ -955,7 +1337,28 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     return controls;
   }
 
-  #mountSelection(selection: TransitionLogicSelection): TransitionLogicMount {
+  #bindSelectionTimerAlarms(
+    selection: TransitionLogicSelection,
+    mount: TransitionLogicMount,
+  ): void {
+    const template = this.#template(selection.templateId);
+    const slotId = this.#definition!.states.find((state) => state.id === selection.stateId)!.slotId;
+    for (const link of template.sharedLayers) {
+      const canonical = this.#shared.get(link.instanceId);
+      if (canonical)
+        mount.bindTimerAlarmSource?.(
+          link.layerId,
+          canonical,
+          link.sourceLayerId,
+          JSON.stringify([slotId, selection.instanceId, template.id, link.layerId]),
+        );
+    }
+  }
+
+  #mountSelection(
+    selection: TransitionLogicSelection,
+    resourceProbe = false,
+  ): TransitionLogicMount {
     const key = snapshotKey(selection);
     const existing = this.#mounts.get(key);
     if (existing) return existing;
@@ -983,16 +1386,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       ruleDataChanged: (patch, frame) => this.#patchSelectionData(slotId, key, patch, frame),
     });
     this.#mountRuleCauses.set(mount, this.#requestRuleCauses.get(selection.requestId) ?? []);
-    for (const link of template.sharedLayers) {
-      const canonical = this.#shared.get(link.instanceId);
-      if (canonical)
-        mount.bindTimerAlarmSource?.(
-          link.layerId,
-          canonical,
-          link.sourceLayerId,
-          JSON.stringify([slotId, selection.instanceId, template.id, link.layerId]),
-        );
-    }
+    if (!resourceProbe) this.#bindSelectionTimerAlarms(selection, mount);
     if (
       previous?.templateId === selection.templateId &&
       previous.instanceId === selection.instanceId
@@ -1171,6 +1565,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       const stateId = params.stateId === '' ? null : params.stateId;
       this.#validateState(slotId, stateId);
       this.#validateActivation(slotId, stateId);
+      this.#cancelPlayBatch('A preparation superseded Coordinated Play.');
       const state = this.#definition!.states.find((entry) => entry.id === stateId);
       const previous = this.#controls.slots[slotId]!;
       const data = {
@@ -1235,7 +1630,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         });
         const selection = staged.session.slots[slotId]!.pending?.selection;
         if (selection) {
-          entry.mount = this.#mountSelection(selection);
+          entry.mount = this.#mountSelection(selection, true);
           this.#mounts.delete(snapshotKey(selection));
           entry.mount.host.style.visibility = 'hidden';
           entry.shared = this.#stageShared(slotId, selection);
@@ -1281,6 +1676,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           statusMessage: 'Prepare this slot and wait for readiness before taking it.',
         };
       this.#validateActivation(params.slotId, prepared.snapshot.stateId);
+      this.#cancelPlayBatch('A prepared Take superseded Coordinated Play.');
       this.#prepared.delete(params.slotId);
       const { stateId, data } = prepared.snapshot;
       const previous = this.#controls.slots[params.slotId]!;
@@ -1548,8 +1944,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       }
     }
     this.#prune();
+    this.#acknowledgeFinalPlayBarrier();
     this.#publish(event.type !== 'advance' || result.effects.length > 0);
     this.#kickRules();
+    this.#kickPlayBatch();
   }
 
   #prune(): void {
@@ -1559,6 +1957,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       ),
     );
     for (const entry of this.#prepared.values()) pending.add(entry.snapshot.requestId);
+    for (const requestId of this.#playBatch?.requestIds ?? []) pending.add(requestId);
     for (const [id, cancel] of this.#preparations)
       if (!pending.has(id)) {
         cancel();
@@ -1861,6 +2260,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           // The planner may retain a newer instance identity since Prepare; adopt its already
           // loaded content under the committed request rather than allocating a second renderer.
           this.#mounts.set(snapshotKey(selection), prepared.mount);
+          this.#bindSelectionTimerAlarms(selection, prepared.mount);
         }
         const mount = this.#mountSelection(selection);
         if (!prepared) staged.push(...this.#stageShared(slotId, selection));
@@ -2032,11 +2432,17 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           durationFrames: this.#descriptor.frameRate * 60 * 60 * 24 * 365,
           renderFrame: (frame) => {
             if (!this.#loaded || generation !== this.#generation || this.#renderError) return;
+            if (this.#realtimeAdvance || (this.#playBatch && !this.#playBatch.preparing)) {
+              this.#advanceRealtimeBatch(frame, generation);
+              return;
+            }
+            this.#realtimeFrameTarget = frame;
             try {
               this.#dispatch({ type: 'advance', frame });
               this.#render(frame);
             } catch (cause) {
               this.#renderError = cause instanceof Error ? cause : new Error(String(cause));
+              this.#failPlayBatch(this.#renderError);
               this.#player?.dispose();
               for (const waiter of this.#waiters.values()) waiter.reject(this.#renderError);
               this.#waiters.clear();
@@ -2075,6 +2481,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         !!(slot.settled || slot.transition || slot.pending),
       );
     }
+    if (changed.length) this.#cancelPlayBatch('A control update superseded Coordinated Play.');
     for (const id of changed) {
       const previous = this.#controls.slots[id]!;
       if (previous.stateId && previous.stateId !== next.slots[id]!.stateId)
@@ -2109,21 +2516,77 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   async #play(params: PlayActionParams): Promise<PlayActionReturnPayload> {
     this.#validateAction('playAction', params);
     const target = resolvePlayTarget(['on-air'], 'off', 'off', this.#currentStep, params);
-    if (target.currentStep !== undefined)
-      for (const slot of this.#definition!.slots)
-        this.#validateActivation(slot.id, this.#controls.slots[slot.id]!.stateId);
-    this.#currentStep = target.currentStep;
-    await Promise.all(
-      this.#definition!.slots.map((slot) => {
-        const value = this.#controls.slots[slot.id]!;
-        return this.#take(
-          slot.id,
-          target.currentStep === undefined ? null : value.stateId,
-          value.data,
-          Boolean(params.skipAnimation),
-        );
-      }),
+    if (target.currentStep === undefined) {
+      this.#cancelPlayBatch();
+      this.#currentStep = undefined;
+      await Promise.all(
+        this.#definition!.slots.map((slot) =>
+          this.#take(slot.id, null, {}, Boolean(params.skipAnimation)),
+        ),
+      );
+      return { statusCode: 200 };
+    }
+    const requested = Object.fromEntries(
+      Object.entries(this.#controls.slots).map(([id, value]) => [id, value.stateId]),
     );
+    const planned = planTransitionLogicPlay(
+      this.#definition!,
+      this.#session!,
+      requested,
+      [...this.#prepared]
+        .filter(
+          ([, value]) => value.snapshot.stateId !== null && value.snapshot.status !== 'failed',
+        )
+        .map(([id]) => id),
+    );
+    if (!planned.valid) throw new AdmissionDenied(planned.errors.join(' '));
+    this.#cancelPlayBatch();
+    let resolve = () => {};
+    let reject = (_cause: unknown) => {};
+    const completion = new Promise<void>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    void completion.catch(() => {});
+    const batch: CoordinatedPlayBatch = {
+      id: ++this.#playBatchNumber,
+      generation: this.#generation,
+      controls: jsonCopy(this.#controls),
+      stages: planned.stages,
+      resources: new Map(),
+      requestIds: new Set(),
+      index: 0,
+      waiting: null,
+      preparing: true,
+      committed: false,
+      finished: false,
+      skipAnimation: Boolean(params.skipAnimation),
+      cause: [...this.#activeRuleCause],
+      pointer: this.#activePointerRule,
+      work: null,
+      completion,
+      resolve,
+      reject,
+    };
+    this.#playBatch = batch;
+    try {
+      await this.#preparePlayResources(batch);
+      this.#assertPlayBatch(batch);
+      batch.preparing = false;
+      await this.#progressPlayBatch();
+      if (this.#renderType === 'realtime') await completion;
+    } catch (cause) {
+      const failure = batch.failure === undefined ? cause : batch.failure;
+      if (this.#playBatch === batch) {
+        this.#playBatch = null;
+        for (const requestId of batch.requestIds) this.#preparations.get(requestId)?.();
+        this.#releasePlayResources(batch);
+        batch.reject(failure);
+      }
+      if (failure instanceof SupersededOperation)
+        return { statusCode: 409, statusMessage: failure.message };
+      throw failure;
+    }
     return {
       statusCode: 200,
       ...(this.#currentStep === undefined ? {} : { currentStep: this.#currentStep }),
@@ -2136,6 +2599,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
 
   async #stop(params: StopActionParams): Promise<ReturnPayload> {
     this.#validateAction('stopAction', params);
+    this.#cancelPlayBatch('Stop superseded Coordinated Play.');
     this.#currentStep = undefined;
     await Promise.all(
       this.#definition!.slots.map((slot) =>
@@ -2241,6 +2705,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       if (slotId !== undefined && typeof slotId !== 'string')
         throw new Error('slotId must be a string.');
       if (typeof slotId === 'string') this.#validateState(slotId, null);
+      this.#cancelPlayBatch('Clear superseded Coordinated Play.');
       this.#cancelPrepared(typeof slotId === 'string' ? slotId : undefined, false);
       this.#dispatch({
         type: 'clear',
@@ -2258,6 +2723,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       params.id === 'transition.out' || payload.stateId === '' ? null : payload.stateId;
     this.#validateState(slotId, stateId);
     this.#validateActivation(slotId, stateId);
+    this.#cancelPlayBatch('A lane command superseded Coordinated Play.');
     const previous = this.#controls.slots[slotId]!;
     const data = {
       ...(previous.stateId === stateId ? previous.data : this.#defaultData(stateId)),
@@ -2325,6 +2791,8 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         return { statusCode: 400, statusMessage: 'goToTime requires non-realtime rendering.' };
       if (!Number.isFinite(params.timestamp) || params.timestamp < 0)
         throw new Error('timestamp must be a finite, nonnegative millisecond value.');
+      this.#cancelPlayBatch('Schedule replay superseded Coordinated Play.');
+      this.#playBatchNumber = 0;
       // Recreate render histories so rewinding timers, text updates and GPU/media content does
       // not depend on the previous capture. Realtime shared instances are never recreated.
       this.#cancelPrepared(undefined, false);

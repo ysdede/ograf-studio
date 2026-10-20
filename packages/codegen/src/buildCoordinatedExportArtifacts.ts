@@ -13,6 +13,7 @@ import {
   createProject,
   isMediaPaint,
   transitionLogicErrors,
+  safeTransitionLogicStartupStates,
   type ComponentDefinition,
   type ClockTimerCommand,
   type Composition,
@@ -693,7 +694,13 @@ function operatorReadme(
       );
     lines.push('- Off: stateId "" (an empty string).', '');
   }
-  const first = descriptor.definition.states[0];
+  const orderedStates = [...descriptor.definition.slots]
+    .sort((left, right) => left.order - right.order)
+    .flatMap((slot) => descriptor.definition.states.filter((state) => state.slotId === slot.id));
+  const first =
+    orderedStates.find(
+      (state) => descriptor.dataDefaults?.slots[state.slotId]?.stateId === state.id,
+    ) ?? orderedStates[0];
   const slotId = first?.slotId ?? descriptor.definition.slots[0]?.id;
   const stateId = first?.id ?? null;
   const data = {
@@ -704,6 +711,10 @@ function operatorReadme(
     '## Data and lifecycle',
     '',
     'load prepares resources and stores selections without taking content on air. playAction takes the selected states; stopAction takes every slot out through its authored routes. updateAction updates the selected slot data and transitions on-air slots. Omitted slots retain their selection. Set stateId to an empty string ("") to take a slot out.',
+    '',
+    'This graphic has one on-air Step. Use playAction({goto:0}) to apply or reapply all selected lanes. A plain playAction({}) advances standard Step navigation: the first Play enters, and another Play after the single on-air Step advances Out. Use stopAction for an explicit Out.',
+    '',
+    'Whole-graphic Play preflights the complete selected batch before changing output. It prepares all incoming resources, waits for outgoing lanes and their exit barriers, then enters required parents before their dependents; independent lanes may enter together. Conflicting selections or preparation failures reject the batch while preserving working output. skipAnimation skips motion, not preparation or admission checks. Direct custom Take still requires its parent lanes to be fully On; it does not activate them automatically.',
     '',
     'Each new state starts with its template defaults plus its named state preset. Explicit operator data and retained edits for that state take precedence. Provide per-slot data using the following structure:',
     '',
@@ -786,6 +797,8 @@ function operatorReadme(
     'For non-real-time output, setActionsSchedule records OGraf actions with millisecond timestamps and goToTime evaluates the complete schedule deterministically. Send image/media URLs as absolute URLs or package-relative resource paths from this archive; paths are resolved against main.js, including nested data fields and scheduled actions.',
     '',
     '## Default selections',
+    '',
+    'Initial controls choose the first compatible state in stable lane order. Lanes requiring another lane On start Off, and conflicting or takeover states stay Off instead of displacing an earlier selection. Data-field defaults remain available while a lane is Off. Custom Take form suggestions are separate: they offer a valid state for the chosen lane even when that lane starts Off; choosing one does not change the initial whole-graphic selection.',
     '',
     '```json',
     JSON.stringify(
@@ -1322,14 +1335,18 @@ export function buildCoordinatedExportArtifactsWithRuntime(
     }),
     sharedInstances: shared,
   };
+  const startupStates = safeTransitionLogicStartupStates(definition);
   transitionDescriptor.dataDefaults = {
     slots: Object.fromEntries(
       definition.slots.map((slot) => {
-        const state = definition.states.find((item) => item.slotId === slot.id);
+        const startupStateId = startupStates[slot.id] ?? null;
+        const state =
+          definition.states.find((item) => item.id === startupStateId) ??
+          definition.states.find((item) => item.slotId === slot.id);
         return [
           slot.id,
           {
-            stateId: state?.id ?? null,
+            stateId: startupStateId,
             data: state
               ? structuredClone({
                   ...transitionDescriptor.templates.find(

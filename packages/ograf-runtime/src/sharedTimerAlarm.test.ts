@@ -54,7 +54,11 @@ const mock = vi.hoisted(() => {
     }
   }
   vi.stubGlobal('HTMLElement', Host);
-  return { Host, players: [] as Array<{ renderFrame(frame: number): void; disposed: boolean }> };
+  return {
+    Host,
+    players: [] as Array<{ renderFrame(frame: number): void; disposed: boolean }>,
+    readiness: new Map<string, Promise<void>>(),
+  };
 });
 vi.mock('./framePlayer', () => ({
   FramePlayer: class {
@@ -101,7 +105,15 @@ vi.mock('./renderElement', async (original) => ({
   renderAnimatedElementAtTime() {},
   disposeElementContent() {},
   setLottieDeterministicRendering() {},
-  async waitForElementContentReady() {},
+  async waitForElementContentReady(root: unknown) {
+    const texts = (host: InstanceType<typeof mock.Host>): string[] => [
+      host.textContent,
+      ...host.children.flatMap(texts),
+      ...(host.shadowRoot ? texts(host.shadowRoot) : []),
+    ];
+    for (const value of texts(root as InstanceType<typeof mock.Host>))
+      if (mock.readiness.has(value)) await mock.readiness.get(value);
+  },
 }));
 vi.mock('./textAnimationRendering', async (original) => ({
   ...(await original<typeof import('./textAnimationRendering')>()),
@@ -282,6 +294,7 @@ const instances: CoordinatedGraphicElement[] = [];
 afterEach(async () => {
   for (const graphic of instances.splice(0)) await graphic.dispose();
   mock.players.length = 0;
+  mock.readiness.clear();
 });
 async function create(
   renderType: LoadParams['renderType'] = 'realtime',
@@ -337,6 +350,113 @@ async function take(graphic: CoordinatedGraphicElement) {
 }
 
 describe('external Rules driven by retained shared timers', () => {
+  it('preserves the live incoming timer and its alarm observer when a later Play resource probe fails', async () => {
+    const source = fixture();
+    Object.assign(source.definition.transitions[0]!, {
+      durationFrames: 500,
+      incomingFrames: 500,
+      sharedFrames: 500,
+    });
+    source.definition.slots.push({
+      id: 'child',
+      name: 'Child',
+      order: 1,
+      admission: { requireOnSlotIds: ['game'] },
+    });
+    source.definition.states.push({
+      id: 'child',
+      name: 'Child',
+      slotId: 'child',
+      templateId: 'child',
+    });
+    source.templates.push({
+      id: 'child',
+      name: 'Child',
+      descriptor: composition([
+        layer('child-text', createTextElement({ content: 'Blocked child texture' })),
+      ]),
+      dataDefaults: {},
+      sharedLayers: [],
+      sharedDataBindings: [],
+    });
+    const graphic = await create('realtime', false, source);
+    const entering = graphic.customAction({
+      id: 'transition.take',
+      payload: { slotId: 'game', stateId: 'question' },
+    });
+    await tick(0);
+    await command(graphic, 'start');
+    const original = graphic.getPlayoutSnapshot().slots.game!.transition!;
+    expect(original).toMatchObject({ startFrame: 0, endFrame: 500 });
+    expect(
+      await graphic.updateAction({ data: { slots: { child: { stateId: 'child' } } } }),
+    ).toEqual({ statusCode: 200 });
+    let rejectReady!: (cause: Error) => void;
+    const ready = new Promise<void>((_resolve, reject) => {
+      rejectReady = reject;
+    });
+    void ready.catch(() => {});
+    mock.readiness.set('Blocked child texture', ready);
+    const play = graphic.playAction({ goto: 0 });
+    await tick(250);
+    const waiting = graphic.getPlayoutSnapshot();
+    expect(waiting.slots.game!.transition).toMatchObject({
+      requestId: original.requestId,
+      startFrame: 0,
+      endFrame: 500,
+    });
+    expect(waiting.slots.game!.incoming?.data['warning-clock-a']).toBe(1);
+    expect(waiting.slots.game!.incoming?.data['ending-clock-a']).toBe(0);
+    expect(waiting.slots.child!.current).toBeNull();
+    expect(waiting.slots.child!.pending).toBeNull();
+    rejectReady(new Error('Child texture failed before Play commit'));
+    expect(await play).toMatchObject({
+      statusCode: 550,
+      statusMessage: 'Child texture failed before Play commit',
+    });
+    await tick(500);
+    expect(await entering).toEqual({ statusCode: 200 });
+    expect(count(graphic, 'warning')).toBe(1);
+    expect(count(graphic, 'ending')).toBe(1);
+    expect(graphic.getPlayoutSnapshot().slots.child!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.child!.pending).toBeNull();
+  });
+
+  it('keeps the real shared timer clock and alarm latches intact when an invalid Play is rejected', async () => {
+    const source = fixture();
+    source.definition.slots.push({
+      id: 'alert',
+      name: 'Alert',
+      order: 1,
+      admission: { blockWhileActiveSlotIds: ['game'] },
+    });
+    source.definition.states.push({
+      id: 'alert-state',
+      name: 'Alert',
+      slotId: 'alert',
+      templateId: 'question',
+      sharedValues: [],
+    });
+    const graphic = await create('realtime', false, source);
+    expect(await graphic.playAction({ skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+    await command(graphic, 'start');
+    await tick(250);
+    expect(count(graphic, 'warning')).toBe(1);
+    expect(
+      await graphic.updateAction({ data: { slots: { alert: { stateId: 'alert-state' } } } }),
+    ).toEqual({ statusCode: 200 });
+    const before = graphic.getPlayoutSnapshot();
+    expect(await graphic.playAction({ goto: 0, skipAnimation: true })).toMatchObject({
+      statusCode: 550,
+    });
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+    await tick(500);
+    expect(count(graphic, 'warning')).toBe(1);
+    expect(count(graphic, 'ending')).toBe(1);
+  });
   it('keeps simultaneous instances of the same template in different lanes independent', async () => {
     const source = fixture();
     source.definition.slots.push({ id: 'score', name: 'Score', order: 1 });

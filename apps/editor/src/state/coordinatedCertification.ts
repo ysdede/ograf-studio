@@ -1,4 +1,139 @@
 import type { TransitionLogicDefinition, TransitionLogicState } from '@ograf-editor/scene-model';
+import type { CoordinatedPlayoutSnapshot } from '@ograf-editor/ograf-types';
+
+/** This Studio-specific gate checks execution success in addition to the OGraf payload validator. */
+export function coordinatedCertificationSuccessErrors(payload: unknown): string[] {
+  return payload &&
+    typeof payload === 'object' &&
+    (payload as { statusCode?: unknown }).statusCode === 200
+    ? []
+    : ['Expected successful statusCode 200.'];
+}
+
+export function coordinatedCertificationStateErrors(
+  expected: Readonly<Record<string, string | null>>,
+  snapshot: CoordinatedPlayoutSnapshot | null,
+): string[] {
+  if (!snapshot) return ['Coordinated runtime did not expose its actual playout state.'];
+  const errors: string[] = [];
+  if (!snapshot.loaded) errors.push('Coordinated runtime is not loaded.');
+  if (snapshot.error) errors.push(`Coordinated runtime failed: ${snapshot.error}`);
+  for (const [id, stateId] of Object.entries(expected)) {
+    const slot = snapshot.slots[id];
+    if (!slot) {
+      errors.push(`Startup lane ${id} is missing.`);
+      continue;
+    }
+    if ((slot.current?.stateId ?? null) !== stateId || slot.pending || slot.transition)
+      errors.push(
+        `Startup lane ${id} did not settle ${stateId === null ? 'Off' : `on state ${stateId}`}.`,
+      );
+  }
+  return errors;
+}
+
+/** A settled baseline must actually be witnessed; later authored Rules may then change it. */
+export function createCoordinatedStartupEvidence(
+  expected: Readonly<Record<string, string | null>>,
+) {
+  let entered = false;
+  return {
+    get entered() {
+      return entered;
+    },
+    observe(snapshot: CoordinatedPlayoutSnapshot | null) {
+      if (!coordinatedCertificationStateErrors(expected, snapshot).length) entered = true;
+    },
+    errors(snapshot: CoordinatedPlayoutSnapshot | null): string[] {
+      return coordinatedCertificationStateErrors(entered ? {} : expected, snapshot);
+    },
+  };
+}
+
+/** Wall-clock frame/transport progression is excluded; retained output and preparation must match. */
+export function coordinatedCertificationOutputIdentity(
+  snapshot: CoordinatedPlayoutSnapshot,
+): string {
+  return JSON.stringify({
+    slots: snapshot.slots,
+    prepared: snapshot.prepared,
+    error: snapshot.error,
+  });
+}
+
+/** Follow actual startup transitions, never an unrelated recipe or a later timer/Rules horizon. */
+export function coordinatedCertificationNextTransitionFrame(
+  snapshot: CoordinatedPlayoutSnapshot | null,
+): number | null {
+  if (!snapshot || snapshot.error) return null;
+  const boundaries = Object.values(snapshot.slots).flatMap((slot) =>
+    slot.transition &&
+    Number.isFinite(slot.transition.endFrame) &&
+    slot.transition.endFrame > snapshot.frame
+      ? [slot.transition.endFrame]
+      : [],
+  );
+  return boundaries.length ? Math.min(...boundaries) : null;
+}
+
+export function coordinatedCertificationRejectionErrors(
+  payload: unknown,
+  before: CoordinatedPlayoutSnapshot | null,
+  after: CoordinatedPlayoutSnapshot | null,
+): string[] {
+  const status =
+    payload && typeof payload === 'object'
+      ? (payload as { statusCode?: unknown }).statusCode
+      : undefined;
+  const errors =
+    typeof status === 'number' && status >= 400
+      ? []
+      : ['Conflicting Play did not return an explicit error status.'];
+  if (!before || !after) errors.push('Could not inspect output before and after conflicting Play.');
+  else if (
+    coordinatedCertificationOutputIdentity(before) !== coordinatedCertificationOutputIdentity(after)
+  )
+    errors.push('Conflicting Play changed retained output or resource preparation.');
+  return errors;
+}
+
+/** Invalid complete intents exercise admission without changing the graph or its validators. */
+export function coordinatedCertificationConflicts(definition: TransitionLogicDefinition) {
+  const baseline = Object.fromEntries(definition.slots.map((slot) => [slot.id, null])) as Record<
+    string,
+    string | null
+  >;
+  const cases = new Map<string, { name: string; states: Record<string, string | null> }>();
+  const first = (id: string) => definition.states.find((state) => state.slotId === id);
+  const add = (name: string, states: Record<string, string | null>) => {
+    const value = { ...baseline, ...states };
+    cases.set(JSON.stringify(value), { name, states: value });
+  };
+  for (const slot of definition.slots) {
+    const state = first(slot.id);
+    if (!state) continue;
+    for (const parent of slot.admission?.requireOnSlotIds ?? [])
+      add(`${slot.name} with required lane ${parent} Off`, { [slot.id]: state.id, [parent]: null });
+    for (const blocked of slot.admission?.blockWhileActiveSlotIds ?? []) {
+      const blocker = first(blocked);
+      if (blocker)
+        add(`${slot.name} with blocking lane ${blocked} On`, {
+          [slot.id]: state.id,
+          [blocked]: blocker.id,
+        });
+    }
+  }
+  for (const state of definition.states)
+    for (const out of state.takeOutSlotIds ?? []) {
+      const other = first(out);
+      if (other)
+        add(`${state.name} with takeover target ${out} On`, {
+          [state.slotId]: state.id,
+          [out]: other.id,
+        });
+    }
+  return [...cases.values()];
+}
 
 /** Each case starts Off and establishes only explicit required lanes before the target Take. */
 export function coordinatedCertificationCases(definition: TransitionLogicDefinition) {

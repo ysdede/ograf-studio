@@ -1960,12 +1960,17 @@ describe('Take admission and completed dependency barriers', () => {
     await slotTake(graphic, 'header', 'header');
     expect(graphic.getPlayoutSnapshot().slots.header!.current?.stateId).toBe('header');
   });
-  it('still permits editing an Off lane without admitting it and rejects generic Play before intent changes', async () => {
+  it('permits editing Off lanes but rejects a selected child whose parent is explicitly Off', async () => {
     const graphic = await create('realtime', admissionDescriptor());
     expect(
       (
         await graphic.updateAction({
-          data: { slots: { header: { data: { headline: 'Next source' } } } },
+          data: {
+            slots: {
+              main: { stateId: null },
+              header: { stateId: 'header', data: { headline: 'Next source' } },
+            },
+          },
         })
       ).statusCode,
     ).toBe(200);
@@ -2033,5 +2038,389 @@ describe('Take admission and completed dependency barriers', () => {
       headline: 'EDITED',
       color: '#D49B22',
     });
+  });
+});
+
+describe('coordinated Play transactions and dependency stages', () => {
+  const phase = (graphic: CoordinatedGraphicElement, id: string) => {
+    const slot = graphic.getPlayoutSnapshot().slots[id]!;
+    return slot.transition ? (slot.incoming ? 'entering' : 'leaving') : slot.current ? 'on' : 'off';
+  };
+  const normalData = {
+    slots: {
+      main: { stateId: 'headline' },
+      subline: { stateId: 'subline' },
+      header: { stateId: 'header' },
+      alert: { stateId: null },
+    },
+  };
+  async function selectNormal(graphic: CoordinatedGraphicElement, resource?: string) {
+    expect(
+      await graphic.updateAction({
+        data: resource
+          ? {
+              ...normalData,
+              slots: { ...normalData.slots, header: { stateId: 'header', data: { resource } } },
+            }
+          : normalData,
+      }),
+    ).toEqual({ statusCode: 200 });
+  }
+  async function settleWork() {
+    for (let i = 0; i < 5; i++) await flush();
+  }
+
+  it('starts prerequisites first and awaits their On boundary before starting selected dependents', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await selectNormal(graphic);
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    expect(phase(graphic, 'main')).toBe('entering');
+    expect(graphic.getPlayoutSnapshot().slots.header!.pending).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.subline!.pending).toBeNull();
+    await tick(19);
+    await settleWork();
+    expect(graphic.getPlayoutSnapshot().slots.header!.current).toBeNull();
+    await tick(20);
+    await settleWork();
+    expect(phase(graphic, 'main')).toBe('on');
+    expect(phase(graphic, 'header')).toBe('entering');
+    expect(phase(graphic, 'subline')).toBe('entering');
+    await tick(40);
+    await settleWork();
+    expect(await play).toEqual({ statusCode: 200, currentStep: 0 });
+    expect(phase(graphic, 'header')).toBe('on');
+    expect(phase(graphic, 'subline')).toBe('on');
+  });
+
+  it('collapses the same dependency stages under skipAnimation without advancing the clock', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await selectNormal(graphic);
+    expect(await graphic.playAction({ goto: 0, skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+    expect(graphic.getPlayoutSnapshot().frame).toBe(0);
+    for (const id of ['main', 'header', 'subline']) expect(phase(graphic, id)).toBe('on');
+    const hosts = mock.mounts.filter((mount) => !mount.disposed);
+    expect(await graphic.playAction({ goto: 0, skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+    expect(mock.mounts.filter((mount) => !mount.disposed)).toEqual(hosts);
+  });
+
+  it('keeps real-time dependency stages on their exact virtual boundaries when a frame is skipped', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await selectNormal(graphic);
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    await tick(40);
+    await settleWork();
+    expect(phase(graphic, 'header')).toBe('on');
+    expect(phase(graphic, 'subline')).toBe('on');
+    expect(await play).toEqual({ statusCode: 200, currentStep: 0 });
+  });
+
+  it('coalesces overlapping frame callbacks without rewinding or shifting child start times', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await selectNormal(graphic);
+    const frames: number[] = [];
+    const unsubscribe = graphic.subscribePlayout((snapshot) => frames.push(snapshot.frame));
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    for (const frame of [40, 60, 80])
+      for (const player of mock.players) if (!player.disposed) player.renderFrame(frame);
+    await settleWork();
+    expect(await play).toEqual({ statusCode: 200, currentStep: 0 });
+    expect(graphic.getPlayoutSnapshot().frame).toBe(80);
+    expect(frames.every((frame, index) => !index || frame >= frames[index - 1]!)).toBe(true);
+    const childTake = graphic
+      .getRecordedActions()
+      .find(
+        (entry) =>
+          entry.action.type === 'customAction' &&
+          (entry.action.params as { payload?: { slotId?: string } }).payload?.slotId === 'header',
+      );
+    expect(childTake?.timestamp).toBe(400);
+    unsubscribe();
+  });
+
+  it('keeps a Clear authoritative while a skipped-frame barrier advance is pending', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await selectNormal(graphic);
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    for (const player of mock.players) if (!player.disposed) player.renderFrame(40);
+    const clear = graphic.customAction({ id: 'transition.clear', payload: {} });
+    for (const player of mock.players) if (!player.disposed) player.renderFrame(80);
+    expect(await clear).toEqual({ statusCode: 200 });
+    await settleWork();
+    expect(await play).toMatchObject({ statusCode: 409 });
+    expect(graphic.getPlayoutSnapshot().frame).toBe(80);
+    for (const id of ['main', 'header', 'subline']) expect(phase(graphic, id)).toBe('off');
+    expect(graphic.getPlayoutSnapshot().error).toBeNull();
+  });
+
+  it('rejects internally conflicting batches before changing working output, controls, or hosts', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await selectNormal(graphic);
+    await graphic.playAction({ goto: 0, skipAnimation: true });
+    await graphic.updateAction({ data: { slots: { alert: { stateId: 'breaking' } } } });
+    const before = graphic.getPlayoutSnapshot(),
+      hosts = mock.mounts.length;
+    expect(await graphic.playAction({ goto: 0, skipAnimation: true })).toMatchObject({
+      statusCode: 550,
+    });
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+    expect(mock.mounts).toHaveLength(hosts);
+  });
+
+  it('preserves every working lane if a later dependent resource fails before commit', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await slotTake(graphic, 'bug', 'bug');
+    await selectNormal(graphic, 'broken-child');
+    const failing = pending();
+    mock.readiness.set('broken-child', failing.promise);
+    const before = graphic.getPlayoutSnapshot();
+    const play = graphic.playAction({ goto: 0, skipAnimation: true });
+    await settleWork();
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+    failing.reject(new Error('Child texture could not load'));
+    expect(await play).toMatchObject({
+      statusCode: 550,
+      statusMessage: 'Child texture could not load',
+    });
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+    expect(
+      mock.mounts.filter(
+        (mount) => !mount.disposed && mount.host.dataset.ografTransitionState === 'header',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('does not consume the OGraf On step when hidden startup resources fail', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    const failing = pending();
+    mock.readiness.set('initial-child-failure', failing.promise);
+    await selectNormal(graphic, 'initial-child-failure');
+    const first = graphic.playAction({ skipAnimation: true });
+    await settleWork();
+    failing.reject(new Error('Initial child failed'));
+    expect(await first).toMatchObject({ statusCode: 550 });
+    expect(
+      await graphic.updateAction({
+        data: { slots: { header: { data: { resource: 'fixed-child' } } } },
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(await graphic.playAction({ skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+    for (const id of ['main', 'header', 'subline']) expect(phase(graphic, id)).toBe('on');
+  });
+
+  it('waits for blockers selected Off before admitting a selected replacement and its children', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await breakingTake(graphic, true);
+    const selection = selectNormal(graphic);
+    await settleWork();
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    expect(phase(graphic, 'alert')).toBe('leaving');
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    await tick(20);
+    await settleWork();
+    await selection;
+    expect(phase(graphic, 'alert')).toBe('off');
+    expect(phase(graphic, 'main')).toBe('entering');
+    await tick(40);
+    await settleWork();
+    await tick(60);
+    await settleWork();
+    expect(await play).toEqual({ statusCode: 200, currentStep: 0 });
+  });
+
+  it('checks hidden renderer draw readiness after initial load before committing any stage', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await slotTake(graphic, 'bug', 'bug');
+    const ready = pending();
+    mock.readiness.set('late-renderer', ready.promise);
+    await selectNormal(graphic, 'late-renderer');
+    const before = graphic.getPlayoutSnapshot();
+    const play = graphic.playAction({ goto: 0, skipAnimation: true });
+    await settleWork();
+    const child = mock.mounts.find((mount) => mount.data.resource === 'late-renderer')!;
+    child.waitReady.mockImplementation(async () => {
+      throw new Error('Renderer decode failed');
+    });
+    ready.resolve();
+    expect(await play).toMatchObject({ statusCode: 550, statusMessage: 'Renderer decode failed' });
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+  });
+
+  it('cancels hidden preparation on Clear without later reviving its selected children', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    const ready = pending();
+    mock.readiness.set('slow-batch-child', ready.promise);
+    await selectNormal(graphic, 'slow-batch-child');
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    expect(await graphic.customAction({ id: 'transition.clear', payload: {} })).toEqual({
+      statusCode: 200,
+    });
+    ready.resolve();
+    expect(await play).toMatchObject({ statusCode: 409 });
+    await tick(100);
+    await settleWork();
+    expect(
+      Object.keys(graphic.getPlayoutSnapshot().slots).every((id) => phase(graphic, id) === 'off'),
+    ).toBe(true);
+  });
+
+  it('cancels future stages on Stop after the first stage has started', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await selectNormal(graphic);
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    await tick(10);
+    expect(await graphic.stopAction({ skipAnimation: true })).toEqual({ statusCode: 200 });
+    expect(await play).toMatchObject({ statusCode: 409 });
+    await tick(100);
+    await settleWork();
+    expect(graphic.getPlayoutSnapshot().slots.header!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.subline!.current).toBeNull();
+  });
+
+  it('discards a cancelled resource probe after reload without corrupting the replacement session', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    const ready = pending();
+    mock.readiness.set('old-batch-child', ready.promise);
+    await selectNormal(graphic, 'old-batch-child');
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    expect(
+      await graphic.load({ renderType: 'realtime', renderCharacteristics: {}, data: {} }),
+    ).toEqual({ statusCode: 200 });
+    expect(await graphic.playAction({ goto: 0, skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+    ready.resolve();
+    expect(await play).toMatchObject({ statusCode: 409 });
+    await tick(100);
+    await settleWork();
+    expect(phase(graphic, 'main')).toBe('on');
+    expect(graphic.getPlayoutSnapshot().slots.header!.current).toBeNull();
+    expect(graphic.getPlayoutSnapshot().slots.subline!.current).toBeNull();
+  });
+
+  it('lets a due Rules Clear cancel planned children at their parent barrier', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await selectNormal(graphic);
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    const main = mock.mounts.find(
+      (mount) => !mount.disposed && mount.host.dataset.ografTransitionState === 'headline',
+    )!;
+    main.scheduleRule!({
+      id: 'clear-parent-on-entry',
+      frame: 20,
+      data: {},
+      run: () => [{ type: 'playout', operation: 'clear', slotId: 'main' }],
+    });
+    await tick(20);
+    await settleWork();
+    expect(await play).toMatchObject({ statusCode: 409 });
+    await tick(100);
+    await settleWork();
+    for (const id of ['main', 'header', 'subline']) expect(phase(graphic, id)).toBe('off');
+    expect(graphic.getPlayoutSnapshot().error).toBeNull();
+  });
+
+  it('acknowledges final On completion before an authored Played In Rule clears its own lane', async () => {
+    const graphic = await create('realtime', admissionDescriptor());
+    await graphic.updateAction({
+      data: {
+        slots: {
+          main: { stateId: 'headline' },
+          header: { stateId: null },
+          subline: { stateId: null },
+          alert: { stateId: null },
+        },
+      },
+    });
+    const play = graphic.playAction({ goto: 0 });
+    await settleWork();
+    const main = mock.mounts.find(
+      (mount) => !mount.disposed && mount.host.dataset.ografTransitionState === 'headline',
+    )!;
+    main.scheduleRule!({
+      id: 'authored-clear-after-play',
+      frame: 20,
+      data: {},
+      run: () => [{ type: 'playout', operation: 'clear', slotId: 'main' }],
+    });
+    await tick(20);
+    await settleWork();
+    expect(await play).toMatchObject({ statusCode: 200 });
+    expect(phase(graphic, 'main')).toBe('off');
+    expect(graphic.getPlayoutSnapshot().error).toBeNull();
+  });
+
+  it('also rejects conflicting direct non-realtime Play before partially replacing a normal scene', async () => {
+    const graphic = await create('non-realtime', admissionDescriptor());
+    await graphic.setActionsSchedule({
+      schedule: [
+        { timestamp: 0, action: { type: 'updateAction', params: { data: normalData } } },
+        { timestamp: 0, action: { type: 'playAction', params: { goto: 0, skipAnimation: true } } },
+      ],
+    });
+    expect(await graphic.goToTime({ timestamp: 0 })).toEqual({ statusCode: 200 });
+    expect(
+      await graphic.updateAction({ data: { slots: { alert: { stateId: 'breaking' } } } }),
+    ).toEqual({ statusCode: 200 });
+    const before = graphic.getPlayoutSnapshot();
+    expect(await graphic.playAction({ goto: 0, skipAnimation: true })).toMatchObject({
+      statusCode: 550,
+    });
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+  });
+
+  it('non-realtime Stop cancels future planned Takes rather than reviving them at a later seek frame', async () => {
+    const graphic = await create('non-realtime', admissionDescriptor());
+    await graphic.setActionsSchedule({
+      schedule: [
+        { timestamp: 0, action: { type: 'updateAction', params: { data: normalData } } },
+        { timestamp: 0, action: { type: 'playAction', params: { goto: 0 } } },
+        { timestamp: 200, action: { type: 'stopAction', params: { skipAnimation: true } } },
+      ],
+    });
+    expect(await graphic.goToTime({ timestamp: 2000 })).toEqual({ statusCode: 200 });
+    for (const id of ['main', 'header', 'subline']) expect(phase(graphic, id)).toBe('off');
+  });
+
+  it('replays dependency barriers on the same non-realtime timeline under forward and backward seeks', async () => {
+    const graphic = await create('non-realtime', admissionDescriptor());
+    await graphic.setActionsSchedule({
+      schedule: [
+        { timestamp: 0, action: { type: 'updateAction', params: { data: normalData } } },
+        { timestamp: 0, action: { type: 'playAction', params: { goto: 0 } } },
+      ],
+    });
+    expect(await graphic.goToTime({ timestamp: 200 })).toEqual({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().frame).toBe(10);
+    expect(phase(graphic, 'main')).toBe('entering');
+    expect(graphic.getPlayoutSnapshot().slots.header!.current).toBeNull();
+    expect(await graphic.goToTime({ timestamp: 400 })).toEqual({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().frame).toBe(20);
+    expect(phase(graphic, 'header')).toBe('entering');
+    expect(await graphic.goToTime({ timestamp: 800 })).toEqual({ statusCode: 200 });
+    const complete = graphic.getPlayoutSnapshot();
+    expect(complete.slots.header!.current ? 'on' : 'off').toBe('on');
+    expect(await graphic.goToTime({ timestamp: 100 })).toEqual({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.header!.current).toBeNull();
+    expect(await graphic.goToTime({ timestamp: 800 })).toEqual({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot()).toEqual(complete);
   });
 });

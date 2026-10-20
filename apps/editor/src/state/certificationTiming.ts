@@ -30,8 +30,10 @@ export function certificationMethodTiming(
           0,
           ...descriptor.definition.transitions.map((t) => t.durationFrames),
         );
-        // A replacement may first take several occupied lanes Out, then bring its own content In.
-        frames = longest * Math.max(1, descriptor.definition.slots.length + 1);
+        // Generic Play can finish a dependent Out cascade, then enter a whole parent chain.
+        // Other operations replace one target after their outgoing lanes have finished.
+        const lanes = descriptor.definition.slots.length;
+        frames = longest * Math.max(1, method === 'playAction' ? lanes * 2 + 1 : lanes + 1);
         if (method === 'customAction' && args.id === 'template.action') {
           const payload = args.payload as { actionId?: unknown } | undefined;
           frames = Math.max(

@@ -27,6 +27,18 @@ and [generated contracts](generated/mcp-contracts.md) for exact input shapes.
 
 ## Operator field verification
 
+For coordinated exports, discover `templateSets.transitionLogic.exportStartup`. Generated startup
+defaults select a compatible baseline, leaving prerequisite-dependent lanes Off and excluding
+conflicting state combinations.
+Custom Take form suggestions remain separate. Exported `playAction` preflights the complete
+selection and prepares resources before committing dependency-ordered stages on the shared
+playout clock. Select required parents explicitly; individual Take commands still require them
+already On. Reject conflicting batches before output changes, and verify rejected calls preserve
+on-air selections. A newer playout command supersedes unfinished stages. Test successful default
+Play, explicit parent/child startup, conflicting selections, and scheduled replay; a structurally
+valid numeric error status is not successful playback. `goto:0` reapplies the coordinator's sole
+On-air step; ordinary Play advances to Out after it.
+
 `ograf_validate_project` accepts `dataFieldUsage:true` for a browser-free, read-only field-reference
 audit. The default summary reports unreferenced fields, guide-only bindings and hidden-only bindings;
 `detail:"full"` includes all fields with their stable reference owners and authored visibility flags.

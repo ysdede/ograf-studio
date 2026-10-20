@@ -163,3 +163,13 @@ For non-realtime Devtool testing, verify the visible frame again at the same tim
 schedule edit, reload, or duration change, including a nonzero playhead. Its seek cache must allow
 the changed schedule to replay. Use the maintained Devtool load-lifecycle integration when needed;
 official schemas, validators, and lifecycle checkers remain unchanged.
+
+For a coordinated package, exercise its actual exported defaults from a fresh Off state and require
+a successful Play response plus the expected on-air lanes. Also test explicitly selected parent
+and dependent lanes, blocked/mutually replacing selections, and repeated/backward scheduled seeks.
+An invalid batch must leave on-air selections and the lifecycle step unchanged; clocks may keep
+advancing. Resource preparation must succeed before a planned batch changes working output.
+After a newer Take/Out/Stop/Clear or reload supersedes a running batch, canceled later stages must
+not return. Verify error payloads as well as rejected Promises: a numeric non-success `statusCode`
+can pass structural Devtool checks while the requested graphic never plays. Preserve independent
+validators and distinguish expected admission errors from successful startup.

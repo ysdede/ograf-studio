@@ -67,6 +67,7 @@ export * from './clockTimer';
 export * from './transitionLogic';
 export * from './transitionContentAnimation';
 export * from './transitionLogicPlanner';
+export * from './transitionLogicPlayPlan';
 export * from './presenter';
 export * from './playoutCompatibility';
 export * from './rulePlayout';
