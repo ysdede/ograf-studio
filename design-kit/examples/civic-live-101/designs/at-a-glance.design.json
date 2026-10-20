@@ -21,9 +21,7 @@
       "Operator copy",
       "Transparent video apertures and subordinate metadata"
     ],
-    "references": [
-      "design-workspaces/civic-live-101-e2e-20261004/assets/reference/reference.png"
-    ],
+    "references": ["design-workspaces/civic-live-101-e2e-20261004/assets/reference/reference.png"],
     "visualReview": [
       "Compare selected asset silhouette, colors, video apertures and exact default copy to image.",
       "Review IN/HOLD/UPDATE/OUT, loaded fonts, transparent endpoints and roundtrip."
@@ -42,9 +40,7 @@
     "updateTransitionFrames": 8
   },
   "lifecycle": {
-    "steps": [
-      "On air"
-    ],
+    "steps": ["On air"],
     "transitions": [
       {
         "durationFrames": 24,
@@ -79,10 +75,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -109,10 +102,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -824,9 +814,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_heading"
-              ],
+              "sourcePath": ["at_a_glance_heading"],
               "targetProperty": "content"
             }
           ]
@@ -837,9 +825,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_topic_0"
-              ],
+              "sourcePath": ["at_a_glance_topic_0"],
               "targetProperty": "content"
             }
           ]
@@ -850,9 +836,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_description_0"
-              ],
+              "sourcePath": ["at_a_glance_description_0"],
               "targetProperty": "content"
             }
           ]
@@ -863,9 +847,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_topic_1"
-              ],
+              "sourcePath": ["at_a_glance_topic_1"],
               "targetProperty": "content"
             }
           ]
@@ -876,9 +858,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_description_1"
-              ],
+              "sourcePath": ["at_a_glance_description_1"],
               "targetProperty": "content"
             }
           ]
@@ -889,9 +869,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_topic_2"
-              ],
+              "sourcePath": ["at_a_glance_topic_2"],
               "targetProperty": "content"
             }
           ]
@@ -902,9 +880,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_description_2"
-              ],
+              "sourcePath": ["at_a_glance_description_2"],
               "targetProperty": "content"
             }
           ]
@@ -915,9 +891,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_topic_3"
-              ],
+              "sourcePath": ["at_a_glance_topic_3"],
               "targetProperty": "content"
             }
           ]
@@ -928,9 +902,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_description_3"
-              ],
+              "sourcePath": ["at_a_glance_description_3"],
               "targetProperty": "content"
             }
           ]
@@ -941,9 +913,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_topic_4"
-              ],
+              "sourcePath": ["at_a_glance_topic_4"],
               "targetProperty": "content"
             }
           ]
@@ -954,9 +924,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "at_a_glance_description_4"
-              ],
+              "sourcePath": ["at_a_glance_description_4"],
               "targetProperty": "content"
             }
           ]
@@ -2079,585 +2047,457 @@
       "id": "at-a-glance-card-hold",
       "layer": "at-a-glance-card",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-card-transparent",
       "layer": "at-a-glance-card",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-top-navy-hold",
       "layer": "at-a-glance-top-navy",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-top-navy-transparent",
       "layer": "at-a-glance-top-navy",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-brand-civic-hold",
       "layer": "at-a-glance-brand-civic",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-brand-civic-transparent",
       "layer": "at-a-glance-brand-civic",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-brand-live-red-hold",
       "layer": "at-a-glance-brand-live-red",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-brand-live-red-transparent",
       "layer": "at-a-glance-brand-live-red",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-brand-live-hold",
       "layer": "at-a-glance-brand-live",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-brand-live-transparent",
       "layer": "at-a-glance-brand-live",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-heading-hold",
       "layer": "at-a-glance-heading",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-heading-transparent",
       "layer": "at-a-glance-heading",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-0-hold",
       "layer": "at-a-glance-row-rule-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-0-transparent",
       "layer": "at-a-glance-row-rule-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-0-hold",
       "layer": "at-a-glance-topic-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-0-transparent",
       "layer": "at-a-glance-topic-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-0-hold",
       "layer": "at-a-glance-description-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-0-transparent",
       "layer": "at-a-glance-description-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-separator-0-hold",
       "layer": "at-a-glance-separator-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-separator-0-transparent",
       "layer": "at-a-glance-separator-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-1-hold",
       "layer": "at-a-glance-row-rule-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-1-transparent",
       "layer": "at-a-glance-row-rule-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-1-hold",
       "layer": "at-a-glance-topic-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-1-transparent",
       "layer": "at-a-glance-topic-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-1-hold",
       "layer": "at-a-glance-description-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-1-transparent",
       "layer": "at-a-glance-description-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-separator-1-hold",
       "layer": "at-a-glance-separator-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-separator-1-transparent",
       "layer": "at-a-glance-separator-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-2-hold",
       "layer": "at-a-glance-row-rule-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-2-transparent",
       "layer": "at-a-glance-row-rule-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-2-hold",
       "layer": "at-a-glance-topic-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-2-transparent",
       "layer": "at-a-glance-topic-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-2-hold",
       "layer": "at-a-glance-description-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-2-transparent",
       "layer": "at-a-glance-description-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-separator-2-hold",
       "layer": "at-a-glance-separator-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-separator-2-transparent",
       "layer": "at-a-glance-separator-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-3-hold",
       "layer": "at-a-glance-row-rule-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-3-transparent",
       "layer": "at-a-glance-row-rule-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-3-hold",
       "layer": "at-a-glance-topic-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-3-transparent",
       "layer": "at-a-glance-topic-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-3-hold",
       "layer": "at-a-glance-description-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-3-transparent",
       "layer": "at-a-glance-description-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-separator-3-hold",
       "layer": "at-a-glance-separator-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-separator-3-transparent",
       "layer": "at-a-glance-separator-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-4-hold",
       "layer": "at-a-glance-row-rule-4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-row-rule-4-transparent",
       "layer": "at-a-glance-row-rule-4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-4-hold",
       "layer": "at-a-glance-topic-4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-topic-4-transparent",
       "layer": "at-a-glance-topic-4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-4-hold",
       "layer": "at-a-glance-description-4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-description-4-transparent",
       "layer": "at-a-glance-description-4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "at-a-glance-reveal-width",
       "layer": "at-a-glance-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 509.25,
       "tolerance": 0.001
@@ -2666,11 +2506,7 @@
       "id": "at-a-glance-native-left",
       "layer": "at-a-glance-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 1270,
       "tolerance": 0.001
@@ -2766,9 +2602,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_heading",
@@ -2779,9 +2613,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_topic_0",
@@ -2792,9 +2624,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_description_0",
@@ -2805,9 +2635,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_topic_1",
@@ -2818,9 +2646,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_description_1",
@@ -2831,9 +2657,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_topic_2",
@@ -2844,9 +2668,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_description_2",
@@ -2857,9 +2679,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_topic_3",
@@ -2870,9 +2690,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_description_3",
@@ -2883,9 +2701,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_topic_4",
@@ -2896,9 +2712,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/at_a_glance_description_4",
@@ -2909,9 +2723,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     }
   ],
   "runtimeCases": {

@@ -16,6 +16,7 @@ Each decision records one `CompiledLayer` member. Each decision names its option
 status.
 
 ### `id`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `3046801a00cfd5fd022260ff28080d070925c573443a89e554609181304f1a48`
@@ -27,6 +28,7 @@ status.
   - Does not establish downstream identity stability across editing sessions.
 
 ### `isVisible`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `d9358f2df4553513583d3bda391b9b12259cf9f7a3e3d84560a8145c2ab1acfa`
@@ -38,6 +40,7 @@ status.
   - No runtime visibility sampling assertion here.
 
 ### `blendMode`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `103eee87083de8cfed0b2e7394704c63c3a93bb0618103fb6616f8e9fb05186c`
@@ -49,6 +52,7 @@ status.
   - Does not verify browser compositing or every blend mode.
 
 ### `element`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `aaa6cb4798312f1732ea40ef268f6687d7114c27ab523304f19ced4cd7898ac7`
@@ -64,6 +68,7 @@ status.
   - This draft makes no exhaustive element-family claim.
 
 ### `effects`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `aee2e140d2d9d7801d12ff50f7431bed8278be62e50069e863acedd8d2327e5b`
@@ -75,6 +80,7 @@ status.
   - Does not cover every ordered effect-stack branch or renderer output.
 
 ### `keyframes`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `295bcf4253ba4f24ef96a91773196e3346e1b2edb6270e65e0ff0b5c5f50f8fc`
@@ -86,6 +92,7 @@ status.
   - This draft makes no exhaustive transform interpolation or runtime seeking claim.
 
 ### `animationTracks`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `75276a90241740fff79ee741759df1988f798e8e0fd6e35abcba4e03e77660eb`
@@ -99,6 +106,7 @@ status.
   - It does not exercise every animatable property.
 
 ### `loop`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `6eceda6ff187a8ea35acbe60ec679af7549b7175e9cccabc818358d1fb5a5486`
@@ -111,6 +119,7 @@ status.
   - Runtime loop execution is outside this candidate's claim.
 
 ### `lighting`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `b648f1a966e28b59189c879521ca5e589d5af06f633d4c3e9fc4e8809ab01fbb`
@@ -125,6 +134,7 @@ status.
   - This draft adds no new direct assertion here.
 
 ### `bindings`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `c2e334a243a7b5a80fb0695acd0885e59ff3135e05247921b4d3e8f6053cb7a3`
@@ -137,6 +147,7 @@ status.
   - Does not prove live binding application in the packaged runtime.
 
 ### `binding`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `unsupported-internal`
 - **Signature SHA-256:** `4aed870847d655bfeb16c2cc209d7464311cce0f55a6581f7ef45650e386d7a4`
@@ -152,6 +163,7 @@ status.
   - Compatibility use is not a claim that this compiler emits it.
 
 ### `visualRules`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `fe44ecf3d07c1783ddecfe21c1c6d52e3de8c2bfe0962fdf1786cd4eda119e37`
@@ -163,6 +175,7 @@ status.
   - Does not verify runtime event timing or action execution.
 
 ### `clipParentId`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `6a9805786b7f9bd848789a9e10fb73cb731b9ae1360c8406f72f56a1480000af`
@@ -176,6 +189,7 @@ status.
   - This draft makes no mask or clipping pixel output claim.
 
 ### `layoutParentId`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `70502cc602722db8eddc8418b010561d746defc0e15be67bc6ff5360de95525d`
@@ -189,6 +203,7 @@ status.
   - No runtime layout geometry assertion in this compiler fixture.
 
 ### `autoLayout`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `393d693155438eedb33795723469698a64639f1ca909ec1d248d29a3496d0b1c`
@@ -201,6 +216,7 @@ status.
   - It is not proof of all flow arrangements or renderer geometry.
 
 ### `updateTransition`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `c27f2699a9b18a8edad4d6a6f57cfe63859f0e5fd9164cf72deabb0417323fd5`
@@ -212,6 +228,7 @@ status.
   - No populated transition conversion or runtime animation assertion in this fixture.
 
 ### `motionPath`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `ae9303a735574ddb15148e1df4bd5d039e32d3a20b6aff4ab8dd07ee8fe5ca65`
@@ -223,6 +240,7 @@ status.
   - Does not verify path-following runtime sampling or path geometry.
 
 ### `isMaskOnly`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `bfb1443a1b8ac5687f4c6038b4eb1413d48866fc0c4d02ceeca428384ff0dece`
@@ -234,6 +252,7 @@ status.
   - No renderer suppression behavior is asserted here.
 
 ### `mask`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `c44671a0d5f9845e8aeec6eb6c7dec5c4502ae3397e3f554282f2272eb3f0038`
@@ -246,6 +265,7 @@ status.
   - Does not prove source existence validation.
 
 ### `collectionItem`
+
 - **Options:** `compiler-managed-output`, `unsupported-internal`
 - **Proposed status:** `compiler-managed-output`
 - **Signature SHA-256:** `d2b370e5b77294db443228dd2c83319a3038280bb092832ae8dbfca6c115c04a`

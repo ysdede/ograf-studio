@@ -1,10 +1,6 @@
 # OGraf Studio feature evidence matrix
 
-This matrix records the source evidence and coverage status for each OGraf Studio feature family.
-
-**Done when:** each feature family shows its operations, its stage status and its evidence or limit.
-
-Studio 0.23.0-rc.1 · commit ee1454cebf630d70cf5bdb72e06a9b825a620945 · source digest b6079acb7ff818b0773387c23b601da3eb09cf53781bfcff6f019d5a98d2f120
+Studio 0.23.0-rc.1 · commit 41b4afadd4780a4cda6342b2552be26f57d04768 · source digest 95b3eb6846343b1233e0830545eaff261b29d8ab636665b80664b20610efa9fd
 
 Generated declarations describe source/schema shape only. They do not establish editor, persistence, export, playback, certification or round-trip behavior.
 
@@ -12,14 +8,14 @@ Generated declarations describe source/schema shape only. They do not establish 
 
 ### visualStructure
 
-This family covers composition, layer ordering, grouping, guides, layout, transforms and timeline organization.
+Composition, layer ordering, grouping, guides, layout, transforms and timeline organization.
 
 Operations in reviewed slice: `add_canvas_guide`, `create_timeline_group`, `group_layers`, `remove_canvas_guide`, `remove_layer`, `rename_layer`, `rename_timeline_group`, `reorder_layers`, `set_composition`, `set_composition_layout`, `set_layer_flags`, `set_layer_layout`, `set_layer_semantics`, `set_timeline_group_color`, `ungroup_layers`, `ungroup_timeline_group`, `update_canvas_guide`, `update_transform`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/visual-structure-elements.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/visual-structure-elements.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -27,17 +23,18 @@ Operations in reviewed slice: `add_canvas_guide`, `create_timeline_group`, `grou
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for visualStructure.
 
 ### elements
 
-This family covers native rectangle, ellipse, text, image, path, pattern, image-sequence and Lottie elements. Its recipes expand into editable layers.
+Native rectangle, ellipse, text, image, path, pattern, image-sequence and Lottie elements; recipes expand into editable layers.
 
 Operations in reviewed slice: `add_layer`, `create_bug`, `create_clock`, `create_lower_third`, `create_scoreboard`, `create_ticker`, `update_element`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/visual-structure-elements.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/visual-structure-elements.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -45,6 +42,7 @@ Operations in reviewed slice: `add_layer`, `create_bug`, `create_clock`, `create
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for elements.
 
 ### typography
 
@@ -54,8 +52,8 @@ Operations in reviewed slice: `add_layer`, `update_element`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/typography.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/typography.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -63,17 +61,18 @@ Operations in reviewed slice: `add_layer`, `update_element`
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for typography.
 
 ### paintEffects
 
-Scene types and operation schemas model element paints, strokes, effects and blend behavior.
+Element paints, strokes, effects and blend behavior are modeled in scene types and operation schemas.
 
 Operations in reviewed slice: `add_effect`, `add_layer`, `duplicate_effect`, `remove_effect`, `reorder_effects`, `update_effect`, `update_effects`, `update_element`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/paint-effects.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/paint-effects.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -81,17 +80,18 @@ Operations in reviewed slice: `add_effect`, `add_layer`, `duplicate_effect`, `re
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for paintEffects.
 
 ### brandKit
 
-Design tokens and style packs support reusable paint and style decisions. Their references are authoring metadata.
+Design tokens and style packs support reusable paint and style decisions; references are authoring metadata.
 
 Operations in reviewed slice: `apply_style_pack`, `bind_design_token`, `remove_design_token`, `remove_style_pack`, `set_design_system_name`, `unbind_design_token`, `upsert_design_token`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/brand-kit.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/brand-kit.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -99,6 +99,7 @@ Operations in reviewed slice: `apply_style_pack`, `bind_design_token`, `remove_d
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for brandKit.
 
 ### data
 
@@ -108,8 +109,8 @@ Operations in reviewed slice: `add_data_field`, `remove_data_field`, `set_layer_
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/data-bindings.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/data-bindings.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -117,6 +118,7 @@ Operations in reviewed slice: `add_data_field`, `remove_data_field`, `set_layer_
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for data.
 
 ### repeatedData
 
@@ -126,8 +128,8 @@ Operations in reviewed slice: `create_repeater`, `create_runtime_collection`, `d
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/repetition-layout.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/repetition-layout.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -135,17 +137,18 @@ Operations in reviewed slice: `create_repeater`, `create_runtime_collection`, `d
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for repeatedData.
 
 ### timelineMotion
 
-Native authoring operations represent lifecycle steps, property tracks, easing, loops and motion.
+Lifecycle steps, property tracks, easing, loops and motion are represented by native authoring operations.
 
 Operations in reviewed slice: `add_lifecycle_step`, `apply_animation_preset`, `duplicate_group`, `move_lifecycle_keyframe`, `move_property_key`, `remove_layer_loop`, `remove_lifecycle_step`, `remove_property_key`, `rename_lifecycle_keyframe`, `retime_animation_phase`, `set_composition`, `set_layer_layout`, `set_layer_loop`, `set_layer_motion`, `set_loop_property_track`, `set_property_key`, `set_property_key_easing`, `set_property_track`, `set_transition`, `stagger_property_track`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/timeline-motion.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/timeline-motion.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -156,14 +159,14 @@ Coverage gaps:
 
 ### rulesActions
 
-The scene model represents visual rules and custom actions as native behavior. Their execution semantics require runtime evidence.
+Visual rules and custom actions are modeled as native scene behavior; execution semantics require runtime evidence.
 
 Operations in reviewed slice: `add_custom_action`, `remove_custom_action`, `set_layer_visual_rules`, `update_custom_action`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/rules-actions.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/rules-actions.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -171,6 +174,7 @@ Operations in reviewed slice: `add_custom_action`, `remove_custom_action`, `set_
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for rulesActions.
 
 ### assetsMedia
 
@@ -180,8 +184,8 @@ Operations in reviewed slice: `add_asset`, `add_media_cue`, `remove_asset`, `rem
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/assets-media.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/assets-media.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -189,6 +193,7 @@ Operations in reviewed slice: `add_asset`, `add_media_cue`, `remove_asset`, `rem
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for assetsMedia.
 
 ### advancedRendering
 
@@ -198,8 +203,8 @@ Operations in reviewed slice: `edit_path`, `remove_animation_preset_plugin`, `re
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/advanced-rendering.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/advanced-rendering.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -207,17 +212,18 @@ Operations in reviewed slice: `edit_path`, `remove_animation_preset_plugin`, `re
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for advancedRendering.
 
 ### delivery
 
-Project metadata and declared save, validation, certification and package-export tools exist. This file makes no live artifact claim.
+Project metadata and declared save, validation, certification and package-export tools exist; no live artifact claim is made.
 
 Operations in reviewed slice: `set_project_metadata`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
-| source | source-backed | This row cites the model declaration and a relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/delivery.test.ts`) |
-| mcp | schema-exposed | The MCP schema exposes the operation shape. This does not assert a live server or session call. (`packages/agent-tools/src/schemas.ts`) |
+| source | source-backed | Model declaration and relevant test-file reference. This records neither test execution nor editor behavior/playback. (`packages/scene-model/src/types.ts`, `scripts/design-kit/delivery.test.ts`) |
+| mcp | schema-exposed | Operation shape is exposed by the MCP schema; this does not assert a live server/session call. (`packages/agent-tools/src/schemas.ts`) |
 | editor | unverified | Current editor interaction and resulting state have not been captured for this family. |
 | persistence | unverified | No identified current .ogs artifact is attached as evidence. |
 | compileExport | unverified | No current compile/export artifact or certification result is attached. |
@@ -225,6 +231,7 @@ Operations in reviewed slice: `set_project_metadata`
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
+- guide: No guide contains a family-specific field/source section for delivery.
 
 ## Native source inventory
 
@@ -359,4 +366,4 @@ MCP operation declarations: 90
 Capabilities missing an overlay decision: none
 Overlay decisions stale against source: none
 
-This matrix reports current-family guides, examples and tests independently above. A broad file-name match only indexes candidate evidence. Review that match before you treat it as complete.
+Current-family guides, examples, and tests are reported independently above. A broad file-name match only indexes candidate evidence and must receive review before being treated as complete.

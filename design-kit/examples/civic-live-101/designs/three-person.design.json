@@ -21,9 +21,7 @@
       "Operator copy",
       "Transparent video apertures and subordinate metadata"
     ],
-    "references": [
-      "design-workspaces/civic-live-101-e2e-20261004/assets/reference/reference.png"
-    ],
+    "references": ["design-workspaces/civic-live-101-e2e-20261004/assets/reference/reference.png"],
     "visualReview": [
       "Compare selected asset silhouette, colors, video apertures and exact default copy to image.",
       "Review IN/HOLD/UPDATE/OUT, loaded fonts, transparent endpoints and roundtrip."
@@ -42,9 +40,7 @@
     "updateTransitionFrames": 8
   },
   "lifecycle": {
-    "steps": [
-      "On air"
-    ],
+    "steps": ["On air"],
     "transitions": [
       {
         "durationFrames": 24,
@@ -79,10 +75,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -109,10 +102,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -814,9 +804,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "three_person_top_slogan"
-              ],
+              "sourcePath": ["three_person_top_slogan"],
               "targetProperty": "content"
             }
           ]
@@ -827,9 +815,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "three_person_person_0"
-              ],
+              "sourcePath": ["three_person_person_0"],
               "targetProperty": "content"
             }
           ]
@@ -840,9 +826,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "three_person_role_0"
-              ],
+              "sourcePath": ["three_person_role_0"],
               "targetProperty": "content"
             }
           ]
@@ -853,9 +837,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "three_person_person_1"
-              ],
+              "sourcePath": ["three_person_person_1"],
               "targetProperty": "content"
             }
           ]
@@ -866,9 +848,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "three_person_role_1"
-              ],
+              "sourcePath": ["three_person_role_1"],
               "targetProperty": "content"
             }
           ]
@@ -879,9 +859,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "three_person_person_2"
-              ],
+              "sourcePath": ["three_person_person_2"],
               "targetProperty": "content"
             }
           ]
@@ -892,9 +870,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "three_person_role_2"
-              ],
+              "sourcePath": ["three_person_role_2"],
               "targetProperty": "content"
             }
           ]
@@ -1982,608 +1958,475 @@
       "id": "three-person-frame-hold",
       "layer": "three-person-frame",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-frame-transparent",
       "layer": "three-person-frame",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-outline-0-hold",
       "layer": "three-person-window-outline-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-outline-0-transparent",
       "layer": "three-person-window-outline-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-blue-outline-0-hold",
       "layer": "three-person-window-blue-outline-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-blue-outline-0-transparent",
       "layer": "three-person-window-blue-outline-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-outline-1-hold",
       "layer": "three-person-window-outline-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-outline-1-transparent",
       "layer": "three-person-window-outline-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-blue-outline-1-hold",
       "layer": "three-person-window-blue-outline-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-blue-outline-1-transparent",
       "layer": "three-person-window-blue-outline-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-outline-2-hold",
       "layer": "three-person-window-outline-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-outline-2-transparent",
       "layer": "three-person-window-outline-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-blue-outline-2-hold",
       "layer": "three-person-window-blue-outline-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-window-blue-outline-2-transparent",
       "layer": "three-person-window-blue-outline-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-brand-civic-hold",
       "layer": "three-person-brand-civic",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-brand-civic-transparent",
       "layer": "three-person-brand-civic",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-brand-live-red-hold",
       "layer": "three-person-brand-live-red",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-brand-live-red-transparent",
       "layer": "three-person-brand-live-red",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-brand-live-hold",
       "layer": "three-person-brand-live",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-brand-live-transparent",
       "layer": "three-person-brand-live",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-header-ribbon-hold",
       "layer": "three-person-header-ribbon",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-header-ribbon-transparent",
       "layer": "three-person-header-ribbon",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-top-slogan-hold",
       "layer": "three-person-top-slogan",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-top-slogan-transparent",
       "layer": "three-person-top-slogan",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-label-divider-0-hold",
       "layer": "three-person-label-divider-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-label-divider-0-transparent",
       "layer": "three-person-label-divider-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-person-0-hold",
       "layer": "three-person-person-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-person-0-transparent",
       "layer": "three-person-person-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-role-0-hold",
       "layer": "three-person-role-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-role-0-transparent",
       "layer": "three-person-role-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-strap-1-hold",
       "layer": "three-person-strap-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-strap-1-transparent",
       "layer": "three-person-strap-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-strap-accent-1-hold",
       "layer": "three-person-strap-accent-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-strap-accent-1-transparent",
       "layer": "three-person-strap-accent-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-label-divider-1-hold",
       "layer": "three-person-label-divider-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-label-divider-1-transparent",
       "layer": "three-person-label-divider-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-person-1-hold",
       "layer": "three-person-person-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-person-1-transparent",
       "layer": "three-person-person-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-role-1-hold",
       "layer": "three-person-role-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-role-1-transparent",
       "layer": "three-person-role-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-strap-2-hold",
       "layer": "three-person-strap-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-strap-2-transparent",
       "layer": "three-person-strap-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-strap-accent-2-hold",
       "layer": "three-person-strap-accent-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-strap-accent-2-transparent",
       "layer": "three-person-strap-accent-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-label-divider-2-hold",
       "layer": "three-person-label-divider-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-label-divider-2-transparent",
       "layer": "three-person-label-divider-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-person-2-hold",
       "layer": "three-person-person-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-person-2-transparent",
       "layer": "three-person-person-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-role-2-hold",
       "layer": "three-person-role-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-role-2-transparent",
       "layer": "three-person-role-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-red-corner-hold",
       "layer": "three-person-red-corner",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-red-corner-transparent",
       "layer": "three-person-red-corner",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "three-person-reveal-width",
       "layer": "three-person-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 1728.0,
       "tolerance": 0.001
@@ -2592,11 +2435,7 @@
       "id": "three-person-native-left",
       "layer": "three-person-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 96,
       "tolerance": 0.001
@@ -2692,9 +2531,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/three_person_top_slogan",
@@ -2705,9 +2542,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/three_person_person_0",
@@ -2718,9 +2553,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/three_person_role_0",
@@ -2731,9 +2564,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/three_person_person_1",
@@ -2744,9 +2575,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/three_person_role_1",
@@ -2757,9 +2586,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/three_person_person_2",
@@ -2770,9 +2597,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/three_person_role_2",
@@ -2783,9 +2608,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     }
   ],
   "runtimeCases": {

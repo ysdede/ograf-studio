@@ -7,5 +7,5 @@
   "assets": "assets",
   "runEvidence": "design-kit/reports",
   "endpoint": "http://127.0.0.1:4318/mcp",
-  "expectedSourceDigest": "4d4f292f3dffa4d9bb4992552b3afd7b0e678bce4ad5e324d105f3ebb1d5968d"
+  "expectedSourceDigest": "95b3eb6846343b1233e0830545eaff261b29d8ab636665b80664b20610efa9fd"
 }

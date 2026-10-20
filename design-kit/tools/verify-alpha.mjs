@@ -61,7 +61,19 @@ function run(command, args) {
 function readAlphaPlane(image, width, height, pixFmt) {
   const hasAlpha = /a/i.test(pixFmt ?? '');
   if (!hasAlpha) return { hasAlpha: false, plane: null };
-  const result = run('ffmpeg', ['-v', 'error', '-i', image, '-vf', 'alphaextract', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']);
+  const result = run('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    image,
+    '-vf',
+    'alphaextract',
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'gray',
+    '-',
+  ]);
   if (result.status !== 0)
     fail(`ffmpeg could not decode ${image}: ${result.stderr?.toString().trim()}`);
   const plane = result.stdout;
@@ -82,11 +94,18 @@ function main() {
   if (!fs.existsSync(image)) fail(`no image at ${image}`);
 
   const probe = run('ffprobe', [
-    '-v', 'error', '-select_streams', 'v:0',
-    '-show_entries', 'stream=width,height,pix_fmt',
-    '-of', 'json', image,
+    '-v',
+    'error',
+    '-select_streams',
+    'v:0',
+    '-show_entries',
+    'stream=width,height,pix_fmt',
+    '-of',
+    'json',
+    image,
   ]);
-  if (probe.status !== 0) fail(`ffprobe could not read ${image}: ${probe.stderr?.toString().trim()}`);
+  if (probe.status !== 0)
+    fail(`ffprobe could not read ${image}: ${probe.stderr?.toString().trim()}`);
   const stream = JSON.parse(probe.stdout.toString()).streams?.[0];
   if (!stream) fail(`no video/image stream in ${image}`);
 
@@ -147,7 +166,8 @@ function main() {
     expectation: args.expect ?? null,
     checks,
     alpha,
-    method: 'ffprobe pix_fmt for channel presence; ffmpeg alphaextract to rawvideo gray; histogram in node',
+    method:
+      'ffprobe pix_fmt for channel presence; ffmpeg alphaextract to rawvideo gray; histogram in node',
   };
 
   if (status === 'PASS') {

@@ -309,7 +309,11 @@ function update(args, studio, lock) {
 
   verify(target, args.skipTests);
   console.log(
-    JSON.stringify({ status: 'UPDATED', ...entrySummary(target, studio, lock), ...result }, null, 2),
+    JSON.stringify(
+      { status: 'UPDATED', ...entrySummary(target, studio, lock), ...result },
+      null,
+      2,
+    ),
   );
   if (result.conflicts.length) process.exitCode = 3;
 }
@@ -346,7 +350,9 @@ function provision(args, studio, lock) {
   run('bootstrap', process.execPath, [ograf, 'bootstrap', '--studio-source', studio], target);
 
   verify(target, args.skipTests);
-  console.log(JSON.stringify({ status: 'PROVISIONED', ...entrySummary(target, studio, lock) }, null, 2));
+  console.log(
+    JSON.stringify({ status: 'PROVISIONED', ...entrySummary(target, studio, lock) }, null, 2),
+  );
 }
 
 function main() {

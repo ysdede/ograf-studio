@@ -106,10 +106,16 @@ function main() {
   if (!fs.existsSync(video)) fail(`no video at ${video}`);
 
   const probe = run('ffprobe', [
-    '-v', 'error', '-count_frames',
-    '-show_entries', 'stream=codec_type,width,height,r_frame_rate,avg_frame_rate,nb_read_frames,nb_frames,codec_name',
-    '-show_entries', 'format=duration,format_name',
-    '-of', 'json', video,
+    '-v',
+    'error',
+    '-count_frames',
+    '-show_entries',
+    'stream=codec_type,width,height,r_frame_rate,avg_frame_rate,nb_read_frames,nb_frames,codec_name',
+    '-show_entries',
+    'format=duration,format_name',
+    '-of',
+    'json',
+    video,
   ]);
   if (probe.status !== 0) fail(`ffprobe could not read ${video}: ${probe.stderr?.trim()}`);
   const probed = JSON.parse(probe.stdout);
@@ -133,7 +139,11 @@ function main() {
   // A declared frame count must also agree with the declared duration and rate, or one of the three
   // is wrong: catch that here rather than trusting the container's summary.
   if (args.frames !== null && args.duration !== null && fps !== null)
-    checks.framesMatchDuration = closeEnough(frameCount, Math.round(fps * duration), Math.max(2, Math.round(fps * 0.2)));
+    checks.framesMatchDuration = closeEnough(
+      frameCount,
+      Math.round(fps * duration),
+      Math.max(2, Math.round(fps * 0.2)),
+    );
 
   const status = Object.values(checks).every(Boolean) ? 'PASS' : 'FAIL';
 
@@ -143,7 +153,10 @@ function main() {
   let sceneSeconds = [];
   if (args.contactSheet) {
     const total = args.sceneSeconds
-      ? args.sceneSeconds.split(',').map((value) => Number(value.trim())).filter(Number.isFinite)
+      ? args.sceneSeconds
+          .split(',')
+          .map((value) => Number(value.trim()))
+          .filter(Number.isFinite)
       : (() => {
           const count = 9;
           const span = duration > 0 ? duration : 1;
@@ -157,8 +170,17 @@ function main() {
     for (const [index, second] of total.entries()) {
       const tile = path.join(scratch, `tile-${String(index + 1).padStart(2, '0')}.png`);
       const grabbed = run('ffmpeg', [
-        '-v', 'error', '-y', '-ss', String(second), '-i', video, '-frames:v', '1',
-        '-vf', 'scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2',
+        '-v',
+        'error',
+        '-y',
+        '-ss',
+        String(second),
+        '-i',
+        video,
+        '-frames:v',
+        '1',
+        '-vf',
+        'scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2',
         tile,
       ]);
       if (grabbed.status === 0) tiles.push(tile);
@@ -168,15 +190,24 @@ function main() {
       const tileHeight = 360;
       const columns = Math.min(3, tiles.length);
       const layout = tiles
-        .map((_, index) => `${(index % columns) * tileWidth}_${Math.floor(index / columns) * tileHeight}`)
+        .map(
+          (_, index) =>
+            `${(index % columns) * tileWidth}_${Math.floor(index / columns) * tileHeight}`,
+        )
         .join('|');
       const sheetPath = path.resolve(args.contactSheet);
       fs.mkdirSync(path.dirname(sheetPath), { recursive: true });
       const inputs = tiles.flatMap((tile) => ['-i', tile]);
       const composed = run('ffmpeg', [
-        '-v', 'error', '-y', ...inputs,
-        '-filter_complex', `xstack=inputs=${tiles.length}:layout=${layout}`,
-        '-frames:v', '1', sheetPath,
+        '-v',
+        'error',
+        '-y',
+        ...inputs,
+        '-filter_complex',
+        `xstack=inputs=${tiles.length}:layout=${layout}`,
+        '-frames:v',
+        '1',
+        sheetPath,
       ]);
       if (composed.status === 0) contactSheet = sheetPath;
       else console.error(`[verify-video] contact sheet failed: ${composed.stderr?.trim()}`);

@@ -54,15 +54,22 @@ function stripFrontmatter(source: string): string {
   return source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
 }
 
-function projectSource(source: string): string {
+export function projectInAppSource(source: string): string {
   const banned = STRIPPED_IN_APP_GUIDANCE.map((value) => value.toLowerCase());
   return stripFrontmatter(source.replace(/\r\n?/g, '\n'))
-    .split(/\r?\n\s*\r?\n/)
+    .split(/(^```[^\n]*\n[\s\S]*?^```[^\n]*$)/m)
+    .flatMap((block) => (block.startsWith('```') ? [block] : block.split(/\n\s*\n/)))
     .filter((paragraph) => {
       const normalized = paragraph.toLowerCase();
       return !banned.some((value) => normalized.includes(value));
     })
-    .map((paragraph) => paragraph.replace(/[ \t]+/g, ' ').trim())
+    .map((paragraph) => {
+      if (paragraph.trimStart().startsWith('```')) return paragraph.trim();
+      return paragraph
+        .replace(/\[([^\]\n]+)\]\((?:\.\.?\/)[^)]+\)/g, '$1')
+        .replace(/[ \t]+/g, ' ')
+        .trim();
+    })
     .filter(Boolean)
     .join('\n\n');
 }
@@ -70,7 +77,7 @@ function projectSource(source: string): string {
 export async function generateInAppPrompt(): Promise<string> {
   const sections = await Promise.all(
     SOURCE_PATHS.map(async (path) =>
-      projectSource(await readFile(resolve(process.cwd(), path), 'utf8')),
+      projectInAppSource(await readFile(resolve(process.cwd(), path), 'utf8')),
     ),
   );
   const prompt = [PREAMBLE, ...sections].join('\n\n').trimEnd() + '\n';

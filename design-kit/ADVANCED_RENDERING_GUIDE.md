@@ -24,8 +24,7 @@ This human-facing contract states the native advanced rendering features of OGra
 - [ ] 2.3 Read `ograf_inspect_scene.pathEditing` first.
 - [ ] 2.4 Point actions need the exact returned `d` in `edit.expectedD`.
 - [ ] 2.5 Point actions need zero-based contour and node indices.
-- [ ] 2.6 These indices can change after an insert or a remove.
-      - If it fails: read the indices again after the edit.
+- [ ] 2.6 These indices can change after an insert or a remove. - If it fails: read the indices again after the edit.
 - [ ] 2.7 Geometry edits affect the whole animation, not one isolated frame.
 - [ ] 2.8 Conversion keeps compatible identity, transforms, paint, effects, links and loops.
 - [ ] 2.9 Conversion obeys documented corner-token and rounded-parent clipping constraints.
@@ -70,8 +69,7 @@ This human-facing contract states the native advanced rendering features of OGra
 - [ ] 4.7 Shader and media-rendered sources cannot supply alpha masks.
 - [ ] 4.8 Geometric path mode is the alternative when supported.
 - [ ] 4.9 Text, image-sequence and Lottie are unsupported as mask sources.
-- [ ] 4.10 Layer removal must account for consumers first.
-      - If it fails: check the source against steps 4.1 to 4.6.
+- [ ] 4.10 Layer removal must account for consumers first. - If it fails: check the source against steps 4.1 to 4.6.
 
 ## Step 5 — Set layout and parent clipping
 
@@ -191,8 +189,7 @@ This human-facing contract states the native advanced rendering features of OGra
 
 ## Step 13 — Treat ADV-001 as an untested limitation
 
-- [ ] 13.1 `design-kit/OGRAF_STUDIO_EXPERIENCE_REPORT.md` records ADV-001 as a source-traced potential limitation.
-      - That path is absent in this workspace.
+- [ ] 13.1 `design-kit/OGRAF_STUDIO_EXPERIENCE_REPORT.md` records ADV-001 as a source-traced potential limitation. - Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
 - [ ] 13.2 ADV-001 is not a reproduced defect.
 - [ ] 13.3 The rich/animated text path runs through `packages/ograf-runtime/src/shaderPaintMask.ts`.
 - [ ] 13.4 That path expects a raw text first child.
@@ -233,8 +230,5 @@ This human-facing contract states the native advanced rendering features of OGra
 - Shader fields and time/data behavior: `packages/scene-model/src/shaderFields.ts`, `shaderAnimation.ts`, `shaderParameters.ts`, `packages/ograf-runtime/src/renderElement.ts`, `runtimeBindings.ts`.
 - Lottie validation/time mapping: `packages/scene-model/src/lottie.ts`; runtime renderer: `packages/ograf-runtime/src/GraphicElement.ts`, `mediaPaintRendering.ts`; capability profile: `packages/agent-tools/src/toolRecords.ts`.
 - Generated source contract: `design-kit/generated/FIELD_GUIDE.md`, `source-types.json`, `capabilities.json`, `mcp-contracts.json`.
-- Authoring refs: `skills/ograf-authoring/references/path-editing.md`, `shaders-and-patterns.md`, `shared-lighting.md`, `tool-workflows.md`, `runtime-boundaries.md`.
-      - The first four exist in this workspace.
-      - Only `runtime-boundaries.md` is absent here. Four other kit documents cite it; none can open it.
-- Potential text-mask note: `design-kit/OGRAF_STUDIO_EXPERIENCE_REPORT.md`, ADV-001.
-      - That path is absent in this workspace.
+- Authoring refs: `skills/ograf-authoring/references/path-editing.md`, `shaders-and-patterns.md`, `shared-lighting.md`, `tool-workflows.md`, `runtime-boundaries.md`. - The first four exist in this workspace. - Only `runtime-boundaries.md` is absent here. Four other kit documents cite it; none can open it.
+- Potential text-mask note: `design-kit/OGRAF_STUDIO_EXPERIENCE_REPORT.md`, ADV-001. - Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.

@@ -6,12 +6,12 @@ This file describes the `civic-live-101` worked example.
 
 An author made thirteen timed modules from one supplied transparent style board, plus an overview.
 
-| item | value |
-| --- | --- |
-| reference | `reference.png`, 1672x941 |
-| modules | 13 in `designs/`, each on its own 1920x1080 transparent canvas |
-| overview | `graphic.design.json` reproduces the relative board placement |
-| motion | 24-frame IN, 18-frame OUT, authored and disclosed |
+| item      | value                                                          |
+| --------- | -------------------------------------------------------------- |
+| reference | `reference.png`, 1672x941                                      |
+| modules   | 13 in `designs/`, each on its own 1920x1080 transparent canvas |
+| overview  | `graphic.design.json` reproduces the relative board placement  |
+| motion    | 24-frame IN, 18-frame OUT, authored and disclosed              |
 
 ## What makes it worth reading
 

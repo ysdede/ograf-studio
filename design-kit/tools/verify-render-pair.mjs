@@ -47,8 +47,15 @@ function run(command, args) {
 
 function geometry(image) {
   const probe = run('ffprobe', [
-    '-v', 'error', '-select_streams', 'v:0',
-    '-show_entries', 'stream=width,height,pix_fmt', '-of', 'json', image,
+    '-v',
+    'error',
+    '-select_streams',
+    'v:0',
+    '-show_entries',
+    'stream=width,height,pix_fmt',
+    '-of',
+    'json',
+    image,
   ]);
   if (probe.status !== 0) fail(`ffprobe could not read ${image}`);
   const stream = JSON.parse(probe.stdout.toString()).streams?.[0];
@@ -58,7 +65,17 @@ function geometry(image) {
 
 /** Decode to raw RGBA, so the comparison never depends on container or compression details. */
 function decodeRgba(image, label) {
-  const result = run('ffmpeg', ['-v', 'error', '-i', image, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']);
+  const result = run('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    image,
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgba',
+    '-',
+  ]);
   if (result.status !== 0) fail(`ffmpeg could not decode ${label} (${image})`);
   return result.stdout;
 }
@@ -118,8 +135,16 @@ function main() {
     scope:
       'Exact comparison of decoded RGBA bytes. Identical bytes are not visual acceptance, and a ' +
       'difference count is not a fidelity score.',
-    a: { path: aPath, sha256: createHash('sha256').update(fs.readFileSync(aPath)).digest('hex'), bytes: fs.statSync(aPath).size },
-    b: { path: bPath, sha256: createHash('sha256').update(fs.readFileSync(bPath)).digest('hex'), bytes: fs.statSync(bPath).size },
+    a: {
+      path: aPath,
+      sha256: createHash('sha256').update(fs.readFileSync(aPath)).digest('hex'),
+      bytes: fs.statSync(aPath).size,
+    },
+    b: {
+      path: bPath,
+      sha256: createHash('sha256').update(fs.readFileSync(bPath)).digest('hex'),
+      bytes: fs.statSync(bPath).size,
+    },
     width: aGeom.width,
     height: aGeom.height,
     pixelCount: aGeom.width * aGeom.height,

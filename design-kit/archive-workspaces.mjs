@@ -176,7 +176,9 @@ function main() {
   const totalFiles = candidates.reduce((sum, c) => sum + c.files, 0);
   console.log(`projects root : ${projects}`);
   console.log(`archive dir   : ${archiveDir}`);
-  console.log(`candidates    : ${candidates.length} workspaces, ${totalFiles} files, ${human(total)}`);
+  console.log(
+    `candidates    : ${candidates.length} workspaces, ${totalFiles} files, ${human(total)}`,
+  );
   for (const c of candidates.sort((a, b) => b.bytes - a.bytes))
     console.log(`  ${c.name.padEnd(52)} ${human(c.bytes).padStart(9)}  ${c.files} files`);
 
@@ -201,7 +203,9 @@ function main() {
   const tarPath = path.join(archiveDir, `design-workspaces-archive-${stamp}.tar.gz`);
 
   if (!args.apply) {
-    console.log(`[archive] DRY RUN — would write ${tarPath} and remove ${candidates.length} workspaces`);
+    console.log(
+      `[archive] DRY RUN — would write ${tarPath} and remove ${candidates.length} workspaces`,
+    );
     console.log('[archive] rerun with --apply to execute');
     return;
   }
@@ -215,10 +219,13 @@ function main() {
   if (listed.status !== 0) fail('archive verification failed: tar could not list it');
   const archivedFiles = listed.stdout.split('\n').filter(Boolean).length;
   if (archivedFiles < totalFiles)
-    fail(`archive holds ${archivedFiles} entries but ${totalFiles} files were measured; keeping originals`);
+    fail(
+      `archive holds ${archivedFiles} entries but ${totalFiles} files were measured; keeping originals`,
+    );
   console.log(`verified: archive holds ${archivedFiles} entries (>= ${totalFiles} measured files)`);
 
-  for (const name of names) fs.rmSync(path.join(workspacesDir, name), { recursive: true, force: true });
+  for (const name of names)
+    fs.rmSync(path.join(workspacesDir, name), { recursive: true, force: true });
 
   const archiveBytes = fs.statSync(tarPath).size;
   const after = freeBytes(projects);

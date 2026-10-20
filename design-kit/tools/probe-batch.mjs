@@ -54,7 +54,9 @@ function deriveFrames(designPath) {
   for (const transition of transitions) {
     const frames = Number(transition?.durationFrames);
     if (!Number.isSafeInteger(frames) || frames < 0)
-      return { error: `lifecycle transition has an unusable durationFrames (${transition?.durationFrames})` };
+      return {
+        error: `lifecycle transition has an unusable durationFrames (${transition?.durationFrames})`,
+      };
     running += frames;
     boundaries.push(running);
   }
@@ -99,7 +101,7 @@ const usage = () =>
     'Usage: node probe-batch.mjs --projects <projects-root> --manifest <manifest.json> --out <dir> ' +
       '[--resume] [--force] [--continue-on-failure] [--report-dir <dir>] ' +
       '[--probe-args "<extra launcher flags>"]\n\n' +
-      'By default the frame set is derived from each design\'s lifecycle: the settle point of every\n' +
+      "By default the frame set is derived from each design's lifecycle: the settle point of every\n" +
       'step (cumulative transition durations) plus 0 and the native total, which is exactly what the\n' +
       'launcher requires when --expect-transparent is used with --frames. Pass --probe-args to\n' +
       'override the launcher flags entirely.',

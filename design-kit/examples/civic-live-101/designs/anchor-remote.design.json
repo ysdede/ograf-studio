@@ -21,9 +21,7 @@
       "Operator copy",
       "Transparent video apertures and subordinate metadata"
     ],
-    "references": [
-      "design-workspaces/civic-live-101-e2e-20261004/assets/reference/reference.png"
-    ],
+    "references": ["design-workspaces/civic-live-101-e2e-20261004/assets/reference/reference.png"],
     "visualReview": [
       "Compare selected asset silhouette, colors, video apertures and exact default copy to image.",
       "Review IN/HOLD/UPDATE/OUT, loaded fonts, transparent endpoints and roundtrip."
@@ -42,9 +40,7 @@
     "updateTransitionFrames": 8
   },
   "lifecycle": {
-    "steps": [
-      "On air"
-    ],
+    "steps": ["On air"],
     "transitions": [
       {
         "durationFrames": 24,
@@ -79,10 +75,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -109,10 +102,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -460,9 +450,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "anchor_remote_side_slogan"
-              ],
+              "sourcePath": ["anchor_remote_side_slogan"],
               "targetProperty": "content"
             }
           ]
@@ -473,9 +461,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "anchor_remote_remote_location"
-              ],
+              "sourcePath": ["anchor_remote_remote_location"],
               "targetProperty": "content"
             }
           ]
@@ -983,263 +969,205 @@
       "id": "anchor-remote-frame-hold",
       "layer": "anchor-remote-frame",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-frame-transparent",
       "layer": "anchor-remote-frame",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-window-outline-0-hold",
       "layer": "anchor-remote-window-outline-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-window-outline-0-transparent",
       "layer": "anchor-remote-window-outline-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-window-blue-outline-0-hold",
       "layer": "anchor-remote-window-blue-outline-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-window-blue-outline-0-transparent",
       "layer": "anchor-remote-window-blue-outline-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-brand-civic-hold",
       "layer": "anchor-remote-brand-civic",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-brand-civic-transparent",
       "layer": "anchor-remote-brand-civic",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-brand-live-red-hold",
       "layer": "anchor-remote-brand-live-red",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-brand-live-red-transparent",
       "layer": "anchor-remote-brand-live-red",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-brand-live-hold",
       "layer": "anchor-remote-brand-live",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-brand-live-transparent",
       "layer": "anchor-remote-brand-live",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-side-slogan-hold",
       "layer": "anchor-remote-side-slogan",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-side-slogan-transparent",
       "layer": "anchor-remote-side-slogan",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-bottom-rail-hold",
       "layer": "anchor-remote-bottom-rail",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-bottom-rail-transparent",
       "layer": "anchor-remote-bottom-rail",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-remote-red-frame-hold",
       "layer": "anchor-remote-remote-red-frame",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-remote-red-frame-transparent",
       "layer": "anchor-remote-remote-red-frame",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-remote-outline-hold",
       "layer": "anchor-remote-remote-outline",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-remote-outline-transparent",
       "layer": "anchor-remote-remote-outline",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-remote-location-hold",
       "layer": "anchor-remote-remote-location",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-remote-location-transparent",
       "layer": "anchor-remote-remote-location",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "anchor-remote-reveal-width",
       "layer": "anchor-remote-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 1729.0,
       "tolerance": 0.001
@@ -1248,11 +1176,7 @@
       "id": "anchor-remote-native-left",
       "layer": "anchor-remote-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 95,
       "tolerance": 0.001
@@ -1348,9 +1272,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/anchor_remote_side_slogan",
@@ -1361,9 +1283,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/anchor_remote_remote_location",
@@ -1374,9 +1294,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     }
   ],
   "runtimeCases": {
@@ -1392,10 +1310,7 @@
             }
           }
         ],
-        "affectedLayers": [
-          "anchor-remote-side-slogan",
-          "anchor-remote-remote-location"
-        ],
+        "affectedLayers": ["anchor-remote-side-slogan", "anchor-remote-remote-location"],
         "expect": [
           {
             "layer": "anchor-remote-side-slogan",

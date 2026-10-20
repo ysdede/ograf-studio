@@ -21,9 +21,7 @@
       "Operator copy",
       "Transparent video apertures and subordinate metadata"
     ],
-    "references": [
-      "design-workspaces/civic-live-101-e2e-20261004/assets/reference/reference.png"
-    ],
+    "references": ["design-workspaces/civic-live-101-e2e-20261004/assets/reference/reference.png"],
     "visualReview": [
       "Compare selected asset silhouette, colors, video apertures and exact default copy to image.",
       "Review IN/HOLD/UPDATE/OUT, loaded fonts, transparent endpoints and roundtrip."
@@ -42,9 +40,7 @@
     "updateTransitionFrames": 8
   },
   "lifecycle": {
-    "steps": [
-      "On air"
-    ],
+    "steps": ["On air"],
     "transitions": [
       {
         "durationFrames": 24,
@@ -79,10 +75,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -109,10 +102,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -299,9 +289,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "location_place"
-              ],
+              "sourcePath": ["location_place"],
               "targetProperty": "content"
             }
           ]
@@ -541,102 +529,79 @@
       "id": "location-plate-hold",
       "layer": "location-plate",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-plate-transparent",
       "layer": "location-plate",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-red-slash-hold",
       "layer": "location-red-slash",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-red-slash-transparent",
       "layer": "location-red-slash",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-pin-hold",
       "layer": "location-pin",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-pin-transparent",
       "layer": "location-pin",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-place-hold",
       "layer": "location-place",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-place-transparent",
       "layer": "location-place",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-reveal-width",
       "layer": "location-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 635.0,
       "tolerance": 0.001
@@ -645,11 +610,7 @@
       "id": "location-native-left",
       "layer": "location-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 96,
       "tolerance": 0.001
@@ -745,9 +706,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/location_place",
@@ -758,9 +717,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     }
   ],
   "runtimeCases": {
@@ -775,9 +732,7 @@
             }
           }
         ],
-        "affectedLayers": [
-          "location-place"
-        ],
+        "affectedLayers": ["location-place"],
         "expect": [
           {
             "layer": "location-place",

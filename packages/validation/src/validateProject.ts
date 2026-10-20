@@ -1986,8 +1986,7 @@ function validateProjectContent(project: Project): ProjectValidationResult {
     if (compositionCollectionsIntact(composition, prefix, errors))
       intactCompositions.push(composition);
   }
-  for (const composition of intactCompositions)
-    validateComposition(composition, errors, warnings);
+  for (const composition of intactCompositions) validateComposition(composition, errors, warnings);
   if (project.supportsNonRealTime) {
     for (const composition of intactCompositions) {
       if (composition.mediaCues.length > 0) {

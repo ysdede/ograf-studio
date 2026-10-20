@@ -8,13 +8,13 @@ Checked on **2026-10-01**. Official project: [EBU OGraf](https://github.com/ebu/
 
 ## Official references
 
-| Reference | Role |
-| --- | --- |
-| [Graphics specification](https://ograf.ebu.io/v1/specification/docs/Specification.html) | Normative graphic packaging, Web Component and renderer-facing behavior |
-| [Graphics manifest schema](https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json) | Normative manifest validation |
-| [Server API specification](https://ograf.ebu.io/v1/specification/docs/Specification_Server_API.html) | Controller-to-renderer service contract |
-| [Server API OpenAPI](https://github.com/ebu/ograf/blob/main/v1/specification/open-api/server-api.yaml) | Machine-readable service definitions |
-| [Official changelog](https://ograf.ebu.io/CHANGELOG.html) | Published version changes |
+| Reference                                                                                              | Role                                                                    |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| [Graphics specification](https://ograf.ebu.io/v1/specification/docs/Specification.html)                | Normative graphic packaging, Web Component and renderer-facing behavior |
+| [Graphics manifest schema](https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json)    | Normative manifest validation                                           |
+| [Server API specification](https://ograf.ebu.io/v1/specification/docs/Specification_Server_API.html)   | Controller-to-renderer service contract                                 |
+| [Server API OpenAPI](https://github.com/ebu/ograf/blob/main/v1/specification/open-api/server-api.yaml) | Machine-readable service definitions                                    |
+| [Official changelog](https://ograf.ebu.io/CHANGELOG.html)                                              | Published version changes                                               |
 
 ## What a graphic contains
 

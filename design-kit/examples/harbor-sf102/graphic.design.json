@@ -21,9 +21,7 @@
       "Operator copy",
       "Transparent video apertures and subordinate metadata"
     ],
-    "references": [
-      "design-workspaces/harbor-sf102-e2e-20261004/assets/reference/reference.png"
-    ],
+    "references": ["design-workspaces/harbor-sf102-e2e-20261004/assets/reference/reference.png"],
     "visualReview": [
       "Compare selected asset silhouette, colors, video apertures and exact default copy to image.",
       "Review IN/HOLD/UPDATE/OUT, loaded fonts, transparent endpoints and roundtrip."
@@ -42,9 +40,7 @@
     "updateTransitionFrames": 8
   },
   "lifecycle": {
-    "steps": [
-      "On air"
-    ],
+    "steps": ["On air"],
     "transitions": [
       {
         "durationFrames": 24,
@@ -391,10 +387,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -421,10 +414,7 @@
         },
         "use": {
           "kind": "font",
-          "scripts": [
-            "Latin",
-            "Turkish"
-          ],
+          "scripts": ["Latin", "Turkish"],
           "fallbackFamily": "sans-serif"
         }
       }
@@ -6433,9 +6423,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "reporter_lower_third_header_copy"
-              ],
+              "sourcePath": ["reporter_lower_third_header_copy"],
               "targetProperty": "content"
             }
           ]
@@ -6446,9 +6434,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "reporter_lower_third_name"
-              ],
+              "sourcePath": ["reporter_lower_third_name"],
               "targetProperty": "content"
             }
           ]
@@ -6459,9 +6445,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "reporter_lower_third_role"
-              ],
+              "sourcePath": ["reporter_lower_third_role"],
               "targetProperty": "content"
             }
           ]
@@ -6472,9 +6456,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "reporter_lower_third_values"
-              ],
+              "sourcePath": ["reporter_lower_third_values"],
               "targetProperty": "content"
             }
           ]
@@ -6485,9 +6467,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "community_quote_quote"
-              ],
+              "sourcePath": ["community_quote_quote"],
               "targetProperty": "content"
             }
           ]
@@ -6498,9 +6478,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "community_quote_attribution"
-              ],
+              "sourcePath": ["community_quote_attribution"],
               "targetProperty": "content"
             }
           ]
@@ -6511,9 +6489,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "our_town_title_tag_copy"
-              ],
+              "sourcePath": ["our_town_title_tag_copy"],
               "targetProperty": "content"
             }
           ]
@@ -6524,9 +6500,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "our_town_title_title"
-              ],
+              "sourcePath": ["our_town_title_title"],
               "targetProperty": "content"
             }
           ]
@@ -6537,9 +6511,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "our_town_title_subtitle"
-              ],
+              "sourcePath": ["our_town_title_subtitle"],
               "targetProperty": "content"
             }
           ]
@@ -6550,9 +6522,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "location_place"
-              ],
+              "sourcePath": ["location_place"],
               "targetProperty": "content"
             }
           ]
@@ -6563,9 +6533,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "location_region"
-              ],
+              "sourcePath": ["location_region"],
               "targetProperty": "content"
             }
           ]
@@ -6576,9 +6544,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "weather_now_header_copy"
-              ],
+              "sourcePath": ["weather_now_header_copy"],
               "targetProperty": "content"
             }
           ]
@@ -6589,9 +6555,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "weather_now_temperature"
-              ],
+              "sourcePath": ["weather_now_temperature"],
               "targetProperty": "content"
             }
           ]
@@ -6602,9 +6566,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "weather_now_condition"
-              ],
+              "sourcePath": ["weather_now_condition"],
               "targetProperty": "content"
             }
           ]
@@ -6615,9 +6577,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "weather_now_detail"
-              ],
+              "sourcePath": ["weather_now_detail"],
               "targetProperty": "content"
             }
           ]
@@ -6628,9 +6588,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_title"
-              ],
+              "sourcePath": ["five_day_forecast_title"],
               "targetProperty": "content"
             }
           ]
@@ -6641,9 +6599,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_slogan"
-              ],
+              "sourcePath": ["five_day_forecast_slogan"],
               "targetProperty": "content"
             }
           ]
@@ -6654,9 +6610,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_day_0"
-              ],
+              "sourcePath": ["five_day_forecast_day_0"],
               "targetProperty": "content"
             }
           ]
@@ -6667,9 +6621,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_high_0"
-              ],
+              "sourcePath": ["five_day_forecast_high_0"],
               "targetProperty": "content"
             }
           ]
@@ -6680,9 +6632,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_low_0"
-              ],
+              "sourcePath": ["five_day_forecast_low_0"],
               "targetProperty": "content"
             }
           ]
@@ -6693,9 +6643,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_day_1"
-              ],
+              "sourcePath": ["five_day_forecast_day_1"],
               "targetProperty": "content"
             }
           ]
@@ -6706,9 +6654,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_high_1"
-              ],
+              "sourcePath": ["five_day_forecast_high_1"],
               "targetProperty": "content"
             }
           ]
@@ -6719,9 +6665,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_low_1"
-              ],
+              "sourcePath": ["five_day_forecast_low_1"],
               "targetProperty": "content"
             }
           ]
@@ -6732,9 +6676,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_day_2"
-              ],
+              "sourcePath": ["five_day_forecast_day_2"],
               "targetProperty": "content"
             }
           ]
@@ -6745,9 +6687,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_high_2"
-              ],
+              "sourcePath": ["five_day_forecast_high_2"],
               "targetProperty": "content"
             }
           ]
@@ -6758,9 +6698,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_low_2"
-              ],
+              "sourcePath": ["five_day_forecast_low_2"],
               "targetProperty": "content"
             }
           ]
@@ -6771,9 +6709,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_day_3"
-              ],
+              "sourcePath": ["five_day_forecast_day_3"],
               "targetProperty": "content"
             }
           ]
@@ -6784,9 +6720,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_high_3"
-              ],
+              "sourcePath": ["five_day_forecast_high_3"],
               "targetProperty": "content"
             }
           ]
@@ -6797,9 +6731,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_low_3"
-              ],
+              "sourcePath": ["five_day_forecast_low_3"],
               "targetProperty": "content"
             }
           ]
@@ -6810,9 +6742,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_day_4"
-              ],
+              "sourcePath": ["five_day_forecast_day_4"],
               "targetProperty": "content"
             }
           ]
@@ -6823,9 +6753,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_high_4"
-              ],
+              "sourcePath": ["five_day_forecast_high_4"],
               "targetProperty": "content"
             }
           ]
@@ -6836,9 +6764,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "five_day_forecast_low_4"
-              ],
+              "sourcePath": ["five_day_forecast_low_4"],
               "targetProperty": "content"
             }
           ]
@@ -6849,9 +6775,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "community_map_heading"
-              ],
+              "sourcePath": ["community_map_heading"],
               "targetProperty": "content"
             }
           ]
@@ -6862,9 +6786,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "community_map_values"
-              ],
+              "sourcePath": ["community_map_values"],
               "targetProperty": "content"
             }
           ]
@@ -6875,9 +6797,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "community_map_place"
-              ],
+              "sourcePath": ["community_map_place"],
               "targetProperty": "content"
             }
           ]
@@ -6888,9 +6808,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "arts_festival_tag_copy"
-              ],
+              "sourcePath": ["arts_festival_tag_copy"],
               "targetProperty": "content"
             }
           ]
@@ -6901,9 +6819,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "arts_festival_title"
-              ],
+              "sourcePath": ["arts_festival_title"],
               "targetProperty": "content"
             }
           ]
@@ -6914,9 +6830,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "arts_festival_slogan"
-              ],
+              "sourcePath": ["arts_festival_slogan"],
               "targetProperty": "content"
             }
           ]
@@ -6927,9 +6841,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "arts_festival_detail_0"
-              ],
+              "sourcePath": ["arts_festival_detail_0"],
               "targetProperty": "content"
             }
           ]
@@ -6940,9 +6852,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "arts_festival_detail_1"
-              ],
+              "sourcePath": ["arts_festival_detail_1"],
               "targetProperty": "content"
             }
           ]
@@ -6953,9 +6863,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "arts_festival_detail_2"
-              ],
+              "sourcePath": ["arts_festival_detail_2"],
               "targetProperty": "content"
             }
           ]
@@ -6966,9 +6874,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_title"
-              ],
+              "sourcePath": ["tonight_schedule_title"],
               "targetProperty": "content"
             }
           ]
@@ -6979,9 +6885,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_time_0"
-              ],
+              "sourcePath": ["tonight_schedule_time_0"],
               "targetProperty": "content"
             }
           ]
@@ -6992,9 +6896,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_program_0"
-              ],
+              "sourcePath": ["tonight_schedule_program_0"],
               "targetProperty": "content"
             }
           ]
@@ -7005,9 +6907,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_time_1"
-              ],
+              "sourcePath": ["tonight_schedule_time_1"],
               "targetProperty": "content"
             }
           ]
@@ -7018,9 +6918,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_program_1"
-              ],
+              "sourcePath": ["tonight_schedule_program_1"],
               "targetProperty": "content"
             }
           ]
@@ -7031,9 +6929,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_description_1"
-              ],
+              "sourcePath": ["tonight_schedule_description_1"],
               "targetProperty": "content"
             }
           ]
@@ -7044,9 +6940,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_time_2"
-              ],
+              "sourcePath": ["tonight_schedule_time_2"],
               "targetProperty": "content"
             }
           ]
@@ -7057,9 +6951,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_program_2"
-              ],
+              "sourcePath": ["tonight_schedule_program_2"],
               "targetProperty": "content"
             }
           ]
@@ -7070,9 +6962,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_description_2"
-              ],
+              "sourcePath": ["tonight_schedule_description_2"],
               "targetProperty": "content"
             }
           ]
@@ -7083,9 +6973,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_time_3"
-              ],
+              "sourcePath": ["tonight_schedule_time_3"],
               "targetProperty": "content"
             }
           ]
@@ -7096,9 +6984,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_program_3"
-              ],
+              "sourcePath": ["tonight_schedule_program_3"],
               "targetProperty": "content"
             }
           ]
@@ -7109,9 +6995,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "tonight_schedule_description_3"
-              ],
+              "sourcePath": ["tonight_schedule_description_3"],
               "targetProperty": "content"
             }
           ]
@@ -7122,9 +7006,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "chapter_card_header_copy"
-              ],
+              "sourcePath": ["chapter_card_header_copy"],
               "targetProperty": "content"
             }
           ]
@@ -7135,9 +7017,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "chapter_card_title"
-              ],
+              "sourcePath": ["chapter_card_title"],
               "targetProperty": "content"
             }
           ]
@@ -7148,9 +7028,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "chapter_card_subtitle"
-              ],
+              "sourcePath": ["chapter_card_subtitle"],
               "targetProperty": "content"
             }
           ]
@@ -7161,9 +7039,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "chapter_card_values"
-              ],
+              "sourcePath": ["chapter_card_values"],
               "targetProperty": "content"
             }
           ]
@@ -7174,9 +7050,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "two_person_studio"
-              ],
+              "sourcePath": ["two_person_studio"],
               "targetProperty": "content"
             }
           ]
@@ -7187,9 +7061,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "two_person_remote"
-              ],
+              "sourcePath": ["two_person_remote"],
               "targetProperty": "content"
             }
           ]
@@ -7200,9 +7072,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "two_person_topic"
-              ],
+              "sourcePath": ["two_person_topic"],
               "targetProperty": "content"
             }
           ]
@@ -7213,9 +7083,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "values_strap_values"
-              ],
+              "sourcePath": ["values_strap_values"],
               "targetProperty": "content"
             }
           ]
@@ -7226,9 +7094,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "forward_strap_message"
-              ],
+              "sourcePath": ["forward_strap_message"],
               "targetProperty": "content"
             }
           ]
@@ -7239,9 +7105,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "community_strap_message"
-              ],
+              "sourcePath": ["community_strap_message"],
               "targetProperty": "content"
             }
           ]
@@ -7252,9 +7116,7 @@
           "bindings": [
             {
               "fieldKey": "copy",
-              "sourcePath": [
-                "real_stories_promo_message"
-              ],
+              "sourcePath": ["real_stories_promo_message"],
               "targetProperty": "content"
             }
           ]
@@ -16869,240 +16731,187 @@
       "id": "reporter-lower-third-paper-hold",
       "layer": "reporter-lower-third-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-paper-transparent",
       "layer": "reporter-lower-third-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-lighthouse-hold",
       "layer": "reporter-lower-third-lighthouse",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-lighthouse-transparent",
       "layer": "reporter-lower-third-lighthouse",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-blue-diagonal-hold",
       "layer": "reporter-lower-third-blue-diagonal",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-blue-diagonal-transparent",
       "layer": "reporter-lower-third-blue-diagonal",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-gold-diagonal-hold",
       "layer": "reporter-lower-third-gold-diagonal",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-gold-diagonal-transparent",
       "layer": "reporter-lower-third-gold-diagonal",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-header-hold",
       "layer": "reporter-lower-third-header",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-header-transparent",
       "layer": "reporter-lower-third-header",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-header-copy-hold",
       "layer": "reporter-lower-third-header-copy",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-header-copy-transparent",
       "layer": "reporter-lower-third-header-copy",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-tail-hold",
       "layer": "reporter-lower-third-tail",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-tail-transparent",
       "layer": "reporter-lower-third-tail",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-name-hold",
       "layer": "reporter-lower-third-name",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-name-transparent",
       "layer": "reporter-lower-third-name",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-role-hold",
       "layer": "reporter-lower-third-role",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-role-transparent",
       "layer": "reporter-lower-third-role",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-values-hold",
       "layer": "reporter-lower-third-values",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-values-transparent",
       "layer": "reporter-lower-third-values",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "reporter-lower-third-reveal-width",
       "layer": "reporter-lower-third-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 708,
       "tolerance": 0.001
@@ -17111,11 +16920,7 @@
       "id": "reporter-lower-third-native-left",
       "layer": "reporter-lower-third-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 31,
       "tolerance": 0.001
@@ -17124,217 +16929,169 @@
       "id": "community-quote-paper-hold",
       "layer": "community-quote-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-paper-transparent",
       "layer": "community-quote-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-coast-hold",
       "layer": "community-quote-coast",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-coast-transparent",
       "layer": "community-quote-coast",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-blue-left-hold",
       "layer": "community-quote-blue-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-blue-left-transparent",
       "layer": "community-quote-blue-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-gold-wedge-hold",
       "layer": "community-quote-gold-wedge",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-gold-wedge-transparent",
       "layer": "community-quote-gold-wedge",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-gold-corner-hold",
       "layer": "community-quote-gold-corner",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-gold-corner-transparent",
       "layer": "community-quote-gold-corner",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-quote-mark-22-hold",
       "layer": "community-quote-quote-mark-22",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-quote-mark-22-transparent",
       "layer": "community-quote-quote-mark-22",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-quote-mark-53-hold",
       "layer": "community-quote-quote-mark-53",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-quote-mark-53-transparent",
       "layer": "community-quote-quote-mark-53",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-quote-hold",
       "layer": "community-quote-quote",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-quote-transparent",
       "layer": "community-quote-quote",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-attribution-hold",
       "layer": "community-quote-attribution",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-attribution-transparent",
       "layer": "community-quote-attribution",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-quote-reveal-width",
       "layer": "community-quote-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 583,
       "tolerance": 0.001
@@ -17343,11 +17100,7 @@
       "id": "community-quote-native-left",
       "layer": "community-quote-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 31,
       "tolerance": 0.001
@@ -17356,286 +17109,223 @@
       "id": "our-town-title-paper-hold",
       "layer": "our-town-title-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-paper-transparent",
       "layer": "our-town-title-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-harbor-hold",
       "layer": "our-town-title-harbor",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-harbor-transparent",
       "layer": "our-town-title-harbor",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-gold-left-hold",
       "layer": "our-town-title-gold-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-gold-left-transparent",
       "layer": "our-town-title-gold-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-teal-left-hold",
       "layer": "our-town-title-teal-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-teal-left-transparent",
       "layer": "our-town-title-teal-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-mountain-left-hold",
       "layer": "our-town-title-mountain-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-mountain-left-transparent",
       "layer": "our-town-title-mountain-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-gold-bottom-hold",
       "layer": "our-town-title-gold-bottom",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-gold-bottom-transparent",
       "layer": "our-town-title-gold-bottom",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-tag-hold",
       "layer": "our-town-title-tag",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-tag-transparent",
       "layer": "our-town-title-tag",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-tag-copy-hold",
       "layer": "our-town-title-tag-copy",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-tag-copy-transparent",
       "layer": "our-town-title-tag-copy",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-blue-right-hold",
       "layer": "our-town-title-blue-right",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-blue-right-transparent",
       "layer": "our-town-title-blue-right",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-gold-right-hold",
       "layer": "our-town-title-gold-right",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-gold-right-transparent",
       "layer": "our-town-title-gold-right",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-title-hold",
       "layer": "our-town-title-title",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-title-transparent",
       "layer": "our-town-title-title",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-subtitle-hold",
       "layer": "our-town-title-subtitle",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-subtitle-transparent",
       "layer": "our-town-title-subtitle",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "our-town-title-reveal-width",
       "layer": "our-town-title-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 662,
       "tolerance": 0.001
@@ -17644,11 +17334,7 @@
       "id": "our-town-title-native-left",
       "layer": "our-town-title-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 757,
       "tolerance": 0.001
@@ -17657,148 +17343,115 @@
       "id": "location-plate-hold",
       "layer": "location-plate",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-plate-transparent",
       "layer": "location-plate",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-navy-left-hold",
       "layer": "location-navy-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-navy-left-transparent",
       "layer": "location-navy-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-coral-tail-hold",
       "layer": "location-coral-tail",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-coral-tail-transparent",
       "layer": "location-coral-tail",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-pin-hold",
       "layer": "location-pin",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-pin-transparent",
       "layer": "location-pin",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-place-hold",
       "layer": "location-place",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-place-transparent",
       "layer": "location-place",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-region-hold",
       "layer": "location-region",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-region-transparent",
       "layer": "location-region",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "location-reveal-width",
       "layer": "location-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 461,
       "tolerance": 0.001
@@ -17807,11 +17460,7 @@
       "id": "location-native-left",
       "layer": "location-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 655,
       "tolerance": 0.001
@@ -17820,125 +17469,97 @@
       "id": "live-plate-hold",
       "layer": "live-plate",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-plate-transparent",
       "layer": "live-plate",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-navy-foot-hold",
       "layer": "live-navy-foot",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-navy-foot-transparent",
       "layer": "live-navy-foot",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-dot-hold",
       "layer": "live-dot",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-dot-transparent",
       "layer": "live-dot",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-live-hold",
       "layer": "live-live",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-live-transparent",
       "layer": "live-live",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-brand-hold",
       "layer": "live-brand",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-brand-transparent",
       "layer": "live-brand",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "live-reveal-width",
       "layer": "live-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 216,
       "tolerance": 0.001
@@ -17947,11 +17568,7 @@
       "id": "live-native-left",
       "layer": "live-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 1169,
       "tolerance": 0.001
@@ -17960,539 +17577,421 @@
       "id": "weather-now-base-hold",
       "layer": "weather-now-base",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-base-transparent",
       "layer": "weather-now-base",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-coast-hold",
       "layer": "weather-now-coast",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-coast-transparent",
       "layer": "weather-now-coast",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-gold-right-hold",
       "layer": "weather-now-gold-right",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-gold-right-transparent",
       "layer": "weather-now-gold-right",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-paper-right-hold",
       "layer": "weather-now-paper-right",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-paper-right-transparent",
       "layer": "weather-now-paper-right",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-blue-right-hold",
       "layer": "weather-now-blue-right",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-blue-right-transparent",
       "layer": "weather-now-blue-right",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-header-hold",
       "layer": "weather-now-header",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-header-transparent",
       "layer": "weather-now-header",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-header-copy-hold",
       "layer": "weather-now-header-copy",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-header-copy-transparent",
       "layer": "weather-now-header-copy",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-disc-hold",
       "layer": "weather-now-weather-icon-disc",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-disc-transparent",
       "layer": "weather-now-weather-icon-disc",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray0-hold",
       "layer": "weather-now-weather-icon-ray0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray0-transparent",
       "layer": "weather-now-weather-icon-ray0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray1-hold",
       "layer": "weather-now-weather-icon-ray1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray1-transparent",
       "layer": "weather-now-weather-icon-ray1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray2-hold",
       "layer": "weather-now-weather-icon-ray2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray2-transparent",
       "layer": "weather-now-weather-icon-ray2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray3-hold",
       "layer": "weather-now-weather-icon-ray3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray3-transparent",
       "layer": "weather-now-weather-icon-ray3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray4-hold",
       "layer": "weather-now-weather-icon-ray4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray4-transparent",
       "layer": "weather-now-weather-icon-ray4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray5-hold",
       "layer": "weather-now-weather-icon-ray5",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray5-transparent",
       "layer": "weather-now-weather-icon-ray5",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray6-hold",
       "layer": "weather-now-weather-icon-ray6",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray6-transparent",
       "layer": "weather-now-weather-icon-ray6",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray7-hold",
       "layer": "weather-now-weather-icon-ray7",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-ray7-transparent",
       "layer": "weather-now-weather-icon-ray7",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-cloud-a-hold",
       "layer": "weather-now-weather-icon-cloud-a",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-cloud-a-transparent",
       "layer": "weather-now-weather-icon-cloud-a",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-cloud-b-hold",
       "layer": "weather-now-weather-icon-cloud-b",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-cloud-b-transparent",
       "layer": "weather-now-weather-icon-cloud-b",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-cloud-c-hold",
       "layer": "weather-now-weather-icon-cloud-c",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-cloud-c-transparent",
       "layer": "weather-now-weather-icon-cloud-c",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-cloud-base-hold",
       "layer": "weather-now-weather-icon-cloud-base",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-weather-icon-cloud-base-transparent",
       "layer": "weather-now-weather-icon-cloud-base",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-temperature-hold",
       "layer": "weather-now-temperature",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-temperature-transparent",
       "layer": "weather-now-temperature",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-condition-hold",
       "layer": "weather-now-condition",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-condition-transparent",
       "layer": "weather-now-condition",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-detail-hold",
       "layer": "weather-now-detail",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-detail-transparent",
       "layer": "weather-now-detail",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "weather-now-reveal-width",
       "layer": "weather-now-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 410,
       "tolerance": 0.001
@@ -18501,11 +18000,7 @@
       "id": "weather-now-native-left",
       "layer": "weather-now-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 31,
       "tolerance": 0.001
@@ -18514,1505 +18009,1177 @@
       "id": "five-day-forecast-paper-hold",
       "layer": "five-day-forecast-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-paper-transparent",
       "layer": "five-day-forecast-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-header-hold",
       "layer": "five-day-forecast-header",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-header-transparent",
       "layer": "five-day-forecast-header",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-title-hold",
       "layer": "five-day-forecast-title",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-title-transparent",
       "layer": "five-day-forecast-title",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-slogan-hold",
       "layer": "five-day-forecast-slogan",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-slogan-transparent",
       "layer": "five-day-forecast-slogan",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-0-hold",
       "layer": "five-day-forecast-day-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-0-transparent",
       "layer": "five-day-forecast-day-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-disc-hold",
       "layer": "five-day-forecast-icon-0-disc",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-disc-transparent",
       "layer": "five-day-forecast-icon-0-disc",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray0-hold",
       "layer": "five-day-forecast-icon-0-ray0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray0-transparent",
       "layer": "five-day-forecast-icon-0-ray0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray1-hold",
       "layer": "five-day-forecast-icon-0-ray1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray1-transparent",
       "layer": "five-day-forecast-icon-0-ray1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray2-hold",
       "layer": "five-day-forecast-icon-0-ray2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray2-transparent",
       "layer": "five-day-forecast-icon-0-ray2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray3-hold",
       "layer": "five-day-forecast-icon-0-ray3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray3-transparent",
       "layer": "five-day-forecast-icon-0-ray3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray4-hold",
       "layer": "five-day-forecast-icon-0-ray4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray4-transparent",
       "layer": "five-day-forecast-icon-0-ray4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray5-hold",
       "layer": "five-day-forecast-icon-0-ray5",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray5-transparent",
       "layer": "five-day-forecast-icon-0-ray5",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray6-hold",
       "layer": "five-day-forecast-icon-0-ray6",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray6-transparent",
       "layer": "five-day-forecast-icon-0-ray6",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray7-hold",
       "layer": "five-day-forecast-icon-0-ray7",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-0-ray7-transparent",
       "layer": "five-day-forecast-icon-0-ray7",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-0-hold",
       "layer": "five-day-forecast-high-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-0-transparent",
       "layer": "five-day-forecast-high-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-0-hold",
       "layer": "five-day-forecast-low-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-0-transparent",
       "layer": "five-day-forecast-low-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-divider-1-hold",
       "layer": "five-day-forecast-divider-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-divider-1-transparent",
       "layer": "five-day-forecast-divider-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-1-hold",
       "layer": "five-day-forecast-day-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-1-transparent",
       "layer": "five-day-forecast-day-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-disc-hold",
       "layer": "five-day-forecast-icon-1-disc",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-disc-transparent",
       "layer": "five-day-forecast-icon-1-disc",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray0-hold",
       "layer": "five-day-forecast-icon-1-ray0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray0-transparent",
       "layer": "five-day-forecast-icon-1-ray0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray1-hold",
       "layer": "five-day-forecast-icon-1-ray1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray1-transparent",
       "layer": "five-day-forecast-icon-1-ray1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray2-hold",
       "layer": "five-day-forecast-icon-1-ray2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray2-transparent",
       "layer": "five-day-forecast-icon-1-ray2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray3-hold",
       "layer": "five-day-forecast-icon-1-ray3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray3-transparent",
       "layer": "five-day-forecast-icon-1-ray3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray4-hold",
       "layer": "five-day-forecast-icon-1-ray4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray4-transparent",
       "layer": "five-day-forecast-icon-1-ray4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray5-hold",
       "layer": "five-day-forecast-icon-1-ray5",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray5-transparent",
       "layer": "five-day-forecast-icon-1-ray5",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray6-hold",
       "layer": "five-day-forecast-icon-1-ray6",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray6-transparent",
       "layer": "five-day-forecast-icon-1-ray6",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray7-hold",
       "layer": "five-day-forecast-icon-1-ray7",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-ray7-transparent",
       "layer": "five-day-forecast-icon-1-ray7",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-cloud-hold",
       "layer": "five-day-forecast-icon-1-cloud",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-1-cloud-transparent",
       "layer": "five-day-forecast-icon-1-cloud",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-1-hold",
       "layer": "five-day-forecast-high-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-1-transparent",
       "layer": "five-day-forecast-high-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-1-hold",
       "layer": "five-day-forecast-low-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-1-transparent",
       "layer": "five-day-forecast-low-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-divider-2-hold",
       "layer": "five-day-forecast-divider-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-divider-2-transparent",
       "layer": "five-day-forecast-divider-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-2-hold",
       "layer": "five-day-forecast-day-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-2-transparent",
       "layer": "five-day-forecast-day-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-disc-hold",
       "layer": "five-day-forecast-icon-2-disc",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-disc-transparent",
       "layer": "five-day-forecast-icon-2-disc",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray0-hold",
       "layer": "five-day-forecast-icon-2-ray0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray0-transparent",
       "layer": "five-day-forecast-icon-2-ray0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray1-hold",
       "layer": "five-day-forecast-icon-2-ray1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray1-transparent",
       "layer": "five-day-forecast-icon-2-ray1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray2-hold",
       "layer": "five-day-forecast-icon-2-ray2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray2-transparent",
       "layer": "five-day-forecast-icon-2-ray2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray3-hold",
       "layer": "five-day-forecast-icon-2-ray3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray3-transparent",
       "layer": "five-day-forecast-icon-2-ray3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray4-hold",
       "layer": "five-day-forecast-icon-2-ray4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray4-transparent",
       "layer": "five-day-forecast-icon-2-ray4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray5-hold",
       "layer": "five-day-forecast-icon-2-ray5",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray5-transparent",
       "layer": "five-day-forecast-icon-2-ray5",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray6-hold",
       "layer": "five-day-forecast-icon-2-ray6",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray6-transparent",
       "layer": "five-day-forecast-icon-2-ray6",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray7-hold",
       "layer": "five-day-forecast-icon-2-ray7",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-2-ray7-transparent",
       "layer": "five-day-forecast-icon-2-ray7",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-2-hold",
       "layer": "five-day-forecast-high-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-2-transparent",
       "layer": "five-day-forecast-high-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-2-hold",
       "layer": "five-day-forecast-low-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-2-transparent",
       "layer": "five-day-forecast-low-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-divider-3-hold",
       "layer": "five-day-forecast-divider-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-divider-3-transparent",
       "layer": "five-day-forecast-divider-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-3-hold",
       "layer": "five-day-forecast-day-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-3-transparent",
       "layer": "five-day-forecast-day-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-3-cloud-hold",
       "layer": "five-day-forecast-icon-3-cloud",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-3-cloud-transparent",
       "layer": "five-day-forecast-icon-3-cloud",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-3-rain0-hold",
       "layer": "five-day-forecast-icon-3-rain0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-3-rain0-transparent",
       "layer": "five-day-forecast-icon-3-rain0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-3-rain1-hold",
       "layer": "five-day-forecast-icon-3-rain1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-3-rain1-transparent",
       "layer": "five-day-forecast-icon-3-rain1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-3-rain2-hold",
       "layer": "five-day-forecast-icon-3-rain2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-3-rain2-transparent",
       "layer": "five-day-forecast-icon-3-rain2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-3-hold",
       "layer": "five-day-forecast-high-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-3-transparent",
       "layer": "five-day-forecast-high-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-3-hold",
       "layer": "five-day-forecast-low-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-3-transparent",
       "layer": "five-day-forecast-low-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-divider-4-hold",
       "layer": "five-day-forecast-divider-4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-divider-4-transparent",
       "layer": "five-day-forecast-divider-4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-4-hold",
       "layer": "five-day-forecast-day-4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-day-4-transparent",
       "layer": "five-day-forecast-day-4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-disc-hold",
       "layer": "five-day-forecast-icon-4-disc",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-disc-transparent",
       "layer": "five-day-forecast-icon-4-disc",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray0-hold",
       "layer": "five-day-forecast-icon-4-ray0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray0-transparent",
       "layer": "five-day-forecast-icon-4-ray0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray1-hold",
       "layer": "five-day-forecast-icon-4-ray1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray1-transparent",
       "layer": "five-day-forecast-icon-4-ray1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray2-hold",
       "layer": "five-day-forecast-icon-4-ray2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray2-transparent",
       "layer": "five-day-forecast-icon-4-ray2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray3-hold",
       "layer": "five-day-forecast-icon-4-ray3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray3-transparent",
       "layer": "five-day-forecast-icon-4-ray3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray4-hold",
       "layer": "five-day-forecast-icon-4-ray4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray4-transparent",
       "layer": "five-day-forecast-icon-4-ray4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray5-hold",
       "layer": "five-day-forecast-icon-4-ray5",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray5-transparent",
       "layer": "five-day-forecast-icon-4-ray5",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray6-hold",
       "layer": "five-day-forecast-icon-4-ray6",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray6-transparent",
       "layer": "five-day-forecast-icon-4-ray6",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray7-hold",
       "layer": "five-day-forecast-icon-4-ray7",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-ray7-transparent",
       "layer": "five-day-forecast-icon-4-ray7",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-cloud-hold",
       "layer": "five-day-forecast-icon-4-cloud",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-icon-4-cloud-transparent",
       "layer": "five-day-forecast-icon-4-cloud",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-4-hold",
       "layer": "five-day-forecast-high-4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-high-4-transparent",
       "layer": "five-day-forecast-high-4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-4-hold",
       "layer": "five-day-forecast-low-4",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-low-4-transparent",
       "layer": "five-day-forecast-low-4",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "five-day-forecast-reveal-width",
       "layer": "five-day-forecast-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 515,
       "tolerance": 0.001
@@ -20021,11 +19188,7 @@
       "id": "five-day-forecast-native-left",
       "layer": "five-day-forecast-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 468,
       "tolerance": 0.001
@@ -20034,355 +19197,277 @@
       "id": "community-map-map-base-hold",
       "layer": "community-map-map-base",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-map-base-transparent",
       "layer": "community-map-map-base",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-map-artwork-hold",
       "layer": "community-map-map-artwork",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-map-artwork-transparent",
       "layer": "community-map-map-artwork",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-header-hold",
       "layer": "community-map-header",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-header-transparent",
       "layer": "community-map-header",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-heading-hold",
       "layer": "community-map-heading",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-heading-transparent",
       "layer": "community-map-heading",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-values-hold",
       "layer": "community-map-values",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-values-transparent",
       "layer": "community-map-values",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-gold-right-hold",
       "layer": "community-map-gold-right",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-gold-right-transparent",
       "layer": "community-map-gold-right",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-compass-base-hold",
       "layer": "community-map-compass-base",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-compass-base-transparent",
       "layer": "community-map-compass-base",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-map-pin-hold",
       "layer": "community-map-map-pin",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-map-pin-transparent",
       "layer": "community-map-map-pin",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-location-label-hold",
       "layer": "community-map-location-label",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-location-label-transparent",
       "layer": "community-map-location-label",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-place-hold",
       "layer": "community-map-place",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-place-transparent",
       "layer": "community-map-place",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-compass-n-hold",
       "layer": "community-map-compass-n",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-compass-n-transparent",
       "layer": "community-map-compass-n",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-compass-arrow-hold",
       "layer": "community-map-compass-arrow",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-compass-arrow-transparent",
       "layer": "community-map-compass-arrow",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-compass-s-hold",
       "layer": "community-map-compass-s",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-compass-s-transparent",
       "layer": "community-map-compass-s",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-scale-label-hold",
       "layer": "community-map-scale-label",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-scale-label-transparent",
       "layer": "community-map-scale-label",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-map-scale-hold",
       "layer": "community-map-map-scale",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-map-scale-transparent",
       "layer": "community-map-map-scale",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-map-reveal-width",
       "layer": "community-map-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 407,
       "tolerance": 0.001
@@ -20391,11 +19476,7 @@
       "id": "community-map-native-left",
       "layer": "community-map-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 1015,
       "tolerance": 0.001
@@ -20404,378 +19485,295 @@
       "id": "arts-festival-paper-hold",
       "layer": "arts-festival-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-paper-transparent",
       "layer": "arts-festival-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-buoys-hold",
       "layer": "arts-festival-buoys",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-buoys-transparent",
       "layer": "arts-festival-buoys",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-gold-mid-hold",
       "layer": "arts-festival-gold-mid",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-gold-mid-transparent",
       "layer": "arts-festival-gold-mid",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-blue-mid-hold",
       "layer": "arts-festival-blue-mid",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-blue-mid-transparent",
       "layer": "arts-festival-blue-mid",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-tag-hold",
       "layer": "arts-festival-tag",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-tag-transparent",
       "layer": "arts-festival-tag",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-tag-copy-hold",
       "layer": "arts-festival-tag-copy",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-tag-copy-transparent",
       "layer": "arts-festival-tag-copy",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-title-hold",
       "layer": "arts-festival-title",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-title-transparent",
       "layer": "arts-festival-title",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-slogan-hold",
       "layer": "arts-festival-slogan",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-slogan-transparent",
       "layer": "arts-festival-slogan",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-detail-0-hold",
       "layer": "arts-festival-detail-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-detail-0-transparent",
       "layer": "arts-festival-detail-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-calendar-hold",
       "layer": "arts-festival-calendar",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-calendar-transparent",
       "layer": "arts-festival-calendar",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-calendar-lines-hold",
       "layer": "arts-festival-calendar-lines",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-calendar-lines-transparent",
       "layer": "arts-festival-calendar-lines",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-detail-1-hold",
       "layer": "arts-festival-detail-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-detail-1-transparent",
       "layer": "arts-festival-detail-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-event-pin-hold",
       "layer": "arts-festival-event-pin",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-event-pin-transparent",
       "layer": "arts-festival-event-pin",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-detail-2-hold",
       "layer": "arts-festival-detail-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-detail-2-transparent",
       "layer": "arts-festival-detail-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-clock-hold",
       "layer": "arts-festival-clock",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-clock-transparent",
       "layer": "arts-festival-clock",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-hands-hold",
       "layer": "arts-festival-hands",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-hands-transparent",
       "layer": "arts-festival-hands",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "arts-festival-reveal-width",
       "layer": "arts-festival-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 338,
       "tolerance": 0.001
@@ -20784,11 +19782,7 @@
       "id": "arts-festival-native-left",
       "layer": "arts-festival-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 31,
       "tolerance": 0.001
@@ -20797,516 +19791,403 @@
       "id": "tonight-schedule-paper-hold",
       "layer": "tonight-schedule-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-paper-transparent",
       "layer": "tonight-schedule-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-coast-hold",
       "layer": "tonight-schedule-coast",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-coast-transparent",
       "layer": "tonight-schedule-coast",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-left-blue-hold",
       "layer": "tonight-schedule-left-blue",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-left-blue-transparent",
       "layer": "tonight-schedule-left-blue",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-gold-hold",
       "layer": "tonight-schedule-gold",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-gold-transparent",
       "layer": "tonight-schedule-gold",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-tail-blue-hold",
       "layer": "tonight-schedule-tail-blue",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-tail-blue-transparent",
       "layer": "tonight-schedule-tail-blue",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-tail-gold-hold",
       "layer": "tonight-schedule-tail-gold",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-tail-gold-transparent",
       "layer": "tonight-schedule-tail-gold",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-title-hold",
       "layer": "tonight-schedule-title",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-title-transparent",
       "layer": "tonight-schedule-title",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-time-0-hold",
       "layer": "tonight-schedule-time-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-time-0-transparent",
       "layer": "tonight-schedule-time-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-program-0-hold",
       "layer": "tonight-schedule-program-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-program-0-transparent",
       "layer": "tonight-schedule-program-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-description-0-hold",
       "layer": "tonight-schedule-description-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-description-0-transparent",
       "layer": "tonight-schedule-description-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-divider-1-hold",
       "layer": "tonight-schedule-divider-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-divider-1-transparent",
       "layer": "tonight-schedule-divider-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-time-1-hold",
       "layer": "tonight-schedule-time-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-time-1-transparent",
       "layer": "tonight-schedule-time-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-program-1-hold",
       "layer": "tonight-schedule-program-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-program-1-transparent",
       "layer": "tonight-schedule-program-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-description-1-hold",
       "layer": "tonight-schedule-description-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-description-1-transparent",
       "layer": "tonight-schedule-description-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-divider-2-hold",
       "layer": "tonight-schedule-divider-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-divider-2-transparent",
       "layer": "tonight-schedule-divider-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-time-2-hold",
       "layer": "tonight-schedule-time-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-time-2-transparent",
       "layer": "tonight-schedule-time-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-program-2-hold",
       "layer": "tonight-schedule-program-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-program-2-transparent",
       "layer": "tonight-schedule-program-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-description-2-hold",
       "layer": "tonight-schedule-description-2",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-description-2-transparent",
       "layer": "tonight-schedule-description-2",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-divider-3-hold",
       "layer": "tonight-schedule-divider-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-divider-3-transparent",
       "layer": "tonight-schedule-divider-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-time-3-hold",
       "layer": "tonight-schedule-time-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-time-3-transparent",
       "layer": "tonight-schedule-time-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-program-3-hold",
       "layer": "tonight-schedule-program-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-program-3-transparent",
       "layer": "tonight-schedule-program-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-description-3-hold",
       "layer": "tonight-schedule-description-3",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-description-3-transparent",
       "layer": "tonight-schedule-description-3",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "tonight-schedule-reveal-width",
       "layer": "tonight-schedule-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 677,
       "tolerance": 0.001
@@ -21315,11 +20196,7 @@
       "id": "tonight-schedule-native-left",
       "layer": "tonight-schedule-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 388,
       "tolerance": 0.001
@@ -21328,263 +20205,205 @@
       "id": "chapter-card-paper-hold",
       "layer": "chapter-card-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-paper-transparent",
       "layer": "chapter-card-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-coast-hold",
       "layer": "chapter-card-coast",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-coast-transparent",
       "layer": "chapter-card-coast",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-left-teal-hold",
       "layer": "chapter-card-left-teal",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-left-teal-transparent",
       "layer": "chapter-card-left-teal",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-gold-left-hold",
       "layer": "chapter-card-gold-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-gold-left-transparent",
       "layer": "chapter-card-gold-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-title-paper-hold",
       "layer": "chapter-card-title-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-title-paper-transparent",
       "layer": "chapter-card-title-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-header-hold",
       "layer": "chapter-card-header",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-header-transparent",
       "layer": "chapter-card-header",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-header-copy-hold",
       "layer": "chapter-card-header-copy",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-header-copy-transparent",
       "layer": "chapter-card-header-copy",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-title-hold",
       "layer": "chapter-card-title",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-title-transparent",
       "layer": "chapter-card-title",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-subtitle-hold",
       "layer": "chapter-card-subtitle",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-subtitle-transparent",
       "layer": "chapter-card-subtitle",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-right-paper-hold",
       "layer": "chapter-card-right-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-right-paper-transparent",
       "layer": "chapter-card-right-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-values-hold",
       "layer": "chapter-card-values",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-values-transparent",
       "layer": "chapter-card-values",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "chapter-card-reveal-width",
       "layer": "chapter-card-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 338,
       "tolerance": 0.001
@@ -21593,11 +20412,7 @@
       "id": "chapter-card-native-left",
       "layer": "chapter-card-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 1084,
       "tolerance": 0.001
@@ -21606,309 +20421,241 @@
       "id": "two-person-base-hold",
       "layer": "two-person-base",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-base-transparent",
       "layer": "two-person-base",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-studio-portrait-hold",
       "layer": "two-person-studio-portrait",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-studio-portrait-transparent",
       "layer": "two-person-studio-portrait",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-remote-portrait-hold",
       "layer": "two-person-remote-portrait",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-remote-portrait-transparent",
       "layer": "two-person-remote-portrait",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-window-outline-0-hold",
       "layer": "two-person-window-outline-0",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-window-outline-0-transparent",
       "layer": "two-person-window-outline-0",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-window-outline-1-hold",
       "layer": "two-person-window-outline-1",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-window-outline-1-transparent",
       "layer": "two-person-window-outline-1",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-label-left-hold",
       "layer": "two-person-label-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-label-left-transparent",
       "layer": "two-person-label-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-label-right-hold",
       "layer": "two-person-label-right",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-label-right-transparent",
       "layer": "two-person-label-right",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-studio-hold",
       "layer": "two-person-studio",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-studio-transparent",
       "layer": "two-person-studio",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-remote-hold",
       "layer": "two-person-remote",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-remote-transparent",
       "layer": "two-person-remote",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-bottom-paper-hold",
       "layer": "two-person-bottom-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-bottom-paper-transparent",
       "layer": "two-person-bottom-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-bottom-blue-hold",
       "layer": "two-person-bottom-blue",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-bottom-blue-transparent",
       "layer": "two-person-bottom-blue",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-bottom-gold-hold",
       "layer": "two-person-bottom-gold",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-bottom-gold-transparent",
       "layer": "two-person-bottom-gold",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-topic-hold",
       "layer": "two-person-topic",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-topic-transparent",
       "layer": "two-person-topic",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "two-person-reveal-width",
       "layer": "two-person-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 422,
       "tolerance": 0.001
@@ -21917,11 +20664,7 @@
       "id": "two-person-native-left",
       "layer": "two-person-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 31,
       "tolerance": 0.001
@@ -21930,148 +20673,115 @@
       "id": "station-logo-gold-top-hold",
       "layer": "station-logo-gold-top",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-gold-top-transparent",
       "layer": "station-logo-gold-top",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-lighthouse-hold",
       "layer": "station-logo-lighthouse",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-lighthouse-transparent",
       "layer": "station-logo-lighthouse",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-word-plate-hold",
       "layer": "station-logo-word-plate",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-word-plate-transparent",
       "layer": "station-logo-word-plate",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-brand-hold",
       "layer": "station-logo-brand",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-brand-transparent",
       "layer": "station-logo-brand",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-tag-plate-hold",
       "layer": "station-logo-tag-plate",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-tag-plate-transparent",
       "layer": "station-logo-tag-plate",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-tag-hold",
       "layer": "station-logo-tag",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-tag-transparent",
       "layer": "station-logo-tag",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "station-logo-reveal-width",
       "layer": "station-logo-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 201,
       "tolerance": 0.001
@@ -22080,11 +20790,7 @@
       "id": "station-logo-native-left",
       "layer": "station-logo-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 478,
       "tolerance": 0.001
@@ -22093,102 +20799,79 @@
       "id": "values-strap-navy-hold",
       "layer": "values-strap-navy",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "values-strap-navy-transparent",
       "layer": "values-strap-navy",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "values-strap-gold-hold",
       "layer": "values-strap-gold",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "values-strap-gold-transparent",
       "layer": "values-strap-gold",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "values-strap-paper-diagonal-hold",
       "layer": "values-strap-paper-diagonal",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "values-strap-paper-diagonal-transparent",
       "layer": "values-strap-paper-diagonal",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "values-strap-values-hold",
       "layer": "values-strap-values",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "values-strap-values-transparent",
       "layer": "values-strap-values",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "values-strap-reveal-width",
       "layer": "values-strap-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 444,
       "tolerance": 0.001
@@ -22197,11 +20880,7 @@
       "id": "values-strap-native-left",
       "layer": "values-strap-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 670,
       "tolerance": 0.001
@@ -22210,125 +20889,97 @@
       "id": "forward-strap-paper-hold",
       "layer": "forward-strap-paper",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-paper-transparent",
       "layer": "forward-strap-paper",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-boats-hold",
       "layer": "forward-strap-boats",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-boats-transparent",
       "layer": "forward-strap-boats",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-gold-left-hold",
       "layer": "forward-strap-gold-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-gold-left-transparent",
       "layer": "forward-strap-gold-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-blue-triangle-hold",
       "layer": "forward-strap-blue-triangle",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-blue-triangle-transparent",
       "layer": "forward-strap-blue-triangle",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-message-hold",
       "layer": "forward-strap-message",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-message-transparent",
       "layer": "forward-strap-message",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "forward-strap-reveal-width",
       "layer": "forward-strap-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 408,
       "tolerance": 0.001
@@ -22337,11 +20988,7 @@
       "id": "forward-strap-native-left",
       "layer": "forward-strap-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 704,
       "tolerance": 0.001
@@ -22350,102 +20997,79 @@
       "id": "community-strap-navy-hold",
       "layer": "community-strap-navy",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-strap-navy-transparent",
       "layer": "community-strap-navy",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-strap-gold-hold",
       "layer": "community-strap-gold",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-strap-gold-transparent",
       "layer": "community-strap-gold",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-strap-blue-diagonal-hold",
       "layer": "community-strap-blue-diagonal",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-strap-blue-diagonal-transparent",
       "layer": "community-strap-blue-diagonal",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-strap-message-hold",
       "layer": "community-strap-message",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-strap-message-transparent",
       "layer": "community-strap-message",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "community-strap-reveal-width",
       "layer": "community-strap-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 441,
       "tolerance": 0.001
@@ -22454,11 +21078,7 @@
       "id": "community-strap-native-left",
       "layer": "community-strap-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 672,
       "tolerance": 0.001
@@ -22467,194 +21087,151 @@
       "id": "real-stories-promo-base-hold",
       "layer": "real-stories-promo-base",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-base-transparent",
       "layer": "real-stories-promo-base",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-sailing-hold",
       "layer": "real-stories-promo-sailing",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-sailing-transparent",
       "layer": "real-stories-promo-sailing",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-gold-left-hold",
       "layer": "real-stories-promo-gold-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-gold-left-transparent",
       "layer": "real-stories-promo-gold-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-teal-left-hold",
       "layer": "real-stories-promo-teal-left",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-teal-left-transparent",
       "layer": "real-stories-promo-teal-left",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-paper-message-hold",
       "layer": "real-stories-promo-paper-message",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-paper-message-transparent",
       "layer": "real-stories-promo-paper-message",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-message-hold",
       "layer": "real-stories-promo-message",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-message-transparent",
       "layer": "real-stories-promo-message",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-brand-base-hold",
       "layer": "real-stories-promo-brand-base",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-brand-base-transparent",
       "layer": "real-stories-promo-brand-base",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-brand-hold",
       "layer": "real-stories-promo-brand",
       "metric": "opacity",
-      "frames": [
-        24
-      ],
+      "frames": [24],
       "operator": "eq",
       "expected": 1,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-brand-transparent",
       "layer": "real-stories-promo-brand",
       "metric": "opacity",
-      "frames": [
-        0,
-        42
-      ],
+      "frames": [0, 42],
       "operator": "eq",
       "expected": 0,
-      "tolerance": 1e-06
+      "tolerance": 1e-6
     },
     {
       "id": "real-stories-promo-reveal-width",
       "layer": "real-stories-promo-reveal-controller",
       "metric": "width",
-      "frames": [
-        18,
-        24
-      ],
+      "frames": [18, 24],
       "operator": "eq",
       "expected": 302,
       "tolerance": 0.001
@@ -22663,11 +21240,7 @@
       "id": "real-stories-promo-native-left",
       "layer": "real-stories-promo-reveal-controller",
       "metric": "x",
-      "frames": [
-        0,
-        24,
-        42
-      ],
+      "frames": [0, 24, 42],
       "operator": "eq",
       "expected": 1123,
       "tolerance": 0.001
@@ -22763,9 +21336,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/reporter_lower_third_header_copy",
@@ -22776,9 +21347,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/reporter_lower_third_name",
@@ -22789,9 +21358,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/reporter_lower_third_role",
@@ -22802,9 +21369,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/reporter_lower_third_values",
@@ -22815,9 +21380,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/community_quote_quote",
@@ -22828,9 +21391,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/community_quote_attribution",
@@ -22841,9 +21402,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/our_town_title_tag_copy",
@@ -22854,9 +21413,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/our_town_title_title",
@@ -22867,9 +21424,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/our_town_title_subtitle",
@@ -22880,9 +21435,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/location_place",
@@ -22893,9 +21446,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/location_region",
@@ -22906,9 +21457,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/weather_now_header_copy",
@@ -22919,9 +21468,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/weather_now_temperature",
@@ -22932,9 +21479,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/weather_now_condition",
@@ -22945,9 +21490,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/weather_now_detail",
@@ -22958,9 +21501,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_title",
@@ -22971,9 +21512,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_slogan",
@@ -22984,9 +21523,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_day_0",
@@ -22997,9 +21534,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_high_0",
@@ -23010,9 +21545,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_low_0",
@@ -23023,9 +21556,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_day_1",
@@ -23036,9 +21567,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_high_1",
@@ -23049,9 +21578,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_low_1",
@@ -23062,9 +21589,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_day_2",
@@ -23075,9 +21600,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_high_2",
@@ -23088,9 +21611,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_low_2",
@@ -23101,9 +21622,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_day_3",
@@ -23114,9 +21633,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_high_3",
@@ -23127,9 +21644,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_low_3",
@@ -23140,9 +21655,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_day_4",
@@ -23153,9 +21666,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_high_4",
@@ -23166,9 +21677,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/five_day_forecast_low_4",
@@ -23179,9 +21688,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/community_map_heading",
@@ -23192,9 +21699,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/community_map_values",
@@ -23205,9 +21710,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/community_map_place",
@@ -23218,9 +21721,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/arts_festival_tag_copy",
@@ -23231,9 +21732,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/arts_festival_title",
@@ -23244,9 +21743,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/arts_festival_slogan",
@@ -23257,9 +21754,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/arts_festival_detail_0",
@@ -23270,9 +21765,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/arts_festival_detail_1",
@@ -23283,9 +21776,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/arts_festival_detail_2",
@@ -23296,9 +21787,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_title",
@@ -23309,9 +21798,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_time_0",
@@ -23322,9 +21809,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_program_0",
@@ -23335,9 +21820,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_time_1",
@@ -23348,9 +21831,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_program_1",
@@ -23361,9 +21842,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_description_1",
@@ -23374,9 +21853,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_time_2",
@@ -23387,9 +21864,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_program_2",
@@ -23400,9 +21875,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_description_2",
@@ -23413,9 +21886,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_time_3",
@@ -23426,9 +21897,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_program_3",
@@ -23439,9 +21908,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/tonight_schedule_description_3",
@@ -23452,9 +21919,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/chapter_card_header_copy",
@@ -23465,9 +21930,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/chapter_card_title",
@@ -23478,9 +21941,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/chapter_card_subtitle",
@@ -23491,9 +21952,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/chapter_card_values",
@@ -23504,9 +21963,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/two_person_studio",
@@ -23517,9 +21974,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/two_person_remote",
@@ -23530,9 +21985,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/two_person_topic",
@@ -23543,9 +21996,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/values_strap_values",
@@ -23556,9 +22007,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/forward_strap_message",
@@ -23569,9 +22018,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/community_strap_message",
@@ -23582,9 +22029,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     },
     {
       "schemaPath": "/properties/copy/properties/real_stories_promo_message",
@@ -23595,9 +22040,7 @@
       "null": "Schema rejection",
       "invalid": "Reject before operator update",
       "representativeCase": "reference-default",
-      "adversarialCases": [
-        "invalid-required-copy"
-      ]
+      "adversarialCases": ["invalid-required-copy"]
     }
   ],
   "runtimeCases": {

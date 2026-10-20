@@ -332,7 +332,10 @@ function applyPropertyTrack(
     );
     const detail = [...collisions]
       .filter(([, inputs]) => inputs.length > 1)
-      .map(([resolved, inputs]) => `input frames ${inputs.join(' and ')} both resolve to frame ${resolved}`)
+      .map(
+        ([resolved, inputs]) =>
+          `input frames ${inputs.join(' and ')} both resolve to frame ${resolved}`,
+      )
       .join('; ');
     throw new Error(
       `A property track cannot contain multiple keys at the same resolved frame. ${property}: ${detail}. ` +

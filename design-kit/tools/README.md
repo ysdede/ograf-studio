@@ -14,13 +14,13 @@ A check that runs in one prepared environment only gets skipped.
 carries a limit: it probes through a projects root's own entry point, and that entry point is absent
 here. See its section.
 
-| tool | question it answers |
-|---|---|
-| `verify-alpha.mjs` | Is this frame actually transparent, opaque, or neither? |
-| `verify-render-pair.mjs` | Are these two renders the same bytes, and if not, where do they differ? |
-| `verify-video.mjs` | Does this deliverable match its declared resolution, rate, frame count, duration and audio? |
-| `showcase-plan.mjs` | Do two graphics claim the same pixels at the same time? |
-| `probe-batch.mjs` | Probing a whole project's designs: what has passed, and what needs fixing? |
+| tool                     | question it answers                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| `verify-alpha.mjs`       | Is this frame actually transparent, opaque, or neither?                                     |
+| `verify-render-pair.mjs` | Are these two renders the same bytes, and if not, where do they differ?                     |
+| `verify-video.mjs`       | Does this deliverable match its declared resolution, rate, frame count, duration and audio? |
+| `showcase-plan.mjs`      | Do two graphics claim the same pixels at the same time?                                     |
+| `probe-batch.mjs`        | Probing a whole project's designs: what has passed, and what needs fixing?                  |
 
 All five write their reports with `wx`. A second run cannot silently replace recorded evidence. All
 five refuse to write a passing report when the check fails. A passing sidecar on disk means the check
@@ -125,7 +125,7 @@ point, and that entry point is absent in this workspace. Use the other four tool
 file.
 
 The tool walks a manifest of designs. It probes each design through the projects root's own entry point
-(`tools/ograf.mjs probe`). That path is absent in this workspace. The browser runtime, the pinned
+(`tools/ograf.mjs probe`). Resolve this reference in the bound source checkout; if missing, report that reference as unavailable. The browser runtime, the pinned
 Playwright, the Chromium path and the design-path resolution all come from the root. They do not come
 from this tool.
 
@@ -142,8 +142,12 @@ from this tool.
 Manifest shape:
 
 ```json
-{ "assets": [ { "id": "station-clock", "design": "design-workspaces/<slug>/station-clock.design.json" },
-              { "id": "overview", "design": "...", "skip": true } ] }
+{
+  "assets": [
+    { "id": "station-clock", "design": "design-workspaces/<slug>/station-clock.design.json" },
+    { "id": "overview", "design": "...", "skip": true }
+  ]
+}
 ```
 
 The manifest path `design-workspaces/<slug>/station-clock.design.json` does not resolve. That path is
@@ -169,14 +173,14 @@ design with a frame set that means nothing. `--probe-args` overrides the launche
 
 ### When a log reports a lifecycle mismatch
 
-A log can read *"Final native lifecycle differs from the declared duration"*. Then the design is the
+A log can read _"Final native lifecycle differs from the declared duration"_. Then the design is the
 problem, not the tool. The launcher compiles the design. It refuses when the compiled composition comes
 out a different length from the declared chain. This is measured on two real designs:
 
-| design | declared | compiled | delta |
-|---|---|---|---|
-| `ogf01-canary` | 460 | 484 | +24 |
-| `lifecycle-anchor-test` | 66 | 70 | +4 |
+| design                  | declared | compiled | delta |
+| ----------------------- | -------- | -------- | ----- |
+| `ogf01-canary`          | 460      | 484      | +24   |
+| `lifecycle-anchor-test` | 66       | 70       | +4    |
 
 Fix the design so the two agree. Then re-run with `--resume`. Retrying exactly the failures is what
 resume is for.

@@ -45,8 +45,6 @@ This file states what the generated source lock covers, and what it does not.
 
 ### Refresh and evidence rules
 
-- [ ] 23. Use the current source-side generator and validators after any source, skill, package or decision change.
-      - The source-side tooling is `scripts/design-kit/`.
-      - That tooling cannot run in this workspace. `node_modules/tsx` is absent here.
+- [ ] 23. Use the current source-side generator and validators after any source, skill, package or decision change. - The source-side tooling is `scripts/design-kit/`. - Install source dependencies with `npm ci` in the bound Studio checkout before running source helpers. Use the projects-root adapter for project files.
 - [ ] 24. Preserve the explicit evidence boundaries.
 - [ ] 25. A fresh source lock is not a visual or production certification.

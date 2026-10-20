@@ -27,35 +27,35 @@ Place the decision record in the local brief/evidence. Link it from `brief.refer
 
 The aspects below take authority in this order.
 
-| # | Aspect | Measurement/evidence authority |
-| --- | --- | --- |
-| 1 | Exposed operator data | Use the actual supplied schema and the current compiled native schema. Identify incompatible color formats and defaults. |
-| 2 | Geometry | Use explicit component and build-sheet coordinates first. Then use actual native model samples. Use CSS numeric definitions for features missing from a sheet. Document the extension. |
-| 3 | Typeface by role | Use the explicit component-specific typography. It overrides the generic theme display role. Register the selected real face and measure it in the actual browser. |
-| 4 | Required visual treatment | Use the approved sample image and the component reference implementation. Record differences from written sheets. Test the reconstructed output visually. |
-| 5 | Motion | Map the supplied frame/easing specification to the actual lifecycle and property tracks. A CSS transition reference and a frame preset can differ. Choose and record one before you author. |
-| 6 | Resource and runtime support | Use the current source, MCP and renderer contracts, the actual bytes and the browser/runtime tests. A reference can request an unsupported feature. It cannot establish native support. |
+| #   | Aspect                       | Measurement/evidence authority                                                                                                                                                              |
+| --- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Exposed operator data        | Use the actual supplied schema and the current compiled native schema. Identify incompatible color formats and defaults.                                                                    |
+| 2   | Geometry                     | Use explicit component and build-sheet coordinates first. Then use actual native model samples. Use CSS numeric definitions for features missing from a sheet. Document the extension.      |
+| 3   | Typeface by role             | Use the explicit component-specific typography. It overrides the generic theme display role. Register the selected real face and measure it in the actual browser.                          |
+| 4   | Required visual treatment    | Use the approved sample image and the component reference implementation. Record differences from written sheets. Test the reconstructed output visually.                                   |
+| 5   | Motion                       | Map the supplied frame/easing specification to the actual lifecycle and property tracks. A CSS transition reference and a frame preset can differ. Choose and record one before you author. |
+| 6   | Resource and runtime support | Use the current source, MCP and renderer contracts, the actual bytes and the browser/runtime tests. A reference can request an unsupported feature. It cannot establish native support.     |
 
 Never derive a known x/y/font/timing value from screenshot pixels. Never report visual fidelity because a contradictory numeric specification passes. An intentional departure needs an explicit brief decision and a separate visual acceptance.
 
 ## Editorial Paper lower-third conflict: inspected evidence
 
-Source directory: `mydesigns/ograf-2027-onair-production-kit/`. That path is absent in this workspace.
+Source directory: `mydesigns/ograf-2027-onair-production-kit/`. Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
 
-| Feature | Written/component evidence | Reference-code evidence | Current implication |
-| --- | --- | --- | --- |
-| Container | `components.json` and the build sheet set x96/y820/w1050/h156 and a 10px edge. | `shared/styles.mjs` `.lt` sets left96/bottom104/w1050/h156 at1080 and the same y820. | Keep these native metrics. |
-| Name face | The theme display role is Source Serif 4 and the sans role is Archivo. The component layer row does not select a face. | `.lt .name` sets 700 52px/1 `var(--font-sans)`. Editorial Paper `--font-sans` is Archivo. | The generic display-font selection in the draft does not match this component rule. Select the actual Archivo face and review it against the board. |
-| LIVE | The six-row component sheet has one status text row, signal-colored. It has no status background row. | `.lt .state` sets a dynamic accent background, white text, padding9/14 and a 750 18px condensed face. | The sheet lacks the colored status plate in the reference. Author an ordinary rectangle and text, with optional visibility and data behavior. |
-| Location | `location.label` is an exposed field with the sample Washington, D.C. It is absent from the six layer rows. | `shared/templates.mjs` emits `.loc`. CSS sets right28/bottom26 and 500 18px sans. | Add a native editable location layer. Derive the right/bottom anchoring from these numeric constraints and measure its actual text box. |
-| Empty status | The field and schema allow an optional label. | The template omits `.state` when the label is false or empty. | Define and test the native rule and visibility semantics for an empty label, instead of a blank plate. |
-| Artwork | The concept board depicts a sans name, white LIVE on a red plate and a location label. | The component code corroborates the plate and the location structure. | A new capture must still be compared with the approved image. Neither source alone establishes final approval. |
+| Feature      | Written/component evidence                                                                                             | Reference-code evidence                                                                               | Current implication                                                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container    | `components.json` and the build sheet set x96/y820/w1050/h156 and a 10px edge.                                         | `shared/styles.mjs` `.lt` sets left96/bottom104/w1050/h156 at1080 and the same y820.                  | Keep these native metrics.                                                                                                                          |
+| Name face    | The theme display role is Source Serif 4 and the sans role is Archivo. The component layer row does not select a face. | `.lt .name` sets 700 52px/1 `var(--font-sans)`. Editorial Paper `--font-sans` is Archivo.             | The generic display-font selection in the draft does not match this component rule. Select the actual Archivo face and review it against the board. |
+| LIVE         | The six-row component sheet has one status text row, signal-colored. It has no status background row.                  | `.lt .state` sets a dynamic accent background, white text, padding9/14 and a 750 18px condensed face. | The sheet lacks the colored status plate in the reference. Author an ordinary rectangle and text, with optional visibility and data behavior.       |
+| Location     | `location.label` is an exposed field with the sample Washington, D.C. It is absent from the six layer rows.            | `shared/templates.mjs` emits `.loc`. CSS sets right28/bottom26 and 500 18px sans.                     | Add a native editable location layer. Derive the right/bottom anchoring from these numeric constraints and measure its actual text box.             |
+| Empty status | The field and schema allow an optional label.                                                                          | The template omits `.state` when the label is false or empty.                                         | Define and test the native rule and visibility semantics for an empty label, instead of a blank plate.                                              |
+| Artwork      | The concept board depicts a sans name, white LIVE on a red plate and a location label.                                 | The component code corroborates the plate and the location structure.                                 | A new capture must still be compared with the approved image. Neither source alone establishes final approval.                                      |
 
 These paths are absent in this workspace:
 
-- `components.json`: That path is absent in this workspace.
-- `shared/styles.mjs`: That path is absent in this workspace.
-- `shared/templates.mjs`: That path is absent in this workspace.
+- `components.json`: Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
+- `shared/styles.mjs`: Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
+- `shared/templates.mjs`: Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
 
 - The existing independent draft keeps its historical source pin.
 - It keeps its failed browser and not-approved visual gates.

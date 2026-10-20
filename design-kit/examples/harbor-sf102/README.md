@@ -4,12 +4,12 @@ This file describes the Harbor SF102 worked example: 17 graphics and one editabl
 
 **Done when:** You can state the editable and raster split, the authored choices and the deferred item.
 
-| | |
-|---|---|
-| reference | `reference.png`, 1448x1086 — controls copy, silhouette and palette |
-| graphics | 17 standalone on 1920x1080; the overview is 1448x1086 |
-| motion | 24-frame IN, 18-frame OUT at 60fps — authored choices, disclosed as such |
-| resources | 12 source-extracted, plus 1 authorised image-generation reconstruction |
+|           |                                                                          |
+| --------- | ------------------------------------------------------------------------ |
+| reference | `reference.png`, 1448x1086 — controls copy, silhouette and palette       |
+| graphics  | 17 standalone on 1920x1080; the overview is 1448x1086                    |
+| motion    | 24-frame IN, 18-frame OUT at 60fps — authored choices, disclosed as such |
+| resources | 12 source-extracted, plus 1 authorised image-generation reconstruction   |
 
 ## What makes it worth reading
 

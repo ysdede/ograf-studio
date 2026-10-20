@@ -6,7 +6,7 @@ This file holds the image-generation prompts that rebuild the SF102 raster plate
 
 Mode: edit from the original local raster references. The workflow retains the originals and the
 generated originals. It builds the full opaque plates first, then applies the exact native path masks
-from `evidence/photo-extraction.json`. That path is absent in this workspace. Text and primary
+from `evidence/photo-extraction.json`. Resolve this reference in the bound source checkout; if missing, report that reference as unavailable. Text and primary
 geometry stay native.
 
 ## Chapter coast

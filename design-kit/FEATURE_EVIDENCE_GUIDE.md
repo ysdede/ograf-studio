@@ -18,12 +18,9 @@ identity-bound execution record.
 - [ ] 1.1 Use the current checkout root, commit, source digest, Studio version, generated
       `capabilities.json`, and `source-types.json`.
 - [ ] 1.2 Obtain the identity from the existing `kit.sourceIdentity()` function. It hashes the
-      current source set.
-      - Do not copy identity fields out of the generated feature index.
+      current source set. - Do not copy identity fields out of the generated feature index.
 - [ ] 1.3 Let `inventoryFromGenerated` reject a feature-index version or digest that differs from
-      this live identity. It also checks optional identity fields in the other generated artifacts.
-      - Regenerate stale inventories. Review them before you make the matrix.
-      - If it fails: an old identity does not describe the current tree.
+      this live identity. It also checks optional identity fields in the other generated artifacts. - Regenerate stale inventories. Review them before you make the matrix. - If it fails: an old identity does not describe the current tree.
 
 ## Step 2 — Build the operation list and the property set
 
@@ -36,10 +33,8 @@ identity-bound execution record.
       reviewed family before you treat the decision file as current.
 - [ ] 2.6 A removed operation left in the overlay is stale. It must fail validation.
 - [ ] 2.7 Use the integration sketch below. Adapt the paths to the caller's package module
-      convention.
-      - Expect: `inventoryFromGenerated` reads the feature index, capabilities, native types and the
-        decision file.
-      - Expect: `generateEvidenceMatrix` writes `evidence-matrix.json` and `EVIDENCE_MATRIX.md`.
+      convention. - Expect: `inventoryFromGenerated` reads the feature index, capabilities, native types and the
+      decision file. - Expect: `generateEvidenceMatrix` writes `evidence-matrix.json` and `EVIDENCE_MATRIX.md`.
 
 ```ts
 import { sourceIdentity } from './kit';
@@ -107,10 +102,8 @@ The seven stages are independent.
 ## Step 5 — Satisfy the validator label rules
 
 - [ ] 5.1 The validator rejects `source-tested` and `verified` labels. It rejects them unless they
-      include a hashed `ograf-evidence-run/v1` JSON record.
-      - The record names the exact current `sourceDigest`, family capability IDs, stage/status, and
-        execution time/action.
-      - The record also names an actual subject file path, role and SHA-256.
+      include a hashed `ograf-evidence-run/v1` JSON record. - The record names the exact current `sourceDigest`, family capability IDs, stage/status, and
+      execution time/action. - The record also names an actual subject file path, role and SHA-256.
 - [ ] 5.2 Hashes establish byte consistency only. They do not prove execution.
 - [ ] 5.3 Every promotion must also pass the caller-supplied `reviewedExecutionRecordHashes`
       SHA-256 allowlist. The allowlist defaults to empty.
@@ -150,9 +143,7 @@ are source-reviewed, not family certifications.
 - [ ] 7.1 The design kit's generated `FIELD_GUIDE.md`, `field-contracts.json`, `source-types.json`,
       `capabilities.json`, and MCP schema are the field-level references.
 - [ ] 7.2 The repository authoring skill is the operating procedure. It reads capabilities and
-      inspects before editing.
-      - It applies revision-checked native operations, then reviews, captures and validates.
-      - It certifies, then saves or exports only when requested.
+      inspects before editing. - It applies revision-checked native operations, then reviews, captures and validates. - It certifies, then saves or exports only when requested.
 - [ ] 7.3 Use `design-kit/examples/lower-third.design.json` for a text, data and token example.
 - [ ] 7.4 Use `design-kit/examples/data-collection.design.json` for nested collections.
 - [ ] 7.5 Use `design-kit/examples/multi-step-loop.design.json` for lifecycle and loop structure.
@@ -190,8 +181,7 @@ are source-reviewed, not family certifications.
 ## Step 9 — Preserve recorded artifact bytes
 
 - [ ] 9.1 Execution reports, logs and native artifacts under `design-kit/reports/` are hashed as
-      recorded.
-      - That path is absent in this workspace.
+      recorded. - Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
 - [ ] 9.2 The repository attributes preserve their original bytes, including CRLF line endings. Do
       not normalize or reformat an existing report after you record its hash.
 - [ ] 9.3 Source files and guides keep the normal LF policy.
@@ -230,11 +220,9 @@ are source-reviewed, not family certifications.
 
 ### Fresh current-source trial overlay after fitting correction
 
-- [ ] 11.1 Use `reports/reviewed-trial-evidence-strict-fit-20261003/` for the c0c3bf5 source.
-      - That path is absent in this workspace.
+- [ ] 11.1 Use `reports/reviewed-trial-evidence-strict-fit-20261003/` for the c0c3bf5 source. - Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
 - [ ] 11.2 The earlier `reviewed-trial-evidence-20261003/` remains e9d1 source evidence. Its guard
-      correctly rejects the newer source.
-      - That path is absent in this workspace.
+      correctly rejects the newer source. - Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
 - [ ] 11.3 The new records were rebuilt from new subject bytes, not retargeted.
 - [ ] 11.4 The canonical generator validates 31 reviewed subsets. The subsets cover six families
       across editor adoption, persistence, compile/export, runtime and re-import. They also cover

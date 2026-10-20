@@ -8,13 +8,13 @@ This directory holds two kinds of worked example material for OGraf authoring.
 
 Single-module designs sit at the top level as bare `*.design.json` files. Each file is small, complete and self-contained. Each file holds one graphic, ready to validate and render.
 
-| file | what it exercises |
-|---|---|
-| `lower-third.design.json` | the design-token system: `upsert_design_token` / `bind_design_token`, plus five property tracks |
-| `multi-step-loop.design.json` | looping motion: `set_layer_loop` and `set_loop_property_track` |
-| `upstream-effects.design.json` | three `add_effect` operations across twelve layers |
-| `data-collection.design.json` | a runtime collection: `create_runtime_collection` with bound fields |
-| `development-features.design.json` | layout, motion and visual rules on one graphic |
+| file                               | what it exercises                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `lower-third.design.json`          | the design-token system: `upsert_design_token` / `bind_design_token`, plus five property tracks |
+| `multi-step-loop.design.json`      | looping motion: `set_layer_loop` and `set_loop_property_track`                                  |
+| `upstream-effects.design.json`     | three `add_effect` operations across twelve layers                                              |
+| `data-collection.design.json`      | a runtime collection: `create_runtime_collection` with bound fields                             |
+| `development-features.design.json` | layout, motion and visual rules on one graphic                                                  |
 
 These five files record the `sourceDigest` they were authored against (`94d7639b…`). Leave that value as it is. The value is the provenance of the file, not a pin to refresh. The five files therefore read as authored against an older source baseline. That is the truth about them.
 
@@ -30,16 +30,16 @@ Evidence dumps, renders, archives and media are not included.
 
 ## Read the worked projects in this order
 
-1. **`BRIEF.md`** — the task. It gives the reference dimensions, what was supplied, and what the author was explicitly *not* given. These briefs are unusually honest. They say which values are authored decisions, and which are recovered source values.
+1. **`BRIEF.md`** — the task. It gives the reference dimensions, what was supplied, and what the author was explicitly _not_ given. These briefs are unusually honest. They say which values are authored decisions, and which are recovered source values.
 2. **`reference.png`** — the visual authority. Every geometric claim in the brief resolves against this image, not against taste.
 3. **One design JSON** — how the brief became geometry. Start with a small module, for example a clock or a lower third. Then read the multi-part cards.
 
 ## What each example shows
 
-| example | shape | the interesting part |
-|---|---|---|
-| `civic-live-101` | 13 timed modules from one transparent style board, plus an overview | It reproduces relative placement from a single reference; it states a motion budget (24-frame IN, 18-frame OUT); it builds video panes as negative vector geometry, not black rectangles. |
-| `harbor-sf102` | 17 graphics plus an editable overview, over a supplied still | It separates editable text, icons and panels from raster that stays raster; it records a real image-generation flow for one asset (`prompts/`, with the outputs in `assets/photos/`); a composed showcase states it is external to the `.ograf` packages. |
+| example          | shape                                                               | the interesting part                                                                                                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `civic-live-101` | 13 timed modules from one transparent style board, plus an overview | It reproduces relative placement from a single reference; it states a motion budget (24-frame IN, 18-frame OUT); it builds video panes as negative vector geometry, not black rectangles.                                                                 |
+| `harbor-sf102`   | 17 graphics plus an editable overview, over a supplied still        | It separates editable text, icons and panels from raster that stays raster; it records a real image-generation flow for one asset (`prompts/`, with the outputs in `assets/photos/`); a composed showcase states it is external to the `.ograf` packages. |
 
 ## Read the numbers as authored decisions
 

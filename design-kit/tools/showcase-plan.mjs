@@ -69,7 +69,8 @@ function main() {
   const canvas = plan.canvas ?? {};
   const canvasWidth = Number(canvas.width);
   const canvasHeight = Number(canvas.height);
-  const canvasKnown = Number.isFinite(canvasWidth) && Number.isFinite(canvasHeight) && canvasWidth > 0;
+  const canvasKnown =
+    Number.isFinite(canvasWidth) && Number.isFinite(canvasHeight) && canvasWidth > 0;
   const modules = Array.isArray(plan.modules) ? plan.modules : null;
   if (!modules) fail('plan.modules must be an array');
 
@@ -100,8 +101,7 @@ function main() {
       continue;
     }
     if (canvasKnown) {
-      const outside =
-        x < 0 || y < 0 || x + width > canvasWidth || y + height > canvasHeight;
+      const outside = x < 0 || y < 0 || x + width > canvasWidth || y + height > canvasHeight;
       if (outside) {
         const entry = {
           module: label,
@@ -125,8 +125,11 @@ function main() {
       if (!rectsOverlap(a.rect, b.rect)) continue;
       const timeOverlap = { from: Math.max(a.start, b.start), to: Math.min(a.stop, b.stop) };
       const areaOverlap = {
-        width: Math.min(a.rect.x + a.rect.width, b.rect.x + b.rect.width) - Math.max(a.rect.x, b.rect.x),
-        height: Math.min(a.rect.y + a.rect.height, b.rect.y + b.rect.height) - Math.max(a.rect.y, b.rect.y),
+        width:
+          Math.min(a.rect.x + a.rect.width, b.rect.x + b.rect.width) - Math.max(a.rect.x, b.rect.x),
+        height:
+          Math.min(a.rect.y + a.rect.height, b.rect.y + b.rect.height) -
+          Math.max(a.rect.y, b.rect.y),
       };
       collisions.push({
         a: a.id,
@@ -182,7 +185,9 @@ function main() {
   if (status === 'INVALID') {
     for (const p of problems) console.error(`[showcase-plan] PROBLEM ${JSON.stringify(p)}`);
     for (const c of collisions)
-      console.error(`[showcase-plan] COLLISION ${c.a} x ${c.b} at ${c.seconds.join('-')}s, ${c.overlapPixels}px`);
+      console.error(
+        `[showcase-plan] COLLISION ${c.a} x ${c.b} at ${c.seconds.join('-')}s, ${c.overlapPixels}px`,
+      );
   }
   console.log(JSON.stringify(report, null, 2));
   process.exit(status === 'VALID' ? 0 : 1);

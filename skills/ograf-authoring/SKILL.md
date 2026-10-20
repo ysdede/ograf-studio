@@ -62,9 +62,8 @@ switch the live editor's project. Creation does not certify the design or produc
    identify the intended layers compactly. Preserve returned stable IDs and `revision`. For routine
    project reads, prefer explicit `include` sections with
    `tracks: "animated-only"`; omit filters when a complete compatibility snapshot is required.
-   Read the full project file at most once per task. After the first read, learn about changes
-   from operation results, `ograf_query_scene` with targeted `include` sections, and the
-   `revision` counter — never re-read the whole project to check state you just changed.
+   Prefer one full project read, then targeted queries, operation results and revisions.
+   Re-read when conflicts or recovery require fresh state; avoid redundant full snapshots.
 3. Build one coherent `ograf_apply_operations` batch. Use `mode: "preview"` when geometry, paint,
    hierarchy, or motion needs a rendered projected frame/strip. Use `mode: "propose"` when a human
    should explicitly Accept or Reject a visually consequential batch in the editor. Use
@@ -72,9 +71,8 @@ switch the live editor's project. Creation does not certify the design or produc
    reorder, transition-duration changes, and `duplicate_group` with cloned fields. Use the default
    `mode: "apply"` for the committed batch. Commit purely additive layer/field/key/asset batches
    directly unless their projected layout is genuinely uncertain.
-   Target every layer operation by the stable ID returned from the batch that created it
-   (`results.*.layerId` / `summary.generatedIds`). `layerName` is a lookup fallback that fails on
-   ambiguity; sending a name where an ID is required wastes a full request-and-retry cycle.
+   Target layers by returned stable IDs. Use `layerName` only where its schema accepts it;
+   ambiguous names fail. Never pass a name in an ID field.
    Set `includeReview: true` on `apply` or `dry-run` when the same turn should also return
    deterministic design QA and, when the editor is responsive, a short-lived capture URL. Capture
    failure never rolls back or invalidates the mutation/review; inspect `captureOmitted` when no URL

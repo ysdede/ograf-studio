@@ -24,24 +24,12 @@ This file is a checklist to turn a generated mockup into a native OGraf Studio g
 
 ## Authority and handoff
 
-- [ ] 13. Art direction and hierarchy.
-      - Authority: the identified generated concept, selected by the designer or the agent.
-      - Handoff: the full-frame PNG, the prompt, the hash, the visible-part inventory and the review notes.
-- [ ] 14. Canvas, geometry, palette and typography.
-      - Authority: the written authored values or the current native operations.
-      - Handoff: the actual coordinates, units, font bytes and metadata, tokens, clipping and z-order.
-- [ ] 15. Fitted text and hugged geometry.
-      - Authority: the actual loaded-font or native browser measurements.
-      - Handoff: the frame or data, the measured bounds, the applied size and the failure scope.
-- [ ] 16. Data and updates.
-      - Authority: the compiled native schema and the observed runtime.
-      - Handoff: the complete initial data, root-replacement packets, selected cases and affected layers.
-- [ ] 17. Motion.
-      - Authority: the explicit authored tracks or lifecycle.
-      - Handoff: FPS, IN/HOLD/UPDATE/OUT, per-property easing and timeline samples.
-- [ ] 18. Pixels and delivery.
-      - Authority: the identified native renders and certified artifact bytes.
-      - Handoff: the renderer, the payload or frame, visual review and .ogs/.ograf.zip identities.
+- [ ] 13. Art direction and hierarchy. - Authority: the identified generated concept, selected by the designer or the agent. - Handoff: the full-frame PNG, the prompt, the hash, the visible-part inventory and the review notes.
+- [ ] 14. Canvas, geometry, palette and typography. - Authority: the written authored values or the current native operations. - Handoff: the actual coordinates, units, font bytes and metadata, tokens, clipping and z-order.
+- [ ] 15. Fitted text and hugged geometry. - Authority: the actual loaded-font or native browser measurements. - Handoff: the frame or data, the measured bounds, the applied size and the failure scope.
+- [ ] 16. Data and updates. - Authority: the compiled native schema and the observed runtime. - Handoff: the complete initial data, root-replacement packets, selected cases and affected layers.
+- [ ] 17. Motion. - Authority: the explicit authored tracks or lifecycle. - Handoff: FPS, IN/HOLD/UPDATE/OUT, per-property easing and timeline samples.
+- [ ] 18. Pixels and delivery. - Authority: the identified native renders and certified artifact bytes. - Handoff: the renderer, the payload or frame, visual review and .ogs/.ograf.zip identities.
 
 ## Generated concepts and authored values
 
@@ -69,10 +57,8 @@ This file is a checklist to turn a generated mockup into a native OGraf Studio g
 
 - [ ] 35. Check the source identity.
 - [ ] 36. After reviewed source changes, regenerate both the contract and the examples and the starter.
-- [ ] 37. The snapshot command is `scripts/design-kit/cli.ts snapshot`. It regenerates the contract.
-      - That command cannot run in this workspace: `node_modules/tsx` is absent.
-- [ ] 38. The examples command is `scripts/design-kit/examples.ts`. It regenerates the examples and the starter.
-      - The snapshot command does not refresh the examples or the starter.
+- [ ] 37. The snapshot command is `scripts/design-kit/cli.ts snapshot`. It regenerates the contract. - Install source dependencies with `npm ci` in the bound Studio checkout before running source helpers. Use the projects-root adapter for project files.
+- [ ] 38. The examples command is `scripts/design-kit/examples.ts`. It regenerates the examples and the starter. - The snapshot command does not refresh the examples or the starter.
 - [ ] 39. The lock command is `scripts/design-kit/cli.ts check-lock`.
 - [ ] 40. Bootstrap a fresh workspace with `cli.ts init-workspace <name>`.
 - [ ] 41. Preserve the existing work.

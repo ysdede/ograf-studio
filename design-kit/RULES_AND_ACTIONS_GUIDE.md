@@ -8,38 +8,18 @@ This file states how to author native ordered per-layer rules and actions. This 
 
 - [ ] 1.1 Rules are native ordered per-layer authoring data.
 - [ ] 1.2 `set_layer_visual_rules` replaces the complete ordered rules array on its owning layer.
-- [ ] 1.3 Read the current array before you edit.
-      - If it fails: a partial replacement discards rules.
+- [ ] 1.3 Read the current array before you edit. - If it fails: a partial replacement discards rules.
 
 ## Step 2 — Choose the rule trigger
 
 - [ ] 2.1 `trigger` may be `data`, `hover`, `click`, `double-click`, `pointer-enter`, `pointer-leave`, `play`, `step`, `stop` or `custom-action`.
 - [ ] 2.2 `data` is also the legacy default value.
-- [ ] 2.3 Know the data-state behavior.
-      - The primary condition uses `fieldId`, `sourcePath`, `operator` and `value` or a field comparison.
-      - Ordinary operators are state. Effects hold while matching, then revert.
-      - The native operation is `set_layer_visual_rules.rules[]`. Current payload evaluation is native.
-- [ ] 2.4 Know the data edge event behavior.
-      - `changed`, `increased` and `decreased` need previous and current data.
-      - The event fires on the transition. It latches state actions until replaced.
-      - The native operation is the same. Runtime updates must supply the previous data.
-      - Initial load alone has no previous value.
-- [ ] 2.5 Know the hover state behavior.
-      - A `hover` state has no primary field condition. It follows pointer hover and reverts on leave.
-      - Pointer input runs in interactive real-time HTML only.
-- [ ] 2.6 Know the pointer event behavior.
-      - Click, double-click and pointer-enter/leave fire on the rule-owning layer.
-      - They run in interactive real-time HTML only.
-      - They are not Studio canvas input or non-real-time scheduled input.
-- [ ] 2.7 Know the lifecycle event behavior.
-      - `play` fires on the first step. `step` fires when the timeline reaches a step.
-      - `stop` fires when the timeline leaves toward End.
-      - `eventId` narrows a step to the exact step keyframe ID. Absent means any step.
-      - `play`, `step` and `stop` are native deterministic playout triggers.
-- [ ] 2.8 Know the custom-action event behavior.
-      - It needs `eventId` equal to an existing public custom action ID.
-      - `add_custom_action` declares an ID. `set_layer_visual_rules` listens for it.
-      - Rule-originated custom actions can recursively fire rules up to a fixed runtime depth.
+- [ ] 2.3 Know the data-state behavior. - The primary condition uses `fieldId`, `sourcePath`, `operator` and `value` or a field comparison. - Ordinary operators are state. Effects hold while matching, then revert. - The native operation is `set_layer_visual_rules.rules[]`. Current payload evaluation is native.
+- [ ] 2.4 Know the data edge event behavior. - `changed`, `increased` and `decreased` need previous and current data. - The event fires on the transition. It latches state actions until replaced. - The native operation is the same. Runtime updates must supply the previous data. - Initial load alone has no previous value.
+- [ ] 2.5 Know the hover state behavior. - A `hover` state has no primary field condition. It follows pointer hover and reverts on leave. - Pointer input runs in interactive real-time HTML only.
+- [ ] 2.6 Know the pointer event behavior. - Click, double-click and pointer-enter/leave fire on the rule-owning layer. - They run in interactive real-time HTML only. - They are not Studio canvas input or non-real-time scheduled input.
+- [ ] 2.7 Know the lifecycle event behavior. - `play` fires on the first step. `step` fires when the timeline reaches a step. - `stop` fires when the timeline leaves toward End. - `eventId` narrows a step to the exact step keyframe ID. Absent means any step. - `play`, `step` and `stop` are native deterministic playout triggers.
+- [ ] 2.8 Know the custom-action event behavior. - It needs `eventId` equal to an existing public custom action ID. - `add_custom_action` declares an ID. `set_layer_visual_rules` listens for it. - Rule-originated custom actions can recursively fire rules up to a fixed runtime depth.
 
 ## Step 3 — Add conditions and operators
 
@@ -51,11 +31,7 @@ This file states how to author native ordered per-layer rules and actions. This 
 - [ ] 3.6 An empty array means the field root.
 - [ ] 3.7 Scene-model path traversal does not traverse arrays.
 - [ ] 3.8 In a collection prototype, that field uses the collection's current object row.
-- [ ] 3.9 Know the operator list.
-      - The operators are `equals`, `not-equals`, `empty`, `not-empty`, `greater-than` and `less-than`.
-      - They also include `greater-or-equal`, `less-or-equal` and `between`.
-      - They also include `contains`, `not-contains`, `starts-with`, `ends-with`, `one-of` and `not-one-of`.
-      - They also include `changed`, `increased` and `decreased`.
+- [ ] 3.9 Know the operator list. - The operators are `equals`, `not-equals`, `empty`, `not-empty`, `greater-than` and `less-than`. - They also include `greater-or-equal`, `less-or-equal` and `between`. - They also include `contains`, `not-contains`, `starts-with`, `ends-with`, `one-of` and `not-one-of`. - They also include `changed`, `increased` and `decreased`.
 - [ ] 3.10 Numeric comparisons accept finite numbers or numeric text.
 - [ ] 3.11 `between` uses an inclusive `[min,max]` pair. The evaluator normalizes reverse endpoints.
 - [ ] 3.12 List operators accept an array or a comma-separated string.
@@ -79,26 +55,13 @@ This file states how to author native ordered per-layer rules and actions. This 
 - [ ] 4.6 An active state takes precedence over an earlier event override on the same property or visibility.
 - [ ] 4.7 Removing referenced fields, layers, steps, actions or cues can prune rule references.
 - [ ] 4.8 A data field used by a rule cannot be removed without `force`.
-- [ ] 4.9 `visibility` needs a boolean `visible` and optional `targetLayerId` and `transitionFrames`.
-      - It sets the target visibility.
-- [ ] 4.10 `toggle-visibility` is for event triggers only.
-      - Optional fields are `targetLayerId` and `transitionFrames`. Omit `visible`.
-      - It flips the current target visibility.
-      - State rules must use explicit visibility.
-- [ ] 4.11 `property` needs a non-empty native `targetProperty` and a JSON `value`.
-      - Optional target and transition fields apply.
-      - It assigns the property.
-      - Numeric and colour values interpolate for `transitionFrames`. Other values switch.
-      - Property types and ranges come from the target element's native schema.
-- [ ] 4.12 `custom-action` needs an `actionId` that names a declared custom action.
-      - It invokes its public native action with empty payload and `skipAnimation:false`.
-      - Its recursion has a fixed depth guard.
-- [ ] 4.13 `shader-animation` needs a declared `actionId`.
-      - It invokes that action through the same native custom-action path.
-- [ ] 4.14 `play-sound` needs a `cueId` that names a native media cue.
-      - It takes its active source through Media Cue runtime.
-- [ ] 4.15 `take-media` needs a `cueId`. Optional `sourceId` selects a cue source.
-      - It takes the selected source, otherwise the cue's active source.
+- [ ] 4.9 `visibility` needs a boolean `visible` and optional `targetLayerId` and `transitionFrames`. - It sets the target visibility.
+- [ ] 4.10 `toggle-visibility` is for event triggers only. - Optional fields are `targetLayerId` and `transitionFrames`. Omit `visible`. - It flips the current target visibility. - State rules must use explicit visibility.
+- [ ] 4.11 `property` needs a non-empty native `targetProperty` and a JSON `value`. - Optional target and transition fields apply. - It assigns the property. - Numeric and colour values interpolate for `transitionFrames`. Other values switch. - Property types and ranges come from the target element's native schema.
+- [ ] 4.12 `custom-action` needs an `actionId` that names a declared custom action. - It invokes its public native action with empty payload and `skipAnimation:false`. - Its recursion has a fixed depth guard.
+- [ ] 4.13 `shader-animation` needs a declared `actionId`. - It invokes that action through the same native custom-action path.
+- [ ] 4.14 `play-sound` needs a `cueId` that names a native media cue. - It takes its active source through Media Cue runtime.
+- [ ] 4.15 `take-media` needs a `cueId`. Optional `sourceId` selects a cue source. - It takes the selected source, otherwise the cue's active source.
 - [ ] 4.16 `targetLayerId` is conditional for visual state actions. Omitted means the rule-owning layer.
 - [ ] 4.17 Cross-layer targets must exist.
 - [ ] 4.18 In one runtime collection prototype, a target resolves to its counterpart in that row.
@@ -119,26 +82,16 @@ This file states how to author native ordered per-layer rules and actions. This 
 - [ ] 5.4 Payload keys are runtime data keys, not declared action schema.
 - [ ] 5.5 Payload is shallow-merged into the current top-level data.
 - [ ] 5.6 A nested object or array replaces its whole top-level value. Send complete nested groups.
-- [ ] 5.7 A rule that calls an action has no payload field.
-      - It supplies `{}` with `skipAnimation:false`.
-- [ ] 5.8 Duration is derived from native linked loop, text animation and media cue behavior.
-      - The compiled descriptor holds it. It is not an arbitrary delay field on the rule action.
-- [ ] 5.9 `skipAnimation:true` suppresses custom-action-linked loop and text playback.
-      - It also suppresses lifecycle seek transitions where applicable.
-      - The action's payload application, rule dispatch and media-cue trigger still occur.
+- [ ] 5.7 A rule that calls an action has no payload field. - It supplies `{}` with `skipAnimation:false`.
+- [ ] 5.8 Duration is derived from native linked loop, text animation and media cue behavior. - The compiled descriptor holds it. It is not an arbitrary delay field on the rule action.
+- [ ] 5.9 `skipAnimation:true` suppresses custom-action-linked loop and text playback. - It also suppresses lifecycle seek transitions where applicable. - The action's payload application, rule dispatch and media-cue trigger still occur.
 - [ ] 5.10 Verify the combined behavior in the target runtime.
-- [ ] 5.11 `MAX_RULE_CUSTOM_ACTION_DEPTH = 4` sets the recursion cap.
-      - It sits in `packages/ograf-runtime/src/GraphicElement.ts`.
-      - Rule-originated recursion stops at four nested dispatch levels.
-      - Do not use recursive rules as an unbounded loop.
+- [ ] 5.11 `MAX_RULE_CUSTOM_ACTION_DEPTH = 4` sets the recursion cap. - It sits in `packages/ograf-runtime/src/GraphicElement.ts`. - Rule-originated recursion stops at four nested dispatch levels. - Do not use recursive rules as an unbounded loop.
 
 ## Step 6 — Use the fillable card and scenario
 
-- [ ] 6.1 Use `templates/rules-actions-fields.template.json` to capture human intent and identifiers.
-      - It is not a scene schema. Translate it to native operations.
-- [ ] 6.2 `templates/rules-actions-scenario.template.json` is an ordered list of `apply_operations` shapes.
-      - Its `<...>` markers resolve from earlier native create operations in the test.
-      - In a manually submitted batch, replace the markers with actual IDs.
+- [ ] 6.1 Use `templates/rules-actions-fields.template.json` to capture human intent and identifiers. - It is not a scene schema. Translate it to native operations.
+- [ ] 6.2 `templates/rules-actions-scenario.template.json` is an ordered list of `apply_operations` shapes. - Its `<...>` markers resolve from earlier native create operations in the test. - In a manually submitted batch, replace the markers with actual IDs.
 
 ## Step 7 — Know the evidence status
 
@@ -153,8 +106,7 @@ This file states how to author native ordered per-layer rules and actions. This 
 ## Source references
 
 - `skills/ograf-authoring/references/visual-rules.md`
-- `skills/ograf-authoring/references/runtime-boundaries.md`
-      - That reference file is absent in this workspace.
+- `skills/ograf-authoring/references/runtime-boundaries.md` - Resolve this reference in the bound source checkout; if missing, report that reference as unavailable.
 - `packages/scene-model/src/types.ts`, `visualRules.ts`
 - `packages/agent-tools/src/schemas.ts`
 - `packages/authoring-core/src/operations.ts`, `visualRules.test.ts`
