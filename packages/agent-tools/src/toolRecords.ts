@@ -2856,13 +2856,13 @@ export function createOGrafToolRecords(
             contextMenu:
               'Suppress the browser context menu inside Studio fullscreen output and open or reposition the preview controls at the right-clicked location, clamped within the viewport. Native operating-system picker/popover menus are outside this DOM boundary.',
             controls: {
-              normalBackgroundTransparency: 0.8,
-              defaultRowTransparency: 0.8,
+              normalBackgroundTransparency: 0.5,
+              defaultRowTransparency: 0.5,
               hoveredRowTransparency: 0.5,
               editingRowTransparency: 0.3,
-              inactiveEditingTransparency: 0.8,
+              inactiveEditingTransparency: 0.5,
               activeField:
-                'Keep the adjusted data/value row or composite color picker readable at 30% transparency, with hovered rows 50% transparent and other rows and the pane background 80% transparent. After editing, use the hovered or default row appearance as appropriate. Do not compound opacity through nested row containers.',
+                'Keep the adjusted data/value row or composite color picker readable at 30% transparency, with hovered rows, other rows and the pane background 50% transparent. After editing, use the hovered or default row appearance as appropriate. Do not compound opacity through nested row containers.',
               opening:
                 'Right-click opens or repositions the controls at the pointer; keep the complete pane within the viewport. The top-edge controls button and D shortcut remain available.',
               restoreOn: ['pointer-leave', 'panel-hidden', 'fullscreen-exit'],

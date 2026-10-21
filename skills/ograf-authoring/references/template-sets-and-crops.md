@@ -379,7 +379,7 @@ the data panel hidden. Right-click the fullscreen output to open or reposition t
 clicked location, clamping the pane within the viewport. Moving along the top edge still reveals
 the navigation and controls bar beside the pointer; **Show controls** opens the panel below its
 button. Drag its header to reposition it. Clicking outside or pressing **D** closes the panel.
-The pane background and rows are 80% transparent by default. A hovered row is 50% transparent;
+The pane background and rows are 50% transparent by default and on hover;
 while changing a data/value/color field, its row is 30% transparent. Treat a color picker's swatch,
 hex and alpha controls as one row, and avoid compounded opacity through nested containers.
 After editing, use the hovered or default appearance as appropriate. Leaving the row, hiding the

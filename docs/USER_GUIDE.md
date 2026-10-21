@@ -1480,8 +1480,8 @@ output to open or reposition the controls at that location; the pane stays withi
 You can also move along the top edge to reveal the navigation and controls bar beside the pointer.
 **Show controls** opens the panel below its button. Drag the panel header to move it.
 Click outside the panel or press **D** to close it.
-The panel background and rows are 80% transparent by default. A row becomes 50% transparent on
-hover and 30% transparent while you change its value. A color picker's swatch, hex and alpha
+The panel background and rows are 50% transparent by default. Rows stay 50% transparent on
+hover and become 30% transparent while you change their value. A color picker's swatch, hex and alpha
 controls share the same row treatment. After editing, the row returns to its hovered or default
 appearance. Leaving the row, hiding the panel or leaving fullscreen restores the default transparency.
 Studio replaces the browser context menu
@@ -1526,7 +1526,7 @@ like a video renderer. The raw OGraf call log and the scheduled-action tester ar
 
 Choose **Fullscreen** for the active template's lifecycle preview.
 
-A compact data panel with an 80% transparent background lets you edit the template's data fields in
+A compact data panel with a 50% transparent background lets you edit the template's data fields in
 fullscreen, with checkboxes for Boolean values and the standard color picker for color fields.
 Changes update the running preview automatically. Right-click the fullscreen output to open or
 reposition the controls at the pointer, with the pane kept within the screen edges. Move along
@@ -1534,7 +1534,7 @@ the top edge to reveal the bar beside the pointer; **Show controls** opens the p
 button. Drag the panel header to reposition it. Choose **Hide controls**, click outside, or press
 **D** when you are not editing a control to close it. These controls appear only in Studio; they
 are not included in exported graphics.
-Rows are 80% transparent by default, 50% on hover and 30% while a value or color is being changed.
+Rows are 50% transparent by default and on hover, and 30% while a value or color is being changed.
 The swatch, hex and alpha inputs of a color field stay together. Other rows keep their default
 transparency. After editing, the row returns to its hovered or default appearance. Leaving the row,
 hiding the panel or leaving fullscreen clears the interaction state. Right-click uses Studio's controls instead of

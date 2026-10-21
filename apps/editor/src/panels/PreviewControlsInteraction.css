@@ -3,7 +3,7 @@
   :is(.preview-fullscreen-data, .template-preview-data)[data-preview-opacity-controls]:not(
     [hidden]
   ) {
-  background: rgba(20, 24, 31, 0.2);
+  background: rgba(20, 24, 31, 0.5);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: none;
   backdrop-filter: none;
@@ -20,28 +20,28 @@
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   [data-preview-opacity-controls]
   [data-preview-opacity-unit] {
-  opacity: 0.2 !important;
+  opacity: 0.5 !important;
   background: transparent;
   transition:
     opacity 100ms ease,
     background-color 100ms ease;
 }
 
-/* Compensate the tint over the pane's .2 background: visible row alpha is .5. */
+/* Hover retains the same 50% transparency as the default row. */
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   [data-preview-opacity-controls]
   [data-preview-opacity-unit][data-preview-hovered-control] {
   opacity: 0.5 !important;
-  background: rgba(20, 24, 31, 0.75) !important;
+  background: transparent !important;
   border-radius: 3px;
 }
 
-/* .2 + (.7 × .892857) × .8 = .7: editing is 30% transparent, including tint. */
+/* .5 + (.7 × .571429) × .5 = .7: editing is 30% transparent, including tint. */
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   [data-preview-opacity-controls]
   [data-preview-opacity-unit][data-preview-active-control] {
   opacity: 0.7 !important;
-  background: rgba(20, 24, 31, 0.892857) !important;
+  background: rgba(20, 24, 31, 0.571429) !important;
   border-radius: 3px;
 }
 
