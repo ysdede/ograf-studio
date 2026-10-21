@@ -3,7 +3,7 @@
   :is(.preview-fullscreen-data, .template-preview-data)[data-preview-opacity-controls]:not(
     [hidden]
   ) {
-  background: rgba(20, 24, 31, 0.5);
+  background: rgba(20, 24, 31, 0.2);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: none;
   backdrop-filter: none;
@@ -20,14 +20,14 @@
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   [data-preview-opacity-controls]
   [data-preview-opacity-unit] {
-  opacity: 0.5 !important;
+  opacity: 0.2 !important;
   background: transparent;
   transition:
     opacity 100ms ease,
     background-color 100ms ease;
 }
 
-/* Hover retains the same 50% transparency as the default row. */
+/* Hover keeps a row readable at 50% transparency. */
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   [data-preview-opacity-controls]
   [data-preview-opacity-unit][data-preview-hovered-control] {
@@ -36,24 +36,15 @@
   border-radius: 3px;
 }
 
-/* The isolated row supplies its own backing over a fully transparent pane. */
+/* An edited row remains interactive while fully transparent. */
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   [data-preview-opacity-controls]
   [data-preview-opacity-unit][data-preview-active-control] {
-  opacity: 0.5 !important;
-  background: rgb(20, 24, 31) !important;
-  border-radius: 3px;
+  opacity: 0 !important;
+  background: transparent !important;
 }
 
-/* Popup actions remain readable when idle, including while the body is collapsed. */
-:is(.preview-stage-wrap, .template-preview-surface):fullscreen
-  :is(.preview-fullscreen-data, .template-preview-data)
-  > .preview-popup-toolbar[data-preview-fixed-visibility] {
-  opacity: 0.8 !important;
-  background: rgba(20, 24, 31, 0.5) !important;
-}
-
-/* While editing, only the active row paints; geometry stays in place. */
+/* Editing clears the pane while preserving geometry and the active input. */
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   :is(
     .preview-fullscreen-data,
@@ -78,6 +69,13 @@
   opacity: 0 !important;
   visibility: hidden;
   pointer-events: none !important;
+}
+
+.template-preview-surface:fullscreen:has(.template-preview-data[data-preview-adjusting])
+  .template-preview-navigation {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

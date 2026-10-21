@@ -5,7 +5,7 @@ import { CollapsibleSection } from '../components/CollapsibleSection';
 import { OgrafLogo } from '../components/OgrafLogo';
 import { TemplateSaveDialog } from '../components/TemplateSaveDialog';
 import { getCompositionOutputRect } from '@ograf-editor/scene-model';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   assembleManifest,
   BUILT_IN_EXPORT_PROFILES,
@@ -268,15 +268,13 @@ export function SingleTemplatePreviewExportPanel() {
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const dataToggleRef = useRef<HTMLButtonElement>(null);
   const fullscreenControlsRef = useRef<HTMLElement>(null);
-  const fullscreenDataPanelId = useId();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showFullscreenData, setShowFullscreenData] = useState(false);
   const controlsPosition = usePreviewControlsPosition(
     viewportRef,
     fullscreenControlsRef,
-    isFullscreen,
+    isFullscreen && showFullscreenData,
   );
   usePreviewControlsInteraction(
     viewportRef,
@@ -800,7 +798,7 @@ export function SingleTemplatePreviewExportPanel() {
         ?.querySelector('.preview-fullscreen-data')
         ?.contains(viewport.ownerDocument.activeElement)
     ) {
-      dataToggleRef.current?.focus({ preventScroll: true });
+      viewport.focus({ preventScroll: true });
     }
     setShowFullscreenData((visible) => !visible);
   }, []);
@@ -1106,61 +1104,12 @@ export function SingleTemplatePreviewExportPanel() {
             <aside
               ref={fullscreenControlsRef}
               className="preview-fullscreen-data"
+              hidden={!showFullscreenData}
               style={controlsPosition.style}
               aria-label="Preview data and playback controls"
               data-preview-controls
             >
-              <div
-                className="preview-popup-toolbar"
-                data-preview-fixed-visibility
-                role="toolbar"
-                aria-label="Preview controls toolbar"
-              >
-                {templateCount > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Previous template"
-                      title="Previous template"
-                      disabled={templateIndex <= 0}
-                      onClick={() => changeTemplate(-1)}
-                    >
-                      ←
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next template"
-                      title="Next template"
-                      disabled={templateIndex >= templateCount - 1}
-                      onClick={() => changeTemplate(1)}
-                    >
-                      →
-                    </button>
-                  </>
-                )}
-                <button
-                  ref={dataToggleRef}
-                  type="button"
-                  aria-controls={fullscreenDataPanelId}
-                  aria-expanded={showFullscreenData}
-                  onClick={toggleFullscreenData}
-                  title="Show or hide preview controls and data (D)"
-                >
-                  {showFullscreenData ? 'Hide controls' : 'Show controls'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void ownerDocument.exitFullscreen().catch(() => undefined)}
-                  title="Exit fullscreen preview (Escape)"
-                >
-                  Exit preview
-                </button>
-              </div>
-              <div
-                id={fullscreenDataPanelId}
-                className="preview-popup-body"
-                hidden={!showFullscreenData}
-              >
+              <div className="preview-popup-body">
                 <div className="preview-fullscreen-data-heading">
                   <PreviewControlsDragHandle position={controlsPosition} />
                   <span className="preview-step-indicator" aria-live="polite">
@@ -1170,6 +1119,28 @@ export function SingleTemplatePreviewExportPanel() {
                   </span>
                 </div>
                 <div className="preview-controls-row">
+                  {templateCount > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Previous template"
+                        title="Previous template"
+                        disabled={templateIndex <= 0}
+                        onClick={() => changeTemplate(-1)}
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next template"
+                        title="Next template"
+                        disabled={templateIndex >= templateCount - 1}
+                        onClick={() => changeTemplate(1)}
+                      >
+                        →
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => handlePlayAction({ delta: -1 })}
@@ -1230,7 +1201,7 @@ export function SingleTemplatePreviewExportPanel() {
                   </div>
                 )}
                 <p className="preview-fullscreen-data-note">
-                  Right-click for controls · Drag to move · D hides.
+                  Right-click for controls · Drag to move · D toggles · Escape exits.
                 </p>
               </div>
             </aside>

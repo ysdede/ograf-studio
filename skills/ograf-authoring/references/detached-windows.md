@@ -10,18 +10,18 @@ Templates and Transitions PNG thumbnail generation pauses while that preview is 
 latest pending project after exit, so hidden thumbnails do not compete with the animation.
 
 The semi-transparent fullscreen data panel shares Preview & Export's data values and automatic
-updates; boolean fields use checkboxes. **Show/Hide controls** and **Exit preview** are at the top
-of the popup and are normally 80% visible, even while the control body is collapsed. **D** toggles the body
-outside controls. Space/Right advances an OGraf step and Left goes
+updates; boolean fields use checkboxes. **D** shows or hides the panel outside editors. There is no
+duplicate Show/Hide Controls and
+Exit Preview toolbar. Space/Right advances an OGraf step and Left goes
 back one step. The previous/next template buttons share the **Templates** pane's selection.
 Shortcuts work outside inputs, buttons and the data panel; Escape exits fullscreen. Operator
 controls are Studio UI and are never exported. Editing a template rebuilds its preview.
 Fullscreen uses the same controls in main and detached panes. Right-click opens or repositions
-the controls at the clicked location, clamped within the viewport. Collapsing the body keeps the
-header buttons available. The pane background and rows are 50% transparent by default and on hover.
-During a focused edit, only the edited row remains visible at 50% transparency; all other controls,
-including the header, and the pane background become 100% transparent. Color swatch, hex and alpha
-inputs share one row. Focus leave, edit commit or cancel restores the normal row/header appearance.
+the controls at the clicked location, clamped within the viewport. The pane background and rows are
+80% transparent by default; a hovered row is 50% transparent. A focused row becomes 100%
+transparent while its value is being changed, while retaining focus and editability. All other
+controls and the pane background are also 100% transparent during editing. Color swatch, hex and
+alpha inputs share one row. Focus leave, edit commit or cancel restores the normal appearance.
 Panel hide or fullscreen exit also clears the interaction state.
 Studio's controls replace the browser context menu inside fullscreen output; native system picker
 menus remain outside that boundary.

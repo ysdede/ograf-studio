@@ -1475,17 +1475,17 @@ refresh after fullscreen exits. This does not change the template's animation or
 
 Data fields appear below the preview with their native controls, including checkboxes for Boolean
 values and the standard color picker with editable hex for color fields. They update the loaded
-preview only. Each fullscreen entry starts with the control body collapsed. **Show/Hide controls**
-and **Exit preview** sit at the top of the popup and are normally 80% visible, including while the
-body is collapsed. Right-click the fullscreen output to open or reposition the controls at that location;
-the pane stays within the screen edges. Drag the panel header to move it. Clicking outside the
-panel or pressing **D** collapses the body while keeping these header buttons available.
-The panel background and rows are 50% transparent by default and on hover. While you edit a focused
-row, only that row remains visible at 50% transparency. Every other control, including the popup
-header, and the panel background become completely transparent. A color picker's swatch, hex and
-alpha controls stay together as one row. Moving focus away, committing or cancelling the edit
-restores the normal controls and header appearance. Hiding the body or leaving fullscreen also
-clears the editing state.
+preview only. Each fullscreen entry starts with the controls hidden. Right-click the fullscreen
+output to open or reposition the controls at that location; the pane stays within the screen edges.
+Drag the panel header to move it. Clicking outside the panel or pressing **D** outside an editor
+hides the controls. **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit
+Preview toolbar.
+The panel background and rows are 80% transparent by default; a hovered row is 50% transparent.
+While you change a focused value, its row becomes 100% transparent while keeping focus and
+accepting edits. Every other control and the panel background are also completely transparent
+during the edit. A color picker's swatch, hex and alpha controls stay together as one row. Moving
+focus away, committing or cancelling the edit restores the normal controls appearance. Hiding the
+panel or leaving fullscreen also clears the editing state.
 Studio replaces the browser context menu
 inside fullscreen output; native system picker menus are separate.
 
@@ -1528,20 +1528,19 @@ like a video renderer. The raw OGraf call log and the scheduled-action tester ar
 
 Choose **Fullscreen** for the active template's lifecycle preview.
 
-A compact data panel with a 50% transparent background lets you edit the template's data fields in
+A compact data panel with an 80% transparent background lets you edit the template's data fields in
 fullscreen, with checkboxes for Boolean values and the standard color picker for color fields.
-Changes update the running preview automatically. **Show/Hide controls** and **Exit preview**
-remain at the top of the popup, normally at 80% visibility. The header stays available when the
-control body is collapsed. Right-click the fullscreen output to expand or
+Changes update the running preview automatically. Right-click the fullscreen output to open or
 reposition the controls at the pointer, with the pane kept within the screen edges. Drag the panel
-header to reposition it. Choose **Hide controls**, click outside, or press **D** when you are not
-editing a control to collapse the body. These controls appear only in Studio; they are not included
-in exported graphics.
-Rows are 50% transparent by default, on hover and while editing. During a focused edit, only its
-row is shown: all other rows, header buttons and the panel background become 100% transparent.
-The swatch, hex and alpha inputs of a color field stay together. Moving focus away, committing or
-cancelling the edit restores the normal controls and header appearance. Hiding the body or leaving
-fullscreen also clears the editing state. Right-click uses Studio's controls instead of
+header to reposition it. Click outside or press **D** when you are not editing a control to hide the
+panel; **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit Preview toolbar.
+These controls appear only in Studio; they are not included in exported graphics.
+Rows are 80% transparent by default and 50% on hover. A focused row becomes 100% transparent while
+its value is being changed, but remains focused and editable. All other controls and the panel
+background are also 100% transparent during editing. The swatch, hex and alpha inputs of a color
+field stay together. Moving focus away, committing or cancelling the edit restores the normal
+controls appearance. Hiding the panel or leaving fullscreen also clears the editing state.
+Right-click uses Studio's controls instead of
 the browser context menu inside fullscreen output.
 
 In the template lifecycle preview, **Left/Right Arrow** move between Steps first and then between

@@ -2856,19 +2856,17 @@ export function createOGrafToolRecords(
             contextMenu:
               'Suppress the browser context menu inside Studio fullscreen output and open or reposition the preview controls at the right-clicked location, clamped within the viewport. Native operating-system picker/popover menus are outside this DOM boundary.',
             controls: {
-              normalBackgroundTransparency: 0.5,
-              defaultRowTransparency: 0.5,
+              normalBackgroundTransparency: 0.8,
+              defaultRowTransparency: 0.8,
               hoveredRowTransparency: 0.5,
-              editingRowTransparency: 0.5,
+              editingRowTransparency: 1,
               inactiveEditingTransparency: 1,
               editingBackgroundTransparency: 1,
-              fixedToolbarOpacity: 0.8,
-              hideToolbarWhileEditing: true,
-              headerCollapsesBodyOnly: true,
+              transparentEditorRetainsFocus: true,
               activeField:
-                'Keep the focused data/value row or composite color picker readable at 50% transparency. While it is being edited, make every other control, including the popup header, and the pane background 100% transparent. Restore the normal row and header appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
+                'Make the focused data/value DOM row or composite color picker row 100% transparent while retaining focus and editability. While it is being edited, every other control and the pane background are also 100% transparent. Restore the normal 80% default or 50% hovered appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
               opening:
-                'Show/Hide Controls and Exit Preview sit at the top of the popup, normally at 80% visibility. Focused editing temporarily hides this header along with every other control. Collapsing the body keeps the header buttons available. Right-click expands or repositions the popup at the pointer, clamped within the viewport. D toggles the body; previous/next template navigation remains available in the popup.',
+                'Right-click opens or repositions the controls at the pointer, clamped within the viewport. D shows or hides the controls outside an editor, and Escape exits fullscreen. Previous/next template navigation remains available. There is no duplicate Show/Hide Controls and Exit Preview toolbar.',
               restoreOn: [
                 'focus-leave',
                 'edit-commit',

@@ -375,18 +375,17 @@ controls. Existing live MCP commands target their independent coordinated sessio
 
 Data fields use native controls below the docked preview, including checkboxes for Boolean fields
 and the standard color picker with editable hex for color fields. Each fullscreen entry starts with
-the control body collapsed. **Show/Hide controls** and **Exit preview** sit at the top of the popup
-and are normally 80% visible, including while its body is collapsed.
+the controls hidden.
 Right-click the fullscreen output to open or reposition the controls at the clicked location,
 clamping the pane within the viewport. Drag its header to reposition it. Clicking outside or pressing
-**D** collapses the body while retaining the header buttons. Previous/next template navigation
-remains available in the popup.
-The pane background and rows are 50% transparent by default and on hover. During a focused
-data/value/color edit, only its row remains visible at 50% transparency. Make every other control,
-including the popup header, and the pane background 100% transparent until editing finishes.
+**D** outside editors hides the panel; **Escape** exits fullscreen. Remove the duplicate Show/Hide
+Controls and Exit Preview toolbar. Previous/next template navigation remains available.
+The pane background and rows are 80% transparent by default; hovered rows are 50% transparent.
+During a focused data/value/color edit, make the edited row 100% transparent while retaining focus
+and editability. Every other control and the pane background are also 100% transparent until editing finishes.
 Treat a color picker's swatch, hex and alpha controls as one row, and avoid compounded opacity
-through nested containers. Focus leave, edit commit or cancel restores the normal rows and header.
-Hiding the body or exiting fullscreen also clears the editing state. Replace the browser context menu inside fullscreen output
+through nested containers. Focus leave, edit commit or cancel restores the normal appearance.
+Hiding the panel or exiting fullscreen also clears the editing state. Replace the browser context menu inside fullscreen output
 only; native operating-system picker/popover menus are outside this DOM boundary. This behavior
 applies to single-template and coordinated previews, is informational MCP guidance, and is never
 exported.

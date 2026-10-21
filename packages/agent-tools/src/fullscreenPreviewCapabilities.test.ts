@@ -52,9 +52,9 @@ describe('fullscreen preview MCP guidance', () => {
         surfaces: ['single-template', 'coordinated-set'],
         contextMenu: expect.stringContaining('inside Studio fullscreen output'),
         controls: {
-          normalBackgroundTransparency: 0.5,
+          normalBackgroundTransparency: 0.8,
           inactiveEditingTransparency: 1,
-          activeField: expect.stringContaining('composite color picker readable'),
+          activeField: expect.stringContaining('retaining focus and editability'),
           restoreOn: [
             'focus-leave',
             'edit-commit',

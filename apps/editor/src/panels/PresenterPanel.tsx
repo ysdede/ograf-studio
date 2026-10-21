@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FieldValue } from '@ograf-editor/scene-model';
 import { useEditorWindow } from '../layout/EditorWindow';
 import { useFitZoom } from '../canvas/useFitZoom';
@@ -43,12 +43,10 @@ export function PresenterPanel() {
   const measureRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const dataRef = useRef<HTMLElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const dataId = useId();
   const [fullscreen, setFullscreen] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [showData, setShowData] = useState(false);
-  const controlsPosition = usePreviewControlsPosition(viewportRef, dataRef, fullscreen);
+  const controlsPosition = usePreviewControlsPosition(viewportRef, dataRef, fullscreen && showData);
   usePreviewControlsInteraction(viewportRef, dataRef, fullscreen && showData, (event) => {
     viewportRef.current?.focus({ preventScroll: true });
     controlsPosition.openAt(event.clientX, event.clientY);
@@ -160,7 +158,7 @@ export function PresenterPanel() {
     if (
       dataRef.current?.querySelector('.preview-popup-body')?.contains(ownerDocument.activeElement)
     )
-      toggleRef.current?.focus({ preventScroll: true });
+      viewportRef.current?.focus({ preventScroll: true });
     setShowData((shown) => !shown);
   }, [ownerDocument]);
   useLayoutEffect(() => {
@@ -320,7 +318,7 @@ export function PresenterPanel() {
           className={`template-preview-surface${quiet ? ' is-quiet' : ''}`}
           ref={viewportRef}
           tabIndex={0}
-          aria-label="Template preview output. In fullscreen, right-click for controls at the pointer. The popup header shows or hides controls and exits preview."
+          aria-label="Template preview output. In fullscreen, right-click for controls at the pointer. D toggles controls; Escape exits."
           onPointerMove={reveal}
           onPointerDown={reveal}
           onMouseDown={(event) => {
@@ -417,29 +415,9 @@ export function PresenterPanel() {
             style={controlsPosition.style}
             aria-label="Preview data controls"
             data-preview-controls
+            hidden={fullscreen && !showData}
           >
-            {fullscreen && (
-              <div
-                className="preview-popup-toolbar"
-                data-preview-fixed-visibility
-                role="toolbar"
-                aria-label="Preview controls toolbar"
-              >
-                <button
-                  type="button"
-                  ref={toggleRef}
-                  aria-controls={dataId}
-                  aria-expanded={showData}
-                  onClick={toggleData}
-                >
-                  {showData ? 'Hide controls' : 'Show controls'}
-                </button>
-                <button type="button" onClick={() => run(() => ownerDocument.exitFullscreen())}>
-                  Exit preview
-                </button>
-              </div>
-            )}
-            <div id={dataId} className="preview-popup-body" hidden={fullscreen && !showData}>
+            <div className="preview-popup-body">
               {transport}
               {live.fields.length > 0 ? (
                 <fieldset disabled={live.loading}>
@@ -471,7 +449,7 @@ export function PresenterPanel() {
               )}
               {fullscreen && (
                 <p className="template-preview-hint">
-                  D hides the controls while keeping the popup buttons visible.
+                  Right-click for controls at the pointer. D toggles controls; Escape exits preview.
                 </p>
               )}
             </div>
