@@ -11,10 +11,10 @@
       "historicalImportCommit": null
     },
     "repositoryPath": "D:\\ograf-workspace\\yd-zd\\ograf-studio",
-    "generatedAt": "2026-10-21T09:49:14.440Z",
-    "commit": "dca46e9ae279c29902e0446719e965d844d5e32c",
+    "generatedAt": "2026-10-21T10:17:25.600Z",
+    "commit": "a6aa6084fd39ab4ae33df510477b1e95463fcde0",
     "provenance": "git-worktree",
-    "sourceDigest": "e56bde6b48eebc6b5e0c8bc1504b72ac6114f6eab5afd8d12f794c356a7298e0",
+    "sourceDigest": "5c223c450a79abbc2626062a36503407533f1427b25ce02b49de1e7d2e878915",
     "sources": [
       {
         "file": "apps/editor/package.json",
@@ -386,7 +386,7 @@
       },
       {
         "file": "apps/editor/src/examples/transitionLogicNewsPage.ts",
-        "sha256": "31e3640f7a69f43f4347df5e9115dd9a4fc60d20fe180b1ce4e15a5495f083c9"
+        "sha256": "d48fa2233d9b885548a43d6baba0315b9628bd671f717cba99d51bc74d657cf3"
       },
       {
         "file": "apps/editor/src/index.css",
