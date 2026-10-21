@@ -48,7 +48,7 @@ export function PresenterPanel() {
   const [fullscreen, setFullscreen] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [showData, setShowData] = useState(false);
-  const controlsPosition = usePreviewControlsPosition(viewportRef, dataRef, fullscreen && showData);
+  const controlsPosition = usePreviewControlsPosition(viewportRef, dataRef, fullscreen);
   usePreviewControlsInteraction(viewportRef, dataRef, fullscreen && showData, (event) => {
     viewportRef.current?.focus({ preventScroll: true });
     controlsPosition.openAt(event.clientX, event.clientY);
@@ -157,7 +157,9 @@ export function PresenterPanel() {
     if (!state.onAir || state.sourceId !== sourceRef.current.id) await take();
   }, [reveal, take]);
   const toggleData = useCallback(() => {
-    if (dataRef.current?.contains(ownerDocument.activeElement))
+    if (
+      dataRef.current?.querySelector('.preview-popup-body')?.contains(ownerDocument.activeElement)
+    )
       toggleRef.current?.focus({ preventScroll: true });
     setShowData((shown) => !shown);
   }, [ownerDocument]);
@@ -318,7 +320,7 @@ export function PresenterPanel() {
           className={`template-preview-surface${quiet ? ' is-quiet' : ''}`}
           ref={viewportRef}
           tabIndex={0}
-          aria-label="Template preview output. In fullscreen, right-click for controls at the pointer."
+          aria-label="Template preview output. In fullscreen, right-click for controls at the pointer. The popup header shows or hides controls and exits preview."
           onPointerMove={reveal}
           onPointerDown={reveal}
           onMouseDown={(event) => {
@@ -399,66 +401,80 @@ export function PresenterPanel() {
             >
               →
             </button>
-            <button
-              type="button"
-              aria-label={fullscreen ? 'Exit preview fullscreen' : 'Preview fullscreen'}
-              onClick={() => run(() => (fullscreen ? ownerDocument.exitFullscreen() : enter()))}
-            >
-              {fullscreen ? 'Exit' : 'Fullscreen'}
-            </button>
-          </nav>
-          <div className="template-preview-hotspot" data-preview-controls>
-            <div>
+            {!fullscreen && (
               <button
                 type="button"
-                ref={toggleRef}
-                aria-controls={dataId}
-                aria-expanded={showData}
-                onClick={toggleData}
+                aria-label="Preview fullscreen"
+                onClick={() => run(() => enter())}
               >
-                {showData ? 'Hide data' : 'Show data'}
+                Fullscreen
               </button>
-            </div>
-          </div>
+            )}
+          </nav>
           <aside
             ref={dataRef}
-            id={dataId}
             className="template-preview-data"
             style={controlsPosition.style}
-            hidden={fullscreen && !showData}
             aria-label="Preview data controls"
             data-preview-controls
           >
-            {transport}
-            {live.fields.length > 0 ? (
-              <fieldset disabled={live.loading}>
-                <PreviewDataFields
-                  fields={live.fields}
-                  values={dataDraft}
-                  onChange={(key, value) => {
-                    const values = { ...dataDraft, [key]: value };
-                    setDataDraft(values);
-                    if (live.selectedEntryId && live.sessionId) {
-                      const pending = {
-                        sessionId: live.sessionId,
-                        entryId: live.selectedEntryId,
-                        values,
-                      };
-                      pendingRef.current = pending;
-                      setPendingData(pending);
-                    }
-                  }}
-                />
-              </fieldset>
-            ) : live.onAir ? (
-              <p className="template-preview-hint">No exposed data fields.</p>
-            ) : null}
-            {dataError && (
-              <p className="template-preview-error" role="alert">
-                {dataError}
-              </p>
+            {fullscreen && (
+              <div
+                className="preview-popup-toolbar"
+                data-preview-fixed-visibility
+                role="toolbar"
+                aria-label="Preview controls toolbar"
+              >
+                <button
+                  type="button"
+                  ref={toggleRef}
+                  aria-controls={dataId}
+                  aria-expanded={showData}
+                  onClick={toggleData}
+                >
+                  {showData ? 'Hide controls' : 'Show controls'}
+                </button>
+                <button type="button" onClick={() => run(() => ownerDocument.exitFullscreen())}>
+                  Exit preview
+                </button>
+              </div>
             )}
-            {fullscreen && <p className="template-preview-hint">D hides this panel.</p>}
+            <div id={dataId} className="preview-popup-body" hidden={fullscreen && !showData}>
+              {transport}
+              {live.fields.length > 0 ? (
+                <fieldset disabled={live.loading}>
+                  <PreviewDataFields
+                    fields={live.fields}
+                    values={dataDraft}
+                    onChange={(key, value) => {
+                      const values = { ...dataDraft, [key]: value };
+                      setDataDraft(values);
+                      if (live.selectedEntryId && live.sessionId) {
+                        const pending = {
+                          sessionId: live.sessionId,
+                          entryId: live.selectedEntryId,
+                          values,
+                        };
+                        pendingRef.current = pending;
+                        setPendingData(pending);
+                      }
+                    }}
+                  />
+                </fieldset>
+              ) : live.onAir ? (
+                <p className="template-preview-hint">No exposed data fields.</p>
+              ) : null}
+              {dataError && (
+                <p className="template-preview-error" role="alert">
+                  {dataError}
+                </p>
+              )}
+              {fullscreen && (
+                <p className="template-preview-hint">
+                  D hides the controls while keeping the popup buttons visible.
+                </p>
+              )}
+            </div>
           </aside>
           {(localError || (live.error && !dataError)) && (
             <p className="template-preview-error" role="alert">

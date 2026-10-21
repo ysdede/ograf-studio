@@ -2861,10 +2861,12 @@ export function createOGrafToolRecords(
               hoveredRowTransparency: 0.5,
               editingRowTransparency: 0.3,
               inactiveEditingTransparency: 0.5,
+              fixedToolbarOpacity: 0.8,
+              headerCollapsesBodyOnly: true,
               activeField:
                 'Keep the adjusted data/value row or composite color picker readable at 30% transparency, with hovered rows, other rows and the pane background 50% transparent. After editing, use the hovered or default row appearance as appropriate. Do not compound opacity through nested row containers.',
               opening:
-                'Right-click opens or repositions the controls at the pointer; keep the complete pane within the viewport. The top-edge controls button and D shortcut remain available.',
+                'Show/Hide Controls and Exit Preview are fixed at the top of the popup at 80% visibility, independent of row fading. Collapsing the body keeps these header buttons available. Right-click expands or repositions the popup at the pointer, clamped within the viewport. D toggles the body; previous/next template navigation remains available in the popup.',
               restoreOn: ['pointer-leave', 'panel-hidden', 'fullscreen-exit'],
             },
             informationalOnly: true,

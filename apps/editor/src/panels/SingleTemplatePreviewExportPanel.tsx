@@ -71,7 +71,6 @@ import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls
 import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
-import { PreviewFullscreenToolbar } from './PreviewFullscreenToolbar';
 import { PreviewError } from './PreviewError';
 import { resolveSourceOverlayGeometry } from './sourceOverlay';
 import { mediaCompatibleExportProfile, mediaCompatibleRenderType } from './mediaExportProfile';
@@ -273,12 +272,10 @@ export function SingleTemplatePreviewExportPanel() {
   const fullscreenDataPanelId = useId();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showFullscreenData, setShowFullscreenData] = useState(false);
-  const showFullscreenDataRef = useRef(showFullscreenData);
-  showFullscreenDataRef.current = showFullscreenData;
   const controlsPosition = usePreviewControlsPosition(
     viewportRef,
     fullscreenControlsRef,
-    isFullscreen && showFullscreenData,
+    isFullscreen,
   );
   usePreviewControlsInteraction(
     viewportRef,
@@ -795,22 +792,17 @@ export function SingleTemplatePreviewExportPanel() {
     return registerPreviewPresentation({ enter: handleFullscreen, viewport });
   }, [handleFullscreen, ownerDocument]);
 
-  const openControlsBelow = controlsPosition.openBelow;
-  const toggleFullscreenData = useCallback(
-    (anchor?: HTMLElement) => {
-      const viewport = viewportRef.current;
-      if (
-        viewport
-          ?.querySelector('.preview-fullscreen-data')
-          ?.contains(viewport.ownerDocument.activeElement)
-      ) {
-        dataToggleRef.current?.focus({ preventScroll: true });
-      }
-      if (!showFullscreenDataRef.current && anchor) openControlsBelow(anchor);
-      setShowFullscreenData((visible) => !visible);
-    },
-    [openControlsBelow],
-  );
+  const toggleFullscreenData = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (
+      viewport
+        ?.querySelector('.preview-fullscreen-data')
+        ?.contains(viewport.ownerDocument.activeElement)
+    ) {
+      dataToggleRef.current?.focus({ preventScroll: true });
+    }
+    setShowFullscreenData((visible) => !visible);
+  }, []);
 
   useEffect(() => {
     if (!isFullscreen || !showFullscreenData) return;
@@ -818,10 +810,7 @@ export function SingleTemplatePreviewExportPanel() {
       if (event.button !== 0) return;
       const controls = fullscreenControlsRef.current;
       const path = event.composedPath();
-      const toolbar = dataToggleRef.current?.closest('.preview-fullscreen-toolbar');
-      // Keep the toggle's click responsible for its own state. Otherwise pointerdown would
-      // close the panel before that click immediately opens it again.
-      if (!controls || path.includes(controls) || (toolbar && path.includes(toolbar))) return;
+      if (!controls || path.includes(controls)) return;
       if (controls.contains(ownerDocument.activeElement))
         viewportRef.current?.focus({ preventScroll: true });
       setShowFullscreenData(false);
@@ -1060,7 +1049,7 @@ export function SingleTemplatePreviewExportPanel() {
             className="preview-stage-wrap"
             ref={viewportRef}
             tabIndex={0}
-            aria-label="Graphic preview. In fullscreen, right-click for controls at the pointer. Move along the top edge for navigation. Left/Right: steps, then templates. Space: next lifecycle step. D: show or hide controls. Escape: exit fullscreen."
+            aria-label="Graphic preview. In fullscreen, right-click for controls at the pointer. Left/Right: steps, then templates. Space: next lifecycle step. D: show or hide controls. Escape: exit fullscreen."
             onMouseDown={(event) => {
               if (
                 event.button === 0 &&
@@ -1113,131 +1102,136 @@ export function SingleTemplatePreviewExportPanel() {
                 />
               )}
             </div>
-            <PreviewFullscreenToolbar
-              viewportRef={viewportRef}
-              active={isFullscreen}
-              expanded={showFullscreenData}
-            >
-              {templateCount > 1 && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Previous template"
-                    title="Previous template"
-                    disabled={templateIndex <= 0}
-                    onClick={() => changeTemplate(-1)}
-                  >
-                    ←
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next template"
-                    title="Next template"
-                    disabled={templateIndex >= templateCount - 1}
-                    onClick={() => changeTemplate(1)}
-                  >
-                    →
-                  </button>
-                </>
-              )}
-              <button
-                ref={dataToggleRef}
-                type="button"
-                aria-controls={fullscreenDataPanelId}
-                aria-expanded={showFullscreenData}
-                onClick={(event) => toggleFullscreenData(event.currentTarget)}
-                title="Show or hide preview controls and data (D)"
-              >
-                {showFullscreenData ? 'Hide controls' : 'Show controls'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void ownerDocument.exitFullscreen().catch(() => undefined)}
-                title="Exit fullscreen preview (Escape)"
-              >
-                Exit preview
-              </button>
-            </PreviewFullscreenToolbar>
             <aside
               ref={fullscreenControlsRef}
-              id={fullscreenDataPanelId}
               className="preview-fullscreen-data"
               style={controlsPosition.style}
               aria-label="Preview data and playback controls"
               data-preview-controls
-              hidden={!showFullscreenData}
             >
-              <div className="preview-fullscreen-data-heading">
-                <PreviewControlsDragHandle position={controlsPosition} />
-                <span className="preview-step-indicator" aria-live="polite">
-                  {currentStep === undefined
-                    ? 'Off air'
-                    : `Step ${currentStep + 1} of ${previewStepCount}`}
-                </span>
-              </div>
-              <div className="preview-controls-row">
-                <button
-                  type="button"
-                  onClick={() => handlePlayAction({ delta: -1 })}
-                  disabled={!canControlPreview || currentStep === undefined}
-                  title="Go back one step"
-                >
-                  ⏮ Back
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePlayAction({ delta: 1 })}
-                  disabled={!canControlPreview}
-                >
-                  {currentStep === undefined ? 'Take In ▶' : 'Next ⏭'}
-                </button>
-                <button type="button" onClick={handleStop} disabled={!canControlPreview}>
-                  Take Out
-                </button>
-              </div>
-              {behaviorActive && <p className="preview-fullscreen-data-note">{behavior.label}</p>}
-              <PreviewTransitionLogicControls
-                projectSet={projectSet}
-                activeTemplateId={activeTemplateId}
-                dataTemplateId={behaviorActive ? behavior.sourceTemplateId : activeTemplateId}
-                data={previewData}
-              />
-              {behaviorActive && previewFields.length > 0 && (
-                <h4 className="preview-controls-data-heading">
-                  Data ·{' '}
-                  {projectSet?.templates.find(
-                    (template) => template.id === behavior.sourceTemplateId,
-                  )?.name ?? project.name}
-                </h4>
-              )}
-              {previewFields.length > 0 ? (
-                <PreviewDataFields
-                  fields={previewFields}
-                  values={dataForm}
-                  onChange={updateDataField}
-                />
-              ) : (
-                <p className="preview-fullscreen-data-note">
-                  This template has no exposed data fields.
-                </p>
-              )}
-              {!behaviorActive && descriptor.customActions.length > 0 && (
-                <div className="preview-controls-row" aria-label="Custom actions">
-                  {descriptor.customActions.map((action) => (
+              <div
+                className="preview-popup-toolbar"
+                data-preview-fixed-visibility
+                role="toolbar"
+                aria-label="Preview controls toolbar"
+              >
+                {templateCount > 1 && (
+                  <>
                     <button
-                      key={action.id}
                       type="button"
-                      disabled={!canControlPreview}
-                      onClick={() => handleCustomAction(action.id)}
+                      aria-label="Previous template"
+                      title="Previous template"
+                      disabled={templateIndex <= 0}
+                      onClick={() => changeTemplate(-1)}
                     >
-                      {action.name || action.id}
+                      ←
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      aria-label="Next template"
+                      title="Next template"
+                      disabled={templateIndex >= templateCount - 1}
+                      onClick={() => changeTemplate(1)}
+                    >
+                      →
+                    </button>
+                  </>
+                )}
+                <button
+                  ref={dataToggleRef}
+                  type="button"
+                  aria-controls={fullscreenDataPanelId}
+                  aria-expanded={showFullscreenData}
+                  onClick={toggleFullscreenData}
+                  title="Show or hide preview controls and data (D)"
+                >
+                  {showFullscreenData ? 'Hide controls' : 'Show controls'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void ownerDocument.exitFullscreen().catch(() => undefined)}
+                  title="Exit fullscreen preview (Escape)"
+                >
+                  Exit preview
+                </button>
+              </div>
+              <div
+                id={fullscreenDataPanelId}
+                className="preview-popup-body"
+                hidden={!showFullscreenData}
+              >
+                <div className="preview-fullscreen-data-heading">
+                  <PreviewControlsDragHandle position={controlsPosition} />
+                  <span className="preview-step-indicator" aria-live="polite">
+                    {currentStep === undefined
+                      ? 'Off air'
+                      : `Step ${currentStep + 1} of ${previewStepCount}`}
+                  </span>
                 </div>
-              )}
-              <p className="preview-fullscreen-data-note">
-                Right-click for controls · Drag to move · D hides.
-              </p>
+                <div className="preview-controls-row">
+                  <button
+                    type="button"
+                    onClick={() => handlePlayAction({ delta: -1 })}
+                    disabled={!canControlPreview || currentStep === undefined}
+                    title="Go back one step"
+                  >
+                    ⏮ Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePlayAction({ delta: 1 })}
+                    disabled={!canControlPreview}
+                  >
+                    {currentStep === undefined ? 'Take In ▶' : 'Next ⏭'}
+                  </button>
+                  <button type="button" onClick={handleStop} disabled={!canControlPreview}>
+                    Take Out
+                  </button>
+                </div>
+                {behaviorActive && <p className="preview-fullscreen-data-note">{behavior.label}</p>}
+                <PreviewTransitionLogicControls
+                  projectSet={projectSet}
+                  activeTemplateId={activeTemplateId}
+                  dataTemplateId={behaviorActive ? behavior.sourceTemplateId : activeTemplateId}
+                  data={previewData}
+                />
+                {behaviorActive && previewFields.length > 0 && (
+                  <h4 className="preview-controls-data-heading">
+                    Data ·{' '}
+                    {projectSet?.templates.find(
+                      (template) => template.id === behavior.sourceTemplateId,
+                    )?.name ?? project.name}
+                  </h4>
+                )}
+                {previewFields.length > 0 ? (
+                  <PreviewDataFields
+                    fields={previewFields}
+                    values={dataForm}
+                    onChange={updateDataField}
+                  />
+                ) : (
+                  <p className="preview-fullscreen-data-note">
+                    This template has no exposed data fields.
+                  </p>
+                )}
+                {!behaviorActive && descriptor.customActions.length > 0 && (
+                  <div className="preview-controls-row" aria-label="Custom actions">
+                    {descriptor.customActions.map((action) => (
+                      <button
+                        key={action.id}
+                        type="button"
+                        disabled={!canControlPreview}
+                        onClick={() => handleCustomAction(action.id)}
+                      >
+                        {action.name || action.id}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p className="preview-fullscreen-data-note">
+                  Right-click for controls · Drag to move · D hides.
+                </p>
+              </div>
             </aside>
             {(!isPreviewLoaded || fullscreenError || (behaviorActive && behavior.error)) && (
               <div className="preview-fullscreen-loading">

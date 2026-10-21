@@ -375,10 +375,12 @@ controls. Existing live MCP commands target their independent coordinated sessio
 
 Data fields use native controls below the docked preview, including checkboxes for Boolean fields
 and the standard color picker with editable hex for color fields. Each fullscreen entry starts with
-the data panel hidden. Right-click the fullscreen output to open or reposition the controls at the
-clicked location, clamping the pane within the viewport. Moving along the top edge still reveals
-the navigation and controls bar beside the pointer; **Show controls** opens the panel below its
-button. Drag its header to reposition it. Clicking outside or pressing **D** closes the panel.
+the control body collapsed. **Show/Hide controls** and **Exit preview** sit at the top of the popup
+and remain 80% visible, including while its body is collapsed. They do not fade with other rows.
+Right-click the fullscreen output to open or reposition the controls at the clicked location,
+clamping the pane within the viewport. Drag its header to reposition it. Clicking outside or pressing
+**D** collapses the body while retaining the header buttons. Previous/next template navigation
+remains available in the popup.
 The pane background and rows are 50% transparent by default and on hover;
 while changing a data/value/color field, its row is 30% transparent. Treat a color picker's swatch,
 hex and alpha controls as one row, and avoid compounded opacity through nested containers.

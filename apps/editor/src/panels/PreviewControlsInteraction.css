@@ -45,6 +45,14 @@
   border-radius: 3px;
 }
 
+/* Popup actions remain readable even while the data body is collapsed or edited. */
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  :is(.preview-fullscreen-data, .template-preview-data)
+  > .preview-popup-toolbar[data-preview-fixed-visibility] {
+  opacity: 0.8 !important;
+  background: rgba(20, 24, 31, 0.5) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-preview-opacity-controls] [data-preview-opacity-unit] {
     transition: none;

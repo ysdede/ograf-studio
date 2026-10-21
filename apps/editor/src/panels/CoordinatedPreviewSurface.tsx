@@ -13,7 +13,6 @@ import { transparencyCheckerboardStyle } from '../canvas/compositionBackground';
 import { enterPreviewFullscreen } from '../state/previewPresentation';
 import { registerPreviewPresentation } from '../state/previewPresentationStore';
 import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
-import { PreviewFullscreenToolbar } from './PreviewFullscreenToolbar';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import './PreviewExportPanel.css';
@@ -45,11 +44,7 @@ export function CoordinatedPreviewSurface({
   const [showData, setShowData] = useState(false);
   const showDataRef = useRef(showData);
   showDataRef.current = showData;
-  const controlsPosition = usePreviewControlsPosition(
-    viewportRef,
-    controlsRef,
-    fullscreen && showData,
-  );
+  const controlsPosition = usePreviewControlsPosition(viewportRef, controlsRef, fullscreen);
   usePreviewControlsInteraction(viewportRef, controlsRef, fullscreen && showData, (event) => {
     viewportRef.current?.focus({ preventScroll: true });
     controlsPosition.openAt(event.clientX, event.clientY);
@@ -77,16 +72,14 @@ export function CoordinatedPreviewSurface({
       return registerPreviewPresentation({ viewport: viewportRef.current, enter });
   }, [registerPresentation, enter, ownerDocument]);
   const toggle = useCallback(() => {
-    const viewport = viewportRef.current;
     if (
-      viewport
-        ?.querySelector('.preview-fullscreen-data')
-        ?.contains(viewport.ownerDocument.activeElement)
+      controlsRef.current
+        ?.querySelector('.preview-popup-body')
+        ?.contains(ownerDocument.activeElement)
     )
       toggleRef.current?.focus({ preventScroll: true });
-    if (!showDataRef.current) controlsPosition.openBelow(toggleRef.current);
     setShowData(!showDataRef.current);
-  }, [controlsPosition.openBelow]);
+  }, [ownerDocument]);
   useEffect(() => {
     const viewport = viewportRef.current;
     const changed = () => setFullscreen(ownerDocument.fullscreenElement === viewport);
@@ -130,7 +123,7 @@ export function CoordinatedPreviewSurface({
         className="preview-stage-wrap playout-presentation"
         ref={viewportRef}
         tabIndex={0}
-        aria-label="Coordinated output preview. In fullscreen, right-click for controls at the pointer or move to the top edge. D shows data; Escape exits."
+        aria-label="Coordinated output preview. In fullscreen, right-click for controls at the pointer. The popup header shows or hides controls and exits preview. D toggles controls; Escape exits."
         onMouseDown={(event) => {
           if (
             event.button === 0 &&
@@ -168,44 +161,51 @@ export function CoordinatedPreviewSurface({
           </div>
           {emptyMessage && <p className="playout-viewport-message">{emptyMessage}</p>}
         </div>
-        <PreviewFullscreenToolbar viewportRef={viewportRef} active={fullscreen} expanded={showData}>
-          <button
-            type="button"
-            ref={toggleRef}
-            aria-controls={controlsId}
-            aria-expanded={showData}
-            onClick={toggle}
-          >
-            {showData ? 'Hide data' : 'Show data'}
-          </button>
-          <button
-            type="button"
-            onClick={() => void ownerDocument.exitFullscreen().catch(() => undefined)}
-          >
-            Exit preview
-          </button>
-        </PreviewFullscreenToolbar>
         <aside
           ref={controlsRef}
-          id={controlsId}
           className="preview-fullscreen-data playout-fullscreen-controls"
           style={controlsPosition.style}
-          hidden={fullscreen && !showData}
           data-preview-controls
           aria-label="Coordinated playout controls"
         >
           {fullscreen && (
-            <div className="preview-fullscreen-data-heading">
-              <PreviewControlsDragHandle position={controlsPosition} />
+            <div
+              className="preview-popup-toolbar"
+              data-preview-fixed-visibility
+              role="toolbar"
+              aria-label="Preview controls toolbar"
+            >
+              <button
+                type="button"
+                ref={toggleRef}
+                aria-controls={controlsId}
+                aria-expanded={showData}
+                onClick={toggle}
+              >
+                {showData ? 'Hide controls' : 'Show controls'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void ownerDocument.exitFullscreen().catch(() => undefined)}
+              >
+                Exit preview
+              </button>
             </div>
           )}
-          {controls}
-          {fullscreen && (
-            <p className="playout-note">
-              Right-click for controls at the pointer. Drag the header to move this window. D hides
-              it.
-            </p>
-          )}
+          <div id={controlsId} className="preview-popup-body" hidden={fullscreen && !showData}>
+            {fullscreen && (
+              <div className="preview-fullscreen-data-heading">
+                <PreviewControlsDragHandle position={controlsPosition} />
+              </div>
+            )}
+            {controls}
+            {fullscreen && (
+              <p className="playout-note">
+                Right-click for controls at the pointer. Drag the header to move this window. D
+                hides the controls while keeping the popup buttons visible.
+              </p>
+            )}
+          </div>
         </aside>
       </div>
       {registerPresentation && (

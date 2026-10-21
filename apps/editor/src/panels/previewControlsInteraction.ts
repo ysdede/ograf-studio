@@ -1,6 +1,7 @@
 const VALUE_EDITOR =
   'input,select,textarea,[contenteditable="true"],[role="slider"],[role="spinbutton"],[role="combobox"]';
 const FIELD_ROW = '[data-preview-control-row],.preview-data-row,.playout-data-field';
+const FIXED_ROW = '[data-preview-fixed-visibility]';
 const COMPOSITE =
   '.property-row,.color-input,.preview-transition-slot-actions,.playout-state-choice,label';
 const ACTION_ROW =
@@ -94,7 +95,7 @@ export function installPreviewControlsInteraction(
   };
 
   // Partition the pane into disjoint row/branch roots. Ancestors never receive
-  // opacity, so an inner field can use .2/.5/.7 without multiplying parent fades.
+  // opacity, so each field or fixed header retains its own visibility.
   const refreshRows = () => {
     removeMarkers(opacityMarked);
     if (!available() || !controls) {
@@ -103,10 +104,16 @@ export function installPreviewControlsInteraction(
       return;
     }
     const children = descendants(controls);
-    const preferred = children.filter((node) => node.matches(FIELD_ROW));
-    const rows = preferred.filter(
-      (node) => !preferred.some((other) => other !== node && node.contains(other)),
+    const fixed = children.filter((node) => node.matches(FIXED_ROW));
+    const preferred = children.filter(
+      (node) => node.matches(FIELD_ROW) && !node.closest(FIXED_ROW),
     );
+    const rows = [
+      ...fixed,
+      ...preferred.filter(
+        (node) => !preferred.some((other) => other !== node && node.contains(other)),
+      ),
+    ];
     const addRow = (candidate: Element) => {
       if (candidate === controls || !controls.contains(candidate)) return;
       if (rows.some((row) => row.contains(candidate) || candidate.contains(row))) return;
