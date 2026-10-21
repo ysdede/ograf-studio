@@ -35,6 +35,7 @@ const mock = vi.hoisted(() => {
       return child;
     }
     addEventListener() {}
+    removeEventListener() {}
     querySelector() {
       return null;
     }
@@ -86,7 +87,13 @@ const mock = vi.hoisted(() => {
 });
 
 vi.mock('./buildRuntimeTimeline', () => ({
-  buildRuntimeTimeline: () => ({ time: () => 0, seek() {}, kill() {}, pause() {} }),
+  buildRuntimeTimeline: () => ({
+    frame: () => 0,
+    seek() {},
+    dispose() {},
+    pause() {},
+    setClockOwner() {},
+  }),
 }));
 vi.mock('gsap', () => ({ default: { set: () => {} } }));
 vi.mock('./documentFonts', () => ({ registerDocumentFonts: async () => {} }));

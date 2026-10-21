@@ -14,7 +14,7 @@ export function LayerCropEditor({ layerIds }: { layerIds: string[] }) {
           disabled={disabled}
           onClick={() => useLayerCropStore.getState().open(layerIds)}
         >
-          Crop…
+          Crop
         </button>
         {layers.some((layer) => layer.crop) ? (
           <button type="button" disabled={disabled} onClick={() => resetLayerCrops(layerIds)}>

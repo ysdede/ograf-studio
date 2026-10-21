@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Asset, FieldValue, Project } from '@ograf-editor/scene-model';
+import { ColorInput } from '../components/ColorInput';
 import {
   addProjectSetAssetSlot,
   addProjectSetControl,
@@ -162,10 +163,11 @@ function ControlValueEditor({
           spellCheck={false}
         />
       ) : field.type === 'color' ? (
-        <input
-          type="color"
-          value={typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'}
-          onChange={(event) => onCommit(event.currentTarget.value)}
+        <ColorInput
+          label={field.label || field.key}
+          value={typeof value === 'string' ? value : ''}
+          alpha={field.generatedShaderParameter?.glslType === 'vec4'}
+          onChange={onCommit}
         />
       ) : (
         <input

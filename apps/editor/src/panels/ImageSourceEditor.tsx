@@ -70,6 +70,7 @@ export function ImageSourceEditor({ layer, assets }: { layer: Layer; assets: Ass
             </select>
           </PropertyRow>
           <SourceCropEditor
+            layerId={layer.id}
             value={layer.element.crop}
             src={preview}
             disabled={layer.isLocked}

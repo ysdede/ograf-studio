@@ -1,6 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { ImagePicker } from '../components/ImagePicker';
-import { CanvasCropEditor } from './CanvasCropEditor';
 import { parseLottieJson } from '@ograf-editor/scene-model';
 import { useActiveComposition, useProjectStore, type NewLayerKind } from '../state/projectStore';
 import { useSelectionStore } from '../state/selectionStore';
@@ -14,6 +13,7 @@ const KINDS: { kind: NewLayerKind; label: string }[] = [
   { kind: 'rectangle', label: 'Rectangle' },
   { kind: 'ellipse', label: 'Ellipse' },
   { kind: 'text', label: 'Text' },
+  { kind: 'clock', label: 'Clock / Timer' },
   { kind: 'image', label: 'Image' },
   { kind: 'path', label: 'Path' },
   { kind: 'pattern', label: 'Procedural Pattern' },
@@ -37,6 +37,12 @@ function ElementIcon({ kind }: { kind: NewLayerKind }) {
         <>
           <path d="M4 5.5h16M12 5.5v13M8.2 18.5h7.6" />
           <path d="M5.5 5.5v3M18.5 5.5v3" />
+        </>
+      )}
+      {kind === 'clock' && (
+        <>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 6.5V12l4 2.5M12 3.5v1M12 19.5v1M3.5 12h1M19.5 12h1" />
         </>
       )}
       {kind === 'image' && (
@@ -231,7 +237,6 @@ export function AddElementToolbar() {
         onChange={(event) => void importLottie(event)}
       />
       {imagePickerOpen && <ImagePicker onClose={() => setImagePickerOpen(false)} />}
-      <CanvasCropEditor />
       {selectedLayerIds.length > 0 && (
         <div className="arrange-toolbar" role="group" aria-label="Arrange selected layers">
           {ARRANGE_ACTIONS.map(({ action, label }) => (

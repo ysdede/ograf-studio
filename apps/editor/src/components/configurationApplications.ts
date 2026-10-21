@@ -134,7 +134,10 @@ export function applicationProjectUsage(project: Project, reference: RendererPlu
     (layer.element.type === 'chart' &&
       layer.element.provider &&
       rendererPluginKey(layer.element.provider) === key) ||
-    Object.values(layer.animationPresets ?? {}).some(
+    [
+      ...Object.values(layer.animationPresets ?? {}),
+      ...Object.values(layer.element.type === 'chart' ? (layer.element.markAnimations ?? {}) : {}),
+    ].some(
       (application) =>
         application &&
         !validateRendererPluginReference(application.reference).length &&

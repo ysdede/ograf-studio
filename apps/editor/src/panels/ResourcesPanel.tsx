@@ -17,6 +17,7 @@ import { PatternResources } from './PatternResources';
 import { MediaCueEditor } from './MediaCueEditor';
 import { SoundEventEditor } from './SoundEventEditor';
 import { ShaderResources } from './ShaderResources';
+import { openComponentEditor } from './ComponentEditorDialog';
 import { partitionResourceAssets } from './resourceTree';
 import './ResourcesPanel.css';
 import { useImagePlacement } from '../state/useImagePlacement';
@@ -58,13 +59,13 @@ export function ResourcesPanel() {
   const createComponent = useProjectStore((s) => s.createComponent);
   const instantiateComponent = useProjectStore((s) => s.instantiateComponent);
   const updateComponentFromLayers = useProjectStore((s) => s.updateComponentFromLayers);
-  const refreshLinkedComponentInstances = useProjectStore((s) => s.refreshLinkedComponentInstances);
   const renameComponent = useProjectStore((s) => s.renameComponent);
   const removeComponent = useProjectStore((s) => s.removeComponent);
   const selectedLayerIds = useSelectionStore((s) => s.selectedLayerIds);
   const selectMany = useSelectionStore((s) => s.selectMany);
   const selectSoundEvent = useSoundEventSelectionStore((s) => s.selectSoundEvent);
   const [svgImportStatus, setSvgImportStatus] = useState<string | null>(null);
+  const [componentError, setComponentError] = useState('');
   const [mediaImportStatus, setMediaImportStatus] = useState<MediaImportStatus | null>(null);
   const [audioImportStatus, setAudioImportStatus] = useState<MediaImportStatus | null>(null);
   const [previewingAudioAssetId, setPreviewingAudioAssetId] = useState<string | null>(null);
@@ -228,7 +229,11 @@ export function ResourcesPanel() {
       consumers.layerIds.length +
       consumers.fieldIds.length +
       consumers.fontLayerIds.length +
-      consumers.mediaCueIds.length
+      consumers.mediaCueIds.length +
+      (consumers.componentIds?.length ?? 0) +
+      (consumers.backgroundStyleIds?.length ?? 0) +
+      (consumers.typographyStyleIds?.length ?? 0) +
+      Number(consumers.compositionBackground === true)
     );
   };
   const linkedInstanceCount = (componentId: string) =>
@@ -237,6 +242,16 @@ export function ResourcesPanel() {
         .filter((layer) => layer.componentLink?.componentId === componentId)
         .map((layer) => layer.componentLink!.instanceId),
     ).size;
+  const runComponent = (action: () => void) => {
+    try {
+      action();
+      setComponentError('');
+    } catch (cause) {
+      setComponentError(
+        cause instanceof Error ? cause.message : 'The component action could not be completed.',
+      );
+    }
+  };
 
   return (
     <Panel title="Resources">
@@ -247,13 +262,25 @@ export function ResourcesPanel() {
 
           <ResourceTreeBranch label="Components" count={composition.components.length}>
             <div className="resources-tree-toolbar">
-              <span>Reusable layer snapshots</span>
+              <span>Reusable components · instances inherit source edits</span>
               <button
                 type="button"
                 disabled={selectedLayerIds.length === 0}
-                onClick={() => createComponent(selectedLayerIds)}
+                onClick={(event) =>
+                  runComponent(() => {
+                    const id = createComponent(selectedLayerIds);
+                    if (!id)
+                      throw new Error(
+                        'The selection could not be saved as a component. Include its mask and motion-path sources.',
+                      );
+                    openComponentEditor(
+                      { compositionId: composition.id, componentId: id },
+                      event.currentTarget.ownerDocument,
+                    );
+                  })
+                }
               >
-                + Save Selection
+                + Create Component
               </button>
             </div>
             {composition.components.length === 0 ? (
@@ -266,47 +293,88 @@ export function ResourcesPanel() {
                     <ResourceTreeItem
                       key={component.id}
                       label={component.name}
-                      meta={`${component.layers.length} layers · ${linked} linked`}
+                      meta={`${component.layers.length} source layers · ${linked} instances`}
                       preview={<span className="resources-tree-item-icon">C</span>}
                     >
                       <input
                         aria-label="Component name"
                         value={component.name}
-                        onChange={(event) => renameComponent(component.id, event.target.value)}
+                        onChange={(event) =>
+                          runComponent(() => renameComponent(component.id, event.target.value))
+                        }
                       />
                       <div className="resources-tree-actions wrap">
                         <button
                           type="button"
-                          onClick={() => selectMany(instantiateComponent(component.id))}
-                        >
-                          Insert
-                        </button>
-                        <button
-                          type="button"
                           onClick={() =>
-                            selectMany(instantiateComponent(component.id, undefined, true))
+                            runComponent(() =>
+                              selectMany(instantiateComponent(component.id, undefined, true)),
+                            )
                           }
                         >
-                          Link
+                          Insert Instance
                         </button>
                         <button
                           type="button"
-                          disabled={selectedLayerIds.length === 0}
-                          onClick={() => updateComponentFromLayers(component.id, selectedLayerIds)}
+                          onClick={(event) =>
+                            openComponentEditor(
+                              { compositionId: composition.id, componentId: component.id },
+                              event.currentTarget.ownerDocument,
+                            )
+                          }
                         >
-                          Update
+                          Edit Component
                         </button>
                         <button
                           type="button"
                           disabled={linked === 0}
-                          onClick={() => selectMany(refreshLinkedComponentInstances(component.id))}
+                          onClick={() =>
+                            selectMany(
+                              composition.layers
+                                .filter(
+                                  (layer) => layer.componentLink?.componentId === component.id,
+                                )
+                                .map((layer) => layer.id),
+                            )
+                          }
                         >
-                          Refresh {linked || ''}
+                          Select Instances
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            runComponent(() =>
+                              selectMany(instantiateComponent(component.id, undefined, false)),
+                            )
+                          }
+                        >
+                          Insert Copy
+                        </button>
+                        <button
+                          type="button"
+                          disabled={selectedLayerIds.length === 0}
+                          title="Update the source from the current selection. Linked instances inherit the changes."
+                          onClick={() =>
+                            runComponent(() => {
+                              if (!updateComponentFromLayers(component.id, selectedLayerIds))
+                                throw new Error(
+                                  'The component could not be updated from this selection.',
+                                );
+                            })
+                          }
+                        >
+                          Update from Selection
                         </button>
                         <button
                           type="button"
                           className="data-table-delete"
-                          onClick={() => removeComponent(component.id)}
+                          disabled={linked > 0}
+                          title={
+                            linked > 0
+                              ? 'This source is used by instances. Make them independent before removing it.'
+                              : 'Remove this component source'
+                          }
+                          onClick={() => runComponent(() => removeComponent(component.id))}
                         >
                           Delete
                         </button>
@@ -317,6 +385,11 @@ export function ResourcesPanel() {
               </div>
             )}
           </ResourceTreeBranch>
+          {componentError && (
+            <p className="resources-component-error" role="alert">
+              {componentError}
+            </p>
+          )}
 
           <ResourceTreeBranch label="Images" count={imageAssets.length}>
             <div className="resources-tree-toolbar">

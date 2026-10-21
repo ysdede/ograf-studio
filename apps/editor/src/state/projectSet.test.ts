@@ -4,6 +4,7 @@ import {
   createFieldDefinition,
   createImageLayer,
   createProject,
+  createTextLayer,
 } from '@ograf-editor/scene-model';
 import {
   addProjectSetControl,
@@ -26,6 +27,78 @@ import {
   type ProjectSetDocument,
   type ProjectSetSceneNode,
 } from './projectSet';
+
+describe('empty template-set archive compatibility', () => {
+  it('keeps ordinary DATA-prefixed names and field text while pooling actual embedded resources', async () => {
+    const project = createProject({ name: 'DATA: STOCKS RISE' });
+    const composition = project.compositions[0]!;
+    const text = createTextLayer();
+    if (text.element.type !== 'text') throw new Error('Expected text layer.');
+    text.element.content = 'DATA: STOCKS RISE';
+    composition.layers.push(text);
+    composition.dataFields.push(
+      createFieldDefinition('text', {
+        id: 'data-prefixed-field',
+        key: 'dataPrefixedText',
+        defaultValue: 'data: unavailable',
+      }),
+    );
+    composition.assets.push(
+      createAsset({
+        id: 'real-data-resource',
+        name: 'Embedded logo',
+        kind: 'image',
+        mimeType: 'image/png',
+        dataUri: 'data:image/png;base64,AQID',
+        byteSize: 3,
+      }),
+    );
+    const set = createProjectSet('DATA: Market graphics', project);
+    const archive = await createProjectSetArchive(set);
+    const reopened = await openProjectSetArchive(new Uint8Array(await archive.arrayBuffer()));
+    expect(reopened.name).toBe(set.name);
+    expect(reopened.templates[0]!.name).toBe('DATA: STOCKS RISE');
+    expect(reopened.templates[0]!.project).toEqual(project);
+  });
+
+  it.each([{ archiveMode: 'compatible' as const }, { legacyFormat: true }])(
+    'rejects an empty compatible or legacy set that would lose unused shared component sources',
+    async (options) => {
+      const set = createProjectSet('Unplaced sources', createProject());
+      set.templates = [];
+      delete set.activeTemplateId;
+      set.componentAssets = [
+        {
+          id: 'unplaced-component',
+          name: 'Unplaced component',
+          scope: 'set',
+          layers: [],
+          dataFields: [],
+        },
+      ];
+      await expect(createProjectSetArchive(set, options)).rejects.toThrow(
+        /at least one template.*shared components.*compact/i,
+      );
+      const compact = await createProjectSetArchive(set);
+      const reopened = await openProjectSetArchive(new Uint8Array(await compact.arrayBuffer()));
+      expect(reopened.componentAssets).toEqual(set.componentAssets);
+      expect(reopened.templates).toEqual([]);
+    },
+  );
+
+  it.each([{ archiveMode: 'compatible' as const }, { legacyFormat: true }])(
+    'continues to save an empty compatible or legacy set without shared sources',
+    async (options) => {
+      const set = createProjectSet('Empty set', createProject());
+      set.templates = [];
+      delete set.activeTemplateId;
+      const archive = await createProjectSetArchive(set, options);
+      const reopened = await openProjectSetArchive(new Uint8Array(await archive.arrayBuffer()));
+      expect(reopened.templates).toEqual([]);
+      expect(reopened.componentAssets ?? []).toEqual([]);
+    },
+  );
+});
 
 function fixtureProject(name: string, suffix: string) {
   const project = createProject({ name });

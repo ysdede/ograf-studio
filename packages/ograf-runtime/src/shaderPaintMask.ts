@@ -15,6 +15,11 @@ export interface ShaderPaintMask {
   ready: Promise<void>;
   /** Call after the native image/sequence/Lottie/pattern content has reached the requested time. */
   update(elapsedMs?: number): Promise<CanvasImageSource | null>;
+  /** Shader uploads can retain a complete chart frame without sharing its mutable Canvas backing. */
+  update(
+    elapsedMs: number,
+    options: { immutableChartSnapshot: true },
+  ): Promise<CanvasImageSource | ImageData | null>;
   dispose(): void;
 }
 
@@ -155,6 +160,7 @@ interface TextMaskNodeStyle {
   computed: CSSStyleDeclaration;
   transform: string;
   transformOrigin: string;
+  filter: string;
 }
 
 const TEXT_LAYOUT_PROPERTIES = [
@@ -187,6 +193,7 @@ function copyTextMaskStyles(
     computed,
     transform: computed.transform,
     transformOrigin: computed.transformOrigin,
+    filter: computed.filter,
   });
   for (const property of TEXT_LAYOUT_PROPERTIES) {
     clone.style.setProperty(property, computed.getPropertyValue(property));
@@ -286,6 +293,17 @@ function applyTextMaskAncestor(
     context.translate(x + ox, y + oy);
     context.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
     context.translate(-x - ox, -y - oy);
+  }
+  // Text FX blur belongs to the glyph alpha, before a shader/gradient/media paint is applied.
+  // Canvas filter lengths are backing pixels, so include the mask resolution and fitted scale.
+  for (const match of state.filter?.matchAll(/blur\(\s*([\d.]+)px\s*\)/g) ?? []) {
+    const radius = Number(match[1]);
+    if (!Number.isFinite(radius) || radius <= 0) continue;
+    const matrix = context.getTransform();
+    const scale = Math.max(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d));
+    const blur = `blur(${radius * scale}px)`;
+    context.filter =
+      context.filter && context.filter !== 'none' ? `${context.filter} ${blur}` : blur;
   }
   const clips = (overflow: string) => ['hidden', 'clip', 'scroll', 'auto'].includes(overflow);
   if (clips(state.computed.overflowX) || clips(state.computed.overflowY)) {
@@ -490,8 +508,9 @@ export function createShaderPaintMask(
   const canvas = baseHost.ownerDocument.createElement('canvas');
   canvas.width = Math.max(1, Math.round(size.width));
   canvas.height = Math.max(1, Math.round(size.height));
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('Shader paint alpha requires Canvas 2D rendering support.');
+  const maskContext = canvas.getContext('2d', { willReadFrequently: true });
+  if (!maskContext) throw new Error('Shader paint alpha requires Canvas 2D rendering support.');
+  const context = maskContext;
   let disposed = false;
   const pending = new AbortController();
   let previousKey = '';
@@ -530,7 +549,15 @@ export function createShaderPaintMask(
   let blurredRowCanvas: HTMLCanvasElement | undefined;
   let previousNativeCanvas: HTMLCanvasElement | null = null;
 
-  const update = async (elapsedMs = 0): Promise<CanvasImageSource | null> => {
+  function update(elapsedMs?: number): Promise<CanvasImageSource | null>;
+  function update(
+    elapsedMs: number,
+    options: { immutableChartSnapshot: true },
+  ): Promise<CanvasImageSource | ImageData | null>;
+  async function update(
+    elapsedMs = 0,
+    updateOptions?: { immutableChartSnapshot: true },
+  ): Promise<CanvasImageSource | ImageData | null> {
     await ready;
     if (disposed) throw new Error('Shader paint alpha has been disposed.');
     let layout = hostSize(baseHost, size);
@@ -573,6 +600,13 @@ export function createShaderPaintMask(
       if (native !== previousNativeCanvas) previousKey = '';
       previousNativeCanvas = native;
       key += JSON.stringify([elapsedMs, native?.width, native?.height, native?.style.cssText]);
+    } else if (element.type === 'chart') {
+      const native = baseHost.querySelector<HTMLCanvasElement>(
+        'canvas[data-ograf-chart-fill-mask]',
+      );
+      if (native !== previousNativeCanvas) previousKey = '';
+      previousNativeCanvas = native;
+      key += JSON.stringify([native?.width, native?.height, native?.dataset.ografChartRevision]);
     } else if (element.type === 'pattern') {
       key += JSON.stringify(
         [...baseHost.querySelectorAll('[data-ograf-pattern-row]')].map((row) =>
@@ -587,6 +621,7 @@ export function createShaderPaintMask(
     context.globalAlpha = 1;
     context.globalCompositeOperation = 'source-over';
     context.filter = 'none';
+    let coverage: CanvasImageSource | ImageData = canvas;
     context.save();
     try {
       switch (element.type) {
@@ -748,9 +783,26 @@ export function createShaderPaintMask(
           }
           break;
         }
+        case 'chart': {
+          const source = baseHost.querySelector<HTMLCanvasElement>(
+            'canvas[data-ograf-chart-fill-mask]',
+          );
+          if (!source)
+            throw new Error('Chart mark coverage is unavailable; use a mark-paint-v1 renderer.');
+          // Hidden or newly mounted charts can have no backing pixels yet. Publish the
+          // cleared coverage now; its size/revision key will repaint when it becomes visible.
+          if (source.width > 0 && source.height > 0)
+            context.drawImage(source, 0, 0, canvas.width, canvas.height);
+          break;
+        }
         case 'shader':
           context.fillRect(0, 0, canvas.width, canvas.height);
           break;
+      }
+      if (element.type === 'chart' && updateOptions?.immutableChartSnapshot) {
+        // Resolve all raster tiles into owned pixels before WebGL uploads this frame. The
+        // next chart draw may reuse both the provider mask and this staging Canvas.
+        coverage = context.getImageData(0, 0, canvas.width, canvas.height);
       }
       // Force a readable-origin check before upload, giving a useful CORS error instead of a blank fill.
       if (
@@ -771,8 +823,8 @@ export function createShaderPaintMask(
       context.restore();
     }
     previousKey = key;
-    return canvas;
-  };
+    return coverage;
+  }
   return {
     ready,
     update,

@@ -1,0 +1,85 @@
+/* Each row is a disjoint opacity unit; ancestors never compound its alpha. */
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  :is(.preview-fullscreen-data, .template-preview-data)[data-preview-opacity-controls]:not(
+    [hidden]
+  ) {
+  background: rgba(20, 24, 31, 0.2);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls]
+  [data-preview-opacity-path] {
+  opacity: 1;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls]
+  [data-preview-opacity-unit] {
+  opacity: 0.2 !important;
+  background: transparent;
+  transition:
+    opacity 100ms ease,
+    background-color 100ms ease;
+}
+
+/* Hover keeps a row readable at 50% transparency. */
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls]
+  [data-preview-opacity-unit][data-preview-hovered-control] {
+  opacity: 0.5 !important;
+  background: transparent !important;
+  border-radius: 3px;
+}
+
+/* An edited row remains interactive while fully transparent. */
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls]
+  [data-preview-opacity-unit][data-preview-active-control] {
+  opacity: 0 !important;
+  background: transparent !important;
+}
+
+/* Editing clears the pane while preserving geometry and the active input. */
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  :is(
+    .preview-fullscreen-data,
+    .template-preview-data
+  )[data-preview-opacity-controls][data-preview-adjusting]:not([hidden]) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  scrollbar-color: transparent transparent;
+}
+
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls][data-preview-adjusting]
+  [data-preview-active-path] {
+  border-color: transparent !important;
+  outline-color: transparent !important;
+}
+
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls][data-preview-adjusting]
+  [data-preview-dimmed] {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none !important;
+}
+
+.template-preview-surface:fullscreen:has(.template-preview-data[data-preview-adjusting])
+  .template-preview-navigation {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-preview-opacity-controls] [data-preview-opacity-unit] {
+    transition: none;
+  }
+}

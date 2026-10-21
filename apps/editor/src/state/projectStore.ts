@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { current } from 'immer';
+import { current, isDraft, produce } from 'immer';
 import {
   normalizeCanvasCrop,
   layerCropErrors,
@@ -7,6 +7,8 @@ import {
   type LayerCrop,
 } from '@ograf-editor/scene-model';
 import { immer } from 'zustand/middleware/immer';
+import { useProjectSetStore } from './projectSetStore';
+import { synchronizeSetComponentLibrary } from './componentSetLibrary';
 import {
   rendererPluginKey,
   MAX_RENDERER_PLUGIN_CATALOG_ENTRIES,
@@ -15,11 +17,14 @@ import {
   validateRendererPluginReference,
   validateRendererPluginSnapshot,
   applyAnimationPreset,
+  applyChartMarkAnimationPreset,
+  chartRendererFeatureErrors,
   isAnimationPresetPluginSnapshot,
   isShaderPackPluginSnapshot,
   resolveShaderPackPresetPaint,
   studioPluginReference,
   type AnimationPresetApplyOptions,
+  type ChartMarkAnimationOptions,
   type StudioPluginReference,
   type ShaderPackPluginSnapshot,
   type ShaderPackPresetTarget,
@@ -37,6 +42,12 @@ import {
   applyPathEdit,
   type PathEdit,
   assertMaskSourcesRemovable,
+  assertModifierSourcesRemovable,
+  assertModifierGroupCopySafe,
+  applyModifierSafeGroupChanges,
+  layerModifierFieldIds,
+  layerModifiersErrors,
+  remapLayerModifierReferences,
   layerMaskErrors,
   addEffect,
   ensureLegacyEffects,
@@ -52,6 +63,7 @@ import {
   type EffectPatch,
   createAsset,
   applyDesignTokenBinding,
+  markTypographyOverrides,
   bindFieldDefaultToken,
   syncDesignToken,
   stylePackColorUsesToken,
@@ -68,6 +80,13 @@ import {
   dataUriByteSize,
   findAssetConsumers,
   buildComponentDefinition,
+  updateComponentDefinitionFromLayers,
+  refreshComponentDependencies,
+  remapClockTimerLayerActions,
+  linkExistingComponentLayers,
+  reconcileProjectComponentInstances,
+  resetComponentInstanceOverrides,
+  makeComponentInstanceUnique as makeUniqueComponentInstance,
   createCustomActionDefinition,
   computeKeyframeFrames,
   createFieldDefinition,
@@ -84,9 +103,11 @@ import {
   layerMotionStaggerOffsets,
   layerMotionWindows,
   pruneVisualRuleReferences,
+  rehomeVisualRuleGroupOwners,
   remapVisualRule,
   renameVisualRuleCustomAction,
   visualRuleFieldIds,
+  isVisualRuleMouseFieldId,
   createProject,
   createShaderPaint,
   createShaderResource as createStoredShaderResource,
@@ -109,6 +130,7 @@ import {
   isShaderPaint,
   normalizeMediaPaint,
   normalizeTextAnimation,
+  normalizeClockTimerSettings,
   syncShaderParameterFields,
   syncCompositionShaderParameterFields,
   syncDesignerBindingDefaults,
@@ -143,6 +165,7 @@ import {
   type Asset,
   type AudioElement,
   type ChartElement,
+  type ClockTimerSettings,
   type BlendMode,
   type DesignToken,
   type DesignTokenTargetProperty,
@@ -205,6 +228,7 @@ import {
   type DistributionMode,
 } from '../canvas/layoutGeometry';
 import { useTimelineStore } from './timelineStore';
+import { nextTimerAlarm } from './timerAlarmRules';
 import { useLayerClipboardStore } from './layerClipboardStore';
 import { planLifecycleRetime, type LifecycleRetimePlan } from './lifecycleRetime';
 import { buildSvgBundle } from './svgBundleImport';
@@ -266,8 +290,10 @@ export type { NewLayerKind } from '@ograf-editor/scene-model';
 export type ElementFields = { fill: Paint } & Omit<RectangleElement, 'type' | 'fill'> & {
     patternId: string;
   } & Omit<EllipseElement, 'type' | 'fill'> &
-  Omit<TextElement, 'type' | 'fill'> &
-  Omit<ImageElement, 'type' | 'fill'> &
+  Omit<TextElement, 'type' | 'fill' | 'clock'> & { clock?: ClockTimerSettings | null } & Omit<
+    ImageElement,
+    'type' | 'fill'
+  > &
   Omit<AudioElement, 'type'> &
   Omit<PathElement, 'type' | 'fill'> &
   Omit<ImageSequenceElement, 'type' | 'fill'> &
@@ -420,6 +446,7 @@ interface ProjectActions {
       durationFrames: number;
       phaseOffsetFrames: number;
       repeatCount: number | null;
+      timing: import('@ograf-editor/scene-model').LayerLoopClip['timing'] | null;
     }>,
   ) => void;
   setLayerLoopPropertyTrack: (
@@ -504,11 +531,20 @@ interface ProjectActions {
   setLayerUpdateTransition: (layerId: string, patch: Partial<Layer['updateTransition']>) => void;
   setLayerMotionPath: (layerId: string, link: Layer['motionPath']) => void;
   addLayerVisualRule: (layerId: string, trigger?: VisualRuleTrigger) => string | null;
+  /** Create one linked alarm and its ordinary Rule atomically. */
+  addClockTimerAlarm: (layerId: string) => string | null;
   updateLayerVisualRule: (
     layerId: string,
     ruleId: string,
     patch: Partial<Omit<LayerVisualRule, 'id'>>,
   ) => void;
+  /** Moves a rule to another editable object, preserving explicit action targets and its identity. */
+  retargetLayerVisualRule: (
+    sourceLayerId: string,
+    ruleId: string,
+    targetLayerId: string,
+    hostGroupId?: string,
+  ) => boolean;
   moveLayerVisualRule: (layerId: string, ruleId: string, direction: -1 | 1) => void;
   duplicateLayerVisualRule: (layerId: string, ruleId: string) => string | null;
   /**
@@ -528,6 +564,14 @@ interface ProjectActions {
     side: LayerMotionSide,
     options: AnimationPresetApplyOptions,
   ) => void;
+  applyChartMarkPreset: (
+    layerId: string,
+    reference: StudioPluginReference,
+    presetId: string,
+    side: LayerMotionSide,
+    options: ChartMarkAnimationOptions,
+  ) => void;
+  clearChartMarkPreset: (layerId: string, side: LayerMotionSide) => void;
   /** Replaces a whole rule, which lets the editor drop optional keys. */
   replaceLayerVisualRule: (layerId: string, ruleId: string, rule: LayerVisualRule) => void;
   removeLayerVisualRule: (layerId: string, ruleId: string) => void;
@@ -658,6 +702,23 @@ interface ProjectActions {
     linked?: boolean,
   ) => string[];
   updateComponentFromLayers: (componentId: string, layerIds: string[]) => boolean;
+  updateComponentLayer: (
+    componentId: string,
+    sourceLayerId: string,
+    patch: Partial<Omit<Layer, 'id' | 'componentLink'>>,
+  ) => void;
+  updateComponentField: (
+    componentId: string,
+    sourceFieldId: string,
+    patch: Partial<FieldDefinition>,
+  ) => void;
+  bindComponentClockValue: (
+    componentId: string,
+    sourceLayerId: string,
+    fieldId?: string | null,
+  ) => void;
+  resetComponentOverrides: (layerIds: string[], paths?: string[]) => void;
+  makeComponentInstanceUnique: (instanceId: string) => string | null;
   refreshLinkedComponentInstances: (componentId: string) => string[];
   renameComponent: (componentId: string, name: string) => void;
   removeComponent: (componentId: string) => void;
@@ -678,6 +739,34 @@ function createRuleConditionField(composition: Composition, layer: Layer): Field
   const field = createFieldDefinition('text', { key, label: `${layer.name} condition` });
   composition.dataFields.push(field);
   return field;
+}
+
+function nextVisualRuleName(composition: Composition, copiedName?: string): string {
+  const names = composition.layers.flatMap((layer) =>
+    (layer.visualRules ?? []).map((rule) => rule.name.trim().toLowerCase()),
+  );
+  const used = new Set(names);
+  const numbered = /^rule #(\d+)$/i;
+  if (
+    copiedName?.trim() &&
+    !numbered.test(copiedName.trim()) &&
+    !/^visual rule$/i.test(copiedName.trim())
+  ) {
+    const base = `${copiedName.trim()} copy`;
+    let candidate = base;
+    let suffix = 2;
+    while (used.has(candidate.toLowerCase())) candidate = `${base} ${suffix++}`;
+    return candidate;
+  }
+  let highest = 0n;
+  for (const name of names) {
+    const match = numbered.exec(name);
+    if (match) {
+      const number = BigInt(match[1]!);
+      if (number > highest) highest = number;
+    }
+  }
+  return `Rule #${highest + 1n}`;
 }
 
 export type ProjectStore = ProjectState & ProjectActions;
@@ -1089,6 +1178,116 @@ function uniqueCopiedFieldKey(base: string, used: Set<string>): string {
   return key;
 }
 
+function rememberCopiedSchemaIds(
+  source: FieldDefinition,
+  copy: FieldDefinition,
+  ids: Map<string, string>,
+): void {
+  ids.set(source.id, copy.id);
+  source.properties.forEach((child, index) => {
+    if (copy.properties[index]) rememberCopiedSchemaIds(child, copy.properties[index]!, ids);
+  });
+  if (source.items && copy.items) rememberCopiedSchemaIds(source.items, copy.items, ids);
+}
+
+/** A duplicated live instance needs a fresh identity map, including its cached inherited values. */
+function remapCopiedComponentLink(
+  source: Layer,
+  copy: Layer,
+  composition: Composition,
+  layers: Map<string, string>,
+  fields: Map<string, string>,
+  offset: number,
+  groups: ReadonlyMap<string, string>,
+): void {
+  if (!source.componentLink || !copy.componentLink) return;
+  const link = structuredClone(source.componentLink);
+  link.instanceId = copy.componentLink.instanceId;
+  const keys = new Map<string, string>();
+  const pairKeys = (before: Array<{ id: string }>, after: Array<{ id: string }>) => {
+    before.forEach((key, index) => {
+      if (after[index]) keys.set(key.id, after[index]!.id);
+    });
+  };
+  pairKeys(source.keyframes, copy.keyframes);
+  for (const [property, entries] of Object.entries(getResolvedLayerAnimationTracks(source)))
+    pairKeys(entries ?? [], copy.animationTracks[property as AnimatableLayerProperty] ?? []);
+  if (source.loop && copy.loop) {
+    keys.set(source.loop.id, copy.loop.id);
+    for (const [property, entries] of Object.entries(source.loop.tracks))
+      pairKeys(entries ?? [], copy.loop.tracks[property as AnimatableLayerProperty] ?? []);
+  }
+  pairKeys(source.visualRules, copy.visualRules);
+  const keyId = (id: string): string => {
+    let result = keys.get(id);
+    if (!result) {
+      result = createId('component-key');
+      keys.set(id, result);
+    }
+    return result;
+  };
+  link.fieldIds = Object.fromEntries(
+    Object.entries(link.fieldIds ?? {}).map(([id, actual]) => [id, fields.get(actual) ?? actual]),
+  );
+  link.keyIds = Object.fromEntries(
+    Object.entries(link.keyIds ?? {}).map(([id, actual]) => [id, keyId(actual)]),
+  );
+  if (link.offset) link.offset = { x: link.offset.x + offset, y: link.offset.y + offset };
+  if (link.baseline) {
+    const base = link.baseline;
+    base.id = copy.id;
+    base.groupId = copy.groupId;
+    if (base.parentId) base.parentId = layers.get(base.parentId) ?? base.parentId;
+    if (base.mask)
+      base.mask.sourceLayerId = layers.get(base.mask.sourceLayerId) ?? base.mask.sourceLayerId;
+    if (base.motionPath)
+      base.motionPath.sourceLayerId =
+        layers.get(base.motionPath.sourceLayerId) ?? base.motionPath.sourceLayerId;
+    if (base.modifiers)
+      base.modifiers = remapLayerModifierReferences(base.modifiers, { layers, groups, fields })!;
+    for (const key of base.keyframes) {
+      key.id = keyId(key.id);
+      key.transform.x += offset;
+      key.transform.y += offset;
+    }
+    for (const tracks of [base.animationTracks, base.loop?.tracks])
+      for (const [property, entries] of Object.entries(tracks ?? {}))
+        for (const key of entries ?? []) {
+          key.id = keyId(key.id);
+          if (property === 'x' || property === 'y') key.value += offset;
+        }
+    if (base.loop) base.loop.id = keyId(base.loop.id);
+    base.bindings = base.bindings.map((binding) => ({
+      ...binding,
+      fieldId: fields.get(binding.fieldId) ?? binding.fieldId,
+    }));
+    base.visualRules = base.visualRules.map((rule) =>
+      remapVisualRule(rule, {
+        id: keyId(rule.id),
+        layerIds: layers,
+        fieldIds: fields,
+        groupIds: groups,
+      }),
+    );
+    remapClockTimerLayerActions(base as Layer, layers);
+  }
+  const remapField = (field: FieldDefinition): void => {
+    field.id = fields.get(field.id) ?? field.id;
+    field.properties.forEach(remapField);
+    if (field.items) remapField(field.items);
+    if (field.generatedShaderParameter)
+      field.generatedShaderParameter.layerId =
+        layers.get(field.generatedShaderParameter.layerId) ??
+        field.generatedShaderParameter.layerId;
+  };
+  for (const base of Object.values(link.fieldBaselines ?? {})) {
+    remapField(base);
+    const actual = composition.dataFields.find((field) => field.id === base.id);
+    if (actual) base.key = actual.key;
+  }
+  copy.componentLink = link;
+}
+
 function appendLayerCopies(
   composition: Composition,
   sourceComposition: Composition,
@@ -1096,6 +1295,7 @@ function appendLayerCopies(
   offset: number,
   placement: 'front' | 'after-selection' = 'front',
 ): string[] {
+  assertModifierGroupCopySafe(sourceComposition, sources);
   const copiedIds: string[] = [];
   const copiedLayers: Layer[] = [];
   const usedNames = new Set(composition.layers.map((layer) => layer.name));
@@ -1122,6 +1322,8 @@ function appendLayerCopies(
           .flatMap((layer) => [
             ...layer.bindings.map((binding) => binding.fieldId),
             ...(layer.visualRules ?? []).flatMap(visualRuleFieldIds),
+            ...layerModifierFieldIds(layer),
+            ...Object.values(layer.componentLink?.fieldIds ?? {}),
           ]),
       ),
     ];
@@ -1129,9 +1331,13 @@ function appendLayerCopies(
       const sourceField = sourceComposition.dataFields.find((field) => field.id === sourceFieldId);
       if (!sourceField) continue;
       const field = cloneFieldDefinitionWithFreshIds(sourceField);
+      if (field.generatedShaderParameter)
+        field.generatedShaderParameter.layerId =
+          idMap.get(field.generatedShaderParameter.layerId) ??
+          field.generatedShaderParameter.layerId;
       field.key = uniqueCopiedFieldKey(sourceField.key, usedFieldKeys);
       composition.dataFields.push(field);
-      fields.set(sourceFieldId, field.id);
+      rememberCopiedSchemaIds(sourceField, field, fields);
     }
     copiedFieldIds.set(instanceKey, fields);
   }
@@ -1188,6 +1394,7 @@ function appendLayerCopies(
         return [
           remapVisualRule(rule, {
             layerIds: idMap,
+            groupIds: groupMap,
             ...(fieldIds ? { fieldIds } : {}),
           }),
         ];
@@ -1205,6 +1412,12 @@ function appendLayerCopies(
       ),
       animationTracks: {},
     };
+    if (source.modifiers)
+      layer.modifiers = remapLayerModifierReferences(source.modifiers, {
+        layers: idMap,
+        groups: groupMap,
+        ...(fieldIds ? { fields: fieldIds } : {}),
+      })!;
     const sourceTracks = getResolvedLayerAnimationTracks(source);
     layer.animationTracks = Object.fromEntries(
       Object.entries(sourceTracks).map(([property, keyframes]) => [
@@ -1215,7 +1428,7 @@ function appendLayerCopies(
             keyframe.value + (property === 'x' || property === 'y' ? offset : 0),
             {
               easing: keyframe.easing,
-              curve: keyframe.curve ? { ...keyframe.curve } : undefined,
+              ...(keyframe.curve ? { curve: { ...keyframe.curve } } : {}),
             },
           ),
         ),
@@ -1234,7 +1447,7 @@ function appendLayerCopies(
                 keyframe.value + (property === 'x' || property === 'y' ? offset : 0),
                 {
                   easing: keyframe.easing,
-                  curve: keyframe.curve ? { ...keyframe.curve } : undefined,
+                  ...(keyframe.curve ? { curve: { ...keyframe.curve } } : {}),
                 },
               ),
             ),
@@ -1242,6 +1455,9 @@ function appendLayerCopies(
         ),
       };
     }
+    remapClockTimerLayerActions(layer, idMap);
+    if (fieldIds)
+      remapCopiedComponentLink(source, layer, composition, idMap, fieldIds, offset, groupMap);
     copiedLayers.push(layer);
     copiedIds.push(layer.id);
   }
@@ -1259,6 +1475,33 @@ function appendLayerCopies(
   }
 
   syncCompositionShaderParameterFields(composition);
+  const generatedFieldIds = new Map<string, string>();
+  for (const source of sources) {
+    const copy = copiedLayers.find((layer) => layer.id === idMap.get(source.id));
+    if (!copy) continue;
+    for (const binding of copy.bindings) {
+      const field = composition.dataFields.find((candidate) => candidate.id === binding.fieldId);
+      if (!field || field.generatedShaderParameter?.layerId !== copy.id) continue;
+      const original = source.bindings.find(
+        (candidate) => candidate.targetProperty === binding.targetProperty,
+      );
+      if (original) generatedFieldIds.set(original.fieldId, field.id);
+    }
+  }
+  if (generatedFieldIds.size)
+    for (const copy of copiedLayers) {
+      if (copy.modifiers)
+        copy.modifiers = remapLayerModifierReferences(copy.modifiers, {
+          fields: generatedFieldIds,
+        })!;
+      if (copy.componentLink?.baseline?.modifiers)
+        copy.componentLink.baseline.modifiers = remapLayerModifierReferences(
+          copy.componentLink.baseline.modifiers,
+          { fields: generatedFieldIds },
+        )!;
+    }
+  const modifierErrors = layerModifiersErrors(composition.layers, composition.dataFields);
+  if (modifierErrors.length) throw new Error(modifierErrors.join(' '));
   return copiedIds;
 }
 
@@ -1282,6 +1525,7 @@ let projectLoadGeneration = 0;
 function projectUsesMediaPaint(project: Project): boolean {
   return project.compositions.some(
     (composition) =>
+      isMediaPaint(composition.backgroundPaint) ||
       (composition.mediaCues?.length ?? 0) > 0 ||
       [
         ...composition.layers,
@@ -1351,7 +1595,61 @@ function pinChartRendererSnapshot(
 }
 
 export const useProjectStore = create<ProjectStore>()(
-  immer((set, get) => {
+  immer((publish, get) => {
+    // Reconcile before publishing so a source edit and its instances form one undoable edit.
+    const set = (
+      mutate: (state: ProjectStore) => void,
+      validateModifierDependencies = false,
+      loadingProject = false,
+    ): void => {
+      const previousProject = get().project;
+      let synchronizedSet: ReturnType<typeof synchronizeSetComponentLibrary> | undefined;
+      const session = useProjectSetStore.getState();
+      // Finish reconciliation and graph validation in a private draft. A rejected edit must
+      // not publish a component library, metadata change or undo entry in either store.
+      const staged = produce(get(), (state) => {
+        mutate(state);
+        const edited = isDraft(state.project) ? current(state.project) : state.project;
+        if (edited === previousProject) return;
+        reconcileProjectComponentInstances(
+          state.project,
+          !loadingProject && state.project.id === previousProject.id ? previousProject : undefined,
+        );
+        if (validateModifierDependencies) {
+          const errors = state.project.compositions.flatMap((composition) =>
+            layerModifiersErrors(composition.layers, composition.dataFields),
+          );
+          if (errors.length) throw new Error(errors.join('\n'));
+        }
+        const active = session.projectSet?.templates.find(
+          (template) => template.id === session.activeTemplateId,
+        );
+        if (
+          !loadingProject &&
+          session.projectSet &&
+          active &&
+          active.project.id === state.project.id
+        ) {
+          const project = isDraft(state.project) ? current(state.project) : state.project;
+          const synchronized = synchronizeSetComponentLibrary(
+            session.projectSet,
+            active.id,
+            project,
+            previousProject.id === project.id ? previousProject : undefined,
+          );
+          if (synchronized !== session.projectSet) {
+            synchronizedSet = synchronized;
+            const resolved = synchronized.templates.find(
+              (template) => template.id === active.id,
+            )?.project;
+            if (resolved && JSON.stringify(resolved) !== JSON.stringify(project))
+              state.project = resolved;
+          }
+        }
+      });
+      if (synchronizedSet) session.setProjectSet(synchronizedSet);
+      publish(staged);
+    };
     const initialProject = createProject();
     const initialComposition = initialProject.compositions[0]!;
     const designerEdit = (
@@ -1389,6 +1687,36 @@ export const useProjectStore = create<ProjectStore>()(
           }),
         );
         if (mutate(state, composition, layers) === false) return;
+        layers.forEach((layer, index) => markTypographyOverrides(layer, targets[index]!));
+        // Keep the link for Reset, but never let a later theme edit erase an explicit designer edit.
+        layers.forEach((layer, index) => {
+          for (const binding of layer.designTokenBindings) {
+            const property = binding.targetProperty;
+            if (
+              targets[index]!.includes('borderRadius') &&
+              property.startsWith('borderRadius') &&
+              property !== 'borderRadius' &&
+              before[index]!.element.type === 'rectangle' &&
+              layer.element.type === 'rectangle'
+            ) {
+              const corner = property.slice('borderRadius'.length);
+              const key =
+                `${corner.charAt(0).toLowerCase()}${corner.slice(1)}` as keyof typeof layer.element.borderRadius;
+              if (before[index]!.element.borderRadius[key] !== layer.element.borderRadius[key])
+                binding.overridden = true;
+            }
+            if (
+              targets[index]!.some(
+                (target) =>
+                  target === property ||
+                  property.startsWith(`${target}.`) ||
+                  property.startsWith(`${target}[`) ||
+                  (layer.element.type === 'text' && target === 'fill' && property === 'color'),
+              )
+            )
+              binding.overridden = true;
+          }
+        });
         layers.forEach((layer, index) =>
           resets.push(
             ...syncDesignerBindingDefaults(
@@ -1422,19 +1750,24 @@ export const useProjectStore = create<ProjectStore>()(
       },
 
       loadProject: (project) => {
+        set(
+          (state) => {
+            const migrated = migrateProject(project);
+            for (const candidate of migrated.compositions)
+              syncCompositionShaderParameterFields(candidate);
+            enforceMediaRuntimeProfile(migrated);
+            state.project = migrated;
+            state.activeCompositionId = migrated.mainCompositionId;
+            const composition = getActiveComposition(migrated, migrated.mainCompositionId);
+            state.activeKeyframeId = getDefaultAuthoringKeyframeId(composition);
+          },
+          false,
+          true,
+        );
+        // A rejected incoming source must leave the outgoing editing session intact.
         projectLoadGeneration++;
         useLayerClipboardStore.getState().copy([]);
         useTimelineStore.getState().resetForProjectLoad();
-        set((state) => {
-          const migrated = migrateProject(project);
-          for (const candidate of migrated.compositions)
-            syncCompositionShaderParameterFields(candidate);
-          enforceMediaRuntimeProfile(migrated);
-          state.project = migrated;
-          state.activeCompositionId = migrated.mainCompositionId;
-          const composition = getActiveComposition(migrated, migrated.mainCompositionId);
-          state.activeKeyframeId = getDefaultAuthoringKeyframeId(composition);
-        });
       },
 
       setActiveComposition: (compositionId) => {
@@ -1480,6 +1813,11 @@ export const useProjectStore = create<ProjectStore>()(
           };
           resizeConstrainedLayers(composition, oldSize, newSize);
           Object.assign(composition, next);
+          if (next.backgroundColor !== undefined) {
+            delete composition.backgroundPaint;
+            delete composition.backgroundStyleId;
+            composition.backgroundPaintOverridden = true;
+          }
           if (composition.crop)
             composition.crop = normalizeCanvasCrop(
               composition.crop,
@@ -1927,6 +2265,8 @@ export const useProjectStore = create<ProjectStore>()(
           }
           if (composition.layers.find((layer) => layer.id === layerId)?.isLocked) return;
           assertMaskSourcesRemovable(composition, new Set([layerId]));
+          assertModifierSourcesRemovable(composition, new Set([layerId]));
+          rehomeVisualRuleGroupOwners(composition.layers, new Set([layerId]));
           composition.layers = composition.layers.filter((l) => l.id !== layerId);
           syncCompositionShaderParameterFields(composition);
           for (const layer of composition.layers) {
@@ -2490,6 +2830,10 @@ export const useProjectStore = create<ProjectStore>()(
             layer.loop.repeatCount = 1;
           }
           layer.loop.durationFrames = nextDuration;
+          if (patch.timing !== undefined) {
+            if (patch.timing === null) delete layer.loop.timing;
+            else layer.loop.timing = structuredClone(patch.timing);
+          }
           if (patch.phaseOffsetFrames !== undefined) {
             layer.loop.phaseOffsetFrames = Math.round(patch.phaseOffsetFrames);
           }
@@ -2591,6 +2935,8 @@ export const useProjectStore = create<ProjectStore>()(
                 ...patch.textAnimation,
               });
             }
+            if (layer.element.type === 'text' && patch.clock != null)
+              patch.clock = normalizeClockTimerSettings({ ...layer.element.clock, ...patch.clock });
             if (
               layer.element.type === 'text' &&
               patch.content !== undefined &&
@@ -2600,9 +2946,17 @@ export const useProjectStore = create<ProjectStore>()(
               layer.element.runs = [];
             }
             Object.assign(layer.element, patch);
+            if (
+              layer.element.type === 'text' &&
+              Object.hasOwn(patch, 'clock') &&
+              patch.clock == null
+            )
+              delete layer.element.clock;
             enforceMediaRuntimeProfile(state.project);
             syncShaderParameterFields(composition, layer);
             pruneInvalidGradientStopTracks(layer);
+            if (Object.hasOwn(patch, 'clock') && patch.clock == null)
+              pruneVisualRuleReferences(composition);
           }
         }),
 
@@ -2925,6 +3279,7 @@ export const useProjectStore = create<ProjectStore>()(
             layer.element.type === 'text' ||
             layer.element.type === 'image' ||
             layer.element.type === 'image-sequence' ||
+            layer.element.type === 'chart' ||
             layer.element.type === 'lottie'
           ) {
             delete layer.element.fill;
@@ -3014,6 +3369,7 @@ export const useProjectStore = create<ProjectStore>()(
               layer.element.type !== 'text' &&
               layer.element.type !== 'image' &&
               layer.element.type !== 'image-sequence' &&
+              layer.element.type !== 'chart' &&
               layer.element.type !== 'lottie')
           ) {
             return;
@@ -3039,6 +3395,16 @@ export const useProjectStore = create<ProjectStore>()(
             syncShaderParameterFields(composition, layer);
             return;
           }
+          if (element.type === 'chart') {
+            // Editing the standard Fill replaces the legacy presentation-only gradient.
+            if (element.presentation) delete element.presentation.gradient;
+            if (paint === undefined) {
+              delete element.fill;
+              syncShaderParameterFields(composition, layer);
+              pruneInvalidGradientStopTracks(layer);
+              return;
+            }
+          }
           if (paint === undefined) return;
           if (isShaderPaint(paint)) {
             const inspection = inspectShaderElement(paint);
@@ -3058,7 +3424,7 @@ export const useProjectStore = create<ProjectStore>()(
             0,
             Math.min(getTotalFrames(composition), Math.round(frame)),
           );
-          const previous = element.fill;
+          const previous = element.fill ?? paint;
           const previousEvaluated = getPaintAtFrame(
             previous,
             getResolvedLayerAnimationTracks(layer),
@@ -3303,7 +3669,10 @@ export const useProjectStore = create<ProjectStore>()(
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((l) => l.id === layerId);
-          if (layer) layer.isGuide = !layer.isGuide;
+          if (layer) {
+            layer.isGuide = !layer.isGuide;
+            if (layer.isGuide) pruneVisualRuleReferences(composition);
+          }
         }),
 
       setLayerBlendMode: (layerId, blendMode) =>
@@ -3326,9 +3695,10 @@ export const useProjectStore = create<ProjectStore>()(
         const groupId = createId('group');
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
-          for (const layer of composition.layers) {
-            if (unique.includes(layer.id)) layer.groupId = groupId;
-          }
+          applyModifierSafeGroupChanges(
+            composition.layers,
+            new Map(unique.map((id) => [id, groupId])),
+          );
         });
         return groupId;
       },
@@ -3349,9 +3719,14 @@ export const useProjectStore = create<ProjectStore>()(
               .map((layer) => layer.groupId)
               .filter((groupId): groupId is string => Boolean(groupId)),
           );
-          for (const layer of composition.layers) {
-            if (layer.groupId && groupIds.has(layer.groupId)) layer.groupId = null;
-          }
+          applyModifierSafeGroupChanges(
+            composition.layers,
+            new Map(
+              composition.layers
+                .filter((layer) => layer.groupId && groupIds.has(layer.groupId))
+                .map((layer) => [layer.id, null]),
+            ),
+          );
         }),
 
       createComponent: (layerIds, name) => {
@@ -3365,6 +3740,7 @@ export const useProjectStore = create<ProjectStore>()(
             layerIds,
             name ?? `Component ${composition.components.length + 1}`,
           );
+          definition.scope = useProjectSetStore.getState().projectSet ? 'set' : 'local';
         } catch {
           return null;
         }
@@ -3372,22 +3748,29 @@ export const useProjectStore = create<ProjectStore>()(
           getActiveComposition(state.project, state.activeCompositionId).components.push(
             definition,
           );
+          linkExistingComponentLayers(
+            getActiveComposition(state.project, state.activeCompositionId),
+            definition,
+            layerIds,
+          );
         });
         return definition.id;
       },
 
-      instantiateComponent: (componentId, offset = { x: 40, y: 40 }, linked = false) => {
+      instantiateComponent: (componentId, offset = { x: 40, y: 40 }, linked = true) => {
         const snapshot = useProjectStore.getState();
         const composition = getActiveComposition(snapshot.project, snapshot.activeCompositionId);
         const definition = composition.components.find((candidate) => candidate.id === componentId);
         if (!definition) return [];
-        const instance = instantiateComponentDefinition(composition, definition, offset, linked);
+        let layerIds: string[] = [];
         set((state) => {
           const target = getActiveComposition(state.project, state.activeCompositionId);
+          const instance = instantiateComponentDefinition(target, definition, offset, linked);
           target.dataFields.push(...instance.dataFields);
           target.layers.push(...instance.layers);
+          layerIds = instance.layers.map((layer) => layer.id);
         });
-        return instance.layers.map((layer) => layer.id);
+        return layerIds;
       },
 
       updateComponentFromLayers: (componentId, layerIds) => {
@@ -3396,20 +3779,125 @@ export const useProjectStore = create<ProjectStore>()(
         const index = composition.components.findIndex((candidate) => candidate.id === componentId);
         const existing = composition.components[index];
         if (!existing || layerIds.length === 0) return false;
-        let replacement: ComponentDefinition;
-        try {
-          replacement = buildComponentDefinition(composition, layerIds, existing.name, existing.id);
-        } catch {
-          return false;
-        }
         set((state) => {
           const target = getActiveComposition(state.project, state.activeCompositionId);
-          const targetIndex = target.components.findIndex(
-            (candidate) => candidate.id === componentId,
-          );
-          if (targetIndex >= 0) target.components[targetIndex] = replacement;
+          updateComponentDefinitionFromLayers(target, componentId, layerIds);
         });
         return true;
+      },
+
+      updateComponentLayer: (componentId, sourceLayerId, patch) =>
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const definition = composition.components.find((item) => item.id === componentId);
+          const layer = definition?.layers.find((item) => item.id === sourceLayerId);
+          if (!definition || !layer) throw new Error('The component source no longer exists.');
+          const before = {
+            element: structuredClone(
+              isDraft(layer.element) ? current(layer.element) : layer.element,
+            ),
+            effects: structuredClone(
+              isDraft(layer.effects) ? current(layer.effects) : layer.effects,
+            ),
+          };
+          const { element, effects, ...rest } = patch;
+          Object.assign(layer, structuredClone(rest));
+          if (element) {
+            if (element.type !== layer.element.type)
+              throw new Error('A component source edit must retain the element type.');
+            layer.element = structuredClone(element);
+          }
+          if (effects) layer.effects = normalizeLayerEffects({ ...layer.effects, ...effects });
+          const properties = [
+            ...[...new Set([...Object.keys(before.element), ...Object.keys(layer.element)])].filter(
+              (key) =>
+                JSON.stringify((before.element as unknown as Record<string, unknown>)[key]) !==
+                JSON.stringify((layer.element as unknown as Record<string, unknown>)[key]),
+            ),
+            ...Object.keys(effects ?? {}).filter(
+              (key) =>
+                JSON.stringify((before.effects as unknown as Record<string, unknown>)[key]) !==
+                JSON.stringify((layer.effects as unknown as Record<string, unknown>)[key]),
+            ),
+          ];
+          if (effects) {
+            const previousEffects = new Map(
+              getEffectStack(before.effects).map((effect) => [effect.id, effect]),
+            );
+            for (const effect of getEffectStack(layer.effects)) {
+              const previous = previousEffects.get(effect.id);
+              const previousParams = previous ? effectParams(previous, before.effects) : {};
+              for (const [parameter, value] of Object.entries(effectParams(effect, layer.effects)))
+                if (JSON.stringify(previousParams[parameter]) !== JSON.stringify(value))
+                  properties.push(`effects.${effect.id}.${parameter}`);
+            }
+          }
+          const sourceContext = {
+            ...composition,
+            layers: definition.layers,
+            dataFields: definition.dataFields,
+          };
+          syncShaderParameterFields(sourceContext, layer);
+          syncDesignerBindingDefaults(sourceContext, layer, before, properties);
+          definition.dataFields = sourceContext.dataFields;
+          refreshComponentDependencies(composition, definition);
+        }),
+
+      bindComponentClockValue: (componentId, sourceLayerId, fieldId) =>
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const definition = composition.components.find((item) => item.id === componentId);
+          const source = definition?.layers.find((item) => item.id === sourceLayerId);
+          if (!definition || !source || source.element.type !== 'text' || !source.element.clock)
+            throw new Error('Clock component source not found.');
+          if (fieldId === undefined) {
+            const created = createPlayoutBinding(source, definition.dataFields);
+            if (!created) return;
+            definition.dataFields.push(created.field);
+            fieldId = created.field.id;
+          } else if (fieldId && !definition.dataFields.some((field) => field.id === fieldId)) {
+            throw new Error('The selected component field no longer exists.');
+          }
+          source.bindings = source.bindings.filter(
+            (binding) => binding.targetProperty !== 'clock.manualValue',
+          );
+          if (fieldId) source.bindings.push({ fieldId, targetProperty: 'clock.manualValue' });
+          refreshComponentDependencies(composition, definition);
+        }),
+
+      updateComponentField: (componentId, sourceFieldId, patch) =>
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const definition = composition.components.find((item) => item.id === componentId);
+          const field = definition?.dataFields.find((item) => item.id === sourceFieldId);
+          if (!definition || !field) throw new Error('The component parameter no longer exists.');
+          if (patch.id !== undefined && patch.id !== field.id)
+            throw new Error('A component parameter edit cannot change its identity.');
+          if (patch.key !== undefined) {
+            const key = patch.key.trim();
+            if (
+              !key ||
+              definition.dataFields.some((item) => item.id !== field.id && item.key === key)
+            )
+              throw new Error('Use a unique, nonempty component parameter key.');
+          }
+          Object.assign(field, structuredClone(patch));
+          refreshComponentDependencies(composition, definition);
+        }),
+
+      resetComponentOverrides: (layerIds, paths) =>
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          resetComponentInstanceOverrides(composition, layerIds, paths);
+        }),
+
+      makeComponentInstanceUnique: (instanceId) => {
+        let componentId: string | null = null;
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          componentId = makeUniqueComponentInstance(composition, instanceId).id;
+        });
+        return componentId;
       },
 
       refreshLinkedComponentInstances: (componentId) => {
@@ -3447,9 +3935,30 @@ export const useProjectStore = create<ProjectStore>()(
       removeComponent: (componentId) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
-          composition.components = composition.components.filter(
-            (candidate) => candidate.id !== componentId,
+          const session = useProjectSetStore.getState();
+          const set = session.projectSet;
+          const definition = composition.components.find(
+            (candidate) => candidate.id === componentId,
           );
+          if (
+            composition.layers.some((layer) => layer.componentLink?.componentId === componentId) ||
+            (definition?.scope === 'set' &&
+              set?.templates.some((template) =>
+                (template.id === session.activeTemplateId
+                  ? state.project
+                  : template.project
+                ).compositions.some((scope) =>
+                  scope.layers.some((layer) => layer.componentLink?.componentId === componentId),
+                ),
+              ))
+          )
+            throw new Error(
+              'Remove the component instances or make them unique before deleting their source.',
+            );
+          for (const scope of definition?.scope === 'set'
+            ? state.project.compositions
+            : [composition])
+            scope.components = scope.components.filter((candidate) => candidate.id !== componentId);
         }),
 
       createTimelineFolder: (layerIds) => {
@@ -3510,7 +4019,7 @@ export const useProjectStore = create<ProjectStore>()(
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((candidate) => candidate.id === layerId);
-          if (!layer || parentId === layerId) return;
+          if (!layer || layer.isLocked || parentId === layerId) return;
           if (parentId && !composition.layers.some((candidate) => candidate.id === parentId))
             return;
           if (
@@ -3519,7 +4028,9 @@ export const useProjectStore = create<ProjectStore>()(
           )
             return;
           layer.parentId = parentId;
-        }),
+          const errors = layerModifiersErrors(composition.layers, composition.dataFields);
+          if (errors.length) throw new Error(errors.join('\n'));
+        }, true),
 
       setLayerClipChildren: (layerId, clipChildren) =>
         set((state) => {
@@ -3590,7 +4101,9 @@ export const useProjectStore = create<ProjectStore>()(
           }
           layer.autoLayout.minWidth = Math.max(0, Math.round(layer.autoLayout.minWidth));
           layer.autoLayout.maxWidth = Math.max(0, Math.round(layer.autoLayout.maxWidth));
-        }),
+          const errors = layerModifiersErrors(composition.layers, composition.dataFields);
+          if (errors.length) throw new Error(errors.join('\n'));
+        }, true),
 
       setLayerUpdateTransition: (layerId, patch) =>
         set((state) => {
@@ -3619,8 +4132,47 @@ export const useProjectStore = create<ProjectStore>()(
             )
           )
             return;
+          if (
+            link &&
+            (!Number.isFinite(link.progress) ||
+              link.progress < 0 ||
+              link.progress > 1 ||
+              typeof link.orientToPath !== 'boolean' ||
+              !Number.isFinite(link.offsetX) ||
+              !Number.isFinite(link.offsetY) ||
+              (link.rotationOffset !== undefined &&
+                (!Number.isFinite(link.rotationOffset) || Math.abs(link.rotationOffset) > 360)))
+          )
+            throw new Error('Enter valid Spline Path progress, offsets and orientation settings.');
           layer.motionPath = link ? structuredClone(link) : null;
-        }),
+          const errors = layerModifiersErrors(composition.layers, composition.dataFields);
+          if (errors.length) throw new Error(errors.join('\n'));
+        }, true),
+
+      addClockTimerAlarm: (layerId) => {
+        let id: string | null = null;
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const layer = composition.layers.find((candidate) => candidate.id === layerId);
+          if (
+            !layer ||
+            layer.isLocked ||
+            layer.isGuide ||
+            layer.element.type !== 'text' ||
+            !layer.element.clock
+          )
+            return;
+          const rule = createLayerVisualRule({
+            name: nextVisualRuleName(composition),
+            trigger: 'timer-alarm',
+            timerAlarm: nextTimerAlarm(composition.layers, layer.id, layer.element.clock),
+            actions: [],
+          });
+          (layer.visualRules ??= []).push(rule);
+          id = rule.id;
+        });
+        return id;
+      },
 
       addLayerVisualRule: (layerId, trigger = 'data') => {
         let id: string | null = null;
@@ -3628,14 +4180,37 @@ export const useProjectStore = create<ProjectStore>()(
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((candidate) => candidate.id === layerId);
           if (!layer || layer.isLocked) return;
+          const alarmSource =
+            trigger === 'timer-alarm'
+              ? layer.element.type === 'text' && layer.element.clock
+                ? layer
+                : composition.layers.find(
+                    (candidate) =>
+                      !candidate.isGuide &&
+                      candidate.element.type === 'text' &&
+                      candidate.element.clock,
+                  )
+              : null;
+          if (trigger === 'timer-alarm' && !alarmSource) return;
           const createdField = trigger === 'data' && composition.dataFields.length === 0;
           const field =
             trigger === 'data'
               ? (composition.dataFields[0] ?? createRuleConditionField(composition, layer))
               : null;
           const rule = createLayerVisualRule({
+            name: nextVisualRuleName(composition),
             trigger,
             fieldId: field?.id ?? '',
+            ...(alarmSource?.element.type === 'text' && alarmSource.element.clock
+              ? {
+                  timerAlarm: nextTimerAlarm(
+                    composition.layers,
+                    alarmSource.id,
+                    alarmSource.element.clock,
+                  ),
+                  actions: [],
+                }
+              : {}),
             ...(createdField ? { operator: 'not-empty' as const } : {}),
           });
           layer.visualRules ??= [];
@@ -3654,6 +4229,7 @@ export const useProjectStore = create<ProjectStore>()(
           Object.assign(rule, structuredClone(patch));
           if (
             rule.trigger === 'data' &&
+            !isVisualRuleMouseFieldId(rule.fieldId) &&
             !composition.dataFields.some((field) => field.id === rule.fieldId)
           ) {
             const createdField = composition.dataFields.length === 0;
@@ -3663,6 +4239,39 @@ export const useProjectStore = create<ProjectStore>()(
             if (createdField) rule.operator = 'not-empty';
           }
         }),
+
+      retargetLayerVisualRule: (sourceLayerId, ruleId, targetLayerId, hostGroupId) => {
+        let retargeted = false;
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const source = composition.layers.find((layer) => layer.id === sourceLayerId);
+          const target = composition.layers.find((layer) => layer.id === targetLayerId);
+          if (
+            !source ||
+            !target ||
+            source.isLocked ||
+            target.isLocked ||
+            source.isGuide ||
+            target.isGuide
+          )
+            return;
+          if (hostGroupId && target.groupId !== hostGroupId) return;
+          const index = (source.visualRules ?? []).findIndex((rule) => rule.id === ruleId);
+          if (index < 0) return;
+          retargeted = true;
+          // Explicit action targets remain unchanged; implicit "this object" actions follow the owner.
+          const rule = structuredClone(current(source.visualRules[index]!));
+          if (hostGroupId) rule.hostGroupId = hostGroupId;
+          else delete rule.hostGroupId;
+          if (source === target) {
+            source.visualRules[index] = rule;
+            return;
+          }
+          source.visualRules.splice(index, 1);
+          (target.visualRules ??= []).push(rule);
+        });
+        return retargeted;
+      },
 
       moveLayerVisualRule: (layerId, ruleId, direction) =>
         set((state) => {
@@ -3689,7 +4298,7 @@ export const useProjectStore = create<ProjectStore>()(
           layer.visualRules.splice(index + 1, 0, {
             ...structuredClone(current(source)),
             id: duplicatedId,
-            name: `${source.name} copy`,
+            name: nextVisualRuleName(composition, source.name),
           });
         });
         return duplicatedId;
@@ -3751,6 +4360,79 @@ export const useProjectStore = create<ProjectStore>()(
         });
       },
 
+      applyChartMarkPreset: (layerId, reference, presetId, side, options) => {
+        const referenceErrors = validateRendererPluginReference(reference);
+        if (referenceErrors.length) throw new Error(referenceErrors.join(' '));
+        const key = rendererPluginKey(reference);
+        const installed = useRendererPluginSettingsStore
+          .getState()
+          .installed.find(
+            (entry) =>
+              entry.enabled &&
+              entry.trusted &&
+              isAnimationPresetPluginSnapshot(entry.snapshot) &&
+              rendererPluginKey(studioPluginReference(entry.snapshot)) === key,
+          );
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const layer = composition.layers.find((entry) => entry.id === layerId);
+          if (!layer || layer.element.type !== 'chart' || layer.isLocked)
+            throw new Error('Select an unlocked chart before applying a mark animation.');
+          const retained = composition.animationPresetPlugins?.find(
+            (snapshot) => rendererPluginKey(studioPluginReference(snapshot)) === key,
+          );
+          const snapshot = installed?.snapshot ?? (retained ? current(retained) : undefined);
+          if (!snapshot || !isAnimationPresetPluginSnapshot(snapshot))
+            throw new Error(
+              'Install and enable the exact animation pack, or use one retained in this template.',
+            );
+          const prepared = structuredClone(current(layer));
+          const scope: Composition = {
+            ...current(composition),
+            layers: [prepared],
+            animationPresetPlugins: structuredClone(
+              composition.animationPresetPlugins ? current(composition.animationPresetPlugins) : [],
+            ),
+          };
+          applyChartMarkAnimationPreset(
+            scope,
+            prepared,
+            snapshot,
+            presetId,
+            side,
+            structuredClone(options),
+          );
+          if (prepared.element.type !== 'chart') throw new Error('Chart target changed.');
+          const provider = composition.rendererPlugins?.find(
+            (entry) =>
+              prepared.element.type === 'chart' &&
+              prepared.element.provider &&
+              rendererPluginKey({ ...entry.manifest, sha256: entry.sha256 }) ===
+                rendererPluginKey(prepared.element.provider),
+          );
+          if (!provider)
+            throw new Error('Choose a chart renderer supporting mark animations first.');
+          const errors = chartRendererFeatureErrors(prepared.element, provider.manifest);
+          if (errors.length) throw new Error(errors.join(' '));
+          layer.element = prepared.element;
+          composition.animationPresetPlugins = scope.animationPresetPlugins;
+        });
+      },
+
+      clearChartMarkPreset: (layerId, side) =>
+        set((state) => {
+          if (side !== 'in' && side !== 'out')
+            throw new Error('Mark animation side must be In or Out.');
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const layer = composition.layers.find((entry) => entry.id === layerId);
+          if (!layer || layer.element.type !== 'chart' || layer.isLocked)
+            throw new Error('Select an unlocked chart before clearing its mark animation.');
+          if (!layer.element.markAnimations) return;
+          delete layer.element.markAnimations[side];
+          if (!layer.element.markAnimations.in && !layer.element.markAnimations.out)
+            delete layer.element.markAnimations;
+        }),
+
       setLayerMotion: (layerIds, side, spec, stagger) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
@@ -3790,6 +4472,7 @@ export const useProjectStore = create<ProjectStore>()(
           const rule = { ...structuredClone(next), id: ruleId };
           if (
             (rule.trigger ?? 'data') === 'data' &&
+            !isVisualRuleMouseFieldId(rule.fieldId) &&
             !composition.dataFields.some((field) => field.id === rule.fieldId)
           ) {
             const createdField = composition.dataFields.length === 0;
@@ -3916,7 +4599,7 @@ export const useProjectStore = create<ProjectStore>()(
         return tokenId;
       },
 
-      updateDesignToken: (tokenId, patch) =>
+      updateDesignToken: (tokenId, patch) => {
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const token = composition.designSystem.tokens.find(
@@ -3930,10 +4613,50 @@ export const useProjectStore = create<ProjectStore>()(
           next.value = normalizeDesignTokenValue(next.type, next.value);
           Object.assign(token, next);
           syncDesignToken(composition, token.id);
-        }),
+          if (
+            useProjectSetStore
+              .getState()
+              .projectSet?.brandKit?.tokens.some((item) => item.id === tokenId)
+          ) {
+            for (const other of state.project.compositions) {
+              if (other.id === composition.id) continue;
+              const linked = other.designSystem.tokens.find((item) => item.id === tokenId);
+              if (linked) {
+                linked.value = next.value;
+                syncDesignToken(other, tokenId);
+              }
+            }
+          }
+        });
+        const session = useProjectSetStore.getState();
+        if (
+          patch.value !== undefined &&
+          session.projectSet?.brandKit?.tokens.some((item) => item.id === tokenId)
+        ) {
+          session.setProjectSet({
+            ...session.projectSet,
+            templates: session.projectSet.templates.map((template) =>
+              template.id === session.activeTemplateId
+                ? {
+                    ...template,
+                    brandKitOverrides: [
+                      ...new Set([...(template.brandKitOverrides ?? []), tokenId]),
+                    ],
+                  }
+                : template,
+            ),
+          });
+        }
+      },
 
       removeDesignToken: (tokenId) =>
         set((state) => {
+          if (
+            useProjectSetStore
+              .getState()
+              .projectSet?.brandKit?.tokens.some((token) => token.id === tokenId)
+          )
+            return;
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           if (
             stylePackColorUsesToken(composition, tokenId) ||
@@ -3957,6 +4680,7 @@ export const useProjectStore = create<ProjectStore>()(
           );
           if (!layer || !token || layer.isLocked) return;
           const binding = { tokenId, targetProperty };
+          markTypographyOverrides(layer, [targetProperty]);
           applyDesignTokenBinding(layer, binding, token);
           layer.designTokenBindings = [
             ...layer.designTokenBindings.filter(
@@ -4164,10 +4888,16 @@ export const useProjectStore = create<ProjectStore>()(
       removeDataField: (fieldId) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
+          if (composition.layers.some((layer) => layer.loop?.timing?.holdFieldId === fieldId))
+            throw new Error('Unlink loop hold timing before deleting its data field.');
           if (
             composition.dataFields.find((field) => field.id === fieldId)?.generatedShaderParameter
           )
             return;
+          if (composition.layers.some((layer) => layerModifierFieldIds(layer).includes(fieldId)))
+            throw new Error(
+              'Retarget or remove Hide on Empty modifiers before deleting their data field.',
+            );
           composition.dataFields = composition.dataFields.filter((f) => f.id !== fieldId);
           composition.runtimeCollections = composition.runtimeCollections.filter(
             (collection) => collection.fieldId !== fieldId,
@@ -4595,7 +5325,11 @@ export const useProjectStore = create<ProjectStore>()(
             consumers.layerIds.length > 0 ||
             consumers.fieldIds.length > 0 ||
             consumers.fontLayerIds.length > 0 ||
-            consumers.mediaCueIds.length > 0
+            consumers.mediaCueIds.length > 0 ||
+            (consumers.componentIds?.length ?? 0) > 0 ||
+            consumers.compositionBackground ||
+            (consumers.backgroundStyleIds?.length ?? 0) > 0 ||
+            (consumers.typographyStyleIds?.length ?? 0) > 0
           ) {
             return;
           }

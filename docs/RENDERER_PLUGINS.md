@@ -53,8 +53,10 @@ Changing a chart's provider preserves its other controls and removes its former 
 when no layer or saved component still references it.
 
 An `.ogs` source carries the selected renderer's source and license. Opening a template never
-trusts that code automatically; manage the saved bundle and choose **Review saved bundle** for approval
-of its exact saved version. Disabled, missing, or untrusted renderers show a blocked chart and
+trusts that code automatically. In **Plugins → Charts**, select the provider and exact version,
+open its **settings gear**, choose **Review saved bundle**, then **Trust & Install** only after
+reviewing and approving that exact code. New code always requires user approval; a new installed
+version never upgrades existing chart pins automatically. Disabled, missing, or untrusted renderers show a blocked chart and
 prevent certification/export instead of silently substituting a different renderer.
 
 Exported OGraf graphics include their pinned code and do not need Studio's installed catalog or
@@ -158,10 +160,83 @@ presets and Studio's chart options. See the typed contract in
 `chartAnimationProgress`, `normalizeChartAnimation`, and `chartAnimationEndFrame`. Initialization
 has a bounded wait; late-created instances are disposed after cancellation.
 
+Size chart output in the host's **untransformed local CSS pixels**. Editor zoom and fitted previews
+apply ancestor transforms; `getBoundingClientRect()` includes those transforms and must not be used
+as the chart's authored size. Keep the base chart, coverage mask and foreground in the same
+coordinate space. Chart.js adapter 1.3.1 uses explicit local sizing rather than the library's
+responsive measurement. It retries after an initially hidden host becomes measurable, without
+shrinking backing canvases when only the ancestor zoom changes.
+
 Derive animation from the requested frame, not `Date.now()`, timers, or uncontrolled library
 animations. Backward and repeated seeks must produce the same output. Update chart data through
 `update()`; retain Studio's existing binding and update-animation semantics. Certification checks
 the actual exported renderer, including non-real-time seeks when requested.
+
+### Optional chart feature contracts
+
+The optional manifest `chartFeatures` array advertises supported extensions:
+`presentation-v1`, `canonical-data-v1`, `morph-update-v1`, `mark-paint-v1`, and `mark-animation-v1`. Saved charts that
+use an extension require that exact provider feature; an older pin is not replaced automatically.
+
+`mark-paint-v1` supports the standard optional `ChartElement.fill` paint. When it is defined,
+`renderAtFrame()` draws the chart's base axes/grid without chart marks. The renderer must also
+implement this synchronous method, using the same sampled geometry:
+
+```ts
+renderMarkLayers(mask: HTMLCanvasElement, foreground: HTMLCanvasElement): void;
+```
+
+Clear/resize both supplied canvases to the rendered output dimensions on each sample. Draw only
+mark-fill coverage into the mask's alpha; exclude axes, grid, text and borders. Draw outlines,
+point details and value labels into the foreground with mark interiors transparent. Studio
+composites the native solid/gradient/shader/media paint between the base and foreground. Without
+`fill`, retain ordinary dataset colors and legacy gradients. Unsupported features or a missing
+`renderMarkLayers()` implementation fail rendering rather than treating the whole canvas as a
+paint mask.
+
+Publish native chart paint only after the base, mark coverage and foreground represent the same
+complete sampled frame. Keep these passes in the same dimensions and coordinate space through
+animation and data updates; a coherent still alone does not establish coherent live output.
+
+Native shader output must match the WebGL canvas's alpha association. For premultiplied output,
+multiply final RGB by final alpha after mark coverage and straight-alpha effect blending. Zero
+coverage must produce `RGBA(0,0,0,0)`. Keep authored shader colors and effect intermediates in their
+existing straight-alpha form; associate RGB once at the final output boundary.
+
+`mark-animation-v1` adds mark-local animation (Chart.js adapter 1.3.0+). Source
+`ChartElement.markAnimations` holds independent In/Out pack references and duration/delay/stagger
+settings. Studio compiles them to numeric curves in `CompiledLayer.chartMarkAnimations` and the
+host exposes `sampleChartMarkAnimation(markIndex)`. The ordinal is dataset-major:
+`datasetIndex * labels.length + index`. The sampled pose contains x/y offsets, rotation in degrees,
+uniform scale, opacity, normalized clip insets and blur in pixels. Apply it around the mark's
+current bounding-box center; restore Canvas state after every mark. In and Out use the layer's
+lifecycle clock, not chart data-update replay time. Extra operator-supplied marks reuse the last
+authored stagger slot so Out still completes within the saved window.
+
+Chart.js supports bars, horizontal/stacked bars, pie/doughnut and polar-area sectors. Its native
+element draw methods are used for normal colors and both paint passes, preserving mark outlines.
+Value labels use the same transform/opacity but no mark clip or paint; axes/grid/legend stay still.
+A mark In preset replaces the built-in chart entrance, while data-update morphs remain available.
+Missing compiled phases, incompatible chart types and older providers fail explicitly. No
+animation pack or executable animation runtime is required on the playout machine.
+
+Shader paints use the normal composition clock and WebGL requirements. Media paints retain their
+existing muted playback, live-source readiness and real-time-only restrictions. Test transparent
+paints as well as opaque ones: a transparent fill must not reveal a duplicate original mark below
+it. Backward/repeated frame samples and data morphs must produce matching coverage and labels.
+Publish new provider bytes as a new reviewed snapshot; keep existing trusted pins unchanged.
+
+For moving shader-filled marks, check live playback and replay as well as deterministic stills.
+Compare the raw mark mask, shader coverage and final output across raster tile boundaries. Run
+the same checks in Studio, standalone exports and coordinated exports, including backward and
+repeated non-real-time seeks and data updates. Preserve mark animations, shader fill, authored
+geometry and provider pins while diagnosing artifacts so those changes cannot conceal a failure.
+Media fills remain supported with their existing playback restrictions.
+
+Check gaps between marks and the area outside them on transparent, light and dark mattes. The
+shader must not tint the plot rectangle or darken marks through a duplicate fill; partially
+covered edges must preserve their intended opacity. Inspect raw shader RGBA as well as composited
+output: alpha zero with nonzero RGB violates premultiplied output even when a still appears clear.
 
 Bundle dependencies into `renderer.js`: imports, re-exports from other modules, dynamic imports,
 and `import.meta` are rejected. Network dependencies are not part of the supported portable

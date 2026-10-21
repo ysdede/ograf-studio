@@ -48,6 +48,14 @@ disconnected.
 Do not repeatedly retry browser-dependent mutations while responsiveness is false. Preserve the
 current project revision and recover the editor connection first.
 
+After template activation, browser tools briefly wait for a fresh heartbeat before admission.
+If Studio is still settling, the tool can return `isError:true` with
+`structuredContent.error = {code:"EDITOR_NOT_READY",retryable:true,admitted:false,
+operation,retryAfterMs,health}`. This means the requested operation was not dispatched or queued
+for later execution. Keep Studio visible, recheck readiness and the relevant revision, then retry
+deliberately. This contract does not apply to execution timeouts or uncertain playout outcomes:
+read their status and preserve the original request ID instead of repeating a mutation.
+
 ## Claude Desktop on Windows
 
 Claude Desktop's JSON configuration launches local stdio processes. This server uses Streamable

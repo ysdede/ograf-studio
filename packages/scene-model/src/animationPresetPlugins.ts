@@ -28,9 +28,11 @@ import {
 import type {
   AnimationPluginPreset,
   AnimationPresetApplyOptions,
+  AnimationPresetKey,
   AnimationPresetPluginManifest,
   AnimationPresetPluginSnapshot,
   AnimationPresetTrackProperty,
+  AnimationPresetTrack,
   Composition,
   Layer,
   RendererPluginSnapshot,
@@ -400,6 +402,34 @@ function valueInRange(property: AnimationPresetTrackProperty, value: number): bo
   );
 }
 
+/**
+ * Resolve one validated data-only preset key against its on-air anchor. Shared by the ordinary
+ * baker and transition preflight so declared parameter ranges never bypass property constraints.
+ */
+export function resolveAnimationPresetKeyValue(
+  track: Pick<AnimationPresetTrack, 'property' | 'mode'>,
+  keyValue: AnimationPresetKey['value'],
+  onAir: number,
+  parameters: Readonly<Record<string, number>>,
+): number {
+  let value = onAir;
+  if (keyValue !== 'on-air') {
+    const numeric =
+      typeof keyValue === 'number'
+        ? keyValue
+        : parameters[keyValue.parameter]! * (keyValue.multiplier ?? 1) + (keyValue.offset ?? 0);
+    value =
+      track.mode === 'offset'
+        ? onAir + numeric
+        : track.mode === 'factor'
+          ? onAir * numeric
+          : numeric;
+  }
+  if (!valueInRange(track.property, value))
+    throw new Error(`Animation property ${track.property} resolves outside its supported range.`);
+  return value;
+}
+
 /** Bake portable numeric tracks; no plugin source is evaluated and failures leave both inputs intact. */
 export function applyAnimationPreset(
   composition: Composition,
@@ -460,23 +490,7 @@ export function applyAnimationPreset(
           'Animation duration is too short: normalized key times collide at a frame.',
         );
       frames.add(frame);
-      let value = onAir;
-      if (key.value !== 'on-air') {
-        const numeric =
-          typeof key.value === 'number'
-            ? key.value
-            : params[key.value.parameter]! * (key.value.multiplier ?? 1) + (key.value.offset ?? 0);
-        value =
-          track.mode === 'offset'
-            ? onAir + numeric
-            : track.mode === 'factor'
-              ? onAir * numeric
-              : numeric;
-      }
-      if (!valueInRange(track.property, value))
-        throw new Error(
-          `Animation property ${track.property} resolves outside its supported range.`,
-        );
+      const value = resolveAnimationPresetKeyValue(track, key.value, onAir, params);
       return createLayerPropertyKeyframe(frame, value, { easing: key.easing ?? 'linear' });
     });
     const outside = (prepared.animationTracks[track.property] ?? []).filter((key) =>

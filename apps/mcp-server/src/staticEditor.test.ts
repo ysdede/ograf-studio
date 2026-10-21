@@ -53,6 +53,29 @@ describe('standalone static editor hosting', () => {
     );
   });
 
+  it('keeps SPA fallback working when the editor is installed below a hidden profile folder', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'ograf-hidden-static-'));
+    roots.push(root);
+    const editorRoot = join(root, '.studio-profile', 'editor');
+    await mkdir(editorRoot, { recursive: true });
+    await writeFile(join(editorRoot, 'index.html'), '<!doctype html><title>Profile Studio</title>');
+    const host = createOGrafAuthoringHost({ editorRoot, workspaceRoot: root });
+    await new Promise<void>((resolve) => host.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (host.httpServer.address() as AddressInfo).port;
+    try {
+      const fallback = await fetch(`http://127.0.0.1:${port}/workspace/project`, {
+        headers: { Accept: 'text/html' },
+      });
+      expect(fallback.status).toBe(200);
+      expect(await fallback.text()).toContain('Profile Studio');
+      expect(fallback.headers.get('cache-control')).toBe('no-store');
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        host.httpServer.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+
   it('serves a generated embedded-asset map without a filesystem directory', async () => {
     const root = await mkdtemp(join(tmpdir(), 'ograf-embedded-'));
     roots.push(root);

@@ -53,6 +53,7 @@ describe('dock layout model', () => {
     ]);
     expect(layout.zones.right[1]?.panes).toEqual([
       'inspector',
+      'modifiers',
       'brand-kit',
       'data',
       'rules',
@@ -61,7 +62,7 @@ describe('dock layout model', () => {
     expect(layout.zones.right[0]?.panes).toEqual(['scene-tree']);
     expect(DOCK_PANE_LABELS.templates).toBe('Templates');
     expect(DOCK_PANE_LABELS['scene-tree']).toBe('Scene Tree');
-    expect(layout.zones.bottom[0]?.panes).toEqual(['timeline', 'plugins']);
+    expect(layout.zones.bottom[0]?.panes).toEqual(['timeline', 'plugins', 'transitions']);
     expect(DOCK_PANE_LABELS.plugins).toBe('Plugins');
     expect(DOCK_PANE_LABELS.inspector).toBe('Properties');
   });
@@ -99,7 +100,7 @@ describe('dock layout model', () => {
     const moved = dockPaneToZone(createDefaultDockLayout(), 'resources', 'bottom');
     expect(moved.zones.bottom.map((group) => group.panes)).toEqual([
       ['resources'],
-      ['timeline', 'plugins'],
+      ['timeline', 'plugins', 'transitions'],
     ]);
   });
 
@@ -107,6 +108,7 @@ describe('dock layout model', () => {
     const moved = dockPaneToGroup(createDefaultDockLayout(), 'timeline', 'right-properties');
     expect(moved.zones.right[1]?.panes).toEqual([
       'inspector',
+      'modifiers',
       'brand-kit',
       'data',
       'rules',
@@ -114,7 +116,7 @@ describe('dock layout model', () => {
       'timeline',
     ]);
     expect(moved.zones.right[1]?.activePane).toBe('timeline');
-    expect(moved.zones.bottom.map((group) => group.panes)).toEqual([['plugins']]);
+    expect(moved.zones.bottom.map((group) => group.panes)).toEqual([['plugins', 'transitions']]);
   });
 
   it('reorders tabs before or after a hovered tab in the same group', () => {
@@ -129,6 +131,7 @@ describe('dock layout model', () => {
     expect(before.zones.right[1]?.panes).toEqual([
       'export',
       'inspector',
+      'modifiers',
       'brand-kit',
       'data',
       'rules',
@@ -138,6 +141,7 @@ describe('dock layout model', () => {
     const after = dockPaneAdjacentToTab(before, 'export', 'right-properties', 'data', 'after');
     expect(after.zones.right[1]?.panes).toEqual([
       'inspector',
+      'modifiers',
       'brand-kit',
       'data',
       'export',
@@ -155,13 +159,14 @@ describe('dock layout model', () => {
     );
     expect(moved.zones.right[1]?.panes).toEqual([
       'inspector',
+      'modifiers',
       'brand-kit',
       'timeline',
       'data',
       'rules',
       'export',
     ]);
-    expect(moved.zones.bottom.map((group) => group.panes)).toEqual([['plugins']]);
+    expect(moved.zones.bottom.map((group) => group.panes)).toEqual([['plugins', 'transitions']]);
   });
 
   it('floats and repositions a pane', () => {
@@ -274,7 +279,10 @@ describe('Plugins dock pane placement', () => {
   function legacyWithoutPlugins(layout = createDefaultDockLayout()) {
     const legacy = structuredClone(layout);
     for (const groups of Object.values(legacy.zones))
-      for (const group of groups) group.panes = group.panes.filter((pane) => pane !== 'plugins');
+      for (const group of groups) {
+        group.panes = group.panes.filter((pane) => pane !== 'plugins');
+        if (!group.panes.includes(group.activePane)) group.activePane = group.panes[0]!;
+      }
     for (const zone of ['left', 'right', 'top', 'bottom'] as const)
       legacy.zones[zone] = legacy.zones[zone].filter((group) => group.panes.length > 0);
     legacy.floating = legacy.floating.filter((pane) => pane.pane !== 'plugins');
@@ -300,10 +308,19 @@ describe('Plugins dock pane placement', () => {
       id: 'custom-authoring',
       activePane: 'rules',
       weight: 3.75,
-      panes: ['inspector', 'brand-kit', 'timeline', 'plugins', 'data', 'rules', 'export'],
+      panes: [
+        'inspector',
+        'modifiers',
+        'brand-kit',
+        'timeline',
+        'plugins',
+        'data',
+        'rules',
+        'export',
+      ],
     });
     expect(restored.zones.left).toEqual(before.zones.left);
-    expect(restored.zones.bottom).toEqual([]);
+    expect(restored.zones.bottom).toEqual(before.zones.bottom);
     expect(legacy).toEqual(before);
   });
 
@@ -333,6 +350,7 @@ describe('Plugins dock pane placement', () => {
     for (const restored of [revealDockPane(closed, 'plugins'), reopenDockPane(closed, 'plugins')]) {
       expect(restored.zones.right[1]?.panes).toEqual([
         'inspector',
+        'modifiers',
         'timeline',
         'plugins',
         'brand-kit',
@@ -360,11 +378,17 @@ describe('Plugins dock pane placement', () => {
     ]) {
       const legacy = legacyWithoutPlugins(layout);
       const restored = parseDockLayout(legacy);
-      expect(restored.zones.bottom.flatMap((group) => group.panes)).toEqual(['plugins']);
+      expect(restored.zones.bottom.flatMap((group) => group.panes)).toEqual([
+        'transitions',
+        'plugins',
+      ]);
       expect(restored.floating).toEqual(legacy.floating);
       expect(restored.closed).toEqual(legacy.closed);
       const revealed = revealDockPane(closeDockPane(restored, 'plugins'), 'plugins');
-      expect(revealed.zones.bottom.flatMap((group) => group.panes)).toEqual(['plugins']);
+      expect(revealed.zones.bottom.flatMap((group) => group.panes)).toEqual([
+        'plugins',
+        'transitions',
+      ]);
       expect(revealed.floating).toEqual(legacy.floating);
       expect(revealed.closed).toEqual(legacy.closed);
     }
@@ -376,7 +400,7 @@ describe('Plugins dock pane placement', () => {
     const revealed = revealDockPane(inactive, 'plugins');
     expect(revealed.zones.left[0]?.activePane).toBe('plugins');
     expect(findDockGroup(revealed, 'plugins')).toBe('left-authoring');
-    expect(revealed.zones.bottom[0]?.panes).toEqual(['timeline']);
+    expect(revealed.zones.bottom[0]?.panes).toEqual(['timeline', 'transitions']);
   });
 
   it('starts explicitly floated/detached Plugins at 900px, preserving saved sizes', () => {
@@ -390,5 +414,24 @@ describe('Plugins dock pane placement', () => {
     expect(parseDockLayout({ ...custom, floating: [{ pane: 'plugins' }] }).floating[0]?.width).toBe(
       900,
     );
+  });
+});
+
+describe('Transitions replaces Transition Logic', () => {
+  it('moves a saved Transition Logic tab, floating window or closed pane to Transitions', () => {
+    const legacy = createDefaultDockLayout() as unknown as {
+      zones: { bottom: Array<{ panes: string[]; activePane: string }> };
+    };
+    legacy.zones.bottom[0]!.panes = ['timeline', 'plugins', 'transition-logic'];
+    legacy.zones.bottom[0]!.activePane = 'transition-logic';
+    const restored = parseDockLayout(legacy);
+    expect(restored.zones.bottom[0]?.panes).toEqual(['timeline', 'plugins', 'transitions']);
+    expect(restored.zones.bottom[0]?.activePane).toBe('transitions');
+    const closed = parseDockLayout({
+      ...createDefaultDockLayout(),
+      zones: { ...createDefaultDockLayout().zones, bottom: [] },
+      closed: ['transition-logic'],
+    });
+    expect(closed.closed).toContain('transitions');
   });
 });

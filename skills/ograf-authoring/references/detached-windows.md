@@ -3,20 +3,50 @@
 Tool windows share the original editor's project, selection, undo, local form drafts and MCP
 connection. Use the pane header's Open in new window button; browser popup creation requires a
 user gesture. Closing or Dock back restores the original dock location. The Window menu focuses
-an already-detached pane. Preview's Fullscreen button uses browser fullscreen on that window's
-display, preserving the current graphic instance and playback position. Move the detached window
-to the desired monitor before entering fullscreen. Space/Right advances an OGraf step; Left goes
-back; Escape restores the controls. The same Fullscreen action is available in the docked pane.
+an already-detached pane. The main menu's **Preview** command opens fullscreen preview.
+For another monitor, move the detached Preview & Export window there and use its header's
+**Preview** button. Fullscreen preserves the current graphic instance and playback position.
+Templates and Transitions PNG thumbnail generation pauses while that preview is fullscreen and resumes with the
+latest pending project after exit, so hidden thumbnails do not compete with the animation.
 
-Fullscreen presentation is available in Studio 0.16 and later. Navigation affects the focused
-preview, not the editing Timeline. Editing the graphic rebuilds its preview and resets playback.
+The semi-transparent fullscreen data panel shares Preview & Export's data values and automatic
+updates; boolean fields use checkboxes. **D** shows or hides the panel outside editors. There is no
+duplicate Show/Hide Controls and
+Exit Preview toolbar. Space/Right advances an OGraf step and Left goes
+back one step. The previous/next template buttons share the **Templates** pane's selection.
+Shortcuts work outside inputs, buttons and the data panel; Escape exits fullscreen. Operator
+controls are Studio UI and are never exported. Editing a template rebuilds its preview.
+Fullscreen uses the same controls in main and detached panes. Right-click opens or repositions
+the controls at the clicked location, clamped within the viewport. The pane background and rows are
+80% transparent by default; a hovered row is 50% transparent. A focused row becomes 100%
+transparent while its value is being changed, while retaining focus and editability. All other
+controls and the pane background are also 100% transparent during editing. Color swatch, hex and
+alpha inputs share one row. Focus leave, edit commit or cancel restores the normal appearance.
+Panel hide or fullscreen exit also clears the interaction state.
+Studio's controls replace the browser context menu inside fullscreen output; native system picker
+menus remain outside that boundary.
 
 Keep the main editor open. Do not open another full editor to create a multi-monitor workspace:
-the newer editor takes over the MCP socket. Main reload/close closes its child windows; panes
-return to their saved dock positions on reload. Browser-dependent capture/certification still
+the newer editor takes over the MCP socket. Main reload/close preserves child-window geometry;
+startup preferences control reopening. A blocked popup stays available in the main editor with
+a Restore Windows action. Browser-dependent capture/certification still
 belongs to the main editor: bring it into view and require `editor.certificationReady` as usual.
 
 Embedded browser hosts may turn detached-window requests into tabs. Use a regular Edge/Chrome
 window for OS-level monitor placement. A popup-blocked message leaves the pane safely docked.
 The normal revision-checked tools continue to operate on session `editor`; detaching is local UI
 state, not a scene operation or a new authoring session.
+
+## Saved workspaces
+
+Use **Window → Workspaces** to switch presets, save the current arrangement under a unique name,
+update a custom preset, reset its arrangement, or manage JSON import/export. Default, Design,
+Animation, Data & Rules, and Dual Monitor are built-in starting points. Named presets change only
+on explicit update; session recovery tracks ongoing panel rearrangement. Detached panes remember
+their last position after docking or closing, and saved presets include the detached arrangement.
+
+**File → Preferences → Application → Workspace** selects last-session or preset startup and
+automatic detached-window reopening. Browser profiles are origin-specific; standalone builds also
+persist a per-user profile. These are local UI preferences, independent of `.ogs` authoring data.
+Monitor restoration uses available browser screen information and previously granted permission;
+do not assume precise native placement in an embedded browser or promise automatic popup reopening.

@@ -63,6 +63,14 @@
   padding: 12px 8px;
   border-right: 1px solid var(--border);
 }
+.template-settings-category-heading {
+  margin: 8px 12px 2px;
+  color: var(--text-dim);
+  font-size: 10px;
+}
+.template-settings-category-heading:not(:first-child) {
+  margin-top: 18px;
+}
 .template-settings-body nav button {
   padding: 9px 12px;
   text-align: left;

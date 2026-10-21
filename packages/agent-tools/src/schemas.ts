@@ -1,4 +1,5 @@
 import * as z from 'zod/v4';
+import { modifierParamsSchema, modifierPatchSchema, modifierTypeSchema } from './modifierSchemas';
 import {
   BLEND_MODES,
   LAYER_MOTION_STYLES,
@@ -7,6 +8,13 @@ import {
   STYLE_PACK_IDS,
   VISUAL_RULE_OPERATOR_VALUES,
   VISUAL_RULE_TRIGGER_VALUES,
+  VISUAL_RULE_PLAYOUT_OPERATIONS,
+  visualRulePlayoutActionErrors,
+  visualRulePlayoutDataErrors,
+  MAX_TIMER_VALUE_MS,
+  TEXT_ANIMATION_TYPES,
+  isClockTimeZoneValid,
+  isClockTimerFormatValid,
   type AnimatableLayerProperty,
   type DesignTokenTargetProperty,
   type FieldValue,
@@ -53,6 +61,70 @@ export const EASING_PRESETS = [
 
 export const easingSchema = z.enum(EASING_PRESETS);
 
+export const textAnimationPatchSchema = z
+  .object({
+    type: z.enum(TEXT_ANIMATION_TYPES).optional(),
+    split: z.enum(['grapheme', 'word']).optional(),
+    durationFrames: z.number().int().positive().optional(),
+    cursor: z.enum(['none', 'bar', 'block']).optional(),
+    cursorBlinkFrames: z.number().int().positive().optional(),
+    replayOnUpdate: z.boolean().optional(),
+    customActionId: z.string().nullable().optional(),
+    countFrom: z.number().finite().nullable().optional(),
+    countRoll: z.enum(['none', 'up', 'down']).optional(),
+  })
+  .strict();
+
+export const clockTimerSettingsPatchSchema = z
+  .object({
+    mode: z.enum(['clock', 'count-up', 'count-down']).optional(),
+    source: z.enum(['automatic', 'manual']).optional(),
+    manualValue: z.union([z.number().finite(), z.string().max(256)]).optional(),
+    format: z
+      .string()
+      .min(1)
+      .max(128)
+      .refine(isClockTimerFormatValid, 'Use a time token and balanced literal brackets.')
+      .optional(),
+    hourCycle: z.enum(['12', '24']).optional(),
+    timeZone: z
+      .string()
+      .min(1)
+      .max(128)
+      .refine(isClockTimeZoneValid, 'Use local, UTC or a valid IANA time zone.')
+      .optional(),
+    padHours: z.boolean().optional(),
+    padMinutes: z.boolean().optional(),
+    padSeconds: z.boolean().optional(),
+    showAmPm: z.boolean().optional(),
+    uppercaseAmPm: z.boolean().optional(),
+    initialValueMs: z.number().finite().min(0).max(MAX_TIMER_VALUE_MS).optional(),
+    limitMs: z.number().finite().min(0).max(MAX_TIMER_VALUE_MS).nullable().optional(),
+    endBehavior: z.enum(['stop', 'continue', 'loop']).optional(),
+    autoStart: z.boolean().optional(),
+    pauseWhenOffAir: z.boolean().optional(),
+    referenceTimeMs: z.number().finite().min(-8.64e15).max(8.64e15).optional(),
+    prefix: z.string().max(256).optional(),
+    suffix: z.string().max(256).optional(),
+  })
+  .strict();
+
+const elementPatchSchema = z
+  .object({
+    crawl: z
+      .object({
+        speedPixelsPerSecond: z.number().finite().min(0).max(2000).optional(),
+        gap: z.number().finite().min(0).max(8192).optional(),
+        direction: z.enum(['left', 'right']).optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    clock: clockTimerSettingsPatchSchema.nullable().optional(),
+    textAnimation: textAnimationPatchSchema.optional(),
+  })
+  .catchall(z.unknown());
+
 const cropRectSchema = z
   .object({
     x: z.number().finite(),
@@ -86,7 +158,7 @@ export const gradientPaintSchema = z
 export const propertySchema = z
   .string()
   .regex(
-    /^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\.stops\[(0|[1-9]\d*)\]\.offset|(fill|strokePaint)\.parameters\.[A-Za-z_]\w*(\.[xyrgba])?|effects\.[\w-]+\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$/,
+    /^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\.stops\[(0|[1-9]\d*)\]\.offset|(fill|strokePaint)\.parameters\.[A-Za-z_]\w*(\.[xyrgba])?|effects\.[\w-]+\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\.[\w-]+\.[A-Za-z]\w*)$/,
   )
   .transform((value) => value as AnimatableLayerProperty);
 
@@ -299,10 +371,7 @@ const effectPatchSchema = z
       .optional(),
     blendOpacity: z.number().min(0).max(1).optional(),
     params: z.record(z.string(), z.union([z.number().finite(), z.string()])).optional(),
-    shader: z
-      .unknown()
-      .describe('Shader effect paint; iChannel0=input; omit inputImage.')
-      .optional(),
+    shader: z.unknown().describe('Shader effect: iChannel0=input; no inputImage.').optional(),
   })
   .strict();
 
@@ -384,6 +453,7 @@ const visualRuleConditionSchema = z.object(visualRuleConditionShape).strict();
 
 const visualRuleTargetShape = {
   targetLayerId: z.string().optional(),
+  targetGroupId: z.string().optional(),
   transitionFrames: z.number().optional(),
 };
 
@@ -447,6 +517,48 @@ const layerMotionSpecSchema = z
   });
 
 export const authoringOperationSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('add_modifier'),
+    compositionId,
+    layerId,
+    layerName,
+    modifierType: modifierTypeSchema,
+    params: modifierParamsSchema.optional(),
+    name: z.string().trim().min(1).max(256).optional(),
+    enabled: z.boolean().optional(),
+    index: z.number().int().nonnegative().optional(),
+  }),
+  z.object({
+    type: z.literal('update_modifier'),
+    compositionId,
+    layerId,
+    layerName,
+    modifierId: z.string().min(1),
+    patch: modifierPatchSchema,
+    scope: z.enum(['authored', 'frame']).default('authored'),
+    frame: frame.optional(),
+  }),
+  z.object({
+    type: z.literal('remove_modifier'),
+    compositionId,
+    layerId,
+    layerName,
+    modifierId: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal('duplicate_modifier'),
+    compositionId,
+    layerId,
+    layerName,
+    modifierId: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal('reorder_modifiers'),
+    compositionId,
+    layerId,
+    layerName,
+    modifierIds: z.array(z.string().min(1)).max(16),
+  }),
   z.object({
     type: z.literal('set_layer_lighting'),
     compositionId,
@@ -654,7 +766,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     name: z.string().min(1).optional(),
     color: z
       .string()
-      .regex(/^#[0-9a-f]{6}$/i)
+      .regex(/^#[0-9a-fA-F]{6}$/)
       .optional(),
   }),
   z.object({
@@ -667,7 +779,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     type: z.literal('set_timeline_group_color'),
     compositionId,
     groupId: z.string().min(1),
-    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   }),
   z.object({
     type: z.literal('ungroup_timeline_group'),
@@ -688,6 +800,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('save_component'),
     compositionId,
+    scope: z.enum(['local', 'set']).default('local'),
     layerIds: z.array(z.string()).min(1),
     name: z.string().min(1),
   }),
@@ -695,8 +808,18 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     type: z.literal('instantiate_component'),
     compositionId,
     componentId: z.string().min(1),
+    instanceId: z
+      .string()
+      .min(1)
+      .max(256)
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/)
+      .refine(
+        (id) => !['__proto__', 'constructor', 'prototype'].includes(id),
+        'Use a safe component instance ID.',
+      )
+      .optional(),
     offset: z.object({ x: z.number().optional(), y: z.number().optional() }).strict().optional(),
-    linked: z.boolean().default(false),
+    linked: z.boolean().default(true),
   }),
   z.object({
     type: z.literal('update_component_from_layers'),
@@ -715,6 +838,56 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     compositionId,
     componentId: z.string().min(1),
     name: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal('update_component_layer'),
+    compositionId,
+    componentId: z.string().min(1),
+    sourceLayerId: z.string().min(1),
+    patch: z.record(z.string(), z.unknown()),
+  }),
+  z.object({
+    type: z.literal('update_component_field'),
+    compositionId,
+    componentId: z.string().min(1),
+    fieldId: z.string().min(1),
+    patch: z
+      .object({
+        type: fieldTypeSchema.optional(),
+        key: z.string().min(1).optional(),
+        label: z.string().optional(),
+        description: z.string().optional(),
+        defaultValue: fieldValueSchema.optional(),
+        defaultTokenId: z.string().nullable().optional(),
+        required: z.boolean().optional(),
+        options: z.array(fieldOptionSchema).optional(),
+        constraints: fieldConstraintsSchema.optional(),
+        fileExtensions: z.array(z.string()).optional(),
+        properties: z.array(fieldSchemaInputSchema).optional(),
+        items: fieldSchemaInputSchema.nullable().optional(),
+      })
+      .strict(),
+  }),
+  z.object({
+    type: z.literal('reset_component_overrides'),
+    compositionId,
+    layerIds: z.array(z.string().min(1)).min(1),
+    paths: z
+      .array(
+        z
+          .string()
+          .max(4096)
+          .regex(/^\/(?:[^~]|~[01])*$/),
+      )
+      .min(1)
+      .max(1024)
+      .optional(),
+  }),
+  z.object({
+    type: z.literal('make_component_unique'),
+    compositionId,
+    instanceId: z.string().min(1),
+    name: z.string().min(1).optional(),
   }),
   z.object({
     type: z.literal('remove_component'),
@@ -795,6 +968,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
       'ellipse',
       'chart',
       'text',
+      'clock',
       'image',
       'path',
       'pattern',
@@ -804,7 +978,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     ]),
     name: z.string().optional(),
     transform: transform.optional(),
-    element: z.record(z.string(), z.unknown()).optional(),
+    element: elementPatchSchema.optional(),
     effects: effects.optional(),
     index: z.number().int().nonnegative().optional(),
   }),
@@ -1023,6 +1197,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         orientToPath: z.boolean(),
         offsetX: z.number(),
         offsetY: z.number(),
+        rotationOffset: z.number().min(-360).max(360).optional(),
       })
       .strict()
       .nullable()
@@ -1051,8 +1226,11 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         .strict(),
       presetId: z.string().min(1),
       side: z.enum(['in', 'out']),
+      target: z.enum(['layer', 'chart-marks']).optional(),
       durationFrames: z.number().int().positive(),
       offsetFrames: z.number().int().nonnegative().optional(),
+      delayFrames: z.number().int().nonnegative().optional(),
+      staggerFrames: z.number().int().nonnegative().optional(),
       parameters: z.record(z.string(), z.number().finite()).optional(),
     })
     .strict(),
@@ -1080,7 +1258,16 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
           id: z.string().min(1),
           name: z.string().min(1),
           enabled: z.boolean(),
+          hostGroupId: z.string().min(1).optional(),
           trigger: z.enum(VISUAL_RULE_TRIGGER_VALUES).optional(),
+          timerAlarm: z
+            .object({
+              sourceLayerId: z.string().min(1),
+              thresholdMs: z.number().finite().min(0).max(MAX_TIMER_VALUE_MS),
+              direction: z.enum(['up', 'down']),
+            })
+            .strict()
+            .optional(),
           ...visualRuleConditionShape,
           fieldId: z.string().optional(),
           conditions: z.array(z.record(z.string(), z.unknown())).optional(),
@@ -1116,12 +1303,43 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
               z
                 .object({ type: z.literal('shader-animation'), actionId: z.string().min(1) })
                 .strict(),
+              z
+                .object({
+                  type: z.literal('playout'),
+                  operation: z.enum(VISUAL_RULE_PLAYOUT_OPERATIONS),
+                  slotId: z.string().min(1).max(256).regex(/\S/),
+                  stateId: z.string().min(1).max(256).regex(/\S/).optional(),
+                  data: z
+                    .record(z.string(), z.unknown())
+                    .superRefine((data, context) => {
+                      for (const message of visualRulePlayoutDataErrors(data))
+                        context.addIssue({ code: 'custom', message });
+                    })
+                    .transform((data) => data as Record<string, FieldValue>)
+                    .optional(),
+                })
+                .strict(),
+              z
+                .object({
+                  type: z.literal('set-data'),
+                  fieldId: z.string().min(1),
+                  mode: z.enum(['set', 'toggle', 'increase', 'decrease']),
+                  value: z.unknown().optional(),
+                })
+                .strict(),
             ]),
           ),
         })
         .strict()
         .superRefine((rule, context) => {
           const trigger = rule.trigger ?? 'data';
+          if (trigger === 'timer-alarm' && !rule.timerAlarm) {
+            context.addIssue({
+              code: 'custom',
+              path: ['timerAlarm'],
+              message: 'Timer alarm rules require sourceLayerId, thresholdMs and direction.',
+            });
+          }
           for (const [index, condition] of (rule.conditions ?? []).entries()) {
             const parsed = visualRuleConditionSchema.safeParse(condition);
             if (!parsed.success)
@@ -1178,6 +1396,9 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
             });
           }
           for (const [index, action] of rule.actions.entries()) {
+            if (action.type === 'playout')
+              for (const message of visualRulePlayoutActionErrors(action))
+                context.addIssue({ code: 'custom', path: ['actions', index], message });
             if (action.type === 'visibility' && action.visible === undefined)
               context.addIssue({
                 code: 'custom',
@@ -1206,7 +1427,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     compositionId,
     layerId,
     layerName,
-    patch: z.record(z.string(), z.unknown()),
+    patch: elementPatchSchema,
   }),
   z.object({
     type: z.literal('edit_path'),
@@ -1289,6 +1510,25 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     durationFrames: z.number().int().positive().optional(),
     phaseOffsetFrames: z.number().int().optional(),
     repeatCount: z.number().int().positive().nullable().optional(),
+    timing: z
+      .object({
+        groupId: z.string().trim().min(1),
+        holdFieldId: z.string().min(1),
+        holdRanges: z
+          .array(
+            z
+              .object({
+                startFrame: z.number().int().nonnegative(),
+                endFrame: z.number().int().positive(),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(100),
+      })
+      .strict()
+      .nullable()
+      .optional(),
   }),
   z.object({
     type: z.literal('set_loop_property_track'),

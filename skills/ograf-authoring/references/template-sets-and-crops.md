@@ -1,16 +1,442 @@
 # Template sets and crops
 
+## Retained components in coordinated output
+
+A retained component keeps one live instance across template changes. Bindings on each
+template placement—including additional fields, nested source paths, value maps and deliberate
+binding removals—follow that placement without restarting its clock or loop. Attach bindings to
+the live layers being edited, preserve their stable field IDs, and verify the controls in the
+exported preview as well as in Studio. Library snapshots alone are not proof that a control
+reaches the visible output.
+
 ## Template set discovery
 
 `ograf_get_capabilities sections:["editor","templateSets","elements"]` reports the live editor's
 support. Reload an older editor when `templateSets.available` is false despite a connected bridge.
 Call `ograf_get_template_set` for set/template IDs, inherited settings, shared control and asset
 bindings, clipboard availability, and the opaque `revision`. `includeProjects:true` is optional and
-bounded; for large sets, activate one template and use the ordinary project read.
+bounded. For large sets, filter with `templateIds:[id]` or request `offset:0,limit:1` and follow
+`pagination.nextOffset`. Reads preserve active selection and revision. Ordinary project reads
+still inspect the active template. Set archives and coordinated preview compilation use workers;
+source saving reports progress without pausing output.
 
 The set revision covers both structure and current template edits. It is an editor-session token,
 not the numeric authoring revision. Pass the exact token to `ograf_update_template_set` and re-read
 after a conflict or uncertain response. Queued requests expire without executing after their deadline.
+
+## Transition Logic
+
+Template-set snapshots may include `transitionLogic` (definition version 5; versions 1–4 remain readable). It declares playout
+slots, template states, shared component instances, transition timing and routes. Source archive
+schema 6 preserves the definition; compatible storage writes archive schema 5. Archive layout and
+Transition Logic version are independent. Shared targets currently
+support numeric layer transforms; instance and source-layer IDs are explicit references.
+
+Slots can opt into lifecycle dependency with `parentSlotId`, an existing slot ID. Dependencies
+form a forest: missing parents, self references and cycles are rejected. **Transitions → Map**
+labels this **Take out with**, with **Independent** as the default. Parent Out also animates active
+descendants out using their own routes; parent Clear clears them immediately. Both reset descendant
+active/prepared intent while retaining per-state editorial data. Taking the parent in again does
+not revive descendants. A fresh dependent Take while the parent cascade is leaving is rejected;
+wait for completion and take it explicitly. Parent selection, drawing order and make-room layout
+are separate. Include `parentSlotId` in the complete definition supplied through MCP and preserve
+it in `.ogs` source and coordinated exports. Playback requires a runtime supporting dependencies.
+
+**Take conditions (version 4).** `parentSlotId` means **Take out with**; it does not require the
+parent to be On for a new child Take. Use optional
+`slot.admission:{requireOnSlotIds:[...],blockWhileActiveSlotIds:[...]}` when that condition is
+intended. Require On lanes must finish entering and must not be leaving. Blocking lanes include
+pending Takes, explicit preparation, entry, On and the complete exit. The coordinator rejects
+before preparation/control/occupancy changes and rechecks admission before committing ready or
+queued work. A rejected Take remains Off; it is not queued and does not activate its parent.
+Out/Clear remain available, and Clear cancels preparation immediately. Unknown/self/duplicate IDs,
+require-On cycles and a lane required both On and Off are invalid. For a headline-dependent header
+or second line that must stay Off during Breaking:
+
+```json
+{
+  "admission": {
+    "requireOnSlotIds": ["headline"],
+    "blockWhileActiveSlotIds": ["alert"]
+  }
+}
+```
+
+Use actual IDs from the set. **Transitions → Map → Take conditions** edits these optional lane
+settings. Operator Takes in Preview & Export, MCP live playout, Rules and exported custom actions
+share the guard; do not work around rejection by silently taking required lanes On. Test Take
+attempts while the blocker prepares, enters and leaves, plus stale Prepare→Take and Clear.
+
+**Template presets (version 4).** Optional `state.dataDefaults` supplies editorial data for a named
+state sharing an existing template, for example SOURCE/DEVELOPING/BREAKING label and color choices.
+A state's name alone never changes content. **Template presets** in the lane map enables overrides
+per declared data field; colors use the standard picker and Booleans use checkboxes. Precedence is
+template defaults, state preset, retained edits for that state, then explicit request data. Omit
+`data` on a Take when the preset/retained values should apply; do not send a materialized full
+template-default object that overwrites them. Initial selected-state and explicit context previews
+preserve their own presets. Data is bounded JSON (64 KiB, 4096 values, 16 levels); export validates
+field keys/types, nested schemas and constraints and packages preset image assets with that template.
+
+Both features require `transitionLogic.version:4` or higher. Preserve that version when applying the complete
+definition or saving/exporting it. Older v3 runtimes must reject the definition; lowering its
+version would bypass the intended safety boundary. Compatible archive mode does not down-convert
+guards or presets. Keep old v1–v3 definitions unchanged when these features are not authored.
+
+For cross-lane takeover, set incoming `state.takeOutSlotIds` to existing lane IDs. In **Transitions
+→ Map**, expand **Take out before entering** under that template and check the lanes. The
+coordinator prepares the incoming state before changing output, takes those lanes and their
+dependents out through their own routes, waits until they are Off, then enters the new state.
+Other lanes stay on. Out does not restore the replaced lanes, and same-state updates do not repeat
+the takeover. Editorial data is retained while active/prepared intent is reset. Missing, duplicate,
+or self references are rejected, including a target whose Out would clear the incoming lane through
+parent dependencies. Reciprocal policies are valid: give a normal headline its own policy targeting
+Breaking for the reverse replacement. A reverse request may prepare during the prior exit barrier;
+only successful readiness cancels the opposite pending entry. Failure/Out/Clear releases that pending
+intent safely, and stale ready callbacks cannot restore canceled states. Preserve `takeOutSlotIds` in the complete definition sent through
+MCP and in source/export round trips; playback requires a runtime supporting takeover.
+
+Version 2 adds optional `layoutRules:[{id,name,slotId,whenSlotId,sharedOffsets}]`. Each numeric
+x/y/width/height delta belongs to its target slot's shared instance and follows the observed slot's
+actual entry/on-air/exit. Off contributes zero, replacements retain occupancy, and Prepare alone
+does not change layout. Several rules may add to the same property: sample the baseline/state pose,
+then sum each lane's timed contribution. Each shared instance still has one owning lane; duplicate
+property entries inside a single rule remain invalid. Targets require baselines, finite combined
+bounds and nonnegative dimensions across every baseline/state pose and simultaneous reservation.
+Check all negative offsets together: an optional positive offset cannot make an otherwise unsafe
+size valid. A leaving lane removes only its contribution while other lanes keep their adjustments.
+The news example uses these rules to reserve 62 pixels for its scrolling ticker and restore that
+space when the ticker goes out. Rules require v2 or newer so older runtimes reject unsupported semantics.
+
+Version 3 adds optional recipe `layoutPhase:{startFrame,durationFrames}`. Both fields are nonnegative
+integer frames and their sum must fit `durationFrames` of the transition. With a phase, observed
+slot occupancy follows that phase and recipe easing: Off→state reserves space, state→Off releases
+it; replacements/updates retain occupancy. This changes other slots’ responsive offsets, not the
+recipe’s `sharedFrames` interpolation. Omit it to retain content-opacity timing. Prepare alone
+never moves layout; Take/Out start the phase and Clear releases it immediately. In Studio, a phase
+is the separate **Make room** row in a layer's Take in (**Make room first, then reveal**) or
+**Restore room** row in its Take out (**Hide first, then restore room**). For example, reserve
+space first, delay incoming content until afterward, and release space after content exits.
+
+**Studio playout editor.** **Window → Transitions** opens the lane map; legacy
+`?pane=transition-logic` links open this pane too. Lanes list their templates, draw order and
+components that morph automatically. **Every moment in this lane** is a matrix with source
+templates/Off on rows and destination templates/Off on columns: Take in, Update, Switch and Take
+out. A cell shows style, speed and timing bars; select **Open on stage** or double-click it to edit.
+Each moment resolves like the runtime planner: exact route, wildcard route by priority, slot
+update/default transition, then definition default.
+
+On stage, drag the timing bars or edit the inspector's style, speed, easing and durations. Make
+room/Restore room maps to `layoutPhase`, old content to `outgoingFrames`, new content to
+`incomingStartFrame`/`incomingFrames`, and element morphs to `sharedFrames`. Per-template overrides
+copy recipes before changing them so unrelated moments retain their behavior. **Together on air**
+edits how a pair of lanes reserves and restores space. Offsets require existing shared-instance
+identities and numeric baselines; matching asset names alone is insufficient.
+
+### Incoming and outgoing content animations (version 5)
+
+Optional recipe `incomingAnimation` and `outgoingAnimation` select each side independently.
+Omitting a side preserves its existing `contentMotion`/transition-style behavior. Choices are:
+
+- `{type:"template"}`: play that side's authored layer tracks without another whole-content fade.
+- `{type:"builtin",motion:{style,direction?,distance?,easing?}}`: use the existing Animate In/Out
+  motion contract, excluding duration/offset. Recipe `incomingFrames`/`outgoingFrames` own duration.
+- `{type:"plugin",reference:{id,version,sha256},presetId,parameters?}`: use an exact data-only pack
+  from `definition.animationPresetPlugins`. Copy only an inspected source or human-installed
+  snapshot; MCP does not install/trust plugins. Preserve pins in complete graph updates. Presets
+  must support the requested side and rectangle wrappers, parameters must satisfy declared bounds,
+  and normalized keys must fit the chosen frame count.
+
+Built-in/plugin choices animate full non-shared content as one wrapper, not each object separately.
+They do not rewrite source tracks or double-play their entrances/exits. Shared objects keep morph
+and make-room behavior; same-instance score/text updates do not replay entrances. Use each object's
+normal animation tools for independent/staggered motion. UI selectors expose applicable direction,
+distance, easing or pack controls; duration stays in the existing phase timing rows.
+
+A recipe can contain:
+
+```json
+{
+  "incomingAnimation": {
+    "type": "builtin",
+    "motion": { "style": "slide", "direction": "up", "distance": 80, "easing": "cubic-out" }
+  },
+  "outgoingAnimation": { "type": "template" }
+}
+```
+
+Keep `transitionLogic.version:5` for selectors or the pinned catalog. Versions 1–4 remain readable
+without these fields; lowering the version is not a compatibility conversion. Compact schema 6
+and compatible schema 5 archives retain the graph. Export bakes numeric wrapper tracks, so the
+playout machine needs no installed animation pack or executable plugin code.
+
+**Explicit resize.** In **Transitions → Together on air**, or **Resize objects…** from a transition,
+choose a shared object, destination width/height and one of nine anchors. The selected template's
+resting size becomes additive x/y/width/height offsets; the same delta applies to other templates
+in the affected lane. Rotation and transform parents are currently reported as unsupported.
+The width offset can retain authoring-only `resizeAnchor` metadata (top-left/top-center/top-right,
+center-left/center/center-right, bottom-left/bottom-center/bottom-right); playback still uses the
+ordinary numeric offsets. Start/duration edit the selected trigger template's enter or exit
+`layoutPhase`, preserve other template routes, and extend the recipe length. Timings are shared
+by that transition's layout adjustments. Reset clears only the selected object's four offsets.
+The `.ogs` archive and coordinated export preserve these settings. Automatic Move up/Shrink tools
+remain in **Automatic room** and replace the lane pair's adjustments when used.
+
+**Elements that stay on screen** edits the layer's `sharedInstances` (owned through `slotId`, or
+implied by state `sharedValues` or make-room offsets). **+ Keep a component on screen…** adds an
+instance of a Template Set-scope component with baselines from the current templates. Its table
+edits `initialSharedValues` (the Off column) and each state's `sharedValues`; an empty template cell
+falls back to Off. Instances without a layer appear under **Elements for the whole output**.
+
+Every edit is validated and commits at once as one undoable step; there is no Apply/Revert. Only an
+older unapplied draft shows **Apply it**/**Discard it** and locks editing until resolved. Problems
+that block playout are listed at the top. **Turn off playout transitions…** at the bottom of the
+tab removes the definition as one undoable step, keeping templates and components. Save Template
+Set writes the definition to `.ogs`.
+
+**Rules** authors object behavior through a searchable left list and right-side editor. Template
+lanes, moments, shared elements and make-room timing are authored in **Transitions**. Rules does
+not list template playout items or offer template-transition events as object rule triggers.
+**+ New rule** immediately creates and selects a data rule on the selected editable scene object,
+or the first editable scene object. The existing factory creates a condition field when needed;
+creation is undoable. The owning object is separate from each action's Target.
+Object rules use Trigger (WHEN), Conditions (IF) and Actions (THEN) sections, preserving
+When/Condition/Then/Action/Target order and collapsed Options/Timing. Actions offer **Show object**
+and **Hide object** as separate choices (both `visibility`), **Toggle object visibility** on
+events, and property, sound, media, shader-animation and custom actions. Object headers have
+editable names, Active/Paused, Duplicate and Delete; overflow contains less-used commands. Numbered
+object actions support move up/down, duplicate and remove. Later property writes win; media/custom
+actions may overlap, so numbering does not create sequential asynchronous execution.
+**Then → Playout** also offers **Take**, **Update**, **Out** and **Clear**, targeting a Lane and,
+where needed, Template. They issue commands through the same coordinator without duplicating its
+timing/dependencies. Take selects a state; Update only changes the current on-air state with an
+optional state guard. Out animates dependent lanes, and Clear removes them immediately. See
+[Rules playout actions](./visual-rules.md#coordinated-playout-actions) for data forwarding and
+payload limits. Active playout rules require coordinated set preview/export.
+
+A moment's ▶ Preview uses the current definition and unsaved template edits to show the combined
+result in the existing **Preview & Export** viewport. Take in and Take out previews first seed the
+layers this layer makes room in, then run the moment with persistent shared elements. It also works
+fullscreen with the existing compact data controls; no extra mode selector is needed. Template
+selection returns to ordinary template preview. This is an isolated authoring preview, not a command
+to MCP live output or certification of an export. A preview snapshots its source; replay or request
+it again after changes to view the updated definition.
+Object-rule preview also opens Preview & Export. Explicit canvas simulation remains under the
+object rule's overflow menu as Try on canvas; it is not the shared preview action.
+
+MCP authoring uses `ograf_update_template_set` with `operation:{type:"set_transition_logic",definition}`
+and the latest opaque set revision. Supply the complete definition object, including stable IDs, or
+`null` to remove it. Graph rules and current template/component/source-layer references are validated
+before one undoable change. An older unapplied UI draft must be applied or discarded first; MCP
+never overwrites it. Removal or replacement with a different definition ID needs `confirm:true`; editing the same ID does
+not. Payloads must be JSON-safe and fit 1 MiB, 32768 values and 32 levels. Loaded playout remains on its
+previous snapshot until explicitly reloaded. Save the set through Studio's File menu after authoring.
+
+Shared component changes also validate the prospective source library against the current graph.
+Removing a source used by a shared instance, template state or resize target is rejected before
+project/set/history publication, including connected MCP edits and Undo/Redo. Retarget or remove
+those references in Transitions before changing the component's child selection; stable source IDs
+are preserved when promoting an existing instance.
+
+`update_component_from_layers componentId,layerIds` promotes one linked instance together with
+selected new independent layers. New children join that source instance with their existing IDs;
+other linked instances receive one corresponding child while retaining local overrides. Source
+layer/field IDs, animation, bindings, masks and placement remain stable. An independent-only
+selection becomes a new linked source instance. Locked selections, foreign component members and
+multiple source instances are rejected atomically. Query the updated scene for child mappings;
+the update does not return an insertion result for an existing source instance.
+
+For persistent shared graphics, `instantiate_component` accepts an optional `instanceId` with
+`linked:true`. Reuse that ID in different template compositions and the definition's `sharedInstances`
+entry. A composition cannot contain two instances with the same ID. Use at most 256 ASCII
+letters/digits/dots/underscores/colons/hyphens, starting with a letter or digit; reserved prototype keys
+are rejected. Layer, field, group and key IDs remain generated. Raw identity maps are not public inputs.
+
+Use **Help → Transitions example** to open the news example and download its editable `.ogs`.
+The planner supports preparation/readiness, latest-pending requests, immediate Clear and persistent
+shared graphics. The Transitions tab's **Export package…** and **File → Export Coordinated
+Package…** create one certified `.ograf.zip` with the coordinator, referenced templates, canonical
+shared sources and resources. Apply or discard an older unapplied draft before export. The source
+set remains editable in `.ogs`; legacy `.ogp` cannot preserve coordinated definitions. Referenced
+templates cannot be removed until their transition states are removed from the definition.
+
+The exported graphic receives `{slots:{[slotId]:{stateId,data}}}`, with `stateId:""` selecting Off.
+It starts Off; standard play/stop
+take the selected states or take all slots Out. Slot custom actions are `transition.take`
+(`{slotId,stateId,data?}`), `transition.out` (`{slotId}`), and `transition.clear` (`{slotId?}`).
+Generated startup selections form a compatible baseline in stable lane order: required-parent
+children start Off and conflicting states are not selected together. These selections are separate from the custom
+Take form's valid state suggestion. If a batch Play explicitly selects parents and children, the
+coordinator validates the complete final intent, prepares resources before output changes, and
+waits for required exits and fully On parents before later stages. Missing selected prerequisites
+and conflicting selections return an error without changing on-air selections. Timing follows the
+same shared clock in real-time and scheduled non-real-time rendering. A newer playout command can
+supersede unfinished stages; those stages must not revive. Individual Take/Prepare still require
+their parents already On and do not queue or activate parents automatically.
+The coordinator exposes one On-air step: ordinary Play after it advances Out. Use
+`playAction({goto:0})` to explicitly reapply selected On states.
+
+Realtime Load privately prepares the valid selected startup scene while lanes remain Off. The
+first matching Play reuses successful preparation after normal admission; this is not explicit
+Prepare or an On prerequisite. State/data changes, superseding commands, reload and disposal
+invalidate it. Invalid selections still fail at Play, and failed preparation is released for the
+ordinary Play readiness/error path. Non-real-time playback keeps its existing behavior.
+
+`skipAnimation:true` removes authored transition waits, while resource, rendering and GPU work
+still take finite time. In OGraf Devtool, use the complete exported multilane scene, await
+successful Load, then time and await the first Play from Off. Check the response and capture ready output after
+completion; measure warm replay separately. Recheck state/data changes and report the actual
+template and host timings rather than a universal latency bound.
+
+During real-time skip batch Play, prepared independent lanes in one dependency stage share a
+final coherent frame and readiness pass outside nested Rules dispatch. Each lane retains its
+request, ready and advance events. Rules run in order after stage readiness; parent Rules and
+cancellation checks complete before a later child stage starts. Direct Take, animated playback
+and non-real-time replay keep their existing paths.
+
+Use `template.action` (`{slotId,actionId,data?}`) for an authored custom action or generated
+clock/timer Start, Pause, Reset or Restart command on the lane's
+active template. The public action ID is scoped by lane, so identical IDs in other templates do
+not collide. Preview & Export exposes these actions beneath each active lane's controls.
+The manifest declares defaults/data schemas and the package includes an operator guide with real
+IDs. Custom-action lane/state fields are standard GDD dropdowns with readable labels and a matching
+initial lane/state pair from the first populated lane. Standard JSON Schema `allOf` branches with
+`if`/`then` restrict `stateId` to states in the selected `slotId` plus Off, and declare that lane's
+default. A conditional-aware form host filters the state list and selects the new lane's default
+when the operator changes lanes; `stateId:""` remains valid Off in every lane. In the local Devtool
+integration, changing lanes selects its first state (or Off for an empty lane); choosing Off within
+the current lane is preserved. Loading a valid supplied payload does not rewrite its state.
+`template.action` and `loop.pause`/`loop.resume`/`loop.next` use labeled `actionId` and `groupId`
+selects with defaults. Their lane lists include only lanes with executable template actions
+(including generated clock/timer controls) or
+timed loop groups; conditional branches narrow targets to that lane. Defaults use the first
+supported lane in lane order and its first target. Each list is the union of relevant targets across that
+lane's states, not a live list of the currently on-air template. Take the matching template on air
+before submitting its action or loop command; the runtime checks the active template. If the set
+has no executable template actions or controllable timed loop groups, the corresponding manifest
+commands and duration entries are omitted. Untimed lifecycle loops are not controllable groups,
+and timer controls use `template.action` rather than the loop commands. Start resumes; Pause holds;
+Reset restores the initial value and pauses; Restart restores it and runs. System-clock/manual
+sources ignore timer commands. Timer events use the shared playout clock for deterministic
+non-real-time scheduling and backward/repeated seeking. See [clocks and timers](./clocks-and-timers.md#coordinated-template-sets).
+Controllers that do not interpret conditional forms can retain the flat union dropdown. Select
+matching lane/target IDs there; schema defaults alone do not change submitted values, and the
+runtime still validates lane membership. The optional local OGraf Devtool integration is described
+in the repository's `docs/guides/devtool-conditional-actions.md`.
+Clear's form defaults to that lane; API callers can still omit `slotId` to clear all lanes. A standard
+manifest `thumbnails` entry references a packaged PNG rendered from the frozen coordinated artifacts;
+the thumbnail is included before exact-artifact certification and in the resulting package hash.
+Non-real-time output supports scheduled actions and backward/repeated `goToTime` seeking.
+Templates play authored per-layer IN/OUT tracks around their first on-air Step, including masks
+and effects; retained shared elements morph without replaying IN. Independent loops/text effects
+use the shared clock. Timed loop groups support hold-duration data and `loop.pause`, `loop.resume`,
+`loop.next` with `{slotId,groupId}`; discover active IDs in the playout snapshot.
+`recipe.contentMotion:"authored"` preserves the layer tracks without an extra whole-graphic fade.
+Output dimensions and frame rates must match; unsupported features fail export before saving.
+Coordinated Rules support data/change, pointer and once-per-entry hover, `play`, first-step `step`,
+`stop` and custom-action triggers, with event-rule command delays, template-local data writes,
+custom-action chains, animated Rule properties and custom-action Text FX. Pointer input is
+real-time only. Audio/media cues, shader/media Rule side effects, custom-action loop activation
+and loops activated at later steps remain unsupported.
+Runtime packages cannot be reverse-imported
+as complete template sets; preserve the original `.ogs`.
+Use `ograf_export_coordinated_package` for coordinated file output. First read
+`ograf_get_template_set` and pass its `expectedRevision`, an explicit `profile`
+(`realtime`, `non-realtime`, or `dual`), workspace `.ograf.zip` path,
+`confirm:true`, and a unique `operationId`. Request `overwrite:true` only after
+replacement is authorized. The tool snapshots current unsaved artwork and the applied graph;
+unapplied drafts and source changes during certification are rejected. It uses Studio's
+coordinated compiler and exact-artifact certification, then verifies the transferred bytes,
+writes them transactionally, and verifies the saved hash. It reports included template/state IDs
+and unreferenced templates; never silently add an unreferenced template to the graph.
+
+On an uncertain response, reuse the same operation ID and identical arguments. IDs are retained
+for this server process (up to 32 exports); concurrent retries join the existing operation,
+completed retries recheck the output hash, and write retries reuse retained certified bytes.
+Do not restart the server to recover an uncertain export. After restart, inspect the output and
+hash before intentionally creating a new operation. Failures retain outcome, stage, and details.
+Studio chooses its destination before certification and offers **Save Certified Package Again**
+to retry unchanged certified bytes. A browser download request does not verify disk delivery.
+
+MCP live controls are available as described below. Ordinary
+`ograf_export_package` still exports only the active composition, without the set coordinator.
+
+## Template preview
+
+**Preview & Export** normally follows the template selected in **Templates**. A playout moment's
+▶ Preview temporarily shows the combined output in the same viewport; template selection
+returns to ordinary playback and data controls. Previous/next controls update the same authoring selection and
+follow the document's template order; use **Templates** to change that order. Navigation is manual.
+A template's own loops and animations continue normally. Older optional `presenter` metadata is preserved for file
+compatibility but does not determine preview order or advancement.
+
+Switching templates automatically loads the selected composition. Editing the composition rebuilds
+its preview. Playback uses the ordinary native In/Out lifecycle, with separate previous/next Step
+controls. Existing live MCP commands target their independent coordinated session.
+
+Data fields use native controls below the docked preview, including checkboxes for Boolean fields
+and the standard color picker with editable hex for color fields. Each fullscreen entry starts with
+the controls hidden.
+Right-click the fullscreen output to open or reposition the controls at the clicked location,
+clamping the pane within the viewport. Drag its header to reposition it. Clicking outside or pressing
+**D** outside editors hides the panel; **Escape** exits fullscreen. Remove the duplicate Show/Hide
+Controls and Exit Preview toolbar. Previous/next template navigation remains available.
+The pane background and rows are 80% transparent by default; hovered rows are 50% transparent.
+During a focused data/value/color edit, make the edited row 100% transparent while retaining focus
+and editability. Every other control and the pane background are also 100% transparent until editing finishes.
+Treat a color picker's swatch, hex and alpha controls as one row, and avoid compounded opacity
+through nested containers. Focus leave, edit commit or cancel restores the normal appearance.
+Hiding the panel or exiting fullscreen also clears the editing state. Replace the browser context menu inside fullscreen output
+only; native operating-system picker/popover menus are outside this DOM boundary. This behavior
+applies to single-template and coordinated previews, is informational MCP guidance, and is never
+exported.
+With Transition Logic enabled, it also provides per-layer template selection and Take/Out,
+plus Pause/Resume, Replay and Clear all for the same isolated coordinated preview. Replay uses
+the latest valid draft; other groups keep playing during individual takes. These controls do not
+command the independent live/MCP session. Preview data edits belong only to its runtime session.
+**Take In** and **Take Out** control
+the selected template. **Back** and **Next** move through its native steps. **Preview** in the main
+menu reveals this pane and enters fullscreen.
+
+Left/Right visit the selected template's Steps before switching templates at a boundary. Forward
+navigation enters the next template's first Step; backward navigation enters the previous template's
+last Step. Navigation stops at the ends of the set. Space retains native lifecycle advance/Take Out,
+and editable controls keep their own keys. Template arrow buttons still switch templates directly.
+
+Save editable `.ogs` through **File**. **File → Export…** opens the selected template's export
+settings. File also provides coordinated-set export or an archive of independent template packages.
+Exported graphics do not include Studio's preview navigation or data panel. Preserve `.ogs` for
+editing. Legacy `.ogp` export rejects unsupported metadata instead of dropping it.
+
+## Live playout
+
+Discover `templateSets.transitionLogic.livePlayout` and `editor.playoutReady`. Studio must stay
+connected. MCP `load` snapshots the applied graph/current template edits and starts Off. Authoring
+edits and template selection do not replace that session. It remains alive while Studio is open.
+Loading again returns slots to Off; Unload disposes output and cancels pending loading. This MCP
+session is independent of the selected-template preview.
+
+1. Call `ograf_get_playout` for `sessionId`, `revision`, states, slot readiness and recent commands.
+2. Call `ograf_control_playout` with the exact playout `expectedRevision`, a unique `requestId`, and
+   one operation below. The response acknowledges admission, not animation/resource completion.
+3. Read again until the request is completed/failed or the intended slot is ready/on air. After an
+   uncertain response, reuse the original ID/operation; do not automatically generate a fresh take.
+   Detailed receipts retain 256 commands; older IDs are rejected rather than executed again.
+
+| Operation         | Additional fields                                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load`            | none; explicitly snapshots the currently open applied set                                                                                                             |
+| `prepare`         | `slotId`, `stateId`, optional `data`                                                                                                                                  |
+| `take`            | `slotId`; optional `stateId` and `data` for a direct take, or omit them to use prepared data; optional `preparedRequestId` guards that exact preparation              |
+| `update`          | `slotId`, `data`; optional `stateId` rejects a stale update to a different active state                                                                               |
+| `template-action` | `slotId`, `actionId`, optional `data`; runs an authored action or generated timer command on that lane's active template; discover IDs in `templates[].customActions` |
+| `out`             | `slotId`                                                                                                                                                              |
+| `clear`           | optional `slotId`; omission clears all slots immediately                                                                                                              |
+| `unload`          | none                                                                                                                                                                  |
+
+Preparation does not change on-air data. Take prepared consumes its exact resource/data snapshot.
+Clear and Unload bypass running transitions. Commands use JSON-safe data bounded to 64 KiB/4096
+values/16 levels. Large state data may be omitted from inspection (`dataOmitted:true`). The command
+revision is independent of the source/project revisions; progress frames do not change it.
 
 ## Commands
 
@@ -24,7 +450,22 @@ The update tool accepts one `operation` with these `type` values:
 - `reorder_template`: `templateId`, `targetTemplateId`, `side`.
 - `undo_remove`: restores the last removed template. Removing the final member leaves an empty set.
 - `set_defaults`: partial `patch`, optional `inheritance:{templateId:boolean}`.
+- `set_transition_logic`: complete `definition` object or null; see validation and draft rules above.
 - `set_inheritance`: `templateId`, `inherit`.
+- `set_setting_override`: `templateId`, `key`, `override`; pins/resets one setting. Keys are
+  top-level settings or `layout.KEY`. Values remain in the editable child project.
+- `set_brand_kit`: `brandKit:{name,tokens}`; explicitly adopts a typed master kit.
+- `upsert_brand_token`: complete `token:{id,key,name,type,value,description}`.
+- `remove_brand_token`: `tokenId`; linked uses must be removed first.
+- `set_brand_token_override`: `templateId`, `tokenId`, `override`; pins/resets a shared token.
+- `upsert_brand_style`: `kind:"typography"|"background"`, complete `style`.
+- `remove_brand_style`: `kind`, `styleId`; detach uses/default selection first.
+- `set_brand_style_override`: `kind`, `templateId`, `styleId`, `override`.
+- `apply_typography`: active-composition `layerIds`, `presetId` (null detaches).
+- `reset_typography_property`: `layerId`, `property`.
+- `set_background_style`: `styleId` (null restores solid color), `asDefault:true` for the set default.
+- `set_background_paint`: complete `paint`; null removes the rich output paint locally.
+- `reset_background`: restores inherited selection/paint for the active composition.
 - `set_control_value`: `controlId`, JSON `value`.
 - `bind_control`: `controlId`, `templateId`, `compositionId`, `fieldId` (null unlinks).
 - `bind_asset`: `slotId`, `templateId`, `compositionId`, `templateAssetId` (null unlinks).
@@ -36,15 +477,88 @@ content/assets locally. Names are made unique; IDs remain stable through rename 
 
 Defaults cover the main canvas size, frame rate, background, render modes, data fades/interruption,
 rulers, safe-area display, snapping, grid/snap distance, and canvas bounds. Existing, new, and inserted
-members inherit by default. Opt a member out before editing its owned settings independently.
+members inherit by default. Every supported setting stays editable: an edit creates a per-property
+override, and Reset restores inheritance. Explicit override presence, not equality to the master,
+decides whether later master changes propagate. Whole-member opt-out remains available.
 Media/audio retain their required real-time profile. Resizing respects layer constraints; each member
 keeps its own guides, folders, crops, and animation frame/easing identities.
 
+The optional set-owned `brandKit` shares primitive color, number, text, font-family and font-weight
+tokens. Stable IDs survive key renames. Explicit adoption maps compatible semantic keys, never
+display names; incompatible key collisions fail atomically. Template `brandKitOverrides` pin token
+values. Object `designTokenBindings[].overridden:true` retains the reset source while preserving a
+designer's locally authored value; `bind_design_token` restores a live binding. `update_element`
+and Properties edits mark affected token bindings as overridden. Runtime data/animation precedence
+is unchanged. Token creation alone does not bind every object.
+
+The UI offers Brand Kit scopes **Template Set** and **This template**, origin badges and Reset.
+Shared font assets are embedded in resolved child projects. Generated CSS is a safe custom-property
+view of typed tokens, not arbitrary selectors or a runtime stylesheet dependency. Set `.ogs` preserves
+the master/override metadata; standalone saves and OGraf exports keep resolved ordinary values and
+assets. The generated view includes safe typography/static-paint variables; shader/media paints
+are rendered by OGraf, not CSS. See the portable storage contract below before saving source files.
+
+`brandKit.typography` entries are `{id,name,properties:{fontFamily,fontSize,fontWeight,lineHeight,
+letterSpacing,textAlign,textTransform}}`. Names/IDs identify combined styles, not layer content.
+`layer.typographyBinding:{presetId,overrides?:TypographyProperty[]}` tracks explicit object overrides.
+Applying a different preset replaces typography-owned primitive token links only; palette bindings,
+rich runs, transforms and animation survive. Designer/MCP element edits mark only affected preset
+properties. Bound field defaults update with the style; operator/runtime values keep their precedence.
+
+`brandKit.backgrounds` entries are `{id,name,paint:Paint}`. `defaultBackgroundStyleId:string|null`
+sets the main-composition default; omitted leaves existing selections alone. Templates store
+`typographyOverrides`, `backgroundOverrides` and `backgroundOverridden` independently. Compositions
+hold resolved `backgroundPaint`, optional `backgroundStyleId` and `backgroundPaintOverridden`.
+Reset removes local pins, not the reusable style. A synthetic full-canvas rectangle compiles below
+artwork and shares ordinary shader/media clocks; it is not a selectable authoring layer. Media is
+muted and real-time-only, live tags retain ZeroDensityHTML requirements, and webcams never autostart.
+Shared font/media assets and notices are included in standalone output. Presentation backgrounds
+remain editor-only and are not these output paints.
+
 After activation/default changes, read `ograf_get_project` for the new numeric project revision
-before applying layer operations. Use the UI File menu for Open/Save `.ogp` and Insert `.ogs`;
-these are not raw set-file MCP operations. `.ogp` is authoring source, not a playout package.
+before applying layer operations. UI Open sniffs JSON or ZIP `.ogs` and also accepts legacy `.ogp`.
+Save Template Set writes `.ogs`; MCP project file APIs remain standalone JSON. Legacy `.ogp` export
+flattens component links in a copy. Older JSON-only `.ogs` readers cannot read set archives, and
+other newer features are not down-converted. Set file dialogs remain UI actions, not playout export.
+
+## Portable set storage
+
+Compact `.ogs` sets use archive schema **6**. A set stores identical font/resource bytes and its set
+component sources once, with per-template references. Studio validates references and hydrates normal
+editable projects on open; layer/component/asset IDs, instance overrides, bindings and animation remain
+unchanged. This is storage deduplication, not implicit component linking or editorial data sharing.
+Different payloads must never be merged because filenames or display names match. Imported legacy
+sets remain readable; newly saving them uses compact storage unless compatibility is selected.
+
+Single-template `.ogs` saves, copies across sets, and OGraf exports must use fully resolved projects
+with fonts, resources and component sources embedded. Compact member sources extracted directly from
+the ZIP are not standalone templates. Never hand them to project open/save/export without hydration.
+Use Studio's **Save Template**, **Export All Templates…**, or a hydrated MCP project snapshot instead.
+
+For older set readers, compatible storage retains the schema **5** archive layout.
+This preserves set metadata and component links; it can be larger and does not down-convert newer
+features. Current Studio opens schemas 1–6. An older reader that does not support Transition Logic
+v4 cannot play guarded/preset definitions even inside a compatible schema 5 archive. JSON-only `.ogs` readers cannot open a set ZIP; legacy
+`.ogp` remains a separate compatibility export that flattens component links and cannot preserve
+coordinated transitions.
+
+MCP `ograf_save_template_set` takes `expectedRevision` from `ograf_get_template_set`, a
+workspace-confined `.ogs` `path`, `confirm:true`, optional `archiveMode:"compact"|"compatible"`
+(default compact), and optional `overwrite:true` only when replacement is authorized. It serializes an
+immutable complete set snapshot through Studio's save worker. An edit during generation rejects the
+save before disk writes. Returned metadata includes `revision`, `archiveMode`, `schemaVersion`,
+`archiveBytes`, `templateCount` and `sha256`; archive/base64 content is not returned to the caller.
+Saving a source copy does not rename the open document or certify playout output. The compressed MCP
+transfer limit is **64 MiB**; larger sets use Studio Save Template Set. Standalone
+`ograf_save_project` and `ograf_export_package` retain their ordinary certification requirements.
 
 ## Three crop scopes
+
+Studio edits all crop scopes directly on the canvas with edge/corner handles and a crop toolbar.
+Choose **Crop** for selected layers or groups, **Crop Source** in image/media properties, or
+**Properties → Composition → Crop Canvas** with no selection. **Enter / Apply** commits one undoable
+edit; **Escape / Cancel** discards the draft. Component source editors temporarily hide during source
+crop and resume afterward. There is no separate crop popup; MCP crop operations remain unchanged.
 
 **Layer:** `set_layer_crop` trims any visual layer without stretching it. The default `coordinateSpace`
 is `layer`, with normalized 0..1 `{x,y,width,height}` inside its full frame. `crop:null` resets.

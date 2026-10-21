@@ -56,7 +56,7 @@ describe('saving a template with its thumbnail', () => {
       suggestedName: 'News Bulletin.ogs',
       types: [
         {
-          description: 'OGS project files',
+          description: 'OGS template files',
           accept: { 'application/x-ograf-studio-project': ['.ogs'] },
         },
       ],
@@ -107,6 +107,7 @@ describe('saving a template with its thumbnail', () => {
     const picker = vi.fn();
     const anchor = { href: '', download: '', click: vi.fn() };
     vi.stubGlobal('window', {
+      document: { createElement: () => anchor },
       showDirectoryPicker: picker,
       showSaveFilePicker: picker,
       setTimeout: (fn: () => void) => {
@@ -190,6 +191,7 @@ describe('saving a template with its thumbnail', () => {
     let output: Blob | undefined;
     const anchor = { href: '', download: '', click: vi.fn() };
     vi.stubGlobal('window', {
+      document: { createElement: () => anchor },
       setTimeout: (fn: () => void) => {
         fn();
         return 0;

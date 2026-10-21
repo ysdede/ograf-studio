@@ -1,5 +1,13 @@
 # Declarative animation preset packs
 
+For recipe-level incoming/outgoing choices, see [Transition Logic content animations](./template-sets-and-crops.md#incoming-and-outgoing-content-animations-version-5).
+Those choices target one whole non-shared content wrapper and pin packs on the graph; the layer
+workflow below remains the way to animate individual objects.
+
+For individual chart bars and slices, read [per-mark animation plugins](charts.md#per-mark-animation-plugins-chartjs-renderer-130).
+The same operation accepts `target:"chart-marks"` with duration/delay/stagger, requiring a provider
+with `mark-animation-v1`; these choices remain independent of whole-layer animation.
+
 Discover `sections:["plugins","editor"]` before use. `animationPresetPlugins` describes bounded,
 data-only `kind:"animation-presets"` bundles: `manifest.json`, `presets.json`, `LICENSE.txt` in an
 `.ogsplugin.zip`. Configuration manages them alongside chart plugins. Human install/update/enable

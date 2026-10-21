@@ -2,13 +2,20 @@ import { useAgentReviewStore, type AgentAuthoringProposal } from './agentReviewS
 export { useAgentReviewStore, type AgentAuthoringProposal } from './agentReviewStore';
 import { useEffect } from 'react';
 import type { AgentAreaReference } from '@ograf-editor/agent-tools/chat-references';
+import type { LivePlayoutRequest } from '@ograf-editor/agent-tools/playout';
 import { resolveAgentBridgeUrl } from './agentBridgeUrl';
-import { getTotalFrames, type Project } from '@ograf-editor/scene-model';
+import {
+  createComponentGraphContext,
+  getTotalFrames,
+  type Project,
+} from '@ograf-editor/scene-model';
 import type { ExportArtifacts } from '@ograf-editor/codegen';
 import { create } from 'zustand';
 import { certifyExportArtifacts } from './ografCompatibility';
 import { applyRemoteProjectUpdate } from './historyStore';
 import { useProjectStore } from './projectStore';
+import { useProjectSetStore } from './projectSetStore';
+import { componentLibraryFromTemplates } from './componentSetLibrary';
 import { useSelectionStore } from './selectionStore';
 import { useTimelineStore } from './timelineStore';
 import {
@@ -20,7 +27,16 @@ import {
   type AgentStripRequest,
 } from './agentCapture';
 import type { AgentLayerReference } from './agentLayerReference';
-import { handleTemplateSetRequest } from './templateSetBridge';
+import {
+  archiveTemplateSetForBridge,
+  exportCoordinatedSetForBridge,
+  handleTemplateSetRequest,
+} from './templateSetBridge';
+import type {
+  TemplateSetArchiveRequest,
+  CoordinatedExportRequest,
+} from '@ograf-editor/agent-tools/template-set-storage';
+import { handleLivePlayoutRequest } from './livePlayoutStore';
 
 interface AgentBridgeStatus {
   connected: boolean;
@@ -327,10 +343,19 @@ export function finishAgentChatTurn(
 
 type BridgeMessage =
   | {
+      type: 'playout.request';
+      requestId: string;
+      expiresAt: number;
+      request: LivePlayoutRequest;
+    }
+  | {
       type: 'template-set.request';
       requestId: string;
       expiresAt: number;
-      request: Parameters<typeof handleTemplateSetRequest>[0];
+      request:
+        | Parameters<typeof handleTemplateSetRequest>[0]
+        | TemplateSetArchiveRequest
+        | CoordinatedExportRequest;
     }
   | { type: 'editor.ack'; revision: number }
   | { type: 'editor.error'; message: string }
@@ -340,6 +365,7 @@ type BridgeMessage =
       revision: number;
       project: Project;
       source: string;
+      documentContext?: 'standalone';
       reason?: string;
       summary?: { operationCount?: number; operationTypes?: string[] };
     }
@@ -418,6 +444,25 @@ export function useAgentBridge(): void {
     const send = (payload: unknown) => {
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
     };
+    const componentGraphContext = () => {
+      const { projectSet, activeTemplateId } = useProjectSetStore.getState();
+      const active = projectSet?.templates.find((template) => template.id === activeTemplateId);
+      if (!projectSet || !active) return null;
+      return createComponentGraphContext(
+        active.project.id,
+        projectSet.templates.map((template) => template.id),
+        projectSet.transitionLogic,
+        componentLibraryFromTemplates(projectSet),
+      );
+    };
+    const unsubscribeGraph = useProjectSetStore.subscribe((state, previous) => {
+      if (
+        state.projectSet === previous.projectSet &&
+        state.activeTemplateId === previous.activeTemplateId
+      )
+        return;
+      send({ type: 'editor.component-graph', componentGraphContext: componentGraphContext() });
+    });
     sendProposalDecision = send;
     sendChatPayload = send;
 
@@ -435,6 +480,7 @@ export function useAgentBridge(): void {
         send({
           type: 'editor.project',
           project: useProjectStore.getState().project,
+          componentGraphContext: componentGraphContext(),
           reason: 'UI edit',
         });
       }, 150);
@@ -452,7 +498,8 @@ export function useAgentBridge(): void {
         send({
           type: 'editor.hello',
           project: useProjectStore.getState().project,
-          capabilities: ['template-sets-v1'],
+          componentGraphContext: componentGraphContext(),
+          capabilities: ['template-sets-v1', 'playout-v1', 'component-graph-v1'],
         });
       });
       socket.addEventListener('message', async (event) => {
@@ -553,10 +600,7 @@ export function useAgentBridge(): void {
           return;
         }
         if (message.type === 'heartbeat.request') {
-          window.setTimeout(
-            () => send({ type: 'heartbeat.result', requestId: message.requestId }),
-            0,
-          );
+          send({ type: 'heartbeat.result', requestId: message.requestId });
           return;
         }
         if (message.type === 'project.replace') {
@@ -571,6 +615,18 @@ export function useAgentBridge(): void {
           applyingRemote = true;
           try {
             applyRemoteProjectUpdate(message.project, message);
+          } catch (cause) {
+            const detail = cause instanceof Error ? cause.message : String(cause);
+            status({ activity: `Update rejected: ${detail}` });
+            // A legacy or stale host must not leave Studio blank or with an invalid set.
+            // Echo the last valid source so both peers converge after the rejected update.
+            send({
+              type: 'editor.project',
+              project: useProjectStore.getState().project,
+              componentGraphContext: componentGraphContext(),
+              reason: `Rejected unsafe editor update: ${detail}`,
+            });
+            return;
           } finally {
             applyingRemote = false;
           }
@@ -665,21 +721,65 @@ export function useAgentBridge(): void {
             });
           return;
         }
+        if (message.type === 'playout.request') {
+          // Admission is immediate: Clear must not wait behind captures, preparation or transitions.
+          const requestSocket = event.currentTarget as WebSocket;
+          try {
+            if (stopped || replaced || requestSocket !== socket)
+              throw new Error('This Studio connection is no longer authoritative.');
+            if (!Number.isFinite(message.expiresAt) || Date.now() >= message.expiresAt)
+              throw new Error('Live playout request expired before admission; no change was made.');
+            const result = await handleLivePlayoutRequest(message.request);
+            if (requestSocket.readyState === WebSocket.OPEN)
+              requestSocket.send(
+                JSON.stringify({ type: 'playout.result', requestId: message.requestId, result }),
+              );
+            if (message.request.action === 'command')
+              status({ activity: 'Live playout command admitted' });
+          } catch (cause) {
+            if (requestSocket.readyState === WebSocket.OPEN)
+              requestSocket.send(
+                JSON.stringify({
+                  type: 'playout.result',
+                  requestId: message.requestId,
+                  error: cause instanceof Error ? cause.message : String(cause),
+                }),
+              );
+          }
+          return;
+        }
         if (message.type === 'template-set.request') {
           browserWorkQueue = browserWorkQueue
             .catch(() => undefined)
-            .then(() => {
+            .then(async () => {
               try {
                 if (Date.now() >= message.expiresAt)
                   throw new Error(
                     'Template-set request expired before execution; no change was made.',
                   );
-                const result = handleTemplateSetRequest(message.request);
+                const result =
+                  message.request.action === 'archive'
+                    ? await archiveTemplateSetForBridge(message.request, {
+                        expiresAt: message.expiresAt,
+                        onProgress: (message) =>
+                          status({ activity: `Saving template set: ${message}` }),
+                      })
+                    : message.request.action === 'export-coordinated'
+                      ? await exportCoordinatedSetForBridge(message.request, {
+                          expiresAt: message.expiresAt,
+                          onProgress: (message) => status({ activity: message }),
+                        })
+                      : handleTemplateSetRequest(message.request);
                 send({
                   type: 'template-set.result',
                   requestId: message.requestId,
                   result,
-                  project: useProjectStore.getState().project,
+                  ...(message.request.action === 'command'
+                    ? {
+                        project: useProjectStore.getState().project,
+                        componentGraphContext: componentGraphContext(),
+                      }
+                    : {}),
                 });
                 status({ activity: 'Template-set request completed' });
               } catch (cause) {
@@ -782,6 +882,7 @@ export function useAgentBridge(): void {
       window.clearTimeout(reconnectTimer);
       window.clearTimeout(syncTimer);
       unsubscribe();
+      unsubscribeGraph();
       if (sendProposalDecision === send) sendProposalDecision = null;
       if (sendChatPayload === send) sendChatPayload = null;
       if (proposalCapture === queuedProposalCapture) proposalCapture = directProposalCapture;

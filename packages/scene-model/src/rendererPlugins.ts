@@ -98,6 +98,22 @@ function iconErrors(value: unknown): string[] {
 export function validateRendererPluginManifest(value: unknown): string[] {
   if (!record(value)) return ['Renderer plugin manifest must be an object.'];
   const errors: string[] = [];
+  if (
+    value.chartFeatures !== undefined &&
+    (!Array.isArray(value.chartFeatures) ||
+      value.chartFeatures.some(
+        (feature) =>
+          ![
+            'presentation-v1',
+            'canonical-data-v1',
+            'morph-update-v1',
+            'mark-paint-v1',
+            'mark-animation-v1',
+          ].includes(String(feature)),
+      ) ||
+      new Set(value.chartFeatures).size !== value.chartFeatures.length)
+  )
+    errors.push('Renderer plugin chartFeatures must list unique supported chart contracts.');
   if (value.icon !== undefined) errors.push(...iconErrors(value.icon));
   if (value.schemaVersion !== 1) errors.push('Renderer plugin schemaVersion must be 1.');
   if (value.apiVersion !== 1) errors.push('Renderer plugin apiVersion must be 1.');

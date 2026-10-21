@@ -2,6 +2,12 @@ import type { Project } from '@ograf-editor/scene-model';
 import { getActiveComposition, useProjectStore } from './projectStore';
 import { describeProjectChange } from './historyLabels';
 import { useSelectionStore } from './selectionStore';
+import { useProjectSetStore } from './projectSetStore';
+import type { ProjectSetDocument } from './projectSet';
+import { changedTemplateSetSettingKeys } from './templateSetSettings';
+import { changedSharedBrandTokenIds } from './templateSetTheme';
+import { synchronizeSetComponentLibrary } from './componentSetLibrary';
+import { useTestDataStore } from './testDataStore';
 
 const MAX_HISTORY = 50;
 const DEBOUNCE_MS = 500;
@@ -11,6 +17,8 @@ interface StoredHistoryEntry {
   project: Project;
   label: string;
   timestamp: number;
+  templateSet?: ProjectSetDocument | null;
+  activeTemplateId?: string | null;
 }
 
 export interface HistoryItem {
@@ -34,6 +42,9 @@ let pendingEntry: StoredHistoryEntry | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 let suppressNextCapture = false;
 let previousProject = useProjectStore.getState().project;
+let previousTemplateSet = useProjectSetStore.getState().projectSet;
+let previousTemplateId = useProjectSetStore.getState().activeTemplateId;
+let restoringSet = false;
 let nextHistoryId = 1;
 const listeners = new Set<() => void>();
 let publicSnapshot: HistorySnapshot = { past: [], future: [], canUndo: false, canRedo: false };
@@ -89,6 +100,7 @@ export function runDiscreteHistoryStep<T>(mutation: () => T, label?: string): T 
 
 export interface RemoteHistoryUpdate {
   source: string;
+  documentContext?: 'standalone';
   reason?: string;
   summary?: { operationCount?: number; operationTypes?: string[] };
 }
@@ -125,6 +137,16 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     };
   }
   const current = useProjectStore.getState().project;
+  // A standalone file can share its project ID with an exported set child. Its explicit open
+  // boundary must still close the old set, before snapshot/autosave readers can copy it back.
+  if (update.documentContext === 'standalone') {
+    useProjectSetStore.getState().clearProjectSet();
+    useTestDataStore.getState().resetAll();
+    useProjectStore.getState().loadProject(project);
+    useSelectionStore.getState().select(null);
+    resetHistory();
+    return;
+  }
   if (JSON.stringify(current) === JSON.stringify(project)) return;
   if (current.id !== project.id) {
     useProjectStore.getState().loadProject(project);
@@ -132,6 +154,48 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     resetHistory();
     return;
   }
+  const session = useProjectSetStore.getState();
+  const template = session.projectSet?.templates.find(
+    (item) => item.id === session.activeTemplateId,
+  );
+  let stagedSet = session.projectSet;
+  if (stagedSet && template) {
+    const settings =
+      stagedSet.settings && template.inheritSettings !== false
+        ? changedTemplateSetSettingKeys(current, project)
+        : [];
+    const tokens = stagedSet.brandKit
+      ? changedSharedBrandTokenIds(current, project, stagedSet.brandKit)
+      : [];
+    if (settings.length || tokens.length)
+      stagedSet = {
+        ...stagedSet,
+        templates: stagedSet.templates.map((item) =>
+          item.id === template.id
+            ? {
+                ...item,
+                settingsOverrides: [...new Set([...(item.settingsOverrides ?? []), ...settings])],
+                brandKitOverrides: [...new Set([...(item.brandKitOverrides ?? []), ...tokens])],
+              }
+            : item,
+        ),
+      };
+  }
+  if (stagedSet && session.activeTemplateId) {
+    const synchronized = synchronizeSetComponentLibrary(
+      stagedSet,
+      session.activeTemplateId,
+      project,
+      current,
+    );
+    if (synchronized !== stagedSet) {
+      stagedSet = synchronized;
+      project =
+        synchronized.templates.find((item) => item.id === session.activeTemplateId)?.project ??
+        project;
+    }
+  }
+  // A failed shared-source edit has not changed settings, selection or either history stack.
   window.clearTimeout(debounceTimer);
   flushPending();
   const stack = update.source === 'undo' ? past : update.source === 'redo' ? future : [];
@@ -141,6 +205,7 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     return;
   }
   runDiscreteHistoryStep(() => {
+    if (stagedSet !== session.projectSet) session.setProjectSet(stagedSet);
     useProjectStore.setState({ project });
     reconcileActiveKeyframe();
     reconcileLayerSelection();
@@ -160,6 +225,8 @@ useProjectStore.subscribe((state) => {
       project: previousProject,
       label: describeProjectChange(previousProject, state.project),
       timestamp: Date.now(),
+      templateSet: previousTemplateSet,
+      activeTemplateId: previousTemplateId,
     };
   } else {
     pendingEntry.label = describeProjectChange(pendingEntry.project, state.project);
@@ -171,6 +238,46 @@ useProjectStore.subscribe((state) => {
   previousProject = state.project;
   publishHistory();
 });
+
+useProjectSetStore.subscribe((state) => {
+  if (state.projectSet === previousTemplateSet && state.activeTemplateId === previousTemplateId)
+    return;
+  if (!restoringSet) {
+    if (!pendingEntry)
+      pendingEntry = {
+        id: nextHistoryId++,
+        project: previousProject,
+        label: 'Update Template Set',
+        timestamp: Date.now(),
+        templateSet: previousTemplateSet,
+        activeTemplateId: previousTemplateId,
+      };
+    future = [];
+    window.clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(flushPending, DEBOUNCE_MS);
+    publishHistory();
+  }
+  previousTemplateSet = state.projectSet;
+  previousTemplateId = state.activeTemplateId;
+});
+
+function currentSetContext() {
+  const state = useProjectSetStore.getState();
+  return { templateSet: state.projectSet, activeTemplateId: state.activeTemplateId };
+}
+
+function restoreSetContext(entry: StoredHistoryEntry) {
+  if (entry.templateSet === undefined) return;
+  restoringSet = true;
+  try {
+    useProjectSetStore.setState({
+      projectSet: entry.templateSet,
+      activeTemplateId: entry.activeTemplateId ?? null,
+    });
+  } finally {
+    restoringSet = false;
+  }
+}
 
 /** After restoring a past/future project snapshot, the active keyframe may no longer exist. */
 function reconcileActiveKeyframe(): void {
@@ -220,16 +327,23 @@ export function undo(steps = 1): void {
   window.clearTimeout(debounceTimer);
   flushPending();
   let restored = useProjectStore.getState().project;
+  let context = currentSetContext();
   let applied = 0;
   for (let index = 0; index < Math.max(1, Math.round(steps)); index++) {
     const previous = past.pop();
     if (!previous) break;
-    future.push({ ...previous, project: restored });
+    future.push({ ...previous, project: restored, ...context });
     restored = previous.project;
+    if (previous.templateSet !== undefined)
+      context = {
+        templateSet: previous.templateSet,
+        activeTemplateId: previous.activeTemplateId ?? null,
+      };
     applied++;
   }
   if (applied === 0) return;
   suppressNextCapture = true;
+  restoreSetContext({ id: 0, label: '', timestamp: 0, project: restored, ...context });
   useProjectStore.setState({ project: restored });
   reconcileActiveKeyframe();
   reconcileLayerSelection();
@@ -240,16 +354,20 @@ export function redo(steps = 1): void {
   window.clearTimeout(debounceTimer);
   flushPending();
   let restored = useProjectStore.getState().project;
+  let context = currentSetContext();
   let applied = 0;
   for (let index = 0; index < Math.max(1, Math.round(steps)); index++) {
     const next = future.pop();
     if (!next) break;
-    past.push({ ...next, project: restored });
+    past.push({ ...next, project: restored, ...context });
     restored = next.project;
+    if (next.templateSet !== undefined)
+      context = { templateSet: next.templateSet, activeTemplateId: next.activeTemplateId ?? null };
     applied++;
   }
   if (applied === 0) return;
   suppressNextCapture = true;
+  restoreSetContext({ id: 0, label: '', timestamp: 0, project: restored, ...context });
   useProjectStore.setState({ project: restored });
   reconcileActiveKeyframe();
   reconcileLayerSelection();
@@ -263,5 +381,7 @@ export function resetHistory(): void {
   pendingEntry = null;
   window.clearTimeout(debounceTimer);
   previousProject = useProjectStore.getState().project;
+  previousTemplateSet = useProjectSetStore.getState().projectSet;
+  previousTemplateId = useProjectSetStore.getState().activeTemplateId;
   publishHistory();
 }

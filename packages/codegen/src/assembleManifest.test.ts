@@ -118,6 +118,39 @@ describe('assembleManifest — conformance to the real EBU schema', () => {
 });
 
 describe('assembleManifest — content', () => {
+  it('declares timed loop controls with group targeting and zero scheduling duration', () => {
+    const field = createFieldDefinition('number', {
+      id: 'hold',
+      key: 'holdSeconds',
+      defaultValue: 4,
+    });
+    const layer = createLayerOfKind('rectangle');
+    layer.loop = createLayerLoopClip({
+      durationFrames: 30,
+      timing: {
+        groupId: 'Headlines',
+        holdFieldId: field.id,
+        holdRanges: [{ startFrame: 0, endFrame: 20 }],
+      },
+    });
+    const manifest = build(createComposition({ layers: [layer], dataFields: [field] }));
+    expect(manifest.customActions?.map((action) => action.id)).toEqual([
+      'loop.pause',
+      'loop.resume',
+      'loop.next',
+    ]);
+    expect(manifest.customActions?.[0]?.schema).toMatchObject({
+      properties: { groupId: { enum: ['Headlines'] } },
+      required: ['groupId'],
+    });
+    for (const action of ['pause', 'resume', 'next'])
+      expect(manifest.actionDurations).toContainEqual({
+        type: 'customAction',
+        customActionId: `loop.${action}`,
+        duration: 0,
+      });
+    expect(validateAgainstRealSchema(manifest)).toEqual({ valid: true, errors: [] });
+  });
   it('emits renderRequirements as constraint objects carrying composition settings', () => {
     const manifest = build(realisticComposition());
     expect(manifest.renderRequirements).toEqual([

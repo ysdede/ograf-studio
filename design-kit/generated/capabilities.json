@@ -40,7 +40,8 @@
         "text",
         "image",
         "image-sequence",
-        "lottie"
+        "lottie",
+        "chart"
       ],
       "shape": "Shader RGBA is multiplied by the object shape or source alpha; original media colors are replaced. Text outlines can use an independent strokePaint shader clipped by native glyph stroke alpha. One independent embedded image may be sampled through iChannel0; the shader cannot sample the painted object, lower layers or external broadcast video.",
       "editor": "Resources > Shaders lists saved library shaders and applied Fill, Outline and shader Effect usages, including bypassed effects and component definitions. Edit/Load opens the dedicated shader editor; Properties retains parameter controls and an Edit shader action. Applied edits change only the identified layer slot or effect. Removing a library entry keeps applied copies; removing an applied entry detaches that paint or removes that effect. Dragging copies independently. Shader source edits use Save shader. Auto-keyframe and Timeline + Property expose declared channels; local loops have their own preview.",
@@ -110,15 +111,27 @@
     },
     "media": {
       "type": "media",
-      "authoring": "Use add_media_cue/update_media_cue and cue.visual.targetLayerId.",
-      "semantics": "Runtime materialization of a Media Cue video/live source clipped by its target layer geometry. Audio stays on the nonvisual cue track. Do not author a standalone media paint.",
-      "assetImport": "Import MP4/WebM or MP3/WAV/OGG through Resources > Media or ograf_import_asset, then use asset:<id> in a cue clip source.",
-      "timing": "Media Cue owns trigger, trim, loop, speed, volume, mute, retrigger and source transition. Initial runtime is real-time-only.",
+      "authoring": "Use add_media_cue/update_media_cue and cue.visual.targetLayerId for cue-driven media. A chart with mark-paint-v1 may also use an ordinary element.fill MediaPaint.",
+      "semantics": "A video/live source is clipped by the target geometry. Chart fills use provider-supplied mark coverage, preserving axes, text, outlines and labels. Audio stays on the nonvisual cue track; paint stays muted.",
+      "shape": "{type:\"media\",source:{kind:\"clip\",src}|{kind:\"live\",tag,fallback?},fit:\"cover\"|\"contain\"|\"fill\",positionX:0..1,positionY:0..1,loop:boolean,speed:0.1..16,offsetMs:nonnegative,trimEndMs:null|greater-than-offset,timelineStartMs:nonnegative,muted:true}",
+      "assetImport": "Import MP4/WebM or MP3/WAV/OGG through Resources > Media or ograf_import_asset. Paint clip sources must reference video media; audio stays on cues. Use asset:<id> for imported clips or fallback images.",
+      "timing": "Media Cue owns cue-driven trigger/retrigger/source transition and audio. Direct paint uses its existing trim/loop/speed/timeline fields. Media paint remains real-time-only; live source readiness and ZeroDensityHTML requirements are unchanged.",
       "liveTag": {
         "element": "zd-ograf-media",
         "version": 1,
         "sourceAttribute": "data-source-tag",
-        "manifestEngineRequirement": "ZeroDensityHTML >= 1.0"
+        "manifestEngineRequirement": "ZeroDensityHTML >= 1.0",
+        "webcamPreview": {
+          "ui": "Camera Settings beside Start webcam in Live tag controls and Canvas Layout > Presentation background > Webcam.",
+          "activation": "Opening settings does not start capture or request camera permission. Start webcam is the explicit permission and capture action; MCP does not activate or configure the local camera.",
+          "capture": "Requested resolution and FPS are session preferences. Save settings before Start stores them without capture; Apply while running uses constraints on the existing shared video track. Actual resolution and FPS are read back from the track and can differ from requested values. A shared or busy camera may restrict switching to a larger capture format.",
+          "nativeConstraints": "Apply serializes resolution/FPS constraints before image-control constraints on the same track. Actual values come from getSettings(); getConstraints() describes requests and is not proof of camera output. If a later phase fails, attempt to restore prior capture/image settings and report current actual values and any restoration error.",
+          "imageControls": "Show only image controls advertised by this browser and camera, using their supported ranges and modes. Exposure time, focus distance and color temperature require the matching manual mode when that mode control is advertised. Missing capabilities do not imply support; basic resolution/FPS preferences remain available.",
+          "sharedStream": "Live tags and the editor-only Webcam presentation background share one local camera stream. Applying settings affects both consumers. Stopping either consumer leaves the other running.",
+          "failure": "Rejected constraints keep the active stream and last accepted preferences; show the error and current actual values. Stop and camera switches invalidate stale settings results.",
+          "reset": "Reset clears requested resolution/FPS and restores readable image-control values captured when the current stream started. It is not a camera factory reset. Switching cameras keeps resolution/FPS preferences and clears camera-specific image preferences.",
+          "persistence": "Camera selection, settings and footage are session-only. They never enter saved .ogs source or exported packages. Exported live tags still require the target renderer source hook."
+        }
       }
     }
   },
@@ -126,6 +139,26 @@
     "chart": {
       "renderer": "Pinned chart renderer plugin (HTML Canvas)",
       "provider": "Required {id,version,sha256} reference to a matching snapshot in composition.rendererPlugins. Chart creation has no integrated renderer or implicit default.",
+      "fill": {
+        "optional": true,
+        "type": "Paint",
+        "supported": [
+          "solid",
+          "linear",
+          "radial",
+          "conic",
+          "shader",
+          "media"
+        ],
+        "requiredFeature": "mark-paint-v1",
+        "requires": "Pinned provider declares mark-paint-v1 (Chart.js 1.2.0+).",
+        "coverage": "Provider mark coverage only; native paint does not recolor axes, grid, text, outlines or value labels.",
+        "frameConsistency": "Publish base, mark coverage and foreground from one complete frame. Shader output must match canvas alpha association: premultiply final RGB only after straight-alpha effect math and masking, so zero coverage gives RGBA(0,0,0,0). Check moving marks live/replay/stills, tile boundaries, clear gaps on light/dark mattes, backward/repeated non-real-time seeks and data updates in Studio, standalone and coordinated exports.",
+        "fallback": "Omitted fill preserves dataset colors and legacy presentation.gradient.",
+        "reset": "update_element.patch.fill:null removes the override and restores dataset colors.",
+        "media": "Standard MediaPaint clip/live sources; real-time-only with existing readiness, source and engine requirements.",
+        "trust": "Select a reviewed exact provider snapshot; never rewrite or silently upgrade an old provider digest."
+      },
       "preset": [
         "bar",
         "horizontal-bar",
@@ -137,7 +170,13 @@
         "radar",
         "polar-area"
       ],
-      "data": "{ labels: string[], datasets: [{ label, data: number[], backgroundColor, borderColor }] }",
+      "data": {
+        "metrics": "{ labels: string[], datasets: [{ label, data: number[], backgroundColor, borderColor }] } — legacy independent metrics; totals are not constrained.",
+        "canonical": "{ mode:\"counts\"|\"percentages\", rows:[{id,label,value,color?}], seriesLabel?,color? } — 1–100 unique stable IDs; labels and geometry derive from these rows.",
+        "counts": "Finite non-negative counts with positive finite total; share=value/total*100. Preserve full precision; displayed rounding may total 99.99%.",
+        "percentages": "Direct distribution values 0–100 and total 100 within 1e-6. Reject missing/excess totals atomically; never normalize direct percentages.",
+        "scale": "Canonical modes use a fixed 0–100 percentage value axis and % ticks."
+      },
       "binding": "Bind data to a textarea GDD field containing validated JSON.",
       "fontSize": {
         "type": "number",
@@ -156,6 +195,26 @@
       "showGrid": {
         "type": "boolean",
         "default": true
+      },
+      "presentation": {
+        "requires": "Pinned renderer manifest chartFeatures includes presentation-v1 (Chart.js 1.1.0+); legacy provider bytes and pins remain unchanged.",
+        "valueAxis": "{min?:-1e12..1e12,max?:-1e12..1e12,step?:positive,format?:\"number\"|\"percent\",decimals?:integer0..6}; max>min. Canonical data overrides min/max/format to0/100/percent.",
+        "fontFamily": {
+          "type": "string",
+          "maximumLength": 200
+        },
+        "fontWeight": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 900
+        },
+        "maxBarThickness": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "valueLabels": "{show:boolean,decimals?:integer0..6,suffix?:string<=12}; labels use the sampled plotted value and follow the bar tip.",
+        "gradient": "{from:\"#RRGGBB\",to:\"#RRGGBB\"}; constrained gradient along the value axis."
       },
       "animation": {
         "type": [
@@ -190,7 +249,22 @@
         "replayOnUpdate": {
           "type": "boolean",
           "default": true
+        },
+        "updateMode": {
+          "values": [
+            "replay",
+            "morph"
+          ],
+          "default": "replay",
+          "requires": "morph-update-v1",
+          "description": "Morph changes existing bars from their current sampled geometry without recreating the Chart instance. Stable canonical row IDs preserve identity across reorder."
         }
+      },
+      "markAnimations": {
+        "requiredFeature": "mark-animation-v1",
+        "requires": "Chart.js renderer 1.3.0+; bars, stacked bars, pie, doughnut and polar area.",
+        "apply": "apply_animation_preset with target:chart-marks, side:in|out, pinned reference, presetId, durationFrames, optional delayFrames/staggerFrames/parameters. Each mark moves independently in dataset-major order; axes/grid/legend stay still. In replaces the built-in chart entrance; updates retain their normal behavior. Whole-layer motion is separate.",
+        "storage": "Source pins composition.animationPresetPlugins. Export bakes numeric mark curves; no installed animation pack needed. Timing must fit lifecycle In/Out. Clear with update_element patch.markAnimations:{}."
       },
       "timing": "Frame-sampled animation from lifecycle Start; deterministic under OGraf seeks."
     },
@@ -273,6 +347,40 @@
       }
     },
     "text": {
+      "clock": {
+        "description": "Optional generated clock/timer text. Create with add_layer kind:\"clock\", stored as type:\"text\"; update via update_element.patch.clock. Null returns to ordinary text. Normal text paint, outline, typography and effects apply. Content/runs bindings are not supported on a generated clock.",
+        "shape": {
+          "mode": "clock | count-up | count-down",
+          "source": "automatic | manual; automatic reads the system clock or runs a timer",
+          "manualValue": "manual fallback: milliseconds number/numeric string; clock HH:mm[:ss[.SSS]] or ISO with Z/offset; timer signed mm:ss or hh:mm:ss[.SSS]",
+          "format": "hh:mm:ss by default; hh/h, mm/m, ss/s, SSS milliseconds, dd/d days, A/a meridiem; [literal text]",
+          "hourCycle": "12 | 24 (string)",
+          "timeZone": "local | UTC | IANA zone, e.g. Europe/Istanbul",
+          "padHours": "boolean; hh leading zero",
+          "padMinutes": "boolean; mm leading zero",
+          "padSeconds": "boolean; ss leading zero",
+          "showAmPm": "boolean; append meridiem in 12-hour clock mode",
+          "uppercaseAmPm": "boolean; appended AM/PM casing",
+          "initialValueMs": "non-negative number; timers start here; new count-down defaults to 60000",
+          "limitMs": "optional count-up limit in milliseconds, or null",
+          "endBehavior": "stop | continue | loop",
+          "autoStart": "boolean; start timers on Take In",
+          "pauseWhenOffAir": "boolean; pause timers when taken off air",
+          "referenceTimeMs": "epoch milliseconds captured for deterministic non-realtime rendering",
+          "prefix": "text before the formatted time",
+          "suffix": "text after the formatted time"
+        },
+        "playback": "Clock uses the system clock in realtime and referenceTimeMs plus sampled time for offline frames. Timers measure elapsed monotonic time; count-down displays rounded-up seconds until zero. Timers retain total hours, or total minutes/seconds when higher units are omitted.",
+        "manual": "Manual source displays the supplied value without advancing. Bind clock.manualValue to a numeric or text field for external data; invalid feeds retain the authored fallback. Switching to automatic ignores but preserves the binding.",
+        "alarms": {
+          "operation": "set_layer_visual_rules",
+          "trigger": "timer-alarm",
+          "configuration": "rule.timerAlarm: {sourceLayerId,thresholdMs,direction:\"up\"|\"down\"}",
+          "behavior": "Multiple alarm Rules may reference one count-up/count-down clock. Each fires once per run on a raw-value crossing, independently of text formatting. Reset/Restart rearm alarms; Pause/Resume retain fired state. Manual feed jumps are supported; Reset/Restart rearm without replacing the feed value. The Alarms property list and Rules edit the same records. Preserve existing rules when replacing the array."
+        },
+        "actions": "Generated custom action IDs: clock:<encodeURIComponent(layerId)>:start, :pause, :reset, :restart. Start resumes; Pause holds; Reset restores the automatic timer and pauses; Restart restores it and runs. Reset/Restart rearm alarms; manual values stay externally controlled. System clocks ignore commands. Coordinated exports use standard template.action {slotId,actionId} on the active template; offline schedules replay on the shared clock. Do not add duplicate definitions.",
+        "updateFx": "Set textAnimation.replayOnUpdate:true and a non-none textAnimation.type to replay the text effect when the displayed value changes."
+      },
       "strokePaint": {
         "type": "shader-or-media-or-omitted",
         "description": "Independent shader outline on editable text, using strokeWidth and glyph stroke alpha. Omitted uses strokeColor."
@@ -400,13 +508,15 @@
         "type": "object",
         "description": "Deterministic text reveal sampled from the OGraf frame clock. Patch through update_element.patch.textAnimation.",
         "shape": {
-          "type": "none | typewriter | fade | rise | pop | word-reveal",
+          "type": "none | typewriter | fade | rise | pop | word-reveal | flip | blur | rotate | stretch | count-up | count-down | roll-up | roll-down",
           "split": "grapheme | word",
           "durationFrames": "positive integer",
           "cursor": "none | bar | block (Typewriter only)",
           "cursorBlinkFrames": "positive integer (Typewriter only)",
           "replayOnUpdate": "boolean",
-          "customActionId": "existing custom action id or null"
+          "customActionId": "existing custom action id or null",
+          "countFrom": "number or null for automatic start; counting finishes at the single formatted number in Content",
+          "countRoll": "none | up | down; optional digit rolling for count-up/count-down"
         }
       }
     },
@@ -716,7 +826,7 @@
       "lowerThird": "Creates a grouped four-layer/two-field lower third with semantic roles. The default wipe uses a deterministic clipChildren mask, cubic-out entrance, and cubic-in exit; stagger, slide, and none remain explicit alternatives. The result remains ordinary editable OGraf layers.",
       "repeater": "Materializes a horizontal or vertical data collection as grouped ordinary layers with independent field mappings and semantic item/index tags.",
       "bug": "Creates a compact grouped bug/DOG with one editable label and style-pack-aware motion.",
-      "ticker": "Creates a clipped ticker window, editable label/crawl fields, and a deterministic layer-local crawl loop rather than a lifecycle-long translation.",
+      "ticker": "Creates a clipped ticker window, editable label/crawl fields, and frame-clock repeated text measured from the bound content. Text update_element.patch.crawl accepts {speedPixelsPerSecond:0..2000,gap:0..8192,direction:left|right}; null removes it. Copies wrap at measured glyph width plus gap, preserving authored layer geometry.",
       "scoreboard": "Creates a grouped two-team/four-field scoreboard with outlined score values and portable semantic layers.",
       "clock": "Creates a grouped two-field 24-hour clock with static punctuation and validated hour/minute controls."
     },
@@ -1502,6 +1612,7 @@
       "step"
     ],
     "repeatCount": "null means infinite; positive integers play a finite number of cycles",
+    "transport": "set_layer_loop.timing links groupId, numeric holdFieldId and ordered holdRanges to independent Pause/Resume/Next controls. Only holds stretch; changes keep their authored duration. See loop-controls.md.",
     "clock": "Layer-local editing timelines share the deterministic composition/OGraf clock; they are not autonomous timers.",
     "easing": "Each loop property key owns its incoming easing and optional cubic-bezier curve independently."
   },
@@ -1521,10 +1632,13 @@
         "double-click",
         "pointer-enter",
         "pointer-leave",
+        "pointer-down",
+        "pointer-up",
         "play",
         "step",
         "stop",
-        "custom-action"
+        "custom-action",
+        "timer-alarm"
       ],
       "operators": [
         "equals",
@@ -1547,8 +1661,47 @@
         "decreased"
       ],
       "semantics": "data and hover rules are states: their show/hide and property actions hold while the conditions (or the pointer) hold and revert afterwards. Every other trigger, and data rules using changed/increased/decreased, is an event whose show/hide/property results persist until a later rule replaces them; a state rule that starts matching takes its properties back. Data rules require fieldId; conditions[] add more comparisons combined by match all/any, and on non-data triggers act as a guard. compareFieldId compares with another field instead of value; equality coerces numbers and booleans. Inside a runtime collection prototype the collection field reads the current row item.",
-      "targets": "visibility, toggle-visibility and property actions take optional targetLayerId to drive another layer (tabs, reveal panels, winner highlights); omit it for the owning layer. A target inside the same collection prototype resolves to the same row. toggle-visibility needs an event trigger.",
-      "timing": "play fires when the first step is reached, step when a step keyframe is reached (eventId = step keyframe id, omit for any), stop when the graphic starts leaving, custom-action when the named custom actionId runs. delayFrames delays event actions; transitionFrames fades visibility or animates numeric/colour property values. Both replay deterministically in non-real-time schedules. Pointer triggers need interactive real-time HTML playback; use a custom action for remote playout."
+      "timerAlarms": "Use trigger:\"timer-alarm\" and timerAlarm:{sourceLayerId,thresholdMs,direction:\"up\"|\"down\"}. The source is a non-guide text clock layer; thresholdMs is finite and nonnegative. Alarm Rule IDs are stable, actions use the ordinary Rules targets and conditions are optional guards. The owner can differ from the timer source. Empty-action alarm drafts are retained for authoring and omitted from executable output. Copies/components remap source references; removing the source prunes its alarm rules.",
+      "mouseOperands": {
+        "fieldIds": [
+          "$mouse.x",
+          "$mouse.y"
+        ],
+        "units": "Composition pixels from the top-left corner.",
+        "behavior": "Virtual inputs accepted in primary/extra conditions and compareFieldId with empty sourcePath. Updated by real pointer movement in Preview & Export and interactive packages; never real data fields or GDD controls, never writable by set-data/editorial data. Comparisons are false until pointer coordinates are known and after leaving; changed/increased/decreased require previous and current known positions. Non-real-time schedules have no live mouse."
+      },
+      "targets": "Top-level hostGroupId optionally owns a rule on an editor group; store it once on an editable member. Data/lifecycle evaluation runs once, while pointer/hover scopes include every member. Omit for object ownership. visibility, toggle-visibility and property actions accept targetLayerId or targetGroupId; omit both for the owner object/group. Explicit action targets survive owner changes. A collection prototype target resolves to the same row. Group/component copies remap group references. toggle-visibility needs an event trigger.",
+      "geometry": {
+        "properties": [
+          "layer.x",
+          "layer.y",
+          "layer.width",
+          "layer.height"
+        ],
+        "labels": [
+          "Position X",
+          "Position Y",
+          "Width",
+          "Height"
+        ],
+        "units": "Absolute composition pixels; actual pose geometry, not CSS scaling.",
+        "legacyAliases": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "validation": "Finite numeric coordinates; finite nonnegative dimensions. Numeric legacy strings remain readable.",
+        "precedence": "Active rule geometry replaces sampled animation channels. Existing layer.offsetX/layer.offsetY stay additive. Ordinary layout, modifiers, masks and crops consume the resulting pose; explicit coordinated shared-element pins retain priority. Data/hover state output reverts when no longer matching; event output persists until replaced."
+      },
+      "timing": "play fires when the first step is reached, step when a step keyframe is reached (eventId = step keyframe id, omit for any), stop when the graphic starts leaving, custom-action when the named custom actionId runs. delayFrames delays event actions; transitionFrames fades visibility or animates numeric/colour property values. Both replay deterministically in non-real-time schedules. Pointer triggers need interactive real-time HTML playback; use a custom action for remote playout.",
+      "playout": {
+        "action": "{type:\"playout\",operation:\"take\"|\"update\"|\"out\"|\"clear\",slotId,stateId?,data?}",
+        "targets": "Read transitionLogic slots/states from ograf_get_template_set for stable IDs. Every command requires slotId. Take requires stateId in that lane. Update changes only the on-air state; optional stateId is a guard, never a template switch. Out/Clear accept neither stateId nor data. Composition validation checks shape; set validation and coordinated compilation resolve references.",
+        "data": "Take without data keeps target retained/default values. Update without data copies effective triggering-template data using known field keys. Explicit {} adds no patch; literal values merge with retained target data. JSON object limit: 64 KiB, 4096 values, depth 16.",
+        "behavior": "Uses existing transition timing, readiness, pending policy, shared-element and make-room phases. Out animates dependent lanes via their own routes; Clear removes them immediately. Both reset descendant activation intent and preserve editorial data; parent Take never revives dependents. State/hover commands fire once on matching entry, without automatic reversal. Event delayFrames can delay commands. Test in Preview & Export, not canvas simulation.",
+        "output": "Enabled playout rules require coordinated set output. Coordinated triggers: data/change, pointer/once-per-entry hover, play, first-step step, stop and custom-action. Delayed playout commands, local set-data and animated properties supported. Shader/media side effects and later-step behavior unsupported. Pointer input is real-time only."
+      }
     },
     "fieldTypes": [
       "text",
@@ -1636,6 +1789,379 @@
         "dropShadowColor"
       ]
     }
+  },
+  "modifiers": {
+    "types": [
+      "max-text-width",
+      "auto-size",
+      "auto-follow",
+      "hide-empty",
+      "grid-arrange",
+      "radial-arrange",
+      "justify",
+      "look-at"
+    ],
+    "parameters": {
+      "max-text-width": {
+        "label": "Max Text Width",
+        "params": {
+          "maxWidth": {
+            "label": "Maximum Width",
+            "default": 600,
+            "min": 1,
+            "max": 32768,
+            "step": 1
+          },
+          "minFontSize": {
+            "label": "Minimum Font Size",
+            "default": 1,
+            "min": 1,
+            "max": 32768,
+            "step": 1
+          }
+        }
+      },
+      "auto-size": {
+        "label": "Auto Size",
+        "params": {
+          "paddingTop": {
+            "label": "Padding Top",
+            "default": 0,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "paddingRight": {
+            "label": "Padding Right",
+            "default": 0,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "paddingBottom": {
+            "label": "Padding Bottom",
+            "default": 0,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "paddingLeft": {
+            "label": "Padding Left",
+            "default": 0,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "minWidth": {
+            "label": "Minimum Width",
+            "default": 0,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "maxWidth": {
+            "label": "Maximum Width",
+            "default": 0,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "minHeight": {
+            "label": "Minimum Height",
+            "default": 0,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "maxHeight": {
+            "label": "Maximum Height",
+            "default": 0,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "anchorX": {
+            "label": "Anchor X",
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          },
+          "anchorY": {
+            "label": "Anchor Y",
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          }
+        }
+      },
+      "auto-follow": {
+        "label": "Auto Follow",
+        "params": {
+          "sourceAnchorX": {
+            "label": "Source Anchor X",
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          },
+          "sourceAnchorY": {
+            "label": "Source Anchor Y",
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          },
+          "targetAnchorX": {
+            "label": "Target Anchor X",
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          },
+          "targetAnchorY": {
+            "label": "Target Anchor Y",
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "step": 0.01
+          },
+          "offsetX": {
+            "label": "Offset X",
+            "default": 0,
+            "min": -32768,
+            "max": 32768,
+            "step": 1
+          },
+          "offsetY": {
+            "label": "Offset Y",
+            "default": 0,
+            "min": -32768,
+            "max": 32768,
+            "step": 1
+          }
+        }
+      },
+      "hide-empty": {
+        "label": "Hide on Empty",
+        "params": {}
+      },
+      "grid-arrange": {
+        "label": "Grid Arrange",
+        "params": {
+          "columns": {
+            "label": "Columns",
+            "default": 3,
+            "min": 1,
+            "max": 256,
+            "step": 1
+          },
+          "rows": {
+            "label": "Rows",
+            "default": 0,
+            "min": 0,
+            "max": 256,
+            "step": 1
+          },
+          "spreadX": {
+            "label": "Spread X",
+            "default": 200,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "spreadY": {
+            "label": "Spread Y",
+            "default": 100,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          }
+        }
+      },
+      "radial-arrange": {
+        "label": "Radial Arrange",
+        "params": {
+          "count": {
+            "label": "Count",
+            "default": 0,
+            "min": 0,
+            "max": 1024,
+            "step": 1
+          },
+          "rings": {
+            "label": "Rings",
+            "default": 1,
+            "min": 1,
+            "max": 64,
+            "step": 1
+          },
+          "innerRadius": {
+            "label": "Inner Radius",
+            "default": 200,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "outerRadius": {
+            "label": "Outer Radius",
+            "default": 400,
+            "min": 0,
+            "max": 32768,
+            "step": 1
+          },
+          "startAngle": {
+            "label": "Start Angle",
+            "default": 0,
+            "min": -720,
+            "max": 720,
+            "step": 1
+          },
+          "endAngle": {
+            "label": "End Angle",
+            "default": 360,
+            "min": -720,
+            "max": 720,
+            "step": 1
+          },
+          "baseRotation": {
+            "label": "Base Rotation",
+            "default": 0,
+            "min": -360,
+            "max": 360,
+            "step": 1
+          }
+        }
+      },
+      "justify": {
+        "label": "Justify",
+        "params": {
+          "offsetX": {
+            "label": "Offset X",
+            "default": 0,
+            "min": -32768,
+            "max": 32768,
+            "step": 1
+          },
+          "offsetY": {
+            "label": "Offset Y",
+            "default": 0,
+            "min": -32768,
+            "max": 32768,
+            "step": 1
+          }
+        }
+      },
+      "look-at": {
+        "label": "Look At",
+        "params": {
+          "rotationOffset": {
+            "label": "Rotation Offset",
+            "default": 0,
+            "min": -360,
+            "max": 360,
+            "step": 1
+          }
+        }
+      }
+    },
+    "staticParameters": {
+      "max-text-width": {
+        "mode": [
+          "squeeze",
+          "shrink"
+        ]
+      },
+      "auto-size": {
+        "source": "geometry-reference",
+        "width": "boolean",
+        "height": "boolean"
+      },
+      "auto-follow": {
+        "source": "geometry-reference",
+        "axisX": "boolean",
+        "axisY": "boolean"
+      },
+      "hide-empty": {
+        "source": "value-reference",
+        "target": "optional geometry-reference; omitted targets owner",
+        "trimWhitespace": "boolean",
+        "invert": "boolean"
+      },
+      "grid-arrange": {
+        "startCorner": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "direction": [
+          "horizontal",
+          "vertical"
+        ]
+      },
+      "radial-arrange": {
+        "arrangement": [
+          "equal",
+          "radiate"
+        ],
+        "startFromOuter": "boolean",
+        "orient": "boolean"
+      },
+      "justify": {
+        "horizontal": [
+          "none",
+          "left",
+          "center",
+          "right"
+        ],
+        "vertical": [
+          "none",
+          "top",
+          "center",
+          "bottom"
+        ]
+      },
+      "look-at": {
+        "source": "geometry-reference",
+        "axis": [
+          "x",
+          "y"
+        ],
+        "flip": "boolean"
+      }
+    },
+    "splinePath": {
+      "operation": "set_layer_layout",
+      "storage": "motionPath",
+      "sourceLayerId": "path layer in the same composition",
+      "progress": {
+        "min": 0,
+        "max": 1,
+        "property": "motionPathProgress"
+      },
+      "orientToPath": "boolean",
+      "offsetX": "finite composition pixels",
+      "offsetY": "finite composition pixels",
+      "rotationOffset": {
+        "min": -360,
+        "max": 360,
+        "default": 0
+      },
+      "animation": "Animate motionPathProgress on lifecycle or local-loop tracks. Progress is not an element-data binding target. Source, orientation, offsets and rotationOffset are static layout controls. Set motionPath:null to detach."
+    },
+    "operations": [
+      "add_modifier",
+      "update_modifier",
+      "duplicate_modifier",
+      "remove_modifier",
+      "reorder_modifiers"
+    ],
+    "owner": "One layer. Auto Size/Follow/Look At references and Hide on Empty targets also accept groups. Grid Arrange, Radial Arrange and Justify arrange the owner's visible direct children (parentId); descendants move with each child. Spline Path is the layer motionPath (set_layer_layout) with optional rotationOffset.",
+    "references": "{kind:layer,layerId} or {kind:group,groupId}. Hide source is {kind:layer,layerId,property:content|src} or {kind:field,fieldId,sourcePath:[]}. Use stable IDs.",
+    "animation": "Numeric parameters use modifiers.ID.PARAM tracks or bindings. update_modifier uses authored lifecycle or explicit frame scope. Names/reorder/bypass preserve keys; duplicate starts disabled and copies links; remove clears owned keys/links.",
+    "evaluation": "Resolved data and animation feed a shared dependency-ordered frame evaluator. Authored transforms stay unchanged; cycles and conflicting geometry drivers are rejected. Max Text Width supports horizontal squeeze or proportional shrink."
   },
   "composableEffects": {
     "blendModes": [
@@ -2286,10 +2812,22 @@
       "save_component",
       "instantiate_component",
       "update_component_from_layers",
+      "update_component_layer",
+      "update_component_field",
+      "reset_component_overrides",
+      "make_component_unique",
       "refresh_component_instances",
       "rename_component",
       "remove_component"
     ],
-    "semantics": "A saved component snapshots selected layers and their bound fields. Independent instances remain detached; linked instances carry authoring-only source metadata and refresh explicitly with complete replacement mappings. Every instance is still ordinary grouped OGraf layers, and component/link metadata never enters compiled output."
+    "semantics": "save_component creates an asset and links selected layers without changing IDs. scope defaults local; set shares it. instantiate_component defaults linked:true; false copies independently. Parent edits and refresh preserve IDs, placement and overrides. Used assets cannot be removed. Export contains ordinary layers.",
+    "sharedIdentity": "Optional instanceId selects linked continuity across templates; duplicates within a composition fail. Use 1–256 ASCII letters/digits/._:-, starting alphanumeric; prototype keys are reserved. Other identities remain generated.",
+    "editing": {
+      "selection": "update_component_from_layers componentId,layerIds promotes members of one linked instance plus new independent layers. New layers join that source instance in place; canonical layer/field IDs, bindings and animation remain stable. Other instances receive one corresponding child while retaining overrides. An independent-only selection becomes a new linked source instance. Locked selected layers, foreign component members and multiple source instances are rejected atomically. Query the updated project for child mappings; this operation does not return an insertion result for the existing source instance.",
+      "asset": "update_component_layer componentId,sourceLayerId,patch edits canonical authored fields (not id/componentLink). Element/effects patches merge; animationTracks merges channels. update_component_field componentId,fieldId,patch uses type/defaultValue and the ordinary field schema inputs.",
+      "instance": "Ordinary layer/data-field edits create overrides. reset_component_overrides layerIds,paths? clears selected JSON Pointer overrides or all selected-member overrides. make_component_unique instanceId,name? creates a separate asset and relinks only that instance.",
+      "persistence": "Editable .ogs stores resolved layers and inheritance metadata; template sets share set-scoped definitions and portable dependencies. Legacy linked differences become overrides when migrated; existing independent copies remain detached. Remove a set-scoped asset through Studio, which can check inactive templates.",
+      "transitionReferences": "Connected Studio checks the prospective shared component library against the current Transitions graph before publishing project, set or Undo history, including MCP edits and Undo/Redo. Removal of a source used by a shared instance, state or resize target is rejected; retarget those graph references first. Standalone project sessions have no external set graph to validate."
+    }
   }
 }

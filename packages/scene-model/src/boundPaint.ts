@@ -1,8 +1,10 @@
-import type { Element } from './types';
+import type { Element, Paint } from './types';
 import { inspectShaderSource, resolveShaderParameters, getElementShaderPaint } from './shader';
-import { isGradientPaint } from './paint';
+import { isGradientPaint, validatePaint } from './paint';
 import { normalizeShaderParameterValue, shaderColorToHex } from './shaderParameters';
 import { parseChartData } from './chartData';
+import { parseClockTimerManualValue } from './clockTimer';
+import { isLayerRuleProperty } from './layerRuleProperties';
 
 const NUMERIC_TEXT_PROPERTIES = new Set([
   'fontSize',
@@ -16,10 +18,48 @@ const NUMERIC_TEXT_PROPERTIES = new Set([
 
 /** Immutable data overrides, shared by Studio, diagnostic capture and exported runtime. */
 export function applyElementDataValue(element: Element, property: string, value: unknown): Element {
+  if (property === 'clock.manualValue') {
+    if (element.type !== 'text' || element.clock?.source !== 'manual') return element;
+    if (
+      (typeof value !== 'number' && typeof value !== 'string') ||
+      parseClockTimerManualValue(element.clock, value) === null
+    )
+      return element;
+    return { ...element, clock: { ...element.clock, manualValue: value } };
+  }
   if (element.type === 'chart' && property === 'data') {
     return { ...element, data: parseChartData(value) };
   }
-  if (property === 'dropShadowColor' || property.startsWith('effects.')) return element;
+  if (element.type === 'chart' && property === 'fill') {
+    if (value == null) {
+      const { fill: _fill, ...original } = element;
+      return original;
+    }
+    const errors = validatePaint(value as Paint);
+    if (errors.length) throw new Error('Chart mark fill: ' + errors.join(' '));
+    return { ...element, fill: value as Paint };
+  }
+  // Layer offsets and effect parameters are applied to the pose and effect stack, not the element.
+  if (
+    property === 'dropShadowColor' ||
+    property.startsWith('effects.') ||
+    isLayerRuleProperty(property)
+  )
+    return element;
+  if (property === 'strokeWidth' && 'strokeWidth' in element) {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) && numeric >= 0
+      ? ({ ...element, strokeWidth: numeric } as Element)
+      : element;
+  }
+  if (property === 'cornerRadius') {
+    const radius = Number(value);
+    if (element.type !== 'rectangle' || !Number.isFinite(radius) || radius < 0) return element;
+    return {
+      ...element,
+      borderRadius: { topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius },
+    };
+  }
   const shaderTarget = /^(?:(fill|strokePaint)\.)?parameters\.(.+)$/.exec(property);
   const slot = shaderTarget?.[1] === 'strokePaint' ? 'stroke' : 'fill';
   const shader = getElementShaderPaint(element, slot);
@@ -87,8 +127,19 @@ export function applyElementDataValue(element: Element, property: string, value:
 
 /** The value `applyElementDataValue` would replace; `undefined` when the element lacks it. */
 export function readElementDataValue(element: Element, property: string): unknown {
+  if (property === 'clock.manualValue')
+    return element.type === 'text' && element.clock?.source === 'manual'
+      ? element.clock.manualValue
+      : undefined;
   if (element.type === 'chart' && property === 'data') return JSON.stringify(element.data);
-  if (property === 'dropShadowColor' || property.startsWith('effects.')) return undefined;
+  if (
+    property === 'dropShadowColor' ||
+    property.startsWith('effects.') ||
+    isLayerRuleProperty(property)
+  )
+    return undefined;
+  if (property === 'cornerRadius')
+    return element.type === 'rectangle' ? element.borderRadius.topLeft : undefined;
   const shaderTarget = /^(?:(fill|strokePaint)\.)?parameters\.(.+)$/.exec(property);
   if (shaderTarget) {
     const shader = getElementShaderPaint(

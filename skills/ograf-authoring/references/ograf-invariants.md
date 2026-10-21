@@ -110,6 +110,9 @@ target property. Asset IDs are unique and `asset:<id>` references must resolve i
 composition. Keep authored defaults useful because they become schema defaults and are exercised
 during lifecycle certification.
 
+Use `ograf_validate_project {dataFieldUsage:true}` to audit field references. Change text/colors and
+inspect rendered output before reporting controls as functional; a binding alone is insufficient.
+
 Every field compiles an operator-facing `gddType`. Select defaults must reference declared options;
 select-multiple defaults must contain only declared string values. Descriptions, option labels, file
 extensions, recursive object properties, array item schemas, and constraints belong in the manifest
@@ -118,3 +121,55 @@ one contiguous persistent-group prototype, explicit finite offsets, capacity 1..
 overflow. Capacity equals `maxItems`; prototype clip parents stay inside the prototype; one array
 field drives at most one collection. Scheduled updates are pure index-based snapshots and must remain
 reproducible when `goToTime()` seeks backward.
+
+## Export playback review
+
+Certification checks the generated artifact contract; it cannot prove every editorial control or
+pixel sequence is correct. When asked to test an exported package, use the actual package in the
+requested external renderer. Match the viewer dimensions to the manifest before judging clipping
+or a blank lower third; dimensions retained from another graphic can crop otherwise valid output.
+
+Exercise each lane/state and its intended Take, Update, Out and Clear paths. Capture the rendered
+preview after settling and around dependent resize/takeover moments. Verify both room-making and
+restoration, rejection of blocked commands, and whether evicted graphics should remain off.
+Distinguish captured pixels from supporting DOM/state evidence; screenshots of controls alone do
+not verify the artwork. Save original operator data and restore it after testing.
+Keep the preview visible when capturing transitions. If a full-page capture omits offscreen
+graphics or catches an unsettled frame, retake the visible preview; mark the earlier evidence
+inconclusive instead of treating it as proof of success or a confirmed disappearance.
+Wait for each action to complete before naming its settled capture. Read the authored outgoing
+and incoming durations; a switch may intentionally play Out before In. Capture continuous motion
+or inspect a performance trace to diagnose stutter, since fixed-frame PNGs cannot measure it.
+For the six modifier examples, follow the state and data cases in [modifiers.md](./modifiers.md#modifier-example-playback-review).
+
+Run `ograf_validate_project` with `dataFieldUsage:true` on the resolved editable templates and inspect
+suspect targets. Change text and colors to visibly different values in the external controller,
+then confirm the intended on-air object changes. A valid schema, duplicate field name suffix or
+binding to a hidden retained layer can otherwise expose a control that appears functional but has
+no visible effect. Keep legitimate hidden geometry, matte sources and conditionally shown layers.
+Repeat the check on retained shared instances: source references alone do not establish that
+compiled placement bindings, overrides and deliberate removals reach the retained mount.
+
+For a crawl, capture two separated moments and the repeat boundary: moving left is insufficient if
+the loop leaves a long empty interval. For grouped headline loops, test Pause, Next and Resume and
+confirm the other lanes/clocks continue. Report only features actually present in the package.
+
+In OGraf Devtool, also run its in-depth lifecycle test after ordinary playback. Its independent
+graphic instance must load from the same packaged resources and cleanly dispose without disturbing
+the primary preview. For remote packages, reopen via the exact manifest URL if folder discovery is
+unsupported; do not change the manifest's public-internet permissions merely because a local test
+server uses a separate loopback port. Separate viewer/remote-loading failures from template defects.
+For non-realtime Devtool testing, verify the visible frame again at the same timestamp after a
+schedule edit, reload, or duration change, including a nonzero playhead. Its seek cache must allow
+the changed schedule to replay. Use the maintained Devtool load-lifecycle integration when needed;
+official schemas, validators, and lifecycle checkers remain unchanged.
+
+For a coordinated package, exercise its actual exported defaults from a fresh Off state and require
+a successful Play response plus the expected on-air lanes. Also test explicitly selected parent
+and dependent lanes, blocked/mutually replacing selections, and repeated/backward scheduled seeks.
+An invalid batch must leave on-air selections and the lifecycle step unchanged; clocks may keep
+advancing. Resource preparation must succeed before a planned batch changes working output.
+After a newer Take/Out/Stop/Clear or reload supersedes a running batch, canceled later stages must
+not return. Verify error payloads as well as rejected Promises: a numeric non-success `statusCode`
+can pass structural Devtool checks while the requested graphic never plays. Preserve independent
+validators and distinguish expected admission errors from successful startup.

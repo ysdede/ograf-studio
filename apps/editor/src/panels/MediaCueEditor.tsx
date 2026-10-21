@@ -156,6 +156,7 @@ export function MediaCueEditor({ cue }: { cue: MediaCue }) {
           </select>
         </label>
         <SourceCropEditor
+          layerId={cue.visual.targetLayerId ?? undefined}
           value={cue.visual.crop}
           src={cropPreview}
           video={activeSource?.kind === 'clip' && activeSource.mediaType === 'video'}

@@ -20,7 +20,10 @@ import {
   type ProjectSetSceneNode,
 } from './projectSet';
 
-vi.mock('./historyStore', () => ({ resetHistory: vi.fn() }));
+vi.mock('./historyStore', () => ({
+  resetHistory: vi.fn(),
+  runDiscreteHistoryStep: (mutation: () => unknown) => mutation(),
+}));
 
 const node = (
   id: string,

@@ -15,6 +15,7 @@ import {
 } from '../state/templateSetSettings';
 import { COMPOSITION_PRESETS, matchesCompositionPreset } from '../panels/compositionPresets';
 import { colorPickerValue } from '../canvas/compositionBackground';
+import { WorkspacePreferences } from './WorkspaceDialogs';
 import './TemplateSetSettingsDialog.css';
 
 export function TemplateSetSettingsDialogHost() {
@@ -38,7 +39,9 @@ function TemplateSetSettingsDialog() {
         [],
     ),
   );
-  const [section, setSection] = useState<'output' | 'timing' | 'canvas' | 'inheritance'>('output');
+  const [section, setSection] = useState<
+    'workspace' | 'output' | 'timing' | 'canvas' | 'inheritance'
+  >('output');
   const [error, setError] = useState('');
   const dialog = useRef<HTMLElement>(null);
   const close = () => useTemplateSetSettingsStore.getState().close();
@@ -84,7 +87,7 @@ function TemplateSetSettingsDialog() {
               ...(dialog.current?.querySelectorAll<HTMLElement>(
                 'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
               ) ?? []),
-            ];
+            ].filter((element) => element.getClientRects().length > 0);
             const index = controls.indexOf(document.activeElement as HTMLElement);
             if (
               (event.shiftKey && index <= 0) ||
@@ -100,16 +103,18 @@ function TemplateSetSettingsDialog() {
           <div>
             <h2 id="template-settings-title">Preferences &amp; Settings</h2>
             <p>
-              {projectSet
-                ? `Template set: ${projectSet.name}`
-                : 'Create or open a template set to configure shared defaults.'}
+              {section === 'workspace'
+                ? 'Application settings for this user'
+                : projectSet
+                  ? `Template set: ${projectSet.name}`
+                  : 'Create or open a template set to configure shared defaults.'}
             </p>
           </div>
           <button type="button" aria-label="Close settings" onClick={close}>
             ×
           </button>
         </header>
-        {!projectSet ? (
+        {!projectSet && section !== 'workspace' ? (
           <div className="template-settings-create-set">
             <button
               type="button"
@@ -129,6 +134,15 @@ function TemplateSetSettingsDialog() {
         ) : null}
         <div className="template-settings-body">
           <nav aria-label="Settings categories">
+            <span className="template-settings-category-heading">Application</span>
+            <button
+              type="button"
+              aria-current={section === 'workspace' ? 'page' : undefined}
+              onClick={() => setSection('workspace')}
+            >
+              Workspace
+            </button>
+            <span className="template-settings-category-heading">Template set</span>
             {(
               [
                 ['output', 'Output'],
@@ -147,7 +161,11 @@ function TemplateSetSettingsDialog() {
               </button>
             ))}
           </nav>
-          <fieldset disabled={!projectSet} className="template-settings-content">
+          <fieldset
+            disabled={section !== 'workspace' && !projectSet}
+            className="template-settings-content"
+          >
+            {section === 'workspace' ? <WorkspacePreferences /> : null}
             {section === 'output' ? (
               <>
                 <h3>Output defaults</h3>
@@ -363,7 +381,8 @@ function TemplateSetSettingsDialog() {
                 <h3>Template inheritance</h3>
                 <p>
                   Checked templates follow these set defaults. Uncheck a template to keep custom
-                  settings. New templates inherit by default.
+                  settings. New templates inherit by default. Individual property overrides remain
+                  local until Reset is used in Properties.
                 </p>
                 <div className="template-settings-template-actions">
                   <button
@@ -376,7 +395,7 @@ function TemplateSetSettingsDialog() {
                       )
                     }
                   >
-                    Apply defaults to all templates
+                    Enable inheritance for all templates
                   </button>
                 </div>
                 {projectSet?.templates.map((template) => (
@@ -393,7 +412,9 @@ function TemplateSetSettingsDialog() {
                     />
                     {template.name}
                     <small>
-                      {inheritance[template.id] !== false ? 'Uses set defaults' : 'Custom settings'}
+                      {inheritance[template.id] !== false
+                        ? `Uses set defaults${template.settingsOverrides?.length ? ` · ${template.settingsOverrides.length} overrides` : ''}`
+                        : 'Custom settings'}
                     </small>
                   </label>
                 ))}
@@ -401,22 +422,34 @@ function TemplateSetSettingsDialog() {
             ) : null}
           </fieldset>
         </div>
-        {error ? (
+        {error && section !== 'workspace' ? (
           <p role="alert" className="template-settings-error">
             {error}
           </p>
         ) : null}
         <footer>
-          <span>Saved in the .ogp template set.</span>
-          <button type="button" onClick={close}>
-            Cancel
-          </button>
-          <button type="button" disabled={!projectSet} onClick={() => apply(false)}>
-            Apply
-          </button>
-          <button type="button" disabled={!projectSet} onClick={() => apply(true)}>
-            OK
-          </button>
+          <span>
+            {section === 'workspace'
+              ? 'Workspace preferences are saved automatically.'
+              : 'Saved in the .ogs template set.'}
+          </span>
+          {section === 'workspace' ? (
+            <button type="button" onClick={close}>
+              Close
+            </button>
+          ) : (
+            <>
+              <button type="button" onClick={close}>
+                Cancel
+              </button>
+              <button type="button" disabled={!projectSet} onClick={() => apply(false)}>
+                Apply
+              </button>
+              <button type="button" disabled={!projectSet} onClick={() => apply(true)}>
+                OK
+              </button>
+            </>
+          )}
         </footer>
       </section>
     </div>,

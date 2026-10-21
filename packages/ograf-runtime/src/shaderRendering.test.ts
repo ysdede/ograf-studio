@@ -14,6 +14,7 @@ import {
   shaderBackingSizeForLayer,
   ShaderContextLostError,
   shaderTimeSeconds,
+  shaderFragmentSource,
   mountShader,
   updateShaderParameters,
   renderShaderAtTime,
@@ -251,7 +252,7 @@ describe('WebGL shader lifecycle', () => {
     expect(gl.uniform3f).toHaveBeenLastCalledWith({ name: 'iResolution' }, 1920, 1080, 1);
     expect(canvas.getContext).toHaveBeenCalledWith(
       'webgl2',
-      expect.objectContaining({ preserveDrawingBuffer: true }),
+      expect.objectContaining({ preserveDrawingBuffer: true, premultipliedAlpha: true }),
     );
     expect(gl.finish).toHaveBeenCalledTimes(4);
     expect(gl.texStorage2D).toHaveBeenCalledWith(gl.TEXTURE_2D, 1, gl.RGBA8, 1920, 1080);
@@ -347,6 +348,61 @@ describe('WebGL shader lifecycle', () => {
   });
 });
 
+describe('shader alpha presentation', () => {
+  const source =
+    'void mainImage(out vec4 color, in vec2 coord) { color = vec4(0.8, 0.4, 0.2, 0.5); }';
+  const premultiply = 'ografFragmentColor.rgb *= ografFragmentColor.a;';
+
+  it('associates translucent shader RGB exactly once after coverage and output clamping', () => {
+    const fragment = shaderFragmentSource(source);
+    const coverage =
+      'ografFragmentColor.a *= texture(ografCoverageSampler, gl_FragCoord.xy / iResolution.xy).a;';
+    expect(fragment).toContain(source);
+    expect(fragment.match(/ografFragmentColor\.rgb \*= ografFragmentColor\.a;/g)).toHaveLength(1);
+    expect(fragment.indexOf(coverage)).toBeGreaterThan(fragment.indexOf(source));
+    expect(
+      fragment.indexOf('ografFragmentColor = clamp(ografFragmentColor, 0.0, 1.0);'),
+    ).toBeGreaterThan(fragment.indexOf(coverage));
+    expect(fragment.indexOf(premultiply)).toBeGreaterThan(
+      fragment.indexOf('ografFragmentColor = clamp(ografFragmentColor, 0.0, 1.0);'),
+    );
+  });
+
+  it('preserves straight-alpha effect blending until its final presentation conversion', () => {
+    const fragment = shaderFragmentSource(source, true);
+    const blend =
+      'ografFragmentColor = mix(ografInput, ografEffect, clamp(ografEffectOpacity, 0.0, 1.0));';
+    expect(fragment).toContain(
+      'ografBlend(ografInput.rgb, ografFragmentColor.rgb, ografEffectBlendMode)',
+    );
+    expect(fragment).not.toContain('ografFragmentColor.a *= texture(ografCoverageSampler');
+    expect(fragment.match(/ografFragmentColor\.rgb \*= ografFragmentColor\.a;/g)).toHaveLength(1);
+    expect(fragment.indexOf(premultiply)).toBeGreaterThan(fragment.indexOf(blend));
+  });
+
+  it('restores the same translucent presentation program without accumulating premultiplication', () => {
+    const { canvas, gl, setContextLost } = mockCanvas();
+    const renderer = createShaderRenderer(canvas, createShaderElement({ fragmentSource: source }), {
+      width: 4,
+      height: 2,
+    });
+    renderer.render(1000);
+    setContextLost(true);
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    setContextLost(false);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    const fragments = gl.shaderSource.mock.calls
+      .filter(([shader]) => shader.kind === gl.FRAGMENT_SHADER)
+      .map(([, compiled]) => compiled as string);
+    expect(fragments).toHaveLength(2);
+    expect(fragments[0]).toBe(fragments[1]);
+    expect(fragments[1]!.match(/ografFragmentColor\.rgb \*= ografFragmentColor\.a;/g)).toHaveLength(
+      1,
+    );
+    renderer.dispose();
+  });
+});
+
 describe('shader parameter uniforms', () => {
   it('preserves stack-provided input on repeated effect parameter updates without relaxing standalone validation', () => {
     const effectElement = createShaderElement({
@@ -432,6 +488,44 @@ void mainImage(out vec4 color, in vec2 coord) {
     expect(gl.uniform1f).toHaveBeenLastCalledWith({ name: 'iTime' }, 5);
     renderer.dispose();
     expect(gl.deleteTexture).toHaveBeenCalledTimes(2);
+  });
+
+  it('uploads owned ImageData coverage with the same orientation after context restoration', () => {
+    const { canvas, gl, setContextLost } = mockCanvas();
+    const renderer = createShaderRenderer(canvas, element, { width: 4, height: 2 }, () => {}, true);
+    const coverage = {
+      width: 4,
+      height: 2,
+      data: new Uint8ClampedArray(32),
+    } as ImageData;
+    coverage.data[3] = 64;
+    coverage.data[31] = 192;
+    renderer.setCoverage(coverage);
+    renderer.render(2500);
+    expect(gl.texImage2D).toHaveBeenLastCalledWith(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      coverage,
+    );
+    expect(gl.pixelStorei).toHaveBeenCalledWith(gl.UNPACK_FLIP_Y_WEBGL, true);
+    setContextLost(true);
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    setContextLost(false);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(gl.texImage2D).toHaveBeenLastCalledWith(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      coverage,
+    );
+    expect(gl.uniform1f).toHaveBeenLastCalledWith({ name: 'iTime' }, 5);
+    expect([coverage.data[3], coverage.data[31]]).toEqual([64, 192]);
+    renderer.dispose();
   });
 
   it('compiles adapted declarations and uploads every supported GLSL parameter type', () => {
@@ -622,6 +716,8 @@ void mainImage(out vec4 color, in vec2 coord) {
 
     expect(gl.uniform1i).toHaveBeenCalledWith({ name: 'iChannel0' }, 1);
     expect(gl.activeTexture).toHaveBeenCalledWith(gl.TEXTURE1);
+    // Image sampling stays straight-alpha before the final presentation conversion.
+    expect(gl.pixelStorei).toHaveBeenCalledWith(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     expect(gl.uniform3f).toHaveBeenCalledWith({ name: 'iChannelResolution[0]' }, 64, 32, 1);
     expect(gl.texParameteri).toHaveBeenCalledWith(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     expect(gl.texParameteri).toHaveBeenCalledWith(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -647,6 +743,7 @@ void mainImage(out vec4 color, in vec2 coord) {
     renderer.setInput(input);
     renderer.render(1250);
     await renderer.ready();
+    expect(gl.pixelStorei).toHaveBeenCalledWith(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     expect(gl.uniform1i).toHaveBeenCalledWith({ name: 'iChannel0' }, 1);
     expect(gl.uniform1i).toHaveBeenCalledWith({ name: 'ografEffectBlendMode' }, 1);
     expect(gl.uniform1f).toHaveBeenCalledWith({ name: 'ografEffectOpacity' }, 0.6);

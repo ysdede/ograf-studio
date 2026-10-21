@@ -1,7 +1,7 @@
 {
   "contractVersion": 2,
   "studioVersion": "0.23.0-rc.1",
-  "sourceDigest": "95b3eb6846343b1233e0830545eaff261b29d8ab636665b80664b20610efa9fd",
+  "sourceDigest": "e56bde6b48eebc6b5e0c8bc1504b72ac6114f6eab5afd8d12f794c356a7298e0",
   "toolNames": [
     "ograf_bootstrap_workspace",
     "ograf_get_capabilities",
@@ -30,8 +30,12 @@
     "ograf_certify_project",
     "ograf_save_project",
     "ograf_export_package",
+    "ograf_export_coordinated_package",
+    "ograf_save_template_set",
     "ograf_get_template_set",
-    "ograf_update_template_set"
+    "ograf_update_template_set",
+    "ograf_get_playout",
+    "ograf_control_playout"
   ],
   "elementTypes": [
     "rectangle",
@@ -203,6 +207,25 @@
       ]
     },
     {
+      "type": "add_modifier",
+      "domain": "visualStructure",
+      "required": [
+        "type",
+        "modifierType"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "layerId",
+        "layerName",
+        "modifierType",
+        "params",
+        "name",
+        "enabled",
+        "index"
+      ]
+    },
+    {
       "type": "apply_animation_preset",
       "domain": "timelineMotion",
       "required": [
@@ -220,8 +243,11 @@
         "reference",
         "presetId",
         "side",
+        "target",
         "durationFrames",
         "offsetFrames",
+        "delayFrames",
+        "staggerFrames",
         "parameters"
       ]
     },
@@ -447,6 +473,21 @@
       ]
     },
     {
+      "type": "duplicate_modifier",
+      "domain": "visualStructure",
+      "required": [
+        "type",
+        "modifierId"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "layerId",
+        "layerName",
+        "modifierId"
+      ]
+    },
+    {
       "type": "edit_path",
       "domain": "advancedRendering",
       "required": [
@@ -486,8 +527,23 @@
         "type",
         "compositionId",
         "componentId",
+        "instanceId",
         "offset",
         "linked"
+      ]
+    },
+    {
+      "type": "make_component_unique",
+      "domain": "repeatedData",
+      "required": [
+        "type",
+        "instanceId"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "instanceId",
+        "name"
       ]
     },
     {
@@ -701,6 +757,21 @@
       ]
     },
     {
+      "type": "remove_modifier",
+      "domain": "visualStructure",
+      "required": [
+        "type",
+        "modifierId"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "layerId",
+        "layerName",
+        "modifierId"
+      ]
+    },
+    {
       "type": "remove_property_key",
       "domain": "timelineMotion",
       "required": [
@@ -857,6 +928,35 @@
       ]
     },
     {
+      "type": "reorder_modifiers",
+      "domain": "visualStructure",
+      "required": [
+        "type",
+        "modifierIds"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "layerId",
+        "layerName",
+        "modifierIds"
+      ]
+    },
+    {
+      "type": "reset_component_overrides",
+      "domain": "repeatedData",
+      "required": [
+        "type",
+        "layerIds"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "layerIds",
+        "paths"
+      ]
+    },
+    {
       "type": "retime_animation_phase",
       "domain": "timelineMotion",
       "required": [
@@ -882,6 +982,7 @@
       "inputKeys": [
         "type",
         "compositionId",
+        "scope",
         "layerIds",
         "name"
       ]
@@ -1046,7 +1147,8 @@
         "activation",
         "durationFrames",
         "phaseOffsetFrames",
-        "repeatCount"
+        "repeatCount",
+        "timing"
       ]
     },
     {
@@ -1353,6 +1455,23 @@
       ]
     },
     {
+      "type": "update_component_field",
+      "domain": "repeatedData",
+      "required": [
+        "type",
+        "componentId",
+        "fieldId",
+        "patch"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "componentId",
+        "fieldId",
+        "patch"
+      ]
+    },
+    {
       "type": "update_component_from_layers",
       "domain": "repeatedData",
       "required": [
@@ -1365,6 +1484,23 @@
         "compositionId",
         "componentId",
         "layerIds"
+      ]
+    },
+    {
+      "type": "update_component_layer",
+      "domain": "repeatedData",
+      "required": [
+        "type",
+        "componentId",
+        "sourceLayerId",
+        "patch"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "componentId",
+        "sourceLayerId",
+        "patch"
       ]
     },
     {
@@ -1473,6 +1609,25 @@
         "compositionId",
         "cueId",
         "patch"
+      ]
+    },
+    {
+      "type": "update_modifier",
+      "domain": "visualStructure",
+      "required": [
+        "type",
+        "modifierId",
+        "patch"
+      ],
+      "inputKeys": [
+        "type",
+        "compositionId",
+        "layerId",
+        "layerName",
+        "modifierId",
+        "patch",
+        "scope",
+        "frame"
       ]
     },
     {

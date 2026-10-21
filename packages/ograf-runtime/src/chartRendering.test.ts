@@ -1,11 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createChartElement, createRendererPluginSnapshot } from '@ograf-editor/scene-model';
+import {
+  createChartElement,
+  createRendererPluginSnapshot,
+  type ChartMarkPose,
+  type CompiledChartMarkAnimations,
+} from '@ograf-editor/scene-model';
 import {
   disposeChart,
   mountChart,
   renderChartAnimationAtFrame,
   updateMountedChart,
+  renderChartAnimationHistoryAtFrame,
+  setChartMarkAnimationFrame,
   waitForChartsReady,
+  applyChartPaintTracks,
 } from './chartRendering';
 
 function chartHost() {
@@ -29,7 +37,7 @@ function chartHost() {
             },
           },
         );
-        node.getContext = () => context;
+        node.getContext = vi.fn(() => context);
         canvases.push(node as unknown as HTMLCanvasElement);
       }
       return node;
@@ -42,6 +50,7 @@ function chartHost() {
       appendChild: vi.fn(),
     } as unknown as HTMLElement,
     canvas: () => canvases[0]!,
+    canvases: () => canvases,
   };
 }
 
@@ -51,12 +60,25 @@ interface ProviderCalls {
   updates: number;
   disposes: number;
   frames: Array<[number, number]>;
+  resets: number;
+  sampleMarks: boolean;
+  markPoses: Array<{ frame: number; poses: Array<ChartMarkPose | null> }>;
+  frozenHost?: boolean;
   frameRate?: number;
   resolve?: () => void;
 }
 
 function providerFixture(id: string, delayed = false) {
-  const calls: ProviderCalls = { imports: 0, creates: 0, updates: 0, disposes: 0, frames: [] };
+  const calls: ProviderCalls = {
+    imports: 0,
+    creates: 0,
+    updates: 0,
+    disposes: 0,
+    frames: [],
+    resets: 0,
+    sampleMarks: false,
+    markPoses: [],
+  };
   vi.stubGlobal('__ografTestProviderCalls', calls);
   const source = `
     const calls = globalThis.__ografTestProviderCalls;
@@ -66,10 +88,22 @@ function providerFixture(id: string, delayed = false) {
       create(canvas, element, hostAPI) {
         calls.creates++;
         calls.frameRate = hostAPI.frameRate;
+        calls.frozenHost = Object.isFrozen(hostAPI);
         let current = element;
         const renderer = {
-          renderAtFrame(frame) { calls.frames.push([frame, current.data.datasets[0].data[0]]); },
+          renderAtFrame(frame) {
+            calls.frames.push([frame, current.data.datasets[0].data[0]]);
+            if (calls.sampleMarks)
+              calls.markPoses.push({frame, poses: [0, 1].map(index => hostAPI.sampleChartMarkAnimation(index))});
+          },
           update(next) { current = next; calls.updates++; },
+          resetAnimation() { calls.resets++; },
+          renderMarkLayers(mask, foreground) {
+            mask.getContext('2d');
+            foreground.getContext('2d');
+            mask.width = foreground.width = 640;
+            mask.height = foreground.height = 360;
+          },
           dispose() { calls.disposes++; },
         };
         ${delayed ? 'return new Promise(resolve => { calls.resolve = () => resolve(renderer); });' : 'return renderer;'}
@@ -96,18 +130,421 @@ function providerFixture(id: string, delayed = false) {
   return { calls, snapshot, element };
 }
 
+function markProviderFixture(id: string, delayed = false) {
+  const fixture = providerFixture(id, delayed);
+  const snapshot = createRendererPluginSnapshot({
+    ...fixture.snapshot,
+    manifest: {
+      ...fixture.snapshot.manifest,
+      chartFeatures: ['mark-animation-v1', 'morph-update-v1'],
+    },
+  });
+  const phase = {
+    reference: { id: 'test.animations', version: '1.0.0', sha256: 'a'.repeat(64) },
+    presetId: 'test-mark-pose',
+    durationFrames: 20,
+    delayFrames: 0,
+    staggerFrames: 5,
+  };
+  const element = {
+    ...fixture.element,
+    provider: { id, version: snapshot.manifest.version, sha256: snapshot.sha256 },
+    markAnimations: { in: phase, out: phase },
+  };
+  const key = (frame: number, value: number) => ({
+    id: `key-${frame}-${value}`,
+    frame,
+    value,
+    easing: 'linear' as const,
+  });
+  const compiled: CompiledChartMarkAnimations = {
+    in: {
+      startFrame: 10,
+      durationFrames: 20,
+      staggerFrames: 5,
+      staggerSlots: 4,
+      tracks: { opacity: [key(0, 0), key(20, 1)], x: [key(0, -100), key(20, 0)] },
+    },
+    out: {
+      startFrame: 80,
+      durationFrames: 20,
+      staggerFrames: 5,
+      staggerSlots: 4,
+      tracks: { opacity: [key(0, 1), key(20, 0)], x: [key(0, 0), key(20, 50)] },
+    },
+  };
+  fixture.calls.sampleMarks = true;
+  return { ...fixture, snapshot, element, compiled };
+}
+
 afterEach(() => {
   globalThis.__OGRAF_STUDIO_RENDERER_PLUGIN_POLICY__ = undefined;
   vi.useRealTimers();
 });
 
 describe('external renderer provider lifecycle', () => {
+  it('selects a readable hidden mark mask before the provider allocates its context', async () => {
+    const fixture = providerFixture('test.readable-mark-mask');
+    const snapshot = createRendererPluginSnapshot({
+      ...fixture.snapshot,
+      manifest: { ...fixture.snapshot.manifest, chartFeatures: ['mark-paint-v1'] },
+    });
+    const element = {
+      ...fixture.element,
+      provider: {
+        id: snapshot.manifest.id,
+        version: snapshot.manifest.version,
+        sha256: snapshot.sha256,
+      },
+      fill: '#ffffff',
+    };
+    const { host, canvases } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    const [chart, mask, paint, foreground] = canvases();
+    expect(mask!.getContext).toHaveBeenNthCalledWith(1, '2d', { willReadFrequently: true });
+    await waitForChartsReady(host);
+    expect(mask!.getContext).toHaveBeenNthCalledWith(2, '2d');
+    expect(foreground!.getContext).toHaveBeenNthCalledWith(1, '2d');
+    for (const canvas of [chart, paint, foreground])
+      expect(canvas!.getContext).not.toHaveBeenCalledWith('2d', { willReadFrequently: true });
+    disposeChart(host);
+  });
+
+  it('defers early zero-size paint tracks while the provider mounts, then readies and draws valid coverage', async () => {
+    const fixture = providerFixture('test.pending-paint-coverage', true);
+    const snapshot = createRendererPluginSnapshot({
+      ...fixture.snapshot,
+      manifest: { ...fixture.snapshot.manifest, chartFeatures: ['mark-paint-v1'] },
+    });
+    const element = {
+      ...fixture.element,
+      provider: {
+        id: snapshot.manifest.id,
+        version: snapshot.manifest.version,
+        sha256: snapshot.sha256,
+      },
+      fill: '#ffffff',
+    };
+    const { host, canvases } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    const [, mask, paint] = canvases();
+    mask!.width = mask!.height = 0;
+    const draw = vi.fn((source: unknown) => {
+      const canvas = source as HTMLCanvasElement;
+      if (canvas.width <= 0 || canvas.height <= 0) throw new Error('zero-size canvas');
+    });
+    paint!.getContext('2d')!.drawImage = draw;
+    expect(applyChartPaintTracks(host, {}, 0)).toBe(true);
+    expect(draw).not.toHaveBeenCalled();
+    let ready = false;
+    const readiness = waitForChartsReady(host).then(() => {
+      ready = true;
+    });
+    await vi.waitFor(() => expect(fixture.calls.creates).toBe(1));
+    expect(ready).toBe(false);
+    fixture.calls.resolve!();
+    await readiness;
+    expect([mask!.width, mask!.height]).toEqual([640, 360]);
+    expect([paint!.width, paint!.height]).toEqual([640, 360]);
+    expect(draw).toHaveBeenCalledWith(mask, 0, 0);
+    expect(applyChartPaintTracks(host, {}, 1)).toBe(true);
+    disposeChart(host);
+  });
+
+  it('samples mark In/Out on the lifecycle clock independently of data replay, backward and repeated seeks', async () => {
+    const { calls, snapshot, element, compiled } = markProviderFixture('test.mark-clocks');
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot], chartMarkAnimations: compiled });
+    await waitForChartsReady(host);
+    expect(calls.frozenHost).toBe(true);
+    calls.markPoses = [];
+    host.dataset.ografChartAnimationFrame = '0';
+    for (const markFrame of [20, 90, 20, 90])
+      renderChartAnimationAtFrame(host, element, 500, markFrame);
+    expect(calls.markPoses.map((sample) => sample.frame)).toEqual([0, 0, 0, 0]);
+    expect(calls.markPoses[0]!.poses).toMatchObject([
+      { x: -50, opacity: 0.5 },
+      { x: -75, opacity: 0.25 },
+    ]);
+    expect(calls.markPoses[1]!.poses).toMatchObject([
+      { x: 25, opacity: 0.5 },
+      { x: 12.5, opacity: 0.75 },
+    ]);
+    expect(calls.markPoses[2]).toEqual(calls.markPoses[0]);
+    expect(calls.markPoses[3]).toEqual(calls.markPoses[1]);
+    // Shader/media paint refreshes can advance their own clock without advancing this lifecycle.
+    setChartMarkAnimationFrame(host, 20);
+    delete host.dataset.ografChartAnimationFrame;
+    renderChartAnimationAtFrame(host, element, 1000);
+    expect(calls.markPoses.at(-1)).toEqual({ frame: 1000, poses: calls.markPoses[0]!.poses });
+    disposeChart(host);
+  });
+
+  it('retains the latest lifecycle sample while an asynchronous provider is mounting', async () => {
+    const { calls, snapshot, element, compiled } = markProviderFixture('test.mark-pending', true);
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot], chartMarkAnimations: compiled });
+    renderChartAnimationAtFrame(host, element, 3, 90);
+    await vi.waitFor(() => expect(calls.creates).toBe(1));
+    calls.resolve!();
+    await waitForChartsReady(host);
+    expect(calls.markPoses.at(-1)).toMatchObject({
+      frame: 3,
+      poses: [
+        { x: 25, opacity: 0.5 },
+        { x: 12.5, opacity: 0.75 },
+      ],
+    });
+    disposeChart(host);
+  });
+
+  it('updates and removes compiled mark curves without remounting or retaining stale curves', async () => {
+    const { calls, snapshot, element, compiled } = markProviderFixture('test.mark-updates');
+    const { host } = chartHost();
+    const options = { rendererPlugins: [snapshot], chartMarkAnimations: compiled };
+    mountChart(host, element, options);
+    await waitForChartsReady(host);
+    renderChartAnimationAtFrame(host, element, 0, 20);
+    const replacement = structuredClone(compiled);
+    replacement.in!.tracks.x![0]!.value = -200;
+    expect(
+      updateMountedChart(host, element, { ...options, chartMarkAnimations: replacement }),
+    ).toBe(true);
+    expect(calls.markPoses.at(-1)!.poses[0]).toMatchObject({ x: -100, opacity: 0.5 });
+    const without = structuredClone(element);
+    delete (without as { markAnimations?: unknown }).markAnimations;
+    expect(updateMountedChart(host, without, { rendererPlugins: [snapshot] })).toBe(true);
+    expect(calls.markPoses.at(-1)!.poses).toEqual([null, null]);
+    renderChartAnimationAtFrame(host, without, 0, 90);
+    expect(calls.markPoses.at(-1)!.poses).toEqual([null, null]);
+    expect(calls).toMatchObject({ creates: 1, updates: 2, disposes: 0 });
+    disposeChart(host);
+  });
+
+  it('keeps mark lifecycle sampling independent throughout deterministic data-morph history replay', async () => {
+    const { calls, snapshot, element, compiled } = markProviderFixture('test.mark-history');
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot], chartMarkAnimations: compiled });
+    await waitForChartsReady(host);
+    const change = (value: number) => ({
+      ...element,
+      data: {
+        ...element.data,
+        datasets: [{ ...element.data.datasets[0]!, data: [value, 35, 15, 8] }],
+      },
+    });
+    const history = [
+      { frame: 0, element, reset: true, skip: true },
+      { frame: 30, element: change(70) },
+      { frame: 35, element: change(90) },
+    ];
+    calls.frames = [];
+    calls.markPoses = [];
+    expect(renderChartAnimationHistoryAtFrame(host, history, 40, 90)).toBe(true);
+    expect(calls.frames).toEqual([
+      [31, 42],
+      [5, 70],
+      [5, 90],
+    ]);
+    for (const sample of calls.markPoses)
+      expect(sample.poses).toMatchObject([
+        { x: 25, opacity: 0.5 },
+        { x: 12.5, opacity: 0.75 },
+      ]);
+    const forward = structuredClone(calls.markPoses);
+    renderChartAnimationHistoryAtFrame(host, history, 15, 20);
+    calls.markPoses = [];
+    renderChartAnimationHistoryAtFrame(host, history, 40, 90);
+    expect(calls.markPoses).toEqual(forward);
+    disposeChart(host);
+  });
+
+  it('fails closed for missing compiled mark curves before creating or changing a provider', async () => {
+    const { calls, snapshot, element, compiled } = markProviderFixture('test.mark-missing');
+    const first = chartHost();
+    const createElement = vi.spyOn(first.host.ownerDocument, 'createElement');
+    expect(() => mountChart(first.host, element, { rendererPlugins: [snapshot] })).toThrow(
+      /compiled curves/,
+    );
+    expect(createElement).not.toHaveBeenCalled();
+    for (const incomplete of [{}, { in: compiled.in! }, { out: compiled.out! }]) {
+      expect(() =>
+        mountChart(chartHost().host, element, {
+          rendererPlugins: [snapshot],
+          chartMarkAnimations: incomplete,
+        }),
+      ).toThrow(/compiled curves/);
+    }
+    const without = structuredClone(element);
+    delete (without as { markAnimations?: unknown }).markAnimations;
+    expect(() =>
+      mountChart(chartHost().host, without, {
+        rendererPlugins: [snapshot],
+        chartMarkAnimations: compiled,
+      }),
+    ).toThrow(/compiled curves/);
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot], chartMarkAnimations: compiled });
+    await waitForChartsReady(host);
+    renderChartAnimationAtFrame(host, element, 0, 90);
+    expect(() => updateMountedChart(host, element, { rendererPlugins: [snapshot] })).toThrow(
+      /compiled curves/,
+    );
+    for (const incomplete of [{}, { in: compiled.in! }, { out: compiled.out! }]) {
+      expect(() =>
+        updateMountedChart(host, element, {
+          rendererPlugins: [snapshot],
+          chartMarkAnimations: incomplete,
+        }),
+      ).toThrow(/compiled curves/);
+    }
+    expect(() =>
+      updateMountedChart(host, without, {
+        rendererPlugins: [snapshot],
+        chartMarkAnimations: compiled,
+      }),
+    ).toThrow(/compiled curves/);
+    expect(calls).toMatchObject({ creates: 1, updates: 0, disposes: 0 });
+    renderChartAnimationAtFrame(host, element, 0, 90);
+    expect(calls.markPoses.at(-1)!.poses[0]).toMatchObject({ x: 25, opacity: 0.5 });
+    disposeChart(host);
+  });
+
+  it.each([
+    [
+      'NaN value',
+      (compiled: CompiledChartMarkAnimations) => {
+        compiled.in!.tracks.x![0]!.value = Number.NaN;
+      },
+    ],
+    [
+      'infinite value',
+      (compiled: CompiledChartMarkAnimations) => {
+        compiled.in!.tracks.x![0]!.value = Number.POSITIVE_INFINITY;
+      },
+    ],
+    [
+      'duplicate key frames',
+      (compiled: CompiledChartMarkAnimations) => {
+        compiled.in!.tracks.x![1]!.frame = 0;
+      },
+    ],
+    [
+      'unknown easing',
+      (compiled: CompiledChartMarkAnimations) => {
+        compiled.in!.tracks.x![0]!.easing = 'untrusted-easing' as never;
+      },
+    ],
+    [
+      'negative start',
+      (compiled: CompiledChartMarkAnimations) => {
+        compiled.in!.startFrame = -1;
+      },
+    ],
+  ] as const)(
+    'rejects %s in compiled mark curves before executing the renderer',
+    (label, alter) => {
+      const { calls, snapshot, element, compiled } = markProviderFixture(
+        `test.mark-invalid-${label.toLowerCase().replaceAll(' ', '-')}`,
+      );
+      alter(compiled);
+      const { host } = chartHost();
+      expect(() =>
+        mountChart(host, element, { rendererPlugins: [snapshot], chartMarkAnimations: compiled }),
+      ).toThrow(/invalid compiled/);
+      expect(host.appendChild).not.toHaveBeenCalled();
+      expect(calls).toMatchObject({ imports: 0, creates: 0, updates: 0 });
+    },
+  );
+
   it('requires a provider before creating any chart host or canvas', () => {
     const { host } = chartHost();
     const createElement = vi.spyOn(host.ownerDocument, 'createElement');
     expect(() => mountChart(host, createChartElement())).toThrow(/Choose a chart renderer plugin/);
     expect(createElement).not.toHaveBeenCalled();
     expect(host.appendChild).not.toHaveBeenCalled();
+  });
+  it('does not silently apply new chart options to a legacy pinned renderer', () => {
+    const { snapshot, element } = providerFixture('test.legacy-features');
+    const { host } = chartHost();
+    expect(() =>
+      mountChart(
+        host,
+        { ...element, presentation: { maxBarThickness: 40 } },
+        { rendererPlugins: [snapshot] },
+      ),
+    ).toThrow('does not support presentation-v1');
+    expect(host.appendChild).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid canonical updates without touching the currently on-air provider', async () => {
+    const fixture = providerFixture('test.atomic-canonical-update');
+    const snapshot = createRendererPluginSnapshot({
+      ...fixture.snapshot,
+      manifest: {
+        ...fixture.snapshot.manifest,
+        chartFeatures: ['canonical-data-v1', 'presentation-v1'],
+      },
+    });
+    const element = {
+      ...fixture.element,
+      provider: {
+        id: snapshot.manifest.id,
+        version: snapshot.manifest.version,
+        sha256: snapshot.sha256,
+      },
+    };
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    await waitForChartsReady(host);
+    const invalid = {
+      ...element,
+      data: {
+        ...element.data,
+        mode: 'percentages' as const,
+        rows: [{ id: 'one', label: 'One', value: 90 }],
+      },
+    };
+    expect(() => updateMountedChart(host, invalid, { rendererPlugins: [snapshot] })).toThrow(
+      'missing 10%',
+    );
+    expect(fixture.calls).toMatchObject({ updates: 0, disposes: 0 });
+    renderChartAnimationAtFrame(host, element, 9);
+    expect(fixture.calls.frames.at(-1)).toEqual([9, element.data.datasets[0]!.data[0]]);
+    disposeChart(host);
+  });
+
+  it('replays the same event history after forward/backward seeks, including rapid interruption and skipped Takes', async () => {
+    const { calls, snapshot, element } = providerFixture('test.morph-history');
+    const { host } = chartHost();
+    mountChart(host, element, { rendererPlugins: [snapshot] });
+    await waitForChartsReady(host);
+    const change = (value: number) => ({
+      ...element,
+      data: {
+        ...element.data,
+        datasets: [{ ...element.data.datasets[0]!, data: [value, 35, 15, 8] }],
+      },
+    });
+    const history = [
+      { frame: 0, element, reset: true, skip: true },
+      { frame: 30, element: change(70) },
+      { frame: 35, element: change(90) },
+    ];
+    calls.frames = [];
+    expect(renderChartAnimationHistoryAtFrame(host, history, 40)).toBe(true);
+    const forward = [...calls.frames];
+    expect(forward).toEqual([
+      [31, 42],
+      [5, 70],
+      [5, 90],
+    ]);
+    renderChartAnimationHistoryAtFrame(host, history, 15);
+    calls.frames = [];
+    renderChartAnimationHistoryAtFrame(host, history, 40);
+    expect(calls.frames).toEqual(forward);
+    expect(calls.resets).toBe(3);
+    disposeChart(host);
   });
   it('loads pinned code once, keeps the latest seek/data during loading, and disposes each instance', async () => {
     const { calls, snapshot, element } = providerFixture('test.latest-data');

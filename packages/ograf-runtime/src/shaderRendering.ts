@@ -129,6 +129,9 @@ void main() {
   ografFragmentColor = mix(ografInput, ografEffect, clamp(ografEffectOpacity, 0.0, 1.0));`
       : 'ografFragmentColor.a *= texture(ografCoverageSampler, gl_FragCoord.xy / iResolution.xy).a;'
   }
+  // Keep shader/effect calculations straight-alpha, then associate RGB only for presentation.
+  ografFragmentColor = clamp(ografFragmentColor, 0.0, 1.0);
+  ografFragmentColor.rgb *= ografFragmentColor.a;
 }
 `;
 }
@@ -168,7 +171,7 @@ export function createShaderRenderer(
   const gl = canvas.getContext('webgl2', {
     alpha: true,
     antialias: false,
-    premultipliedAlpha: false,
+    premultipliedAlpha: true,
     preserveDrawingBuffer: true,
     depth: false,
     stencil: false,

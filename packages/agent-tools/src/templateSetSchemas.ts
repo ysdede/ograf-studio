@@ -1,6 +1,89 @@
 import * as z from 'zod/v4';
+import { transitionLogicErrors } from '@ograf-editor/scene-model';
+
+/** Definitions cross the JSON bridge; reject oversized or lossy values before domain validation. */
+const transitionLogicDefinition = z
+  .record(z.string(), z.unknown())
+  .superRefine((definition, context) => {
+    let count = 0;
+    const ancestors = new Set<object>();
+    const visit = (value: unknown, depth: number): boolean => {
+      if (++count > 32768 || depth > 32) return false;
+      if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+      if (typeof value === 'number') return Number.isFinite(value);
+      if (typeof value !== 'object' || ancestors.has(value)) return false;
+      if (
+        !Array.isArray(value) &&
+        Object.getPrototypeOf(value) !== Object.prototype &&
+        Object.getPrototypeOf(value) !== null
+      )
+        return false;
+      ancestors.add(value);
+      const valid = Object.values(value).every((child) => visit(child, depth + 1));
+      ancestors.delete(value);
+      return valid;
+    };
+    if (!visit(definition, 0)) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'Transition Logic must be JSON-safe, with at most 32768 values and 32 nested levels.',
+      });
+      return;
+    }
+    if (new TextEncoder().encode(JSON.stringify(definition)).byteLength > 1024 * 1024) {
+      context.addIssue({ code: 'custom', message: 'Transition Logic must not exceed 1 MiB.' });
+      return;
+    }
+    for (const message of transitionLogicErrors(definition))
+      context.addIssue({ code: 'custom', message });
+  });
 
 const id = z.string().min(1);
+const settingKey = z.enum([
+  'width',
+  'height',
+  'frameRate',
+  'backgroundColor',
+  'supportsRealTime',
+  'supportsNonRealTime',
+  'updateTransitionFrames',
+  'updateInterruption',
+  'layout.showRulers',
+  'layout.showActionSafe',
+  'layout.showTitleSafe',
+  'layout.showCenterMarker',
+  'layout.dimOutsideCanvas',
+  'layout.snappingEnabled',
+  'layout.snapToGrid',
+  'layout.snapToGuides',
+  'layout.snapToLayers',
+  'layout.gridSize',
+  'layout.snapThreshold',
+  'layout.boundsMode',
+  'layout.overflowPreview',
+]);
+const brandToken = z
+  .object({
+    id,
+    key: id,
+    name: id,
+    type: z.enum(['color', 'number', 'text', 'font-family', 'font-weight']),
+    value: z.union([z.string(), z.number()]),
+    description: z.string().default(''),
+  })
+  .strict();
+const styleKind = z.enum(['typography', 'background']);
+const styleData = z.record(z.string(), z.unknown());
+const brandKit = z
+  .object({
+    name: id,
+    tokens: z.array(brandToken).max(1024),
+    typography: z.array(styleData).max(256).optional(),
+    backgrounds: z.array(styleData).max(256).optional(),
+    defaultBackgroundStyleId: id.nullable().optional(),
+  })
+  .strict();
 const position = {
   targetTemplateId: id.nullable().optional(),
   side: z.enum(['before', 'after']).default('after'),
@@ -23,6 +106,82 @@ const layout = z
   })
   .strict();
 export const templateSetOperationSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('set_transition_logic'),
+      definition: transitionLogicDefinition
+        .nullable()
+        .describe(
+          'Definition/null. v5: recipe incomingAnimation/outgoingAnimation (template/builtin/plugin), pinned animationPresetPlugins; reads v1–v4. Nonshared content moves; shared objects morph. Admission guards/defaults/precedence retained. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore.',
+        ),
+    })
+    .strict(),
+  z.object({ type: z.literal('upsert_brand_style'), kind: styleKind, style: styleData }).strict(),
+  z.object({ type: z.literal('remove_brand_style'), kind: styleKind, styleId: id }).strict(),
+  z
+    .object({
+      type: z.literal('set_brand_style_override'),
+      kind: styleKind,
+      templateId: id,
+      styleId: id,
+      override: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('apply_typography'),
+      layerIds: z.array(id).min(1).max(100),
+      presetId: id.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('reset_typography_property'),
+      layerId: id,
+      property: z.enum([
+        'fontFamily',
+        'fontSize',
+        'fontWeight',
+        'lineHeight',
+        'letterSpacing',
+        'textAlign',
+        'textTransform',
+      ]),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('set_background_style'),
+      styleId: id.nullable(),
+      asDefault: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('set_background_paint'),
+      paint: z.union([z.string(), styleData, z.null()]),
+    })
+    .strict(),
+  z.object({ type: z.literal('reset_background') }).strict(),
+  z
+    .object({
+      type: z.literal('set_setting_override'),
+      templateId: id,
+      key: settingKey,
+      override: z.boolean(),
+    })
+    .strict(),
+  z.object({ type: z.literal('set_brand_kit'), brandKit }).strict(),
+  z.object({ type: z.literal('upsert_brand_token'), token: brandToken }).strict(),
+  z.object({ type: z.literal('remove_brand_token'), tokenId: id }).strict(),
+  z
+    .object({
+      type: z.literal('set_brand_token_override'),
+      templateId: id,
+      tokenId: id,
+      override: z.boolean(),
+    })
+    .strict(),
   z.object({ type: z.literal('create'), name: id.optional() }).strict(),
   z.object({ type: z.literal('new_template'), ...position }).strict(),
   z.object({ type: z.literal('duplicate_template'), templateId: id }).strict(),

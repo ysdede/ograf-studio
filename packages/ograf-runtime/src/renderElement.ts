@@ -18,6 +18,7 @@ import {
   type Element,
   type LayerAnimationTracks,
   type Paint,
+  type CompiledChartMarkAnimations,
   type LayerEffects,
 } from '@ograf-editor/scene-model';
 import type { CompiledLayer } from '@ograf-editor/ograf-types';
@@ -66,8 +67,10 @@ import {
 import { resolveMediaTimelinePosition } from './mediaTimeline';
 import {
   disposeChart,
+  applyChartPaintTracks,
   mountChart,
   renderChartAnimationAtFrame,
+  setChartMarkAnimationFrame,
   updateMountedChart,
   waitForChartsReady,
   type RuntimeRendererPluginSnapshot,
@@ -76,19 +79,44 @@ import {
   mountTextAnimationContent,
   mountStaticTextRuns,
   renderTextAnimationAtFrame,
+  applyTextAnimationGradient,
+  measureTextAnimationLayout,
+  refreshTextAnimationGradient,
+  setTextAnimationPrevious,
 } from './textAnimationRendering';
 import { normalizeTextAnimation } from '@ograf-editor/scene-model';
 import { rememberBackdropElement } from './backdropEffectRendering';
+import { prepareModifierTextElement } from './modifierTextRendering';
+import {
+  disposeTextCrawl,
+  mountTextCrawl,
+  renderTextCrawlAtTime,
+  textCrawlPaintTargets,
+} from './textCrawlRendering';
+import { normalizeClockTimerSettings } from '@ograf-editor/scene-model';
+import {
+  clockTimerTextAnimationAtTime,
+  clockTimerStateAtTime,
+  resolveClockTimerText,
+} from './clockTimerRuntime';
 
 interface MountedTextFit {
   observer?: ResizeObserver;
   fontSet?: FontFaceSet;
   onFontsLoaded?: () => void;
   probe?: FullTextLayoutProbe;
+  inputs?: {
+    width: number;
+    height: number;
+    stroke: number;
+    document: Document;
+    fontStatus: FontFaceSetLoadStatus | undefined;
+  };
 }
 
 const textFits = new WeakMap<HTMLElement, MountedTextFit>();
 const textFitCallbacks = new WeakMap<HTMLElement, () => void>();
+const clockContentOptions = new WeakMap<HTMLElement, ElementContentRenderOptions>();
 interface MountedLottie {
   container: HTMLElement;
   element: Extract<Element, { type: 'lottie' }>;
@@ -134,6 +162,7 @@ export interface ElementContentRenderOptions {
   requiresImageAlpha?: boolean;
   frameRate?: number;
   rendererPlugins?: readonly RuntimeRendererPluginSnapshot[] | undefined;
+  chartMarkAnimations?: CompiledChartMarkAnimations | undefined;
 }
 
 function constrainLottieBackingSize(
@@ -478,6 +507,7 @@ export function findFittedFontSize(options: {
 
 /** Disconnects text-fitting observation before a renderer discards a content host. */
 export function disposeElementContent(container: HTMLElement): void {
+  disposeTextCrawl(container);
   disposeCroppedImage(container);
   if (typeof container.querySelectorAll === 'function') {
     for (const audio of container.querySelectorAll('audio')) audio.pause();
@@ -528,16 +558,22 @@ export function applyAnimatedPaint(
   applyShaderPaintTracks(outerHost, tracks, frame);
   if (applyPatternPaint(container, tracks, frame)) return;
   const renderHost = shaderPaintBaseHost(outerHost) ?? outerHost;
+  if (applyChartPaintTracks(renderHost, tracks, frame)) return;
   const serialized = renderHost.dataset?.ografBasePaint;
   const content = renderHost.firstElementChild as HTMLElement | null;
   if (!content) return;
   if (serialized) {
     const paint = JSON.parse(serialized) as Paint;
-    const fillHost = content.querySelector<HTMLElement>('[data-ograf-path-fill]') ?? content;
     const background = paintToCss(getPaintAtFrame(paint, tracks, frame));
-    // The background shorthand resets background-clip, turning gradient text into a filled box.
-    if (isGradientPaint(paint)) fillHost.style.backgroundImage = background;
-    else fillHost.style.background = background;
+    for (const fillHost of textCrawlPaintTargets(renderHost) ?? [
+      content.querySelector<HTMLElement>('[data-ograf-path-fill]') ?? content,
+    ]) {
+      // The background shorthand resets background-clip, turning gradient text into a filled box.
+      if (isGradientPaint(paint)) {
+        if (!applyTextAnimationGradient(fillHost, background))
+          fillHost.style.backgroundImage = background;
+      } else fillHost.style.background = background;
+    }
   }
   const strokeTrack = tracks.strokeWidth ?? [];
   if (strokeTrack.length > 0) {
@@ -547,6 +583,10 @@ export function applyAnimatedPaint(
       getTrackValueAtFrame(strokeTrack, frame, fallback),
     )}px`;
     content.style.paintOrder = 'stroke fill';
+    for (const copy of textCrawlPaintTargets(renderHost) ?? []) {
+      copy.style.webkitTextStrokeWidth = content.style.webkitTextStrokeWidth;
+      copy.style.paintOrder = 'stroke fill';
+    }
     textFitCallbacks.get(renderHost)?.();
   }
 }
@@ -580,6 +620,16 @@ export function renderElementContent(
   frameIndex = 0,
   options: ElementContentRenderOptions = {},
 ): void {
+  if (element.type === 'text' && element.clock) {
+    clockContentOptions.set(container, options);
+    element = resolveClockTimerText(
+      element,
+      clockTimerStateAtTime(
+        normalizeClockTimerSettings(element.clock),
+        (frameIndex * 1000) / Math.max(1, options.frameRate ?? 25),
+      ).valueMs,
+    );
+  }
   rememberBackdropElement(container, element);
   if (options.frameRate !== undefined) {
     container.dataset.ografFrameRate = String(Math.max(1, options.frameRate));
@@ -675,6 +725,8 @@ export function renderElementContent(
       }
       case 'text': {
         const content = document.createElement('div');
+        content.dataset.ografModifierText = 'true';
+        content.dataset.ografTextBaseline = String(element.baselineShift);
         applyContentBaseStyle(content);
         const fill = element.fill ?? element.color;
         content.style.color = typeof fill === 'string' ? fill : 'transparent';
@@ -694,7 +746,7 @@ export function renderElementContent(
         content.style.textTransform = element.textTransform;
         content.dir = element.direction;
         if (element.language.trim()) content.lang = element.language.trim();
-        const squeeze = element.autoFit === 'squeeze';
+        const squeeze = element.autoFit === 'squeeze' && !element.crawl;
         content.style.display = squeeze ? 'block' : 'flex';
         content.style.flexDirection = squeeze ? '' : 'column';
         content.style.justifyContent = squeeze
@@ -750,11 +802,17 @@ export function renderElementContent(
           mountStaticTextRuns(content, element);
         } else content.textContent = element.content;
         container.appendChild(content);
+        if (isGradientPaint(fill)) applyTextAnimationGradient(content, paintToCss(fill));
         renderTextAnimationAtFrame(container, element, frameIndex);
+        if (element.crawl) {
+          mountTextCrawl(container, content, element);
+          renderTextAnimationAtFrame(container, element, frameIndex);
+        }
         if (
-          element.autoFit === 'shrink-to-fit' ||
-          element.autoFit === 'fit-to-width' ||
-          element.autoFit === 'squeeze'
+          !element.crawl &&
+          (element.autoFit === 'shrink-to-fit' ||
+            element.autoFit === 'fit-to-width' ||
+            element.autoFit === 'squeeze')
         ) {
           const fitMode = element.autoFit;
           const mounted: MountedTextFit = {};
@@ -766,25 +824,49 @@ export function renderElementContent(
           );
           const fit = () => {
             if (textFitCallbacks.get(container) !== fit) return;
-            if (container.clientWidth <= 0 || container.clientHeight <= 0) return;
+            const boxWidth = container.clientWidth,
+              boxHeight = container.clientHeight;
+            if (boxWidth <= 0 || boxHeight <= 0) return;
+            const currentStrokeWidth = Number.parseFloat(content.style.webkitTextStrokeWidth);
+            const strokeExpansion = Math.max(
+              0,
+              Number.isFinite(currentStrokeWidth) ? currentStrokeWidth : element.strokeWidth,
+            );
+            const owner = container.ownerDocument;
+            const inputs = {
+              width: boxWidth,
+              height: boxHeight,
+              stroke: strokeExpansion,
+              document: owner,
+              fontStatus: owner.fonts?.status,
+            };
+            const previous = mounted.inputs;
+            // Compiled text retains a stroke-width track even at a constant zero. Its paint
+            // pass calls this function every frame; only changed geometry, stroke or fonts
+            // can require the binary search and synchronous browser text measurements.
+            if (
+              previous &&
+              previous.width === inputs.width &&
+              previous.height === inputs.height &&
+              previous.stroke === inputs.stroke &&
+              previous.document === inputs.document &&
+              previous.fontStatus === inputs.fontStatus
+            )
+              return;
             if (element.content.length === 0) {
               content.style.fontSize = `${element.fontSize}px`;
               content.style.transform = 'none';
               content.dataset.ografAppliedFontSize = String(element.fontSize);
               content.dataset.ografFitRatio = '1';
               content.dataset.ografFitDegenerate = 'false';
+              mounted.inputs = inputs;
               return;
             }
-            const currentStrokeWidth = Number.parseFloat(content.style.webkitTextStrokeWidth);
-            const strokeExpansion = Math.max(
-              0,
-              Number.isFinite(currentStrokeWidth) ? currentStrokeWidth : element.strokeWidth,
-            );
             const probe = mounted.probe!;
             probe.resize(container.clientWidth, container.clientHeight);
             probe.content.style.webkitTextStrokeWidth = content.style.webkitTextStrokeWidth;
             if (fitMode === 'squeeze') {
-              const bounds = probe.measure();
+              const bounds = measureTextAnimationLayout(probe.content, () => probe.measure());
               const result = calculateTextSqueezeScale({
                 boxWidth: container.clientWidth,
                 boxHeight: container.clientHeight,
@@ -797,6 +879,8 @@ export function renderElementContent(
               content.dataset.ografFitDegenerate = String(result.degenerate);
               content.dataset.ografSqueezeScaleX = String(result.scaleX);
               content.dataset.ografSqueezeScaleY = String(result.scaleY);
+              mounted.inputs = inputs;
+              refreshTextAnimationGradient(content);
               return;
             }
             // Stroke is centered on glyph edges. Reserve its inset instead of clipping it at x=0.
@@ -805,7 +889,7 @@ export function renderElementContent(
             const boundsAtSize = (fontSize: number) => {
               probe.content.style.fontSize = `${fontSize}px`;
               probe.content.style.padding = `${strokeExpansion / 2}px`;
-              let bounds = probe.measure();
+              let bounds = measureTextAnimationLayout(probe.content, () => probe.measure());
               if (fitMode === 'fit-to-width' && bounds.height > 0) {
                 // A proportional line box can be shorter than the font's ascent/descent.
                 // Reserve that overhang inside the clipping box, preserving baselineShift.
@@ -824,7 +908,7 @@ export function renderElementContent(
                   );
                   probe.content.style.paddingBottom = `${strokeExpansion / 2 + overhang}px`;
                 }
-                bounds = probe.measure();
+                bounds = measureTextAnimationLayout(probe.content, () => probe.measure());
               }
               return bounds;
             };
@@ -862,6 +946,8 @@ export function renderElementContent(
               content.dataset.ografShrinkRatio = String(result.ratio);
               content.dataset.ografShrinkDegenerate = String(result.degenerate || !finalFits);
             }
+            mounted.inputs = inputs;
+            refreshTextAnimationGradient(content);
           };
           textFitCallbacks.set(container, fit);
           textFits.set(container, mounted);
@@ -872,9 +958,12 @@ export function renderElementContent(
             mounted.observer = observer;
           }
           if (typeof document !== 'undefined' && document.fonts) {
-            const onFontsLoaded = () => fit();
+            const onFontsLoaded = () => {
+              delete mounted.inputs;
+              fit();
+            };
             document.fonts.addEventListener('loadingdone', onFontsLoaded);
-            void document.fonts.ready.then(fit);
+            void document.fonts.ready.then(onFontsLoaded);
             mounted.fontSet = document.fonts;
             mounted.onFontsLoaded = onFontsLoaded;
           }
@@ -1187,8 +1276,32 @@ export function renderAnimatedElementAtTime(
   container: HTMLElement,
   element: Element,
   elapsedMs: number,
-  options: { playing?: boolean } = {},
+  options: { playing?: boolean; chartMarkFrame?: number } = {},
 ): void {
+  if (element.type === 'chart' && options.chartMarkFrame !== undefined)
+    setChartMarkAnimationFrame(container, options.chartMarkFrame);
+  if (element.type === 'text' && element.clock) {
+    const frameRate = Math.max(1, Number(container.dataset.ografFrameRate) || 25);
+    const resolved = resolveClockTimerText(
+      element,
+      clockTimerStateAtTime(normalizeClockTimerSettings(element.clock), elapsedMs).valueMs,
+    );
+    const { frame, previous } = clockTimerTextAnimationAtTime(element, elapsedMs, frameRate);
+    if (container.dataset.ografRenderedElement !== JSON.stringify(resolved))
+      renderElementContent(
+        container,
+        resolved,
+        frame,
+        clockContentOptions.get(container) ?? { frameRate },
+      );
+    container.dataset.ografTextAnimationFrame = String(frame);
+    setTextAnimationPrevious(container, previous);
+    renderTextAnimationAtFrame(container, resolved, frame);
+    renderTextCrawlAtTime(container, elapsedMs);
+    if (renderMediaPaintAtTime(container, elapsedMs, options.playing)) return;
+    renderShaderPaintAtTime(container, elapsedMs);
+    return;
+  }
   if (renderMediaPaintAtTime(container, elapsedMs, options.playing)) return;
   if (renderShaderPaintAtTime(container, elapsedMs)) return;
   if (element.type === 'chart') {
@@ -1197,8 +1310,16 @@ export function renderAnimatedElementAtTime(
     return;
   }
   if (element.type === 'text') {
+    renderTextCrawlAtTime(container, elapsedMs);
     const frameRate = Math.max(1, Number(container.dataset.ografFrameRate) || 25);
-    renderTextAnimationAtFrame(container, element, (elapsedMs / 1000) * frameRate);
+    // Data updates/custom actions own Text FX replay time, independently of continuous travel.
+    // Match shader/media text: a crawl tick must not overwrite that explicitly sampled pose.
+    const replayFrame = element.crawl ? Number(container.dataset.ografTextAnimationFrame) : NaN;
+    renderTextAnimationAtFrame(
+      container,
+      element,
+      Number.isFinite(replayFrame) ? replayFrame : (elapsedMs / 1000) * frameRate,
+    );
     return;
   }
   if (element.type === 'shader') {
@@ -1277,7 +1398,10 @@ export function resolveBoundElement(
   data: Record<string, unknown>,
   effect?: RuntimeVisualRuleEffect | null,
 ): Element {
-  return resolveVisualRuleElement(layer, data, resolveLayerBindingElement(layer, data), effect);
+  return prepareModifierTextElement(
+    resolveVisualRuleElement(layer, data, resolveLayerBindingElement(layer, data), effect),
+    layer.modifiers,
+  );
 }
 
 /** Bindings, then visual rules, for effect parameters and the drop shadow colour. */

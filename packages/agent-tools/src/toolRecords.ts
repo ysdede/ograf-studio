@@ -1,8 +1,10 @@
+import { coordinatedExportFile } from './coordinatedExportFile';
 import {
   getShaderAnimatableProperties,
   shaderAnimationPropertySpec,
 } from '@ograf-editor/scene-model';
 import { templateSetOperationSchema } from './templateSetSchemas';
+import { livePlayoutOperationSchema } from './playoutSchemas';
 import {
   getElementShaderPaint,
   getElementShaderPaints,
@@ -36,6 +38,10 @@ import {
   effectProperty,
   effectEnabled,
   effectParams,
+  MODIFIER_CATALOG,
+  MODIFIER_TYPES,
+  getLayerModifiers,
+  numericModifierProperties,
   patternRows,
   patternRowOffset,
   PATTERN_PRESETS,
@@ -58,6 +64,7 @@ import {
   intersectConvexPolygons,
   inspectLottieAnimationData,
   inspectShaderElement,
+  inspectDataFieldUsage,
   MAX_SHADER_IMAGE_BYTES,
   MAX_SHADER_SOURCE_BYTES,
   LOTTIE_READY_TIMEOUT_MS,
@@ -69,6 +76,7 @@ import {
   finalizeDesignQaReport,
   transformBoundsPolygon,
   TRANSFORM_ANIMATION_PROPERTIES,
+  TRANSITION_LOGIC_VERSION,
   valueAtSourcePath,
   type Composition,
   type DesignQaFinding,
@@ -76,6 +84,7 @@ import {
 } from '@ograf-editor/scene-model';
 import JSZip from 'jszip';
 import { writeTemplateFiles } from './projectFiles';
+import { decodeTemplateSetArchive } from './templateSetFiles';
 import {
   projectThumbnailFrame,
   thumbnailRenderProject,
@@ -149,6 +158,7 @@ const SHADER_PAINT_CAPABILITIES = {
     'image',
     'image-sequence',
     'lottie',
+    'chart',
   ],
   shape:
     'Shader RGBA is multiplied by the object shape or source alpha; original media colors are replaced. Text outlines can use an independent strokePaint shader clipped by native glyph stroke alpha. One independent embedded image may be sampled through iChannel0; the shader cannot sample the painted object, lower layers or external broadcast video.',
@@ -211,20 +221,44 @@ const SHADER_PAINT_CAPABILITIES = {
   },
 };
 
+const WEBCAM_PREVIEW_CAPABILITIES = {
+  ui: 'Camera Settings beside Start webcam in Live tag controls and Canvas Layout > Presentation background > Webcam.',
+  activation:
+    'Opening settings does not start capture or request camera permission. Start webcam is the explicit permission and capture action; MCP does not activate or configure the local camera.',
+  capture:
+    'Requested resolution and FPS are session preferences. Save settings before Start stores them without capture; Apply while running uses constraints on the existing shared video track. Actual resolution and FPS are read back from the track and can differ from requested values. A shared or busy camera may restrict switching to a larger capture format.',
+  nativeConstraints:
+    'Apply serializes resolution/FPS constraints before image-control constraints on the same track. Actual values come from getSettings(); getConstraints() describes requests and is not proof of camera output. If a later phase fails, attempt to restore prior capture/image settings and report current actual values and any restoration error.',
+  imageControls:
+    'Show only image controls advertised by this browser and camera, using their supported ranges and modes. Exposure time, focus distance and color temperature require the matching manual mode when that mode control is advertised. Missing capabilities do not imply support; basic resolution/FPS preferences remain available.',
+  sharedStream:
+    'Live tags and the editor-only Webcam presentation background share one local camera stream. Applying settings affects both consumers. Stopping either consumer leaves the other running.',
+  failure:
+    'Rejected constraints keep the active stream and last accepted preferences; show the error and current actual values. Stop and camera switches invalidate stale settings results.',
+  reset:
+    'Reset clears requested resolution/FPS and restores readable image-control values captured when the current stream started. It is not a camera factory reset. Switching cameras keeps resolution/FPS preferences and clears camera-specific image preferences.',
+  persistence:
+    'Camera selection, settings and footage are session-only. They never enter saved .ogs source or exported packages. Exported live tags still require the target renderer source hook.',
+};
+
 const MEDIA_PAINT_CAPABILITIES = {
   type: 'media',
-  authoring: 'Use add_media_cue/update_media_cue and cue.visual.targetLayerId.',
+  authoring:
+    'Use add_media_cue/update_media_cue and cue.visual.targetLayerId for cue-driven media. A chart with mark-paint-v1 may also use an ordinary element.fill MediaPaint.',
   semantics:
-    'Runtime materialization of a Media Cue video/live source clipped by its target layer geometry. Audio stays on the nonvisual cue track. Do not author a standalone media paint.',
+    'A video/live source is clipped by the target geometry. Chart fills use provider-supplied mark coverage, preserving axes, text, outlines and labels. Audio stays on the nonvisual cue track; paint stays muted.',
+  shape:
+    '{type:"media",source:{kind:"clip",src}|{kind:"live",tag,fallback?},fit:"cover"|"contain"|"fill",positionX:0..1,positionY:0..1,loop:boolean,speed:0.1..16,offsetMs:nonnegative,trimEndMs:null|greater-than-offset,timelineStartMs:nonnegative,muted:true}',
   assetImport:
-    'Import MP4/WebM or MP3/WAV/OGG through Resources > Media or ograf_import_asset, then use asset:<id> in a cue clip source.',
+    'Import MP4/WebM or MP3/WAV/OGG through Resources > Media or ograf_import_asset. Paint clip sources must reference video media; audio stays on cues. Use asset:<id> for imported clips or fallback images.',
   timing:
-    'Media Cue owns trigger, trim, loop, speed, volume, mute, retrigger and source transition. Initial runtime is real-time-only.',
+    'Media Cue owns cue-driven trigger/retrigger/source transition and audio. Direct paint uses its existing trim/loop/speed/timeline fields. Media paint remains real-time-only; live source readiness and ZeroDensityHTML requirements are unchanged.',
   liveTag: {
     element: 'zd-ograf-media',
     version: 1,
     sourceAttribute: 'data-source-tag',
     manifestEngineRequirement: 'ZeroDensityHTML >= 1.0',
+    webcamPreview: WEBCAM_PREVIEW_CAPABILITIES,
   },
 };
 
@@ -259,6 +293,7 @@ const CAPABILITY_SECTION_KEYS: Record<CapabilitySection, readonly string[]> = {
     'masking',
     'tiling',
     'composableEffects',
+    'modifiers',
     'mediaCues',
     'cropping',
   ],
@@ -782,6 +817,8 @@ function inspectComposition(composition: Composition) {
             ),
           }
         : {}),
+      modifiers: getLayerModifiers(layer),
+      modifierAnimationProperties: numericModifierProperties(layer),
       effectStack: getEffectStack(layer.effects).map((e) => ({
         ...e,
         enabled: effectEnabled(e, layer.effects),
@@ -806,7 +843,7 @@ function inspectComposition(composition: Composition) {
       motionPath: layer.motionPath,
       semantics: layer.semantics,
       designTokenBindings: layer.designTokenBindings,
-      componentLink: layer.componentLink,
+      componentLink: componentLinkSummary(layer.componentLink),
       runtimeCollectionId:
         composition.runtimeCollections.find((collection) =>
           collection.prototypeLayerIds.includes(layer.id),
@@ -829,8 +866,21 @@ function inspectComposition(composition: Composition) {
     components: composition.components.map((component) => ({
       id: component.id,
       name: component.name,
+      scope: component.scope ?? 'local',
       layerCount: component.layers.length,
       fieldCount: component.dataFields.length,
+      sourceLayers: component.layers.map((layer) => ({
+        id: layer.id,
+        name: layer.name,
+        kind: layer.element.type,
+      })),
+      sourceFields: component.dataFields.map((field) => ({
+        id: field.id,
+        key: field.key,
+        type: field.type,
+      })),
+      assetCount: component.resources?.length ?? 0,
+      patternCount: component.patterns?.length ?? 0,
       linkedInstanceCount: new Set(
         composition.layers
           .filter((layer) => layer.componentLink?.componentId === component.id)
@@ -957,7 +1007,7 @@ function projectSnapshotProjection(
             projectedLayer.autoLayout = layer.autoLayout;
             projectedLayer.semantics = layer.semantics;
             projectedLayer.designTokenBindings = layer.designTokenBindings;
-            projectedLayer.componentLink = layer.componentLink;
+            projectedLayer.componentLink = componentLinkSummary(layer.componentLink);
             projectedLayer.bindings = layer.bindings;
             projectedLayer.binding = layer.bindings[0] ?? null;
             projectedLayer.animationPresets = layer.animationPresets;
@@ -965,6 +1015,7 @@ function projectSnapshotProjection(
           if (sections.has('elements')) {
             projectedLayer.element = layer.element;
             projectedLayer.effects = layer.effects;
+            projectedLayer.modifiers = layer.modifiers ?? [];
           }
           if (sections.has('tracks') && tracksMode !== 'none') {
             if (tracksMode === 'full') {
@@ -1016,8 +1067,19 @@ function projectSnapshotProjection(
         projectedComposition.components = composition.components.map((component) => ({
           id: component.id,
           name: component.name,
+          scope: component.scope ?? 'local',
           layerCount: component.layers.length,
           fieldCount: component.dataFields.length,
+          sourceLayers: component.layers.map((layer) => ({
+            id: layer.id,
+            name: layer.name,
+            kind: layer.element.type,
+          })),
+          sourceFields: component.dataFields.map((field) => ({
+            id: field.id,
+            key: field.key,
+            type: field.type,
+          })),
         }));
       }
       return projectedComposition;
@@ -1067,6 +1129,7 @@ function generatedOperationResults(
         'runtime-collection',
         'pattern',
         'effect',
+        'modifier',
         'media-cue',
       ].includes(generated.kind)
     ) {
@@ -1079,6 +1142,24 @@ function generatedOperationResults(
       type: operation?.type ?? generated.kind,
       id: generated.id,
     };
+    if (generated.kind === 'modifier') {
+      const layer = project.compositions
+        .flatMap((composition) => composition.layers)
+        .find((candidate) =>
+          getLayerModifiers(candidate).some((entry) => entry.id === generated.id),
+        );
+      const modifier = layer && getLayerModifiers(layer).find((entry) => entry.id === generated.id);
+      return [
+        {
+          ...base,
+          layerId: layer?.id,
+          name: modifier?.name,
+          properties: layer
+            ? numericModifierProperties({ modifiers: modifier ? [modifier] : [] })
+            : [],
+        },
+      ];
+    }
     if (generated.kind === 'effect') {
       const layer = project.compositions
         .flatMap((c) => c.layers)
@@ -1231,12 +1312,73 @@ function generatedOperationResults(
   });
 }
 
+/** Compact scene reads expose inheritance controls without repeating cached layer snapshots. */
+function componentLinkSummary(link: Composition['layers'][number]['componentLink']) {
+  if (!link) return null;
+  return {
+    componentId: link.componentId,
+    instanceId: link.instanceId,
+    sourceLayerId: link.sourceLayerId,
+    overridePaths: link.overridePaths ?? [],
+    fieldIds: link.fieldIds ?? {},
+    fieldOverridePaths: link.fieldOverridePaths ?? {},
+    ...(link.offset ? { offset: link.offset } : {}),
+  };
+}
+
 function wildcardNameMatcher(pattern: string): RegExp {
   const escaped = pattern
     .split('*')
     .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('.*');
   return new RegExp(`^${escaped}$`);
+}
+
+function reserveComponentInstanceIdentity(definition: Composition['components'][number]) {
+  const fieldIds: Record<string, string> = {};
+  const reserveField = (field: Composition['dataFields'][number]) => {
+    fieldIds[field.id] ??= createId('field');
+    for (const property of field.properties) reserveField(property);
+    if (field.items) reserveField(field.items);
+  };
+  for (const field of definition.dataFields) reserveField(field);
+  return {
+    instanceId: createId('component-instance'),
+    groupId: createId('group'),
+    layerIds: Object.fromEntries(definition.layers.map((layer) => [layer.id, createId('layer')])),
+    fieldIds,
+    keyIds: Object.fromEntries(
+      definition.layers.map((layer) => {
+        const keys: Record<string, string> = {};
+        for (const key of layer.keyframes) keys[key.id] ??= createId('layer-key');
+        const tracks = getResolvedLayerAnimationTracks(layer);
+        for (const track of Object.values(tracks))
+          for (const key of track ?? []) keys[key.id] ??= createId('property-key');
+        for (const property of [
+          'x',
+          'y',
+          'width',
+          'height',
+          'rotation',
+          'opacity',
+          'transformOriginX',
+          'transformOriginY',
+        ] as const)
+          for (const key of tracks[property] ?? [])
+            if (!layer.keyframes.some((pose) => pose.frame === key.frame))
+              keys[`__aggregate:${key.frame}`] ??= createId('layer-key');
+        if (layer.loop) {
+          keys[layer.loop.id] ??= createId('layer-loop');
+          for (const track of Object.values(layer.loop.tracks))
+            for (const key of track ?? []) keys[key.id] ??= createId('loop-property-key');
+        }
+        for (const rule of layer.visualRules ?? []) keys[rule.id] ??= createId('visual-rule');
+        for (const cue of definition.context?.mediaCues ?? [])
+          keys[`__cue:${cue.id}`] ??= createId('media-cue');
+        return [layer.id, keys];
+      }),
+    ),
+  };
 }
 
 function normalizeOperationSelectors(
@@ -1277,7 +1419,21 @@ function normalizeOperationSelectors(
     }
     if (operation.type === 'add_effect' || operation.type === 'duplicate_effect')
       operation.id = createId('fx');
-    if (operation.type === 'add_layer') operation.id = createId('layer');
+    if (operation.type === 'add_modifier' || operation.type === 'duplicate_modifier')
+      operation.id = createId('modifier');
+    if (operation.type === 'add_layer') {
+      operation.id = createId('layer');
+      const element = (operation.element ?? {}) as Record<string, unknown>;
+      if (operation.kind === 'clock' || element.clock) {
+        operation.element = {
+          ...element,
+          clock: {
+            referenceTimeMs: Date.now(),
+            ...(element.clock as Record<string, unknown> | undefined),
+          },
+        };
+      }
+    }
     if (operation.type === 'add_media_cue') {
       const cue = operation.cue as Record<string, unknown>;
       if (!cue.id) cue.id = createId('media-cue');
@@ -1286,6 +1442,34 @@ function normalizeOperationSelectors(
     if (operation.type === 'create_timeline_group') operation.id = createId('timeline-group');
     if (operation.type === 'group_layers') operation.id = createId('group');
     if (operation.type === 'save_component') operation.id = createId('component');
+    if (operation.type === 'make_component_unique') operation.id = createId('component');
+    if (operation.type === 'instantiate_component') {
+      const definition = composition.components.find(
+        (component) => component.id === operation.componentId,
+      );
+      if (!definition)
+        throw new Error(`Operation ${index}: component not found: ${operation.componentId}`);
+      const identity = reserveComponentInstanceIdentity(definition);
+      if (operation.instanceId !== undefined) {
+        if (operation.linked === false)
+          throw new Error(`Operation ${index}: instanceId requires linked:true.`);
+        const instanceId = operation.instanceId;
+        if (
+          typeof instanceId !== 'string' ||
+          instanceId.length > 256 ||
+          !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(instanceId) ||
+          ['__proto__', 'constructor', 'prototype'].includes(instanceId)
+        )
+          throw new Error(`Operation ${index}: use a safe component instance ID.`);
+        if (composition.layers.some((layer) => layer.componentLink?.instanceId === instanceId))
+          throw new Error(
+            `Operation ${index}: component instance already exists in this composition: ${instanceId}`,
+          );
+        identity.instanceId = instanceId;
+        delete operation.instanceId;
+      }
+      operation.identity = identity;
+    }
     if (operation.type === 'add_custom_action') operation.id = createId('action');
     if (operation.type === 'set_layer_loop') operation.id = createId('layer-loop');
     if (operation.type === 'create_runtime_collection')
@@ -1326,6 +1510,14 @@ function normalizeOperationSelectors(
         operation.layerId = matches[0]!.id;
       }
       delete operation.layerName;
+    }
+
+    if (operation.type === 'update_element') {
+      const patch = operation.patch as Record<string, unknown>;
+      const layer = composition.layers.find((candidate) => candidate.id === operation.layerId);
+      if (patch.clock && layer?.element.type === 'text' && !layer.element.clock) {
+        patch.clock = { referenceTimeMs: Date.now(), ...(patch.clock as Record<string, unknown>) };
+      }
     }
 
     if (operation.type === 'set_layer_mask') {
@@ -1754,13 +1946,51 @@ export function createOGrafToolRecords(
   workspace: AuthoringWorkspacePort,
   bridge: EditorBridgePort,
 ): AgentToolRecord[] {
+  const exportCoordinated = coordinatedExportFile(workspace, bridge);
   const records: AgentToolRecord[] = [];
   const server: ToolRegistrar = {
     registerTool(name, config, handler) {
       records.push({
         name,
         config: config as AgentToolConfig,
-        handler: handler as unknown as AgentToolHandler,
+        handler: async (args) => {
+          try {
+            return await (handler as unknown as AgentToolHandler)(args);
+          } catch (cause) {
+            // Only pre-admission readiness failures have an explicit retry contract.
+            // Execution failures and uncertain command outcomes keep their original handling.
+            if (
+              cause instanceof Error &&
+              'code' in cause &&
+              cause.code === 'EDITOR_NOT_READY' &&
+              'admitted' in cause &&
+              cause.admitted === false
+            ) {
+              const error = cause as unknown as Error & {
+                code: string;
+                operation: string;
+                health: unknown;
+                retryAfterMs: number;
+              };
+              return {
+                isError: true,
+                content: [{ type: 'text', text: error.message }],
+                structuredContent: {
+                  error: {
+                    code: error.code,
+                    message: error.message,
+                    operation: error.operation,
+                    retryable: true,
+                    admitted: false,
+                    retryAfterMs: error.retryAfterMs,
+                    health: error.health,
+                  },
+                },
+              };
+            }
+            throw cause;
+          }
+        },
       });
     },
   };
@@ -1850,6 +2080,10 @@ export function createOGrafToolRecords(
         requiresBrowser: [
           'ograf_get_template_set',
           'ograf_update_template_set',
+          'ograf_save_template_set',
+          'ograf_export_coordinated_package',
+          'ograf_get_playout',
+          'ograf_control_playout',
           'ograf_capture',
           'ograf_render_strip',
           'ograf_apply_operations when mode=preview or mode=propose',
@@ -1863,15 +2097,138 @@ export function createOGrafToolRecords(
           available: bridge.health.templateSetsReady === true,
           read: 'ograf_get_template_set',
           update: 'ograf_update_template_set',
-          format: '.ogp',
+          save: 'ograf_save_template_set',
+          format: '.ogs',
+          legacyFormat: '.ogp',
+          storage: {
+            defaultArchiveMode: 'compact',
+            archiveSchemaVersion: 6,
+            compatibleArchiveSchemaVersion: 5,
+            contract:
+              'Compact set archives store identical font/resource bytes and set component sources once, with validated member references. Opening hydrates ordinary editable projects with original IDs, bindings, animation and overrides. Compatible mode retains the v5 archive layout for older set readers. Readers retain v1–v5 and legacy .ogp support; JSON-only readers cannot open any set ZIP. Single-template saves/exports always embed resolved dependencies and never contain compact archive references.',
+            mcpSave:
+              'ograf_save_template_set saves a revision-checked snapshot copy of the connected editor set to a workspace-confined .ogs path. archiveMode compact (default) or compatible; confirm:true and explicit overwrite permission. Compressed MCP transfer limit 64 MiB; larger sets use Studio Save Template Set. Saving preserves open editor names, revisions and unsaved edits.',
+          },
+          transitionLogic: {
+            definitionVersion: TRANSITION_LOGIC_VERSION,
+            readableDefinitionVersions: [1, 2, 3, 4, 5],
+            authoring:
+              'ograf_update_template_set operation set_transition_logic accepts a complete definition object or null. Uses the opaque set revision, validates graph/template/component references, and applies one undoable edit. JSON payload is bounded to 1 MiB, 32768 values and 32 levels. Unapplied UI drafts must be Applied or Reverted first. Removing the graph or replacing its ID requires confirm:true; editing the same ID does not. Loaded playout is unchanged until explicitly reloaded.',
+            source:
+              'Optional transitionLogic in the template-set snapshot. Definition v5 adds independent incoming/outgoing content animations; v4 adds Take admission and named-state data presets. Definitions v1–v4 remain readable. New selectors require v5 so older runtimes reject unsupported motion. Source archive schema 6 and compatible schema 5 preserve the graph; archive compatibility does not down-convert graph features.',
+            contentAnimations: {
+              minimumDefinitionVersion: 5,
+              fields: ['recipe.incomingAnimation', 'recipe.outgoingAnimation'],
+              choices: ['template', 'builtin', 'plugin'],
+              scope: 'whole-nonshared-template-content',
+              contract:
+                'Omit a side to preserve its existing transition style. type:template plays that side of the template authored tracks without an extra wrapper fade. type:builtin takes motion {style,direction?,distance?,easing?}; type:plugin takes exact reference {id,version,sha256}, presetId and numeric parameters from definition.animationPresetPlugins. Recipe incomingFrames/outgoingFrames own duration. Native/plugin overrides move one full-canvas content wrapper without rewriting source tracks or double-playing their entrance/exit. Shared objects retain morph and make-room behavior. Same-instance data updates do not replay these animations. Plugin presets must support that side and rectangle wrappers; catalog pins stay editable and exports bake ordinary tracks without executable plugin dependencies.',
+            },
+            layoutRules:
+              'Optional layoutRules {id,name,slotId,whenSlotId,sharedOffsets}. The owning slot adds numeric x/y/width/height offsets while another slot enters/on-air/exits. Contributions from independent observed lanes add together; releasing one preserves the others. Updates preserve reserved space. Targets require baseline values and cannot create negative combined dimensions.',
+            layoutTiming:
+              'Recipe layoutPhase {startFrame,durationFrames} requires v3 and nonnegative integer frames within the transition duration. It times observed-slot occupancy for other slots responsive offsets using recipe easing: entry reserves, exit releases, replacements retain. Omit for legacy content-opacity timing. Separate from sharedFrames. Prepare changes no layout; phases start on Take/Out; Clear releases immediately.',
+            slotDependencies:
+              'Optional slot.parentSlotId is an existing parent slot ID; no self references or cycles. Studio labels it Take out with. Parent Out animates its active descendants Out using their own routes; parent Clear removes descendants immediately. Descendant active/prepared intent resets, while per-state editorial data remains. A parent Take does not revive descendants. A fresh dependent Take while its parent cascade is leaving is rejected. Omit parentSlotId for independent lanes. Drawing order and make-room layout remain separate.',
+            slotAdmission: {
+              minimumDefinitionVersion: 4,
+              field: 'slot.admission',
+              fields: ['requireOnSlotIds', 'blockWhileActiveSlotIds'],
+              requireOn: 'settled-on',
+              blockingPhases: ['preparing', 'entering', 'on', 'leaving'],
+              rejectedTakeQueued: false,
+              contract:
+                'Require On lanes must have finished entering and must not be leaving. Blocking lanes include explicit prepared resources and pending activation intent until fully Off. Individual Take/Prepare reject before changing controls, occupancy or preparation and recheck before entry. They do not activate parents or queue a later revival. Batch Play may sequence explicitly selected parents and children; unselected prerequisites remain an error. Out/Clear remain available. Unknown/self references, repeated IDs, require-On cycles and the same lane required On and Off are invalid. Separate from Take out with; old dependencies keep their meaning.',
+            },
+            exportStartup: {
+              defaults: 'compatible-baseline-in-stable-lane-order',
+              dependentLanes: 'off',
+              conflictingStates: 'excluded',
+              takeSuggestions: 'independent-first-valid-state',
+              playPlanning: 'whole-selection-preflight-and-resource-preparation-before-output',
+              playTiming:
+                'prerequisite-entry-and-blocker-exit-barriers-in-realtime-and-non-realtime',
+              loadPreparation:
+                'Realtime Load privately prepares only valid selected startup resources while lanes remain Off; no public Prepare, occupancy or activation. First matching Play reuses successful preparation after normal admission. State/data changes and superseding commands invalidate it; failures release it for ordinary Play-time retry. Non-real-time behavior is unchanged.',
+              skipAnimation:
+                'Skips authored transition waits, while finite resource/render/GPU readiness still applies. Measure the complete selected multilane export in Devtool: await Load, time and await the first Play from Off, then check success and capture ready output. Report cold and warm timings separately; no template- or hardware-independent latency bound.',
+              skipStageReadiness: 'coherent-frame-per-dependency-stage',
+              skipStageOrdering:
+                'Realtime skip batch Play shares final presentation for prepared independent lanes in one stage, outside nested Rules dispatch. Preserve each request/ready/advance event; release ordered Rules after stage readiness and check cancellation before the next stage. Direct Take, animated and non-real-time paths are unchanged.',
+              rejectedSelection: 'status-550-with-on-air-selections-unchanged',
+              supersession: 'newer-playout-commands-cancel-uncommitted-stages',
+            },
+            statePresets: {
+              minimumDefinitionVersion: 4,
+              field: 'state.dataDefaults',
+              precedenceLowToHigh: [
+                'template-defaults',
+                'state-defaults',
+                'retained-state-data',
+                'explicit-data',
+              ],
+              contract:
+                'Named states may share one template while supplying different editorial defaults. Use declared field keys and JSON-safe values, at most 64 KiB/4096 values/16 levels. Export validates field types, nested values and constraints; asset/image presets are packaged and resolved with their template namespace. A state name alone never changes its text or style. Preserve defaults in complete definition updates; caller data overrides only when deliberately supplied.',
+            },
+            scope:
+              'Rules uses one searchable list and a resizable editor. + New rule immediately creates an undoable numbered Rule #N. Target above When moves ownership to an object or group; explicit action targets stay unchanged. The list holds Active, Duplicate and Delete. Then → Playout offers Take/Update/Out/Clear with Lane/Template targets through the coordinator. Window → Transitions authors lanes, matrix moments, styles, timing and shared make-room behavior. Playback stays in Preview & Export; canvas Try is an overflow action.',
+            behavior:
+              'The active transition finishes before the latest pending ready request; Clear is immediate. Preparation failures keep current output. Editor selection is separate from playout state.',
+            limits:
+              'Rules can issue Take/Update/Out/Clear; transition definitions remain in Transitions or set_transition_logic. Coordinated Rules supports data/change, pointer/entry hover, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Shader/media Rule side effects and later-step behavior remain unsupported. Playout rules require coordinated set output; standalone exports reject them. Preview snapshots unsaved edits; failed replacement preparation preserves working output and details remain expandable. Only older unapplied drafts need Apply/Discard. Save Template Set writes .ogs; coordinated export certifies exact artifacts. MCP live output loads the applied set separately. ograf_export_coordinated_package exports a certified revision-checked set with operationId recovery; ograf_export_package exports the active composition. Legacy .ogp cannot preserve the coordinator.',
+            livePlayout: {
+              available: editor.playoutReady === true,
+              read: 'ograf_get_playout',
+              control: 'ograf_control_playout',
+              operations: [
+                'load',
+                'prepare',
+                'take',
+                'update',
+                'out',
+                'clear',
+                'loop',
+                'template-action',
+                'unload',
+              ],
+              contract:
+                'Read playout for its sessionId, opaque revision, states, per-slot readiness/current/pending/errors. Every command requires that revision and a unique requestId. A repeated requestId is idempotent only for the exact original command; reuse it after an uncertain response, never for a different command. Re-read after conflicts or timeouts; never automatically repeat with a fresh ID. Playout revision is distinct from authoring/set revisions.',
+              behavior:
+                'Load snapshots the open applied set explicitly. Prepare loads state/data without changing output; Take omitting stateId uses that slot prepared state and rechecks Take conditions. Guard rejection does not queue a Take or activate required lanes. Named-state defaults and retained operator data apply when data is omitted. Update addresses the current on-air instance; optional stateId rejects an update if a different state is now active. Out follows routing; Clear is immediate and may target one slot or all slots. Unload explicitly disposes the session. Commands return admission snapshots; poll read for readiness/completion. Editor selection and on-air state remain independent.',
+              payload:
+                'JSON-safe data, at most 64 KiB, 4096 values and 16 nested levels. Commands expire before admission after the bridge deadline. Browser must stay connected and responsive.',
+            },
+            exportControl:
+              'Exported data is {slots:{[slotId]:{stateId,data}}}; empty stateId is Off. Standard play/stop control selected states/all slots. Custom actions: transition.take {slotId,stateId,data?}, transition.out {slotId}, transition.clear {slotId?}, template.action {slotId,actionId,data?}, loop.pause/resume/next {slotId,groupId}. Labeled GDD selects have matching defaults; allOf if/then narrows stateId to that lane plus Off. Target selects union executable authored actions, generated clock/timer commands or timed loop groups across relevant states; lane lists exclude lanes without targets. Commands/durations are omitted when no targets exist. Runtime validates the current on-air template. Filtering/reset requires a conditional-aware host; other controllers show flat unions and must select matching IDs. Clear defaults to one lane; API omission still clears all. Non-real-time packages accept scheduled actions and goToTime; the operator guide lists IDs. A standard manifest PNG thumbnail is generated before exact-artifact certification.',
+            exportLimits:
+              'Recipe contentMotion fade/slide/wipe uses first on-air poses; authored samples each template layer lifecycle motion across its incoming/outgoing phase. Independent layoutPhase controls reservation timing, with additive layout rules. Live loops/text/clock effects supported; matching output dimensions/frame rates required. Coordinated Rules supports data/change, pointer/once-per-entry hover, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Authored template actions, Text FX and generated clock:<encodedLayerId>:start/pause/reset/restart commands use template.action {slotId,actionId,data?} on the active lane. Automatic count-up/down timers use the shared playout clock and deterministic non-real-time event replay; system clocks ignore commands; manual Reset/Restart rearm alarms without replacing the feed. Pointer input requires real time. Audio/media cues, shader/media Rule side effects, custom-action loop activation and later-step loops are rejected. Preserve .ogs source: coordinated packages cannot be reverse-imported as editable sets.',
+          },
           revision:
             'Opaque editor-session token, distinct from numeric project revisions; re-read after conflicts.',
           defaults:
-            'Main canvas size/rate/background, render modes, data transitions, guides display, snapping and bounds. Every template inherits by default; set_inheritance permits a custom template. Media/audio retain real-time-only support.',
+            'Main canvas size/rate/background, render modes, data transitions, guides display, snapping and bounds. Each property can inherit or be explicitly overridden; set_setting_override pins/resets a property independently. Editing inherited controls creates a local override. set_inheritance retains whole-template opt-out. Media/audio retain real-time-only support.',
+          brandKit:
+            'Optional set-owned master Brand Kit: typed palette/font/number/text tokens with stable IDs and per-template token overrides. set_brand_kit adopts a kit, upsert_brand_token/remove_brand_token manage tokens, set_brand_token_override pins/resets a token. Compatible semantic keys map on explicit adoption, never display names. Object token bindings retain overridden flags for local edits/reset. Shared font files and resolved values are embedded in standalone children; generated CSS is a safe custom-property view, not an external stylesheet runtime dependency.',
+          typography: {
+            shape:
+              'TypographyPreset {id,name,properties:{fontFamily,fontSize,fontWeight,lineHeight,letterSpacing,textAlign,textTransform}}',
+            operations:
+              'upsert_brand_style/remove_brand_style kind:typography; apply_typography layerIds,presetId (null detaches); reset_typography_property layerId,property; set_brand_style_override templateId,styleId,override.',
+            inheritance:
+              'Combined presets resolve into native text values. Object typographyBinding.overrides pins individual properties; palette, content, rich runs, layout and tracks remain independent. Runtime data keeps its normal precedence.',
+          },
+          backgrounds: {
+            shape:
+              'BackgroundStyle {id,name,paint:Paint}; brandKit.defaultBackgroundStyleId string|null selects the set default. Composition backgroundStyleId/backgroundPaint and backgroundPaintOverridden record the resolved value and local override.',
+            operations:
+              'upsert_brand_style/remove_brand_style kind:background; set_background_style styleId,asDefault; set_background_paint paint (null removes rich paint); reset_background; set_brand_style_override.',
+            rendering:
+              'Render-only full-canvas rectangle below authored layers; never a selectable authoring layer. Gradients/shaders reuse native paint clocks. Media backgrounds are muted and real-time-only; live tags require ZeroDensityHTML and an explicitly started local source for webcam preview. Shared imported assets are copied into standalone exports and stored once in set .ogs archives.',
+          },
           copies:
             'Independent template/project/composition identities. Same-set copies preserve parent control and shared-asset bindings. Cross-set paste materializes resolved local values.',
           files:
-            'Open/Save .ogp and Insert .ogs use the visible editor File menu and navigator; no raw set filesystem MCP operation.',
+            'UI Open detects standalone JSON or template-set ZIP in .ogs; legacy .ogp/.ogeproj remain readable. Save Template Set writes compact schema 6 .ogs; compatible mode writes schema 5. Export Legacy Template Set (.ogp) flattens component links in a copy. Newer features are not down-converted. MCP project open/save remain standalone JSON; ograf_save_template_set writes a whole-set snapshot copy without file dialogs.',
         },
         cropping: {
           layer:
@@ -1901,6 +2258,24 @@ export function createOGrafToolRecords(
             renderer: 'Pinned chart renderer plugin (HTML Canvas)',
             provider:
               'Required {id,version,sha256} reference to a matching snapshot in composition.rendererPlugins. Chart creation has no integrated renderer or implicit default.',
+            fill: {
+              optional: true,
+              type: 'Paint',
+              supported: ['solid', 'linear', 'radial', 'conic', 'shader', 'media'],
+              requiredFeature: 'mark-paint-v1',
+              requires: 'Pinned provider declares mark-paint-v1 (Chart.js 1.2.0+).',
+              coverage:
+                'Provider mark coverage only; native paint does not recolor axes, grid, text, outlines or value labels.',
+              frameConsistency:
+                'Publish base, mark coverage and foreground from one complete frame. Shader output must match canvas alpha association: premultiply final RGB only after straight-alpha effect math and masking, so zero coverage gives RGBA(0,0,0,0). Check moving marks live/replay/stills, tile boundaries, clear gaps on light/dark mattes, backward/repeated non-real-time seeks and data updates in Studio, standalone and coordinated exports.',
+              fallback: 'Omitted fill preserves dataset colors and legacy presentation.gradient.',
+              reset:
+                'update_element.patch.fill:null removes the override and restores dataset colors.',
+              media:
+                'Standard MediaPaint clip/live sources; real-time-only with existing readiness, source and engine requirements.',
+              trust:
+                'Select a reviewed exact provider snapshot; never rewrite or silently upgrade an old provider digest.',
+            },
             preset: [
               'bar',
               'horizontal-bar',
@@ -1912,12 +2287,34 @@ export function createOGrafToolRecords(
               'radar',
               'polar-area',
             ],
-            data: '{ labels: string[], datasets: [{ label, data: number[], backgroundColor, borderColor }] }',
+            data: {
+              metrics:
+                '{ labels: string[], datasets: [{ label, data: number[], backgroundColor, borderColor }] } — legacy independent metrics; totals are not constrained.',
+              canonical:
+                '{ mode:"counts"|"percentages", rows:[{id,label,value,color?}], seriesLabel?,color? } — 1–100 unique stable IDs; labels and geometry derive from these rows.',
+              counts:
+                'Finite non-negative counts with positive finite total; share=value/total*100. Preserve full precision; displayed rounding may total 99.99%.',
+              percentages:
+                'Direct distribution values 0–100 and total 100 within 1e-6. Reject missing/excess totals atomically; never normalize direct percentages.',
+              scale: 'Canonical modes use a fixed 0–100 percentage value axis and % ticks.',
+            },
             binding: 'Bind data to a textarea GDD field containing validated JSON.',
             fontSize: { type: 'number', default: 28, minimum: 8, maximum: 96 },
             textColor: { type: 'hex-color', default: '#e5e7eb' },
             showLegend: { type: 'boolean', default: false },
             showGrid: { type: 'boolean', default: true },
+            presentation: {
+              requires:
+                'Pinned renderer manifest chartFeatures includes presentation-v1 (Chart.js 1.1.0+); legacy provider bytes and pins remain unchanged.',
+              valueAxis:
+                '{min?:-1e12..1e12,max?:-1e12..1e12,step?:positive,format?:"number"|"percent",decimals?:integer0..6}; max>min. Canonical data overrides min/max/format to0/100/percent.',
+              fontFamily: { type: 'string', maximumLength: 200 },
+              fontWeight: { type: 'integer', minimum: 100, maximum: 900 },
+              maxBarThickness: { type: 'number', minimum: 1, maximum: 500 },
+              valueLabels:
+                '{show:boolean,decimals?:integer0..6,suffix?:string<=12}; labels use the sampled plotted value and follow the bar tip.',
+              gradient: '{from:"#RRGGBB",to:"#RRGGBB"}; constrained gradient along the value axis.',
+            },
             animation: {
               type: ['none', 'grow', 'reveal', 'fade'],
               default: 'grow',
@@ -1926,6 +2323,22 @@ export function createOGrafToolRecords(
               staggerFrames: { type: 'integer', default: 2, minimum: 0, maximum: 100 },
               easing: { type: 'EasingPreset', default: 'cubic-out' },
               replayOnUpdate: { type: 'boolean', default: true },
+              updateMode: {
+                values: ['replay', 'morph'],
+                default: 'replay',
+                requires: 'morph-update-v1',
+                description:
+                  'Morph changes existing bars from their current sampled geometry without recreating the Chart instance. Stable canonical row IDs preserve identity across reorder.',
+              },
+            },
+            markAnimations: {
+              requiredFeature: 'mark-animation-v1',
+              requires:
+                'Chart.js renderer 1.3.0+; bars, stacked bars, pie, doughnut and polar area.',
+              apply:
+                'apply_animation_preset with target:chart-marks, side:in|out, pinned reference, presetId, durationFrames, optional delayFrames/staggerFrames/parameters. Each mark moves independently in dataset-major order; axes/grid/legend stay still. In replaces the built-in chart entrance; updates retain their normal behavior. Whole-layer motion is separate.',
+              storage:
+                'Source pins composition.animationPresetPlugins. Export bakes numeric mark curves; no installed animation pack needed. Timing must fit lifecycle In/Out. Clear with update_element patch.markAnimations:{}.',
             },
             timing:
               'Frame-sampled animation from lifecycle Start; deterministic under OGraf seeks.',
@@ -1982,6 +2395,50 @@ export function createOGrafToolRecords(
             strokeWidth: { type: 'number', default: 0, minimum: 0 },
           },
           text: {
+            clock: {
+              description:
+                'Optional generated clock/timer text. Create with add_layer kind:"clock", stored as type:"text"; update via update_element.patch.clock. Null returns to ordinary text. Normal text paint, outline, typography and effects apply. Content/runs bindings are not supported on a generated clock.',
+              shape: {
+                mode: 'clock | count-up | count-down',
+                source: 'automatic | manual; automatic reads the system clock or runs a timer',
+                manualValue:
+                  'manual fallback: milliseconds number/numeric string; clock HH:mm[:ss[.SSS]] or ISO with Z/offset; timer signed mm:ss or hh:mm:ss[.SSS]',
+                format:
+                  'hh:mm:ss by default; hh/h, mm/m, ss/s, SSS milliseconds, dd/d days, A/a meridiem; [literal text]',
+                hourCycle: '12 | 24 (string)',
+                timeZone: 'local | UTC | IANA zone, e.g. Europe/Istanbul',
+                padHours: 'boolean; hh leading zero',
+                padMinutes: 'boolean; mm leading zero',
+                padSeconds: 'boolean; ss leading zero',
+                showAmPm: 'boolean; append meridiem in 12-hour clock mode',
+                uppercaseAmPm: 'boolean; appended AM/PM casing',
+                initialValueMs:
+                  'non-negative number; timers start here; new count-down defaults to 60000',
+                limitMs: 'optional count-up limit in milliseconds, or null',
+                endBehavior: 'stop | continue | loop',
+                autoStart: 'boolean; start timers on Take In',
+                pauseWhenOffAir: 'boolean; pause timers when taken off air',
+                referenceTimeMs:
+                  'epoch milliseconds captured for deterministic non-realtime rendering',
+                prefix: 'text before the formatted time',
+                suffix: 'text after the formatted time',
+              },
+              playback:
+                'Clock uses the system clock in realtime and referenceTimeMs plus sampled time for offline frames. Timers measure elapsed monotonic time; count-down displays rounded-up seconds until zero. Timers retain total hours, or total minutes/seconds when higher units are omitted.',
+              manual:
+                'Manual source displays the supplied value without advancing. Bind clock.manualValue to a numeric or text field for external data; invalid feeds retain the authored fallback. Switching to automatic ignores but preserves the binding.',
+              alarms: {
+                operation: 'set_layer_visual_rules',
+                trigger: 'timer-alarm',
+                configuration: 'rule.timerAlarm: {sourceLayerId,thresholdMs,direction:"up"|"down"}',
+                behavior:
+                  'Multiple alarm Rules may reference one count-up/count-down clock. Each fires once per run on a raw-value crossing, independently of text formatting. Reset/Restart rearm alarms; Pause/Resume retain fired state. Manual feed jumps are supported; Reset/Restart rearm without replacing the feed value. The Alarms property list and Rules edit the same records. Preserve existing rules when replacing the array.',
+              },
+              actions:
+                'Generated custom action IDs: clock:<encodeURIComponent(layerId)>:start, :pause, :reset, :restart. Start resumes; Pause holds; Reset restores the automatic timer and pauses; Restart restores it and runs. Reset/Restart rearm alarms; manual values stay externally controlled. System clocks ignore commands. Coordinated exports use standard template.action {slotId,actionId} on the active template; offline schedules replay on the shared clock. Do not add duplicate definitions.',
+              updateFx:
+                'Set textAnimation.replayOnUpdate:true and a non-none textAnimation.type to replay the text effect when the displayed value changes.',
+            },
             strokePaint: {
               type: 'shader-or-media-or-omitted',
               description:
@@ -2045,13 +2502,16 @@ export function createOGrafToolRecords(
               description:
                 'Deterministic text reveal sampled from the OGraf frame clock. Patch through update_element.patch.textAnimation.',
               shape: {
-                type: 'none | typewriter | fade | rise | pop | word-reveal',
+                type: 'none | typewriter | fade | rise | pop | word-reveal | flip | blur | rotate | stretch | count-up | count-down | roll-up | roll-down',
                 split: 'grapheme | word',
                 durationFrames: 'positive integer',
                 cursor: 'none | bar | block (Typewriter only)',
                 cursorBlinkFrames: 'positive integer (Typewriter only)',
                 replayOnUpdate: 'boolean',
                 customActionId: 'existing custom action id or null',
+                countFrom:
+                  'number or null for automatic start; counting finishes at the single formatted number in Content',
+                countRoll: 'none | up | down; optional digit rolling for count-up/count-down',
               },
             },
           },
@@ -2259,7 +2719,7 @@ export function createOGrafToolRecords(
               'Materializes a horizontal or vertical data collection as grouped ordinary layers with independent field mappings and semantic item/index tags.',
             bug: 'Creates a compact grouped bug/DOG with one editable label and style-pack-aware motion.',
             ticker:
-              'Creates a clipped ticker window, editable label/crawl fields, and a deterministic layer-local crawl loop rather than a lifecycle-long translation.',
+              'Creates a clipped ticker window, editable label/crawl fields, and frame-clock repeated text measured from the bound content. Text update_element.patch.crawl accepts {speedPixelsPerSecond:0..2000,gap:0..8192,direction:left|right}; null removes it. Copies wrap at measured glyph width plus gap, preserving authored layer geometry.',
             scoreboard:
               'Creates a grouped two-team/four-field scoreboard with outlined score values and portable semantic layers.',
             clock:
@@ -2319,6 +2779,8 @@ export function createOGrafToolRecords(
           operations: ['set_layer_loop', 'set_loop_property_track', 'remove_layer_loop'],
           activations: ['lifecycle', 'step'],
           repeatCount: 'null means infinite; positive integers play a finite number of cycles',
+          transport:
+            'set_layer_loop.timing links groupId, numeric holdFieldId and ordered holdRanges to independent Pause/Resume/Next controls. Only holds stretch; changes keep their authored duration. See loop-controls.md.',
           clock:
             'Layer-local editing timelines share the deterministic composition/OGraf clock; they are not autonomous timers.',
           easing:
@@ -2329,13 +2791,13 @@ export function createOGrafToolRecords(
           kinds: ['chart'],
           packageFiles: ['manifest.json', 'renderer.js', 'LICENSE.txt'],
           installation:
-            'Configuration > Plugins manages .ogsplugin.zip bundles with Add plugin and reviewed Update. Installation and trust are explicit human actions, not MCP operations.',
+            'The Plugins pane manages .ogsplugin.zip bundles with Add plugin and reviewed Update. For a saved chart bundle, select Charts, the provider and exact version, then its settings gear > Review saved bundle > Trust & Install. Installation and trust are explicit human actions, not MCP operations.',
           components:
             'Top-level author/version/license describe the Studio adapter; optional library metadata describes the upstream engine separately. Declarations are not legal or identity verification. Bundled code contains both; independent vendor-file updates/BYOL are unsupported.',
           updates:
             'Same adapter ID/API/kind required. Review compares adapter/library versions and bytes, warns about downgrades and preset changes, then installs alongside old pins. Use for new charts changes only the default when explicitly chosen; existing templates never auto-upgrade.',
           toolbar:
-            'The Plugins toolbar above the canvas lists enabled, trusted chart providers grouped by plugin ID. Its versioned gallery pins the clicked provider independently of the global new-chart default. Manage plugins opens Configuration.',
+            'The Plugins toolbar opens the dockable Plugins pane. Select Charts, a provider and exact version to pin a gallery chart independently of the global new-chart default. The provider settings gear or Manage plugin opens its installation controls.',
           icons:
             'Optional manifest.icon is an embedded PNG/WebP data URL with matching signature and at most 32 KiB decoded bytes. Remote URLs and executable toolbar UI are unsupported; absent icons use a standard chart glyph.',
           selection:
@@ -2393,10 +2855,13 @@ export function createOGrafToolRecords(
               'double-click',
               'pointer-enter',
               'pointer-leave',
+              'pointer-down',
+              'pointer-up',
               'play',
               'step',
               'stop',
               'custom-action',
+              'timer-alarm',
             ],
             operators: [
               'equals',
@@ -2420,10 +2885,39 @@ export function createOGrafToolRecords(
             ],
             semantics:
               'data and hover rules are states: their show/hide and property actions hold while the conditions (or the pointer) hold and revert afterwards. Every other trigger, and data rules using changed/increased/decreased, is an event whose show/hide/property results persist until a later rule replaces them; a state rule that starts matching takes its properties back. Data rules require fieldId; conditions[] add more comparisons combined by match all/any, and on non-data triggers act as a guard. compareFieldId compares with another field instead of value; equality coerces numbers and booleans. Inside a runtime collection prototype the collection field reads the current row item.',
+            timerAlarms:
+              'Use trigger:"timer-alarm" and timerAlarm:{sourceLayerId,thresholdMs,direction:"up"|"down"}. The source is a non-guide text clock layer; thresholdMs is finite and nonnegative. Alarm Rule IDs are stable, actions use the ordinary Rules targets and conditions are optional guards. The owner can differ from the timer source. Empty-action alarm drafts are retained for authoring and omitted from executable output. Copies/components remap source references; removing the source prunes its alarm rules.',
+            mouseOperands: {
+              fieldIds: ['$mouse.x', '$mouse.y'],
+              units: 'Composition pixels from the top-left corner.',
+              behavior:
+                'Virtual inputs accepted in primary/extra conditions and compareFieldId with empty sourcePath. Updated by real pointer movement in Preview & Export and interactive packages; never real data fields or GDD controls, never writable by set-data/editorial data. Comparisons are false until pointer coordinates are known and after leaving; changed/increased/decreased require previous and current known positions. Non-real-time schedules have no live mouse.',
+            },
             targets:
-              'visibility, toggle-visibility and property actions take optional targetLayerId to drive another layer (tabs, reveal panels, winner highlights); omit it for the owning layer. A target inside the same collection prototype resolves to the same row. toggle-visibility needs an event trigger.',
+              'Top-level hostGroupId optionally owns a rule on an editor group; store it once on an editable member. Data/lifecycle evaluation runs once, while pointer/hover scopes include every member. Omit for object ownership. visibility, toggle-visibility and property actions accept targetLayerId or targetGroupId; omit both for the owner object/group. Explicit action targets survive owner changes. A collection prototype target resolves to the same row. Group/component copies remap group references. toggle-visibility needs an event trigger.',
+            geometry: {
+              properties: ['layer.x', 'layer.y', 'layer.width', 'layer.height'],
+              labels: ['Position X', 'Position Y', 'Width', 'Height'],
+              units: 'Absolute composition pixels; actual pose geometry, not CSS scaling.',
+              legacyAliases: ['x', 'y', 'width', 'height'],
+              validation:
+                'Finite numeric coordinates; finite nonnegative dimensions. Numeric legacy strings remain readable.',
+              precedence:
+                'Active rule geometry replaces sampled animation channels. Existing layer.offsetX/layer.offsetY stay additive. Ordinary layout, modifiers, masks and crops consume the resulting pose; explicit coordinated shared-element pins retain priority. Data/hover state output reverts when no longer matching; event output persists until replaced.',
+            },
             timing:
               'play fires when the first step is reached, step when a step keyframe is reached (eventId = step keyframe id, omit for any), stop when the graphic starts leaving, custom-action when the named custom actionId runs. delayFrames delays event actions; transitionFrames fades visibility or animates numeric/colour property values. Both replay deterministically in non-real-time schedules. Pointer triggers need interactive real-time HTML playback; use a custom action for remote playout.',
+            playout: {
+              action:
+                '{type:"playout",operation:"take"|"update"|"out"|"clear",slotId,stateId?,data?}',
+              targets:
+                'Read transitionLogic slots/states from ograf_get_template_set for stable IDs. Every command requires slotId. Take requires stateId in that lane. Update changes only the on-air state; optional stateId is a guard, never a template switch. Out/Clear accept neither stateId nor data. Composition validation checks shape; set validation and coordinated compilation resolve references.',
+              data: 'Take without data keeps target retained/default values. Update without data copies effective triggering-template data using known field keys. Explicit {} adds no patch; literal values merge with retained target data. JSON object limit: 64 KiB, 4096 values, depth 16.',
+              behavior:
+                'Uses existing transition timing, readiness, pending policy, shared-element and make-room phases. Out animates dependent lanes via their own routes; Clear removes them immediately. Both reset descendant activation intent and preserve editorial data; parent Take never revives dependents. State/hover commands fire once on matching entry, without automatic reversal. Event delayFrames can delay commands. Test in Preview & Export, not canvas simulation.',
+              output:
+                'Enabled playout rules require coordinated set output. Coordinated triggers: data/change, pointer/once-per-entry hover, play, first-step step, stop and custom-action. Delayed playout commands, local set-data and animated properties supported. Shader/media side effects and later-step behavior unsupported. Pointer input is real-time only.',
+            },
           },
           fieldTypes: [
             'text',
@@ -2504,6 +2998,33 @@ export function createOGrafToolRecords(
           },
         },
         editorParity: {
+          fullscreenPreview: {
+            surfaces: ['single-template', 'coordinated-set'],
+            contextMenu:
+              'Suppress the browser context menu inside Studio fullscreen output and open or reposition the preview controls at the right-clicked location, clamped within the viewport. Native operating-system picker/popover menus are outside this DOM boundary.',
+            controls: {
+              normalBackgroundTransparency: 0.8,
+              defaultRowTransparency: 0.8,
+              hoveredRowTransparency: 0.5,
+              editingRowTransparency: 1,
+              inactiveEditingTransparency: 1,
+              editingBackgroundTransparency: 1,
+              transparentEditorRetainsFocus: true,
+              activeField:
+                'Make the focused data/value DOM row or composite color picker row 100% transparent while retaining focus and editability. While it is being edited, every other control and the pane background are also 100% transparent. Restore the normal 80% default or 50% hovered appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
+              opening:
+                'Right-click opens or repositions the controls at the pointer, clamped within the viewport. D shows or hides the controls outside an editor, and Escape exits fullscreen. Previous/next template navigation remains available. There is no duplicate Show/Hide Controls and Exit Preview toolbar.',
+              restoreOn: [
+                'focus-leave',
+                'edit-commit',
+                'edit-cancel',
+                'panel-hidden',
+                'fullscreen-exit',
+              ],
+            },
+            informationalOnly: true,
+            exported: false,
+          },
           lifecycle: [
             'add_lifecycle_step',
             'rename_lifecycle_keyframe',
@@ -2515,6 +3036,10 @@ export function createOGrafToolRecords(
             'save_component',
             'instantiate_component',
             'update_component_from_layers',
+            'update_component_layer',
+            'update_component_field',
+            'reset_component_overrides',
+            'make_component_unique',
             'refresh_component_instances',
             'rename_component',
             'remove_component',
@@ -2523,7 +3048,63 @@ export function createOGrafToolRecords(
           assets: ['add_asset', 'remove_asset', 'ograf_import_asset', 'ograf_import_svg_bundle'],
           mediaCues: ['add_media_cue', 'update_media_cue', 'remove_media_cue'],
           detail:
-            'Lifecycle retiming shares the browser editor planner and therefore returns the same duration bounds and warnings. Structural canvas groups, reusable-component snapshots, custom actions, and asset removal use the same canonical project mutations as OGraf Studio.',
+            'Lifecycle retiming and component inheritance share the browser editor mutation rules. Live component assets retain stable instance IDs and per-property overrides; exports contain ordinary materialized layers.',
+        },
+        modifiers: {
+          types: MODIFIER_TYPES,
+          parameters: MODIFIER_CATALOG,
+          staticParameters: {
+            'max-text-width': { mode: ['squeeze', 'shrink'] },
+            'auto-size': { source: 'geometry-reference', width: 'boolean', height: 'boolean' },
+            'auto-follow': { source: 'geometry-reference', axisX: 'boolean', axisY: 'boolean' },
+            'hide-empty': {
+              source: 'value-reference',
+              target: 'optional geometry-reference; omitted targets owner',
+              trimWhitespace: 'boolean',
+              invert: 'boolean',
+            },
+            'grid-arrange': {
+              startCorner: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+              direction: ['horizontal', 'vertical'],
+            },
+            'radial-arrange': {
+              arrangement: ['equal', 'radiate'],
+              startFromOuter: 'boolean',
+              orient: 'boolean',
+            },
+            justify: {
+              horizontal: ['none', 'left', 'center', 'right'],
+              vertical: ['none', 'top', 'center', 'bottom'],
+            },
+            'look-at': { source: 'geometry-reference', axis: ['x', 'y'], flip: 'boolean' },
+          },
+          splinePath: {
+            operation: 'set_layer_layout',
+            storage: 'motionPath',
+            sourceLayerId: 'path layer in the same composition',
+            progress: { min: 0, max: 1, property: 'motionPathProgress' },
+            orientToPath: 'boolean',
+            offsetX: 'finite composition pixels',
+            offsetY: 'finite composition pixels',
+            rotationOffset: { min: -360, max: 360, default: 0 },
+            animation:
+              'Animate motionPathProgress on lifecycle or local-loop tracks. Progress is not an element-data binding target. Source, orientation, offsets and rotationOffset are static layout controls. Set motionPath:null to detach.',
+          },
+          operations: [
+            'add_modifier',
+            'update_modifier',
+            'duplicate_modifier',
+            'remove_modifier',
+            'reorder_modifiers',
+          ],
+          owner:
+            "One layer. Auto Size/Follow/Look At references and Hide on Empty targets also accept groups. Grid Arrange, Radial Arrange and Justify arrange the owner's visible direct children (parentId); descendants move with each child. Spline Path is the layer motionPath (set_layer_layout) with optional rotationOffset.",
+          references:
+            '{kind:layer,layerId} or {kind:group,groupId}. Hide source is {kind:layer,layerId,property:content|src} or {kind:field,fieldId,sourcePath:[]}. Use stable IDs.',
+          animation:
+            'Numeric parameters use modifiers.ID.PARAM tracks or bindings. update_modifier uses authored lifecycle or explicit frame scope. Names/reorder/bypass preserve keys; duplicate starts disabled and copies links; remove clears owned keys/links.',
+          evaluation:
+            'Resolved data and animation feed a shared dependency-ordered frame evaluator. Authored transforms stay unchanged; cycles and conflicting geometry drivers are rejected. Max Text Width supports horizontal squeeze or proportional shrink.',
         },
         composableEffects: {
           blendModes: EFFECT_BLEND_MODES,
@@ -2702,7 +3283,8 @@ export function createOGrafToolRecords(
               localFilesAreEmbeddedInProject: true,
             },
             webcam:
-              'Studio Canvas Layout can preview the local webcam with explicit camera permission. Camera selection and footage are session-only; the exported graphic does not contain them.',
+              'Studio Canvas Layout can preview the local webcam with explicit camera permission. Camera selection, settings and footage are session-only; the exported graphic does not contain them.',
+            webcamSettings: WEBCAM_PREVIEW_CAPABILITIES,
             authoringOnly: true,
             exported: false,
           },
@@ -2758,12 +3340,30 @@ export function createOGrafToolRecords(
             'save_component',
             'instantiate_component',
             'update_component_from_layers',
+            'update_component_layer',
+            'update_component_field',
+            'reset_component_overrides',
+            'make_component_unique',
             'refresh_component_instances',
             'rename_component',
             'remove_component',
           ],
           semantics:
-            'A saved component snapshots selected layers and their bound fields. Independent instances remain detached; linked instances carry authoring-only source metadata and refresh explicitly with complete replacement mappings. Every instance is still ordinary grouped OGraf layers, and component/link metadata never enters compiled output.',
+            'save_component creates an asset and links selected layers without changing IDs. scope defaults local; set shares it. instantiate_component defaults linked:true; false copies independently. Parent edits and refresh preserve IDs, placement and overrides. Used assets cannot be removed. Export contains ordinary layers.',
+          sharedIdentity:
+            'Optional instanceId selects linked continuity across templates; duplicates within a composition fail. Use 1–256 ASCII letters/digits/._:-, starting alphanumeric; prototype keys are reserved. Other identities remain generated.',
+          editing: {
+            selection:
+              'update_component_from_layers componentId,layerIds promotes members of one linked instance plus new independent layers. New layers join that source instance in place; canonical layer/field IDs, bindings and animation remain stable. Other instances receive one corresponding child while retaining overrides. An independent-only selection becomes a new linked source instance. Locked selected layers, foreign component members and multiple source instances are rejected atomically. Query the updated project for child mappings; this operation does not return an insertion result for the existing source instance.',
+            asset:
+              'update_component_layer componentId,sourceLayerId,patch edits canonical authored fields (not id/componentLink). Element/effects patches merge; animationTracks merges channels. update_component_field componentId,fieldId,patch uses type/defaultValue and the ordinary field schema inputs.',
+            instance:
+              'Ordinary layer/data-field edits create overrides. reset_component_overrides layerIds,paths? clears selected JSON Pointer overrides or all selected-member overrides. make_component_unique instanceId,name? creates a separate asset and relinks only that instance.',
+            persistence:
+              'Editable .ogs stores resolved layers and inheritance metadata; template sets share set-scoped definitions and portable dependencies. Legacy linked differences become overrides when migrated; existing independent copies remain detached. Remove a set-scoped asset through Studio, which can check inactive templates.',
+            transitionReferences:
+              'Connected Studio checks the prospective shared component library against the current Transitions graph before publishing project, set or Undo history, including MCP edits and Undo/Redo. Removal of a source used by a shared instance, state or resize target is rejected; retarget those graph references first. Standalone project sessions have no external set graph to validate.',
+          },
         },
         aiReview: {
           query: 'ograf_query_scene',
@@ -2793,7 +3393,7 @@ export function createOGrafToolRecords(
     'ograf_get_changes',
     {
       title: 'Get OGraf revision changes',
-      description: 'Read up to 100 revisions after sinceRevision, with source/layer summaries.',
+      description: 'Read up to 100 changes after sinceRevision.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         sinceRevision: z.number().int().nonnegative(),
@@ -2816,7 +3416,7 @@ export function createOGrafToolRecords(
     'ograf_get_project',
     {
       title: 'Get editable OGraf project',
-      description: 'Read project/revision; include/tracks narrow the result. Preserve IDs.',
+      description: 'Read project/revision; include/tracks filter output.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         include: z.array(z.enum(PROJECT_INCLUDE_SECTIONS)).min(1).optional(),
@@ -2832,7 +3432,7 @@ export function createOGrafToolRecords(
     'ograf_inspect_scene',
     {
       title: 'Inspect OGraf scene',
-      description: 'Inspect scene layers, authoring links, motion, warnings, IDs and revision.',
+      description: 'Inspect scene, links, motion, warnings and revision.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -2858,7 +3458,7 @@ export function createOGrafToolRecords(
     'ograf_query_scene',
     {
       title: 'Query OGraf scene by semantic intent',
-      description: 'Query layers by semantics, name, type, bindings, visibility or motion.',
+      description: 'Query layer semantics, names, bindings and motion.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3002,7 +3602,7 @@ export function createOGrafToolRecords(
             animatedProperties,
             hasLoop: Boolean(layer.loop) || layer.element.type === 'pattern',
             patternId: layer.element.type === 'pattern' ? layer.element.patternId : null,
-            componentLink: layer.componentLink,
+            componentLink: componentLinkSummary(layer.componentLink),
             runtimeCollectionId:
               composition.runtimeCollections.find((collection) =>
                 collection.prototypeLayerIds.includes(layer.id),
@@ -3034,8 +3634,7 @@ export function createOGrafToolRecords(
     'ograf_get_timeline',
     {
       title: 'Get OGraf property timeline',
-      description:
-        'Read property tracks, lifecycle and local loops, optionally filtered by layerIds. Easing applies to the incoming segment.',
+      description: 'Read layer tracks/lifecycle/loops. Easing applies to the incoming segment.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3072,7 +3671,7 @@ export function createOGrafToolRecords(
     {
       title: 'Sample resolved OGraf layer geometry',
       description:
-        'Sample tracks, bounds, shared lighting and pattern rows without a browser. loopElapsedFrame is absolute on-air time.',
+        'Sample geometry/lights/patterns; loopElapsedFrame is absolute on-air time. No browser.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3195,8 +3794,7 @@ export function createOGrafToolRecords(
     'ograf_render_frame',
     {
       title: 'Render OGraf frame',
-      description:
-        'Renders a deterministic SVG snapshot for visual inspection without changing the project.',
+      description: 'Render a deterministic SVG without mutation.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3237,7 +3835,7 @@ export function createOGrafToolRecords(
     {
       title: 'Capture browser-rendered OGraf PNG',
       description:
-        'Browser PNG; default first Step. Matte/dataOverrides: composition only. URL lasts 5 min; inline PNG opt-in. Not certification.',
+        'PNG; first Step default. Matte/dataOverrides: composition only. URL 5 min; base64 opt-in. Not certification.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         target: z.enum(['composition', 'viewport']).default('composition'),
@@ -3315,7 +3913,7 @@ export function createOGrafToolRecords(
     {
       title: 'Render OGraf PNG frame strip',
       description:
-        'Browser strip, up to 12 frames; default lifecycle/midpoints. maxDimension per tile. URL lasts 5 min; inline PNG opt-in.',
+        'Browser strip: max12 frames, lifecycle/midpoints default; maxDimension/tile. URL 5 min; base64 opt-in.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3658,10 +4256,11 @@ export function createOGrafToolRecords(
     'ograf_validate_project',
     {
       title: 'Validate editable OGraf project',
-      description: 'Validate semantics, browser text stress and broadcast lint; not certification.',
+      description: 'Advisory semantic/field/text/broadcast checks; not certification.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         browserTextOverflow: z.boolean().default(false),
+        dataFieldUsage: z.boolean().default(false),
         broadcastLint: z.boolean().default(false),
         interlacedOutput: z.boolean().default(false),
         detail: z.enum(['summary', 'full']).default('summary'),
@@ -3682,25 +4281,29 @@ export function createOGrafToolRecords(
     async ({
       sessionId,
       browserTextOverflow,
+      dataFieldUsage,
       broadcastLint,
       interlacedOutput,
       detail,
       testValues,
     }) => {
       const snapshot = workspace.get(sessionId).snapshot();
-      if (!browserTextOverflow && !broadcastLint) {
+      if (!browserTextOverflow && !broadcastLint && !dataFieldUsage) {
         return textResult({
           sessionId,
           revision: snapshot.revision,
           validation: snapshot.validation,
           availableChecks: {
-            hint: 'Broadcast lint was not run. Set broadcastLint=true for non-gating safe-area, font-size, contrast, and optional interlaced-stroke checks; set browserTextOverflow=true for live-font overflow checks.',
+            hint: 'Optional checks were not run. Set dataFieldUsage=true for advisory field-reference checks; broadcastLint=true for non-gating safe-area, font-size, contrast, and optional interlaced-stroke checks; browserTextOverflow=true for live-font overflow checks.',
+            dataFieldUsage: false,
             broadcastLint: false,
             browserTextOverflow: false,
           },
         });
       }
       const warnings = [...snapshot.validation.warnings];
+      const fieldUsage = dataFieldUsage ? inspectDataFieldUsage(snapshot.project) : undefined;
+      warnings.push(...(fieldUsage?.warnings ?? []));
       const lintWarnings = broadcastLint
         ? broadcastLintWarnings(snapshot.project, interlacedOutput)
         : [];
@@ -3807,6 +4410,25 @@ export function createOGrafToolRecords(
           degenerate: overflowChecks.filter((check) => check.degenerate).length,
         },
         broadcastLint: { enabled: broadcastLint, interlacedOutput, warnings: lintWarnings },
+        ...(fieldUsage
+          ? {
+              dataFieldUsage: {
+                enabled: true,
+                checked: fieldUsage.fields.length,
+                reported:
+                  detail === 'full'
+                    ? fieldUsage.fields.length
+                    : fieldUsage.fields.filter((field) => field.status !== 'referenced').length,
+                fields:
+                  detail === 'full'
+                    ? fieldUsage.fields
+                    : fieldUsage.fields.filter((field) => field.status !== 'referenced'),
+                warnings: fieldUsage.warnings,
+                limitation:
+                  'Static references and authored visibility only; not a proof of visible output or runtime reachability. Connections and set-data actions count as references, not as visible consumers.',
+              },
+            }
+          : {}),
       });
     },
   );
@@ -3951,8 +4573,7 @@ export function createOGrafToolRecords(
     'ograf_measure_text',
     {
       title: 'Measure OGraf text in the browser',
-      description:
-        'Measure browser text fit and overflow at a frame; reports failed fitting and clipping.',
+      description: 'Measure browser text fit/overflow/clipping at frame.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3997,7 +4618,7 @@ export function createOGrafToolRecords(
     'ograf_create_project',
     {
       title: 'Create OGraf project session',
-      description: 'Create an in-memory project session; editor is the live browser session.',
+      description: 'Create a memory session; editor is the browser session.',
       inputSchema: { sessionId: z.string(), name: z.string().optional() },
       annotations: mutation,
     },
@@ -4016,8 +4637,7 @@ export function createOGrafToolRecords(
     'ograf_reset_project',
     {
       title: 'Reset an OGraf project session',
-      description:
-        'Undoable reset with confirm=true and expectedRevision. keepDataFields retains main fields only.',
+      description: 'Reset with confirm/expectedRevision; keepDataFields retains main fields.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         expectedRevision: z.number().int().nonnegative(),
@@ -4048,8 +4668,7 @@ export function createOGrafToolRecords(
     'ograf_delete_session',
     {
       title: 'Delete temporary OGraf authoring session',
-      description:
-        'Delete one non-editor in-memory session and history with confirm=true. Saved files remain.',
+      description: 'Delete a non-editor session with confirm; saved files remain.',
       inputSchema: {
         sessionId: z.string(),
         confirm: z.literal(true),
@@ -4067,7 +4686,7 @@ export function createOGrafToolRecords(
     {
       title: 'Open OGraf editable project',
       description:
-        'Opens a .ogs file (or legacy .ogeproj source) inside the configured workspace into a new authoring session.',
+        'Open workspace JSON .ogs/.ogeproj in a new session. ZIP .ogs/.ogp: open in Studio and activate a template.',
       inputSchema: { sessionId: z.string(), path: z.string() },
       annotations: mutation,
     },
@@ -4181,8 +4800,7 @@ export function createOGrafToolRecords(
     'ograf_import_svg_bundle',
     {
       title: 'Import a portable Photoshop SVG bundle',
-      description:
-        'Import workspace SVG + CSS/images/fonts atomically; embed references/register fonts. Limits: 32 MiB/file, 64 MiB total.',
+      description: 'Embed workspace SVG/CSS/images/fonts atomically: 32 MiB/file, 64 MiB total.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         expectedRevision: z.number().int().nonnegative(),
@@ -4602,18 +5220,102 @@ export function createOGrafToolRecords(
   );
 
   server.registerTool(
+    'ograf_export_coordinated_package',
+    {
+      title: 'Export certified coordinated OGraf package',
+      description:
+        'Export frozen graph/artwork with a standard PNG thumbnail and lane-dependent state/action/loop selects with defaults. Template actions include generated clock/timer Start/Pause/Reset/Restart; commands without targets are omitted. Filtering/reset needs a conditional-aware form host; runtime still validates the current on-air template. Certifies the exact package including its thumbnail. Rejects stale revisions, unapplied drafts and source changes. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.',
+      inputSchema: {
+        path: z.string().min(1),
+        expectedRevision: z.string().min(1).max(256),
+        operationId: z.string().min(1).max(128),
+        confirm: z.literal(true),
+        overwrite: z.boolean().default(false),
+        profile: z.enum(['realtime', 'non-realtime', 'dual']),
+      },
+      annotations: mutation,
+    },
+    async (input) => {
+      const result = await exportCoordinated(input);
+      return {
+        ...textResult(
+          result,
+          result.outcome === 'saved'
+            ? `Certified, saved and verified ${result.path}`
+            : String(result.message ?? result.outcome),
+        ),
+        ...(result.outcome !== 'saved' ? { isError: true } : {}),
+      };
+    },
+  );
+
+  server.registerTool(
+    'ograf_save_template_set',
+    {
+      title: 'Save the open template set',
+      description:
+        'Save a revision-checked whole-set .ogs snapshot copy. Compact stores shared payloads once; compatible writes schema 5 for older set readers. Workspace paths only, up to 64 MiB compressed. Does not certify playout or rename the open document.',
+      inputSchema: {
+        expectedRevision: z.string().min(1).max(256),
+        path: z.string().min(1),
+        archiveMode: z.enum(['compact', 'compatible']).default('compact'),
+        confirm: z.literal(true),
+        overwrite: z.boolean().default(false),
+      },
+      annotations: mutation,
+    },
+    async ({ expectedRevision, path, archiveMode, overwrite }) => {
+      if (extname(path).toLowerCase() !== PROJECT_SOURCE_EXTENSION)
+        throw new Error(`Template-set path must end in ${PROJECT_SOURCE_EXTENSION}.`);
+      const target = workspace.resolveAllowedPath(path);
+      if (!overwrite && (await exists(target)))
+        throw new Error(
+          'Target already exists. Set overwrite=true only after confirming replacement.',
+        );
+      if (!bridge.requestTemplateSet)
+        throw new Error('Template-set saves require an updated, connected editor bridge.');
+      const result = await bridge.requestTemplateSet(
+        { action: 'archive', expectedRevision, archiveMode },
+        120_000,
+      );
+      const { data, metadata } = await decodeTemplateSetArchive(
+        result,
+        expectedRevision,
+        archiveMode,
+      );
+      await writeTemplateFiles([{ path: target, data }], overwrite);
+      return textResult(
+        { path: target, ...metadata },
+        `Saved ${target} (${archiveMode}, ${metadata.archiveBytes} bytes)`,
+      );
+    },
+  );
+  server.registerTool(
     'ograf_get_template_set',
     {
       title: 'Inspect the open template set',
       description:
-        'Read live .ogp templates, inherited defaults, shared controls/assets and an opaque revision token. Editor required; includeProjects is opt-in.',
-      inputSchema: { includeProjects: z.boolean().default(false) },
+        'Read set/revision/defaults; projects opt-in. Filter templateIds or page offset/limit.',
+      inputSchema: {
+        includeProjects: z.boolean().default(false),
+        templateIds: z.array(z.string().min(1).max(256)).max(256).optional(),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(256).optional(),
+      },
       annotations: readOnly,
     },
-    async ({ includeProjects }) => {
+    async ({ includeProjects, templateIds, offset, limit }) => {
       if (!bridge.requestTemplateSet)
         throw new Error('Template-set tools require an updated, connected editor bridge.');
-      return textResult(await bridge.requestTemplateSet({ action: 'read', includeProjects }));
+      return textResult(
+        await bridge.requestTemplateSet({
+          action: 'read',
+          includeProjects,
+          templateIds,
+          offset,
+          limit,
+        }),
+      );
     },
   );
   server.registerTool(
@@ -4621,7 +5323,7 @@ export function createOGrafToolRecords(
     {
       title: 'Manage templates and shared set defaults',
       description:
-        'Apply one live template-set command with the opaque expectedRevision from get_template_set. Creation/reorder/duplicate/copy/paste/rename/removal, defaults/inheritance, and shared control/asset links. confirm:true required for removal or replacing an existing set. File dialogs remain UI actions.',
+        'Apply set command using get_template_set revision. Confirm removal/replacement; file pickers use UI.',
       inputSchema: {
         expectedRevision: z.string().min(1),
         operation: templateSetOperationSchema,
@@ -4638,6 +5340,52 @@ export function createOGrafToolRecords(
           expectedRevision,
           operation,
           confirm,
+        }),
+      );
+    },
+  );
+  server.registerTool(
+    'ograf_get_playout',
+    {
+      title: 'Inspect Studio live playout',
+      description:
+        'Read coordinator revision, states and lane readiness/current/pending/errors; never mutates output.',
+      inputSchema: {},
+      annotations: readOnly,
+    },
+    async () => {
+      if (!bridge.requestLivePlayout)
+        throw new Error('Live playout tools require an updated, connected Studio bridge.');
+      return textResult(await bridge.requestLivePlayout({ action: 'read' }));
+    },
+  );
+  server.registerTool(
+    'ograf_control_playout',
+    {
+      title: 'Control Studio live playout',
+      description:
+        'Playout: load/unload set; prepare/take/update/out/clear lane. template-action {slotId,actionId,data?}: on-air authored/clock command (templates.customActions IDs). Use playout revision + unique requestId; read status for completion. Take: omit stateId for prepared; Update: stateId guards active. Parent Out/Clear takes dependents Off and resets intent, keeping data; Take never restores them. Uncertain result: reuse requestId, never fresh retry.',
+      inputSchema: {
+        expectedRevision: z.string().min(1).max(256),
+        requestId: z.string().min(1).max(256),
+        operation: livePlayoutOperationSchema,
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ expectedRevision, requestId, operation }) => {
+      if (!bridge.requestLivePlayout)
+        throw new Error('Live playout tools require an updated, connected Studio bridge.');
+      return textResult(
+        await bridge.requestLivePlayout({
+          action: 'command',
+          expectedRevision,
+          requestId,
+          operation,
         }),
       );
     },

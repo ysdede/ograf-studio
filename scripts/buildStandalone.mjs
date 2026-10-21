@@ -34,6 +34,7 @@ const version =
   `${versionParts[1]}.${versionParts[2]}.${versionParts[3]}.${versionParts[4] ?? '0'}`;
 
 await mkdir(dirname(outfile), { recursive: true });
+await mkdir(dirname(generatedEntrypoint), { recursive: true });
 await rm(stagedOutfile, { force: true });
 
 async function listFiles(directory) {

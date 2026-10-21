@@ -166,14 +166,14 @@ describe('layer editing commands', () => {
 
     const refreshedIds = useProjectStore.getState().refreshLinkedComponentInstances(componentId);
     composition = activeComposition();
-    expect(refreshedIds).toHaveLength(4);
+    expect(refreshedIds).toHaveLength(6);
     expect(
       new Set(
         composition.layers
           .filter((layer) => layer.componentLink?.componentId === componentId)
           .map((layer) => layer.componentLink!.instanceId),
       ).size,
-    ).toBe(2);
+    ).toBe(3);
   });
 
   it('detaches an incomplete linked instance copy', () => {
@@ -267,7 +267,7 @@ describe('layer editing commands', () => {
     expect(composition.layers.map((layer) => layer.groupId)).toEqual([null, null]);
   });
 
-  it('saves selected layers as a reusable component and inserts independent instances', () => {
+  it('saves selected layers as a reusable component and protects its linked instances', () => {
     const parentId = useProjectStore.getState().addLayer('rectangle');
     const childId = useProjectStore.getState().addLayer('text');
     useProjectStore.getState().setLayerParent(childId, parentId);
@@ -294,8 +294,8 @@ describe('layer editing commands', () => {
       y: 130,
     });
 
-    useProjectStore.getState().removeComponent(componentId!);
-    expect(activeComposition().components).toHaveLength(0);
+    expect(() => useProjectStore.getState().removeComponent(componentId!)).toThrow();
+    expect(activeComposition().components).toHaveLength(1);
     expect(
       activeComposition().layers.filter((layer) => instanceIds.includes(layer.id)),
     ).toHaveLength(2);

@@ -15,6 +15,16 @@ export function resolvePreviewFormValue(
   field: FieldDefinition,
   testValue: FieldValue | undefined,
 ): FieldValue {
+  if (field.type === 'boolean') {
+    const value = resolvePreviewFieldValue(field, testValue);
+    if (typeof value === 'boolean') return value;
+    // Values entered in the former text control may still be present in a live session.
+    if (typeof value === 'string') {
+      const literal = value.trim().toLowerCase();
+      if (literal === 'true' || literal === 'false') return literal === 'true';
+    }
+    return field.defaultValue === true;
+  }
   if (
     field.type === 'select' &&
     (typeof testValue !== 'string' || !field.options.some((option) => option.value === testValue))
@@ -23,11 +33,40 @@ export function resolvePreviewFormValue(
   return resolvePreviewFieldValue(field, testValue)!;
 }
 
+export interface PreviewDataFormSession {
+  sessionKey: string;
+  fields: readonly FieldDefinition[];
+  values: Record<string, FieldValue>;
+}
+
+/** Resolve before loading a preview so a newly selected template never receives the previous
+ * template's values when both happen to use the same field keys. Schema edits also start a fresh
+ * form; ordinary renders preserve the current operator input. Pass null to reset explicitly. */
+export function resolvePreviewDataFormSession(
+  current: PreviewDataFormSession | null,
+  sessionKey: string,
+  fields: readonly FieldDefinition[],
+  testValuesByFieldId: Record<string, FieldValue>,
+): PreviewDataFormSession {
+  if (current?.sessionKey === sessionKey && current.fields === fields) return current;
+  return {
+    sessionKey,
+    fields,
+    values: Object.fromEntries(
+      fields.map((field) => [
+        field.key,
+        resolvePreviewFormValue(field, testValuesByFieldId[field.id]),
+      ]),
+    ),
+  };
+}
+
 function resolveFieldValue(
   composition: Composition,
   field: Composition['dataFields'][number],
   value: FieldValue,
 ): FieldValue {
+  if (field.type === 'boolean') return resolvePreviewFormValue(field, value);
   if (field.type === 'image-url' && typeof value === 'string') {
     return resolveAssetValue(value, composition.assets);
   }
@@ -82,4 +121,63 @@ export function previewDataFormForScope(
   form: { scope: string; values: Record<string, FieldValue> },
 ): Record<string, FieldValue> {
   return form.scope === currentScope ? form.values : {};
+}
+
+/** Narrow JSON received from the runtime before it enters the typed operator form. */
+export function resolveRuntimePreviewDataRecord(
+  composition: Composition,
+  data: Record<string, unknown>,
+): Record<string, FieldValue> {
+  const values: Record<string, FieldValue> = {};
+  const seen = new Set<object>();
+  let visited = 0;
+  const isValue = (value: unknown, depth = 0): value is FieldValue => {
+    if (++visited > 4096 || depth > 16) return false;
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value !== 'object' || seen.has(value)) return false;
+    if (
+      !Array.isArray(value) &&
+      Object.getPrototypeOf(value) !== Object.prototype &&
+      Object.getPrototypeOf(value) !== null
+    )
+      return false;
+    seen.add(value);
+    const valid = Object.values(value).every((child) => isValue(child, depth + 1));
+    seen.delete(value);
+    return valid;
+  };
+  for (const field of composition.dataFields) {
+    const value = data[field.key];
+    if (Object.hasOwn(data, field.key) && isValue(value)) values[field.key] = value;
+  }
+  return resolvePreviewDataRecord(composition, values);
+}
+
+/** Standalone form defaults must not overwrite a named state's editorial preset on first Take. */
+export function resolveStatePresetPreviewData(
+  composition: Composition,
+  preset: Record<string, unknown> | undefined,
+  formData: Record<string, FieldValue> = {},
+  testValuesByFieldId: Record<string, FieldValue> = {},
+): Record<string, FieldValue> {
+  const base = resolvePreviewDataRecord(composition, {});
+  if (!preset)
+    return resolvePreviewDataRecord(composition, {
+      ...buildPreviewDataFromTestValues(composition, testValuesByFieldId),
+      ...formData,
+    });
+  const explicit = Object.fromEntries(
+    composition.dataFields.flatMap((field) => {
+      if (
+        Object.hasOwn(formData, field.key) &&
+        JSON.stringify(formData[field.key]) !== JSON.stringify(base[field.key])
+      )
+        return [[field.key, formData[field.key]!]];
+      if (Object.hasOwn(testValuesByFieldId, field.id))
+        return [[field.key, testValuesByFieldId[field.id]!]];
+      return [];
+    }),
+  );
+  return resolveRuntimePreviewDataRecord(composition, { ...base, ...preset, ...explicit });
 }

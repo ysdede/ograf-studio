@@ -22,7 +22,12 @@
         "set_timeline_group_color",
         "ungroup_layers",
         "ungroup_timeline_group",
-        "update_canvas_guide"
+        "update_canvas_guide",
+        "add_modifier",
+        "update_modifier",
+        "remove_modifier",
+        "duplicate_modifier",
+        "reorder_modifiers"
       ],
       "sourceTest": "scripts/design-kit/visual-structure-elements.test.ts"
     },
@@ -95,7 +100,11 @@
         "remove_runtime_collection",
         "rename_component",
         "update_component_from_layers",
-        "update_runtime_collection"
+        "update_runtime_collection",
+        "update_component_layer",
+        "update_component_field",
+        "reset_component_overrides",
+        "make_component_unique"
       ],
       "sourceTest": "scripts/design-kit/repetition-layout.test.ts"
     },

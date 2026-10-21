@@ -7,12 +7,13 @@ import {
 } from './pluginSettingsStore';
 import { compileDescriptor, type CompiledLayer } from '@ograf-editor/codegen';
 import {
-  applyLayerEffectsFilter,
   applyAnimatedPaint,
   applyCompiledClipPaths,
   applyCompiledMasks,
   applyCompiledLayerVisualState,
   applyCompiledAutoLayout,
+  applyCompiledMotionPaths,
+  applyCompiledModifiers,
   disposeElementContent,
   expandRuntimeCollections,
   isRuntimeCollectionLayerActive,
@@ -389,11 +390,43 @@ async function waitForRenderableDom(root: HTMLElement): Promise<void> {
   );
 }
 
+const captureFrameRenders = new WeakMap<HTMLElement, () => void>();
+
 /** Layout/font settling may enqueue another shader frame; the PNG must use that completed draw. */
 export async function settleCaptureContent(root: HTMLElement): Promise<void> {
   await waitForElementContentReady(root);
   await waitForRenderableDom(root);
+  // Font/image readiness can change intrinsic layout. Re-evaluate from authored samples so
+  // repeated captures never accumulate a previous frame's modifier/path transforms.
+  captureFrameRenders.get(root)?.();
   await waitForElementContentReady(root);
+}
+
+/** The same frame geometry pipeline used by Studio and exported playback, including hidden sources. */
+export function resolveCaptureFrameLayout(
+  descriptor: ReturnType<typeof compileDescriptor>,
+  frame: number,
+  data: Record<string, unknown>,
+  elements?: Map<string, HTMLElement>,
+): Map<string, ReturnType<typeof sampleCompiledLayerVisualState>> {
+  const states = new Map(
+    descriptor.layers.map((layer) => {
+      const state = sampleCompiledLayerVisualState(
+        layer,
+        frame,
+        compiledLoopElapsedFrames(descriptor, layer, frame),
+        data,
+      );
+      state.isVisible =
+        visualRuleLayerVisible(layer, data) && isRuntimeCollectionLayerActive(layer, data);
+      return [layer.id, state] as const;
+    }),
+  );
+  const context = { timestampMs: (frame / descriptor.frameRate) * 1000 };
+  applyCompiledAutoLayout(descriptor, states, data, elements, context);
+  applyCompiledMotionPaths(descriptor, states);
+  applyCompiledModifiers(descriptor, states, data, elements, context);
+  return states;
 }
 
 /** Apply the shared property/loop sample before requesting the exact shader/Lottie timestamp. */
@@ -498,6 +531,7 @@ function buildCompositionDom(
     ...Object.fromEntries(composition.dataFields.map((field) => [field.key, field.defaultValue])),
     ...dataOverrides,
   };
+  const descriptor = expandRuntimeCollections(compileDescriptor(composition));
   const root = document.createElement('div');
   const output = getCompositionOutputRect(composition);
   Object.assign(root.style, {
@@ -520,13 +554,12 @@ function buildCompositionDom(
     width: `${composition.width}px`,
     height: `${composition.height}px`,
     overflow: 'hidden',
-    backgroundColor: composition.backgroundColor,
+    backgroundColor: descriptor.backgroundColor,
     isolation: 'isolate',
   });
   root.appendChild(compositionRoot);
   setCompositionBackdropRoot(compositionRoot, compositionHasBackdropBlur(composition.layers));
 
-  const descriptor = expandRuntimeCollections(compileDescriptor(composition));
   const rendered = new Map<string, HTMLElement>();
   const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
   const elements = new Map<string, Element>();
@@ -591,6 +624,7 @@ function buildCompositionDom(
           {
             frameRate: composition.frameRate,
             rendererPlugins: composition.rendererPlugins,
+            chartMarkAnimations: layer.chartMarkAnimations,
             shaderBackingSize: shaderBackingSizeForLayer(layer),
             shaderStrokePadding: shaderStrokePaddingForLayer(layer),
           },
@@ -601,10 +635,25 @@ function buildCompositionDom(
           state,
           (frame / composition.frameRate) * 1000,
         );
-        applyLayerEffectsFilter(layerRoot, state.effects, (frame / composition.frameRate) * 1000);
       }
       rendered.set(layer.id, layerRoot);
     }
+    const renderFrame = () => {
+      const resolved = resolveCaptureFrameLayout(descriptor, frame, data, rendered);
+      states.clear();
+      for (const [id, state] of resolved) states.set(id, state);
+      for (const layer of descriptor.layers) {
+        const host = rendered.get(layer.id),
+          state = states.get(layer.id),
+          element = elements.get(layer.id);
+        if (host && state && element && actualContentLayerIds.has(layer.id))
+          renderCaptureElementFrame(host, element, state, (frame / descriptor.frameRate) * 1000);
+      }
+      applyCompiledClipPaths(descriptor, rendered, states);
+      applyCompiledMasks(descriptor, rendered, states, data);
+    };
+    captureFrameRenders.set(root, renderFrame);
+    renderFrame();
     return { root, descriptor, rendered, states, elements, data };
   } catch (error) {
     // Shader compilation/drawing can fail before the detached capture tree is returned.
@@ -926,6 +975,8 @@ async function measureTextWithRegisteredFonts(
       );
       await settleCaptureContent(frameDom.root);
     }
+    const resolvedState = frameDom.states.get(layer.id);
+    transform = resolvedState?.transform ?? transform;
     const nativeHost = host.querySelector<HTMLElement>('[data-ograf-shader-base]') ?? host;
     const content = nativeHost.firstElementChild as HTMLElement | null;
     if (!content) throw new Error('Browser text renderer produced no measurable content.');
@@ -950,7 +1001,8 @@ async function measureTextWithRegisteredFonts(
     const appliedFontSize = Number(content.dataset.ografAppliedFontSize ?? element.fontSize);
     const appliedFitRatio = Number(content.dataset.ografFitRatio ?? 1);
     const appliedShrinkRatio =
-      element.autoFit === 'shrink-to-fit' ? Number(content.dataset.ografShrinkRatio ?? 1) : 1;
+      (element.autoFit === 'shrink-to-fit' ? Number(content.dataset.ografShrinkRatio ?? 1) : 1) *
+      (resolvedState?.textFit?.scaleY ?? 1);
     const degenerate =
       element.autoFit === 'fit-to-width' || element.autoFit === 'squeeze'
         ? content.dataset.ografFitDegenerate === 'true'

@@ -26,6 +26,7 @@ const mock = vi.hoisted(() => {
       return child;
     }
     addEventListener() {}
+    removeEventListener() {}
     querySelector() {
       return null;
     }
@@ -41,21 +42,22 @@ vi.mock('./buildRuntimeTimeline', () => ({
   buildRuntimeTimeline: () => {
     let frameTime = 0;
     return {
-      time: () => frameTime,
+      frame: () => frameTime,
       seek(value: number) {
         frameTime = value;
       },
-      duration: () => 46 / 60,
-      tweenTo(target: number, callbacks: { onUpdate: () => void; onComplete: () => void }) {
-        frameTime = 34 / 60;
+      durationFrames: () => 46,
+      setClockOwner() {},
+      animateTo(target: number, callbacks: { onUpdate: () => void; onComplete: () => void }) {
+        frameTime = 34;
         callbacks.onUpdate();
         mock.observeFrame?.();
         frameTime = target;
         callbacks.onUpdate();
         callbacks.onComplete();
-        return { kill() {} };
+        return { cancel() {} };
       },
-      kill() {},
+      dispose() {},
       pause() {},
     };
   },

@@ -1337,21 +1337,13 @@
   },
   {
     "identity": "CompiledLayer.loop",
-    "signatureHash": "6eceda6ff187a8ea35acbe60ec679af7549b7175e9cccabc818358d1fb5a5486",
+    "signatureHash": "43ee856ea225ed88796038c6b4419f21a256e451932219357d674010ff73c86f",
     "status": "compiler-managed-output",
-    "reason": "Generated descriptor field; authors fill upstream native inputs. See design-kit/LAYER_FIELD_DECISION_DRAFT.md. Field-specific source assertion and boundary: `compiler-managed-output`; `compileDescriptor.ts` clones clip/activation/tracks, or emits null; `compiledLayerContract.test.ts` asserts the absent-value null default. `TIMELINE_AND_MOTION_GUIDE.md` describes local clips.; This new fixture does not assert a populated loop copy; runtime loop execution is outside this candidate's claim. This is a bounded source/guide/fixture review, not browser, export round-trip, full-motion or production approval.",
-    "guideRefs": [
-      "design-kit/LAYER_FIELD_DECISION_DRAFT.md",
-      "design-kit/VISUAL_STRUCTURE_GUIDE.md",
-      "design-kit/TIMELINE_AND_MOTION_GUIDE.md",
-      "design-kit/DATA_AND_BINDINGS_GUIDE.md",
-      "design-kit/RULES_AND_ACTIONS_GUIDE.md",
-      "design-kit/REPETITION_AND_LAYOUT_GUIDE.md"
-    ],
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
     "testRefs": [
-      "packages/codegen/src/compiledLayerContract.test.ts",
-      "packages/ograf-runtime/src/runtimeCollections.test.ts",
-      "packages/codegen/src/compileDescriptor.test.ts"
+      "packages/ograf-runtime/src/loopPlayback.test.ts",
+      "packages/ograf-runtime/src/loopRendering.test.ts"
     ]
   },
   {
@@ -1615,5 +1607,81 @@
     "reason": "Compiler-managed snapshot list of renderer plugins selected by authored chart/provider references. Focused codegen tests assert selected-version filtering, resource sidecars, and descriptor URLs. They do not establish plugin rendering in the live editor or released runtime.",
     "guideRefs": ["design-kit/ADVANCED_RENDERING_GUIDE.md", "design-kit/ASSETS_AND_MEDIA_GUIDE.md"],
     "testRefs": ["packages/codegen/src/rendererPlugins.test.ts"]
+  },
+  {
+    "identity": "CompiledLayerVisualRule.scopeLayerIds",
+    "signatureHash": "12cce5360a6f6d7174a7edd8a756faeab8b612759341c61b3a302f4bad2342fb",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
+    "testRefs": [
+      "packages/scene-model/src/visualRuleActions.test.ts",
+      "packages/authoring-core/src/visualRules.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledLayerVisualRule.timerAlarm",
+    "signatureHash": "bc9683320c73b3347889a4c80276494e7fbf64d9abece2bfd3f1d72c24fa0c2f",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
+    "testRefs": ["packages/codegen/src/timerAlarmExport.test.ts"]
+  },
+  {
+    "identity": "CompiledLayer.groupId",
+    "signatureHash": "e5372729736836f88f3869633daf8d265e21aa36c82e76dfc40719bed907391d",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
+    "testRefs": [
+      "packages/ograf-runtime/src/modifierRendering.test.ts",
+      "packages/codegen/src/compileDescriptor.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledLayer.modifiers",
+    "signatureHash": "1af5680e8b256080836cbb10ba15540609b65472f69b7db3eaef3843f6173bce",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
+    "testRefs": [
+      "packages/authoring-core/src/modifiers.test.ts",
+      "packages/ograf-runtime/src/modifierRendering.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledLayer.chartMarkAnimations",
+    "signatureHash": "1856a3a44c1125bdee1be494955ce20e7732adb5a0dc282b5861c92f86a83279",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
+    "testRefs": ["packages/codegen/src/chartMarkAnimation.test.ts"]
+  },
+  {
+    "identity": "CompiledLayer.modifierParentId",
+    "signatureHash": "25bd9301205c44b47d1035f7090e7319bf04dce084385d504214bb8483c9380f",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
+    "testRefs": [
+      "packages/ograf-runtime/src/modifierArrangeRendering.test.ts",
+      "packages/ograf-runtime/src/modifierFlowRendering.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledGraphicDescriptor.modifierDataKeys",
+    "signatureHash": "a435d9e9a67bd72ae0ec9c41bcc3dcc2652af9c21581b89707d5443040ece8e0",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
+    "testRefs": ["packages/ograf-runtime/src/modifierRendering.test.ts"]
+  },
+  {
+    "identity": "CompiledGraphicDescriptor.modifierDataDefaults",
+    "signatureHash": "9c644fc5a73362c892080b677d377396faf0496b2fa470416d0573520308523e",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
+    "testRefs": ["packages/ograf-runtime/src/modifierRendering.test.ts"]
   }
 ]

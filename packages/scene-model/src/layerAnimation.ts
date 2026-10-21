@@ -8,6 +8,12 @@ import {
 } from './shaderAnimation';
 import { normalizeLayerEffects } from './layerEffects';
 import {
+  modifierParameterSpec,
+  modifierParameterValue,
+  numericModifierProperties,
+  parseModifierProperty,
+} from './modifiers';
+import {
   effectParameterSpec,
   effectParameterValue,
   numericEffectProperties,
@@ -127,6 +133,7 @@ export function isAnimatableLayerProperty(property: string): property is Animata
     ANIMATABLE_LAYER_PROPERTIES.includes(property as AnimatableLayerProperty) ||
     isGradientStopOffsetProperty(property) ||
     parseShaderAnimationProperty(property) !== null ||
+    parseModifierProperty(property) !== null ||
     (parseEffectProperty(property) !== null && !property.endsWith('.color'))
   );
 }
@@ -135,7 +142,8 @@ export function isAnimatableLayerPropertyApplicable(
   layer: Layer,
   property: AnimatableLayerProperty,
 ): boolean {
-  if (property === 'motionPathProgress') return layer.motionPath !== null;
+  if (property === 'motionPathProgress') return Boolean(layer.motionPath);
+  if (parseModifierProperty(property)) return modifierParameterSpec(layer, property) !== undefined;
   if (parseShaderAnimationProperty(property))
     return shaderAnimationPropertySpec(layer.element, property) !== undefined;
   if (parseEffectProperty(property))
@@ -147,6 +155,11 @@ export function isAnimatableLayerPropertyApplicable(
 }
 
 export function animatablePropertyLabel(property: AnimatableLayerProperty, layer?: Layer): string {
+  const modifierPath = parseModifierProperty(property);
+  if (modifierPath) {
+    const modifier = layer?.modifiers?.find((entry) => entry.id === modifierPath.id);
+    return `${modifier?.name ?? 'Modifier'} · ${layer ? (modifierParameterSpec(layer, property)?.label ?? modifierPath.param) : modifierPath.param}`;
+  }
   if (parseShaderAnimationProperty(property))
     return layer
       ? (shaderAnimationPropertySpec(layer.element, property)?.label ?? property)
@@ -171,12 +184,14 @@ export function getLayerAnimatableProperties(layer: Layer): AnimatableLayerPrope
     ),
   );
   for (const property of numericEffectProperties(layer.effects)) properties.add(property);
+  for (const property of numericModifierProperties(layer)) properties.add(property);
   for (const property of getShaderAnimatableProperties(layer.element)) properties.add(property);
   const fill =
     layer.element.type === 'rectangle' ||
     layer.element.type === 'ellipse' ||
     layer.element.type === 'path' ||
     layer.element.type === 'pattern' ||
+    layer.element.type === 'chart' ||
     layer.element.type === 'text'
       ? layer.element.fill
       : null;
@@ -209,6 +224,7 @@ export function pruneInvalidGradientStopTracks(layer: Layer): void {
     layer.element.type === 'ellipse' ||
     layer.element.type === 'path' ||
     layer.element.type === 'pattern' ||
+    layer.element.type === 'chart' ||
     layer.element.type === 'text'
       ? layer.element.fill
       : null;
@@ -242,7 +258,7 @@ function bounceOut(progress: number): number {
   return n1 * shifted * shifted + 0.984375;
 }
 
-/** Shared deterministic easing sampler used by editor evaluation and the GSAP runtime. */
+/** Shared deterministic easing sampler used by editor evaluation and the exported runtime. */
 export function easedProgress(progress: number, easing: EasingPreset): number {
   const inverse = 1 - progress;
   switch (easing) {
@@ -368,6 +384,13 @@ export function sortLayerPropertyKeyframes(
 }
 
 function staticPropertyValue(layer: Layer, property: AnimatableLayerProperty): number {
+  if (property === 'motionPathProgress') return layer.motionPath?.progress ?? 0;
+  if (parseModifierProperty(property)) {
+    const value = modifierParameterValue(layer, property);
+    if (value === undefined)
+      throw new Error(`Layer "${layer.name}" has no numeric modifier parameter ${property}.`);
+    return value;
+  }
   if (isRevealAnimationProperty(property)) return revealPropertyDefault(property);
   if (parseShaderAnimationProperty(property))
     return getShaderAnimationValue(layer.element, property);
@@ -389,6 +412,7 @@ function staticPropertyValue(layer: Layer, property: AnimatableLayerProperty): n
       layer.element.type === 'ellipse' ||
       layer.element.type === 'path' ||
       layer.element.type === 'pattern' ||
+      layer.element.type === 'chart' ||
       layer.element.type === 'text'
         ? layer.element.fill
         : null;

@@ -1,5 +1,6 @@
 import { applyElementDataValue, readElementDataValue } from './boundPaint';
 import { effectParameterValue, parseEffectProperty, withEffectParameter } from './effectStack';
+import { modifierParameterValue, parseModifierProperty, withModifierParameter } from './modifiers';
 import { fieldDefinitionAtPath, valueAtSourcePath } from './fieldSchema';
 import { isGradientPaint, validatePaint } from './paint';
 import { getElementShaderPaint, inspectShaderSource } from './shader';
@@ -33,7 +34,14 @@ function copy<T>(value: T): T {
 const equal = (left: unknown, right: unknown): boolean =>
   JSON.stringify(left) === JSON.stringify(right);
 
-function targetValue(element: Element, effects: LayerEffects, property: string): unknown {
+function targetValue(
+  element: Element,
+  effects: LayerEffects,
+  property: string,
+  modifiers?: Layer['modifiers'],
+): unknown {
+  if (parseModifierProperty(property))
+    return modifierParameterValue({ modifiers: modifiers ?? [] }, property);
   if (parseEffectProperty(property)) return effectParameterValue(effects, property);
   if (Object.hasOwn(effects, property))
     return (effects as unknown as Record<string, unknown>)[property];
@@ -195,6 +203,11 @@ function writeMapping(
 
 function preservesTarget(layer: Layer, property: string, value: FieldValue, expected: unknown) {
   try {
+    if (parseModifierProperty(property))
+      return equal(
+        modifierParameterValue(withModifierParameter(layer, property, value), property),
+        expected,
+      );
     const element = applyElementDataValue(layer.element, property, value);
     const effects = parseEffectProperty(property)
       ? withEffectParameter(layer.effects, property, value)
@@ -219,7 +232,7 @@ function preservesTarget(layer: Layer, property: string, value: FieldValue, expe
 export function syncDesignerBindingDefaults(
   composition: Composition,
   layer: Layer,
-  before: { element: Element; effects: LayerEffects },
+  before: { element: Element; effects: LayerEffects; modifiers?: Layer['modifiers'] },
   editedProperties: readonly string[],
   previewValues: Record<string, FieldValue> = {},
 ): DesignerBindingPreviewReset[] {
@@ -235,9 +248,13 @@ export function syncDesignerBindingDefaults(
     );
     const nestedEdit = editedProperties.some((edited) => property.startsWith(`${edited}.`));
     if (!exactEdit && !nestedEdit) continue;
-    const next = targetValue(layer.element, layer.effects, property);
+    const next = targetValue(layer.element, layer.effects, property, layer.modifiers);
     if (next === undefined) continue;
-    if (!exactEdit && equal(next, targetValue(before.element, before.effects, property))) continue;
+    if (
+      !exactEdit &&
+      equal(next, targetValue(before.element, before.effects, property, before.modifiers))
+    )
+      continue;
     const field = composition.dataFields.find((candidate) => candidate.id === binding.fieldId);
     if (!field) continue;
     const path = binding.sourcePath ?? [];
@@ -266,6 +283,16 @@ export function syncDesignerBindingDefaults(
     }
     field.defaultValue = rootDefault(field);
     writeDefault(field, absolutePath, converted);
+    if (!absolutePath.length && composition.designSystem.stylePackColors) {
+      composition.designSystem.stylePackColors = composition.designSystem.stylePackColors
+        .map((link) => {
+          if (link.targetFieldId !== field.id) return link;
+          const detached = { ...link };
+          delete detached.targetFieldId;
+          return detached;
+        })
+        .filter((link) => link.targetTokenId || link.targetFieldId || link.targets.length > 0);
+    }
     if (
       !resets.some((reset) => reset.fieldId === field.id && equal(reset.sourcePath, absolutePath))
     )

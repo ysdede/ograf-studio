@@ -2,7 +2,9 @@ import { create } from 'zustand';
 
 import {
   applyVisualRuleEventActions,
+  coerceVisualRuleSetDataValue,
   collectVisualRuleStates,
+  visualRuleSetDataValue,
   firedVisualRuleDataRules,
   releaseVisualRuleOverrides,
   type FieldDefinition,
@@ -61,6 +63,7 @@ export function updateVisualRuleStateOverrides(
       fired.rule.actions,
       fired.hostLayerId,
       visibleOf(layers, fields, nextValues, overrides),
+      fired.rule,
     );
   }
   const changed =
@@ -146,16 +149,41 @@ export const useTestDataStore = create<TestDataState>((set) => ({
   simulateVisualRule: (hostLayerId, rule, layers, fields) =>
     set((state) => {
       const engine = editorVisualRuleEngine(layers, fields);
-      const overrides = toMap(state.visualRuleStateOverrides);
+      const current = toMap(state.visualRuleStateOverrides);
+      const overrides = Object.fromEntries(
+        applyVisualRuleEventActions(
+          engine,
+          current,
+          rule.actions,
+          hostLayerId,
+          visibleOf(layers, fields, state.values, current),
+          rule,
+        ),
+      );
+      // Data changes land in the test values, so bindings and data rules answer them.
+      const patch: Record<string, TestValue> = {};
+      for (const action of rule.actions) {
+        if (action.type !== 'set-data') continue;
+        const field = fields.find((candidate) => candidate.id === action.fieldId);
+        if (!field) continue;
+        const before = Object.hasOwn(patch, field.id)
+          ? patch[field.id]
+          : (state.values[field.id] ?? field.defaultValue);
+        const next = visualRuleSetDataValue(action, before);
+        patch[field.id] = (
+          action.mode === 'set' ? coerceVisualRuleSetDataValue(field.type, next) : next
+        ) as TestValue;
+      }
+      if (!Object.keys(patch).length) return { visualRuleStateOverrides: overrides };
+      const values = { ...state.values, ...patch };
       return {
-        visualRuleStateOverrides: Object.fromEntries(
-          applyVisualRuleEventActions(
-            engine,
-            overrides,
-            rule.actions,
-            hostLayerId,
-            visibleOf(layers, fields, state.values, overrides),
-          ),
+        values,
+        visualRuleStateOverrides: updateVisualRuleStateOverrides(
+          overrides,
+          layers,
+          fields,
+          state.values,
+          values,
         ),
       };
     }),

@@ -20,6 +20,7 @@ import { useProjectSetStore } from '../state/projectSetStore';
 import { useProjectStore } from '../state/projectStore';
 import { openProjectFromFile } from '../state/fileIO';
 import { createTemplateThumbnail } from '../state/templateThumbnail';
+import { schedulePreviewBackgroundWork } from '../state/previewBackgroundWork';
 import { ContextMenu } from '../components/ContextMenu';
 import {
   copyTemplate,
@@ -175,11 +176,15 @@ function TemplateCard({
         if (thumbnailPending.current) void renderPending();
       }
     };
-    const timer = window.setTimeout(() => {
+    const cancel = schedulePreviewBackgroundWork(() => {
       thumbnailPending.current = { project, generation };
       void renderPending();
     }, delay);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancel();
+      thumbnailPending.current = null;
+      thumbnailGeneration.current += 1;
+    };
   }, [project, visible, refreshRevision]);
 
   useEffect(() => {

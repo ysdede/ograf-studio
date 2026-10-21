@@ -115,6 +115,7 @@ export function createFullTextLayoutProbe(
   ))
     Object.assign(segment.style, {
       transform: 'none',
+      filter: 'none',
       visibility: 'visible',
       opacity: '1',
       animation: 'none',

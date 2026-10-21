@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { enterPreviewFullscreen, installPreviewShortcuts } from './previewPresentation';
 
-function target(kind = 'DIV', editable = false) {
+function target(kind = 'DIV', editable = false, control = false) {
   return {
     nodeType: 1,
     tagName: kind,
     isContentEditable: editable,
     closest: (selector: string) =>
-      selector.startsWith('button')
-        ? kind === 'BUTTON'
+      selector.startsWith('[data-preview-controls]')
+        ? kind === 'BUTTON' || control
           ? {}
           : null
         : ['INPUT', 'SELECT', 'TEXTAREA'].includes(kind) || editable
@@ -35,8 +35,11 @@ function fixture() {
     ),
   } as unknown as Document;
   const step = vi.fn();
+  const toggleControls = vi.fn();
   let ready = true;
-  const uninstall = installPreviewShortcuts(owner, panel, viewport, step, () => ready);
+  const uninstall = installPreviewShortcuts(owner, panel, viewport, step, () => ready, {
+    toggleControls,
+  });
   const emit = (patch: Partial<KeyboardEvent> = {}) => {
     const event = {
       key: ' ',
@@ -62,6 +65,7 @@ function fixture() {
     outside,
     members,
     step,
+    toggleControls,
     emit,
     uninstall,
     setReady: (value: boolean) => {
@@ -125,6 +129,44 @@ describe('preview presentation controls', () => {
     expect(f.step).not.toHaveBeenCalled();
     f.setReady(false);
     expect(f.emit().preventDefault).toHaveBeenCalledOnce();
+    expect(f.step).not.toHaveBeenCalled();
+  });
+
+  it('toggles fullscreen data from the viewport and focused toolbar buttons without advancing playback', () => {
+    const f = fixture();
+    f.emit({ key: 'd', code: 'KeyD' });
+    expect(f.toggleControls).not.toHaveBeenCalled();
+    Object.defineProperty(f.owner, 'fullscreenElement', { value: f.viewport, writable: true });
+    for (const node of [f.viewport, target('BUTTON')]) {
+      const event = f.emit({ key: 'd', code: 'KeyD', target: node });
+      expect(event.preventDefault).toHaveBeenCalledOnce();
+      expect(event.stopPropagation).toHaveBeenCalledOnce();
+    }
+    f.emit({ key: 'd', code: 'KeyD', repeat: true });
+    expect(f.toggleControls).toHaveBeenCalledTimes(2);
+    expect(f.step).not.toHaveBeenCalled();
+  });
+
+  it('leaves data typing, native buttons, and controls untouched while fullscreen', () => {
+    const f = fixture();
+    Object.defineProperty(f.owner, 'fullscreenElement', { value: f.viewport, writable: true });
+    for (const node of [
+      target('INPUT'),
+      target('TEXTAREA'),
+      target('SELECT'),
+      target('SPAN', true),
+    ]) {
+      expect(
+        f.emit({ key: 'd', code: 'KeyD', target: node }).preventDefault,
+      ).not.toHaveBeenCalled();
+    }
+    for (const node of [target('BUTTON'), target('DIV', false, true)]) {
+      expect(f.emit({ target: node }).preventDefault).not.toHaveBeenCalled();
+      expect(
+        f.emit({ key: 'ArrowRight', code: 'ArrowRight', target: node }).preventDefault,
+      ).not.toHaveBeenCalled();
+    }
+    expect(f.toggleControls).not.toHaveBeenCalled();
     expect(f.step).not.toHaveBeenCalled();
   });
 

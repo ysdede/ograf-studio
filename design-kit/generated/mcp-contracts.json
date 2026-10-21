@@ -93,7 +93,7 @@
     {
       "name": "ograf_get_changes",
       "title": "Get OGraf revision changes",
-      "description": "Read up to 100 revisions after sinceRevision, with source/layer summaries.",
+      "description": "Read up to 100 changes after sinceRevision.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -125,7 +125,7 @@
     {
       "name": "ograf_get_project",
       "title": "Get editable OGraf project",
-      "description": "Read project/revision; include/tracks narrow the result. Preserve IDs.",
+      "description": "Read project/revision; include/tracks filter output.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -177,7 +177,7 @@
     {
       "name": "ograf_inspect_scene",
       "title": "Inspect OGraf scene",
-      "description": "Inspect scene layers, authoring links, motion, warnings, IDs and revision.",
+      "description": "Inspect scene, links, motion, warnings and revision.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -204,7 +204,7 @@
     {
       "name": "ograf_query_scene",
       "title": "Query OGraf scene by semantic intent",
-      "description": "Query layers by semantics, name, type, bindings, visibility or motion.",
+      "description": "Query layer semantics, names, bindings and motion.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -319,7 +319,7 @@
     {
       "name": "ograf_get_timeline",
       "title": "Get OGraf property timeline",
-      "description": "Read property tracks, lifecycle and local loops, optionally filtered by layerIds. Easing applies to the incoming segment.",
+      "description": "Read layer tracks/lifecycle/loops. Easing applies to the incoming segment.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -352,7 +352,7 @@
     {
       "name": "ograf_sample_tracks",
       "title": "Sample resolved OGraf layer geometry",
-      "description": "Sample tracks, bounds, shared lighting and pattern rows without a browser. loopElapsedFrame is absolute on-air time.",
+      "description": "Sample geometry/lights/patterns; loopElapsedFrame is absolute on-air time. No browser.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -385,7 +385,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
+              "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
             }
           },
           "loopElapsedFrame": {
@@ -411,7 +411,7 @@
     {
       "name": "ograf_render_frame",
       "title": "Render OGraf frame",
-      "description": "Renders a deterministic SVG snapshot for visual inspection without changing the project.",
+      "description": "Render a deterministic SVG without mutation.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -444,7 +444,7 @@
     {
       "name": "ograf_capture",
       "title": "Capture browser-rendered OGraf PNG",
-      "description": "Browser PNG; default first Step. Matte/dataOverrides: composition only. URL lasts 5 min; inline PNG opt-in. Not certification.",
+      "description": "PNG; first Step default. Matte/dataOverrides: composition only. URL 5 min; base64 opt-in. Not certification.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -591,7 +591,7 @@
     {
       "name": "ograf_render_strip",
       "title": "Render OGraf PNG frame strip",
-      "description": "Browser strip, up to 12 frames; default lifecycle/midpoints. maxDimension per tile. URL lasts 5 min; inline PNG opt-in.",
+      "description": "Browser strip: max12 frames, lifecycle/midpoints default; maxDimension/tile. URL 5 min; base64 opt-in.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -680,6 +680,208 @@
             "type": "array",
             "items": {
               "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "add_modifier"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "layerId": {
+                      "type": "string"
+                    },
+                    "layerName": {
+                      "type": "string"
+                    },
+                    "modifierType": {
+                      "type": "string",
+                      "enum": [
+                        "max-text-width",
+                        "auto-size",
+                        "auto-follow",
+                        "hide-empty",
+                        "grid-arrange",
+                        "radial-arrange",
+                        "justify",
+                        "look-at"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "additionalProperties": {}
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "index": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "modifierType"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "update_modifier"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "layerId": {
+                      "type": "string"
+                    },
+                    "layerName": {
+                      "type": "string"
+                    },
+                    "modifierId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "patch": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "params": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "scope": {
+                      "default": "authored",
+                      "type": "string",
+                      "enum": [
+                        "authored",
+                        "frame"
+                      ]
+                    },
+                    "frame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "modifierId",
+                    "patch"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "remove_modifier"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "layerId": {
+                      "type": "string"
+                    },
+                    "layerName": {
+                      "type": "string"
+                    },
+                    "modifierId": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "modifierId"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "duplicate_modifier"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "layerId": {
+                      "type": "string"
+                    },
+                    "layerName": {
+                      "type": "string"
+                    },
+                    "modifierId": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "modifierId"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "reorder_modifiers"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "layerId": {
+                      "type": "string"
+                    },
+                    "layerName": {
+                      "type": "string"
+                    },
+                    "modifierIds": {
+                      "maxItems": 16,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "modifierIds"
+                  ]
+                },
                 {
                   "type": "object",
                   "properties": {
@@ -796,7 +998,7 @@
                           }
                         },
                         "shader": {
-                          "description": "Shader effect paint; iChannel0=input; omit inputImage."
+                          "description": "Shader effect: iChannel0=input; no inputImage."
                         }
                       },
                       "additionalProperties": false
@@ -871,7 +1073,7 @@
                           }
                         },
                         "shader": {
-                          "description": "Shader effect paint; iChannel0=input; omit inputImage."
+                          "description": "Shader effect: iChannel0=input; no inputImage."
                         }
                       },
                       "additionalProperties": false
@@ -1813,7 +2015,7 @@
                     },
                     "color": {
                       "type": "string",
-                      "pattern": "^#[0-9a-f]{6}$"
+                      "pattern": "^#[0-9a-fA-F]{6}$"
                     }
                   },
                   "required": [
@@ -1862,7 +2064,7 @@
                     },
                     "color": {
                       "type": "string",
-                      "pattern": "^#[0-9a-f]{6}$"
+                      "pattern": "^#[0-9a-fA-F]{6}$"
                     }
                   },
                   "required": [
@@ -1948,6 +2150,14 @@
                     "compositionId": {
                       "type": "string"
                     },
+                    "scope": {
+                      "default": "local",
+                      "type": "string",
+                      "enum": [
+                        "local",
+                        "set"
+                      ]
+                    },
                     "layerIds": {
                       "minItems": 1,
                       "type": "array",
@@ -1980,6 +2190,12 @@
                       "type": "string",
                       "minLength": 1
                     },
+                    "instanceId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                    },
                     "offset": {
                       "type": "object",
                       "properties": {
@@ -1993,7 +2209,7 @@
                       "additionalProperties": false
                     },
                     "linked": {
-                      "default": false,
+                      "default": true,
                       "type": "boolean"
                     }
                   },
@@ -2081,6 +2297,259 @@
                     "type",
                     "componentId",
                     "name"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "update_component_layer"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "componentId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sourceLayerId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "patch": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "componentId",
+                    "sourceLayerId",
+                    "patch"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "update_component_field"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "componentId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "fieldId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "patch": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "textarea",
+                            "number",
+                            "integer",
+                            "duration-ms",
+                            "percentage",
+                            "boolean",
+                            "color",
+                            "gradient",
+                            "image-url",
+                            "file-path",
+                            "select",
+                            "select-multiple",
+                            "object",
+                            "array"
+                          ]
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "defaultValue": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/__schema0"
+                            }
+                          ]
+                        },
+                        "defaultTokenId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "required": {
+                          "type": "boolean"
+                        },
+                        "options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "constraints": {
+                          "type": "object",
+                          "properties": {
+                            "maxLength": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minLength": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minimum": {
+                              "type": "number"
+                            },
+                            "maximum": {
+                              "type": "number"
+                            },
+                            "pattern": {
+                              "type": "string"
+                            },
+                            "step": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            "minItems": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "maxItems": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 100
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "fileExtensions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "properties": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/__schema1"
+                          }
+                        },
+                        "items": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/__schema1"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "componentId",
+                    "fieldId",
+                    "patch"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "reset_component_overrides"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "layerIds": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "paths": {
+                      "minItems": 1,
+                      "maxItems": 1024,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 4096,
+                        "pattern": "^\\/(?:[^~]|~[01])*$"
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "layerIds"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "make_component_unique"
+                    },
+                    "compositionId": {
+                      "type": "string"
+                    },
+                    "instanceId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "instanceId"
                   ]
                 },
                 {
@@ -3013,6 +3482,7 @@
                         "ellipse",
                         "chart",
                         "text",
+                        "clock",
                         "image",
                         "path",
                         "pattern",
@@ -3060,8 +3530,233 @@
                     },
                     "element": {
                       "type": "object",
-                      "propertyNames": {
-                        "type": "string"
+                      "properties": {
+                        "crawl": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "speedPixelsPerSecond": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 2000
+                                },
+                                "gap": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "direction": {
+                                  "type": "string",
+                                  "enum": [
+                                    "left",
+                                    "right"
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "clock": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "clock",
+                                    "count-up",
+                                    "count-down"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "automatic",
+                                    "manual"
+                                  ]
+                                },
+                                "manualValue": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "maxLength": 256
+                                    }
+                                  ]
+                                },
+                                "format": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "hourCycle": {
+                                  "type": "string",
+                                  "enum": [
+                                    "12",
+                                    "24"
+                                  ]
+                                },
+                                "timeZone": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "padHours": {
+                                  "type": "boolean"
+                                },
+                                "padMinutes": {
+                                  "type": "boolean"
+                                },
+                                "padSeconds": {
+                                  "type": "boolean"
+                                },
+                                "showAmPm": {
+                                  "type": "boolean"
+                                },
+                                "uppercaseAmPm": {
+                                  "type": "boolean"
+                                },
+                                "initialValueMs": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 3162240000000
+                                },
+                                "limitMs": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 3162240000000
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "endBehavior": {
+                                  "type": "string",
+                                  "enum": [
+                                    "stop",
+                                    "continue",
+                                    "loop"
+                                  ]
+                                },
+                                "autoStart": {
+                                  "type": "boolean"
+                                },
+                                "pauseWhenOffAir": {
+                                  "type": "boolean"
+                                },
+                                "referenceTimeMs": {
+                                  "type": "number",
+                                  "minimum": -8640000000000000,
+                                  "maximum": 8640000000000000
+                                },
+                                "prefix": {
+                                  "type": "string",
+                                  "maxLength": 256
+                                },
+                                "suffix": {
+                                  "type": "string",
+                                  "maxLength": 256
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "textAnimation": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "typewriter",
+                                "fade",
+                                "rise",
+                                "pop",
+                                "word-reveal",
+                                "flip",
+                                "blur",
+                                "rotate",
+                                "stretch",
+                                "roll-up",
+                                "roll-down",
+                                "count-up",
+                                "count-down"
+                              ]
+                            },
+                            "split": {
+                              "type": "string",
+                              "enum": [
+                                "grapheme",
+                                "word"
+                              ]
+                            },
+                            "durationFrames": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "cursor": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "bar",
+                                "block"
+                              ]
+                            },
+                            "cursorBlinkFrames": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "replayOnUpdate": {
+                              "type": "boolean"
+                            },
+                            "customActionId": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "countFrom": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "countRoll": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "up",
+                                "down"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        }
                       },
                       "additionalProperties": {}
                     },
@@ -4391,6 +5086,11 @@
                             },
                             "offsetY": {
                               "type": "number"
+                            },
+                            "rotationOffset": {
+                              "type": "number",
+                              "minimum": -360,
+                              "maximum": 360
                             }
                           },
                           "required": [
@@ -4517,12 +5217,29 @@
                         "out"
                       ]
                     },
+                    "target": {
+                      "type": "string",
+                      "enum": [
+                        "layer",
+                        "chart-marks"
+                      ]
+                    },
                     "durationFrames": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
                       "maximum": 9007199254740991
                     },
                     "offsetFrames": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "delayFrames": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "staggerFrames": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
@@ -4618,6 +5335,10 @@
                           "enabled": {
                             "type": "boolean"
                           },
+                          "hostGroupId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "trigger": {
                             "type": "string",
                             "enum": [
@@ -4627,11 +5348,41 @@
                               "double-click",
                               "pointer-enter",
                               "pointer-leave",
+                              "pointer-down",
+                              "pointer-up",
                               "play",
                               "step",
                               "stop",
-                              "custom-action"
+                              "custom-action",
+                              "timer-alarm"
                             ]
+                          },
+                          "timerAlarm": {
+                            "type": "object",
+                            "properties": {
+                              "sourceLayerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "thresholdMs": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 3162240000000
+                              },
+                              "direction": {
+                                "type": "string",
+                                "enum": [
+                                  "up",
+                                  "down"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "sourceLayerId",
+                              "thresholdMs",
+                              "direction"
+                            ],
+                            "additionalProperties": false
                           },
                           "fieldId": {
                             "type": "string"
@@ -4721,6 +5472,9 @@
                                     "targetLayerId": {
                                       "type": "string"
                                     },
+                                    "targetGroupId": {
+                                      "type": "string"
+                                    },
                                     "transitionFrames": {
                                       "type": "number"
                                     }
@@ -4743,6 +5497,9 @@
                                     },
                                     "value": {},
                                     "targetLayerId": {
+                                      "type": "string"
+                                    },
+                                    "targetGroupId": {
                                       "type": "string"
                                     },
                                     "transitionFrames": {
@@ -4831,6 +5588,78 @@
                                     "actionId"
                                   ],
                                   "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "playout"
+                                    },
+                                    "operation": {
+                                      "type": "string",
+                                      "enum": [
+                                        "take",
+                                        "update",
+                                        "out",
+                                        "clear"
+                                      ]
+                                    },
+                                    "slotId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 256,
+                                      "pattern": "\\S"
+                                    },
+                                    "stateId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 256,
+                                      "pattern": "\\S"
+                                    },
+                                    "data": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {}
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "operation",
+                                    "slotId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "set-data"
+                                    },
+                                    "fieldId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "mode": {
+                                      "type": "string",
+                                      "enum": [
+                                        "set",
+                                        "toggle",
+                                        "increase",
+                                        "decrease"
+                                      ]
+                                    },
+                                    "value": {}
+                                  },
+                                  "required": [
+                                    "type",
+                                    "fieldId",
+                                    "mode"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               ]
                             }
@@ -4869,8 +5698,233 @@
                     },
                     "patch": {
                       "type": "object",
-                      "propertyNames": {
-                        "type": "string"
+                      "properties": {
+                        "crawl": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "speedPixelsPerSecond": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 2000
+                                },
+                                "gap": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "direction": {
+                                  "type": "string",
+                                  "enum": [
+                                    "left",
+                                    "right"
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "clock": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "clock",
+                                    "count-up",
+                                    "count-down"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "automatic",
+                                    "manual"
+                                  ]
+                                },
+                                "manualValue": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "maxLength": 256
+                                    }
+                                  ]
+                                },
+                                "format": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "hourCycle": {
+                                  "type": "string",
+                                  "enum": [
+                                    "12",
+                                    "24"
+                                  ]
+                                },
+                                "timeZone": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "padHours": {
+                                  "type": "boolean"
+                                },
+                                "padMinutes": {
+                                  "type": "boolean"
+                                },
+                                "padSeconds": {
+                                  "type": "boolean"
+                                },
+                                "showAmPm": {
+                                  "type": "boolean"
+                                },
+                                "uppercaseAmPm": {
+                                  "type": "boolean"
+                                },
+                                "initialValueMs": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 3162240000000
+                                },
+                                "limitMs": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 3162240000000
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "endBehavior": {
+                                  "type": "string",
+                                  "enum": [
+                                    "stop",
+                                    "continue",
+                                    "loop"
+                                  ]
+                                },
+                                "autoStart": {
+                                  "type": "boolean"
+                                },
+                                "pauseWhenOffAir": {
+                                  "type": "boolean"
+                                },
+                                "referenceTimeMs": {
+                                  "type": "number",
+                                  "minimum": -8640000000000000,
+                                  "maximum": 8640000000000000
+                                },
+                                "prefix": {
+                                  "type": "string",
+                                  "maxLength": 256
+                                },
+                                "suffix": {
+                                  "type": "string",
+                                  "maxLength": 256
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "textAnimation": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "typewriter",
+                                "fade",
+                                "rise",
+                                "pop",
+                                "word-reveal",
+                                "flip",
+                                "blur",
+                                "rotate",
+                                "stretch",
+                                "roll-up",
+                                "roll-down",
+                                "count-up",
+                                "count-down"
+                              ]
+                            },
+                            "split": {
+                              "type": "string",
+                              "enum": [
+                                "grapheme",
+                                "word"
+                              ]
+                            },
+                            "durationFrames": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "cursor": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "bar",
+                                "block"
+                              ]
+                            },
+                            "cursorBlinkFrames": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "replayOnUpdate": {
+                              "type": "boolean"
+                            },
+                            "customActionId": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "countFrom": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "countRoll": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "up",
+                                "down"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        }
                       },
                       "additionalProperties": {}
                     }
@@ -5081,7 +6135,7 @@
                     },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
                     },
                     "frame": {
                       "type": "integer",
@@ -5186,7 +6240,7 @@
                     },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
                     },
                     "keys": {
                       "minItems": 1,
@@ -5383,6 +6437,57 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "timing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "groupId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "holdFieldId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "holdRanges": {
+                              "minItems": 1,
+                              "maxItems": 100,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "startFrame": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "endFrame": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "startFrame",
+                                  "endFrame"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "groupId",
+                            "holdFieldId",
+                            "holdRanges"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -5407,7 +6512,7 @@
                     },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
                     },
                     "keys": {
                       "minItems": 1,
@@ -5554,7 +6659,7 @@
                     },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
                     },
                     "keys": {
                       "minItems": 1,
@@ -5681,7 +6786,7 @@
                     },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
                     },
                     "keyframeId": {
                       "type": "string"
@@ -5717,7 +6822,7 @@
                     },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
                     },
                     "keyframeId": {
                       "type": "string"
@@ -5747,7 +6852,7 @@
                     },
                     "property": {
                       "type": "string",
-                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle))$"
+                      "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
                     },
                     "keyframeId": {
                       "type": "string"
@@ -7291,7 +8396,7 @@
     {
       "name": "ograf_validate_project",
       "title": "Validate editable OGraf project",
-      "description": "Validate semantics, browser text stress and broadcast lint; not certification.",
+      "description": "Advisory semantic/field/text/broadcast checks; not certification.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7300,6 +8405,10 @@
             "type": "string"
           },
           "browserTextOverflow": {
+            "default": false,
+            "type": "boolean"
+          },
+          "dataFieldUsage": {
             "default": false,
             "type": "boolean"
           },
@@ -7425,7 +8534,7 @@
     {
       "name": "ograf_measure_text",
       "title": "Measure OGraf text in the browser",
-      "description": "Measure browser text fit and overflow at a frame; reports failed fitting and clipping.",
+      "description": "Measure browser text fit/overflow/clipping at frame.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7466,7 +8575,7 @@
     {
       "name": "ograf_create_project",
       "title": "Create OGraf project session",
-      "description": "Create an in-memory project session; editor is the live browser session.",
+      "description": "Create a memory session; editor is the browser session.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7495,7 +8604,7 @@
     {
       "name": "ograf_reset_project",
       "title": "Reset an OGraf project session",
-      "description": "Undoable reset with confirm=true and expectedRevision. keepDataFields retains main fields only.",
+      "description": "Reset with confirm/expectedRevision; keepDataFields retains main fields.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7536,7 +8645,7 @@
     {
       "name": "ograf_delete_session",
       "title": "Delete temporary OGraf authoring session",
-      "description": "Delete one non-editor in-memory session and history with confirm=true. Saved files remain.",
+      "description": "Delete a non-editor session with confirm; saved files remain.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7567,7 +8676,7 @@
     {
       "name": "ograf_open_project",
       "title": "Open OGraf editable project",
-      "description": "Opens a .ogs file (or legacy .ogeproj source) inside the configured workspace into a new authoring session.",
+      "description": "Open workspace JSON .ogs/.ogeproj in a new session. ZIP .ogs/.ogp: open in Studio and activate a template.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7691,7 +8800,7 @@
     {
       "name": "ograf_import_svg_bundle",
       "title": "Import a portable Photoshop SVG bundle",
-      "description": "Import workspace SVG + CSS/images/fonts atomically; embed references/register fonts. Limits: 32 MiB/file, 64 MiB total.",
+      "description": "Embed workspace SVG/CSS/images/fonts atomically: 32 MiB/file, 64 MiB total.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7956,15 +9065,141 @@
       }
     },
     {
+      "name": "ograf_export_coordinated_package",
+      "title": "Export certified coordinated OGraf package",
+      "description": "Export frozen graph/artwork with a standard PNG thumbnail and lane-dependent state/action/loop selects with defaults. Template actions include generated clock/timer Start/Pause/Reset/Restart; commands without targets are omitted. Filtering/reset needs a conditional-aware form host; runtime still validates the current on-air template. Certifies the exact package including its thumbnail. Rejects stale revisions, unapplied drafts and source changes. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true
+          },
+          "overwrite": {
+            "default": false,
+            "type": "boolean"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "realtime",
+              "non-realtime",
+              "dual"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "expectedRevision",
+          "operationId",
+          "confirm",
+          "profile"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "ograf_save_template_set",
+      "title": "Save the open template set",
+      "description": "Save a revision-checked whole-set .ogs snapshot copy. Compact stores shared payloads once; compatible writes schema 5 for older set readers. Workspace paths only, up to 64 MiB compressed. Does not certify playout or rename the open document.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "archiveMode": {
+            "default": "compact",
+            "type": "string",
+            "enum": [
+              "compact",
+              "compatible"
+            ]
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true
+          },
+          "overwrite": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "path",
+          "confirm"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
       "name": "ograf_get_template_set",
       "title": "Inspect the open template set",
-      "description": "Read live .ogp templates, inherited defaults, shared controls/assets and an opaque revision token. Editor required; includeProjects is opt-in.",
+      "description": "Read set/revision/defaults; projects opt-in. Filter templateIds or page offset/limit.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "includeProjects": {
             "default": false,
             "type": "boolean"
+          },
+          "templateIds": {
+            "maxItems": 256,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
           }
         },
         "$schema": "http://json-schema.org/draft-07/schema#"
@@ -7982,7 +9217,7 @@
     {
       "name": "ograf_update_template_set",
       "title": "Manage templates and shared set defaults",
-      "description": "Apply one live template-set command with the opaque expectedRevision from get_template_set. Creation/reorder/duplicate/copy/paste/rename/removal, defaults/inheritance, and shared control/asset links. confirm:true required for removal or replacing an existing set. File dialogs remain UI actions.",
+      "description": "Apply set command using get_template_set revision. Confirm removal/replacement; file pickers use UI.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7992,6 +9227,534 @@
           },
           "operation": {
             "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_transition_logic"
+                  },
+                  "definition": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Definition/null. v5: recipe incomingAnimation/outgoingAnimation (template/builtin/plugin), pinned animationPresetPlugins; reads v1–v4. Nonshared content moves; shared objects morph. Admission guards/defaults/precedence retained. parentSlotId cascades Out/Clear; takeOutSlotIds awaits targets/dependents Out without restore."
+                  }
+                },
+                "required": [
+                  "type",
+                  "definition"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "upsert_brand_style"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "typography",
+                      "background"
+                    ]
+                  },
+                  "style": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "type",
+                  "kind",
+                  "style"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "remove_brand_style"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "typography",
+                      "background"
+                    ]
+                  },
+                  "styleId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "kind",
+                  "styleId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_brand_style_override"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "typography",
+                      "background"
+                    ]
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "styleId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "override": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "kind",
+                  "templateId",
+                  "styleId",
+                  "override"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "apply_typography"
+                  },
+                  "layerIds": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "presetId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "layerIds",
+                  "presetId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "reset_typography_property"
+                  },
+                  "layerId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "property": {
+                    "type": "string",
+                    "enum": [
+                      "fontFamily",
+                      "fontSize",
+                      "fontWeight",
+                      "lineHeight",
+                      "letterSpacing",
+                      "textAlign",
+                      "textTransform"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "layerId",
+                  "property"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_background_style"
+                  },
+                  "styleId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "asDefault": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "styleId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_background_paint"
+                  },
+                  "paint": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "paint"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "reset_background"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_setting_override"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "key": {
+                    "type": "string",
+                    "enum": [
+                      "width",
+                      "height",
+                      "frameRate",
+                      "backgroundColor",
+                      "supportsRealTime",
+                      "supportsNonRealTime",
+                      "updateTransitionFrames",
+                      "updateInterruption",
+                      "layout.showRulers",
+                      "layout.showActionSafe",
+                      "layout.showTitleSafe",
+                      "layout.showCenterMarker",
+                      "layout.dimOutsideCanvas",
+                      "layout.snappingEnabled",
+                      "layout.snapToGrid",
+                      "layout.snapToGuides",
+                      "layout.snapToLayers",
+                      "layout.gridSize",
+                      "layout.snapThreshold",
+                      "layout.boundsMode",
+                      "layout.overflowPreview"
+                    ]
+                  },
+                  "override": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId",
+                  "key",
+                  "override"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_brand_kit"
+                  },
+                  "brandKit": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "tokens": {
+                        "maxItems": 1024,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "key": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "color",
+                                "number",
+                                "text",
+                                "font-family",
+                                "font-weight"
+                              ]
+                            },
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            },
+                            "description": {
+                              "default": "",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "key",
+                            "name",
+                            "type",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "typography": {
+                        "maxItems": 256,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "backgrounds": {
+                        "maxItems": 256,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "defaultBackgroundStyleId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "tokens"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "type",
+                  "brandKit"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "upsert_brand_token"
+                  },
+                  "token": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "color",
+                          "number",
+                          "text",
+                          "font-family",
+                          "font-weight"
+                        ]
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "description": {
+                        "default": "",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "key",
+                      "name",
+                      "type",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "type",
+                  "token"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "remove_brand_token"
+                  },
+                  "tokenId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "tokenId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "set_brand_token_override"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tokenId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "override": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "templateId",
+                  "tokenId",
+                  "override"
+                ],
+                "additionalProperties": false
+              },
               {
                 "type": "object",
                 "properties": {
@@ -8521,6 +10284,293 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "ograf_get_playout",
+      "title": "Inspect Studio live playout",
+      "description": "Read coordinator revision, states and lane readiness/current/pending/errors; never mutates output.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "ograf_control_playout",
+      "title": "Control Studio live playout",
+      "description": "Playout: load/unload set; prepare/take/update/out/clear lane. template-action {slotId,actionId,data?}: on-air authored/clock command (templates.customActions IDs). Use playout revision + unique requestId; read status for completion. Take: omit stateId for prepared; Update: stateId guards active. Parent Out/Clear takes dependents Off and resets intent, keeping data; Take never restores them. Uncertain result: reuse requestId, never fresh retry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "operation": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "load"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "unload"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "prepare"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "stateId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "data": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "type",
+                  "slotId",
+                  "stateId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "take"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "stateId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "preparedRequestId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "data": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "type",
+                  "slotId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "update"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "stateId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "data": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "type",
+                  "slotId",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "out"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "type",
+                  "slotId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "clear"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "template-action"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "actionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "data": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "type",
+                  "slotId",
+                  "actionId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "loop"
+                  },
+                  "slotId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "groupId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "pause",
+                      "resume",
+                      "next"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "slotId",
+                  "groupId",
+                  "action"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "requestId",
+          "operation"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
         "openWorldHint": false
       },
       "execution": {

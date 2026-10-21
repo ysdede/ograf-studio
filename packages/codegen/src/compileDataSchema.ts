@@ -1,9 +1,11 @@
 import {
   compositionWithShaderParameterFields,
+  clockTimerActionId,
   type Composition,
   type CustomActionDefinition,
   type FieldDefinition,
   type FieldType,
+  type FieldValue,
 } from '@ograf-editor/scene-model';
 
 export interface JSONSchemaProperty {
@@ -99,11 +101,30 @@ function gddTypeFor(type: FieldType): string {
   }
 }
 
+/** GDD color values are canonical lowercase hex; preserve the editable source and other data. */
+export function fieldValueForExport(field: FieldDefinition, value: FieldValue): FieldValue {
+  if (field.type === 'color' && typeof value === 'string') {
+    return /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value) ? value.toLowerCase() : value;
+  }
+  if (field.type === 'array' && field.items && Array.isArray(value)) {
+    return value.map((item) => fieldValueForExport(field.items!, item));
+  }
+  if (field.type === 'object' && value && typeof value === 'object' && !Array.isArray(value)) {
+    const result = structuredClone(value) as Record<string, FieldValue>;
+    for (const child of field.properties) {
+      if (Object.hasOwn(result, child.key))
+        result[child.key] = fieldValueForExport(child, result[child.key]!);
+    }
+    return result;
+  }
+  return structuredClone(value);
+}
+
 function propertyFor(field: FieldDefinition): JSONSchemaProperty {
   const property: JSONSchemaProperty = {
     type: schemaTypeFor(field.type),
     title: field.label,
-    default: field.defaultValue,
+    default: fieldValueForExport(field, field.defaultValue),
     gddType: gddTypeFor(field.type),
   };
   if (field.description.trim()) property.description = field.description.trim();
@@ -195,5 +216,18 @@ function compileCustomAction(action: CustomActionDefinition): CompiledCustomActi
 
 /** Composition's Custom Action Definitions -> an OGraf manifest's `customActions[]`. */
 export function compileCustomActions(composition: Composition): CompiledCustomAction[] {
-  return composition.customActions.map(compileCustomAction);
+  const actions = composition.customActions.map(compileCustomAction);
+  for (const layer of composition.layers) {
+    if (layer.isGuide || layer.element.type !== 'text' || !layer.element.clock) continue;
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const) {
+      const id = clockTimerActionId(layer.id, command);
+      if (actions.some((action) => action.id === id)) continue;
+      actions.push({
+        id,
+        name: `${layer.name}: ${command[0]!.toUpperCase()}${command.slice(1)}`,
+        description: `${command[0]!.toUpperCase()}${command.slice(1)} the ${layer.name} timer.`,
+      });
+    }
+  }
+  return actions;
 }

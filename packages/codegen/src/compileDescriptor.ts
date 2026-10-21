@@ -1,8 +1,18 @@
 import { migrateShaderElement, migrateShaderBindingTarget } from '@ograf-editor/scene-model';
+import { compileCustomActions } from './compileDataSchema';
 import {
+  coerceVisualRuleSetDataValue,
+  isVisualRuleMouseFieldId,
+  isVisualRuleStateAction,
   computeKeyframeFrames,
   compositionWithShaderParameterFields,
+  compositionLayersWithBackground,
   getResolvedLayerAnimationTracks,
+  bakeChartMarkAnimations,
+  layerMotionWindows,
+  layerModifierGeometryReferences,
+  isContainerModifier,
+  layerModifierFieldIds,
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
   rendererPluginKey,
@@ -11,6 +21,7 @@ import {
   resolveAssetValue,
   resolvePatternElement,
   type Composition,
+  type VisualRuleAction,
   type VisualRuleCondition,
 } from '@ograf-editor/scene-model';
 import type {
@@ -38,9 +49,22 @@ export function compileDescriptor(
   options: { includeGuides?: boolean } = {},
 ): CompiledGraphicDescriptor {
   composition = compositionWithShaderParameterFields(composition);
+  composition = { ...composition, layers: compositionLayersWithBackground(composition) };
   const keyframeFrames = computeKeyframeFrames(composition);
   const frameByKeyframeId = new Map(keyframeFrames.map((k) => [k.keyframeId, k.frame]));
   const fieldKeyById = new Map(composition.dataFields.map((f) => [f.id, f.key]));
+  const modifierGroups = new Set(
+    composition.layers.flatMap((layer) =>
+      layerModifierGeometryReferences(layer).flatMap((reference) =>
+        reference.kind === 'group' ? [reference.groupId] : [],
+      ),
+    ),
+  );
+  const modifierFields = new Set(composition.layers.flatMap(layerModifierFieldIds));
+  // Arrange/Justify move whole child subtrees, so their hierarchy survives compilation.
+  const modifierHierarchy = composition.layers.some((layer) =>
+    layer.modifiers?.some(isContainerModifier),
+  );
 
   const keyframes: CompiledKeyframe[] = composition.keyframes.map((keyframe) => ({
     id: keyframe.id,
@@ -65,10 +89,14 @@ export function compileDescriptor(
   const compileRuleCondition = (
     condition: VisualRuleCondition,
   ): CompiledVisualRuleCondition | null => {
-    const dataKey = fieldKeyById.get(condition.fieldId);
+    const dataKey = isVisualRuleMouseFieldId(condition.fieldId)
+      ? condition.fieldId
+      : fieldKeyById.get(condition.fieldId);
     if (dataKey === undefined) return null;
     const compareDataKey = condition.compareFieldId
-      ? fieldKeyById.get(condition.compareFieldId)
+      ? isVisualRuleMouseFieldId(condition.compareFieldId)
+        ? condition.compareFieldId
+        : fieldKeyById.get(condition.compareFieldId)
       : undefined;
     return {
       dataKey,
@@ -141,9 +169,20 @@ export function compileDescriptor(
             },
           }
         : layer.element;
+    const chartMarkAnimations =
+      element.type === 'chart'
+        ? bakeChartMarkAnimations(
+            element,
+            composition.animationPresetPlugins ?? [],
+            layerMotionWindows(composition),
+          )
+        : undefined;
     return {
       id: layer.id,
       name: layer.name,
+      ...(chartMarkAnimations ? { chartMarkAnimations } : {}),
+      ...(layer.groupId && modifierGroups.has(layer.groupId) ? { groupId: layer.groupId } : {}),
+      ...(layer.modifiers?.length ? { modifiers: structuredClone(layer.modifiers) } : {}),
       isVisible: layer.isVisible,
       blendMode: layer.blendMode,
       element: resolvePatternElement(
@@ -176,6 +215,12 @@ export function compileDescriptor(
       loop: layer.loop
         ? {
             ...layer.loop,
+            ...(layer.loop.timing
+              ? {
+                  holdDataKey: fieldKeyById.get(layer.loop.timing.holdFieldId)!,
+                  frameRate: composition.frameRate,
+                }
+              : {}),
             activation: { ...layer.loop.activation },
             tracks: Object.fromEntries(
               Object.entries(layer.loop.tracks).map(([property, keys]) => [
@@ -202,6 +247,13 @@ export function compileDescriptor(
             ];
       }),
       visualRules: (layer.visualRules ?? []).flatMap((rule) => {
+        const scopeLayerIds = rule.hostGroupId
+          ? composition.layers
+              .filter(
+                (member) => member.groupId === rule.hostGroupId && compiledLayerIds.has(member.id),
+              )
+              .map((member) => member.id)
+          : undefined;
         const isData = !rule.trigger || rule.trigger === 'data';
         const primary = compileRuleCondition(rule);
         if (isData && !primary) return [];
@@ -209,19 +261,41 @@ export function compileDescriptor(
           const compiled = compileRuleCondition(condition);
           return compiled ? [compiled] : [];
         });
-        const actions = structuredClone(rule.actions).filter(
-          (action) =>
-            !('targetLayerId' in action) ||
-            !action.targetLayerId ||
-            compiledLayerIds.has(action.targetLayerId),
-        );
+        const actions = structuredClone(rule.actions).flatMap((action): VisualRuleAction[] => {
+          if (
+            scopeLayerIds &&
+            isVisualRuleStateAction(action) &&
+            !action.targetLayerId &&
+            !action.targetGroupId
+          )
+            return scopeLayerIds.map((targetLayerId) => ({ ...action, targetLayerId }));
+          if ('targetGroupId' in action && action.targetGroupId) {
+            // The runtime knows layers, not editor groups: one action per exported member.
+            const { targetGroupId, ...single } = action;
+            return composition.layers
+              .filter((layer) => layer.groupId === targetGroupId && compiledLayerIds.has(layer.id))
+              .map((layer) => ({ ...single, targetLayerId: layer.id }));
+          }
+          if ('targetLayerId' in action && action.targetLayerId)
+            return compiledLayerIds.has(action.targetLayerId) ? [action] : [];
+          if (action.type !== 'set-data') return [action];
+          // The runtime addresses data by key; a `set` value is stored as the field's type.
+          const field = composition.dataFields.find((entry) => entry.id === action.fieldId);
+          if (!field) return [];
+          const compiled: VisualRuleAction = { ...action, dataKey: field.key };
+          if (action.mode === 'set')
+            compiled.value = coerceVisualRuleSetDataValue(field.type, action.value);
+          return [compiled];
+        });
         if (actions.length === 0) return [];
         return [
           {
             id: rule.id,
             name: rule.name,
             enabled: rule.enabled,
+            ...(scopeLayerIds ? { scopeLayerIds } : {}),
             ...(rule.trigger ? { trigger: rule.trigger } : {}),
+            ...(rule.timerAlarm ? { timerAlarm: structuredClone(rule.timerAlarm) } : {}),
             ...(primary && isData
               ? primary
               : { dataKey: '', sourcePath: [], operator: rule.operator }),
@@ -236,6 +310,7 @@ export function compileDescriptor(
       clipParentId: clipParent?.id ?? null,
       ...(layer.crop ? { crop: structuredClone(layer.crop) } : {}),
       layoutParentId: layoutParent?.id ?? null,
+      ...(modifierHierarchy && layer.parentId ? { modifierParentId: layer.parentId } : {}),
       autoLayout,
       updateTransition: structuredClone(
         layer.updateTransition ?? { style: 'inherit', durationFrames: 0, distance: 24 },
@@ -312,7 +387,8 @@ export function compileDescriptor(
     width: composition.width,
     height: composition.height,
     ...(composition.crop ? { crop: { ...composition.crop } } : {}),
-    backgroundColor: composition.backgroundColor,
+    backgroundColor:
+      composition.backgroundPaint === undefined ? composition.backgroundColor : 'transparent',
     frameRate: composition.frameRate,
     updateTransitionFrames: composition.updateTransitionFrames,
     updateInterruption: composition.updateInterruption ?? 'queue',
@@ -356,6 +432,18 @@ export function compileDescriptor(
             },
       ),
     })),
+    ...(modifierFields.size
+      ? {
+          modifierDataKeys: Object.fromEntries(
+            [...fieldKeyById].filter(([id]) => modifierFields.has(id)),
+          ),
+          modifierDataDefaults: Object.fromEntries(
+            composition.dataFields
+              .filter((field) => modifierFields.has(field.id))
+              .map((field) => [field.id, structuredClone(field.defaultValue)]),
+          ),
+        }
+      : {}),
     layers,
     collections,
     paintOrder,
@@ -370,21 +458,21 @@ export function compileDescriptor(
     stepCount: stepKeyframeIds.length,
     startKeyframeId,
     endKeyframeId,
-    customActions: composition.customActions.map((action) => ({
-      id: action.actionId,
+    customActions: compileCustomActions(composition).map((action) => ({
+      id: action.id,
       name: action.name,
       durationFrames: Math.max(
         composition.layers.reduce((longest, layer) => {
           if (layer.element.type === 'text') {
             const textAnimation = normalizeTextAnimation(layer.element.textAnimation);
-            if (textAnimation.type !== 'none' && textAnimation.customActionId === action.actionId) {
+            if (textAnimation.type !== 'none' && textAnimation.customActionId === action.id) {
               longest = Math.max(longest, textAnimation.durationFrames);
             }
           }
           const loop = layer.loop;
           if (
             loop?.activation.type !== 'customAction' ||
-            loop.activation.customActionId !== action.actionId
+            loop.activation.customActionId !== action.id
           ) {
             return longest;
           }
@@ -392,14 +480,12 @@ export function compileDescriptor(
         }, 0),
         ...composition.mediaCues
           .filter(
-            (cue) =>
-              cue.trigger.type === 'customAction' && cue.trigger.actionId === action.actionId,
+            (cue) => cue.trigger.type === 'customAction' && cue.trigger.actionId === action.id,
           )
           .map((cue) => cue.transition.durationFrames),
         ...composition.mediaCues
           .filter(
-            (cue) =>
-              cue.trigger.type === 'customAction' && cue.trigger.actionId === action.actionId,
+            (cue) => cue.trigger.type === 'customAction' && cue.trigger.actionId === action.id,
           )
           .map((cue) => cue.durationFrames ?? 0),
       ),

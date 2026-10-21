@@ -17,6 +17,20 @@ removing a local pack hides it from the chooser but does not prevent playback of
 Editable source retains exact preset definitions and last-applied settings for reapplication;
 exported OGraf graphics need only the ordinary tracks, not the preset pack.
 
+### Use in Transition Logic
+
+The Transitions pane's **Incoming animation** and **Outgoing animation** selectors also list
+compatible presets. They apply to the whole incoming/outgoing non-shared content, modeled as a
+rectangle wrapper; only presets supporting that target and the requested side are offered.
+The transition's existing phase timing owns duration. Controls use the pack's declared bounds.
+
+Selecting a preset pins its exact definition/version/digest once in the set's Transition Logic
+catalog. It creates a transition-specific override, not a destructive edit to the template's
+layer tracks. Shared objects continue to morph, and ordinary data updates do not replay entrances.
+**Template animation** instead plays the template's authored layer animations; **Transition style
+(default)** retains the existing style. Version 5 preserves these choices in compact and compatible
+`.ogs` sets; coordinated exports contain baked tracks with no executable plugin dependency.
+
 Use the gear inside the plugin card for installation settings; right-click **Manage plugin…** opens the same controls.
 
 ## Bundle format
@@ -98,6 +112,25 @@ the offset finishes the animation early and holds its result until the boundary.
 channel applicability are checked before any scene change. Presets are limited to 64 per pack,
 16 numeric controls per preset, 64 keys per channel, and 2 MiB of definitions. ZIP, license and
 catalog size/path limits are shared with chart plugin bundles.
+
+## Individual chart marks
+
+Chart.js renderer 1.3.0+ accepts these same data-only presets through **Chart Properties →
+Bars / slices animation**. In/Out choices have duration, start delay and per-mark stagger. They
+animate bars, stacked segments and pie/doughnut/polar-area sectors, not the whole chart canvas.
+Unrestricted presets are accepted; restricted presets must support `chart` or the mark kind
+(`rectangle` for bars, `ellipse` for slices). Text-only presets are not compatible.
+
+For mark-local curves, the on-air anchor is zero for x/y/rotation/blur/clip insets and one for
+opacity/scale. Numeric parameters retain their normal validation. The complete staggered sequence
+must fit its lifecycle window. In replaces the chart's built-in entrance; update morphs and
+whole-layer motion remain separate. Saved sources pin definitions once; exports bake compact
+numeric curves once per side rather than duplicating keys for every mark.
+
+MCP uses `apply_animation_preset` with `target:"chart-marks"`, `durationFrames`, optional
+`delayFrames`/`staggerFrames`, and the normal exact `reference`, `presetId`, `side` and `parameters`.
+Finish offsets are only for whole-layer application. Reset chart marks using
+`update_element.patch.markAnimations:{}`. Removing an in-use source pack remains blocked.
 
 ## Package and verify
 

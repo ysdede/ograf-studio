@@ -14,7 +14,19 @@ import {
   shaderAnimationPropertySpec,
   shaderAnimationValueErrors,
   normalizeTextAnimation,
+  textAnimationErrors,
+  textCrawlErrors,
+  validateClockTimerSettings,
+  validateTimerAlarmTrigger,
+  clockTimerActionId,
+  parseClockTimerManualValue,
+  isClockTimerActionId,
+  isLayerRuleProperty,
+  layerRulePropertyValueError,
   isVisualRuleEdgeDataRule,
+  isVisualRuleMouseFieldId,
+  visualRulePlayoutActionErrors,
+  VISUAL_RULE_SET_DATA_MODES,
   visualRuleRange,
   VISUAL_RULE_EVENT_OPERATORS,
   VISUAL_RULE_OPERATOR_VALUES,
@@ -29,6 +41,9 @@ import {
   layerEffectErrors,
   parseEffectProperty,
   effectParameterSpec,
+  layerModifiersErrors,
+  parseModifierProperty,
+  modifierParameterSpec,
 } from '@ograf-editor/scene-model';
 import {
   layerMaskErrors,
@@ -39,7 +54,10 @@ import {
   BLEND_MODES,
   inspectLottieAnimationData,
   parseChartData,
+  chartPresentationErrors,
+  chartRendererFeatureErrors,
   chartAnimationErrors,
+  chartMarkAnimationErrors,
   validateRendererPluginSnapshot,
   validateRendererPluginReference,
   rendererPluginKey,
@@ -64,10 +82,15 @@ import {
   getTotalFrames,
   fieldDefinitionAtPath,
   validatePaint,
+  typographyPresetsErrors,
+  typographyBindingErrors,
+  backgroundStylesErrors,
   mediaPaintAssetReferences,
   type Composition,
   type FieldDefinition,
   type Project,
+  type Asset,
+  type Layer,
 } from '@ograf-editor/scene-model';
 
 export interface ProjectValidationResult {
@@ -78,6 +101,145 @@ export interface ProjectValidationResult {
 
 const finitePositive = (value: number) => Number.isFinite(value) && value > 0;
 
+const componentRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value && typeof value === 'object' && !Array.isArray(value));
+const componentIdValid = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && value.length <= 1024;
+
+function validateComponentPaths(value: unknown, owner: string, errors: string[]): void {
+  if (!Array.isArray(value) || value.length > 1024) {
+    errors.push(`${owner} override paths must be an array of at most 1024 JSON Pointers.`);
+    return;
+  }
+  const used = new Set<string>();
+  for (const path of value) {
+    if (
+      typeof path !== 'string' ||
+      path === '/' ||
+      path.length > 4096 ||
+      !/^\/(?:[^~]|~[01])*$/.test(path) ||
+      path
+        .split('/')
+        .slice(1)
+        .some((segment) => ['__proto__', 'prototype', 'constructor'].includes(segment)) ||
+      /^\/(id|componentLink)(\/|$)/.test(path)
+    ) {
+      errors.push(`${owner} has an invalid or immutable override path.`);
+      continue;
+    }
+    if (used.has(path)) errors.push(`${owner} repeats override path "${path}".`);
+    used.add(path);
+  }
+}
+
+function validateComponentIdMap(value: unknown, owner: string, errors: string[]): void {
+  if (!componentRecord(value) || Object.keys(value).length > 10000) {
+    errors.push(`${owner} must be an ID mapping with at most 10000 entries.`);
+    return;
+  }
+  for (const [source, target] of Object.entries(value))
+    if (
+      !componentIdValid(source) ||
+      !componentIdValid(target) ||
+      ['__proto__', 'prototype', 'constructor'].includes(source)
+    )
+      errors.push(`${owner} contains an invalid source or instance ID.`);
+}
+
+function validateComponentLink(layer: Layer, owner: string, errors: string[]): void {
+  const link = layer.componentLink;
+  if (!link) return;
+  if (!componentRecord(link)) {
+    errors.push(`${owner} component link must be an object.`);
+    return;
+  }
+  for (const property of ['componentId', 'instanceId', 'sourceLayerId'] as const)
+    if (!componentIdValid(link[property]))
+      errors.push(`${owner} component ${property} is invalid.`);
+  if (link.overridePaths !== undefined) validateComponentPaths(link.overridePaths, owner, errors);
+  for (const key of ['fieldIds', 'keyIds'] as const)
+    if (link[key] !== undefined) validateComponentIdMap(link[key], `${owner} ${key}`, errors);
+  if (
+    link.offset !== undefined &&
+    (!componentRecord(link.offset) ||
+      !Number.isFinite(link.offset.x) ||
+      !Number.isFinite(link.offset.y))
+  )
+    errors.push(`${owner} component offset requires finite x and y.`);
+  if (link.baseline !== undefined) {
+    const baseline = link.baseline;
+    if (
+      !componentRecord(baseline) ||
+      baseline.id !== layer.id ||
+      !componentRecord(baseline.element) ||
+      !componentRecord(baseline.effects) ||
+      !componentRecord(baseline.animationTracks) ||
+      !Array.isArray(baseline.keyframes) ||
+      baseline.keyframes.length === 0 ||
+      Object.prototype.hasOwnProperty.call(baseline, 'componentLink')
+    )
+      errors.push(
+        `${owner} component baseline must be an inherited layer snapshot with matching identity.`,
+      );
+  }
+  if (link.fieldBaselines !== undefined) {
+    if (!componentRecord(link.fieldBaselines) || Object.keys(link.fieldBaselines).length > 10000)
+      errors.push(`${owner} component field baselines must be a bounded source-field mapping.`);
+    else
+      for (const [sourceId, field] of Object.entries(link.fieldBaselines)) {
+        if (
+          !componentIdValid(sourceId) ||
+          !componentRecord(field) ||
+          !componentIdValid(field.id) ||
+          typeof field.key !== 'string' ||
+          !Array.isArray(field.options) ||
+          !Array.isArray(field.properties) ||
+          !Array.isArray(field.fileExtensions) ||
+          !componentRecord(field.constraints)
+        )
+          errors.push(`${owner} component field baseline is invalid.`);
+      }
+  }
+  if (link.fieldOverridePaths !== undefined) {
+    if (
+      !componentRecord(link.fieldOverridePaths) ||
+      Object.keys(link.fieldOverridePaths).length > 10000
+    )
+      errors.push(`${owner} component field overrides must be a bounded source-field mapping.`);
+    else
+      for (const [sourceId, paths] of Object.entries(link.fieldOverridePaths)) {
+        if (!componentIdValid(sourceId))
+          errors.push(`${owner} component override source-field ID is invalid.`);
+        validateComponentPaths(paths, `${owner} field ${sourceId}`, errors);
+      }
+  }
+}
+
+function validateAsset(asset: Asset, owner: string, errors: string[]): void {
+  if (!componentIdValid(asset.id)) errors.push(`${owner} asset ID is invalid.`);
+  if (typeof asset.dataUri !== 'string' || !asset.dataUri.startsWith('data:'))
+    errors.push(`${owner} asset "${asset.name}" must contain a data URI.`);
+  if (asset.kind === 'font' && !asset.fontFamily?.trim())
+    errors.push(`${owner} font asset "${asset.name}" requires a font family name.`);
+  if (
+    asset.packagePath &&
+    (asset.packagePath.startsWith('/') ||
+      asset.packagePath.startsWith('\\') ||
+      asset.packagePath.includes('\\') ||
+      asset.packagePath.split('/').includes('..') ||
+      /^[a-z]:/i.test(asset.packagePath))
+  )
+    errors.push(`${owner} asset "${asset.name}" package path must be a safe relative URL.`);
+  if (
+    asset.kind === 'font' &&
+    asset.fontWeight &&
+    !/^([1-9]00|[1-9]00 [1-9]00)$/.test(asset.fontWeight)
+  )
+    errors.push(
+      `${owner} font asset "${asset.name}" weight must be a CSS weight such as 400 or a range such as 100 900.`,
+    );
+}
+
 function duplicates(values: string[]): string[] {
   const seen = new Set<string>();
   const duplicate = new Set<string>();
@@ -86,6 +248,8 @@ function duplicates(values: string[]): string[] {
 }
 
 function validateFieldDefinition(field: FieldDefinition, owner: string, errors: string[]): void {
+  if (isVisualRuleMouseFieldId(field.id) || isVisualRuleMouseFieldId(field.key))
+    errors.push(`${owner}: Mouse X and Mouse Y are reserved Rules operands, not data fields.`);
   for (const duplicate of duplicates(field.properties.map((property) => property.key))) {
     errors.push(`${owner}: repeats object property key "${duplicate}".`);
   }
@@ -405,10 +569,7 @@ function validateComposition(composition: Composition, errors: string[], warning
   if (animationBytes > MAX_RENDERER_PLUGIN_CATALOG_BYTES)
     errors.push(`${prefix}: animation preset catalog exceeds 8 MiB.`);
   const motionWindows = layerMotionWindows(composition);
-  for (const layer of [
-    ...composition.layers,
-    ...composition.components.flatMap((component) => component.layers),
-  ]) {
+  for (const layer of composition.layers) {
     if (layer.animationPresets === undefined) continue;
     const applications = layer.animationPresets;
     if (!applications || typeof applications !== 'object' || Array.isArray(applications)) {
@@ -494,10 +655,7 @@ function validateComposition(composition: Composition, errors: string[], warning
     for (const problem of tilingPatternErrors(pattern))
       errors.push(`${prefix}: pattern "${pattern.name}": ${problem}`);
   }
-  for (const layer of [
-    ...composition.layers,
-    ...composition.components.flatMap((component) => component.layers),
-  ]) {
+  for (const layer of composition.layers) {
     for (const problem of layerLightingErrors(layer, composition.patterns))
       errors.push(`${prefix}: ${problem}`);
     if (layer.crop)
@@ -540,6 +698,64 @@ function validateComposition(composition: Composition, errors: string[], warning
     errors.push(`${prefix}: only Step states may appear between Start and End.`);
   }
 
+  const typeErrors = typographyPresetsErrors(
+    composition.designSystem.typography === undefined ? [] : composition.designSystem.typography,
+  );
+  for (const error of typeErrors) errors.push(`${prefix}: ${error}`);
+  const typographyCatalog = typeErrors.length ? [] : (composition.designSystem.typography ?? []);
+  const backgroundErrors = backgroundStylesErrors(
+    composition.designSystem.backgrounds === undefined ? [] : composition.designSystem.backgrounds,
+  );
+  for (const error of backgroundErrors) errors.push(`${prefix}: ${error}`);
+  const backgroundCatalog = backgroundErrors.length
+    ? []
+    : (composition.designSystem.backgrounds ?? []);
+  if (composition.backgroundPaint !== undefined)
+    for (const error of backgroundStylesErrors([
+      { id: 'output', name: 'Output', paint: composition.backgroundPaint },
+    ]))
+      errors.push(`${prefix}: background ${error}`);
+  if (
+    composition.backgroundPaintOverridden !== undefined &&
+    typeof composition.backgroundPaintOverridden !== 'boolean'
+  )
+    errors.push(`${prefix}: invalid background override flag.`);
+  if (
+    composition.backgroundStyleId !== undefined &&
+    (typeof composition.backgroundStyleId !== 'string' ||
+      !backgroundCatalog.some((style) => style.id === composition.backgroundStyleId))
+  )
+    errors.push(`${prefix}: background references a missing style.`);
+  const defaultBackground = composition.designSystem.defaultBackgroundStyleId;
+  if (
+    defaultBackground !== undefined &&
+    defaultBackground !== null &&
+    (typeof defaultBackground !== 'string' ||
+      !backgroundCatalog.some((style) => style.id === defaultBackground))
+  )
+    errors.push(`${prefix}: default background references a missing style.`);
+  const validateBackgroundMedia = (paint: unknown, owner: string) => {
+    if (
+      !isMediaPaint(paint) ||
+      backgroundStylesErrors([{ id: 'output', name: 'Output', paint }]).length
+    )
+      return;
+    const entries =
+      paint.source.kind === 'clip'
+        ? [{ ref: paint.source.src, kind: 'media', mime: 'video/' }]
+        : paint.source.fallback
+          ? [{ ref: paint.source.fallback, kind: 'image', mime: 'image/' }]
+          : [];
+    for (const entry of entries) {
+      if (!entry.ref.startsWith('asset:')) continue;
+      const asset = composition.assets.find((item) => item.id === entry.ref.slice(6));
+      if (!asset) errors.push(`${prefix}: ${owner} references a missing asset.`);
+      else if (asset.kind !== entry.kind || !asset.mimeType.startsWith(entry.mime))
+        errors.push(`${prefix}: ${owner} references the wrong asset kind or MIME type.`);
+    }
+  };
+  for (const style of backgroundCatalog) validateBackgroundMedia(style.paint, 'background style');
+  validateBackgroundMedia(composition.backgroundPaint, 'background');
   for (const duplicate of duplicates(composition.keyframes.map((keyframe) => keyframe.id))) {
     errors.push(`${prefix}: duplicate keyframe id "${duplicate}".`);
   }
@@ -576,6 +792,92 @@ function validateComposition(composition: Composition, errors: string[], warning
     }
   }
   for (const component of composition.components) {
+    const componentOwner = `${prefix}: component "${component.name}"`;
+    if (!componentIdValid(component.id)) errors.push(`${componentOwner} ID is invalid.`);
+    if (component.scope !== undefined && !['local', 'set'].includes(component.scope))
+      errors.push(`${componentOwner} scope must be local or set.`);
+    if (component.resources !== undefined) {
+      if (!Array.isArray(component.resources) || component.resources.length > 10000)
+        errors.push(`${componentOwner} resources must be an array of at most 10000 assets.`);
+      else {
+        for (const duplicate of duplicates(component.resources.map((asset) => asset.id)))
+          errors.push(`${componentOwner} repeats asset ID "${duplicate}".`);
+        for (const asset of component.resources) validateAsset(asset, componentOwner, errors);
+      }
+    }
+    if (component.patterns !== undefined) {
+      if (!Array.isArray(component.patterns) || component.patterns.length > 10000)
+        errors.push(`${componentOwner} patterns must be a bounded array.`);
+      else {
+        for (const duplicate of duplicates(component.patterns.map((pattern) => pattern.id)))
+          errors.push(`${componentOwner} repeats pattern ID "${duplicate}".`);
+        for (const pattern of component.patterns)
+          for (const problem of tilingPatternErrors(pattern))
+            errors.push(`${componentOwner}: ${problem}`);
+      }
+    }
+    if (component.context !== undefined) {
+      const context = component.context;
+      if (
+        !componentRecord(context) ||
+        !finitePositive(context.frameRate) ||
+        !Array.isArray(context.keyframes) ||
+        context.keyframes.length < 2 ||
+        context.keyframes.length > 10000 ||
+        !Array.isArray(context.transitions) ||
+        context.transitions.length > 10000 ||
+        !Array.isArray(context.customActions) ||
+        context.customActions.length > 10000
+      ) {
+        errors.push(
+          `${componentOwner} source context requires a finite frame rate and bounded lifecycle/action arrays.`,
+        );
+        continue;
+      }
+      const sourceAssets = new Map(composition.assets.map((asset) => [asset.id, asset]));
+      for (const asset of Array.isArray(component.resources) ? component.resources : [])
+        sourceAssets.set(asset.id, asset);
+      const sourcePatterns = new Map(composition.patterns.map((pattern) => [pattern.id, pattern]));
+      for (const pattern of Array.isArray(component.patterns) ? component.patterns : [])
+        sourcePatterns.set(pattern.id, pattern);
+      const designSystem = context.designSystem ?? composition.designSystem;
+      const {
+        stylePackColors: _colors,
+        stylePackRestore: _restore,
+        ...sourceDesignSystem
+      } = designSystem;
+      const {
+        backgroundPaint: _paint,
+        backgroundStyleId: _style,
+        backgroundPaintOverridden: _overridden,
+        ...sourceComposition
+      } = composition;
+      const canonical: Composition = {
+        ...sourceComposition,
+        id: component.id,
+        name: `${composition.name} / Component ${component.name}`,
+        backgroundColor: 'transparent',
+        frameRate: context.frameRate,
+        keyframes: context.keyframes,
+        transitions: context.transitions,
+        customActions: context.customActions,
+        mediaCues: context.mediaCues ?? [],
+        rendererPlugins: context.rendererPlugins ?? [],
+        animationPresetPlugins: context.animationPresetPlugins ?? [],
+        // Composition backgrounds/restoration links are outside a component's source scene.
+        designSystem: { ...sourceDesignSystem, backgrounds: [], defaultBackgroundStyleId: null },
+        layers: component.layers,
+        dataFields: component.dataFields,
+        assets: [...sourceAssets.values()],
+        patterns: [...sourcePatterns.values()],
+        components: [],
+        runtimeCollections: [],
+        dataConnections: [],
+        layout: { ...composition.layout, timelineFolders: [] },
+      };
+      validateComposition(canonical, errors, warnings);
+      continue;
+    }
     for (const problem of layerMaskErrors({
       ...composition,
       layers: component.layers,
@@ -603,8 +905,21 @@ function validateComposition(composition: Composition, errors: string[], warning
       );
     }
     const componentFieldIds = new Set(component.dataFields.map((field) => field.id));
+    for (const problem of layerModifiersErrors(component.layers, component.dataFields))
+      errors.push(`${prefix}: component "${component.name}": ${problem}`);
+    const canonicalPatterns = component.patterns ?? composition.patterns;
     for (const layer of component.layers) {
       const owner = `${prefix}: component "${component.name}" layer "${layer.name}"`;
+      validateComponentLink(layer, owner, errors);
+      for (const problem of typographyBindingErrors(layer, typographyCatalog))
+        errors.push(`${owner}: ${problem}`);
+      for (const problem of layerLightingErrors(layer, canonicalPatterns))
+        errors.push(`${owner}: ${problem}`);
+      if (layer.crop)
+        for (const problem of layerCropErrors(layer.crop)) errors.push(`${owner}: ${problem}`);
+      const sourcePatternId = layer.element.type === 'pattern' ? layer.element.patternId : null;
+      if (sourcePatternId && !canonicalPatterns.some((pattern) => pattern.id === sourcePatternId))
+        errors.push(`${owner} references a missing source pattern.`);
       if (layer.element.type === 'text') {
         if (
           layer.element.overflowWrap !== undefined &&
@@ -705,6 +1020,11 @@ function validateComposition(composition: Composition, errors: string[], warning
     if (!Number.isFinite(guide.position)) errors.push(`${prefix}: guide positions must be finite.`);
   }
   const layerIds = new Set(composition.layers.map((layer) => layer.id));
+  errors.push(
+    ...layerModifiersErrors(composition.layers, composition.dataFields).map(
+      (error) => `${prefix}: ${error}`,
+    ),
+  );
   for (const duplicate of duplicates(
     composition.layout.timelineFolders.map((folder) => folder.id),
   )) {
@@ -741,7 +1061,10 @@ function validateComposition(composition: Composition, errors: string[], warning
       layer.element.type === 'ellipse' ||
       layer.element.type === 'path' ||
       layer.element.type === 'pattern' ||
-      layer.element.type === 'text'
+      layer.element.type === 'text' ||
+      (layer.element.type === 'chart' &&
+        'fill' in layer.element &&
+        layer.element.fill !== undefined)
     ) {
       for (const problem of validatePaint(getElementFill(layer.element)!)) {
         errors.push(`${prefix}: layer "${layer.name}" ${problem}.`);
@@ -786,7 +1109,10 @@ function validateComposition(composition: Composition, errors: string[], warning
         layer.motionPath.progress < 0 ||
         layer.motionPath.progress > 1 ||
         !Number.isFinite(layer.motionPath.offsetX) ||
-        !Number.isFinite(layer.motionPath.offsetY)
+        !Number.isFinite(layer.motionPath.offsetY) ||
+        (layer.motionPath.rotationOffset !== undefined &&
+          (!Number.isFinite(layer.motionPath.rotationOffset) ||
+            Math.abs(layer.motionPath.rotationOffset) > 360))
       ) {
         errors.push(`${prefix}: layer "${layer.name}" has invalid motion-path settings.`);
       }
@@ -831,7 +1157,11 @@ function validateComposition(composition: Composition, errors: string[], warning
       ...Object.keys(layer.animationTracks),
       ...Object.keys(layer.loop?.tracks ?? {}),
     ]))
-      if (
+      if (property.startsWith('modifiers.') && !modifierParameterSpec(layer, property))
+        errors.push(
+          `${prefix}: layer "${layer.name}" references a missing numeric modifier parameter ${property}.`,
+        );
+      else if (
         parseEffectProperty(property) &&
         typeof effectParameterSpec(layer.effects, property)?.default !== 'number'
       )
@@ -860,21 +1190,18 @@ function validateComposition(composition: Composition, errors: string[], warning
       const propertyKeys = tracks[property] ?? [];
       const stopIndex = gradientStopIndexForProperty(property);
       if (stopIndex !== null) {
-        const fill =
-          layer.element.type === 'rectangle' ||
-          layer.element.type === 'ellipse' ||
-          layer.element.type === 'path' ||
-          layer.element.type === 'pattern' ||
-          layer.element.type === 'text'
-            ? layer.element.fill
-            : null;
+        const fill = getElementFill(layer.element);
         if (!isGradientPaint(fill) || !fill.stops[stopIndex]) {
           errors.push(
             `${prefix}: layer "${layer.name}" property "${property}" references a missing gradient stop.`,
           );
         }
       }
-      if (propertyKeys.length === 0 && !parseShaderAnimationProperty(property)) {
+      if (
+        propertyKeys.length === 0 &&
+        !parseShaderAnimationProperty(property) &&
+        !parseModifierProperty(property)
+      ) {
         errors.push(`${prefix}: layer "${layer.name}" property "${property}" has no keys.`);
       }
       for (const duplicate of duplicates(propertyKeys.map((keyframe) => String(keyframe.frame)))) {
@@ -899,6 +1226,14 @@ function validateComposition(composition: Composition, errors: string[], warning
             `${prefix}: layer "${layer.name}" ${property} key must be ${property === 'scale' ? '0 or more' : '0–1'}.`,
           );
         const spec = effectParameterSpec(layer.effects, property);
+        const modifierSpec = modifierParameterSpec(layer, property);
+        if (
+          modifierSpec &&
+          (keyframe.value < modifierSpec.min || keyframe.value > modifierSpec.max)
+        )
+          errors.push(
+            `${prefix}: layer "${layer.name}" modifier key ${property} must be ${modifierSpec.min}–${modifierSpec.max}.`,
+          );
         if (spec && (keyframe.value < spec.min! || keyframe.value > spec.max!))
           errors.push(
             `${prefix}: layer "${layer.name}" effect key ${property} must be ${spec.min}–${spec.max}.`,
@@ -942,6 +1277,45 @@ function validateComposition(composition: Composition, errors: string[], warning
     if (layer.loop) {
       const loop = layer.loop;
       const activation = loop.activation;
+      if (loop.timing) {
+        const timing = loop.timing;
+        const field = composition.dataFields.find((entry) => entry.id === timing.holdFieldId);
+        if (!timing.groupId?.trim() || !field || !['number', 'integer'].includes(field.type))
+          errors.push(
+            `${prefix}: layer "${layer.name}" loop timing requires a group and a numeric hold field.`,
+          );
+        let end = 0;
+        if (!Array.isArray(timing.holdRanges) || !timing.holdRanges.length)
+          errors.push(`${prefix}: layer "${layer.name}" loop timing requires hold ranges.`);
+        for (const range of timing.holdRanges ?? []) {
+          if (
+            !Number.isInteger(range.startFrame) ||
+            !Number.isInteger(range.endFrame) ||
+            range.startFrame < end ||
+            range.endFrame <= range.startFrame ||
+            range.endFrame > loop.durationFrames
+          )
+            errors.push(
+              `${prefix}: layer "${layer.name}" loop hold ranges must be ordered, disjoint and inside the clip.`,
+            );
+          end = range.endFrame;
+        }
+        const peers = composition.layers.filter(
+          (entry) => entry.loop?.timing?.groupId === timing.groupId,
+        );
+        if (
+          peers.some(
+            (entry) =>
+              entry.loop!.durationFrames !== loop.durationFrames ||
+              entry.loop!.phaseOffsetFrames !== loop.phaseOffsetFrames ||
+              JSON.stringify(entry.loop!.activation) !== JSON.stringify(loop.activation) ||
+              JSON.stringify(entry.loop!.timing) !== JSON.stringify(timing),
+          )
+        )
+          errors.push(
+            `${prefix}: loop group "${timing.groupId}" must share activation, phase, duration and hold timing.`,
+          );
+      }
       if (!Number.isInteger(loop.durationFrames) || loop.durationFrames < 1) {
         errors.push(`${prefix}: layer "${layer.name}" loop duration must be a positive integer.`);
       }
@@ -961,7 +1335,10 @@ function validateComposition(composition: Composition, errors: string[], warning
       }
       if (
         activation.type === 'customAction' &&
-        !composition.customActions.some((action) => action.actionId === activation.customActionId)
+        !composition.customActions.some(
+          (action) => action.actionId === activation.customActionId,
+        ) &&
+        !isClockTimerActionId(composition.layers, activation.customActionId)
       ) {
         errors.push(`${prefix}: layer "${layer.name}" loop references a missing custom action.`);
       }
@@ -1002,6 +1379,11 @@ function validateComposition(composition: Composition, errors: string[], warning
               `${prefix}: layer "${layer.name}" loop ${property} key must be ${property === 'scale' ? '0 or more' : '0–1'}.`,
             );
           const spec = effectParameterSpec(layer.effects, property);
+          const modifierSpec = modifierParameterSpec(layer, property);
+          if (modifierSpec && (key.value < modifierSpec.min || key.value > modifierSpec.max))
+            errors.push(
+              `${prefix}: layer "${layer.name}" loop modifier ${property} must be ${modifierSpec.min}–${modifierSpec.max}.`,
+            );
           if (spec && (key.value < spec.min! || key.value > spec.max!))
             errors.push(
               `${prefix}: layer "${layer.name}" loop effect ${property} must be ${spec.min}–${spec.max}.`,
@@ -1065,6 +1447,17 @@ function validateComposition(composition: Composition, errors: string[], warning
   }
   const fieldIds = new Set(composition.dataFields.map((field) => field.id));
   const customActionIds = new Set(composition.customActions.map((action) => action.actionId));
+  for (const layer of composition.layers) {
+    if (layer.isGuide || layer.element.type !== 'text' || !layer.element.clock) continue;
+    for (const command of ['start', 'pause', 'reset', 'restart'] as const) {
+      const actionId = clockTimerActionId(layer.id, command);
+      if (customActionIds.has(actionId))
+        errors.push(
+          `${prefix}: custom action "${actionId}" conflicts with a built-in clock/timer command.`,
+        );
+      customActionIds.add(actionId);
+    }
+  }
   const fieldById = new Map(composition.dataFields.map((field) => [field.id, field]));
   const collectionByPrototypeLayerId = new Map<string, Composition['runtimeCollections'][number]>();
   const collectionFieldIds = new Set<string>();
@@ -1193,33 +1586,7 @@ function validateComposition(composition: Composition, errors: string[], warning
       errors.push(`${prefix}: ${owner} references a missing asset "${value}".`);
     }
   };
-  for (const asset of composition.assets) {
-    if (!asset.dataUri.startsWith('data:')) {
-      errors.push(`${prefix}: asset "${asset.name}" must contain a data URI.`);
-    }
-    if (asset.kind === 'font' && !asset.fontFamily?.trim()) {
-      errors.push(`${prefix}: font asset "${asset.name}" requires a font family name.`);
-    }
-    if (
-      asset.packagePath &&
-      (asset.packagePath.startsWith('/') ||
-        asset.packagePath.startsWith('\\') ||
-        asset.packagePath.includes('\\') ||
-        asset.packagePath.split('/').includes('..') ||
-        /^[a-z]:/i.test(asset.packagePath))
-    ) {
-      errors.push(`${prefix}: asset "${asset.name}" package path must be a safe relative URL.`);
-    }
-    if (
-      asset.kind === 'font' &&
-      asset.fontWeight &&
-      !/^([1-9]00|[1-9]00 [1-9]00)$/.test(asset.fontWeight)
-    ) {
-      errors.push(
-        `${prefix}: font asset "${asset.name}" weight must be a CSS weight such as 400 or a range such as 100 900.`,
-      );
-    }
-  }
+  for (const asset of composition.assets) validateAsset(asset, prefix, errors);
   for (const cueId of duplicates(composition.mediaCues.map((cue) => cue.id))) {
     errors.push(`${prefix}: duplicate media cue id "${cueId}".`);
   }
@@ -1326,8 +1693,28 @@ function validateComposition(composition: Composition, errors: string[], warning
       );
     }
   }
+  const componentMembers = new Map<string, Set<string>>();
+  const instanceComponents = new Map<string, string>();
   for (const layer of composition.layers) {
+    validateComponentLink(layer, `${prefix}: layer "${layer.name}"`, errors);
+    if ('clock' in layer.element && layer.element.type !== 'text') {
+      errors.push(`${prefix}: layer "${layer.name}" clock settings require a text element.`);
+    }
     if (layer.componentLink) {
+      const link = layer.componentLink;
+      const previousComponent = instanceComponents.get(link.instanceId);
+      if (previousComponent && previousComponent !== link.componentId)
+        errors.push(
+          `${prefix}: component instance "${link.instanceId}" references more than one asset.`,
+        );
+      instanceComponents.set(link.instanceId, link.componentId);
+      const sourceMembers = componentMembers.get(link.instanceId) ?? new Set<string>();
+      if (sourceMembers.has(link.sourceLayerId))
+        errors.push(
+          `${prefix}: component instance "${link.instanceId}" repeats source layer "${link.sourceLayerId}".`,
+        );
+      sourceMembers.add(link.sourceLayerId);
+      componentMembers.set(link.instanceId, sourceMembers);
       const component = componentById.get(layer.componentLink.componentId);
       if (!component) {
         errors.push(`${prefix}: layer "${layer.name}" links to a missing component.`);
@@ -1347,11 +1734,15 @@ function validateComposition(composition: Composition, errors: string[], warning
       );
     }
     for (const binding of layer.designTokenBindings) {
+      if (binding.overridden !== undefined && typeof binding.overridden !== 'boolean')
+        errors.push(`${prefix}: layer "${layer.name}" has an invalid design-token override flag.`);
       const token = designTokenById.get(binding.tokenId);
       if (!token) {
         errors.push(`${prefix}: layer "${layer.name}" references a missing design token.`);
         continue;
       }
+      // A retained inactive link records the Reset source, not the locally authored paint/value.
+      if (binding.overridden === true) continue;
       const projected = structuredClone(layer);
       try {
         applyDesignTokenBinding(projected, binding, token);
@@ -1369,11 +1760,27 @@ function validateComposition(composition: Composition, errors: string[], warning
         );
       }
     }
+    for (const error of typographyBindingErrors(layer, typographyCatalog))
+      errors.push(`${prefix}: layer "${layer.name}" ${error}`);
     for (const binding of layer.bindings) {
+      if (
+        layer.element.type === 'text' &&
+        layer.element.clock &&
+        ['content', 'runs'].includes(binding.targetProperty)
+      ) {
+        errors.push(
+          `${prefix}: clock/timer layer "${layer.name}" generates its text and cannot bind ${binding.targetProperty}.`,
+        );
+      }
       if (!fieldIds.has(binding.fieldId)) {
         errors.push(`${prefix}: layer "${layer.name}" references a missing data field.`);
         continue;
       }
+      if (
+        binding.targetProperty.startsWith('modifiers.') &&
+        !modifierParameterSpec(layer, binding.targetProperty)
+      )
+        errors.push(`${prefix}: layer "${layer.name}" binds a missing numeric modifier parameter.`);
       if (
         parseEffectProperty(binding.targetProperty) &&
         !effectParameterSpec(layer.effects, binding.targetProperty)
@@ -1397,6 +1804,56 @@ function validateComposition(composition: Composition, errors: string[], warning
         continue;
       }
       const resolved = fieldDefinitionAtPath(field, binding.sourcePath ?? [], { fromArrayItem });
+      if (parseModifierProperty(binding.targetProperty)) {
+        const numericTypes = new Set(['number', 'integer', 'percentage', 'duration-ms']);
+        if (resolved && !numericTypes.has(resolved.type) && !binding.valueMap)
+          errors.push(
+            `${prefix}: layer "${layer.name}" modifier parameter requires a numeric data field or value mapping.`,
+          );
+        const spec = modifierParameterSpec(layer, binding.targetProperty);
+        const defaultValue = valueAtSourcePath(field.defaultValue, binding.sourcePath);
+        const mapped = binding.valueMap?.[String(defaultValue)] ?? defaultValue;
+        if (
+          !fromArrayItem &&
+          spec &&
+          (typeof mapped !== 'number' ||
+            !Number.isFinite(mapped) ||
+            mapped < spec.min ||
+            mapped > spec.max)
+        )
+          errors.push(
+            `${prefix}: layer "${layer.name}" modifier field default must be ${spec.min}–${spec.max}.`,
+          );
+      }
+      if (binding.targetProperty === 'clock.manualValue') {
+        if (layer.element.type !== 'text' || !layer.element.clock)
+          errors.push(
+            `${prefix}: layer "${layer.name}" manual time binding requires a clock/timer.`,
+          );
+        else if (
+          resolved &&
+          ![
+            'text',
+            'textarea',
+            'select',
+            'number',
+            'integer',
+            'duration-ms',
+            'percentage',
+          ].includes(resolved.type)
+        )
+          errors.push(
+            `${prefix}: clock/timer layer "${layer.name}" manual value requires a text or numeric data field.`,
+          );
+        else if (layer.element.clock.source === 'manual' && !fromArrayItem) {
+          const value = valueAtSourcePath(field.defaultValue, binding.sourcePath);
+          const mapped = binding.valueMap?.[String(value)] ?? value;
+          if (parseClockTimerManualValue(layer.element.clock, mapped) === null)
+            errors.push(
+              `${prefix}: clock/timer layer "${layer.name}" manual field default is not a valid time or duration.`,
+            );
+        }
+      }
       if (layer.element.type === 'chart' && binding.targetProperty === 'data') {
         if (resolved?.type !== 'text' && resolved?.type !== 'textarea')
           errors.push(
@@ -1488,24 +1945,43 @@ function validateComposition(composition: Composition, errors: string[], warning
     }
     for (const rule of layer.visualRules ?? []) {
       const ruleLabel = `${prefix}: layer "${layer.name}" visual rule "${rule.name}"`;
+      if (
+        rule.hostGroupId &&
+        (!composition.layers.some((member) => member.groupId === rule.hostGroupId) ||
+          layer.groupId !== rule.hostGroupId)
+      )
+        errors.push(
+          `${ruleLabel} must be stored on a member of its owning group "${rule.hostGroupId}".`,
+        );
       const trigger = rule.trigger ?? 'data';
+      if (trigger === 'timer-alarm')
+        for (const message of validateTimerAlarmTrigger(rule.timerAlarm, composition.layers))
+          errors.push(`${ruleLabel}: ${message}`);
       if (!VISUAL_RULE_TRIGGERS.has(trigger)) {
         errors.push(`${prefix}: layer "${layer.name}" visual rule has an unknown trigger.`);
       }
       const conditions = [...(trigger === 'data' ? [rule] : []), ...(rule.conditions ?? [])];
-      if (trigger === 'data' && !fieldIds.has(rule.fieldId)) {
+      if (
+        trigger === 'data' &&
+        !fieldIds.has(rule.fieldId) &&
+        !isVisualRuleMouseFieldId(rule.fieldId)
+      ) {
         errors.push(
           `${prefix}: layer "${layer.name}" visual rule references a missing data field.`,
         );
       }
       for (const condition of rule.conditions ?? []) {
-        if (!fieldIds.has(condition.fieldId))
+        if (!fieldIds.has(condition.fieldId) && !isVisualRuleMouseFieldId(condition.fieldId))
           errors.push(`${ruleLabel} has a condition on a missing data field.`);
       }
       for (const condition of conditions) {
         if (!VISUAL_RULE_OPERATORS.has(condition.operator))
           errors.push(`${ruleLabel} uses unknown operator "${condition.operator}".`);
-        if (condition.compareFieldId && !fieldIds.has(condition.compareFieldId))
+        if (
+          condition.compareFieldId &&
+          !fieldIds.has(condition.compareFieldId) &&
+          !isVisualRuleMouseFieldId(condition.compareFieldId)
+        )
           errors.push(`${ruleLabel} compares with a missing data field.`);
         if (
           condition.operator === 'between' &&
@@ -1539,16 +2015,21 @@ function validateComposition(composition: Composition, errors: string[], warning
         else if (isState && rule.delayFrames > 0)
           errors.push(`${ruleLabel} delay applies only to event triggers.`);
       }
-      if (rule.actions.length === 0) {
+      if (rule.actions.length === 0 && trigger !== 'timer-alarm') {
         errors.push(`${prefix}: layer "${layer.name}" visual rule "${rule.name}" has no actions.`);
       }
       for (const action of rule.actions) {
+        if (action.type === 'playout')
+          for (const message of visualRulePlayoutActionErrors(action))
+            errors.push(`${ruleLabel}: ${message}`);
         if (
           (action.type === 'custom-action' || action.type === 'shader-animation') &&
           !customActionIds.has(action.actionId)
         ) {
           errors.push(
-            `${prefix}: layer "${layer.name}" visual rule references missing custom action "${action.actionId}".`,
+            action.actionId
+              ? `${ruleLabel} references missing custom action "${action.actionId}".`
+              : `${ruleLabel} has a ${action.type} action with no action chosen.`,
           );
         }
         if (
@@ -1556,7 +2037,9 @@ function validateComposition(composition: Composition, errors: string[], warning
           !composition.mediaCues.some((cue) => cue.id === action.cueId)
         ) {
           errors.push(
-            `${prefix}: layer "${layer.name}" visual rule references missing media cue "${action.cueId}".`,
+            action.cueId
+              ? `${ruleLabel} references missing media cue "${action.cueId}".`
+              : `${ruleLabel} has a ${action.type} action with no sound or media chosen.`,
           );
         }
         if (
@@ -1569,6 +2052,12 @@ function validateComposition(composition: Composition, errors: string[], warning
             !composition.layers.some((candidate) => candidate.id === action.targetLayerId)
           )
             errors.push(`${ruleLabel} targets a missing layer "${action.targetLayerId}".`);
+          if (action.targetGroupId) {
+            if (!composition.layers.some((candidate) => candidate.groupId === action.targetGroupId))
+              errors.push(`${ruleLabel} targets a missing group "${action.targetGroupId}".`);
+            if (action.targetLayerId)
+              errors.push(`${ruleLabel} targets both an object and a group; choose one.`);
+          }
           if (
             action.transitionFrames !== undefined &&
             (!Number.isFinite(action.transitionFrames) || action.transitionFrames < 0)
@@ -1577,6 +2066,23 @@ function validateComposition(composition: Composition, errors: string[], warning
         }
         if (action.type === 'toggle-visibility' && isState)
           errors.push(`${ruleLabel} can toggle visibility only on an event trigger.`);
+        if (action.type === 'set-data') {
+          if (!fieldIds.has(action.fieldId))
+            errors.push(`${ruleLabel} changes a missing data field "${action.fieldId}".`);
+          if (!(VISUAL_RULE_SET_DATA_MODES as readonly string[]).includes(action.mode))
+            errors.push(`${ruleLabel} uses unknown data change "${String(action.mode)}".`);
+          else if (
+            (action.mode === 'increase' || action.mode === 'decrease') &&
+            action.value !== undefined &&
+            action.value !== '' &&
+            !Number.isFinite(Number(action.value))
+          )
+            errors.push(`${ruleLabel} needs a number to ${action.mode} by.`);
+        }
+        if (action.type === 'property' && isLayerRuleProperty(action.targetProperty)) {
+          const error = layerRulePropertyValueError(action.targetProperty, action.value);
+          if (error) errors.push(`${ruleLabel} ${error}`);
+        }
       }
     }
     for (const { slot, paint } of getElementShaderPaints(layer.element)) {
@@ -1664,10 +2170,19 @@ function validateComposition(composition: Composition, errors: string[], warning
             errors.push(
               `${prefix}: layer "${layer.name}" renderer plugin does not support preset ${layer.element.preset}.`,
             );
+          else
+            errors.push(
+              ...chartRendererFeatureErrors(layer.element, plugin.manifest).map(
+                (error) => `${prefix}: layer "${layer.name}": ${error}`,
+              ),
+            );
         }
       }
       errors.push(
         ...chartAnimationErrors(layer.element.animation).map(
+          (error) => `${prefix}: layer "${layer.name}": ${error}`,
+        ),
+        ...chartMarkAnimationErrors(layer.element, animationPlugins, motionWindows).map(
           (error) => `${prefix}: layer "${layer.name}": ${error}`,
         ),
       );
@@ -1692,6 +2207,11 @@ function validateComposition(composition: Composition, errors: string[], warning
           `${prefix}: layer "${layer.name}" chart data: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
+      errors.push(
+        ...chartPresentationErrors(layer.element.presentation).map(
+          (error) => `${prefix}: layer "${layer.name}": ${error}`,
+        ),
+      );
       if (!/^#[\da-f]{6}$/i.test(layer.element.textColor))
         errors.push(`${prefix}: layer "${layer.name}" chart textColor must be #RRGGBB.`);
       if (
@@ -1755,6 +2275,17 @@ function validateComposition(composition: Composition, errors: string[], warning
         errors.push(`${prefix}: audio layer "${layer.name}" has invalid trim/timeline values.`);
     } else if (layer.element.type === 'text') {
       const textAnimation = normalizeTextAnimation(layer.element.textAnimation);
+      for (const error of textAnimationErrors(layer.element.textAnimation)) {
+        errors.push(`${prefix}: text layer "${layer.name}": ${error}`);
+      }
+      for (const error of textCrawlErrors(layer.element.crawl)) {
+        errors.push(`${prefix}: text layer "${layer.name}": ${error}`);
+      }
+      if (layer.element.clock !== undefined) {
+        for (const error of validateClockTimerSettings(layer.element.clock)) {
+          errors.push(`${prefix}: clock/timer layer "${layer.name}": ${error}`);
+        }
+      }
       if (
         layer.element.overflowWrap === 'anywhere' &&
         (layer.element.runs.length > 0 || textAnimation.type !== 'none') &&
@@ -1843,22 +2374,6 @@ function validateComposition(composition: Composition, errors: string[], warning
           (!Number.isFinite(run.fontWeight) || run.fontWeight < 1)
         )
           errors.push(`${prefix}: text layer "${layer.name}" has an invalid styled-run weight.`);
-      }
-      if (
-        textAnimation.type !== 'none' &&
-        (!Number.isInteger(textAnimation.durationFrames) || textAnimation.durationFrames < 1)
-      ) {
-        errors.push(
-          `${prefix}: text layer "${layer.name}" animation duration must be a positive frame count.`,
-        );
-      }
-      if (
-        textAnimation.type === 'typewriter' &&
-        (!Number.isInteger(textAnimation.cursorBlinkFrames) || textAnimation.cursorBlinkFrames < 1)
-      ) {
-        errors.push(
-          `${prefix}: text layer "${layer.name}" cursor blink period must be a positive frame count.`,
-        );
       }
       if (textAnimation.customActionId && !customActionIds.has(textAnimation.customActionId)) {
         errors.push(
@@ -1989,6 +2504,10 @@ function validateProjectContent(project: Project): ProjectValidationResult {
   for (const composition of intactCompositions) validateComposition(composition, errors, warnings);
   if (project.supportsNonRealTime) {
     for (const composition of intactCompositions) {
+      if (isMediaPaint(composition.backgroundPaint))
+        errors.push(
+          `Composition "${composition.name}" uses a media background, which is real-time-only.`,
+        );
       if (composition.mediaCues.length > 0) {
         errors.push(
           `Composition "${composition.name}" uses Media Cues, whose initial runtime is real-time-only and cannot declare non-real-time support.`,

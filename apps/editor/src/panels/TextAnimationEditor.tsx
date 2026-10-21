@@ -1,5 +1,8 @@
 import {
   TEXT_ANIMATION_LABELS,
+  TEXT_ANIMATION_TYPES,
+  isCountingTextAnimation,
+  isRollingTextAnimation,
   textAnimationSplit,
   type CustomActionDefinition,
   type TextAnimation,
@@ -12,6 +15,7 @@ interface TextAnimationEditorProps {
   unitCount: number;
   frameRate: number;
   customActions: CustomActionDefinition[];
+  clock?: boolean;
   onChange: (patch: Partial<TextAnimation>) => void;
 }
 
@@ -20,55 +24,122 @@ export function TextAnimationEditor({
   unitCount,
   frameRate,
   customActions,
+  clock = false,
   onChange,
 }: TextAnimationEditorProps) {
+  const counting = isCountingTextAnimation(animation.type);
+  const rolling = isRollingTextAnimation(animation.type);
   return (
     <CollapsibleSection
-      sectionId="properties.text-animation"
+      sectionId={clock ? 'properties.clock-text-animation' : 'properties.text-animation'}
       title={
         animation.type === 'none'
-          ? 'Text animation'
-          : `Text animation · ${TEXT_ANIMATION_LABELS[animation.type]}`
+          ? clock
+            ? 'Update text FX'
+            : 'Text animation'
+          : `${clock ? 'Update text FX' : 'Text animation'} · ${TEXT_ANIMATION_LABELS[animation.type]}`
       }
       defaultOpen={false}
     >
       <PropertyRow
-        help="Animate text segments from the lifecycle Start frame. The complete text stays measured while the animation plays."
+        help={
+          clock
+            ? 'Animate the formatted clock or timer text. Enable replay on time change to repeat the effect as displayed digits change.'
+            : 'Animate text segments from the lifecycle Start frame. The complete text stays measured while the animation plays.'
+        }
         className="inspector-row"
       >
         <span>Effect</span>
         <select
           aria-label="Animation effect"
           value={animation.type}
-          onChange={(event) => onChange({ type: event.target.value as TextAnimation['type'] })}
+          onChange={(event) =>
+            onChange({
+              type: event.target.value as TextAnimation['type'],
+              ...(clock && animation.type === 'none' && event.target.value !== 'none'
+                ? { replayOnUpdate: true }
+                : {}),
+            })
+          }
         >
-          <option value="none">None</option>
-          <option value="typewriter">Typewriter</option>
-          <option value="fade">Fade in</option>
-          <option value="rise">Rise in</option>
-          <option value="pop">Pop in</option>
-          <option value="word-reveal">Word reveal</option>
+          {TEXT_ANIMATION_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {TEXT_ANIMATION_LABELS[type]}
+            </option>
+          ))}
         </select>
       </PropertyRow>
       {animation.type !== 'none' ? (
         <>
-          <PropertyRow
-            help="Grapheme mode preserves emoji and combining marks. Word mode reveals complete words and punctuation tokens."
-            className="inspector-row"
-          >
-            <span>Split by</span>
-            <select
-              aria-label="Text animation split unit"
-              value={textAnimationSplit(animation)}
-              disabled={animation.type === 'word-reveal'}
-              onChange={(event) =>
-                onChange({ split: event.target.value as TextAnimation['split'] })
-              }
+          {counting ? (
+            <PropertyRow
+              help="Both counting effects finish at the number written in the text. Leave From empty for an automatic start. Count up starts at or below the target; Count down starts at or above it."
+              className="inspector-row"
             >
-              <option value="grapheme">Characters</option>
-              <option value="word">Words</option>
-            </select>
-          </PropertyRow>
+              <span>From</span>
+              <input
+                aria-label="Text count starting value"
+                type="number"
+                step="any"
+                placeholder="Automatic"
+                value={animation.countFrom ?? ''}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onChange({ countFrom: value === '' ? null : Number(value) });
+                }}
+              />
+            </PropertyRow>
+          ) : (
+            <PropertyRow
+              help="Grapheme mode preserves emoji and combining marks. Word mode reveals complete words and punctuation tokens."
+              className="inspector-row"
+            >
+              <span>Split by</span>
+              <select
+                aria-label="Text animation split unit"
+                value={textAnimationSplit(animation)}
+                disabled={animation.type === 'word-reveal'}
+                onChange={(event) =>
+                  onChange({ split: event.target.value as TextAnimation['split'] })
+                }
+              >
+                <option value="grapheme">Characters</option>
+                <option value="word">Words</option>
+              </select>
+            </PropertyRow>
+          )}
+          {counting ? (
+            <PropertyRow
+              help="Animate the changing counter digits vertically while the number counts toward its target."
+              className="inspector-row"
+            >
+              <span>Digit motion</span>
+              <select
+                aria-label="Counter digit motion"
+                value={animation.countRoll ?? 'none'}
+                onChange={(event) =>
+                  onChange({ countRoll: event.target.value as TextAnimation['countRoll'] })
+                }
+              >
+                <option value="none">None</option>
+                <option value="up">Roll up</option>
+                <option value="down">Roll down</option>
+              </select>
+            </PropertyRow>
+          ) : null}
+          {rolling ? (
+            <p className="inspector-hint">
+              Changed characters roll from the previous value when data or time updates. Enable
+              replay below to animate those changes. Unchanged characters stay still.
+            </p>
+          ) : null}
+          {counting ? (
+            <p className="inspector-hint">
+              Counts one number to the value written in the text, preserving decimals, grouping,
+              leading zeros, and surrounding text. Timecodes and text with multiple numbers stay
+              unchanged. Use a single-number clock format for this effect.
+            </p>
+          ) : null}
           <PropertyRow
             help="Animation duration in composition frames. Timeline scrubbing and exported playback sample this exact duration."
             className="inspector-row"
@@ -154,12 +225,20 @@ export function TextAnimationEditor({
             </PropertyRow>
           ) : null}
           <PropertyRow
-            help="Replay from the beginning when updateAction changes the data field bound to this text content."
+            help={
+              clock
+                ? 'Replay only when the displayed time changes, according to its selected format. An automatic minutes-only clock updates once each minute; manual clocks replay when external data changes the display.'
+                : 'Replay from the beginning when updateAction changes the data field bound to this text content.'
+            }
             className="inspector-row"
           >
-            <span>Replay on update</span>
+            <span>{clock ? 'Replay on time change' : 'Replay on update'}</span>
             <input
-              aria-label="Replay text animation on data update"
+              aria-label={
+                clock
+                  ? 'Replay text animation on time change'
+                  : 'Replay text animation on data update'
+              }
               type="checkbox"
               checked={animation.replayOnUpdate}
               onChange={(event) => onChange({ replayOnUpdate: event.target.checked })}
@@ -184,8 +263,9 @@ export function TextAnimationEditor({
             </select>
           </PropertyRow>
           <p className="inspector-hint">
-            The initial reveal starts at frame 0. Keep its duration inside the IN transition if it
-            should be complete at the first OGraf Step.
+            {clock
+              ? 'Only a change in formatted text triggers an update. Keep the effect shorter than the displayed update interval; for seconds, use less than one second.'
+              : 'The initial reveal starts at frame 0. Keep its duration inside the IN transition if it should be complete at the first OGraf Step.'}
           </p>
         </>
       ) : null}

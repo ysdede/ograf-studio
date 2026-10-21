@@ -34,10 +34,44 @@ import type {
   TilingPatternPatch,
   MediaCue,
   RendererPluginReference,
+  FieldDefinition,
 } from '@ograf-editor/scene-model';
 import type { ProjectValidationResult } from '@ograf-editor/validation';
 
 export type AuthoringOperation =
+  | {
+      type: 'add_modifier';
+      compositionId?: string;
+      layerId: string;
+      modifierType: import('@ograf-editor/scene-model').LayerModifier['type'];
+      params?: Record<string, unknown>;
+      name?: string;
+      enabled?: boolean;
+      index?: number;
+      id?: string;
+    }
+  | {
+      type: 'update_modifier';
+      compositionId?: string;
+      layerId: string;
+      modifierId: string;
+      patch: { name?: string; enabled?: boolean; params?: Record<string, unknown> };
+      scope?: 'authored' | 'frame';
+      frame?: number;
+    }
+  | {
+      type: 'remove_modifier' | 'duplicate_modifier';
+      compositionId?: string;
+      layerId: string;
+      modifierId: string;
+      id?: string;
+    }
+  | {
+      type: 'reorder_modifiers';
+      compositionId?: string;
+      layerId: string;
+      modifierIds: string[];
+    }
   | {
       type: 'set_layer_lighting';
       compositionId?: string;
@@ -241,6 +275,7 @@ export type AuthoringOperation =
       type: 'save_component';
       compositionId?: string;
       id?: string;
+      scope?: 'local' | 'set';
       layerIds: string[];
       name: string;
     }
@@ -250,6 +285,14 @@ export type AuthoringOperation =
       componentId: string;
       offset?: { x?: number; y?: number };
       linked?: boolean;
+      /** Reserved once by MCP for deterministic create-then-edit batches and proposals. */
+      identity?: {
+        instanceId: string;
+        groupId: string;
+        layerIds: Record<string, string>;
+        fieldIds: Record<string, string>;
+        keyIds: Record<string, Record<string, string>>;
+      };
     }
   | {
       type: 'update_component_from_layers';
@@ -262,6 +305,44 @@ export type AuthoringOperation =
       compositionId?: string;
       componentId: string;
       instanceIds?: string[];
+    }
+  | {
+      type: 'update_component_layer';
+      compositionId?: string;
+      componentId: string;
+      sourceLayerId: string;
+      /** Authored layer fields; id and componentLink cannot be changed. Element/effects merge. */
+      patch: Record<string, unknown>;
+    }
+  | {
+      type: 'update_component_field';
+      compositionId?: string;
+      componentId: string;
+      fieldId: string;
+      patch: Partial<
+        Omit<
+          FieldDefinition,
+          'id' | 'generatedShaderParameter' | 'properties' | 'items' | 'defaultTokenId'
+        >
+      > & {
+        defaultTokenId?: string | null;
+        properties?: FieldSchemaInput[];
+        items?: FieldSchemaInput | null;
+      };
+    }
+  | {
+      type: 'reset_component_overrides';
+      compositionId?: string;
+      layerIds: string[];
+      /** JSON Pointer paths; omitted resets every authored override on the selected members. */
+      paths?: string[];
+    }
+  | {
+      type: 'make_component_unique';
+      compositionId?: string;
+      id?: string;
+      instanceId: string;
+      name?: string;
     }
   | {
       type: 'rename_component';
@@ -442,8 +523,11 @@ export type AuthoringOperation =
       reference: RendererPluginReference;
       presetId: string;
       side: 'in' | 'out';
+      target?: 'layer' | 'chart-marks';
       durationFrames: number;
       offsetFrames?: number;
+      delayFrames?: number;
+      staggerFrames?: number;
       parameters?: Record<string, number>;
     }
   | {
@@ -520,6 +604,7 @@ export type AuthoringOperation =
       durationFrames?: number;
       phaseOffsetFrames?: number;
       repeatCount?: number | null;
+      timing?: import('@ograf-editor/scene-model').LayerLoopClip['timing'] | null;
     }
   | {
       type: 'set_loop_property_track';
@@ -705,6 +790,7 @@ export interface AuthoringChangeSummary {
       | 'layer'
       | 'pattern'
       | 'effect'
+      | 'modifier'
       | 'property-key'
       | 'lifecycle-keyframe'
       | 'field'
@@ -802,6 +888,8 @@ export interface AuthoringSessionChange {
   revision: number;
   source: 'agent' | 'editor' | 'undo' | 'redo' | 'system';
   reason?: string;
+  /** Explicit file-open boundary; ordinary edits and synchronization retain the current set. */
+  documentContext?: 'standalone';
   project: Project;
   summary?: AuthoringChangeSummary;
 }

@@ -75,7 +75,7 @@ describe('template-set naming and saving', () => {
 
     const saving = saveProjectSetToFile(set);
     expect(picker).toHaveBeenCalledWith(
-      expect.objectContaining({ suggestedName: 'Untitled Template Set.ogp' }),
+      expect.objectContaining({ suggestedName: 'Untitled Template Set.ogs' }),
     );
     const result = await saving;
     expect(result).toMatchObject({

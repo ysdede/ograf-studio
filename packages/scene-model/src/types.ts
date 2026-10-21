@@ -68,6 +68,66 @@ export interface ChartAnimation {
   easing: EasingPreset;
   /** Replay the entrance when bound chart data changes through updateAction. */
   replayOnUpdate: boolean;
+  /** Missing retains legacy entrance replay; morph starts changed marks at their displayed pose. */
+  updateMode?: 'replay' | 'morph';
+}
+
+/** A data-only plugin preset applied to each bar or slice, never the chart axes or canvas. */
+export interface ChartMarkAnimationPhase {
+  reference: StudioPluginReference;
+  presetId: string;
+  parameters?: Record<string, number>;
+  durationFrames: number;
+  delayFrames: number;
+  /** Delay per mark in dataset-major order, including separate stacked segments. */
+  staggerFrames: number;
+}
+
+export type ChartMarkAnimationOptions = Omit<ChartMarkAnimationPhase, 'reference' | 'presetId'>;
+
+export interface ChartMarkAnimations {
+  in?: ChartMarkAnimationPhase;
+  out?: ChartMarkAnimationPhase;
+}
+
+/** Portable numeric curves resolved against a unit mark; no installed pack is needed to play. */
+export interface CompiledChartMarkAnimationPhase {
+  startFrame: number;
+  durationFrames: number;
+  staggerFrames: number;
+  /** Extra marks from runtime-bound data reuse the last authored stagger slot. */
+  staggerSlots: number;
+  tracks: Partial<Record<AnimationPresetTrackProperty, LayerPropertyKeyframe[]>>;
+}
+
+export interface CompiledChartMarkAnimations {
+  in?: CompiledChartMarkAnimationPhase;
+  out?: CompiledChartMarkAnimationPhase;
+}
+
+export type ChartMarkPose = Record<AnimationPresetTrackProperty, number>;
+
+export interface ChartDataRow {
+  id: string;
+  label: string;
+  value: number;
+  color?: string;
+}
+
+/** Optional JSON-only presentation controls understood by Chart.js provider 1.1 and later. */
+export interface ChartPresentation {
+  valueAxis?: {
+    min?: number;
+    max?: number;
+    step?: number;
+    format?: 'number' | 'percent';
+    decimals?: number;
+  };
+  fontFamily?: string;
+  fontWeight?: number;
+  maxBarThickness?: number;
+  valueLabels?: { show: boolean; decimals?: number; suffix?: string };
+  gradient?: { from: string; to: string };
 }
 
 /** Exact local renderer identity; charts without this reference need an assigned provider. */
@@ -85,6 +145,14 @@ export interface RendererPluginManifest {
   version: string;
   name: string;
   presets: ChartPreset[];
+  /** Optional declared contracts; omitted by legacy providers. */
+  chartFeatures?: Array<
+    | 'presentation-v1'
+    | 'canonical-data-v1'
+    | 'morph-update-v1'
+    | 'mark-paint-v1'
+    | 'mark-animation-v1'
+  >;
   /** Optional embedded PNG/WebP toolbar icon, limited to 32 KiB of decoded bytes. */
   icon?: string;
   description?: string;
@@ -234,9 +302,16 @@ export interface AnimationPresetApplication {
 /** JSON-only chart input; executable renderer code belongs in a separately pinned plugin. */
 export interface ChartElement {
   type: 'chart';
+  /** Optional standard paint for chart marks; absent retains dataset colors. */
+  fill?: Paint;
   provider?: RendererPluginReference | null;
   preset: ChartPreset;
   data: {
+    /** Canonical source. Derived labels/datasets must be regenerated from these rows. */
+    mode?: 'counts' | 'percentages';
+    rows?: ChartDataRow[];
+    seriesLabel?: string;
+    color?: string;
     labels: string[];
     datasets: Array<{
       label: string;
@@ -249,8 +324,11 @@ export interface ChartElement {
   fontSize: number;
   showLegend: boolean;
   showGrid: boolean;
+  presentation?: ChartPresentation;
   /** Absent preserves the static rendering of charts authored before animation support. */
   animation?: ChartAnimation;
+  /** Independent plugin In/Out for bars and slices. Ordinary chart animation remains separate. */
+  markAnimations?: ChartMarkAnimations;
 }
 
 export interface TextRun {
@@ -263,7 +341,21 @@ export interface TextRun {
 
 export interface TextAnimation {
   /** Frame-sampled segment preset, starting at the lifecycle Start frame. */
-  type: 'none' | 'typewriter' | 'fade' | 'rise' | 'pop' | 'word-reveal';
+  type:
+    | 'none'
+    | 'typewriter'
+    | 'fade'
+    | 'rise'
+    | 'pop'
+    | 'word-reveal'
+    | 'flip'
+    | 'blur'
+    | 'rotate'
+    | 'stretch'
+    | 'roll-up'
+    | 'roll-down'
+    | 'count-up'
+    | 'count-down';
   /** Unicode grapheme clusters keep emoji/combining marks intact; word mode reveals whole tokens. */
   split: 'grapheme' | 'word';
   /** Fixed OGraf-frame duration keeps realtime playback and non-realtime seeking deterministic. */
@@ -275,6 +367,45 @@ export interface TextAnimation {
   replayOnUpdate: boolean;
   /** Optional public OGraf customAction id that replays this text animation. */
   customActionId: string | null;
+  /** Optional numeric entrance value; absent/null chooses a start in the selected direction. */
+  countFrom?: number | null;
+  /** Optional digit motion for numeric counters; independent of the counting direction. */
+  countRoll?: 'none' | 'up' | 'down';
+}
+
+export interface ClockTimerSettings {
+  mode: 'clock' | 'count-up' | 'count-down';
+  /** Manual displays an authored or bound value without advancing a timer. */
+  source: 'automatic' | 'manual';
+  manualValue: string | number;
+  /** Time tokens: hh/h, mm/m, ss/s, SSS, dd/d, A/a; [brackets] escape literals. */
+  format: string;
+  hourCycle: '12' | '24';
+  /** local, UTC, or an IANA time zone name. */
+  timeZone: string;
+  padHours: boolean;
+  padMinutes: boolean;
+  padSeconds: boolean;
+  showAmPm: boolean;
+  uppercaseAmPm: boolean;
+  initialValueMs: number;
+  /** Optional count-up stop/loop boundary. Count-down always ends at zero. */
+  limitMs: number | null;
+  endBehavior: 'stop' | 'continue' | 'loop';
+  autoStart: boolean;
+  pauseWhenOffAir: boolean;
+  /** Captured wall-clock epoch for deterministic offline frame rendering. */
+  referenceTimeMs: number;
+  prefix: string;
+  suffix: string;
+}
+
+/** A continuously repeated text strip, sampled from the graphic clock rather than CSS time. */
+export interface TextCrawl {
+  speedPixelsPerSecond: number;
+  /** Composition pixels between the measured end of one copy and the next copy. */
+  gap: number;
+  direction: 'left' | 'right';
 }
 
 export type FontVariantNumeric = 'normal' | 'tabular-nums' | 'proportional-nums';
@@ -316,6 +447,10 @@ export interface TextElement {
   direction: 'auto' | 'ltr' | 'rtl';
   language: string;
   textAnimation: TextAnimation;
+  /** Optional seamless, data-responsive crawl inside the authored text box. */
+  crawl?: TextCrawl;
+  /** Dynamic time replaces content while retaining normal text paints, layout and effects. */
+  clock?: ClockTimerSettings;
 }
 
 export interface CropRect {
@@ -609,6 +744,10 @@ export type VisualRuleTrigger =
   | 'double-click'
   | 'pointer-enter'
   | 'pointer-leave'
+  /** The primary mouse button (or a touch) went down on the layer. */
+  | 'pointer-down'
+  /** It was released after pressing on the layer, even if the pointer moved off it. */
+  | 'pointer-up'
   /** The graphic reached its first step from the Start state. */
   | 'play'
   /** A step was reached; `eventId` names the step keyframe, empty means any step. */
@@ -616,7 +755,17 @@ export type VisualRuleTrigger =
   /** The graphic started leaving towards its End state. */
   | 'stop'
   /** A custom action ran; `eventId` names the public custom action id. */
-  | 'custom-action';
+  | 'custom-action'
+  /** A linked count-up/down timer crossed this rule's threshold once during its current run. */
+  | 'timer-alarm';
+
+/** A timer alarm is stored on its ordinary Rule, independently from the rule's action owner. */
+export interface TimerAlarmTrigger {
+  sourceLayerId: string;
+  /** Threshold in milliseconds, inclusive from zero through MAX_TIMER_VALUE_MS. */
+  thresholdMs: number;
+  direction: 'up' | 'down';
+}
 
 export type VisualRuleMatch = 'all' | 'any';
 
@@ -634,23 +783,70 @@ export interface VisualRuleCondition {
   ignoreCase?: boolean;
 }
 
-/** Absent `targetLayerId` means the layer that owns the rule. */
+/** Sends a command through the template set's coordinated playout runtime. */
+export interface VisualRulePlayoutAction {
+  type: 'playout';
+  operation: 'take' | 'update' | 'out' | 'clear';
+  /** Stable Transition Logic lane ID; required for every rule command. */
+  slotId: string;
+  /** Required for Take; on Update this guards the current state without switching templates. */
+  stateId?: string;
+  /**
+   * Literal data using runtime field keys. Take without data keeps the target's retained/default
+   * values. Update without data uses the triggering rule's current template data; an explicit {}
+   * applies no data patch. Out/Clear accept neither a state nor data.
+   */
+  data?: Record<string, FieldValue>;
+}
+
+/**
+ * Absent `targetLayerId` means the layer that owns the rule. `targetGroupId` instead targets every
+ * layer of an editor group (Edit > Group); exported packages list the members as separate actions.
+ */
 export type VisualRuleAction =
-  | { type: 'visibility'; visible: boolean; targetLayerId?: string; transitionFrames?: number }
+  | {
+      type: 'visibility';
+      visible: boolean;
+      targetLayerId?: string;
+      targetGroupId?: string;
+      transitionFrames?: number;
+    }
   /** Event triggers only: flips the target's current visibility. */
-  | { type: 'toggle-visibility'; targetLayerId?: string; transitionFrames?: number }
+  | {
+      type: 'toggle-visibility';
+      targetLayerId?: string;
+      targetGroupId?: string;
+      transitionFrames?: number;
+    }
   | {
       type: 'property';
       targetProperty: string;
       value: unknown;
       targetLayerId?: string;
+      targetGroupId?: string;
       /** Numeric and colour values animate over this many frames; other values switch. */
       transitionFrames?: number;
     }
   | { type: 'custom-action'; actionId: string }
   | { type: 'play-sound'; cueId: string }
   | { type: 'take-media'; cueId: string; sourceId?: string }
-  | { type: 'shader-animation'; actionId: string };
+  | { type: 'shader-animation'; actionId: string }
+  | VisualRulePlayoutAction
+  /**
+   * Changes a data field inside the graphic as if it had been updated, so bindings and data rules
+   * react. `value` is the new value for `set` and the step for `increase`/`decrease` (default 1).
+   * A later update from the controller replaces it.
+   */
+  | {
+      type: 'set-data';
+      fieldId: string;
+      mode: VisualRuleSetDataMode;
+      value?: unknown;
+      /** Compiled packages only: the runtime data key of `fieldId`. */
+      dataKey?: string;
+    };
+
+export type VisualRuleSetDataMode = 'set' | 'toggle' | 'increase' | 'decrease';
 
 /**
  * The inherited condition is the primary data condition of a `data` rule. `conditions` add more
@@ -661,8 +857,12 @@ export interface LayerVisualRule extends VisualRuleCondition {
   id: string;
   name: string;
   enabled: boolean;
+  /** Group owning this rule; stored once on one of its members. Missing means this object. */
+  hostGroupId?: string;
   /** Missing in older projects means a data condition. */
   trigger?: VisualRuleTrigger;
+  /** Required for timer-alarm; its source remains stable when the rule owner changes. */
+  timerAlarm?: TimerAlarmTrigger;
   conditions?: VisualRuleCondition[];
   /** How the conditions combine; absent means `all`. */
   match?: VisualRuleMatch;
@@ -717,7 +917,116 @@ export interface LayerMotionPath {
   orientToPath: boolean;
   offsetX: number;
   offsetY: number;
+  /** Base orientation in degrees added to the path tangent when orienting. Absent = 0. */
+  rotationOffset?: number;
 }
+
+/** Composition-space reference. Groups use the union of their members' final visual bounds. */
+export type GeometryReference =
+  { kind: 'layer'; layerId: string } | { kind: 'group'; groupId: string };
+
+export type ModifierValueSource =
+  | { kind: 'layer'; layerId: string; property: 'content' | 'src' }
+  | { kind: 'field'; fieldId: string; sourcePath: string[] };
+
+export interface ModifierParamsByType {
+  'max-text-width': {
+    maxWidth: number;
+    mode: 'squeeze' | 'shrink';
+    minFontSize: number;
+  };
+  'auto-size': {
+    source: GeometryReference;
+    width: boolean;
+    height: boolean;
+    paddingTop: number;
+    paddingRight: number;
+    paddingBottom: number;
+    paddingLeft: number;
+    /** Zero disables a size clamp. */
+    minWidth: number;
+    maxWidth: number;
+    minHeight: number;
+    maxHeight: number;
+    /** The point of the owner's authored box retained as its dimensions change. */
+    anchorX: number;
+    anchorY: number;
+  };
+  'auto-follow': {
+    source: GeometryReference;
+    axisX: boolean;
+    axisY: boolean;
+    sourceAnchorX: number;
+    sourceAnchorY: number;
+    targetAnchorX: number;
+    targetAnchorY: number;
+    offsetX: number;
+    offsetY: number;
+  };
+  'hide-empty': {
+    source: ModifierValueSource;
+    /** Absent targets the owner. Hiding is independent of animated alpha. */
+    target?: GeometryReference;
+    trimWhitespace: boolean;
+    invert: boolean;
+  };
+  /** Arranges the owner's visible direct children (parentId) in a grid; descendants follow. */
+  'grid-arrange': {
+    /** Items per row (horizontal fill) or columns available (vertical fill). */
+    columns: number;
+    /** Zero grows rows as needed. Children beyond columns x rows are hidden. */
+    rows: number;
+    /** Composition-pixel pitch between neighbouring cells' top-left corners. */
+    spreadX: number;
+    spreadY: number;
+    startCorner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+    direction: 'horizontal' | 'vertical';
+  };
+  /** Places the owner's visible direct children around the owner's center on rings/arcs. */
+  'radial-arrange': {
+    /** Zero arranges every visible child; later children are hidden. */
+    count: number;
+    rings: number;
+    innerRadius: number;
+    outerRadius: number;
+    /** Degrees; 0 = right, positive = clockwise on screen. */
+    startAngle: number;
+    endAngle: number;
+    arrangement: 'equal' | 'radiate';
+    startFromOuter: boolean;
+    /** Rotate each child to point away from the center. */
+    orient: boolean;
+    baseRotation: number;
+  };
+  /** Aligns the union bounds of the owner's visible direct children to the owner's box. */
+  justify: {
+    horizontal: 'none' | 'left' | 'center' | 'right';
+    vertical: 'none' | 'top' | 'center' | 'bottom';
+    offsetX: number;
+    offsetY: number;
+  };
+  /** Rotates the owner around its transform origin so one local axis faces a reference. */
+  'look-at': {
+    source: GeometryReference;
+    axis: 'x' | 'y';
+    flip: boolean;
+    rotationOffset: number;
+  };
+}
+
+export type LayerModifierType = keyof ModifierParamsByType;
+export type LayerModifier = {
+  [Type in LayerModifierType]: {
+    id: string;
+    type: Type;
+    name: string;
+    enabled: boolean;
+    params: ModifierParamsByType[Type];
+  };
+}[LayerModifierType];
+
+/** Stable modifier IDs keep property tracks attached when the pane is reordered. */
+export type ModifierParameterProperty = `modifiers.${string}.${string}`;
 
 export interface LayerEffects {
   /** Ordered filters; omitted legacy documents resolve blur then shadow. IDs survive reordering. */
@@ -834,11 +1143,44 @@ export interface DesignToken {
 export interface DesignTokenBinding {
   tokenId: string;
   targetProperty: DesignTokenTargetProperty;
+  /** Preserve a designer's local value while retaining the link for Reset to inherited. */
+  overridden?: boolean;
+}
+
+export type TypographyProperty =
+  | 'fontFamily'
+  | 'fontSize'
+  | 'fontWeight'
+  | 'lineHeight'
+  | 'letterSpacing'
+  | 'textAlign'
+  | 'textTransform';
+
+/** Combined authoring styles; resolved into ordinary text values before export. */
+export interface TypographyPreset {
+  id: string;
+  name: string;
+  properties: Pick<TextElement, TypographyProperty>;
+}
+
+export interface TypographyBinding {
+  presetId: string;
+  overrides?: TypographyProperty[];
+}
+
+export interface BackgroundStyle {
+  id: string;
+  name: string;
+  paint: Paint;
 }
 
 export interface DesignSystem {
   name: string;
   tokens: DesignToken[];
+  typography?: TypographyPreset[];
+  backgrounds?: BackgroundStyle[];
+  /** The default output background for inheriting main compositions; null restores legacy color. */
+  defaultBackgroundStyleId?: string | null;
   /** Authoring-only values replaced by the first applied pack, retained across pack switches. */
   stylePackRestore?: StylePackRestoreState;
   /** Active pack palette links to existing color controls and their authored consumers. */
@@ -875,11 +1217,23 @@ export interface StylePackRestoreState {
   colorFieldIds?: string[];
 }
 
-/** Optional authoring link back to a reusable component snapshot. */
+/** Persistent source identity and inheritance state for a materialized component child. */
 export interface ComponentLink {
   componentId: string;
   instanceId: string;
   sourceLayerId: string;
+  /** Last inherited resolved defaults, excluding this link to keep the snapshot finite. */
+  baseline?: Omit<Layer, 'componentLink'>;
+  /** Explicit JSON Pointer paths; effect entries use their stable @ID selector. */
+  overridePaths?: string[];
+  /** Canonical field/schema node ID to persistent instance field/schema node ID. */
+  fieldIds?: Record<string, string>;
+  /** Canonical animation/key/loop ID to persistent instance ID. */
+  keyIds?: Record<string, string>;
+  fieldBaselines?: Record<string, FieldDefinition>;
+  fieldOverridePaths?: Record<string, string[]>;
+  /** Instance placement, independent of canonical child positions and animation defaults. */
+  offset?: { x: number; y: number };
 }
 
 /** Track-only display properties: uniform scale (1 = authored size) and edge insets (0..1). */
@@ -893,6 +1247,7 @@ export type ShaderAnimationProperty =
 /** Numeric properties that can own keys independently on a layer's shared frame ruler. */
 export type AnimatableLayerProperty =
   | EffectParameterProperty
+  | ModifierParameterProperty
   | keyof LayerTransform
   | 'strokeWidth'
   | 'blur'
@@ -990,6 +1345,12 @@ export interface LayerLoopClip {
   phaseOffsetFrames: number;
   /** null repeats indefinitely; a positive integer plays that many cycles and holds the end. */
   repeatCount: number | null;
+  /** Optional shared transport. Only the listed holds follow the numeric seconds field. */
+  timing?: {
+    groupId: string;
+    holdFieldId: string;
+    holdRanges: Array<{ startFrame: number; endFrame: number }>;
+  };
   tracks: LayerAnimationTracks;
 }
 
@@ -1034,6 +1395,7 @@ export interface LayerCrop {
 }
 
 export interface Layer {
+  typographyBinding?: TypographyBinding;
   id: string;
   name: string;
   isVisible: boolean;
@@ -1059,6 +1421,8 @@ export interface Layer {
   autoLayout: LayerAutoLayout;
   updateTransition: LayerUpdateTransition;
   motionPath: LayerMotionPath | null;
+  /** Declarative frame-sampled geometry/visibility. Authored transform tracks are never rewritten. */
+  modifiers?: LayerModifier[];
   /**
    * Authoring-only Animate In/Out choice. Its keys are baked into ordinary tracks, so exports and
    * other tools see plain animation; this only lets Studio show and re-apply the choice.
@@ -1081,7 +1445,7 @@ export interface Layer {
   semantics: LayerSemantics;
   /** Authoring-only links whose current values are materialized into standard element properties. */
   designTokenBindings: DesignTokenBinding[];
-  /** Explicitly refreshable authoring link; compiled output still contains only this normal layer. */
+  /** Live authoring inheritance; compiled output still contains only this resolved normal layer. */
   componentLink: ComponentLink | null;
   /** Ordered data bindings applied to independent element properties at runtime. */
   bindings: LayerBinding[];
@@ -1351,14 +1715,30 @@ export interface TimelineFolder {
 }
 
 /**
- * An authoring-only reusable snapshot. Instantiation materializes ordinary independent layers and
+ * An authoring-only reusable asset. Live instances remain materialized as ordinary layers and
  * data fields, so exported OGraf packages never depend on a proprietary component runtime.
  */
 export interface ComponentDefinition {
   id: string;
   name: string;
+  scope?: 'local' | 'set';
   layers: Layer[];
   dataFields: FieldDefinition[];
+  resources?: Asset[];
+  patterns?: TilingPattern[];
+  /** Source clock and catalogs keep unused shared assets independent of their host template. */
+  context?: ComponentSourceContext;
+}
+
+export interface ComponentSourceContext {
+  frameRate: number;
+  keyframes: Keyframe[];
+  transitions: Transition[];
+  customActions: CustomActionDefinition[];
+  mediaCues?: MediaCue[];
+  rendererPlugins?: RendererPluginSnapshot[];
+  animationPresetPlugins?: AnimationPresetPluginSnapshot[];
+  designSystem?: DesignSystem;
 }
 
 export type CanvasPresentationBackground = 'none' | 'big-buck-bunny' | 'still-image' | 'webcam';
@@ -1394,6 +1774,11 @@ export interface Composition {
   /** Output viewport in canvas pixels; authored positions and canvas dimensions remain unchanged. */
   crop?: CropRect;
   backgroundColor: string;
+  /** Optional output paint. It replaces the legacy solid background and uses normal layer rendering. */
+  backgroundPaint?: Paint;
+  /** Authoring-only link; the resolved backgroundPaint remains self-contained. */
+  backgroundStyleId?: string;
+  backgroundPaintOverridden?: boolean;
   /** Frames per second the timeline is authored/scrubbed against (transition durations are in frames at this rate). */
   frameRate: number;
   /** Crossfade duration for updateAction, authored in composition frames. */
@@ -1428,6 +1813,8 @@ export interface ProjectAuthor {
 }
 
 export interface Project {
+  /** Optional presentation sequence and notes; absent documents use their natural order. */
+  presenter?: import('./presenter').PresenterDefinition;
   /** Authoring thumbnail frame; absent/null follows the first OGraf step. */
   thumbnailFrame?: number | null;
   /** Version of the editor document shape, independent from the exported Graphic version. */

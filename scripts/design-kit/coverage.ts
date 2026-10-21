@@ -34,6 +34,11 @@ export const DOMAIN_OPERATIONS: Record<Domain, readonly string[]> = {
     'rename_timeline_group',
     'set_timeline_group_color',
     'ungroup_timeline_group',
+    'add_modifier',
+    'update_modifier',
+    'remove_modifier',
+    'duplicate_modifier',
+    'reorder_modifiers',
   ],
   elements: [
     'add_layer',
@@ -82,6 +87,10 @@ export const DOMAIN_OPERATIONS: Record<Domain, readonly string[]> = {
     'refresh_component_instances',
     'rename_component',
     'remove_component',
+    'update_component_layer',
+    'update_component_field',
+    'reset_component_overrides',
+    'make_component_unique',
   ],
   timelineMotion: [
     'add_lifecycle_step',

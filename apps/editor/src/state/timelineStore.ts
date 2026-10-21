@@ -16,7 +16,7 @@ interface TimelineState {
   durationFrames: number;
   /** Editor-only live preview of one layer's local loop clip. */
   previewLoopLayerId: string | null;
-  /** Registered by Stage (the only thing with direct access to the layer DOM nodes GSAP drives). */
+  /** Registered by Stage, which owns the layer DOM nodes driven by the frame player. */
   controller: TimelineController | null;
   setCurrentFrame: (frame: number) => void;
   setPlaying: (isPlaying: boolean) => void;

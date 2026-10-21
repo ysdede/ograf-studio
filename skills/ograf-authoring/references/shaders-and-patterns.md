@@ -5,6 +5,9 @@ capability sections; older servers may require `elements`. Add `loops` when auth
 `editor` before browser checks. All examples below are operations inside a revision-checked
 `ograf_apply_operations` batch, not standalone tool names.
 
+For independent Pause/Resume/Next transports and data-controlled hold durations, see
+[loop controls](./loop-controls.md).
+
 ## Shader paints
 
 Apply a complete paint to an existing object's `fill`. Editable text can also use `strokePaint`

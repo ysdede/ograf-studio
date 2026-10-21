@@ -1,6 +1,6 @@
 # OGraf Studio feature evidence matrix
 
-Studio 0.23.0-rc.1 · commit 41b4afadd4780a4cda6342b2552be26f57d04768 · source digest 95b3eb6846343b1233e0830545eaff261b29d8ab636665b80664b20610efa9fd
+Studio 0.23.0-rc.1 · commit dca46e9ae279c29902e0446719e965d844d5e32c · source digest e56bde6b48eebc6b5e0c8bc1504b72ac6114f6eab5afd8d12f794c356a7298e0
 
 Generated declarations describe source/schema shape only. They do not establish editor, persistence, export, playback, certification or round-trip behavior.
 
@@ -10,7 +10,7 @@ Generated declarations describe source/schema shape only. They do not establish 
 
 Composition, layer ordering, grouping, guides, layout, transforms and timeline organization.
 
-Operations in reviewed slice: `add_canvas_guide`, `create_timeline_group`, `group_layers`, `remove_canvas_guide`, `remove_layer`, `rename_layer`, `rename_timeline_group`, `reorder_layers`, `set_composition`, `set_composition_layout`, `set_layer_flags`, `set_layer_layout`, `set_layer_semantics`, `set_timeline_group_color`, `ungroup_layers`, `ungroup_timeline_group`, `update_canvas_guide`, `update_transform`
+Operations in reviewed slice: `add_canvas_guide`, `add_modifier`, `create_timeline_group`, `duplicate_modifier`, `group_layers`, `remove_canvas_guide`, `remove_layer`, `remove_modifier`, `rename_layer`, `rename_timeline_group`, `reorder_layers`, `reorder_modifiers`, `set_composition`, `set_composition_layout`, `set_layer_flags`, `set_layer_layout`, `set_layer_semantics`, `set_timeline_group_color`, `ungroup_layers`, `ungroup_timeline_group`, `update_canvas_guide`, `update_modifier`, `update_transform`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ Coverage gaps:
 
 Repeaters, runtime collections and reusable components model repeated or reusable authored groups.
 
-Operations in reviewed slice: `create_repeater`, `create_runtime_collection`, `duplicate_group`, `instantiate_component`, `refresh_component_instances`, `remove_component`, `remove_runtime_collection`, `rename_component`, `save_component`, `update_component_from_layers`, `update_runtime_collection`
+Operations in reviewed slice: `create_repeater`, `create_runtime_collection`, `duplicate_group`, `instantiate_component`, `make_component_unique`, `refresh_component_instances`, `remove_component`, `remove_runtime_collection`, `rename_component`, `reset_component_overrides`, `save_component`, `update_component_field`, `update_component_from_layers`, `update_component_layer`, `update_runtime_collection`
 
 | Stage | Status | Evidence / limit |
 | --- | --- | --- |
@@ -137,7 +137,6 @@ Operations in reviewed slice: `create_repeater`, `create_runtime_collection`, `d
 | reimport | unverified | No current export/re-import comparison is attached. |
 
 Coverage gaps:
-- guide: No guide contains a family-specific field/source section for repeatedData.
 
 ### timelineMotion
 
@@ -239,9 +238,9 @@ Element kinds: rectangle, ellipse, chart, text, image, path, pattern, image-sequ
 
 Field types: text, textarea, number, integer, duration-ms, percentage, boolean, color, gradient, image-url, file-path, select, select-multiple, object, array
 
-Feature sections: cropping, semantics, semanticAuthoring, designSystem, loopAnimation, bindings, composableEffects, tiling, masking, assets, mediaCues, reusableComponents
+Feature sections: cropping, semantics, semanticAuthoring, designSystem, loopAnimation, bindings, modifiers, composableEffects, tiling, masking, assets, mediaCues, reusableComponents
 
-MCP operation declarations: 90
+MCP operation declarations: 99
 
 ### Operations
 
@@ -255,7 +254,8 @@ MCP operation declarations: 90
 | add_layer | elements | type, kind | type, compositionId, kind, name, transform, element, effects, index |
 | add_lifecycle_step | timelineMotion | type | type, compositionId, name |
 | add_media_cue | assetsMedia | type, cue | type, compositionId, cue |
-| apply_animation_preset | timelineMotion | type, reference, presetId, side, durationFrames | type, compositionId, layerId, layerName, reference, presetId, side, durationFrames, offsetFrames, parameters |
+| add_modifier | visualStructure | type, modifierType | type, compositionId, layerId, layerName, modifierType, params, name, enabled, index |
+| apply_animation_preset | timelineMotion | type, reference, presetId, side, durationFrames | type, compositionId, layerId, layerName, reference, presetId, side, target, durationFrames, offsetFrames, delayFrames, staggerFrames, parameters |
 | apply_style_pack | brandKit | type, stylePack | type, compositionId, stylePack, bindLayers |
 | bind_design_token | brandKit | type, targetProperty | type, compositionId, layerId, layerName, tokenId, tokenKey, targetProperty |
 | create_bug | elements | type | type, compositionId, stylePack, name, placement, content, fieldKey, fieldKeys, speedPixelsPerSecond, motion |
@@ -268,9 +268,11 @@ MCP operation declarations: 90
 | create_timeline_group | visualStructure | type, layerIds | type, compositionId, layerIds, name, color |
 | duplicate_effect | paintEffects | type, effectId | type, compositionId, layerId, layerName, groupId, effectId |
 | duplicate_group | repeatedData | type, source, count | type, compositionId, source, count, transformOffset, frameOffset, namePattern, bindings, fieldKeyRewrite, labelRewrite |
+| duplicate_modifier | visualStructure | type, modifierId | type, compositionId, layerId, layerName, modifierId |
 | edit_path | advancedRendering | type, edit | type, compositionId, layerId, layerName, frame, edit |
 | group_layers | visualStructure | type, layerIds | type, compositionId, layerIds |
-| instantiate_component | repeatedData | type, componentId | type, compositionId, componentId, offset, linked |
+| instantiate_component | repeatedData | type, componentId | type, compositionId, componentId, instanceId, offset, linked |
+| make_component_unique | repeatedData | type, instanceId | type, compositionId, instanceId, name |
 | move_lifecycle_keyframe | timelineMotion | type, keyframeId, frame | type, compositionId, keyframeId, frame |
 | move_property_key | timelineMotion | type, property, keyframeId, frame | type, compositionId, layerId, layerName, property, keyframeId, frame |
 | refresh_component_instances | repeatedData | type, componentId | type, compositionId, componentId, instanceIds |
@@ -286,6 +288,7 @@ MCP operation declarations: 90
 | remove_layer_loop | timelineMotion | type | type, compositionId, layerId, layerName |
 | remove_lifecycle_step | timelineMotion | type, keyframeId | type, compositionId, keyframeId |
 | remove_media_cue | assetsMedia | type, cueId | type, compositionId, cueId |
+| remove_modifier | visualStructure | type, modifierId | type, compositionId, layerId, layerName, modifierId |
 | remove_property_key | timelineMotion | type, property, keyframeId | type, compositionId, layerId, layerName, property, keyframeId |
 | remove_renderer_plugin | advancedRendering | type, reference | type, compositionId, reference |
 | remove_runtime_collection | repeatedData | type, collectionId | type, compositionId, collectionId |
@@ -297,8 +300,10 @@ MCP operation declarations: 90
 | rename_timeline_group | visualStructure | type, groupId, name | type, compositionId, groupId, name |
 | reorder_effects | paintEffects | type, effectIds | type, compositionId, layerId, layerName, groupId, effectIds |
 | reorder_layers | visualStructure | type, layerIds | type, compositionId, layerIds |
+| reorder_modifiers | visualStructure | type, modifierIds | type, compositionId, layerId, layerName, modifierIds |
+| reset_component_overrides | repeatedData | type, layerIds | type, compositionId, layerIds, paths |
 | retime_animation_phase | timelineMotion | type, phase, targetFrames | type, compositionId, phase, targetFrames |
-| save_component | repeatedData | type, layerIds, name | type, compositionId, layerIds, name |
+| save_component | repeatedData | type, layerIds, name | type, compositionId, scope, layerIds, name |
 | set_composition | visualStructure | type | type, compositionId, name, width, height, frameRate, updateTransitionFrames, updateInterruption, backgroundColor, crop |
 | set_composition_layout | visualStructure | type, patch | type, compositionId, patch |
 | set_design_system_name | brandKit | type, name | type, compositionId, name |
@@ -308,7 +313,7 @@ MCP operation declarations: 90
 | set_layer_flags | visualStructure | type | type, compositionId, layerId, layerName, isVisible, isGuide, isMaskOnly, blendMode |
 | set_layer_layout | visualStructure | type | type, compositionId, layerId, layerName, isLocked, clipChildren, groupId, parentId, constraints, autoLayout, updateTransition, motionPath |
 | set_layer_lighting | advancedRendering | type, link | type, compositionId, layerId, layerName, link |
-| set_layer_loop | timelineMotion | type | type, compositionId, layerId, layerName, name, activation, durationFrames, phaseOffsetFrames, repeatCount |
+| set_layer_loop | timelineMotion | type | type, compositionId, layerId, layerName, name, activation, durationFrames, phaseOffsetFrames, repeatCount, timing |
 | set_layer_mask | advancedRendering | type | type, compositionId, layerId, layerName, sourceLayerId, sourceLayerName, mode, inverted, hideSource |
 | set_layer_motion | timelineMotion | type, side, spec | type, compositionId, layerId, layerName, side, spec |
 | set_layer_semantics | visualStructure | type, patch | type, compositionId, layerId, layerName, patch |
@@ -327,13 +332,16 @@ MCP operation declarations: 90
 | ungroup_timeline_group | visualStructure | type, groupId | type, compositionId, groupId |
 | update_asset | assetsMedia | type, assetId | type, compositionId, assetId, name, fontFamily, fontWeight, fontStyle, packagePath, licenseName, licenseUrl, licenseText |
 | update_canvas_guide | visualStructure | type, guideId, position | type, compositionId, guideId, position |
+| update_component_field | repeatedData | type, componentId, fieldId, patch | type, compositionId, componentId, fieldId, patch |
 | update_component_from_layers | repeatedData | type, componentId, layerIds | type, compositionId, componentId, layerIds |
+| update_component_layer | repeatedData | type, componentId, sourceLayerId, patch | type, compositionId, componentId, sourceLayerId, patch |
 | update_custom_action | rulesActions | type, actionId | type, compositionId, actionId, nextActionId, name, description |
 | update_data_field | data | type | type, defaultTokenId, compositionId, fieldId, fieldKey, fieldType, key, label, description, defaultValue, required, options, constraints, fileExtensions, properties, items |
 | update_effect | paintEffects | type, effectId, patch | type, compositionId, layerId, layerName, groupId, effectId, patch, scope, frame |
 | update_effects | paintEffects | type, patch | type, compositionId, layerId, layerName, scope, frame, patch |
 | update_element | elements | type, patch | type, compositionId, layerId, layerName, patch |
 | update_media_cue | assetsMedia | type, cueId, patch | type, compositionId, cueId, patch |
+| update_modifier | visualStructure | type, modifierId, patch | type, compositionId, layerId, layerName, modifierId, patch, scope, frame |
 | update_runtime_collection | repeatedData | type, collectionId | type, compositionId, collectionId, name, fieldId, fieldKey, layerIds, layerNames, groupId, offsetPerItem, capacity, overflow, itemKeyPath, sortPath, sortDirection, pageSize, page |
 | update_transform | visualStructure | type, patch | type, compositionId, layerId, layerName, scope, frame, patch |
 | upsert_design_token | brandKit | type, key, tokenType, value | type, compositionId, tokenId, key, name, tokenType, value, description |
@@ -342,7 +350,12 @@ MCP operation declarations: 90
 
 - **rectangle:** type: 'rectangle'; fill: Paint; strokeColor: string; strokeWidth: number; borderRadius: CornerRadii
 - **ellipse:** type: 'ellipse'; fill: Paint; strokeColor: string; strokeWidth: number
-- **chart:** type: 'chart'; provider?: RendererPluginReference | null; preset: ChartPreset; data: {
+- **chart:** type: 'chart'; fill?: Paint; provider?: RendererPluginReference | null; preset: ChartPreset; data: {
+    /** Canonical source. Derived labels/datasets must be regenerated from these rows. */
+    mode?: 'counts' | 'percentages';
+    rows?: ChartDataRow[];
+    seriesLabel?: string;
+    color?: string;
     labels: string[];
     datasets: Array<{
       label: string;
@@ -350,8 +363,8 @@ MCP operation declarations: 90
       backgroundColor: string | string[];
       borderColor: string;
     }>;
-  }; textColor: string; fontSize: number; showLegend: boolean; showGrid: boolean; animation?: ChartAnimation
-- **text:** type: 'text'; content: string; color: string; fill?: Paint; strokeColor: string; strokePaint?: ShaderPaint; strokeWidth: number; fontFamily: string; fontSize: number; fontWeight: number; fontVariantNumeric?: FontVariantNumeric; textAlign: 'left' | 'center' | 'right'; lineHeight: number; letterSpacing: number; textTransform: 'none' | 'uppercase' | 'lowercase' | 'capitalize'; verticalAlign: 'top' | 'middle' | 'bottom'; baselineShift: number; minFontSize: number; overflowPolicy: 'visible' | 'clip' | 'ellipsis'; overflowWrap?: 'normal' | 'anywhere'; autoFit: 'auto-size' | 'shrink-to-fit' | 'fit-to-width' | 'squeeze' | 'fixed'; runs: TextRun[]; direction: 'auto' | 'ltr' | 'rtl'; language: string; textAnimation: TextAnimation
+  }; textColor: string; fontSize: number; showLegend: boolean; showGrid: boolean; presentation?: ChartPresentation; animation?: ChartAnimation; markAnimations?: ChartMarkAnimations
+- **text:** type: 'text'; content: string; color: string; fill?: Paint; strokeColor: string; strokePaint?: ShaderPaint; strokeWidth: number; fontFamily: string; fontSize: number; fontWeight: number; fontVariantNumeric?: FontVariantNumeric; textAlign: 'left' | 'center' | 'right'; lineHeight: number; letterSpacing: number; textTransform: 'none' | 'uppercase' | 'lowercase' | 'capitalize'; verticalAlign: 'top' | 'middle' | 'bottom'; baselineShift: number; minFontSize: number; overflowPolicy: 'visible' | 'clip' | 'ellipsis'; overflowWrap?: 'normal' | 'anywhere'; autoFit: 'auto-size' | 'shrink-to-fit' | 'fit-to-width' | 'squeeze' | 'fixed'; runs: TextRun[]; direction: 'auto' | 'ltr' | 'rtl'; language: string; textAnimation: TextAnimation; crawl?: TextCrawl; clock?: ClockTimerSettings
 - **image:** type: 'image'; src: string | null; fit?: MediaPaintFit; crop?: SourceCrop; fill?: ShaderPaint | MediaPaint
 - **path:** type: 'path'; overflow?: 'visible'; d: string; fill: Paint; fillRule: 'nonzero' | 'evenodd'; strokeColor: string; strokeWidth: number; viewBoxWidth: number; viewBoxHeight: number; stretchInsets?: { left: number; right: number; top: number; bottom: number }
 - **pattern:** type: 'pattern'; patternId: string; definition?: TilingPattern; fill: Paint; strokeColor: string; strokeWidth: number
@@ -360,6 +373,7 @@ MCP operation declarations: 90
 - **shader:** type: 'shader'; name?: string; fragmentSource: string; speed: number; resolutionScale: number; parameters: Record<string, ShaderParameterValue>; inputImage?: ShaderImageInput; packProvenance?: ShaderPackProvenance
 - **media:** type: 'media'; source: MediaPaintSource; fit: MediaPaintFit; crop?: SourceCrop; positionX: number; positionY: number; loop: boolean; speed: number; offsetMs: number; trimEndMs: number | null; timelineStartMs: number; muted: true
 - **audio:** type: 'audio'; src: string | null; volume: number; loop: boolean; trimStartMs: number; trimEndMs: number | null; timelineStartMs: number
+- **playout:** type: 'playout'; operation: 'take' | 'update' | 'out' | 'clear'; slotId: string; stateId?: string; data?: Record<string, FieldValue>
 
 ## Drift and remaining holes
 

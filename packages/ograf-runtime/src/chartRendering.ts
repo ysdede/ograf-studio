@@ -1,5 +1,15 @@
 import {
   chartAnimationProgress,
+  parseChartData,
+  chartPresentationErrors,
+  chartRendererFeatureErrors,
+  validatePaint,
+  sampleChartMarkAnimations,
+  ANIMATION_PRESET_TRACK_PROPERTIES,
+  CHART_ANIMATION_EASINGS,
+  type CompiledChartMarkAnimations,
+  getPaintAtFrame,
+  type LayerAnimationTracks,
   assertRendererPluginModule,
   normalizeChartAnimation,
   rendererPluginKey,
@@ -8,6 +18,7 @@ import {
   type RendererPluginSnapshot,
 } from '@ograf-editor/scene-model';
 import { CHART_RENDERED_EVENT } from './chartPresentation';
+import { drawChartPaint } from './chartPaint';
 import type {
   ChartRenderer,
   ChartRendererHostAPI,
@@ -19,6 +30,7 @@ export type RendererPluginPolicy = (snapshot: RendererPluginSnapshot) => boolean
 export interface ChartRenderOptions {
   frameRate?: number;
   rendererPlugins?: readonly RuntimeRendererPluginSnapshot[] | undefined;
+  chartMarkAnimations?: CompiledChartMarkAnimations | undefined;
 }
 declare global {
   // Studio registers its installation policy. Portable exported graphics enforce integrity only.
@@ -28,9 +40,15 @@ declare global {
 interface MountedChart {
   container: HTMLElement;
   canvas: HTMLCanvasElement;
+  mask?: HTMLCanvasElement;
+  paintCanvas?: HTMLCanvasElement;
+  foreground?: HTMLCanvasElement;
   revision: number;
   element: ChartElement;
   frame: number;
+  markFrame: number;
+  markFrameOverride?: number | undefined;
+  markAnimations?: CompiledChartMarkAnimations | undefined;
   frameRate: number;
   snapshot: RuntimeRendererPluginSnapshot;
   renderer?: ChartRenderer | undefined;
@@ -41,6 +59,14 @@ interface MountedChart {
   timeout?: ReturnType<typeof setTimeout> | undefined;
 }
 const mountedCharts = new WeakMap<HTMLElement, MountedChart>();
+function mountedChart(container: HTMLElement): MountedChart | undefined {
+  return (
+    mountedCharts.get(container) ??
+    mountedCharts.get(
+      container.querySelector?.<HTMLElement>('[data-ograf-chart-owner]') as HTMLElement,
+    )
+  );
+}
 const providerModules = new Map<string, Promise<ChartRendererProvider>>();
 const PROVIDER_READY_TIMEOUT_MS = 2500;
 
@@ -109,7 +135,69 @@ function selectedSnapshot(
         element.preset +
         '".',
     );
+  const featureErrors = chartRendererFeatureErrors(element, pinned.manifest);
+  if (featureErrors.length) throw new Error(featureErrors.join(' '));
   return pinned;
+}
+
+function normalizedChartElement(element: ChartElement): ChartElement {
+  const errors = chartPresentationErrors(element.presentation);
+  if (element.fill !== undefined) errors.push(...validatePaint(element.fill));
+  if (errors.length) throw new Error(errors.join(' '));
+  return { ...structuredClone(element), data: parseChartData(element.data) };
+}
+
+function assertChartMarkArtifacts(
+  element: ChartElement,
+  compiled: CompiledChartMarkAnimations | undefined,
+): void {
+  for (const side of ['in', 'out'] as const) {
+    const source = element.markAnimations?.[side];
+    const phase = compiled?.[side];
+    if (Boolean(source) !== Boolean(phase))
+      throw new Error(`Chart mark ${side} animation is missing or has stale compiled curves.`);
+    if (!phase) continue;
+    if (
+      !Number.isInteger(phase.startFrame) ||
+      phase.startFrame < 0 ||
+      !Number.isInteger(phase.durationFrames) ||
+      phase.durationFrames < 1 ||
+      phase.durationFrames > 1500 ||
+      !Number.isInteger(phase.staggerFrames) ||
+      phase.staggerFrames < 0 ||
+      phase.staggerFrames > 1500 ||
+      !Number.isInteger(phase.staggerSlots) ||
+      phase.staggerSlots < 1 ||
+      phase.staggerSlots > 1200 ||
+      !phase.tracks ||
+      typeof phase.tracks !== 'object' ||
+      Array.isArray(phase.tracks) ||
+      Object.keys(phase.tracks).length < 1
+    )
+      throw new Error('Chart mark animation has invalid compiled timing or tracks.');
+    for (const [property, keys] of Object.entries(phase.tracks)) {
+      if (
+        !ANIMATION_PRESET_TRACK_PROPERTIES.includes(property as never) ||
+        !Array.isArray(keys) ||
+        keys.length < 2 ||
+        keys.length > 64
+      )
+        throw new Error('Chart mark animation has invalid compiled tracks.');
+      let previous = -1;
+      for (const key of keys) {
+        if (
+          !Number.isInteger(key.frame) ||
+          key.frame <= previous ||
+          key.frame < 0 ||
+          key.frame > phase.durationFrames ||
+          !Number.isFinite(key.value) ||
+          !CHART_ANIMATION_EASINGS.includes(key.easing as never)
+        )
+          throw new Error('Chart mark animation has invalid compiled curve keys.');
+        previous = key.frame;
+      }
+    }
+  }
 }
 
 function providerShape(value: unknown): ChartRendererProvider {
@@ -197,13 +285,17 @@ function fail(state: MountedChart, error: unknown): void {
   finishReadiness(state);
 }
 
-function hostAPI(frameRate: number): ChartRendererHostAPI {
+function hostAPI(state: MountedChart): ChartRendererHostAPI {
   return Object.freeze({
     apiVersion: 1 as const,
-    frameRate,
+    frameRate: state.frameRate,
     chartAnimationProgress,
     normalizeChartAnimation,
     chartAnimationEndFrame,
+    sampleChartMarkAnimation: (index: number) =>
+      state.markAnimations
+        ? sampleChartMarkAnimations(state.markAnimations, state.markFrame, index)
+        : null,
   });
 }
 
@@ -230,11 +322,33 @@ function renderMounted(state: MountedChart): void {
   assertRendererPluginPolicy([state.snapshot]);
   const renderer = state.renderer;
   invokeSynchronously(() => renderer.renderAtFrame(state.frame), 'renderAtFrame()');
+  if (state.mask && state.foreground && state.paintCanvas && state.element.fill !== undefined) {
+    if (!renderer.renderMarkLayers)
+      throw new Error('Chart renderer must implement renderMarkLayers() for mark-paint-v1.');
+    invokeSynchronously(
+      () => renderer.renderMarkLayers!(state.mask!, state.foreground!),
+      'renderMarkLayers()',
+    );
+    drawChartPaint(state.paintCanvas, state.mask, state.element.fill);
+    state.mask.dataset.ografChartRevision = String(state.revision + 1);
+  }
   state.canvas.dataset.ografChartRevision = String(++state.revision);
   if (typeof state.container.dispatchEvent === 'function') {
     const EventConstructor = state.container.ownerDocument.defaultView?.Event ?? Event;
     state.container.dispatchEvent(new EventConstructor(CHART_RENDERED_EVENT, { bubbles: true }));
   }
+}
+
+export function applyChartPaintTracks(
+  container: HTMLElement,
+  tracks: LayerAnimationTracks,
+  frame: number,
+): boolean {
+  // The caller already selected the native paint base. Never capture a nested child layer's chart.
+  const state = mountedCharts.get(container);
+  if (!state?.mask || !state.paintCanvas || state.element.fill === undefined) return false;
+  drawChartPaint(state.paintCanvas, state.mask, getPaintAtFrame(state.element.fill, tracks, frame));
+  return true;
 }
 
 /** Every chart uses an explicitly selected, pinned external renderer. */
@@ -243,14 +357,37 @@ export function mountChart(
   element: ChartElement,
   options: ChartRenderOptions = {},
 ): void {
+  element = normalizedChartElement(element);
   const snapshot = selectedSnapshot(element, options);
+  assertChartMarkArtifacts(element, options.chartMarkAnimations);
   const host = container.ownerDocument.createElement('div');
   host.style.cssText =
     'position:relative;width:100%;height:100%;overflow:hidden;pointer-events:none';
   const canvas = container.ownerDocument.createElement('canvas');
   canvas.dataset.ografChartCanvas = 'true';
-  canvas.style.cssText = 'display:block;width:100%;height:100%';
+  canvas.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0';
   host.appendChild(canvas);
+  let markLayers: Pick<MountedChart, 'mask' | 'paintCanvas' | 'foreground'> = {};
+  if (element.fill !== undefined) {
+    const mask = container.ownerDocument.createElement('canvas');
+    // This hidden surface is read by the paint compositors on every animated chart frame.
+    // Select the readable backing before the provider first obtains its 2D context.
+    mask.getContext('2d', { willReadFrequently: true });
+    mask.dataset.ografChartFillMask = 'true';
+    mask.style.display = 'none';
+    const paintCanvas = container.ownerDocument.createElement('canvas');
+    paintCanvas.dataset.ografChartPaint = 'true';
+    paintCanvas.style.cssText =
+      'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:1';
+    const foreground = container.ownerDocument.createElement('canvas');
+    foreground.dataset.ografChartForeground = 'true';
+    foreground.style.cssText =
+      'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:2';
+    host.appendChild(mask);
+    host.appendChild(paintCanvas);
+    host.appendChild(foreground);
+    markLayers = { mask, paintCanvas, foreground };
+  }
   container.appendChild(host);
   let resolveReadiness = () => {};
   const readiness = new Promise<void>((resolve) => {
@@ -259,9 +396,14 @@ export function mountChart(
   const state: MountedChart = {
     container,
     canvas,
+    ...markLayers,
     revision: 0,
     element: structuredClone(element),
     frame: 0,
+    markFrame: 0,
+    markAnimations: options.chartMarkAnimations
+      ? structuredClone(options.chartMarkAnimations)
+      : undefined,
     frameRate: Math.max(1, options.frameRate ?? 25),
     snapshot,
     disposed: false,
@@ -269,6 +411,7 @@ export function mountChart(
     resolveReadiness,
   };
   mountedCharts.set(container, state);
+  container.dataset.ografChartOwner = 'true';
   state.timeout = setTimeout(
     () => fail(state, new Error('Renderer plugin did not become ready within 2500 ms.')),
     PROVIDER_READY_TIMEOUT_MS,
@@ -280,7 +423,7 @@ export function mountChart(
       assertRendererPluginPolicy([snapshot]);
       const initialElement = state.element;
       const renderer = rendererShape(
-        await provider.create(canvas, structuredClone(initialElement), hostAPI(state.frameRate)),
+        await provider.create(canvas, structuredClone(initialElement), hostAPI(state)),
       );
       if (state.disposed || state.error) {
         invokeSynchronously(() => renderer.dispose(), 'dispose()');
@@ -307,8 +450,12 @@ export function updateMountedChart(
 ): boolean {
   const state = mountedCharts.get(container);
   if (!state || state.disposed) return false;
+  if ((state.element.fill !== undefined) !== (element.fill !== undefined)) return false;
+  // Reject invalid operator data before changing or disposing the current on-air renderer.
+  element = normalizedChartElement(element);
   // A mounted instance cannot substitute for a missing or modified project snapshot.
   const selected = selectedSnapshot(element, options);
+  assertChartMarkArtifacts(element, options.chartMarkAnimations);
   const previous = state.snapshot;
   if (
     rendererPluginKey({
@@ -326,6 +473,9 @@ export function updateMountedChart(
     return false;
   assertRendererPluginPolicy([selected]);
   state.element = structuredClone(element);
+  state.markAnimations = options.chartMarkAnimations
+    ? structuredClone(options.chartMarkAnimations)
+    : undefined;
   try {
     const renderer = state.renderer;
     if (renderer)
@@ -342,9 +492,12 @@ export function renderChartAnimationAtFrame(
   container: HTMLElement,
   _element: ChartElement,
   frame: number,
+  markFrame?: number,
 ): void {
-  const state = mountedCharts.get(container);
+  const state = mountedChart(container);
   if (!state) return;
+  if (markFrame !== undefined) state.markFrameOverride = markFrame;
+  state.markFrame = state.markFrameOverride ?? frame;
   const override = container.dataset.ografChartAnimationFrame;
   state.frame = override === undefined ? frame : Number(override);
   try {
@@ -353,6 +506,64 @@ export function renderChartAnimationAtFrame(
     fail(state, error);
     throw state.error;
   }
+}
+
+/** Paint wrappers may advance shader/media time without advancing the layer lifecycle. */
+export function setChartMarkAnimationFrame(container: HTMLElement, frame: number): void {
+  const state = mountedChart(container);
+  if (!state) return;
+  state.markFrameOverride = frame;
+  state.markFrame = frame;
+}
+
+/** A new Take replays the entrance; an operator data update may instead morph in place. */
+export function resetChartAnimation(container: HTMLElement): void {
+  const state = mountedChart(container);
+  if (!state || state.disposed || !state.renderer) return;
+  const reset = state.renderer.resetAnimation;
+  if (reset) invokeSynchronously(() => reset.call(state.renderer), 'resetAnimation()');
+}
+
+export interface ChartAnimationHistoryEntry {
+  frame: number;
+  element: ChartElement;
+  reset?: boolean;
+  skip?: boolean;
+}
+
+/** Reconstruct interrupted morph origins from scheduled events, independent of the last seek. */
+export function renderChartAnimationHistoryAtFrame(
+  container: HTMLElement,
+  history: readonly ChartAnimationHistoryEntry[],
+  frame: number,
+  markFrame?: number,
+): boolean {
+  const state = mountedChart(container);
+  const renderer = state?.renderer;
+  if (!state || state.disposed || !renderer || !history.length) return false;
+  if (markFrame !== undefined) state.markFrameOverride = markFrame;
+  state.markFrame = state.markFrameOverride ?? frame;
+  let previous = history[0]!;
+  for (const [index, entry] of history.entries()) {
+    if (entry.frame > frame) break;
+    const element = normalizedChartElement(entry.element);
+    if (index) {
+      const localFrame = previous.skip
+        ? chartAnimationEndFrame(previous.element)
+        : Math.max(0, entry.frame - previous.frame);
+      invokeSynchronously(() => renderer.renderAtFrame(localFrame), 'renderAtFrame()');
+    }
+    invokeSynchronously(() => renderer.update(element), 'update()');
+    if ((index === 0 || entry.reset) && renderer.resetAnimation)
+      invokeSynchronously(() => renderer.resetAnimation!(), 'resetAnimation()');
+    previous = entry;
+    state.element = element;
+  }
+  state.frame = previous.skip
+    ? chartAnimationEndFrame(previous.element)
+    : Math.max(0, frame - previous.frame);
+  renderMounted(state);
+  return true;
 }
 
 export async function waitForChartsReady(root: ParentNode): Promise<void> {
@@ -379,6 +590,7 @@ export function disposeChart(container: HTMLElement): void {
     if (renderer) invokeSynchronously(() => renderer.dispose(), 'dispose()');
   } finally {
     mountedCharts.delete(container);
+    delete container.dataset.ografChartOwner;
     state.renderer = undefined;
   }
 }

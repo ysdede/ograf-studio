@@ -116,7 +116,13 @@ function insertSnapshot(
   const compositionIds = new Map(
     project.compositions.map((composition) => [composition.id, createId('composition')]),
   );
+  const sourceProjectId = project.id;
   project.id = createId('project');
+  if (project.presenter)
+    project.presenter.entries = project.presenter.entries.map((entry) => ({
+      ...entry,
+      templateId: entry.templateId === sourceProjectId ? project.id : entry.templateId,
+    }));
   project.mainCompositionId = compositionIds.get(project.mainCompositionId)!;
   project.compositions.forEach((composition) => {
     composition.id = compositionIds.get(composition.id)!;
@@ -129,6 +135,22 @@ function insertSnapshot(
     sameSet ? source.template.inheritSettings !== false : true,
   );
   const added = updated.templates.at(-1)!;
+  if (keepInheritance) {
+    added.settingsOverrides = [...(source.template.settingsOverrides ?? [])];
+    added.brandKitOverrides = [...(source.template.brandKitOverrides ?? [])];
+    added.typographyOverrides = [...(source.template.typographyOverrides ?? [])];
+    added.backgroundOverrides = [...(source.template.backgroundOverrides ?? [])];
+    added.backgroundOverridden = source.template.backgroundOverridden;
+    added.project = structuredClone(project);
+  } else if (!sameSet) {
+    // Cross-set paste retains the resolved look rather than silently adopting another house theme.
+    added.inheritSettings = false;
+    added.project = structuredClone(project);
+    added.brandKitOverrides = set.brandKit?.tokens.map((token) => token.id);
+    added.typographyOverrides = set.brandKit?.typography?.map((style) => style.id);
+    added.backgroundOverrides = set.brandKit?.backgrounds?.map((style) => style.id);
+    added.backgroundOverridden = true;
+  }
   if (keepInheritance)
     updated = {
       ...updated,

@@ -8,11 +8,90 @@ import {
 import {
   buildPreviewDataFromTestValues,
   previewDataFormForScope,
+  resolvePreviewDataFormSession,
   resolvePreviewDataRecord,
   resolvePreviewFormValue,
 } from './previewData';
 
 describe('preview data', () => {
+  it('loads a newly selected template with its own values even when field keys match', () => {
+    const previousField = createFieldDefinition('text', {
+      key: 'headline',
+      defaultValue: 'Previous template default',
+    });
+    const nextField = createFieldDefinition('text', {
+      key: 'headline',
+      defaultValue: 'Next template default',
+    });
+    const previous = resolvePreviewDataFormSession(null, 'template-a', [previousField], {});
+    previous.values.headline = 'Previous operator input';
+    const nextComposition = createProject().compositions[0]!;
+    nextComposition.dataFields = [nextField];
+
+    const next = resolvePreviewDataFormSession(
+      previous,
+      'template-b',
+      nextComposition.dataFields,
+      {},
+    );
+
+    // This is the first load payload, before any passive reset or delayed update can run.
+    expect(resolvePreviewDataRecord(nextComposition, next.values)).toEqual({
+      headline: 'Next template default',
+    });
+  });
+
+  it('preserves operator edits during ordinary renders and rebuilds after schema edits', () => {
+    const fields = [createFieldDefinition('text', { key: 'headline', defaultValue: 'Default' })];
+    const original = resolvePreviewDataFormSession(null, 'template-a', fields, {});
+    original.values.headline = 'Operator input';
+    expect(resolvePreviewDataFormSession(original, 'template-a', fields, {})).toBe(original);
+
+    const changedFields = [
+      createFieldDefinition('text', { key: 'headline', defaultValue: 'Changed default' }),
+    ];
+    const changed = resolvePreviewDataFormSession(original, 'template-a', changedFields, {});
+    expect(changed.values).toEqual({ headline: 'Changed default' });
+  });
+
+  it('separates template instances that share composition and field identities', () => {
+    const fields = [createFieldDefinition('text', { key: 'headline', defaultValue: 'Default' })];
+    const original = resolvePreviewDataFormSession(null, 'template-a/shared-project', fields, {});
+    original.values.headline = 'First instance edit';
+    const next = resolvePreviewDataFormSession(original, 'template-b/shared-project', fields, {});
+    expect(next.values.headline).toBe('Default');
+  });
+
+  it('uses current test values when starting or explicitly resetting a form', () => {
+    const boolean = createFieldDefinition('boolean', { key: 'visible', defaultValue: true });
+    const count = createFieldDefinition('number', { key: 'count', defaultValue: 7 });
+    const text = createFieldDefinition('text', { key: 'headline', defaultValue: 'Default' });
+    const fields = [boolean, count, text];
+    const testValues = { [boolean.id]: false, [count.id]: 0, [text.id]: '' };
+    const form = resolvePreviewDataFormSession(null, 'template-a', fields, testValues);
+    expect(form.values).toEqual({ visible: false, count: 0, headline: '' });
+    form.values.headline = 'Operator input';
+    expect(resolvePreviewDataFormSession(null, 'template-a', fields, testValues).values).toEqual({
+      visible: false,
+      count: 0,
+      headline: '',
+    });
+  });
+
+  it('normalizes stale Boolean and Select test values before the initial load', () => {
+    const visible = createFieldDefinition('boolean', { key: 'visible', defaultValue: true });
+    const status = createFieldDefinition('select', {
+      key: 'status',
+      defaultValue: 'live',
+      options: [{ value: 'live', label: 'Live' }],
+    });
+    const form = resolvePreviewDataFormSession(null, 'template-a', [visible, status], {
+      [visible.id]: 'false',
+      [status.id]: 'removed-option',
+    });
+    expect(form.values).toEqual({ visible: false, status: 'live' });
+  });
+
   it('falls back when a persisted test value is not a current Select option', () => {
     const field = createFieldDefinition('select', {
       defaultValue: 'latin',
