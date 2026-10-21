@@ -380,9 +380,9 @@ Right-click the fullscreen output to open or reposition the controls at the clic
 clamping the pane within the viewport. Drag its header to reposition it. Clicking outside or pressing
 **D** outside editors hides the panel; **Escape** exits fullscreen. Remove the duplicate Show/Hide
 Controls and Exit Preview toolbar. Previous/next template navigation remains available.
-The pane background and rows are 80% transparent by default; hovered rows are 50% transparent.
-During a focused data/value/color edit, make the edited row 100% transparent while retaining focus
-and editability. Every other control and the pane background are also 100% transparent until editing finishes.
+The pane background and rows are 60% transparent by default; hovered rows are 50% transparent.
+During a focused data/value/color edit, make the edited row 80% transparent while retaining focus
+and editability. Every other control and the pane background are 100% transparent until editing finishes.
 Treat a color picker's swatch, hex and alpha controls as one row, and avoid compounded opacity
 through nested containers. Focus leave, edit commit or cancel restores the normal appearance.
 Hiding the panel or exiting fullscreen also clears the editing state. Replace the browser context menu inside fullscreen output

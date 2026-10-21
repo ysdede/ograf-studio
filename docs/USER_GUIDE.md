@@ -1480,9 +1480,9 @@ output to open or reposition the controls at that location; the pane stays withi
 Drag the panel header to move it. Clicking outside the panel or pressing **D** outside an editor
 hides the controls. **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit
 Preview toolbar.
-The panel background and rows are 80% transparent by default; a hovered row is 50% transparent.
-While you change a focused value, its row becomes 100% transparent while keeping focus and
-accepting edits. Every other control and the panel background are also completely transparent
+The panel background and rows are 60% transparent by default; a hovered row is 50% transparent.
+While you change a focused value, its row becomes 80% transparent while keeping focus and
+accepting edits. Every other control and the panel background are completely transparent
 during the edit. A color picker's swatch, hex and alpha controls stay together as one row. Moving
 focus away, committing or cancelling the edit restores the normal controls appearance. Hiding the
 panel or leaving fullscreen also clears the editing state.
@@ -1528,16 +1528,16 @@ like a video renderer. The raw OGraf call log and the scheduled-action tester ar
 
 Choose **Fullscreen** for the active template's lifecycle preview.
 
-A compact data panel with an 80% transparent background lets you edit the template's data fields in
+A compact data panel with a 60% transparent background lets you edit the template's data fields in
 fullscreen, with checkboxes for Boolean values and the standard color picker for color fields.
 Changes update the running preview automatically. Right-click the fullscreen output to open or
 reposition the controls at the pointer, with the pane kept within the screen edges. Drag the panel
 header to reposition it. Click outside or press **D** when you are not editing a control to hide the
 panel; **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit Preview toolbar.
 These controls appear only in Studio; they are not included in exported graphics.
-Rows are 80% transparent by default and 50% on hover. A focused row becomes 100% transparent while
+Rows are 60% transparent by default and 50% on hover. A focused row becomes 80% transparent while
 its value is being changed, but remains focused and editable. All other controls and the panel
-background are also 100% transparent during editing. The swatch, hex and alpha inputs of a color
+background are 100% transparent during editing. The swatch, hex and alpha inputs of a color
 field stay together. Moving focus away, committing or cancelling the edit restores the normal
 controls appearance. Hiding the panel or leaving fullscreen also clears the editing state.
 Right-click uses Studio's controls instead of

@@ -18,9 +18,9 @@ Shortcuts work outside inputs, buttons and the data panel; Escape exits fullscre
 controls are Studio UI and are never exported. Editing a template rebuilds its preview.
 Fullscreen uses the same controls in main and detached panes. Right-click opens or repositions
 the controls at the clicked location, clamped within the viewport. The pane background and rows are
-80% transparent by default; a hovered row is 50% transparent. A focused row becomes 100%
+60% transparent by default; a hovered row is 50% transparent. A focused row becomes 80%
 transparent while its value is being changed, while retaining focus and editability. All other
-controls and the pane background are also 100% transparent during editing. Color swatch, hex and
+controls and the pane background are 100% transparent during editing. Color swatch, hex and
 alpha inputs share one row. Focus leave, edit commit or cancel restores the normal appearance.
 Panel hide or fullscreen exit also clears the interaction state.
 Studio's controls replace the browser context menu inside fullscreen output; native system picker

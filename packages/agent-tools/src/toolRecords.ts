@@ -2856,15 +2856,15 @@ export function createOGrafToolRecords(
             contextMenu:
               'Suppress the browser context menu inside Studio fullscreen output and open or reposition the preview controls at the right-clicked location, clamped within the viewport. Native operating-system picker/popover menus are outside this DOM boundary.',
             controls: {
-              normalBackgroundTransparency: 0.8,
-              defaultRowTransparency: 0.8,
+              normalBackgroundTransparency: 0.6,
+              defaultRowTransparency: 0.6,
               hoveredRowTransparency: 0.5,
-              editingRowTransparency: 1,
+              editingRowTransparency: 0.8,
               inactiveEditingTransparency: 1,
               editingBackgroundTransparency: 1,
               transparentEditorRetainsFocus: true,
               activeField:
-                'Make the focused data/value DOM row or composite color picker row 100% transparent while retaining focus and editability. While it is being edited, every other control and the pane background are also 100% transparent. Restore the normal 80% default or 50% hovered appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
+                'Make the focused data/value DOM row or composite color picker row 80% transparent while retaining focus and editability. While it is being edited, every other control and the pane background are 100% transparent. Restore the normal 60% default or 50% hovered appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
               opening:
                 'Right-click opens or repositions the controls at the pointer, clamped within the viewport. D shows or hides the controls outside an editor, and Escape exits fullscreen. Previous/next template navigation remains available. There is no duplicate Show/Hide Controls and Exit Preview toolbar.',
               restoreOn: [
