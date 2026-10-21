@@ -8,6 +8,12 @@ const ACTION_ROW =
   '.preview-fullscreen-data-heading,.preview-controls-row,.preview-transition-heading,.preview-transition-slot-heading,.playout-slot-actions,.playout-slot-status,.playout-session-actions,.template-preview-transport';
 const UNIT = 'data-preview-opacity-unit';
 const PATH = 'data-preview-opacity-path';
+const finishedPreviewEdits = new WeakSet<Event>();
+
+/** The first outside click completes an isolated edit before popup dismissal. */
+export function didFinishPreviewEdit(event: Event): boolean {
+  return finishedPreviewEdits.has(event);
+}
 
 function element(value: EventTarget | null): Element | null {
   const candidate = value as (Element & { parentElement?: Element | null }) | null;
@@ -33,6 +39,7 @@ export function installPreviewControlsInteraction(
   const opacityMarked = new Map<Element, Set<string>>();
   let disposed = false;
   let activeRow: Element | null = null;
+  let focusedEditor: Element | null = null;
   let hoveredRow: Element | null = null;
   let pointerInside = false;
   let popup: Element | null = null;
@@ -92,6 +99,17 @@ export function installPreviewControlsInteraction(
     )
       return null;
     return candidate;
+  };
+  const hasFocusedEditor = () =>
+    !!activeRow &&
+    (activeRow.contains(focusedEditor) || activeRow.contains(editor(ownerDocument.activeElement)));
+  const finishEditing = (blur = false) => {
+    const value = focusedEditor ?? editor(ownerDocument.activeElement);
+    clear();
+    if (blur) {
+      focusedEditor = null;
+      (value as HTMLElement | null)?.blur?.();
+    }
   };
 
   // Partition the pane into disjoint row/branch roots. Ancestors never receive
@@ -200,6 +218,8 @@ export function installPreviewControlsInteraction(
     setHovered(unitFor(event.target));
     const value = editor(event.target);
     if (!value) {
+      const target = element(event.target);
+      if (target && activeRow?.contains(target) && hasFocusedEditor()) return;
       clear();
       return;
     }
@@ -214,9 +234,9 @@ export function installPreviewControlsInteraction(
   };
   const pointerLeave = () => {
     pointerInside = false;
-    suspendedAfterLeave = true;
     setHovered(null);
-    if (!popup && dragPointer === null) clear();
+    // Pointer movement does not commit a field that still owns keyboard focus.
+    if (!popup && dragPointer === null && !hasFocusedEditor()) clear();
   };
   const pointerReturned = (event: PointerEvent) => {
     if (!available()) return;
@@ -227,7 +247,7 @@ export function installPreviewControlsInteraction(
     if (!activeRow) return;
     if (activeRow.contains(target)) {
       if (popup) popup = null;
-    } else clear();
+    } else if (popup || !hasFocusedEditor()) clear();
   };
   const pointerReleased = (event: PointerEvent) => {
     if (dragPointer !== event.pointerId) return;
@@ -239,13 +259,12 @@ export function installPreviewControlsInteraction(
   const lostCapture = (event: PointerEvent) => {
     if (dragPointer !== event.pointerId) return;
     dragPointer = null;
-    if (!pointerInside) {
-      setHovered(null);
-      clear();
-    }
+    if (!pointerInside) setHovered(null);
+    clear();
   };
   const focusIn = (event: FocusEvent) => {
     const value = editor(event.target);
+    focusedEditor = value;
     if (value) {
       suspendedAfterLeave = false;
       activate(value);
@@ -253,16 +272,33 @@ export function installPreviewControlsInteraction(
   };
   const focusOut = (event: FocusEvent) => {
     const next = editor(event.relatedTarget);
+    focusedEditor = next;
     if (next) activate(next);
     else if (event.relatedTarget !== null || !popup) clear();
   };
   const keyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
+    // Reveal the normal tab order before the browser chooses the next control.
+    if (event.key === 'Tab') {
       clear();
       return;
     }
+    if (event.key === 'Escape') {
+      finishEditing(true);
+      return;
+    }
     const value = editor(event.target);
-    if (!value || ['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+    if (!value || ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+    if (
+      event.key === 'Enter' &&
+      !event.isComposing &&
+      !isPopup(value) &&
+      value.tagName.toLowerCase() !== 'textarea' &&
+      value.getAttribute('contenteditable') !== 'true' &&
+      value.getAttribute('aria-multiline') !== 'true'
+    ) {
+      finishEditing(true);
+      return;
+    }
     suspendedAfterLeave = false;
     if (isPopup(value) && ['Enter', ' ', 'ArrowDown', 'ArrowUp', 'F4'].includes(event.key))
       popup = value;
@@ -278,12 +314,13 @@ export function installPreviewControlsInteraction(
         (value.tagName.toLowerCase() === 'input' &&
           ['checkbox', 'radio'].includes((value as HTMLInputElement).type)))
     )
-      clear();
+      finishEditing(true);
   };
   const outsidePointerDown = (event: Event) => {
     const target = element(event.target);
-    if (target && !controls?.contains(target)) {
-      clear();
+    if (target && (activeRow ? !activeRow.contains(target) : !controls?.contains(target))) {
+      if (activeRow) finishedPreviewEdits.add(event);
+      finishEditing(true);
       setHovered(null);
     }
   };
@@ -318,6 +355,7 @@ export function installPreviewControlsInteraction(
     disposed = true;
     observer?.disconnect();
     clear();
+    focusedEditor = null;
     setHovered(null);
     removeMarkers(opacityMarked);
     viewport.removeEventListener('contextmenu', contextMenu, true);

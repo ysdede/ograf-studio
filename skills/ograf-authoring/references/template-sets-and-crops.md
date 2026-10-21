@@ -376,16 +376,17 @@ controls. Existing live MCP commands target their independent coordinated sessio
 Data fields use native controls below the docked preview, including checkboxes for Boolean fields
 and the standard color picker with editable hex for color fields. Each fullscreen entry starts with
 the control body collapsed. **Show/Hide controls** and **Exit preview** sit at the top of the popup
-and remain 80% visible, including while its body is collapsed. They do not fade with other rows.
+and are normally 80% visible, including while its body is collapsed.
 Right-click the fullscreen output to open or reposition the controls at the clicked location,
 clamping the pane within the viewport. Drag its header to reposition it. Clicking outside or pressing
 **D** collapses the body while retaining the header buttons. Previous/next template navigation
 remains available in the popup.
-The pane background and rows are 50% transparent by default and on hover;
-while changing a data/value/color field, its row is 30% transparent. Treat a color picker's swatch,
-hex and alpha controls as one row, and avoid compounded opacity through nested containers.
-After editing, use the hovered or default appearance as appropriate. Leaving the row, hiding the
-panel or exiting fullscreen clears the interaction state. Replace the browser context menu inside fullscreen output
+The pane background and rows are 50% transparent by default and on hover. During a focused
+data/value/color edit, only its row remains visible at 50% transparency. Make every other control,
+including the popup header, and the pane background 100% transparent until editing finishes.
+Treat a color picker's swatch, hex and alpha controls as one row, and avoid compounded opacity
+through nested containers. Focus leave, edit commit or cancel restores the normal rows and header.
+Hiding the body or exiting fullscreen also clears the editing state. Replace the browser context menu inside fullscreen output
 only; native operating-system picker/popover menus are outside this DOM boundary. This behavior
 applies to single-template and coordinated previews, is informational MCP guidance, and is never
 exported.

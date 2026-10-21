@@ -53,9 +53,15 @@ describe('fullscreen preview MCP guidance', () => {
         contextMenu: expect.stringContaining('inside Studio fullscreen output'),
         controls: {
           normalBackgroundTransparency: 0.5,
-          inactiveEditingTransparency: 0.5,
+          inactiveEditingTransparency: 1,
           activeField: expect.stringContaining('composite color picker readable'),
-          restoreOn: ['pointer-leave', 'panel-hidden', 'fullscreen-exit'],
+          restoreOn: [
+            'focus-leave',
+            'edit-commit',
+            'edit-cancel',
+            'panel-hidden',
+            'fullscreen-exit',
+          ],
         },
         informationalOnly: true,
         exported: false,

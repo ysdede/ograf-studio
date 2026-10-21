@@ -71,6 +71,7 @@ import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls
 import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
+import { didFinishPreviewEdit } from './previewControlsInteraction';
 import { PreviewError } from './PreviewError';
 import { resolveSourceOverlayGeometry } from './sourceOverlay';
 import { mediaCompatibleExportProfile, mediaCompatibleRenderType } from './mediaExportProfile';
@@ -807,7 +808,7 @@ export function SingleTemplatePreviewExportPanel() {
   useEffect(() => {
     if (!isFullscreen || !showFullscreenData) return;
     const dismissOutside = (event: PointerEvent) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || didFinishPreviewEdit(event)) return;
       const controls = fullscreenControlsRef.current;
       const path = event.composedPath();
       if (!controls || path.includes(controls)) return;

@@ -213,16 +213,18 @@ describe('fullscreen control editing emphasis', () => {
     expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
   });
 
-  it('restores normal appearance on pointer leave even when the field still has focus', () => {
+  it('keeps a focused field isolated across pointer leave until focus leaves the row', () => {
     const f = fixture();
     emit(f.controls, 'focusin', f.value);
     emit(f.controls, 'pointerleave');
-    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(true);
     emit(f.controls, 'input', f.value);
-    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(true);
     emit(f.controls, 'keydown', f.value, { key: 'ArrowUp' });
     expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(true);
     emit(f.controls, 'pointerleave');
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(true);
+    emit(f.controls, 'focusout', f.value, { relatedTarget: f.header });
     expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
   });
 

@@ -36,21 +36,48 @@
   border-radius: 3px;
 }
 
-/* .5 + (.7 × .571429) × .5 = .7: editing is 30% transparent, including tint. */
+/* The isolated row supplies its own backing over a fully transparent pane. */
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   [data-preview-opacity-controls]
   [data-preview-opacity-unit][data-preview-active-control] {
-  opacity: 0.7 !important;
-  background: rgba(20, 24, 31, 0.571429) !important;
+  opacity: 0.5 !important;
+  background: rgb(20, 24, 31) !important;
   border-radius: 3px;
 }
 
-/* Popup actions remain readable even while the data body is collapsed or edited. */
+/* Popup actions remain readable when idle, including while the body is collapsed. */
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
   :is(.preview-fullscreen-data, .template-preview-data)
   > .preview-popup-toolbar[data-preview-fixed-visibility] {
   opacity: 0.8 !important;
   background: rgba(20, 24, 31, 0.5) !important;
+}
+
+/* While editing, only the active row paints; geometry stays in place. */
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  :is(
+    .preview-fullscreen-data,
+    .template-preview-data
+  )[data-preview-opacity-controls][data-preview-adjusting]:not([hidden]) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  scrollbar-color: transparent transparent;
+}
+
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls][data-preview-adjusting]
+  [data-preview-active-path] {
+  border-color: transparent !important;
+  outline-color: transparent !important;
+}
+
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls][data-preview-adjusting]
+  [data-preview-dimmed] {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
