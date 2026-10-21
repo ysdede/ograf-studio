@@ -20,6 +20,7 @@ import {
 } from './componentSetLibrary';
 import {
   isMediaPaint,
+  createId,
   mediaPaintAssetReferences,
   transitionLogicErrors,
   compositionPlayoutActionErrors,
@@ -178,7 +179,7 @@ export interface ProjectSetSceneNode {
 }
 
 function newId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  return createId(prefix);
 }
 
 export function createProjectSet(name: string, project: Project): ProjectSetDocument {

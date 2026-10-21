@@ -11,10 +11,10 @@
       "historicalImportCommit": null
     },
     "repositoryPath": "D:\\ograf-workspace\\yd-zd\\ograf-studio",
-    "generatedAt": "2026-10-21T10:17:25.600Z",
-    "commit": "a6aa6084fd39ab4ae33df510477b1e95463fcde0",
+    "generatedAt": "2026-10-21T11:02:09.125Z",
+    "commit": "bbfb5f1b246854e2cb582cda83bb599274892392",
     "provenance": "git-worktree",
-    "sourceDigest": "5c223c450a79abbc2626062a36503407533f1427b25ce02b49de1e7d2e878915",
+    "sourceDigest": "6cf3447ac25236ca7cd0fe8b6d0fe959b59d4cd025a3ecebbd8b856f786945ba",
     "sources": [
       {
         "file": "apps/editor/package.json",
@@ -1410,7 +1410,7 @@
       },
       {
         "file": "apps/editor/src/state/projectSet.ts",
-        "sha256": "72273612a9a91668853739255949a1bd961df82b43b1f8dcd94ae74dabeee801"
+        "sha256": "804da4bc117327f5eff3f15491cf8734a09fe58acb93439ac41ee9a0594670d1"
       },
       {
         "file": "apps/editor/src/state/projectSetArchive.worker.ts",
@@ -2238,7 +2238,7 @@
       },
       {
         "file": "packages/scene-model/src/id.ts",
-        "sha256": "65fbaccf6a2b3a24d619d5fc149cf55ace9c740df1f350a326e5983feecf95ba"
+        "sha256": "fad3ea500e814813b7c00efb605ece1ee68e39fbdbfba130c5a552a886a6645a"
       },
       {
         "file": "packages/scene-model/src/index.ts",
@@ -2466,7 +2466,7 @@
       },
       {
         "file": "packages/scene-model/src/visualRules.ts",
-        "sha256": "ba74f3060cc65337f490bb1aab305695a3b9f84e4ce4d314955cd05e419f5c4a"
+        "sha256": "d45523b904a1fecf3d56da394a9a9ddbf2fad95ade2ff22be30b4ee3c0f18069"
       },
       {
         "file": "packages/ui-kit/package.json",
