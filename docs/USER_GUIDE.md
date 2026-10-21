@@ -249,8 +249,8 @@ and always render beneath artwork.
 
 Media backgrounds are muted and real-time-only. Imported clips and live tags use the same playback
 and renderer requirements as object Media paints. Webcam preview starts only when explicitly
-requested; device selection and camera frames never enter saved source. Shared clip/font bytes are
-stored once in set `.ogs` archives and restored on opening; save/export individual templates through Studio to
+requested; device selection, camera settings and camera frames never enter saved source. Shared
+clip/font bytes are stored once in set `.ogs` archives and restored on opening; save/export individual templates through Studio to
 get resolved self-contained assets. The generated CSS view includes typography and static paints;
 GLSL/video/live backgrounds use the OGraf paint renderer, not CSS URLs or an external stylesheet.
 
@@ -536,6 +536,27 @@ Presentation background**, then press **Start webcam**. This editor-only backgro
 main canvas when **Transparent output** is enabled; it is not painted into OGraf Preview or export.
 The background and a live Media source may share one local camera without stopping one another.
 Changing the presentation background away from Webcam stops its use of the camera.
+
+**Camera Settings** is beside **Start webcam** in both locations. You can open it before starting
+the camera and choose a requested resolution and frame rate without granting permission. Press
+**Save settings**, then **Start webcam** to use those preferences. Browsers and cameras may negotiate
+different values; check **Actual** in the settings window for the resolution and FPS the camera
+is delivering after capture starts or settings are applied. A shared or busy camera may be unable
+to switch to a larger capture format while it is in use.
+
+While the camera is running, supported image controls appear with the ranges and modes reported
+by the device. Available controls may include brightness, contrast, saturation, sharpness,
+exposure, focus and white balance. Exposure time, focus distance and color temperature require
+the corresponding manual mode when that mode is offered. Unsupported controls remain hidden.
+Changing these settings affects the same camera stream used by both the live tag and presentation
+background. **Apply** changes the active track without restarting capture. If a setting is rejected,
+Studio keeps the active preview, reports the error and displays the actual values.
+
+**Reset** clears requested resolution/FPS and restores the readable image-control values from when
+the current camera stream started; it does not reset the camera's factory settings. Switching
+cameras keeps resolution/FPS preferences and clears image settings specific to the old device.
+All camera choices, preferences and footage remain local to the current session and are excluded
+from `.ogs` files and exports. The camera must still be started explicitly from Studio.
 
 Media Cues are real-time-only in the initial profile. Disable **Non-real-time** and export with the
 **Real-time** profile. Live output uses the `zd-ograf-media` version 1 renderer hook. Test target

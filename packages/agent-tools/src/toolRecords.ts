@@ -219,6 +219,26 @@ const SHADER_PAINT_CAPABILITIES = {
   },
 };
 
+const WEBCAM_PREVIEW_CAPABILITIES = {
+  ui: 'Camera Settings beside Start webcam in Live tag controls and Canvas Layout > Presentation background > Webcam.',
+  activation:
+    'Opening settings does not start capture or request camera permission. Start webcam is the explicit permission and capture action; MCP does not activate or configure the local camera.',
+  capture:
+    'Requested resolution and FPS are session preferences. Save settings before Start stores them without capture; Apply while running uses constraints on the existing shared video track. Actual resolution and FPS are read back from the track and can differ from requested values. A shared or busy camera may restrict switching to a larger capture format.',
+  nativeConstraints:
+    'Apply serializes resolution/FPS constraints before image-control constraints on the same track. Actual values come from getSettings(); getConstraints() describes requests and is not proof of camera output. If a later phase fails, attempt to restore prior capture/image settings and report current actual values and any restoration error.',
+  imageControls:
+    'Show only image controls advertised by this browser and camera, using their supported ranges and modes. Exposure time, focus distance and color temperature require the matching manual mode when that mode control is advertised. Missing capabilities do not imply support; basic resolution/FPS preferences remain available.',
+  sharedStream:
+    'Live tags and the editor-only Webcam presentation background share one local camera stream. Applying settings affects both consumers. Stopping either consumer leaves the other running.',
+  failure:
+    'Rejected constraints keep the active stream and last accepted preferences; show the error and current actual values. Stop and camera switches invalidate stale settings results.',
+  reset:
+    'Reset clears requested resolution/FPS and restores readable image-control values captured when the current stream started. It is not a camera factory reset. Switching cameras keeps resolution/FPS preferences and clears camera-specific image preferences.',
+  persistence:
+    'Camera selection, settings and footage are session-only. They never enter saved .ogs source or exported packages. Exported live tags still require the target renderer source hook.',
+};
+
 const MEDIA_PAINT_CAPABILITIES = {
   type: 'media',
   authoring:
@@ -236,6 +256,7 @@ const MEDIA_PAINT_CAPABILITIES = {
     version: 1,
     sourceAttribute: 'data-source-tag',
     manifestEngineRequirement: 'ZeroDensityHTML >= 1.0',
+    webcamPreview: WEBCAM_PREVIEW_CAPABILITIES,
   },
 };
 
@@ -3088,7 +3109,8 @@ export function createOGrafToolRecords(
               localFilesAreEmbeddedInProject: true,
             },
             webcam:
-              'Studio Canvas Layout can preview the local webcam with explicit camera permission. Camera selection and footage are session-only; the exported graphic does not contain them.',
+              'Studio Canvas Layout can preview the local webcam with explicit camera permission. Camera selection, settings and footage are session-only; the exported graphic does not contain them.',
+            webcamSettings: WEBCAM_PREVIEW_CAPABILITIES,
             authoringOnly: true,
             exported: false,
           },

@@ -9,6 +9,7 @@ import {
   subscribeWebcamPreview,
 } from '../state/webcamPreview';
 import './WebcamPreviewControls.css';
+import { WebcamCameraSettingsDialog } from './WebcamCameraSettingsDialog';
 
 export function WebcamPreviewControls({
   tag,
@@ -22,10 +23,19 @@ export function WebcamPreviewControls({
   const { window } = useEditorWindow();
   const webcam = useSyncExternalStore(subscribeWebcamPreview, getWebcamPreviewState);
   const [deviceId, setDeviceId] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => setDeviceId(webcam.deviceId), [webcam.deviceId]);
   const activeHere =
     webcam.status === 'running' &&
     (presentation ? webcam.presentation : webcam.tag === (tag ?? '').trim());
+  const canStop = activeHere && webcam.deviceId === deviceId;
+  const settingsBusy = webcam.cameraSettings.status === 'applying';
+  const cameraName =
+    webcam.cameraSettings.deviceLabel ??
+    webcam.devices.find(
+      (device) => device.deviceId === (webcam.status === 'running' ? webcam.deviceId : deviceId),
+    )?.label ??
+    'Default camera';
 
   return (
     <div className="webcam-preview-controls">
@@ -35,7 +45,7 @@ export function WebcamPreviewControls({
           <select
             aria-label="Preview camera"
             value={deviceId}
-            disabled={disabled || webcam.status === 'starting'}
+            disabled={disabled || webcam.status === 'starting' || settingsBusy}
             onChange={(event) => setDeviceId(event.target.value)}
           >
             <option value="">Default camera</option>
@@ -48,9 +58,14 @@ export function WebcamPreviewControls({
         ) : null}
         <button
           type="button"
-          disabled={disabled || (!presentation && !tag?.trim()) || webcam.status === 'starting'}
+          disabled={
+            disabled ||
+            (!presentation && !tag?.trim()) ||
+            webcam.status === 'starting' ||
+            (settingsBusy && !canStop)
+          }
           onClick={() => {
-            if (activeHere && webcam.deviceId === deviceId) {
+            if (canStop) {
               if (presentation) stopWebcamPresentation();
               else stopLiveWebcamPreview();
             } else if (presentation) void startWebcamPresentation(deviceId, window);
@@ -59,7 +74,7 @@ export function WebcamPreviewControls({
         >
           {webcam.status === 'starting'
             ? 'Starting camera…'
-            : activeHere && webcam.deviceId === deviceId
+            : canStop
               ? presentation
                 ? 'Stop background webcam'
                 : 'Stop live webcam'
@@ -68,6 +83,13 @@ export function WebcamPreviewControls({
                 : webcam.status === 'running'
                   ? 'Use webcam here'
                   : 'Start webcam'}
+        </button>
+        <button
+          type="button"
+          disabled={disabled || webcam.status === 'starting' || settingsBusy}
+          onClick={() => setSettingsOpen(true)}
+        >
+          Camera Settings
         </button>
       </div>
       {webcam.status === 'running' && !activeHere ? (
@@ -78,8 +100,19 @@ export function WebcamPreviewControls({
       ) : null}
       {webcam.error ? <small role="alert">{webcam.error}</small> : null}
       <small>
-        Camera permission is requested only when you press Start. Nothing is saved or exported.
+        Camera permission is requested only when you press Start. Video stays local and is not saved
+        or exported.
       </small>
+      {settingsOpen ? (
+        <WebcamCameraSettingsDialog
+          key={webcam.deviceId}
+          cameraName={cameraName}
+          cameraSettings={webcam.cameraSettings}
+          starting={webcam.status === 'starting'}
+          disabled={disabled}
+          onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
