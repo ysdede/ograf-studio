@@ -50,7 +50,11 @@ export function CoordinatedPreviewSurface({
     controlsRef,
     fullscreen && showData,
   );
-  usePreviewControlsInteraction(viewportRef, controlsRef, fullscreen && showData);
+  usePreviewControlsInteraction(viewportRef, controlsRef, fullscreen && showData, (event) => {
+    viewportRef.current?.focus({ preventScroll: true });
+    controlsPosition.openAt(event.clientX, event.clientY);
+    setShowData(true);
+  });
   const [error, setError] = useState('');
   const controlsId = useId();
   const zoom = useFitZoom(measureRef, width, height, fullscreen ? 0 : 8, fullscreen ? Infinity : 1);
@@ -126,7 +130,7 @@ export function CoordinatedPreviewSurface({
         className="preview-stage-wrap playout-presentation"
         ref={viewportRef}
         tabIndex={0}
-        aria-label="Coordinated output preview. In fullscreen, move to the top edge for controls. D shows data; Escape exits."
+        aria-label="Coordinated output preview. In fullscreen, right-click for controls at the pointer or move to the top edge. D shows data; Escape exits."
         onMouseDown={(event) => {
           if (
             event.button === 0 &&
@@ -198,8 +202,8 @@ export function CoordinatedPreviewSurface({
           {controls}
           {fullscreen && (
             <p className="playout-note">
-              Drag the header to move this window. D hides it. Move to the top edge to show
-              controls.
+              Right-click for controls at the pointer. Drag the header to move this window. D hides
+              it.
             </p>
           )}
         </aside>

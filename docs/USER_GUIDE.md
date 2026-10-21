@@ -1475,14 +1475,17 @@ refresh after fullscreen exits. This does not change the template's animation or
 
 Data fields appear below the preview with their native controls, including checkboxes for Boolean
 values and the standard color picker with editable hex for color fields. They update the loaded
-preview only. The data panel starts hidden each time fullscreen opens. Move along the top edge
-to reveal the navigation and controls bar beside the pointer. **Show controls** opens a compact
-panel below its button with a 50% transparent background. Drag the panel header to move it.
+preview only. The data panel starts hidden each time fullscreen opens. Right-click the fullscreen
+output to open or reposition the controls at that location; the pane stays within the screen edges.
+You can also move along the top edge to reveal the navigation and controls bar beside the pointer.
+**Show controls** opens the panel below its button. Drag the panel header to move it.
 Click outside the panel or press **D** to close it.
-While adjusting a data field, value or color, the active field and its color controls stay readable;
-the other controls and panel background become 80% transparent. Moving the pointer outside the
-panel, hiding it or leaving fullscreen restores its usual appearance. Studio suppresses the
-browser context menu inside the fullscreen output; native system picker menus are separate.
+The panel background and rows are 80% transparent by default. A row becomes 50% transparent on
+hover and 30% transparent while you change its value. A color picker's swatch, hex and alpha
+controls share the same row treatment. After editing, the row returns to its hovered or default
+appearance. Leaving the row, hiding the panel or leaving fullscreen restores the default transparency.
+Studio replaces the browser context menu
+inside fullscreen output; native system picker menus are separate.
 
 When the set has Transition Logic, this panel also includes a template selector and **Take / Out**
 controls for each playout layer. Taking a graphic starts the combined preview in the same
@@ -1523,15 +1526,19 @@ like a video renderer. The raw OGraf call log and the scheduled-action tester ar
 
 Choose **Fullscreen** for the active template's lifecycle preview.
 
-A compact data panel with a 50% transparent background lets you edit the template's data fields in
+A compact data panel with an 80% transparent background lets you edit the template's data fields in
 fullscreen, with checkboxes for Boolean values and the standard color picker for color fields.
-Changes update the running preview automatically. Move along the top edge to reveal the bar beside
-the pointer; **Show controls** opens the panel below its button. Drag the panel header to reposition
-it. Choose **Hide controls**, click outside, or press **D** when you are not editing a control to
-close it. These controls appear only in Studio; they are not included in exported graphics.
-While adjusting a field or color, the active control stays readable and the rest of the panel
-becomes 80% transparent. Its usual appearance returns on pointer leave, panel close or fullscreen
-exit. The browser context menu is suppressed inside the fullscreen output.
+Changes update the running preview automatically. Right-click the fullscreen output to open or
+reposition the controls at the pointer, with the pane kept within the screen edges. Move along
+the top edge to reveal the bar beside the pointer; **Show controls** opens the panel below its
+button. Drag the panel header to reposition it. Choose **Hide controls**, click outside, or press
+**D** when you are not editing a control to close it. These controls appear only in Studio; they
+are not included in exported graphics.
+Rows are 80% transparent by default, 50% on hover and 30% while a value or color is being changed.
+The swatch, hex and alpha inputs of a color field stay together. Other rows keep their default
+transparency. After editing, the row returns to its hovered or default appearance. Leaving the row,
+hiding the panel or leaving fullscreen clears the interaction state. Right-click uses Studio's controls instead of
+the browser context menu inside fullscreen output.
 
 In the template lifecycle preview, **Left/Right Arrow** move between Steps first and then between
 templates at the boundaries. **Space** advances the native lifecycle. Data-entry controls keep their

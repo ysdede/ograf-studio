@@ -1,30 +1,52 @@
-/* Fade sibling branches, never the pane's opacity: the active field stays readable. */
+/* Each row is a disjoint opacity unit; ancestors never compound its alpha. */
 :is(.preview-stage-wrap, .template-preview-surface):fullscreen
-  :is(.preview-fullscreen-data, .template-preview-data)[data-preview-adjusting]:not([hidden]) {
+  :is(.preview-fullscreen-data, .template-preview-data)[data-preview-opacity-controls]:not(
+    [hidden]
+  ) {
   background: rgba(20, 24, 31, 0.2);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: none;
   backdrop-filter: none;
 }
 
-[data-preview-adjusting] [data-preview-dimmed] {
-  opacity: 0.2 !important;
-  transition: opacity 100ms ease;
-}
-
-[data-preview-adjusting] [data-preview-active-path] {
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls]
+  [data-preview-opacity-path] {
+  opacity: 1;
   background: transparent !important;
   box-shadow: none !important;
 }
 
-[data-preview-adjusting] [data-preview-active-control] {
-  opacity: 1 !important;
-  background: rgba(20, 24, 31, 0.72) !important;
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls]
+  [data-preview-opacity-unit] {
+  opacity: 0.2 !important;
+  background: transparent;
+  transition:
+    opacity 100ms ease,
+    background-color 100ms ease;
+}
+
+/* Compensate the tint over the pane's .2 background: visible row alpha is .5. */
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls]
+  [data-preview-opacity-unit][data-preview-hovered-control] {
+  opacity: 0.5 !important;
+  background: rgba(20, 24, 31, 0.75) !important;
+  border-radius: 3px;
+}
+
+/* .2 + (.7 × .892857) × .8 = .7: editing is 30% transparent, including tint. */
+:is(.preview-stage-wrap, .template-preview-surface):fullscreen
+  [data-preview-opacity-controls]
+  [data-preview-opacity-unit][data-preview-active-control] {
+  opacity: 0.7 !important;
+  background: rgba(20, 24, 31, 0.892857) !important;
   border-radius: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-preview-adjusting] [data-preview-dimmed] {
+  [data-preview-opacity-controls] [data-preview-opacity-unit] {
     transition: none;
   }
 }

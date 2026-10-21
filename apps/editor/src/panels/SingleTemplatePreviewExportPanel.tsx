@@ -284,6 +284,11 @@ export function SingleTemplatePreviewExportPanel() {
     viewportRef,
     fullscreenControlsRef,
     isFullscreen && showFullscreenData,
+    (event) => {
+      viewportRef.current?.focus({ preventScroll: true });
+      controlsPosition.openAt(event.clientX, event.clientY);
+      setShowFullscreenData(true);
+    },
   );
   const [fullscreenError, setFullscreenError] = useState('');
   const arrowLandingRef = useRef<{ templateId: string; projectId: string; delta: -1 | 1 } | null>(
@@ -810,6 +815,7 @@ export function SingleTemplatePreviewExportPanel() {
   useEffect(() => {
     if (!isFullscreen || !showFullscreenData) return;
     const dismissOutside = (event: PointerEvent) => {
+      if (event.button !== 0) return;
       const controls = fullscreenControlsRef.current;
       const path = event.composedPath();
       const toolbar = dataToggleRef.current?.closest('.preview-fullscreen-toolbar');
@@ -1054,7 +1060,7 @@ export function SingleTemplatePreviewExportPanel() {
             className="preview-stage-wrap"
             ref={viewportRef}
             tabIndex={0}
-            aria-label="Graphic preview. Move along the top edge to show navigation and controls. Left/Right: steps, then templates. Space: next lifecycle step. D: show or hide controls. Escape: exit fullscreen."
+            aria-label="Graphic preview. In fullscreen, right-click for controls at the pointer. Move along the top edge for navigation. Left/Right: steps, then templates. Space: next lifecycle step. D: show or hide controls. Escape: exit fullscreen."
             onMouseDown={(event) => {
               if (
                 event.button === 0 &&
@@ -1230,7 +1236,7 @@ export function SingleTemplatePreviewExportPanel() {
                 </div>
               )}
               <p className="preview-fullscreen-data-note">
-                Drag to move · D hides · Move along the top edge to show controls.
+                Right-click for controls · Drag to move · D hides.
               </p>
             </aside>
             {(!isPreviewLoaded || fullscreenError || (behaviorActive && behavior.error)) && (

@@ -37,6 +37,8 @@ export function usePreviewControlsPosition(
   active: boolean,
 ) {
   const { window: ownerWindow } = useEditorWindow();
+  const activeRef = useRef(active);
+  activeRef.current = active;
   const [position, setPosition] = useState<Position | null>(null);
   const [dragging, setDragging] = useState(false);
   const latest = useRef<Position | null>(null);
@@ -59,16 +61,16 @@ export function usePreviewControlsPosition(
       scaleY,
       left: (box.left - area.left) / scaleX - viewport.clientLeft + viewport.scrollLeft,
       top: (box.top - area.top) / scaleY - viewport.clientTop + viewport.scrollTop,
-      minLeft: marginX,
-      maxLeft: freeX - marginX,
-      minTop: marginY,
-      maxTop: freeY - marginY,
+      minLeft: viewport.scrollLeft + marginX,
+      maxLeft: viewport.scrollLeft + freeX - marginX,
+      minTop: viewport.scrollTop + marginY,
+      maxTop: viewport.scrollTop + freeY - marginY,
     };
   }, [viewportRef, controlsRef]);
   const move = useCallback(
     (next: Position) => {
       const bounds = measure();
-      if (!bounds) return;
+      if (!bounds) return false;
       const clamped = {
         left: Math.round(Math.max(bounds.minLeft, Math.min(bounds.maxLeft, next.left)) * 100) / 100,
         top: Math.round(Math.max(bounds.minTop, Math.min(bounds.maxTop, next.top)) * 100) / 100,
@@ -77,6 +79,7 @@ export function usePreviewControlsPosition(
       setPosition((previous) =>
         previous?.left === clamped.left && previous.top === clamped.top ? previous : clamped,
       );
+      return true;
     },
     [measure],
   );
@@ -94,23 +97,47 @@ export function usePreviewControlsPosition(
     setPosition(null);
   }, [endDrag]);
 
-  const openBelow = useCallback(
-    (button: HTMLElement | null) => {
+  const clientPosition = useCallback(
+    (clientX: number, clientY: number): Position | null => {
       const viewport = viewportRef.current;
-      if (!viewport || !button) return;
+      if (!viewport || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
       const area = viewport.getBoundingClientRect();
-      const anchor = button.getBoundingClientRect();
       const scaleX = area.width / viewport.offsetWidth || 1;
       const scaleY = area.height / viewport.offsetHeight || 1;
-      endDrag();
-      pendingAnchor.current = {
-        left: (anchor.left - area.left) / scaleX - viewport.clientLeft,
-        top: (anchor.bottom - area.top) / scaleY - viewport.clientTop + 6,
+      return {
+        left: (clientX - area.left) / scaleX - viewport.clientLeft + viewport.scrollLeft,
+        top: (clientY - area.top) / scaleY - viewport.clientTop + viewport.scrollTop,
       };
-      latest.current = null;
-      setPosition(null);
     },
-    [viewportRef, endDrag],
+    [viewportRef],
+  );
+  const queueAnchor = useCallback(
+    (anchor: Position) => {
+      endDrag();
+      pendingAnchor.current = anchor;
+      latest.current = null;
+      // Reopening an already-visible pane must not wait for a resize or active-state change.
+      if (activeRef.current && move(anchor)) pendingAnchor.current = null;
+      else setPosition(null);
+    },
+    [endDrag, move],
+  );
+  const openAt = useCallback(
+    (clientX: number, clientY: number) => {
+      const anchor = clientPosition(clientX, clientY);
+      if (anchor) queueAnchor(anchor);
+    },
+    [clientPosition, queueAnchor],
+  );
+
+  const openBelow = useCallback(
+    (button: HTMLElement | null) => {
+      if (!button) return;
+      const box = button.getBoundingClientRect();
+      const anchor = clientPosition(box.left, box.bottom);
+      if (anchor) queueAnchor({ ...anchor, top: anchor.top + 6 });
+    },
+    [clientPosition, queueAnchor],
   );
 
   useLayoutEffect(() => {
@@ -139,6 +166,7 @@ export function usePreviewControlsPosition(
   }, [active, viewportRef, controlsRef, measure, move, endDrag, ownerWindow]);
 
   return {
+    openAt,
     openBelow,
     style:
       active && position

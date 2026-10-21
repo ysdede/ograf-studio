@@ -24,6 +24,7 @@ import {
 import { Panel } from './Panel';
 import { PreviewDataFields } from './SingleTemplatePreviewExportPanel';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
+import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import './PresenterPanel.css';
 
 /** A compact browser for the open document's templates, using the native preview runtime. */
@@ -47,7 +48,12 @@ export function PresenterPanel() {
   const [fullscreen, setFullscreen] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [showData, setShowData] = useState(false);
-  usePreviewControlsInteraction(viewportRef, dataRef, fullscreen && showData);
+  const controlsPosition = usePreviewControlsPosition(viewportRef, dataRef, fullscreen && showData);
+  usePreviewControlsInteraction(viewportRef, dataRef, fullscreen && showData, (event) => {
+    viewportRef.current?.focus({ preventScroll: true });
+    controlsPosition.openAt(event.clientX, event.clientY);
+    setShowData(true);
+  });
   const [localError, setLocalError] = useState('');
   const [dataError, setDataError] = useState('');
   const [dataDraft, setDataDraft] = useState<Record<string, FieldValue>>({});
@@ -312,7 +318,7 @@ export function PresenterPanel() {
           className={`template-preview-surface${quiet ? ' is-quiet' : ''}`}
           ref={viewportRef}
           tabIndex={0}
-          aria-label="Template preview output"
+          aria-label="Template preview output. In fullscreen, right-click for controls at the pointer."
           onPointerMove={reveal}
           onPointerDown={reveal}
           onMouseDown={(event) => {
@@ -418,6 +424,7 @@ export function PresenterPanel() {
             ref={dataRef}
             id={dataId}
             className="template-preview-data"
+            style={controlsPosition.style}
             hidden={fullscreen && !showData}
             aria-label="Preview data controls"
             data-preview-controls

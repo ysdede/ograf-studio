@@ -1,13 +1,12 @@
 const VALUE_EDITOR =
   'input,select,textarea,[contenteditable="true"],[role="slider"],[role="spinbutton"],[role="combobox"]';
 const FIELD_ROW = '[data-preview-control-row],.preview-data-row,.playout-data-field';
-const COMPOSITE = '.property-row,.color-input,.preview-transition-slot,label';
-const MARKERS = [
-  'data-preview-adjusting',
-  'data-preview-active-control',
-  'data-preview-active-path',
-  'data-preview-dimmed',
-] as const;
+const COMPOSITE =
+  '.property-row,.color-input,.preview-transition-slot-actions,.playout-state-choice,label';
+const ACTION_ROW =
+  '.preview-fullscreen-data-heading,.preview-controls-row,.preview-transition-heading,.preview-transition-slot-heading,.playout-slot-actions,.playout-slot-status,.playout-session-actions,.template-preview-transport';
+const UNIT = 'data-preview-opacity-unit';
+const PATH = 'data-preview-opacity-path';
 
 function element(value: EventTarget | null): Element | null {
   const candidate = value as (Element & { parentElement?: Element | null }) | null;
@@ -15,16 +14,25 @@ function element(value: EventTarget | null): Element | null {
   return candidate?.parentElement ?? null;
 }
 
+function descendants(parent: Element): Element[] {
+  const result: Element[] = [];
+  for (const child of parent.children) result.push(child, ...descendants(child));
+  return result;
+}
+
 /** UI-only listeners; never affect the graphic's own pointer/rule event propagation. */
 export function installPreviewControlsInteraction(
   viewport: HTMLElement,
   controls: HTMLElement | null,
   active: boolean,
+  onContextMenu?: (event: MouseEvent) => void,
 ): () => void {
   const ownerDocument = viewport.ownerDocument;
   const marked = new Map<Element, Set<string>>();
+  const opacityMarked = new Map<Element, Set<string>>();
   let disposed = false;
   let activeRow: Element | null = null;
+  let hoveredRow: Element | null = null;
   let pointerInside = false;
   let popup: Element | null = null;
   let dragPointer: number | null = null;
@@ -38,9 +46,19 @@ export function installPreviewControlsInteraction(
     fullscreen() &&
     viewport.contains(controls) &&
     !controls.closest('[hidden]');
+  const removeMarkers = (collection: Map<Element, Set<string>>) => {
+    for (const [target, names] of collection)
+      for (const name of names) target.removeAttribute(name);
+    collection.clear();
+  };
+  const mark = (collection: Map<Element, Set<string>>, target: Element, name: string) => {
+    target.setAttribute(name, '');
+    const names = collection.get(target) ?? new Set<string>();
+    names.add(name);
+    collection.set(target, names);
+  };
   const clearMarkers = () => {
-    for (const [target, names] of marked) for (const name of names) target.removeAttribute(name);
-    marked.clear();
+    removeMarkers(marked);
     activeRow = null;
   };
   const clear = () => {
@@ -49,11 +67,15 @@ export function installPreviewControlsInteraction(
     dragPointer = null;
     suspendedAfterLeave = true;
   };
-  const mark = (target: Element, name: (typeof MARKERS)[number]) => {
-    target.setAttribute(name, '');
-    const names = marked.get(target) ?? new Set<string>();
-    names.add(name);
-    marked.set(target, names);
+  const setHovered = (row: Element | null) => {
+    if (row === hoveredRow) return;
+    hoveredRow?.removeAttribute('data-preview-hovered-control');
+    hoveredRow = row;
+    hoveredRow?.setAttribute('data-preview-hovered-control', '');
+  };
+  const unitFor = (target: EventTarget | null): Element | null => {
+    const row = element(target)?.closest(`[${UNIT}]`) ?? null;
+    return row && controls?.contains(row) ? row : null;
   };
   const editor = (target: EventTarget | null): Element | null => {
     const candidate = element(target)?.closest(VALUE_EDITOR);
@@ -70,21 +92,61 @@ export function installPreviewControlsInteraction(
       return null;
     return candidate;
   };
+
+  // Partition the pane into disjoint row/branch roots. Ancestors never receive
+  // opacity, so an inner field can use .2/.5/.7 without multiplying parent fades.
+  const refreshRows = () => {
+    removeMarkers(opacityMarked);
+    if (!available() || !controls) {
+      setHovered(null);
+      clear();
+      return;
+    }
+    const children = descendants(controls);
+    const preferred = children.filter((node) => node.matches(FIELD_ROW));
+    const rows = preferred.filter(
+      (node) => !preferred.some((other) => other !== node && node.contains(other)),
+    );
+    const addRow = (candidate: Element) => {
+      if (candidate === controls || !controls.contains(candidate)) return;
+      if (rows.some((row) => row.contains(candidate) || candidate.contains(row))) return;
+      rows.push(candidate);
+    };
+    for (const value of children.filter((node) => node.matches(VALUE_EDITOR))) {
+      if (rows.some((row) => row.contains(value))) continue;
+      const composite = value.closest(COMPOSITE);
+      addRow(composite && !rows.some((row) => composite.contains(row)) ? composite : value);
+    }
+    for (const row of children.filter((node) => node.matches(ACTION_ROW))) addRow(row);
+    const partition = (node: Element) => {
+      if (rows.includes(node) || !rows.some((row) => node.contains(row))) {
+        mark(opacityMarked, node, UNIT);
+        return;
+      }
+      mark(opacityMarked, node, PATH);
+      for (const child of node.children) partition(child);
+    };
+    mark(opacityMarked, controls, 'data-preview-opacity-controls');
+    for (const child of controls.children) partition(child);
+    if (activeRow && (!controls.contains(activeRow) || !activeRow.hasAttribute(UNIT))) clear();
+    if (hoveredRow && (!controls.contains(hoveredRow) || !hoveredRow.hasAttribute(UNIT)))
+      setHovered(null);
+  };
   const activate = (value: Element) => {
     if (!available() || !controls) return;
-    const row = value.closest(FIELD_ROW) ?? value.closest(COMPOSITE) ?? value;
+    const row = unitFor(value) ?? value.closest(FIELD_ROW) ?? value.closest(COMPOSITE) ?? value;
     if (row === controls || !controls.contains(row)) return;
     clearMarkers();
     activeRow = row;
-    mark(controls, 'data-preview-adjusting');
-    mark(row, 'data-preview-active-control');
+    mark(marked, controls, 'data-preview-adjusting');
+    mark(marked, row, 'data-preview-active-control');
     let branch = row;
     while (branch !== controls) {
       const parent: Element | null = branch.parentElement;
       if (!parent) break;
       for (const sibling of parent.children)
-        if (sibling !== branch) mark(sibling, 'data-preview-dimmed');
-      if (parent !== controls) mark(parent, 'data-preview-active-path');
+        if (sibling !== branch) mark(marked, sibling, 'data-preview-dimmed');
+      if (parent !== controls) mark(marked, parent, 'data-preview-active-path');
       branch = parent;
     }
   };
@@ -108,15 +170,27 @@ export function installPreviewControlsInteraction(
   };
 
   const contextMenu = (event: Event) => {
-    if (!disposed && fullscreen()) event.preventDefault();
+    if (disposed || !fullscreen()) return;
+    event.preventDefault();
+    clear();
+    setHovered(null);
+    onContextMenu?.(event as MouseEvent);
   };
   const fullscreenChanged = () => {
-    if (!fullscreen()) clear();
+    if (!fullscreen()) {
+      clear();
+      setHovered(null);
+      removeMarkers(opacityMarked);
+    } else if (active) refreshRows();
+  };
+  const pointerOver = (event: PointerEvent) => {
+    if (available()) setHovered(unitFor(event.target));
   };
   const pointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || event.isPrimary === false) return;
     pointerInside = true;
     suspendedAfterLeave = false;
+    setHovered(unitFor(event.target));
     const value = editor(event.target);
     if (!value) {
       clear();
@@ -126,35 +200,42 @@ export function installPreviewControlsInteraction(
     dragPointer = isRange(value) ? event.pointerId : null;
     activate(value);
   };
-  const pointerEnter = () => {
+  const pointerEnter = (event: PointerEvent) => {
     pointerInside = true;
-    // A pointer returning from native UI ends the popup latch, but keeps the
-    // field readable until the next genuine leave or interaction.
     if (suspendedAfterLeave) popup = null;
+    setHovered(unitFor(event.target));
   };
   const pointerLeave = () => {
     pointerInside = false;
     suspendedAfterLeave = true;
+    setHovered(null);
     if (!popup && dragPointer === null) clear();
   };
   const pointerReturned = (event: PointerEvent) => {
-    if (!activeRow || dragPointer !== null) return;
+    if (!available()) return;
     const target = element(event.target);
     if (!target) return;
-    if (popup && event.buttons) return;
+    if (dragPointer !== null || (popup && event.buttons)) return;
+    setHovered(unitFor(target));
+    if (!activeRow) return;
     if (activeRow.contains(target)) {
       if (popup) popup = null;
     } else clear();
   };
   const pointerReleased = (event: PointerEvent) => {
     if (dragPointer !== event.pointerId) return;
-    dragPointer = null;
-    if (event.type === 'pointercancel' || !insideBounds(event)) clear();
+    const inside = event.type !== 'pointercancel' && insideBounds(event);
+    if (inside) setHovered(activeRow);
+    else setHovered(null);
+    clear();
   };
   const lostCapture = (event: PointerEvent) => {
     if (dragPointer !== event.pointerId) return;
     dragPointer = null;
-    if (!pointerInside) clear();
+    if (!pointerInside) {
+      setHovered(null);
+      clear();
+    }
   };
   const focusIn = (event: FocusEvent) => {
     const value = editor(event.target);
@@ -184,16 +265,34 @@ export function installPreviewControlsInteraction(
     const value = editor(event.target);
     if (!value || (suspendedAfterLeave && !popup)) return;
     activate(value);
-    if (event.type === 'change' && isPopup(value)) clear();
+    if (
+      event.type === 'change' &&
+      (isPopup(value) ||
+        (value.tagName.toLowerCase() === 'input' &&
+          ['checkbox', 'radio'].includes((value as HTMLInputElement).type)))
+    )
+      clear();
   };
   const outsidePointerDown = (event: Event) => {
     const target = element(event.target);
-    if (target && !controls?.contains(target)) clear();
+    if (target && !controls?.contains(target)) {
+      clear();
+      setHovered(null);
+    }
   };
 
   viewport.addEventListener('contextmenu', contextMenu, true);
   ownerDocument.addEventListener('fullscreenchange', fullscreenChanged);
+  let observer: MutationObserver | undefined;
   if (active && controls) {
+    refreshRows();
+    const Observer = (ownerDocument.defaultView as (Window & typeof globalThis) | null)
+      ?.MutationObserver;
+    if (Observer) {
+      observer = new Observer(refreshRows);
+      observer.observe(controls, { childList: true, subtree: true });
+    }
+    controls.addEventListener('pointerover', pointerOver, true);
     controls.addEventListener('pointerdown', pointerDown, true);
     controls.addEventListener('pointerenter', pointerEnter);
     controls.addEventListener('pointerleave', pointerLeave);
@@ -210,9 +309,13 @@ export function installPreviewControlsInteraction(
   }
   return () => {
     disposed = true;
+    observer?.disconnect();
     clear();
+    setHovered(null);
+    removeMarkers(opacityMarked);
     viewport.removeEventListener('contextmenu', contextMenu, true);
     ownerDocument.removeEventListener('fullscreenchange', fullscreenChanged);
+    controls?.removeEventListener('pointerover', pointerOver, true);
     controls?.removeEventListener('pointerdown', pointerDown, true);
     controls?.removeEventListener('pointerenter', pointerEnter);
     controls?.removeEventListener('pointerleave', pointerLeave);

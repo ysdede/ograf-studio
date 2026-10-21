@@ -15,11 +15,13 @@ panel is hidden. **D** toggles it outside controls. Space/Right advances an OGra
 back one step. The previous/next template buttons share the **Templates** pane's selection.
 Shortcuts work outside inputs, buttons and the data panel; Escape exits fullscreen. Operator
 controls are Studio UI and are never exported. Editing a template rebuilds its preview.
-Fullscreen uses the same field-editing transparency in main and detached panes: the active field
-stays readable while other controls and the panel background become 80% transparent, returning
-to the usual 50% transparent background on pointer leave, panel hide or fullscreen exit. The
-browser context menu is suppressed inside fullscreen output; native system picker menus remain
-outside that boundary.
+Fullscreen uses the same controls in main and detached panes. Right-click opens or repositions
+the controls at the clicked location, clamped within the viewport. The pane background and rows
+are 80% transparent by default; a hovered row is 50% transparent and a row being edited is 30%
+transparent. Color swatch, hex and alpha inputs share one row. After editing, use the hovered or
+default appearance as appropriate. Leaving the row, panel hide or fullscreen exit clears the interaction state.
+Studio's controls replace the browser context menu inside fullscreen output; native system picker
+menus remain outside that boundary.
 
 Keep the main editor open. Do not open another full editor to create a multi-monitor workspace:
 the newer editor takes over the MCP socket. Main reload/close preserves child-window geometry;
