@@ -1479,6 +1479,10 @@ preview only. The data panel starts hidden each time fullscreen opens. Move alon
 to reveal the navigation and controls bar beside the pointer. **Show controls** opens a compact
 panel below its button with a 50% transparent background. Drag the panel header to move it.
 Click outside the panel or press **D** to close it.
+While adjusting a data field, value or color, the active field and its color controls stay readable;
+the other controls and panel background become 80% transparent. Moving the pointer outside the
+panel, hiding it or leaving fullscreen restores its usual appearance. Studio suppresses the
+browser context menu inside the fullscreen output; native system picker menus are separate.
 
 When the set has Transition Logic, this panel also includes a template selector and **Take / Out**
 controls for each playout layer. Taking a graphic starts the combined preview in the same
@@ -1525,6 +1529,9 @@ Changes update the running preview automatically. Move along the top edge to rev
 the pointer; **Show controls** opens the panel below its button. Drag the panel header to reposition
 it. Choose **Hide controls**, click outside, or press **D** when you are not editing a control to
 close it. These controls appear only in Studio; they are not included in exported graphics.
+While adjusting a field or color, the active control stays readable and the rest of the panel
+becomes 80% transparent. Its usual appearance returns on pointer leave, panel close or fullscreen
+exit. The browser context menu is suppressed inside the fullscreen output.
 
 In the template lifecycle preview, **Left/Right Arrow** move between Steps first and then between
 templates at the boundaries. **Space** advances the native lifecycle. Data-entry controls keep their

@@ -15,6 +15,7 @@ import { registerPreviewPresentation } from '../state/previewPresentationStore';
 import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
 import { PreviewFullscreenToolbar } from './PreviewFullscreenToolbar';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
+import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import './PreviewExportPanel.css';
 import './LivePlayoutPanel.css';
 
@@ -49,6 +50,7 @@ export function CoordinatedPreviewSurface({
     controlsRef,
     fullscreen && showData,
   );
+  usePreviewControlsInteraction(viewportRef, controlsRef, fullscreen && showData);
   const [error, setError] = useState('');
   const controlsId = useId();
   const zoom = useFitZoom(measureRef, width, height, fullscreen ? 0 : 8, fullscreen ? Infinity : 1);

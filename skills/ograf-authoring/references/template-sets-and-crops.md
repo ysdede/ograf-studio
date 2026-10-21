@@ -378,6 +378,12 @@ and the standard color picker with editable hex for color fields. Each fullscree
 the data panel hidden. Move along the top edge to reveal the navigation and controls bar beside the
 pointer. **Show controls** opens a compact panel below its button with a 50% transparent background.
 Drag its header to reposition it. Clicking outside or pressing **D** closes the panel.
+While adjusting a data/value/color field, keep the active field or composite color picker readable
+and make other controls and the panel background 80% transparent. Pointer leave, hiding the panel
+or exiting fullscreen restores the usual 50% transparent background. Suppress the browser context
+menu inside fullscreen output only; native operating-system picker/popover menus are outside this
+DOM boundary. This behavior applies to single-template and coordinated previews, is informational
+MCP guidance, and is never exported.
 With Transition Logic enabled, it also provides per-layer template selection and Take/Out,
 plus Pause/Resume, Replay and Clear all for the same isolated coordinated preview. Replay uses
 the latest valid draft; other groups keep playing during individual takes. These controls do not

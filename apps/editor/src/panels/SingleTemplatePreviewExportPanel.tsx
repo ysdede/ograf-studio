@@ -70,6 +70,7 @@ import { Panel } from './Panel';
 import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls';
 import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
+import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import { PreviewFullscreenToolbar } from './PreviewFullscreenToolbar';
 import { PreviewError } from './PreviewError';
 import { resolveSourceOverlayGeometry } from './sourceOverlay';
@@ -275,6 +276,11 @@ export function SingleTemplatePreviewExportPanel() {
   const showFullscreenDataRef = useRef(showFullscreenData);
   showFullscreenDataRef.current = showFullscreenData;
   const controlsPosition = usePreviewControlsPosition(
+    viewportRef,
+    fullscreenControlsRef,
+    isFullscreen && showFullscreenData,
+  );
+  usePreviewControlsInteraction(
     viewportRef,
     fullscreenControlsRef,
     isFullscreen && showFullscreenData,

@@ -2851,6 +2851,20 @@ export function createOGrafToolRecords(
           },
         },
         editorParity: {
+          fullscreenPreview: {
+            surfaces: ['single-template', 'coordinated-set'],
+            contextMenu:
+              'Suppress the browser context menu inside Studio fullscreen output. Native operating-system picker/popover menus are outside this DOM boundary.',
+            controls: {
+              normalBackgroundTransparency: 0.5,
+              inactiveEditingTransparency: 0.8,
+              activeField:
+                'Keep the adjusted data/value field or composite color picker readable while other controls and the pane background fade.',
+              restoreOn: ['pointer-leave', 'panel-hidden', 'fullscreen-exit'],
+            },
+            informationalOnly: true,
+            exported: false,
+          },
           lifecycle: [
             'add_lifecycle_step',
             'rename_lifecycle_keyframe',

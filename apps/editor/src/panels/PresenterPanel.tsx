@@ -23,6 +23,7 @@ import {
 } from '../state/presenterStore';
 import { Panel } from './Panel';
 import { PreviewDataFields } from './SingleTemplatePreviewExportPanel';
+import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import './PresenterPanel.css';
 
 /** A compact browser for the open document's templates, using the native preview runtime. */
@@ -46,6 +47,7 @@ export function PresenterPanel() {
   const [fullscreen, setFullscreen] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [showData, setShowData] = useState(false);
+  usePreviewControlsInteraction(viewportRef, dataRef, fullscreen && showData);
   const [localError, setLocalError] = useState('');
   const [dataError, setDataError] = useState('');
   const [dataDraft, setDataDraft] = useState<Record<string, FieldValue>>({});
