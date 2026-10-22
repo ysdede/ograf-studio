@@ -2851,6 +2851,65 @@ export function createOGrafToolRecords(
           },
         },
         editorParity: {
+          settingsScopes: {
+            window: 'Settings & Preferences',
+            search:
+              'One settings window; search filters the scope/category list by names and setting keywords. Choosing a category opens its existing controls.',
+            entryPoints: {
+              filePreferences: { scope: 'studio', section: 'workspace' },
+              templateSetGear: { scope: 'template-set', section: 'output' },
+              templateContextSettings: { scope: 'template', section: 'output' },
+              propertiesSettings: { scope: 'template', section: 'output' },
+            },
+            scopes: {
+              studio: {
+                label: 'OGraf Studio',
+                sections: ['workspace'],
+                changes: 'immediate-user-preferences',
+                storage: 'browser-origin-profile-or-standalone-user-workspace-profile',
+                detail:
+                  'Existing workspace startup, preset and detached-window reopening preferences save automatically for this user. They do not enter .ogs source, template undo history or rendered output. Opening Preferences does not create a template set.',
+              },
+              'template-set': {
+                label: 'Template Set',
+                sections: ['output', 'timing', 'canvas', 'inheritance'],
+                changes: 'staged-until-apply-or-ok',
+                storage: 'template-set-.ogs',
+                detail:
+                  'Output, render modes, data transitions, canvas aids/snapping and inheritance edit shared defaults. Apply updates the open set and keeps the window open; OK applies and closes. Save the .ogs file to persist them. Per-property overrides and whole-template inheritance choices remain explicit; local guides and animation identities stay with each template.',
+                mcp: {
+                  tool: 'ograf_update_template_set',
+                  operations: ['set_defaults', 'set_inheritance', 'set_setting_override'],
+                  concurrency:
+                    'Use the current opaque set revision; re-read after conflicts or uncertain responses.',
+                },
+              },
+              template: {
+                label: 'Template',
+                sections: ['output', 'background', 'canvas', 'guides'],
+                changes: 'immediate-undoable-authoring',
+                storage: 'canonical-project-and-composition-in-.ogs',
+                detail:
+                  'Uses the same composition controls as Properties. Template edits apply immediately and are undoable; save the template or set to persist them. Editing an inherited supported property creates a local override for that property; Reset restores inheritance. Standalone source and graphic exports contain resolved ordinary values and resources.',
+                mcp: {
+                  tool: 'ograf_apply_operations',
+                  operations: [
+                    'set_composition',
+                    'set_composition_layout',
+                    'set_project_metadata',
+                    'add_canvas_guide',
+                    'update_canvas_guide',
+                    'remove_canvas_guide',
+                  ],
+                  inheritance:
+                    'Use the existing template-set set_setting_override operation to pin/reset independent setting keys; preserve canonical background/style operations and numeric project revisions for authoring batches.',
+                },
+              },
+            },
+            exportBoundary:
+              'Studio preferences are local UI state. Set defaults, inheritance and template values are saved authoring data; canvas guides/backdrops remain editor-only where already defined. Coordinated exports require matching effective output dimensions (including canvas crop) and frame rate across states; local overrides remain available and compatibility is checked before export.',
+            informationalOnly: true,
+          },
           fullscreenPreview: {
             surfaces: ['single-template', 'coordinated-set'],
             contextMenu:

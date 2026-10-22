@@ -45,8 +45,14 @@ Animation, Data & Rules, and Dual Monitor are built-in starting points. Named pr
 on explicit update; session recovery tracks ongoing panel rearrangement. Detached panes remember
 their last position after docking or closing, and saved presets include the detached arrangement.
 
-**File → Preferences → Application → Workspace** selects last-session or preset startup and
+**File → Preferences → OGraf Studio → Workspace & windows** selects last-session or preset startup and
 automatic detached-window reopening. Browser profiles are origin-specific; standalone builds also
 persist a per-user profile. These are local UI preferences, independent of `.ogs` authoring data.
+The same searchable **Settings & Preferences** window has separate **Template Set** and **Template**
+scopes. Set defaults are staged until Apply/OK and then saved with the set `.ogs`; Template controls
+reuse composition Properties, apply immediately through undoable authoring edits, and are saved with
+the template or set. File → Preferences opens the user-local Studio scope; the Templates gear opens
+the set scope, and template context/Properties Settings opens the template scope. Scope selection
+does not move workspace preferences into the document.
 Monitor restoration uses available browser screen information and previously granted permission;
 do not assume precise native placement in an embedded browser or promise automatic popup reopening.

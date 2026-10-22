@@ -818,7 +818,7 @@ export function Menubar({
                 role="menuitem"
                 onClick={() => {
                   closeMenus();
-                  useTemplateSetSettingsStore.getState().show();
+                  useTemplateSetSettingsStore.getState().show('studio');
                 }}
               >
                 <span aria-hidden="true" />

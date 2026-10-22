@@ -440,6 +440,40 @@ revision is independent of the source/project revisions; progress frames do not 
 
 ## Commands
 
+### Settings scopes and storage
+
+**Settings & Preferences** is one searchable window with **OGraf Studio**, **Template Set** and
+**Template** scopes. File → Preferences opens Studio workspace preferences; the Templates gear
+opens the set defaults; **Template Settings…** in the template context menu or Properties opens
+the active template controls.
+Search filters scope/category names and setting keywords. Studio workspace startup, preset and
+detached-window reopening preferences save immediately in the local user profile, outside `.ogs`.
+
+Template Set output, data transitions, canvas/snapping and inheritance defaults are a draft until
+**Apply** or **OK**; save the set `.ogs` after applying. Template scope reuses composition Properties
+for output/timing, background, canvas and guides. Those edits apply immediately, are undoable and
+belong to canonical project/composition data saved in the template or set `.ogs`. Closing settings
+does not roll back immediate template or Studio changes; unapplied set drafts are discarded.
+Existing per-property overrides and Reset, whole-template opt-out and resolved standalone source
+remain the same authoring contract.
+
+Canvas/source crop temporarily hides Settings; crop Apply or Cancel restores it with pending
+Template Set drafts retained.
+
+Read `editorParity.settingsScopes` in the `editor` capability section for the routes and storage
+boundaries. Use existing `ograf_update_template_set` operations `set_defaults`, `set_inheritance`
+and `set_setting_override` with the opaque set revision. Template values use ordinary
+revision-checked `ograf_apply_operations` such as `set_composition`, `set_composition_layout`,
+`set_project_metadata` and canvas-guide operations; rich backgrounds keep their existing
+background/style workflows. There is no separate settings mutation model.
+
+Coordinated export still requires matching effective output width/height, including canvas crop,
+and frame rate across every state. Local output overrides are available, but incompatible values
+must be resolved before coordinated export. Standalone template saves and graphic exports hydrate
+resolved ordinary settings and resources; local Studio workspace preferences are never exported.
+
+### Template-set operations
+
 The update tool accepts one `operation` with these `type` values:
 
 - `create`: optional `name`; starts a set from the current template. Replacing an open set needs `confirm:true`.

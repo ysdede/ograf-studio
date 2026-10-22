@@ -196,23 +196,46 @@ area is excluded from output. Preview, thumbnails, and OGraf export use the crop
 Choose **Reset** and **Apply** in the crop toolbar to restore the full canvas. Crop changes are
 undoable and stored in `.ogs` documents and legacy `.ogp` sets.
 
-### Template set preferences
+### Settings & Preferences
 
-Choose **File → Preferences** or the gear in the Templates pane to open **Preferences & Settings**.
-Set canvas size, frame rate, background, render modes, data-change fades, safe-area displays,
-rulers, snapping, grid spacing, and canvas bounds. **Apply** keeps the window open; **OK** applies
-and closes it. Defaults affect every inheriting template's main composition and new or inserted
-templates. Resolution changes respect layer constraints and preserve animation frames and easing.
-Media and audio templates retain their required real-time profile.
+One **Settings & Preferences** window contains **OGraf Studio**, **Template Set** and **Template**
+scopes. Search the category list by name or setting keywords, then choose a matching page. The
+scope heading identifies whether you are changing this user's Studio setup, the open set or the
+active template.
 
-Under **Templates**, uncheck a template to keep custom settings or choose **Enable inheritance for
-all templates**. Properties also offers **Use template set defaults** when editing a composition.
+| Scope            | Open it from                                                         | Changes and storage                                                                                                                                                                             |
+| ---------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **OGraf Studio** | **File → Preferences**                                               | Workspace startup, preset and detached-window reopening preferences save immediately in this user's profile. They are independent of `.ogs` documents.                                          |
+| **Template Set** | The gear in the **Templates** pane                                   | Output, data transitions, canvas/snapping and inheritance defaults are staged. **Apply** updates the open set; **OK** applies and closes. Save the set `.ogs` to keep them on disk.             |
+| **Template**     | **Template Settings…** in a template's context menu or in Properties | Output/timing, background, canvas and guides use the same controls as composition Properties. Changes apply immediately and are undoable. Save the template or set `.ogs` to keep them on disk. |
+
+Studio preferences and Template edits do not wait for Apply. Closing the window does not undo
+those immediate changes; use Undo for template authoring edits. Unapplied Template Set changes
+remain a draft while switching scopes and are discarded when the window is closed. Opening
+Preferences does not create a template set.
+
+Starting a canvas or source crop temporarily hides Settings so you can adjust the crop on the
+canvas. **Apply** or **Cancel** restores the window and retains any pending Template Set draft.
+
+Template Set defaults cover canvas size, frame rate, background, render modes, data-change fades,
+safe-area displays, rulers, snapping, grid spacing and canvas bounds. They affect every inheriting
+template's main composition and new or inserted templates. Resolution changes respect layer
+constraints and preserve animation frames and easing. Media and audio templates retain their
+required real-time profile.
+
+Under **Template Set → Template inheritance**, uncheck a template to keep custom settings or
+choose **Enable inheritance for all templates**. Properties also offers **Use template set defaults** when editing a composition.
 Inherited fields remain editable. Their **Inherited** badge identifies the Template Set source;
 editing a field creates an **Overridden** value for that property only. Click **Inherited** to pin
 the current value without changing it, or **Reset** to follow the set again. Other properties keep
 inheriting. Whole-template opt-out remains available.
 Each template keeps its own guides and timeline folders. Defaults and inheritance choices are saved
 in set `.ogs` documents, legacy `.ogp` files and autosaves.
+
+Coordinated exports require all states to use the same effective output width/height and frame
+rate, including any canvas crop. Template overrides remain editable; resolve incompatible output
+settings before exporting a coordinated package. Standalone template saves and exports include
+their resolved settings and resources.
 
 ### Master Brand Kit
 
@@ -1400,7 +1423,7 @@ automatically and marks the workspace as modified, while the named preset change
 **Manage Workspaces…** applies, renames, deletes, imports, and exports custom presets as JSON.
 Names are unique without regard to case; imports receive a numbered suffix if a name is already used.
 
-Under **File → Preferences → Application → Workspace**, choose whether startup restores the last
+Under **File → Preferences → OGraf Studio → Workspace & windows**, choose whether startup restores the last
 session or a specific preset, and whether to reopen detached windows. These application preferences
 save immediately and are independent of template-set output defaults.
 

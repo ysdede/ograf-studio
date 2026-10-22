@@ -593,7 +593,7 @@ export function TemplateNavigatorPanel() {
             type="button"
             aria-label="Template set settings"
             title="Template set settings"
-            onClick={() => useTemplateSetSettingsStore.getState().show()}
+            onClick={() => useTemplateSetSettingsStore.getState().show('template-set')}
           >
             ⚙
           </button>
@@ -733,6 +733,22 @@ export function TemplateNavigatorPanel() {
               label: 'Paste',
               disabled: busy || !clipboard,
               onSelect: () => runCommand(() => pasteTemplate(menu.templateId), 'Pasted'),
+            },
+            {
+              id: 'template-settings',
+              label: 'Template Settings…',
+              separatorBefore: true,
+              disabled: busy || !menu.templateId,
+              onSelect: () => {
+                try {
+                  activateProjectSetTemplate(menu.templateId!);
+                  useTemplateSetSettingsStore.getState().show('template');
+                } catch (cause) {
+                  setStatus(
+                    cause instanceof Error ? cause.message : 'Could not open template settings.',
+                  );
+                }
+              },
             },
             {
               id: 'rename',

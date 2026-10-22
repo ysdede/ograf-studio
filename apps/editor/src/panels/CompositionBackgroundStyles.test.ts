@@ -56,9 +56,13 @@ beforeEach(() => {
   state.project = createProject();
   state.origin = 'local';
 });
-const render = () =>
+const render = (section?: 'output' | 'background' | 'canvas' | 'guides') =>
   renderToStaticMarkup(
-    createElement(CompositionSettings, { filter: '', onFilterChange: () => {} }),
+    createElement(CompositionSettings, {
+      filter: '',
+      onFilterChange: () => {},
+      ...(section ? { mode: 'settings', section } : {}),
+    }),
   );
 
 describe('Canvas Brand Kit backgrounds', () => {
@@ -98,5 +102,40 @@ describe('Canvas Brand Kit backgrounds', () => {
     expect(html).not.toMatch(
       /<button[^>]*aria-label="Reset background to inherited style"[^>]*disabled/,
     );
+  });
+
+  it('reuses output controls in the Template scope without inspector-only chrome', () => {
+    const html = render('output');
+    expect(html).toContain('Frame rate');
+    expect(html).toContain('Data change fade');
+    expect(html).toContain('Render modes');
+    expect(html).not.toContain('Nothing selected');
+    expect(html).not.toContain('Filter properties');
+    expect(html).not.toContain('Canvas background style');
+    expect(html).not.toContain('Presentation background');
+  });
+
+  it('keeps the full background editor in its Template settings category', () => {
+    const html = render('background');
+    expect(html).toContain('Transparent output');
+    expect(html).toContain('Use gradient, shader or media paint');
+    expect(html).not.toContain('Frame rate');
+    expect(html).not.toContain('Presentation background');
+  });
+
+  it('keeps canvas display, snapping and local presentation settings together', () => {
+    const html = render('canvas');
+    expect(html).toContain('Snap to grid');
+    expect(html).toContain('Presentation background');
+    expect(html).not.toContain('Transparent output');
+    expect(html).not.toContain('Frame rate');
+  });
+
+  it('keeps per-composition guide editing available in its own category', () => {
+    const html = render('guides');
+    expect(html).toContain('+ Vertical');
+    expect(html).toContain('+ Horizontal');
+    expect(html).not.toContain('Frame rate');
+    expect(html).not.toContain('Presentation background');
   });
 });
