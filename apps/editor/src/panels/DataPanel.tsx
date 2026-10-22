@@ -2,6 +2,7 @@ import { PropertyRow } from '../components/PropertyRow';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { ColorInput } from '../components/ColorInput';
 import { DataConnectionsSection } from './DataConnectionsSection';
+import { DataExposureSection } from './DataExposureSection';
 import { Fragment, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   createFieldDefinition,
@@ -9,7 +10,6 @@ import {
   defaultOptionsForFieldType,
   defaultValueForFieldType,
   isGradientPaint,
-  isFieldExposedToOgraf,
   type FieldConstraints,
   type FieldDefinition,
   type GradientPaint,
@@ -75,14 +75,19 @@ function optionalNumber(value: string): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-type DataTab = 'fields' | 'lists' | 'actions' | 'connections' | 'schema';
+type DataTab = 'fields' | 'expose' | 'lists' | 'actions' | 'connections' | 'schema';
 
 const DATA_TABS: Array<{ id: DataTab; label: string; intro: string }> = [
   {
     id: 'fields',
     label: 'Fields',
+    intro: 'Define values used by bindings and Rules. Manage playout visibility in Expose.',
+  },
+  {
+    id: 'expose',
+    label: 'Expose',
     intro:
-      'Values used by bindings and Rules. Check OGraf to expose a field to playout; unchecked fields stay internal.',
+      'Choose which controls playout can edit. Internal controls still work in bindings and Rules.',
   },
   {
     id: 'lists',
@@ -216,9 +221,6 @@ export function DataPanel() {
                       <th>Type</th>
                       <th>Default</th>
                       <th>Req.</th>
-                      <th title="Final control over which fields are exposed to OGraf playout">
-                        OGraf
-                      </th>
                       <th />
                     </tr>
                   </thead>
@@ -307,17 +309,6 @@ export function DataPanel() {
                               }
                             />
                           </td>
-                          <td className="data-table-checkbox-cell">
-                            <input
-                              type="checkbox"
-                              aria-label={`Expose ${field.label || field.key} to OGraf playout`}
-                              title="Uncheck to keep this field and its bindings internal while omitting it from the OGraf playout data form."
-                              checked={isFieldExposedToOgraf(field)}
-                              onChange={(event) =>
-                                updateDataField(field.id, { exposeToOgraf: event.target.checked })
-                              }
-                            />
-                          </td>
                           <td>
                             <button
                               type="button"
@@ -335,7 +326,7 @@ export function DataPanel() {
                           </td>
                         </tr>
                         <tr className="data-field-details-row">
-                          <td colSpan={7}>
+                          <td colSpan={6}>
                             {field.generatedShaderParameter ? (
                               <p className="inspector-hint">
                                 Defined by #pragma ograf {field.generatedShaderParameter.name}. Edit
@@ -385,6 +376,7 @@ export function DataPanel() {
             )}
           </>
         ) : null}
+        {tab === 'expose' ? <DataExposureSection key={composition.id} /> : null}
         {tab === 'lists' ? <RuntimeCollectionsSection /> : null}
         {tab === 'actions' ? (
           <>
@@ -874,18 +866,6 @@ function FieldSchemaEditor({
                   checked={property.required}
                   onChange={(event) =>
                     replace(property.id, { ...property, required: event.target.checked })
-                  }
-                />
-              </label>
-              <label>
-                <span>OGraf</span>
-                <input
-                  type="checkbox"
-                  aria-label={`Expose ${property.label || property.key} to OGraf playout`}
-                  title="This property is exposed only when it and its parent field are checked."
-                  checked={isFieldExposedToOgraf(property)}
-                  onChange={(event) =>
-                    replace(property.id, { ...property, exposeToOgraf: event.target.checked })
                   }
                 />
               </label>

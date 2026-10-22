@@ -176,6 +176,11 @@ validators and distinguish expected admission errors from successful startup.
 
 ### Internal fields and shader exposure
 
+**Data → Expose** shows the current template's controls in a searchable tree with nested fields
+and effective exposure status. **Fields** retains definition/value editing. An internal parent
+keeps descendants internal without replacing their authored checkbox choices; disabling an array's
+item schema makes the whole array internal, even when the array's own checkbox is enabled.
+
 For an exposure change, save and reopen the `.ogs`, then export both standalone and coordinated
 packages. Inspect the public manifest schema, action schemas, public defaults and README data
 examples: internal keys must be absent everywhere intended for playout input. Keep their defaults

@@ -2794,7 +2794,7 @@ export function createOGrafToolRecords(
             property: 'exposeToOgraf',
             default: true,
             operations: ['add_data_field', 'update_data_field', 'update_component_field'],
-            ui: 'Data > Fields: Expose to OGraf playout checkbox beside Required, including generated shader fields.',
+            ui: 'Data > Expose: searchable tree of current-template controls grouped by scene objects, with nested object properties/array items and exposure checkboxes. Effective status accounts for internal parents/items; Data > Fields edits definitions and values.',
             semantics:
               'New and legacy fields are public unless explicitly disabled. true exposes a field; false keeps its default, local authoring controls, bindings and Rules available inside the graphic, but removes it from public OGraf schema and external playout updates. Omitting the flag in an update preserves its current value. Applies recursively to object properties; an internal parent hides its subtree and an explicitly internal item schema makes its array internal. Required only affects publicly exposed schema; it never forces an internal field into playout.',
             authoring:

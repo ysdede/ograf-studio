@@ -775,15 +775,17 @@ for a deterministic or remote trigger.
 
 ### Data fields
 
-In **Data → Fields**, the **OGraf** checkbox beside **Req.** decides whether a field
-appears in the exported graphic's public data schema and accepts external playout updates. It is
-enabled by default, including for existing templates. Uncheck it to keep a field internal: its
-default value, bindings, Rules and Studio controls remain available. **Required** applies only
-when the field is exposed.
+Use **Data → Fields** to edit field definitions and values. **Data → Expose** provides a
+searchable tree of the current template's controls, grouped by scene objects with nested object
+properties and array items. Each control shows its OGraf exposure status and a checkbox deciding
+whether it appears in the exported graphic's public data schema and accepts external playout
+updates. Exposure is enabled by default, including for existing templates. Uncheck it to keep a
+field internal: its default value, bindings, Rules, animations and Studio controls remain available.
+**Required** applies only when the field is exposed.
 
-The choice also applies to nested object properties and array items. An internal parent keeps its
-children internal; an internal item schema keeps the whole array internal. Generated shader
-fields have the same exposure checkbox; hiding one from
+The tree distinguishes a control's own checkbox from its effective status. An internal parent
+keeps its children internal without changing their individual choices; an internal item schema
+keeps the whole array internal. Generated shader fields appear in the same tree; hiding one from
 playout does not remove its shader control or animation. Exposure choices are saved in `.ogs`
 and respected by standalone and coordinated exports.
 An explicit template-level exposure choice is preserved when its field inherits a shared control's value.
