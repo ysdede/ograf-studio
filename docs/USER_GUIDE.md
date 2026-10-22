@@ -99,7 +99,7 @@ text finishes, transparent overlays, and the effect-only **Signal Glitch**. Buil
 | Remote `.ogs` / `.ogp` URL | Public/CORS-enabled editable document            | **File → Open Template from URL**                                                                      |
 | `.ograf.zip`               | Certified playout package                        | **File → Import OGraf** for best-effort editable conversion, or extract it for an OGraf player/devtool |
 | `.ograf-set.zip`           | Bundle of certified template outputs             | **File → Export All Templates…**                                                                       |
-| `.nodos.zip`              | OGraf package with a Nodos preset   | Extract and serve it; RealityHub sends its preset to Nodos |
+| `.nodos.zip`               | OGraf package with a Nodos preset                | Extract and serve it; RealityHub sends its preset to Nodos                                             |
 | Loose OGraf package files  | Manifest, `main.js`, and resources               | Select them together with **File → Import OGraf**                                                      |
 | SVG and raster images      | Reusable image assets                            | **Add Image** above the canvas, or drop files onto the canvas                                          |
 | Lottie `.json`             | Looping vector animation layer                   | **+ Lottie JSON** above the canvas                                                                     |
@@ -320,17 +320,24 @@ references it in the OGraf manifest's `thumbnails` list.
 
 ### Nodos presets
 
-**Export Nodos preset…**, next to **Export .ograf.zip**, asks for the name the graphic gets in the
-Nodos node menu and its menu category (`|` separates sub-categories), then exports a `.nodos.zip`
-after the same certification as the OGraf export. Besides the OGraf package files it holds:
+In the current template's **Preview & Export** pane, **Export Nodos preset…**, next to
+**Export .ograf.zip**, asks for the name the graphic gets in the Nodos node menu and its menu
+category (`|` separates sub-categories). Choose a **Real-time** or **Dual** export profile: the
+Nodos page uses real-time playback. A non-real-time-only profile cannot play through this page.
 
-- `nodos.html`, a page that plays the graphic: it loads the graphic in real time with the default
-  value of every data field, then plays its first step, on a transparent background.
+The `.nodos.zip` contains the exact certified OGraf package plus these Nodos files:
+
+- `nodos.html`, a page that plays the graphic: it loads the graphic in real time with its public
+  data defaults, then plays its first step, on a transparent page background.
 - `ograf.<Name>.nosnode`, a Nodos node definition file with one preset. Picking the preset in the
   Nodos node menu creates an ElectroNode that shows `nodos.html` at the composition's width, height
-  and frame rate, with one pin per data field.
+  and frame rate, with one pin per exposed data field. A canvas crop sets the output dimensions;
+  it does not change the authored composition or discard the crop's position.
 
-Each data field becomes a pin named by its key, labelled with its label and holding its default.
+Use **Data → Expose** to choose the fields that become Nodos pins. Each exposed field becomes a
+pin named by its key, labelled with its label and holding its public default. Internal fields
+remain available to the graphic's bindings, animations and Rules; they are omitted from the pins
+and page's initial public data. Object and array defaults also omit internal descendants.
 Changing a pin's value in Nodos updates the graphic through `updateAction`, with the data change
 transition the composition defines.
 
@@ -347,14 +354,20 @@ type, such as a vector or a tracking value, give the template an object field wh
 the type's JSON, and connect a **Pin2Json** node (`nos.str.Pin2Json`) to that field's pin. Other
 fields start as properties; any pin can be switched between the two in Nodos.
 
-A data field cannot be named `URL`, `Width`, `Height`, `FrameRate`, `ShowPreview` or `Output`:
-every ElectroNode already has pins with those names, and the export asks you to rename such a field.
-Passing pin values to the page needs an electroNode that forwards data pins.
+An exposed data field cannot be named `URL`, `Width`, `Height`, `FrameRate`, `ShowPreview` or
+`Output`: every ElectroNode already has pins with those names, and the export asks you to rename
+such a field. Nodos 1.4 needs an ElectroNode build that forwards data pins through the
+`window.nodos.onData` page bridge; a build without that bridge cannot deliver live pin changes.
 
 The preset's `URL` pin holds `nodos.html` relative to the package. Studio cannot know where the
 package will be served, so RealityHub serves the extracted package and replaces `URL` with the
 page's absolute address before sending the preset to Nodos. ElectroNode loads only absolute HTTP,
-HTTPS and file URLs.
+HTTPS and file URLs. Verify both initial playback and pin changes in your installed Nodos and
+RealityHub versions; OGraf certification does not test those applications or their data bridge.
+
+This export wraps one template. Whole-set coordinated OGraf export and Studio's multi-template
+preview remain separate features. It does not replace `.ogs` saving or add a coordinated Nodos
+controller.
 
 For DaVinci Resolve, choose the **Non-real-time** or **Dual** export profile: Resolve loads OGraf
 graphics in non-real-time mode and cannot render a real-time-only package. Enable **Transparent

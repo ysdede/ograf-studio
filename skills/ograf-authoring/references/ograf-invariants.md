@@ -124,6 +124,31 @@ reproducible when `goToTime()` seeks backward.
 
 ## Export playback review
 
+### Nodos preset packages
+
+Studio's current-template Preview & Export offers **Export Nodos preset…** beside ordinary OGraf
+export. It adds `nodos.html` and one `ograf.<Name>.nosnode` preset to the exact certified OGraf
+package. This is a single-template wrapper, not coordinated-set export or a separate MCP export
+tool. Existing `.ogs` saving, certification and multi-template preview keep their own contracts.
+The page requires a real-time or dual profile and loads public defaults before playing its first
+step. Use effective cropped output dimensions while preserving the authored canvas crop offset.
+
+Only fields exposed through **Data → Expose** become Nodos pins. Omit internal top-level fields
+and recursively remove internal descendants from object/array public defaults and JSON pin data;
+retain internal descriptor defaults, bindings, animations and Rules inside the OGraf graphic.
+Pin names must not collide with ElectroNode's reserved `URL`, `Width`, `Height`, `FrameRate`,
+`ShowPreview` and `Output` pins. Complex values travel as JSON strings; scalar values use the
+declared scalar pin type. Generated shader fields follow the same exposure choices.
+
+The preset's relative `nodos.html` URL needs a host such as RealityHub to serve the extracted
+package and rewrite the URL to an absolute HTTP, HTTPS or file URL before sending it to Nodos.
+For Nodos 1.4, verify an ElectroNode build that forwards data pins through `window.nodos.onData`.
+OGraf certification validates the packaged OGraf graphic; it does not establish Nodos engine,
+RealityHub hosting or live pin bridge compatibility. Report those target checks as unverified
+until exercised in the requested installed versions, including initial playback and pin updates.
+
+### External renderer checks
+
 Certification checks the generated artifact contract; it cannot prove every editorial control or
 pixel sequence is correct. When asked to test an exported package, use the actual package in the
 requested external renderer. Match the viewer dimensions to the manifest before judging clipping

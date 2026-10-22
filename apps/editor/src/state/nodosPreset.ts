@@ -1,10 +1,13 @@
 import type JSZip from 'jszip';
-import type {
-  Composition,
-  FieldDefinition,
-  FieldType,
-  FieldValue,
+import {
+  compositionWithShaderParameterFields,
+  getCompositionOutputRect,
+  type Composition,
+  type FieldDefinition,
+  type FieldType,
+  type FieldValue,
 } from '@ograf-editor/scene-model';
+import { fieldExposedToOgraf, publicDataForExport } from '@ograf-editor/codegen';
 import { resolvePreviewDataRecord } from './previewData';
 
 /** The page in a Nodos preset package that plays the graphic. The preset's URL names it relative to the package. */
@@ -68,7 +71,24 @@ export function nodosPresetName(displayName: string): string {
   return `ograf.${slug || 'graphic'}`;
 }
 
-/** Throws when a data field takes the name of a pin every ElectroNode has. */
+/** Use the same generated fields and exposure choices as the certified OGraf schema. */
+function publicNodosComposition(composition: Composition): Composition {
+  const normalized = compositionWithShaderParameterFields(composition);
+  return {
+    ...normalized,
+    dataFields: normalized.dataFields.filter(fieldExposedToOgraf),
+  };
+}
+
+/** JSON pins must omit internal descendants as well as internal top-level fields. */
+function publicNodosDefaults(composition: Composition): Record<string, FieldValue> {
+  return publicDataForExport(composition, resolvePreviewDataRecord(composition, {})) as Record<
+    string,
+    FieldValue
+  >;
+}
+
+/** Throws when an exposed field takes the name of a pin every ElectroNode has. */
 function checkFieldKeys(composition: Composition): void {
   const taken = composition.dataFields.filter((field) =>
     NODOS_ELECTRONODE_PINS.includes(field.key),
@@ -96,13 +116,15 @@ function fieldPin(field: FieldDefinition, value: FieldValue) {
 
 /**
  * A Nodos node definition file holding one preset: an ElectroNode that loads the package's renderer page at the
- * composition's size and frame rate, with one pin per data field holding its default. URL is relative to the package;
+ * composition's output size and frame rate, with one pin per exposed field holding its public default. URL is relative to the package;
  * whoever serves the package (RealityHub) makes it absolute before sending the preset to Nodos, since ElectroNode
  * only loads absolute HTTP, HTTPS and file URLs.
  */
 export function buildNodosPresetDefinition(composition: Composition, options: NodosPresetOptions) {
+  composition = publicNodosComposition(composition);
   checkFieldKeys(composition);
-  const defaults = resolvePreviewDataRecord(composition, {});
+  const defaults = publicNodosDefaults(composition);
+  const output = getCompositionOutputRect(composition);
   const pin = (name: string, typeName: string, data: string | number) => ({
     name,
     type_name: typeName,
@@ -119,8 +141,8 @@ export function buildNodosPresetDefinition(composition: Composition, options: No
           display_name: options.displayName,
           pins: [
             pin('URL', 'string', NODOS_RENDERER_PAGE),
-            pin('Width', 'uint', Math.round(composition.width)),
-            pin('Height', 'uint', Math.round(composition.height)),
+            pin('Width', 'uint', Math.round(output.width)),
+            pin('Height', 'uint', Math.round(output.height)),
             pin('FrameRate', 'uint', Math.round(composition.frameRate)),
             ...composition.dataFields.map((field) => fieldPin(field, defaults[field.key] ?? null)),
           ],
@@ -137,16 +159,18 @@ function scriptJson(value: unknown): string {
 
 /**
  * A page that plays the package's graphic on a transparent background, the way a playout server would: it loads the
- * graphic with its fields' default data in real time, then plays its first step. In an ElectroNode, the node's data
+ * graphic with its public fields' default data in real time, then plays its first step. In an ElectroNode, the node's data
  * pins arrive through `window.nodos.onData`, and each change reaches the graphic through `updateAction`.
  */
 export function buildNodosRendererPage(title: string, composition: Composition): string {
+  composition = publicNodosComposition(composition);
   checkFieldKeys(composition);
+  const output = getCompositionOutputRect(composition);
   const loadParams = {
-    data: resolvePreviewDataRecord(composition, {}),
+    data: publicNodosDefaults(composition),
     renderType: 'realtime',
     renderCharacteristics: {
-      resolution: { width: composition.width, height: composition.height },
+      resolution: { width: output.width, height: output.height },
       frameRate: composition.frameRate,
       accessToPublicInternet: false,
     },

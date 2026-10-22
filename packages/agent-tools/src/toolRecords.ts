@@ -2865,6 +2865,17 @@ export function createOGrafToolRecords(
           },
         },
         editorParity: {
+          nodosPresetExport: {
+            entryPoint: 'Preview & Export → Export Nodos preset…',
+            scope: 'current-template',
+            format: '.nodos.zip',
+            profiles: ['realtime', 'dual'],
+            contract:
+              'Studio UI wraps the exact certified OGraf package with nodos.html and one ElectroNode .nosnode preset. Uses effective cropped output dimensions, real-time playback and public data defaults. Only Data → Expose fields become pins; object/array JSON defaults omit internal descendants while internal descriptor values, bindings and Rules remain inside the graphic. Reserved ElectroNode pin names are rejected for exposed fields. No dedicated MCP Nodos export tool or coordinated Nodos controller.',
+            targetRequirements:
+              'RealityHub or the serving host must serve the extracted package and rewrite the relative page URL to an absolute HTTP, HTTPS or file URL. Nodos 1.4 requires an ElectroNode build forwarding data pins through window.nodos.onData. OGraf certification does not verify Nodos engine, RealityHub or live pin changes; test those installed targets separately.',
+            informationalOnly: true,
+          },
           settingsScopes: {
             window: 'Settings & Preferences',
             search:

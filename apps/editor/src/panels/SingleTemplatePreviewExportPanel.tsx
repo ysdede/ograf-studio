@@ -957,7 +957,9 @@ export function SingleTemplatePreviewExportPanel() {
 
   const handleNodosPresetExport = (snapshot: Project, options: NodosPresetOptions) =>
     runExport(() =>
-      exportProjectAsNodosPreset(snapshot, mainCompositionOf(snapshot), options, exportProfile),
+      exportProjectAsNodosPreset(snapshot, mainCompositionOf(snapshot), options, exportProfile, {
+        ownerWindow: ownerDocument.defaultView ?? window,
+      }),
     );
 
   const handleCompatibilityCheck = async () => {
@@ -1666,13 +1668,19 @@ export function SingleTemplatePreviewExportPanel() {
             </button>
             <button
               type="button"
-              title="Export the OGraf package with a Nodos preset that RealityHub can send to Nodos."
+              title={
+                exportProfile.mode === 'non-realtime'
+                  ? 'Select a Real-time or Dual-mode output profile to export a Nodos preset.'
+                  : 'Export the OGraf package with a Nodos preset that RealityHub can send to Nodos.'
+              }
               onClick={() =>
                 setNodosPresetProject(
                   structuredClone({ ...project, mainCompositionId: composition.id }),
                 )
               }
-              disabled={isExporting || isCheckingCompatibility}
+              disabled={
+                isExporting || isCheckingCompatibility || exportProfile.mode === 'non-realtime'
+              }
             >
               Export Nodos preset…
             </button>

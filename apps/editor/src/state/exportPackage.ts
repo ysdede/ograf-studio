@@ -75,11 +75,7 @@ export async function createCertifiedProjectPackage(
   composition: Composition,
   profile?: ExportProfile,
 ): Promise<CertifiedProjectPackage> {
-  const { artifacts, compatibility } = await buildCertifiedArtifacts(
-    project,
-    composition,
-    profile,
-  );
+  const { artifacts, compatibility } = await buildCertifiedArtifacts(project, composition, profile);
   const zip = new JSZip();
   addPackageFiles(zip, artifacts);
   const blob = await zip.generateAsync({ type: 'blob' });
@@ -116,7 +112,10 @@ export async function exportProjectAsNodosPreset(
   composition: Composition,
   options: NodosPresetOptions,
   profile?: ExportProfile,
+  saveOptions: { downloadOnly?: boolean; ownerWindow?: Window } = {},
 ): Promise<ExportZipResult> {
+  if (profile?.mode === 'non-realtime' || (!profile && !project.supportsRealTime))
+    throw new Error('Nodos preset export requires a Real-time or Dual-mode output profile.');
   const { snapshot, snapshotComposition, artifacts, compatibility } = await buildCertifiedArtifacts(
     project,
     composition,
@@ -130,6 +129,7 @@ export async function exportProjectAsNodosPreset(
     blob,
     `${snapshot.name || 'untitled'}${profile?.fileNameSuffix ?? ''}.nodos.zip`,
     NODOS_ZIP_FILE_TYPES,
+    ...(Object.keys(saveOptions).length ? [saveOptions] : []),
   );
   return { ...artifacts, compatibility, saveResult };
 }
