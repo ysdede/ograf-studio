@@ -423,6 +423,9 @@ function controlSchema(
       ...(left.title ? { title: left.title } : {}),
       ...(left.default !== undefined ? { default: left.default } : {}),
       ...(left.gddType === right.gddType && left.gddType ? { gddType: left.gddType } : {}),
+      // GDD color types require their pattern on this object, even when anyOf
+      // carries the individual templates' full schemas and shader ownership.
+      ...(left.pattern === right.pattern && left.pattern ? { pattern: left.pattern } : {}),
       anyOf: [...(Array.isArray(left.anyOf) ? left.anyOf : [left]), right],
     };
     if (left.type === 'object') {
@@ -513,9 +516,11 @@ function controlSchema(
           ...(stateExposure
             ? {
                 allOf: states.map((state) => ({
+                  type: 'object',
+                  properties: {},
                   if: {
                     type: 'object',
-                    properties: { stateId: { const: state.id } },
+                    properties: { stateId: { type: 'string', const: state.id } },
                     required: ['stateId'],
                   },
                   // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
@@ -761,10 +766,11 @@ function operatorReadme(
     ) ?? orderedStates[0];
   const slotId = first?.slotId ?? descriptor.definition.slots[0]?.id;
   const stateId = first?.id ?? null;
-  const data = {
-    ...descriptor.templates.find((template) => template.id === first?.templateId)?.dataDefaults,
-    ...first?.dataDefaults,
-  };
+  const publishedDefaults = publicDefaults as
+    { slots?: Record<string, { data?: Record<string, unknown> }> } | undefined;
+  // Operator examples may only use the published contract. An absent public
+  // default is empty data, never a reason to copy internal template values.
+  const data = publishedDefaults?.slots?.[slotId ?? '']?.data ?? {};
   lines.push(
     '## Data and lifecycle',
     '',
@@ -1522,9 +1528,11 @@ export function buildCoordinatedExportArtifactsWithRuntime(
                 )
                   ? {
                       allOf: states.map((state) => ({
+                        type: 'object',
+                        properties: {},
                         if: {
                           type: 'object',
-                          properties: { stateId: { const: state.id } },
+                          properties: { stateId: { type: 'string', const: state.id } },
                           required: ['stateId'],
                         },
                         // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.

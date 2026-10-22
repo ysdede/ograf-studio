@@ -861,6 +861,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     const state = this.#definition!.states.find((entry) => entry.id === stateId);
     return state
       ? jsonCopy({
+          ...this.#template(state.templateId).descriptor.dataDefaults,
           ...this.#template(state.templateId).dataDefaults,
           ...state.dataDefaults,
           ...this.#retainedData.get(state.id),

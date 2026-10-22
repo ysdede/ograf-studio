@@ -126,4 +126,21 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount ? 1.0 : 0.0)
       ),
     ).toBe(true);
   });
+
+  it('accepts reordered vector object defaults while preserving internal axes', () => {
+    const { composition, layer } = fixture();
+    const offset = composition.dataFields.find(
+      (field) => field.generatedShaderParameter?.name === 'offset',
+    )!;
+    offset.defaultValue = { y: 0.5, x: 0 };
+    offset.properties.find((field) => field.key === 'x')!.exposeToOgraf = false;
+    expect(() => syncCompositionShaderParameterFields(composition)).not.toThrow();
+    expect(offset.defaultValue).toEqual({ x: 0, y: 0.5 });
+    expect(offset.properties.find((field) => field.key === 'x')?.exposeToOgraf).toBe(false);
+    expect(getElementShaderPaint(layer.element)!.parameters.offset).toEqual([0, 0.5]);
+    offset.defaultValue = { y: 0.5, x: 0, z: 1 };
+    expect(() => syncCompositionShaderParameterFields(composition)).toThrow(
+      /outside its declared range/,
+    );
+  });
 });

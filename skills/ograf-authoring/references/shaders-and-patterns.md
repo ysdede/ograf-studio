@@ -60,6 +60,10 @@ Generated fields are publicly exposed by default. Use `update_data_field` with
 `exposeToOgraf:false` (or Data → Fields → Expose to OGraf playout) to keep a control internal.
 Its default, binding, local control, Rules and animation remain intact; public schema and
 external playout updates exclude it. Re-enable with `exposeToOgraf:true`.
+Save/reopen must preserve generated scalar/vector/color defaults and exposure choices. For
+delivery, check public schemas/defaults/examples and exercise both blocked external writes and
+working internal Rules/animation in the actual renderer; see
+[internal-field playback review](./ograf-invariants.md#internal-fields-and-shader-exposure).
 
 ### Keyframes and local loops
 

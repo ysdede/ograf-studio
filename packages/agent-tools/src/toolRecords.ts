@@ -2801,6 +2801,8 @@ export function createOGrafToolRecords(
               'Use exposeToOgraf:false for internal state or shader/effect controls the operator should not receive. get_project retains the complete field definition; revision-checked authoring operations may still change its default or exposure.',
             coordinatedForms:
               'Mixed per-state exposure uses standard conditional schemas. A conditional-aware controller shows the fields for the selected state; the exported runtime enforces each state policy independently of form support.',
+            verification:
+              'After save/reopen, check standalone and coordinated public schemas, defaults and README examples omit internal keys while internal descriptor defaults remain. Test public updates, blocked external writes to internal fields, internal Rule/custom-action writes, shader animation and replay in the actual renderer. Partial object updates must preserve omitted internal descendants; vector object-key ordering must not change shader validation, and merged color schemas must retain their GDD pattern.',
           },
           runtimeCollections: {
             operations: [

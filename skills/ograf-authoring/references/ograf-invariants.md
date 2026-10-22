@@ -173,3 +173,31 @@ After a newer Take/Out/Stop/Clear or reload supersedes a running batch, canceled
 not return. Verify error payloads as well as rejected Promises: a numeric non-success `statusCode`
 can pass structural Devtool checks while the requested graphic never plays. Preserve independent
 validators and distinguish expected admission errors from successful startup.
+
+### Internal fields and shader exposure
+
+For an exposure change, save and reopen the `.ogs`, then export both standalone and coordinated
+packages. Inspect the public manifest schema, action schemas, public defaults and README data
+examples: internal keys must be absent everywhere intended for playout input. Keep their defaults
+inside the graphic for bindings and Rules. Coordinated states sharing a color key must retain
+valid GDD color constraints; schema merging must not drop the color pattern. Reordering `vec2`
+object keys during save/import must not cause false range errors or alter its values, limits or
+exposure choices.
+
+Validate conditional schemas with the official GDD form as well as JSON Schema/Ajv. Strict GDD
+forms need explicit `type:"object"` and `properties:{}` on conditional `allOf` nodes, plus
+`type:"string"` on `stateId` const guards. Switch states in main and custom-action forms, including
+nested selectors: show only the selected state's public controls and remove prior-state values.
+For a local Devtool checkout, use the repository's `scripts/configureDevtoolConditionalForms.mjs`
+integration and rebuild its client. It resolves both main-data and custom-action forms recursively,
+including selected-state defaults, while preserving unrelated values in open schema objects.
+See `docs/guides/devtool-conditional-actions.md` for setup and client refresh.
+
+In the requested external renderer, start from a fresh load and capture the artwork. Update a
+public color/value and confirm its visible result, then attempt an external write to an internal
+field and confirm it cannot change that field. Trigger an authored Rule/custom action that writes
+the same internal field and confirm it still works; sample its shader animation/loop at separated
+times. Follow with partial object updates that omit an intermediate branch containing internal
+descendants: retain their current values, or their internal defaults on first use. Repeat after
+reload and replay so initialization uses the descriptor's internal defaults even if a wrapper
+omits optional defaults. Match visible pixels with data/state evidence and report each separately.

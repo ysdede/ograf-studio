@@ -27,7 +27,14 @@ export function filterExposedData(
       record(previous) ? previous : {},
     ) as Record<string, unknown>;
     for (const [key, child] of Object.entries(branch.properties)) {
-      if (child.exposed) continue;
+      if (child.exposed) {
+        // A partial parent replacement must not remove an omitted branch that
+        // contains internal descendants. Reuse its current structure or fill
+        // its private defaults when no previous branch exists.
+        if (!Object.hasOwn(next, key))
+          next[key] = value(undefined, child, record(previous) ? previous[key] : undefined);
+        continue;
+      }
       if (record(previous) && Object.hasOwn(previous, key)) next[key] = previous[key];
       else if (Object.hasOwn(child, 'defaultValue'))
         next[key] = structuredClone(child.defaultValue);

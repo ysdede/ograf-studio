@@ -791,6 +791,10 @@ When states in a coordinated lane expose different fields, their forms use condi
 Controllers that resolve these conditions show the selected state's fields; the package also
 enforces the exposure policy when receiving external data.
 
+Public updates to part of an object preserve its internal values, including nested branches left
+out of the update. Exported schemas, public defaults and data examples include only exposed fields;
+the graphic retains internal defaults for its own Rules and animation after loading or replaying.
+
 ### Data connections
 
 Use **Data → Connections** to preview a template from JSON or CSV without changing its OGraf

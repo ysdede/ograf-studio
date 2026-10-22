@@ -300,6 +300,155 @@ beforeEach(() => {
   mock.readiness.clear();
 });
 
+describe('exported coordinated field exposure', () => {
+  function source() {
+    const value = descriptor();
+    for (const template of value.templates) {
+      template.descriptor = {
+        ...template.descriptor,
+        dataExposure: { gain: { exposed: false, defaultValue: 0.4 } },
+        dataDefaults: { gain: 0.4 },
+        customActions: [{ id: 'probe', name: 'Probe', durationFrames: 0 }],
+      };
+    }
+    return value;
+  }
+
+  async function exported(renderType: LoadParams['renderType']) {
+    class Exported extends CoordinatedGraphicElement {
+      static transitionDescriptor = source();
+      protected resolveExternalTemplateData(
+        templateId: string,
+        data: Record<string, unknown>,
+        current: Record<string, unknown>,
+      ) {
+        return this.filterPublicTemplateData(templateId, data, current);
+      }
+    }
+    const graphic = new Exported();
+    instances.push(graphic);
+    expect(
+      await graphic.load({
+        renderType,
+        renderCharacteristics: {},
+        data: {
+          slots: { main: { stateId: 'headline', data: { gain: 9, headline: 'Load headline' } } },
+        },
+      }),
+    ).toEqual({ statusCode: 200 });
+    return graphic;
+  }
+
+  it('blocks load/update/take/custom field writes while preserving internal Rules data', async () => {
+    const graphic = await exported('realtime');
+    expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data).toMatchObject({
+      gain: 0.4,
+      headline: 'Load headline',
+    });
+    let local = visible().find((mount) => mount.host.dataset.ografTransitionState === 'headline')!;
+    expect(local.data).toMatchObject({ gain: 0.4, headline: 'Load headline' });
+    expect(
+      await graphic.updateAction({
+        data: { slots: { main: { data: { gain: 8, headline: 'Public update' } } } },
+        skipAnimation: true,
+      }),
+    ).toEqual({ statusCode: 200 });
+    local = visible().find((mount) => mount.host.dataset.ografTransitionState === 'headline')!;
+    expect(local.data).toMatchObject({ gain: 0.4, headline: 'Public update' });
+    local.ruleDataChanged!({ gain: 1.6 }, 2);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.gain).toBe(1.6);
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: {
+          slotId: 'main',
+          actionId: 'probe',
+          data: { gain: 7, headline: 'Custom public' },
+        },
+        skipAnimation: true,
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(local.data).toMatchObject({ gain: 1.6, headline: 'Custom public' });
+    expect(local.customAction).toHaveBeenCalledWith('probe', 0, true);
+    expect(await take(graphic, 'headline', { gain: 6, headline: 'Taken public' }, true)).toEqual({
+      statusCode: 200,
+    });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data).toMatchObject({
+      gain: 1.6,
+      headline: 'Taken public',
+    });
+  });
+
+  it('enforces hidden-field policy during deterministic schedules and backward replay', async () => {
+    const graphic = await exported('non-realtime');
+    expect(
+      await graphic.setActionsSchedule({
+        schedule: [
+          { timestamp: 0, action: { type: 'playAction', params: { skipAnimation: true } } },
+          {
+            timestamp: 100,
+            action: {
+              type: 'updateAction',
+              params: {
+                data: { slots: { main: { data: { gain: 8, headline: 'Updated' } } } },
+                skipAnimation: true,
+              },
+            },
+          },
+          {
+            timestamp: 200,
+            action: {
+              type: 'customAction',
+              params: {
+                id: 'template.action',
+                payload: {
+                  slotId: 'main',
+                  actionId: 'probe',
+                  data: { gain: 7, headline: 'Custom' },
+                },
+                skipAnimation: true,
+              },
+            },
+          },
+          {
+            timestamp: 300,
+            action: {
+              type: 'customAction',
+              params: {
+                id: 'transition.take',
+                payload: {
+                  slotId: 'main',
+                  stateId: 'headline',
+                  data: { gain: 6, headline: 'Taken' },
+                },
+                skipAnimation: true,
+              },
+            },
+          },
+        ],
+      }),
+    ).toEqual({ statusCode: 200 });
+    for (const [timestamp, headline] of [
+      [50, 'Load headline'],
+      [150, 'Updated'],
+      [250, 'Custom'],
+      [350, 'Taken'],
+      [50, 'Load headline'],
+      [350, 'Taken'],
+    ] as const) {
+      expect(await graphic.goToTime({ timestamp })).toEqual({ statusCode: 200 });
+      expect(graphic.getPlayoutSnapshot().slots.main!.current?.data).toMatchObject({
+        gain: 0.4,
+        headline,
+      });
+      expect(
+        visible().find((mount) => mount.host.dataset.ografTransitionState === 'headline')!.data,
+      ).toMatchObject({ gain: 0.4, headline });
+    }
+  });
+});
+
 function dependentDescriptor() {
   const value = descriptor();
   value.definition.slots.find((slot) => slot.id === 'ticker')!.parentSlotId = 'main';
