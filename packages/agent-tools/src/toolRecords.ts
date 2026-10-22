@@ -2794,11 +2794,11 @@ export function createOGrafToolRecords(
             property: 'exposeToOgraf',
             default: true,
             operations: ['add_data_field', 'update_data_field', 'update_component_field'],
-            ui: 'Data > Expose: searchable tree of current-template controls grouped by scene objects, with nested object properties/array items and exposure checkboxes. Effective status accounts for internal parents/items; Data > Fields edits definitions and values.',
+            ui: 'Data > Expose: searchable tree of current-template controls grouped by scene objects, with nested object properties/array items and exposure checkboxes. Object/group checkboxes show all, none or mixed exposure; clicking mixed exposes all. Bulk changes include collapsed/filtered-out descendants and recursively update properties/items. Effective status accounts for internal parents/items; Data > Fields edits definitions and values.',
             semantics:
               'New and legacy fields are public unless explicitly disabled. true exposes a field; false keeps its default, local authoring controls, bindings and Rules available inside the graphic, but removes it from public OGraf schema and external playout updates. Omitting the flag in an update preserves its current value. Applies recursively to object properties; an internal parent hides its subtree and an explicitly internal item schema makes its array internal. Required only affects publicly exposed schema; it never forces an internal field into playout.',
             authoring:
-              'Use exposeToOgraf:false for internal state or shader/effect controls the operator should not receive. get_project retains the complete field definition; revision-checked authoring operations may still change its default or exposure.',
+              'Use exposeToOgraf:false for internal state or shader/effect controls the operator should not receive. get_project retains the complete field definition; revision-checked authoring operations may still change its default or exposure. Individual parent-field toggles retain child choices. For bulk MCP edits, batch the existing field operations and include the intended nested properties/items.',
             coordinatedForms:
               'Mixed per-state exposure uses standard conditional schemas. A conditional-aware controller shows the fields for the selected state; the exported runtime enforces each state policy independently of form support.',
             verification:

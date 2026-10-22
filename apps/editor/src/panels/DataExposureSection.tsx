@@ -4,11 +4,22 @@ import {
   buildDataExposureTree,
   exposureFieldPatch,
   flattenExposureFields,
+  type ExposureFieldNode,
   type ExposureTreeNode,
 } from './dataExposureTree';
 import './DataExposureSection.css';
 
 type ExposureFilter = 'all' | 'exposed' | 'internal';
+type ExposureCheckState = boolean | 'mixed';
+
+function findNode(nodes: ExposureTreeNode[], id: string): ExposureTreeNode | undefined {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const child = findNode(node.children, id);
+    if (child) return child;
+  }
+  return undefined;
+}
 
 function filterTree(
   nodes: ExposureTreeNode[],
@@ -56,6 +67,23 @@ export function DataExposureSection() {
   const updateDataField = useProjectStore((state) => state.updateDataField);
   const tree = useMemo(() => buildDataExposureTree(composition), [composition]);
   const controls = useMemo(() => flattenExposureFields(tree), [tree]);
+  const branchControls = useMemo(() => {
+    const result = new Map<string, ExposureFieldNode[]>();
+    const visit = (nodes: ExposureTreeNode[]) => {
+      for (const node of nodes) {
+        if (node.kind !== 'field') result.set(node.id, flattenExposureFields([node]));
+        visit(node.children);
+      }
+    };
+    visit(tree);
+    return result;
+  }, [tree]);
+  const checkState = (node: ExposureTreeNode): ExposureCheckState => {
+    if (node.kind === 'field') return node.authoredExposed;
+    const descendants = branchControls.get(node.id) ?? [];
+    const count = descendants.filter((field) => field.effectiveExposed).length;
+    return count === 0 ? false : count === descendants.length ? true : 'mixed';
+  };
   const exposedCount = controls.filter((node) => node.effectiveExposed).length;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ExposureFilter>('all');
@@ -88,14 +116,25 @@ export function DataExposureSection() {
       return next;
     });
   const setExposed = (node: ExposureTreeNode, exposed: boolean) => {
-    if (node.kind !== 'field') return;
     // Read the latest field so a nested exposure edit cannot overwrite a concurrent value edit.
     const state = useProjectStore.getState();
+    if (state.activeCompositionId !== composition.id) return;
     const currentComposition = state.project.compositions.find(
       (candidate) => candidate.id === composition.id,
     );
-    const root = currentComposition?.dataFields.find((field) => field.id === node.rootFieldId);
-    if (root) updateDataField(root.id, exposureFieldPatch(root, node.path, exposed));
+    if (!currentComposition) return;
+    if (node.kind === 'field') {
+      const root = currentComposition.dataFields.find((field) => field.id === node.rootFieldId);
+      if (root) updateDataField(root.id, exposureFieldPatch(root, node.path, exposed));
+    } else {
+      // Bulk controls always address the complete branch, independent of the visible filter.
+      const currentNode = findNode(buildDataExposureTree(currentComposition), node.id);
+      if (!currentNode || currentNode.kind === 'field') return;
+      state.setDataFieldsExposure(
+        flattenExposureFields([currentNode]).map((field) => field.rootFieldId),
+        exposed,
+      );
+    }
   };
   const handleKey = (event: KeyboardEvent<HTMLDivElement>, node: ExposureTreeNode) => {
     if (event.target !== event.currentTarget) {
@@ -138,8 +177,7 @@ export function DataExposureSection() {
       case ' ':
       case 'Enter':
         event.preventDefault();
-        if (node.kind === 'field') setExposed(node, !node.authoredExposed);
-        else if (node.children.length && !filtering) toggleExpanded(node.id);
+        setExposed(node, checkState(node) !== true);
         break;
       default:
         return;
@@ -150,7 +188,11 @@ export function DataExposureSection() {
     nodes.map((node) => {
       const expanded = filtering || !collapsed.has(node.id);
       const field = node.kind === 'field' ? node : undefined;
-      const descendants = field ? [] : flattenExposureFields([node]);
+      const descendants = branchControls.get(node.id) ?? [];
+      const checked = checkState(node);
+      const exposedDescendants = descendants.filter((field) => field.effectiveExposed).length;
+      const branchStatus =
+        checked === 'mixed' ? 'Some exposed' : checked ? 'All exposed' : 'Internal';
       const status = !field?.authoredExposed
         ? 'Internal'
         : field.blockedReason === 'parent'
@@ -171,10 +213,10 @@ export function DataExposureSection() {
           key={node.id}
           className="exposure-item"
           role="treeitem"
-          aria-label={field ? `${node.label}, ${status}` : node.label}
+          aria-label={`${node.label}, ${field ? status : branchStatus}`}
           aria-level={depth + 1}
           aria-expanded={node.children.length ? expanded : undefined}
-          aria-checked={field?.authoredExposed}
+          aria-checked={checked}
           tabIndex={activeId === node.id ? 0 : -1}
           ref={(element) => {
             if (element) rowsRef.current.set(node.id, element);
@@ -234,9 +276,25 @@ export function DataExposureSection() {
                 />
               </>
             ) : (
-              <span className="exposure-owner-count">
-                {descendants.filter((field) => field.effectiveExposed).length}/{descendants.length}
-              </span>
+              <>
+                <span className="exposure-owner-count">
+                  {exposedDescendants}/{descendants.length}
+                </span>
+                <input
+                  type="checkbox"
+                  tabIndex={-1}
+                  checked={checked === true}
+                  aria-checked={checked}
+                  aria-label={`Expose all controls in ${node.label} to OGraf playout`}
+                  title={`${checked === true ? 'Hide' : 'Expose'} all ${descendants.length} controls in ${node.label}, including collapsed and filtered controls.`}
+                  ref={(element) => {
+                    if (element) element.indeterminate = checked === 'mixed';
+                  }}
+                  onClick={(event) => event.stopPropagation()}
+                  onFocus={() => setFocusedId(node.id)}
+                  onChange={(event) => setExposed(node, event.target.checked)}
+                />
+              </>
             )}
           </div>
           {expanded && node.children.length > 0 ? (

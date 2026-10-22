@@ -639,6 +639,8 @@ interface ProjectActions {
       >
     >,
   ) => void;
+  /** Expose or hide complete field schemas together as one undoable edit. */
+  setDataFieldsExposure: (fieldIds: readonly string[], exposed: boolean) => void;
   setLayerBindings: (layerId: string, bindings: LayerBinding[]) => void;
   addLayerBinding: (layerId: string) => string | null;
   /** Creates or removes the one field + binding that lets playout fill this layer's content. */
@@ -4948,6 +4950,20 @@ export const useProjectStore = create<ProjectStore>()(
           }
           if (field.generatedShaderParameter) syncCompositionShaderParameterFields(composition);
         }),
+
+      setDataFieldsExposure: (fieldIds, exposed) => {
+        const selected = new Set(fieldIds);
+        if (!selected.size) return;
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const apply = (field: FieldDefinition) => {
+            if ((field.exposeToOgraf !== false) !== exposed) field.exposeToOgraf = exposed;
+            for (const property of field.properties) apply(property);
+            if (field.items) apply(field.items);
+          };
+          for (const field of composition.dataFields) if (selected.has(field.id)) apply(field);
+        });
+      },
 
       setLayerBindings: (layerId, bindings) =>
         set((state) => {

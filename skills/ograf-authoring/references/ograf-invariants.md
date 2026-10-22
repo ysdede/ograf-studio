@@ -180,6 +180,10 @@ validators and distinguish expected admission errors from successful startup.
 and effective exposure status. **Fields** retains definition/value editing. An internal parent
 keeps descendants internal without replacing their authored checkbox choices; disabling an array's
 item schema makes the whole array internal, even when the array's own checkbox is enabled.
+Scene object/group checkboxes show all, none or mixed exposure; clicking mixed exposes all.
+Their bulk changes include collapsed and filtered-out controls, recursively setting properties
+and items. Individual parent-field toggles still preserve authored child choices. MCP bulk edits
+use batches of the existing field operations with the intended nested definitions.
 
 For an exposure change, save and reopen the `.ogs`, then export both standalone and coordinated
 packages. Inspect the public manifest schema, action schemas, public defaults and README data

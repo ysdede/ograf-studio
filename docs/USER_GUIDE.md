@@ -783,8 +783,13 @@ updates. Exposure is enabled by default, including for existing templates. Unche
 field internal: its default value, bindings, Rules, animations and Studio controls remain available.
 **Required** applies only when the field is exposed.
 
+Object and group checkboxes change all their controls together. Checked means all are exposed,
+unchecked means none are exposed, and a mixed checkbox means only some are exposed; clicking a
+mixed checkbox exposes all. These bulk changes include collapsed or filtered-out controls and
+recursively update their object properties and array items.
+
 The tree distinguishes a control's own checkbox from its effective status. An internal parent
-keeps its children internal without changing their individual choices; an internal item schema
+field keeps its children internal without changing their individual choices; an internal item schema
 keeps the whole array internal. Generated shader fields appear in the same tree; hiding one from
 playout does not remove its shader control or animation. Exposure choices are saved in `.ogs`
 and respected by standalone and coordinated exports.
