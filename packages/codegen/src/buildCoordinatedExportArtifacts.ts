@@ -29,7 +29,7 @@ import {
   validatePackageLayout,
   type ExportArtifacts,
 } from './buildExportArtifacts';
-import { compileDataSchema, fieldValueForExport } from './compileDataSchema';
+import { compileDataSchema, fieldValueForExport, publicDataForExport } from './compileDataSchema';
 import { compileDescriptor } from './compileDescriptor';
 import { compileTransitionContentAnimations } from './compileTransitionContentAnimations';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
@@ -117,6 +117,21 @@ function dataDefaults(composition: Composition): Record<string, unknown> {
       fieldValueForExport(field, field.defaultValue),
     ]),
   );
+}
+
+function publicStateDataSchema(
+  state: { templateId: string; dataDefaults?: Record<string, unknown> },
+  templates: Map<string, PackagedComposition>,
+): Record<string, unknown> {
+  const composition = templates.get(state.templateId)!.composition;
+  return {
+    ...compileDataSchema(composition),
+    default: publicDataForExport(composition, {
+      ...dataDefaults(composition),
+      ...state.dataDefaults,
+    }),
+    additionalProperties: false,
+  };
 }
 
 /**
@@ -374,10 +389,21 @@ function controlSchema(
 ): Record<string, unknown> {
   const publicDefaults = {
     slots: Object.fromEntries(
-      Object.entries(defaults.slots).map(([id, value]) => [
-        id,
-        { ...value, stateId: value.stateId ?? '' },
-      ]),
+      Object.entries(defaults.slots).map(([id, value]) => {
+        const state =
+          definition.states.find((state) => state.id === value.stateId) ??
+          definition.states.find((state) => state.slotId === id);
+        return [
+          id,
+          {
+            ...value,
+            stateId: value.stateId ?? '',
+            data: state
+              ? publicDataForExport(templates.get(state.templateId)!.composition, value.data)
+              : value.data,
+          },
+        ];
+      }),
     ),
   };
   function mergeSchema(
@@ -433,6 +459,9 @@ function controlSchema(
   const slots = Object.fromEntries(
     definition.slots.map((slot) => {
       const states = definition.states.filter((state) => state.slotId === slot.id);
+      const stateExposure = states.some((state) =>
+        packagedTemplatesHaveExposure(templates.get(state.templateId)!),
+      );
       const properties: Record<string, unknown> = {};
       for (const state of states) {
         const schema = compileDataSchema(templates.get(state.templateId)!.composition);
@@ -446,6 +475,14 @@ function controlSchema(
             );
         }
       }
+      // Exposure-sensitive keys belong to the selected state's conditional schema. Keeping
+      // their union defaults here would reintroduce a hidden value from another template.
+      if (stateExposure)
+        for (const state of states)
+          for (const key of Object.keys(
+            templates.get(state.templateId)!.descriptor.dataExposure ?? {},
+          ))
+            delete properties[key];
       return [
         slot.id,
         {
@@ -470,9 +507,25 @@ function controlSchema(
               type: 'object',
               title: 'Template data',
               properties,
-              default: defaults.slots[slot.id]!.data,
+              default: publicDefaults.slots[slot.id]!.data,
             },
           },
+          ...(stateExposure
+            ? {
+                allOf: states.map((state) => ({
+                  if: {
+                    type: 'object',
+                    properties: { stateId: { const: state.id } },
+                    required: ['stateId'],
+                  },
+                  // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+                  then: {
+                    type: 'object',
+                    properties: { data: publicStateDataSchema(state, templates) },
+                  },
+                })),
+              }
+            : {}),
           additionalProperties: false,
         },
       ];
@@ -492,6 +545,10 @@ function controlSchema(
     default: publicDefaults,
     additionalProperties: false,
   };
+}
+
+function packagedTemplatesHaveExposure(template: PackagedComposition): boolean {
+  return !!template.descriptor.dataExposure;
 }
 
 interface LaneCommandTargets {
@@ -667,6 +724,7 @@ function laneCommandSchema(
 function operatorReadme(
   descriptor: CompiledTransitionLogicDescriptor,
   commands: ReturnType<typeof coordinatedCommandTargets>,
+  publicDefaults?: unknown,
 ): string {
   const lines = [
     `# ${descriptor.name} — coordinated OGraf graphic`,
@@ -802,7 +860,7 @@ function operatorReadme(
     '',
     '```json',
     JSON.stringify(
-      {
+      publicDefaults ?? {
         slots: Object.fromEntries(
           Object.entries(descriptor.dataDefaults?.slots ?? {}).map(([id, slot]) => [
             id,
@@ -892,6 +950,9 @@ for (const slot of Object.values(exportedTransitionDescriptor.dataDefaults?.slot
 }
 class ExportedCoordinatedGraphic extends CoordinatedGraphicElement {
   static transitionDescriptor = exportedTransitionDescriptor;
+  resolveExternalTemplateData(templateId, data, current) {
+    return this.filterPublicTemplateData(templateId, data, current);
+  }
   resolveTemplateData(templateId, data) {
     return exportedTemplateData(data, exportedDataPaths.templates[templateId]);
   }
@@ -1456,6 +1517,24 @@ export function buildCoordinatedExportArtifactsWithRuntime(
                     },
                   },
                 },
+                ...(states.some((state) =>
+                  packagedTemplatesHaveExposure(packagedTemplates.get(state.templateId)!),
+                )
+                  ? {
+                      allOf: states.map((state) => ({
+                        if: {
+                          type: 'object',
+                          properties: { stateId: { const: state.id } },
+                          required: ['stateId'],
+                        },
+                        // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+                        then: {
+                          type: 'object',
+                          properties: { data: publicStateDataSchema(state, packagedTemplates) },
+                        },
+                      })),
+                    }
+                  : {}),
               },
             };
           }),
@@ -1542,7 +1621,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
   };
   resources.set('README.md', {
     path: 'README.md',
-    data: operatorReadme(transitionDescriptor, commands),
+    data: operatorReadme(transitionDescriptor, commands, manifest.schema?.default),
     base64: false,
     mimeType: 'text/markdown',
   });

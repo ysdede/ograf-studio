@@ -19,6 +19,7 @@ import type {
   TransitionLogicControlData,
   UpdateActionParams,
 } from '@ograf-editor/ograf-types';
+import { filterExposedData } from './dataExposure';
 import {
   clockTimerActionId,
   parseClockTimerActionId,
@@ -197,6 +198,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   #retainedSelection = new Map<string, string>();
   #loadControls: TransitionLogicControlData = { slots: {} };
   #schedule: ScheduledAction[] = [];
+  #externalSchedule = new WeakSet<ScheduledAction>();
   #currentStep: number | undefined;
   #renderType: 'realtime' | 'non-realtime' = 'realtime';
   #epoch = 0;
@@ -249,6 +251,36 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     data: Record<string, unknown>,
   ): Record<string, unknown> {
     return data;
+  }
+
+  /** Exported packages enforce the public field policy; Studio authoring retains all fields. */
+  protected resolveExternalTemplateData(
+    _templateId: string,
+    data: Record<string, unknown>,
+    _current: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return data;
+  }
+
+  protected filterPublicTemplateData(
+    templateId: string,
+    data: Record<string, unknown>,
+    current: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const descriptor = this.transitionDescriptor.templates.find(
+      (template) => template.id === templateId,
+    )?.descriptor;
+    return filterExposedData(data, descriptor?.dataExposure, current) as Record<string, unknown>;
+  }
+
+  #externalStateData(
+    stateId: string | null,
+    data: unknown,
+    current: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const values = dataRecord(data);
+    const state = this.#definition!.states.find((entry) => entry.id === stateId);
+    return state ? this.resolveExternalTemplateData(state.templateId, values, current) : values;
   }
 
   adoptedCallback(): void {
@@ -1388,7 +1420,11 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     return this.#mergeControls({ slots }, this.#descriptor!.dataDefaults);
   }
 
-  #mergeControls(base: TransitionLogicControlData, patch: unknown): TransitionLogicControlData {
+  #mergeControls(
+    base: TransitionLogicControlData,
+    patch: unknown,
+    external = false,
+  ): TransitionLogicControlData {
     if (patch === undefined) return jsonCopy(base);
     if (
       !object(patch) ||
@@ -1404,11 +1440,16 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       const stateId = chosen === '' ? null : chosen;
       this.#validateState(slotId, stateId);
       const before = next.slots[slotId];
+      const previousData = before?.stateId === stateId ? before.data : this.#defaultData(stateId);
       next.slots[slotId] = {
         stateId,
         data: {
-          ...(before?.stateId === stateId ? before.data : this.#defaultData(stateId)),
-          ...(value.data === undefined ? {} : dataRecord(value.data)),
+          ...previousData,
+          ...(value.data === undefined
+            ? {}
+            : external
+              ? this.#externalStateData(stateId, value.data, previousData)
+              : dataRecord(value.data)),
         },
       };
     }
@@ -1419,6 +1460,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     type: ScheduledAction['action']['type'],
     value: unknown,
     controls = this.#controls,
+    external = false,
   ): TransitionLogicControlData {
     if (!object(value)) throw new TypeError('Action parameters must be an object.');
     if (value.skipAnimation !== undefined && typeof value.skipAnimation !== 'boolean')
@@ -1435,7 +1477,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       throw new Error(`Unknown ${type} parameter.`);
     if (type === 'updateAction') {
       if (!object(value.data)) throw new TypeError('updateAction requires data.');
-      return this.#mergeControls(controls, value.data);
+      return this.#mergeControls(controls, value.data, external);
     }
     if (type === 'playAction') {
       for (const key of ['goto', 'delta'])
@@ -1485,14 +1527,18 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#validateState(payload.slotId, stateId);
       if (payload.data !== undefined) dataRecord(payload.data);
       if (value.id === 'transition.take')
-        return this.#mergeControls(controls, {
-          slots: {
-            [payload.slotId]: {
-              stateId,
-              ...(payload.data === undefined ? {} : { data: payload.data }),
+        return this.#mergeControls(
+          controls,
+          {
+            slots: {
+              [payload.slotId]: {
+                stateId,
+                ...(payload.data === undefined ? {} : { data: payload.data }),
+              },
             },
           },
-        });
+          external,
+        );
     }
     return controls;
   }
@@ -1737,7 +1783,13 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       const previous = this.#controls.slots[slotId]!;
       const data = {
         ...(previous.stateId === stateId ? previous.data : this.#defaultData(stateId)),
-        ...(params.data === undefined ? {} : dataRecord(params.data)),
+        ...(params.data === undefined
+          ? {}
+          : this.#externalStateData(
+              stateId,
+              params.data,
+              previous.stateId === stateId ? previous.data : this.#defaultData(stateId),
+            )),
       };
       const resolved = state ? dataRecord(this.resolveTemplateData(state.templateId, data)) : data;
       const requestId = `prepare-${++this.#requestNumber}`;
@@ -2567,7 +2619,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         throw new Error('Invalid coordinated graphic descriptor.');
       this.#definition = prepareTransitionLogicDefinition(this.#descriptor.definition);
       for (const state of this.#definition.states) this.#template(state.templateId);
-      this.#controls = this.#mergeControls(this.#defaultControls(), params.data);
+      this.#controls = this.#mergeControls(this.#defaultControls(), params.data, true);
       this.#loadControls = jsonCopy(this.#controls);
       this.#renderType = params.renderType;
       this.#useClockEpoch =
@@ -2649,8 +2701,8 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     return { statusCode: 200 };
   }
 
-  async #update(params: UpdateActionParams): Promise<ReturnPayload> {
-    const next = this.#validateAction('updateAction', params);
+  async #update(params: UpdateActionParams, external = false): Promise<ReturnPayload> {
+    const next = this.#validateAction('updateAction', params, this.#controls, external);
     const changed = Object.keys(next.slots).filter(
       (id) => JSON.stringify(next.slots[id]) !== JSON.stringify(this.#controls.slots[id]),
     );
@@ -2692,7 +2744,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   }
 
   async updateAction(params: UpdateActionParams): Promise<ReturnPayload> {
-    return this.#action(() => this.#update(params));
+    return this.#action(() => this.#update(params, true));
   }
 
   async #play(params: PlayActionParams): Promise<PlayActionReturnPayload> {
@@ -2781,8 +2833,12 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     return this.#action(() => this.#stop(params));
   }
 
-  async #custom(params: CustomActionParams, waitForCompletion = true): Promise<ReturnPayload> {
-    this.#validateAction('customAction', params);
+  async #custom(
+    params: CustomActionParams,
+    waitForCompletion = true,
+    external = false,
+  ): Promise<ReturnPayload> {
+    this.#validateAction('customAction', params, this.#controls, external);
     if (params.id === 'template.action') {
       const payload = params.payload as {
         slotId: string;
@@ -2807,7 +2863,9 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       if (payload.data) {
         const data = this.resolveTemplateData(template.id, {
           ...selection.data,
-          ...dataRecord(payload.data),
+          ...(external
+            ? this.#externalStateData(selection.stateId, payload.data, selection.data)
+            : dataRecord(payload.data)),
         });
         this.#patchSelectionData(payload.slotId, snapshotKey(selection), data);
         this.#mounts
@@ -2895,7 +2953,15 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     const previous = this.#controls.slots[slotId]!;
     const data = {
       ...(previous.stateId === stateId ? previous.data : this.#defaultData(stateId)),
-      ...(payload.data === undefined ? {} : dataRecord(payload.data)),
+      ...(payload.data === undefined
+        ? {}
+        : external
+          ? this.#externalStateData(
+              stateId,
+              payload.data,
+              previous.stateId === stateId ? previous.data : this.#defaultData(stateId),
+            )
+          : dataRecord(payload.data)),
     };
     if (params.id === 'transition.take') {
       if (previous.stateId && previous.stateId !== stateId)
@@ -2919,7 +2985,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   }
 
   async customAction(params: CustomActionParams): Promise<ReturnPayload> {
-    return this.#action(() => this.#custom(params));
+    return this.#action(() => this.#custom(params, true, true));
   }
 
   async setActionsSchedule(params: SetActionsScheduleParams): Promise<ReturnPayload> {
@@ -2947,8 +3013,9 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         .map(({ entry }) => entry);
       let controls = this.#loadControls;
       for (const entry of ordered)
-        controls = this.#validateAction(entry.action.type, entry.action.params, controls);
+        controls = this.#validateAction(entry.action.type, entry.action.params, controls, true);
       this.#schedule = ordered;
+      this.#externalSchedule = new WeakSet(this.#schedule);
       return { statusCode: 200 };
     });
   }
@@ -2996,7 +3063,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         const value = entry.action.params;
         switch (entry.action.type) {
           case 'updateAction':
-            await this.#update(value as UpdateActionParams);
+            await this.#update(value as UpdateActionParams, this.#externalSchedule.has(entry));
             break;
           case 'playAction':
             await this.#play(value as PlayActionParams);
@@ -3005,7 +3072,11 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             await this.#stop(value as StopActionParams);
             break;
           case 'customAction':
-            await this.#custom(value as CustomActionParams);
+            await this.#custom(
+              value as CustomActionParams,
+              true,
+              this.#externalSchedule.has(entry),
+            );
             break;
         }
       }

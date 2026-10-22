@@ -630,6 +630,7 @@ interface ProjectActions {
         | 'defaultValue'
         | 'defaultTokenId'
         | 'required'
+        | 'exposeToOgraf'
         | 'options'
         | 'constraints'
         | 'fileExtensions'

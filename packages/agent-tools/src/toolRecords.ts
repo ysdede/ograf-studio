@@ -180,7 +180,7 @@ const SHADER_PAINT_CAPABILITIES = {
     declarations:
       'Literal global float/int/bool/vec2/vec3/vec4 constants or object-like #define constants. slider: float/int; color: vec3/vec4; toggle: bool; vector2: vec2.',
     exposure:
-      'Every marked parameter automatically gets an ordinary typed OGraf data field and fill.parameters.NAME or strokePaint.parameters.NAME binding. Identical parameter names in fill and outline remain independent. No separate expose option or manual field creation is needed. Removed symbols remove only unused generated fields; copies get independent fields.',
+      'Every marked parameter automatically gets an ordinary typed data field and fill.parameters.NAME or strokePaint.parameters.NAME binding, exposed to OGraf by default. Identical parameter names in fill and outline remain independent. No pragma expose keyword or manual field creation is needed. Set the generated field exposeToOgraf:false to keep its controls, defaults, bindings and Rules internal while excluding it from public playout data. Removed symbols remove only unused generated fields; copies get independent fields.',
     dataTypes:
       'float: number; int: integer; bool: boolean; vec3/vec4 colors: #rrggbb/#rrggbbaa; vec2: object with numeric x and y properties.',
   },
@@ -2789,7 +2789,19 @@ export function createOGrafToolRecords(
             'object',
             'array',
           ],
-          gdd: 'Every compiled field emits gddType plus operator description, select labels, file extensions, JSON Schema constraints, recursive object properties, and array item schemas when authored.',
+          gdd: 'Every publicly exposed compiled field emits gddType plus operator description, select labels, file extensions, JSON Schema constraints, recursive object properties, and array item schemas when authored.',
+          playoutExposure: {
+            property: 'exposeToOgraf',
+            default: true,
+            operations: ['add_data_field', 'update_data_field', 'update_component_field'],
+            ui: 'Data > Fields: Expose to OGraf playout checkbox beside Required, including generated shader fields.',
+            semantics:
+              'New and legacy fields are public unless explicitly disabled. true exposes a field; false keeps its default, local authoring controls, bindings and Rules available inside the graphic, but removes it from public OGraf schema and external playout updates. Omitting the flag in an update preserves its current value. Applies recursively to object properties; an internal parent hides its subtree and an explicitly internal item schema makes its array internal. Required only affects publicly exposed schema; it never forces an internal field into playout.',
+            authoring:
+              'Use exposeToOgraf:false for internal state or shader/effect controls the operator should not receive. get_project retains the complete field definition; revision-checked authoring operations may still change its default or exposure.',
+            coordinatedForms:
+              'Mixed per-state exposure uses standard conditional schemas. A conditional-aware controller shows the fields for the selected state; the exported runtime enforces each state policy independently of form support.',
+          },
           runtimeCollections: {
             operations: [
               'create_runtime_collection',

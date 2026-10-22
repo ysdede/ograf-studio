@@ -773,6 +773,24 @@ double-click fires only the double-click rule. Playout triggers, delays, and tra
 exactly in non-real-time scheduled rendering; pointer events do not, so use a playout custom action
 for a deterministic or remote trigger.
 
+### Data fields
+
+In **Data → Fields**, the **OGraf** checkbox beside **Req.** decides whether a field
+appears in the exported graphic's public data schema and accepts external playout updates. It is
+enabled by default, including for existing templates. Uncheck it to keep a field internal: its
+default value, bindings, Rules and Studio controls remain available. **Required** applies only
+when the field is exposed.
+
+The choice also applies to nested object properties and array items. An internal parent keeps its
+children internal; an internal item schema keeps the whole array internal. Generated shader
+fields have the same exposure checkbox; hiding one from
+playout does not remove its shader control or animation. Exposure choices are saved in `.ogs`
+and respected by standalone and coordinated exports.
+An explicit template-level exposure choice is preserved when its field inherits a shared control's value.
+When states in a coordinated lane expose different fields, their forms use conditional schemas.
+Controllers that resolve these conditions show the selected state's fields; the package also
+enforces the exposure policy when receiving external data.
+
 ### Data connections
 
 Use **Data → Connections** to preview a template from JSON or CSV without changing its OGraf
@@ -1314,6 +1332,8 @@ Every marked symbol gets a normal field in **Data** and a `fill.parameters.NAME`
 hexadecimal RGB/RGBA strings in OGraf data; vectors use `{ "x": 0, "y": 0 }`. Control edits and
 field defaults stay synchronized. Field keys and labels may be renamed; change the source pragma
 to change a field's type, limits, or presence. Duplicated objects get independent shader fields.
+Uncheck the generated field's **Expose to OGraf playout** option to keep it internal while
+retaining the shader control, default, bindings, Rules and animation.
 Changing to Shader detaches incompatible whole-fill and gradient-stop bindings while keeping
 their data fields and Brand Kit tokens available.
 Text outline parameters use `strokePaint.parameters.NAME` and independent fields, so the same

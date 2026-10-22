@@ -1526,6 +1526,8 @@ export interface FieldDefinition {
     paintSlot?: ShaderPaintSlot;
   };
   required: boolean;
+  /** False keeps this field internal to Studio/Rules; omitted means exposed for older sources. */
+  exposeToOgraf?: boolean;
   /** Ordered values/labels for select and select-multiple controls. */
   options: FieldOption[];
   /** JSON Schema validation communicated to playout/operator form builders. */
@@ -1547,6 +1549,8 @@ export interface FieldSchemaInput {
   fieldType: FieldType;
   defaultValue?: FieldValue;
   required?: boolean;
+  /** Final playout exposure switch; omitted retains the backwards-compatible exposed behavior. */
+  exposeToOgraf?: boolean;
   options?: FieldOption[];
   constraints?: FieldConstraints;
   fileExtensions?: string[];

@@ -319,18 +319,20 @@ offset and opacity are in 0..1. Use a `gradient` data field for the complete pai
 field for `fill.stops[N].color`. Animate an existing stop position through `set_property_key`,
 `set_property_track`, or `stagger_property_track` with property `fill.stops[N].offset`.
 
-For one or more data bindings on a layer, call `set_layer_bindings` with an ordered `bindings`
-array. Each entry accepts `{fieldId,targetProperty}` or `{fieldKey,targetProperty}`; do not guess
-target-property names, and do not repeat one target property. The legacy `set_layer_binding` replaces
-all rows. Designer element/effect edits synchronize bound defaults or mapped values while preserving links.
-`update_data_field` accepts `fieldId` or unique `fieldKey` and can change key, label, default, and
-required state in place. It can also change `fieldType`, operator `description`, ordered
-`options: [{value,label}]`, `fileExtensions`, and `constraints` (`minLength`, `maxLength`, `minimum`,
-`maximum`, `pattern`, `step`, `minItems`, `maxItems`). `object` fields use recursive `properties`;
-`array` fields use one recursive `items` schema. Supported enriched scalar types include integer,
-duration-ms, percentage, file-path, select, and select-multiple. Compiled fields emit official GDD
-hints (`gddType`/`gddOptions`) plus recursive JSON Schema; select-multiple defaults are string arrays.
-Prefer `maxLength` on every operator-editable on-air text leaf.
+`set_layer_bindings` takes ordered `{fieldId,targetProperty}` or `{fieldKey,targetProperty}` rows;
+use declared targets once each. Legacy `set_layer_binding` replaces all rows. Designer edits
+synchronize bound defaults/mappings while preserving links.
+`update_data_field` addresses `fieldId` or unique `fieldKey`, updating key/label/default/required.
+`exposeToOgraf:false` retains defaults/bindings/Rules internally, excluding public schema/external
+updates. Defaults true; omitted updates preserve it. Works on nested properties/items and
+shader/component fields. Hidden parents/items hide subtrees/arrays; Required is public-only.
+See `bindings.playoutExposure` for full semantics.
+
+Also accepts `fieldType`, `description`, ordered `options:[{value,label}]`, `fileExtensions` and
+`constraints:{minLength,maxLength,minimum,maximum,pattern,step,minItems,maxItems}`. Object `properties`
+and array `items` recurse. Scalars include integer, duration-ms, percentage, file-path, select and
+select-multiple (string-array defaults). Public fields emit GDD hints and JSON Schema. Prefer
+`maxLength` on operator-editable text leaves.
 `remove_data_field` refuses to orphan bindings and names their layers; `force: true` clears those
 bindings atomically and reports them in `summary.clearedBindings`.
 

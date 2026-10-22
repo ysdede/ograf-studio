@@ -537,6 +537,7 @@ export function createFieldDefinitionFromInput(input: FieldSchemaInput): FieldDe
     label: input.label ?? input.key,
     description: input.description ?? '',
     required: input.required ?? false,
+    ...(input.exposeToOgraf !== undefined ? { exposeToOgraf: input.exposeToOgraf } : {}),
     options,
     constraints: input.constraints ?? defaultConstraintsForFieldType(input.fieldType),
     fileExtensions: input.fileExtensions ?? [],

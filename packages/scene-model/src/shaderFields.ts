@@ -194,18 +194,23 @@ function syncShaderPaintSlotFields(
     field.options = [];
     field.fileExtensions = [];
     field.items = null;
+    const previousExposure = new Map(
+      field.properties.map((property) => [property.key, property.exposeToOgraf]),
+    );
     field.properties =
       definition.control === 'vector2'
-        ? ['x', 'y'].map((axis, index) =>
-            createFieldDefinition('number', {
+        ? ['x', 'y'].map((axis, index) => {
+            const exposeToOgraf = previousExposure.get(axis);
+            return createFieldDefinition('number', {
               id: `${field!.id}:${axis}`,
               key: axis,
               label: axis.toUpperCase(),
               required: true,
               defaultValue: (value as number[])[index]!,
               constraints: parameterConstraints(definition),
-            }),
-          )
+              ...(exposeToOgraf !== undefined ? { exposeToOgraf } : {}),
+            });
+          })
         : [];
     if (definition.control === 'vector2' || definition.control === 'color') field.constraints = {};
     field.generatedShaderParameter = {

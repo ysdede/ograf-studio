@@ -9,6 +9,7 @@ import {
   defaultOptionsForFieldType,
   defaultValueForFieldType,
   isGradientPaint,
+  isFieldExposedToOgraf,
   type FieldConstraints,
   type FieldDefinition,
   type GradientPaint,
@@ -80,7 +81,8 @@ const DATA_TABS: Array<{ id: DataTab; label: string; intro: string }> = [
   {
     id: 'fields',
     label: 'Fields',
-    intro: 'Values playout fills in, such as names and scores. Test values preview them here.',
+    intro:
+      'Values used by bindings and Rules. Check OGraf to expose a field to playout; unchecked fields stay internal.',
   },
   {
     id: 'lists',
@@ -214,6 +216,9 @@ export function DataPanel() {
                       <th>Type</th>
                       <th>Default</th>
                       <th>Req.</th>
+                      <th title="Final control over which fields are exposed to OGraf playout">
+                        OGraf
+                      </th>
                       <th />
                     </tr>
                   </thead>
@@ -302,6 +307,17 @@ export function DataPanel() {
                               }
                             />
                           </td>
+                          <td className="data-table-checkbox-cell">
+                            <input
+                              type="checkbox"
+                              aria-label={`Expose ${field.label || field.key} to OGraf playout`}
+                              title="Uncheck to keep this field and its bindings internal while omitting it from the OGraf playout data form."
+                              checked={isFieldExposedToOgraf(field)}
+                              onChange={(event) =>
+                                updateDataField(field.id, { exposeToOgraf: event.target.checked })
+                              }
+                            />
+                          </td>
                           <td>
                             <button
                               type="button"
@@ -319,7 +335,7 @@ export function DataPanel() {
                           </td>
                         </tr>
                         <tr className="data-field-details-row">
-                          <td colSpan={6}>
+                          <td colSpan={7}>
                             {field.generatedShaderParameter ? (
                               <p className="inspector-hint">
                                 Defined by #pragma ograf {field.generatedShaderParameter.name}. Edit
@@ -773,6 +789,7 @@ function resetFieldType(field: FieldDefinition, type: FieldType): FieldDefinitio
     label: field.label,
     description: field.description,
     required: field.required,
+    ...(field.exposeToOgraf !== undefined ? { exposeToOgraf: field.exposeToOgraf } : {}),
   });
 }
 
@@ -857,6 +874,18 @@ function FieldSchemaEditor({
                   checked={property.required}
                   onChange={(event) =>
                     replace(property.id, { ...property, required: event.target.checked })
+                  }
+                />
+              </label>
+              <label>
+                <span>OGraf</span>
+                <input
+                  type="checkbox"
+                  aria-label={`Expose ${property.label || property.key} to OGraf playout`}
+                  title="This property is exposed only when it and its parent field are checked."
+                  checked={isFieldExposedToOgraf(property)}
+                  onChange={(event) =>
+                    replace(property.id, { ...property, exposeToOgraf: event.target.checked })
                   }
                 />
               </label>

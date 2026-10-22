@@ -675,6 +675,7 @@ export type AuthoringOperation =
       description?: string;
       defaultValue?: FieldValue;
       required?: boolean;
+      exposeToOgraf?: boolean;
       options?: FieldOption[];
       constraints?: FieldConstraints;
       fileExtensions?: string[];
@@ -692,6 +693,7 @@ export type AuthoringOperation =
       description?: string;
       defaultValue?: FieldValue;
       required?: boolean;
+      exposeToOgraf?: boolean;
       options?: FieldOption[];
       constraints?: FieldConstraints;
       fileExtensions?: string[];

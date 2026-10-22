@@ -7,6 +7,63 @@ import {
   type FieldType,
   type FieldValue,
 } from '@ograf-editor/scene-model';
+import type { CompiledDataExposure } from '@ograf-editor/ograf-types';
+
+export function fieldExposedToOgraf(field: FieldDefinition): boolean {
+  return (
+    field.exposeToOgraf !== false &&
+    !(field.type === 'array' && field.items && field.items.exposeToOgraf === false)
+  );
+}
+
+/** Keep public defaults as selective as their property schema. */
+export function publicFieldValueForExport(field: FieldDefinition, value: FieldValue): FieldValue {
+  const result = fieldValueForExport(field, value);
+  if (field.type === 'array' && field.items && Array.isArray(result))
+    return result.map((item) => publicFieldValueForExport(field.items!, item));
+  if (field.type === 'object' && result && typeof result === 'object' && !Array.isArray(result)) {
+    const values = result as Record<string, FieldValue>;
+    for (const child of field.properties) {
+      if (!fieldExposedToOgraf(child)) delete values[child.key];
+      else if (Object.hasOwn(values, child.key))
+        values[child.key] = publicFieldValueForExport(child, values[child.key]!);
+    }
+  }
+  return result;
+}
+
+export function compileDataExposure(
+  fields: readonly FieldDefinition[],
+): Record<string, CompiledDataExposure> | undefined {
+  const policy = (field: FieldDefinition): CompiledDataExposure | undefined => {
+    if (!fieldExposedToOgraf(field))
+      return { exposed: false, defaultValue: fieldValueForExport(field, field.defaultValue) };
+    const properties = field.type === 'object' ? compileDataExposure(field.properties) : undefined;
+    const items = field.type === 'array' && field.items ? policy(field.items) : undefined;
+    return properties || items
+      ? { exposed: true, ...(properties ? { properties } : {}), ...(items ? { items } : {}) }
+      : undefined;
+  };
+  const entries = fields.flatMap((field) => {
+    const value = policy(field);
+    return value ? [[field.key, value] as const] : [];
+  });
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+export function publicDataForExport(
+  composition: Composition,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  const fields = compositionWithShaderParameterFields(composition).dataFields;
+  const result = structuredClone(data);
+  for (const field of fields) {
+    if (!fieldExposedToOgraf(field)) delete result[field.key];
+    else if (Object.hasOwn(result, field.key))
+      result[field.key] = publicFieldValueForExport(field, result[field.key] as FieldValue);
+  }
+  return result;
+}
 
 export interface JSONSchemaProperty {
   type: 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array';
@@ -124,7 +181,7 @@ function propertyFor(field: FieldDefinition): JSONSchemaProperty {
   const property: JSONSchemaProperty = {
     type: schemaTypeFor(field.type),
     title: field.label,
-    default: fieldValueForExport(field, field.defaultValue),
+    default: publicFieldValueForExport(field, field.defaultValue),
     gddType: gddTypeFor(field.type),
   };
   if (field.description.trim()) property.description = field.description.trim();
@@ -176,10 +233,10 @@ function propertyFor(field: FieldDefinition): JSONSchemaProperty {
   }
   if (field.type === 'object') {
     property.properties = Object.fromEntries(
-      field.properties.map((child) => [child.key, propertyFor(child)]),
+      field.properties.filter(fieldExposedToOgraf).map((child) => [child.key, propertyFor(child)]),
     );
     property.required = field.properties
-      .filter((child) => child.required)
+      .filter((child) => fieldExposedToOgraf(child) && child.required)
       .map((child) => child.key);
   }
   if (field.type === 'array' && field.items) {
@@ -194,6 +251,7 @@ export function compileDataSchema(composition: Composition): DataJSONSchema {
   const properties: Record<string, JSONSchemaProperty> = {};
   const required: string[] = [];
   for (const field of composition.dataFields) {
+    if (!fieldExposedToOgraf(field)) continue;
     properties[field.key] = propertyFor(field);
     if (field.required) required.push(field.key);
   }

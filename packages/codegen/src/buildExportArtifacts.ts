@@ -14,6 +14,7 @@ import {
 import { validateManifest, validateProject } from '@ograf-editor/validation';
 import { assembleManifest } from './assembleManifest';
 import { compileDescriptor } from './compileDescriptor';
+import { compileDataExposure, fieldValueForExport } from './compileDataSchema';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
 import { RUNTIME_DEPENDENCY_LICENSES } from './runtimeLicenses';
 
@@ -130,6 +131,7 @@ function exportedData(data) {
 }
 class ExportedGraphic extends GraphicElement {
   static descriptor = exportedDescriptor;
+  resolveExternalData(data, current) { return exportedData(this.filterPublicData(data, current)); }
   load(params) { return super.load({ ...params, data: exportedData(params?.data) }); }
   updateAction(params) { return super.updateAction({ ...params, data: exportedData(params?.data) }); }
   setActionsSchedule(params) {
@@ -138,6 +140,7 @@ class ExportedGraphic extends GraphicElement {
     ) : params?.schedule });
   }
 }
+if (exportedDescriptor.dataDefaults) exportedDescriptor.dataDefaults = exportedData(exportedDescriptor.dataDefaults);
 export default ExportedGraphic;
 `;
 }
@@ -365,6 +368,17 @@ export function packageDescriptorResources(
       if (field)
         field.defaultValue = packageBoundValue(field.defaultValue, binding.sourcePath ?? []);
     }
+  }
+  if (packaged.dataExposure) {
+    packaged.sourceDataFields = structuredClone(packagedComposition.dataFields);
+    packaged.dataExposure =
+      compileDataExposure(packagedComposition.dataFields) ?? packaged.dataExposure;
+    packaged.dataDefaults = Object.fromEntries(
+      packagedComposition.dataFields.map((field) => [
+        field.key,
+        fieldValueForExport(field, field.defaultValue),
+      ]),
+    );
   }
   return {
     descriptor: packaged,

@@ -3101,6 +3101,9 @@ export function applyAuthoringOperations(
           description: operation.description ?? '',
           ...(operation.defaultValue !== undefined ? { defaultValue: operation.defaultValue } : {}),
           required: operation.required ?? false,
+          ...(operation.exposeToOgraf !== undefined
+            ? { exposeToOgraf: operation.exposeToOgraf }
+            : {}),
           ...(operation.options ? { options: operation.options } : {}),
           ...(operation.constraints ? { constraints: operation.constraints } : {}),
           ...(operation.fileExtensions ? { fileExtensions: operation.fileExtensions } : {}),
@@ -3196,6 +3199,7 @@ export function applyAuthoringOperations(
           }
         }
         if (operation.required !== undefined) field.required = operation.required;
+        if (operation.exposeToOgraf !== undefined) field.exposeToOgraf = operation.exposeToOgraf;
         if (operation.defaultTokenId !== undefined)
           bindFieldDefaultToken(composition, field, operation.defaultTokenId);
         else if (operation.defaultValue !== undefined || operation.fieldType !== undefined)

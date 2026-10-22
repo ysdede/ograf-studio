@@ -20,6 +20,7 @@ import type {
   GradientPaint,
   MediaCue,
   RendererPluginSnapshot,
+  FieldDefinition,
 } from '@ograf-editor/scene-model';
 
 export interface CompiledLayerBinding {
@@ -178,6 +179,14 @@ export interface CompiledCustomActionRef {
   durationFrames: number;
 }
 
+/** Only branches containing internal fields need an external-input policy. */
+export interface CompiledDataExposure {
+  exposed: boolean;
+  defaultValue?: unknown;
+  properties?: Record<string, CompiledDataExposure>;
+  items?: CompiledDataExposure;
+}
+
 /** A flattened, runtime-ready representation of a Composition — what `GraphicElement` interprets. */
 export interface CompiledGraphicDescriptor {
   width: number;
@@ -187,6 +196,11 @@ export interface CompiledGraphicDescriptor {
   frameRate: number;
   updateTransitionFrames?: number;
   updateInterruption?: 'queue' | 'replace';
+  dataExposure?: Record<string, CompiledDataExposure>;
+  /** Includes internal defaults omitted from the public OGraf controller schema. */
+  dataDefaults?: Record<string, unknown>;
+  /** Editable field identity/ownership retained for package recovery, outside public GDD. */
+  sourceDataFields?: FieldDefinition[];
   fonts?: CompiledFontResource[];
   rendererPlugins?: Array<RendererPluginSnapshot & { moduleUrl?: string }>;
   mediaCues?: MediaCue[];

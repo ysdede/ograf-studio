@@ -1,4 +1,5 @@
 import { applyLayerEffectsFilter } from './effectCompositing';
+import { filterExposedData } from './dataExposure';
 import { compositionHasBackdropBlur, setCompositionBackdropRoot } from './backdropEffectRendering';
 import {
   GRAPHIC_ERROR_STATUS_CODE,
@@ -247,6 +248,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #pressedLayers = new Set<string>();
   #disposeRulePointer: (() => void) | null = null;
   #schedule: ScheduledAction[] = [];
+  #externalSchedule = new WeakSet<ScheduledAction>();
   /** Snapshot of `#lastData` taken when `setActionsSchedule` is called — the baseline `goToTime`
    * replays scheduled `updateAction` entries on top of, so scrubbing backward past a scheduled
    * update correctly reverts keys that update doesn't touch, instead of leaving them stuck. */
@@ -1709,6 +1711,15 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     }
   }
 
+  /** Package subclasses enforce public data access; Studio keeps local fields editable. */
+  protected resolveExternalData(data: unknown, _current: Record<string, unknown>): unknown {
+    return data;
+  }
+
+  protected filterPublicData(data: unknown, current: Record<string, unknown>): unknown {
+    return filterExposedData(data, this.descriptor.dataExposure, current);
+  }
+
   #applyData(data: unknown, depth = 0): void {
     if (!data || typeof data !== 'object') return;
     const previousData = this.#lastData;
@@ -1906,7 +1917,12 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#renderType = params.renderType;
       this.#loopPlayback.clear();
       if (!this.#timeline) this.#buildDom();
-      this.#replaceData(params.data);
+      const defaults = this.descriptor.dataDefaults ?? {};
+      const externalData = this.resolveExternalData(params.data, defaults);
+      this.#replaceData({
+        ...defaults,
+        ...(externalData && typeof externalData === 'object' ? externalData : {}),
+      });
       this.#remountAnimatedCanvasContent();
       this.#setContentRenderingMode();
       this.#renderAnimatedContentAt(0);
@@ -1979,6 +1995,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   ): Promise<ReturnPayload | undefined> {
     try {
       await this.#awaitContentReady();
+      params = { ...params, data: this.resolveExternalData(params.data, this.#lastData) };
       if (params.data && typeof params.data === 'object') {
         this.#validateShaderData({
           ...this.#lastData,
@@ -2140,7 +2157,14 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   async customAction(params: CustomActionParams): Promise<ReturnPayload | undefined> {
-    return this.#serializeOperation(() => this.#customActionUnlocked(params));
+    return this.#serializeOperation(() =>
+      this.#customActionUnlocked({
+        ...params,
+        payload: params.id.startsWith('loop.')
+          ? params.payload
+          : this.resolveExternalData(params.payload, this.#lastData),
+      }),
+    );
   }
 
   async #customActionUnlocked(
@@ -2642,7 +2666,25 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           (scheduled.timestamp * this.descriptor.frameRate) / 1000,
         );
       }
-      const { type, params } = scheduled.action;
+      const { type } = scheduled.action;
+      const originalParams = scheduled.action.params;
+      const params = this.#externalSchedule.has(scheduled)
+        ? type === 'updateAction'
+          ? {
+              ...(originalParams as UpdateActionParams),
+              data: this.resolveExternalData((originalParams as UpdateActionParams).data, data),
+            }
+          : type === 'customAction' &&
+              !(originalParams as CustomActionParams).id.startsWith('loop.')
+            ? {
+                ...(originalParams as CustomActionParams),
+                payload: this.resolveExternalData(
+                  (originalParams as CustomActionParams).payload,
+                  data,
+                ),
+              }
+            : originalParams
+        : originalParams;
       if (type === 'updateAction') {
         const updateParams = params as UpdateActionParams;
         if (updateParams.data && typeof updateParams.data === 'object') {
@@ -3066,6 +3108,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   ): Promise<ReturnPayload | undefined> {
     try {
       this.#schedule = [...params.schedule].sort((a, b) => a.timestamp - b.timestamp);
+      this.#externalSchedule = new WeakSet(this.#schedule);
       this.#clearChartAnimationFrames();
       this.#scheduleBaseData = { ...this.#lastData };
       if (this.#schedule.length === 0) {
