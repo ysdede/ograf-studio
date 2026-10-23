@@ -9,6 +9,7 @@ import { createOGrafToolRecords } from '@ograf-editor/agent-tools';
 import { ChatAgentController } from './agent/chatAgent';
 import { installEmbeddedEditor, installStaticEditor } from './staticEditor';
 import { installStudioWorkspacePreferences } from './studioWorkspacePreferences';
+import { NodosPresetHost } from './nodos/nodosPresets';
 
 export interface OGrafAuthoringHostOptions {
   workspaceRoot?: string;
@@ -29,6 +30,10 @@ export function createOGrafAuthoringHost(options: OGrafAuthoringHostOptions = {}
     bridge.sendChatEvent(event),
   );
   bridge.setChatController(chat);
+  const nodosPresets = new NodosPresetHost(httpServer);
+  nodosPresets.install(app);
+  bridge.setNodosPresetHost(nodosPresets);
+  httpServer.on('close', () => nodosPresets.close());
 
   app.post('/mcp', async (request: Request, response: Response) => {
     const releaseExternal = chat.beginExternalRequest();

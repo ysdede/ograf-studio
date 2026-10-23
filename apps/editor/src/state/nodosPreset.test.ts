@@ -1,8 +1,6 @@
-import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createFieldDefinition, createProject } from '@ograf-editor/scene-model';
 import {
-  addNodosPresetFiles,
   buildNodosPresetDefinition,
   buildNodosRendererPage,
   NODOS_ELECTRONODE_CLASS,
@@ -27,14 +25,11 @@ describe('Nodos preset', () => {
   });
 
   it('defines an ElectroNode preset that loads the renderer page at the composition size', () => {
-    const definition = buildNodosPresetDefinition(composition(), {
+    const preset = buildNodosPresetDefinition(composition(), {
       displayName: 'Lower Third',
       category: 'OGraf|News',
     });
-    expect(definition.nodes).toHaveLength(1);
-    const preset = definition.nodes[0]!;
-    expect(preset.class_name).toBe('ograf.Lower_Third');
-    expect(preset.kind).toBe('Preset');
+    expect(preset.name).toBe('ograf.Lower_Third');
     expect(preset.menu_info).toEqual({ display_name: 'Lower Third', category: 'OGraf|News' });
     expect(preset.node.class_name).toBe(NODOS_ELECTRONODE_CLASS);
     expect(preset.node.display_name).toBe('Lower Third');
@@ -63,7 +58,7 @@ describe('Nodos preset', () => {
     const pins = buildNodosPresetDefinition(main, {
       displayName: 'News',
       category: 'OGraf',
-    }).nodes[0]!.node.pins.slice(4);
+    }).node.pins.slice(4);
     expect(pins).toEqual([
       {
         name: 'headline',
@@ -118,19 +113,5 @@ describe('Nodos preset', () => {
     expect(page).toContain('"headline":"\\u003c/script>\\u003cb>"');
     expect(page).not.toContain('</script><b>');
     expect(page).toContain('graphic.playAction({ delta: 1 })');
-  });
-
-  it('adds the renderer page and the node definition file to the package', async () => {
-    const zip = new JSZip();
-    addNodosPresetFiles(zip, 'News', composition(), {
-      displayName: 'Lower Third',
-      category: 'OGraf',
-    });
-    expect(Object.keys(zip.files).sort()).toEqual([
-      NODOS_RENDERER_PAGE,
-      'ograf.Lower_Third.nosnode',
-    ]);
-    const definition = JSON.parse(await zip.file('ograf.Lower_Third.nosnode')!.async('string'));
-    expect(definition.nodes[0].node.pins[0].data).toBe(NODOS_RENDERER_PAGE);
   });
 });

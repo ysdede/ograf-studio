@@ -1,4 +1,3 @@
-import type JSZip from 'jszip';
 import {
   compositionWithShaderParameterFields,
   getCompositionOutputRect,
@@ -10,7 +9,7 @@ import {
 import { fieldExposedToOgraf, publicDataForExport } from '@ograf-editor/codegen';
 import { resolvePreviewDataRecord } from './previewData';
 
-/** The page in a Nodos preset package that plays the graphic. The preset's URL names it relative to the package. */
+/** The page in a preset's files that plays the graphic. The preset's URL names it relative to the files. */
 export const NODOS_RENDERER_PAGE = 'nodos.html';
 
 /** The Nodos node class that renders a web page as a texture. */
@@ -25,6 +24,9 @@ export const NODOS_ELECTRONODE_PINS = [
   'ShowPreview',
   'Output',
 ];
+
+/** A file the preset's page needs, as Studio's server serves it to Nodos. */
+export type NodosPackageFile = { path: string; base64: string };
 
 export type NodosPresetOptions = {
   /** The name in the Nodos node menu. */
@@ -115,10 +117,10 @@ function fieldPin(field: FieldDefinition, value: FieldValue) {
 }
 
 /**
- * A Nodos node definition file holding one preset: an ElectroNode that loads the package's renderer page at the
- * composition's output size and frame rate, with one pin per exposed field holding its public default. URL is relative to the package;
- * whoever serves the package (RealityHub) makes it absolute before sending the preset to Nodos, since ElectroNode
- * only loads absolute HTTP, HTTPS and file URLs.
+ * A Nodos preset definition, as Nodos takes it in a SetNodePresetsRequest: an ElectroNode that loads the renderer page
+ * at the composition's output size and frame rate, with one pin per exposed field holding its public default. URL is
+ * relative to the preset's files; Studio's server, which serves them, makes it absolute before sending the preset,
+ * since ElectroNode only loads absolute HTTP, HTTPS and file URLs.
  */
 export function buildNodosPresetDefinition(composition: Composition, options: NodosPresetOptions) {
   composition = publicNodosComposition(composition);
@@ -131,24 +133,19 @@ export function buildNodosPresetDefinition(composition: Composition, options: No
     data,
   });
   return {
-    nodes: [
-      {
-        class_name: nodosPresetName(options.displayName),
-        kind: 'Preset',
-        menu_info: { display_name: options.displayName, category: options.category },
-        node: {
-          class_name: NODOS_ELECTRONODE_CLASS,
-          display_name: options.displayName,
-          pins: [
-            pin('URL', 'string', NODOS_RENDERER_PAGE),
-            pin('Width', 'uint', Math.round(output.width)),
-            pin('Height', 'uint', Math.round(output.height)),
-            pin('FrameRate', 'uint', Math.round(composition.frameRate)),
-            ...composition.dataFields.map((field) => fieldPin(field, defaults[field.key] ?? null)),
-          ],
-        },
-      },
-    ],
+    name: nodosPresetName(options.displayName),
+    menu_info: { display_name: options.displayName, category: options.category },
+    node: {
+      class_name: NODOS_ELECTRONODE_CLASS,
+      display_name: options.displayName,
+      pins: [
+        pin('URL', 'string', NODOS_RENDERER_PAGE),
+        pin('Width', 'uint', Math.round(output.width)),
+        pin('Height', 'uint', Math.round(output.height)),
+        pin('FrameRate', 'uint', Math.round(composition.frameRate)),
+        ...composition.dataFields.map((field) => fieldPin(field, defaults[field.key] ?? null)),
+      ],
+    },
   };
 }
 
@@ -235,18 +232,4 @@ export function buildNodosRendererPage(title: string, composition: Composition):
   </body>
 </html>
 `;
-}
-
-/** Adds the renderer page and the Nodos preset definition beside an OGraf package's files in `zip`. */
-export function addNodosPresetFiles(
-  zip: JSZip,
-  title: string,
-  composition: Composition,
-  options: NodosPresetOptions,
-): void {
-  zip.file(NODOS_RENDERER_PAGE, buildNodosRendererPage(title, composition));
-  zip.file(
-    `${nodosPresetName(options.displayName)}.nosnode`,
-    JSON.stringify(buildNodosPresetDefinition(composition, options), null, 2),
-  );
 }

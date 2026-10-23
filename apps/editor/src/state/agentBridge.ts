@@ -1,6 +1,7 @@
 import { useAgentReviewStore, type AgentAuthoringProposal } from './agentReviewStore';
 export { useAgentReviewStore, type AgentAuthoringProposal } from './agentReviewStore';
 import { useEffect } from 'react';
+import type { NodosPackageFile } from './nodosPreset';
 import type { AgentAreaReference } from '@ograf-editor/agent-tools/chat-references';
 import type { LivePlayoutRequest } from '@ograf-editor/agent-tools/playout';
 import { resolveAgentBridgeUrl } from './agentBridgeUrl';
@@ -162,6 +163,37 @@ export const useAgentChatStore = create<AgentChatState>((set) => ({
 
 let sendProposalDecision: ((payload: unknown) => void) | null = null;
 let sendChatPayload: ((payload: unknown) => void) | null = null;
+let sendNodosPayload: ((payload: unknown) => boolean) | null = null;
+const pendingNodosSends = new Map<string, (result: NodosSendResult) => void>();
+
+export interface NodosSendResult {
+  ok: boolean;
+  message: string;
+}
+
+/** Asks Studio's server to serve a template's files and set it as a preset in the Nodos engine at `address`. */
+export function sendNodosPreset(request: {
+  address: string;
+  preset: unknown;
+  files: NodosPackageFile[];
+}): Promise<NodosSendResult> {
+  const requestId = crypto.randomUUID();
+  return new Promise((resolve) => {
+    pendingNodosSends.set(requestId, resolve);
+    if (!sendNodosPayload?.({ type: 'nodos.send', requestId, ...request })) {
+      pendingNodosSends.delete(requestId);
+      resolve({
+        ok: false,
+        message: "OGraf Studio's server is not connected; start it to send presets to Nodos.",
+      });
+    }
+  });
+}
+
+function settleNodosSends(result: NodosSendResult): void {
+  for (const settle of pendingNodosSends.values()) settle(result);
+  pendingNodosSends.clear();
+}
 type ProposalCapture = (
   request: AgentCaptureRequest,
   isCurrent: () => boolean,
@@ -342,6 +374,7 @@ export function finishAgentChatTurn(
 }
 
 type BridgeMessage =
+  | { type: 'nodos.result'; requestId: string; ok: boolean; message: string }
   | {
       type: 'playout.request';
       requestId: string;
@@ -463,8 +496,14 @@ export function useAgentBridge(): void {
         return;
       send({ type: 'editor.component-graph', componentGraphContext: componentGraphContext() });
     });
+    const sendNodos = (payload: unknown) => {
+      if (socket?.readyState !== WebSocket.OPEN) return false;
+      socket.send(JSON.stringify(payload));
+      return true;
+    };
     sendProposalDecision = send;
     sendChatPayload = send;
+    sendNodosPayload = sendNodos;
 
     const unsubscribe = useProjectStore.subscribe((state, previous) => {
       if (state.project === previous.project || applyingRemote) return;
@@ -507,6 +546,11 @@ export function useAgentBridge(): void {
         try {
           message = JSON.parse(String(event.data)) as BridgeMessage;
         } catch {
+          return;
+        }
+        if (message.type === 'nodos.result') {
+          pendingNodosSends.get(message.requestId)?.({ ok: message.ok, message: message.message });
+          pendingNodosSends.delete(message.requestId);
           return;
         }
         if (message.type === 'editor.ack') {
@@ -870,6 +914,10 @@ export function useAgentBridge(): void {
             },
           });
         }
+        settleNodosSends({
+          ok: false,
+          message: "OGraf Studio's server disconnected before Nodos answered.",
+        });
         status({ connected: false, revision: null, activity: 'Agent bridge offline' });
         if (!replaced) reconnectTimer = window.setTimeout(connect, 3000);
       });
@@ -885,6 +933,7 @@ export function useAgentBridge(): void {
       unsubscribeGraph();
       if (sendProposalDecision === send) sendProposalDecision = null;
       if (sendChatPayload === send) sendChatPayload = null;
+      if (sendNodosPayload === sendNodos) sendNodosPayload = null;
       if (proposalCapture === queuedProposalCapture) proposalCapture = directProposalCapture;
       socket?.close();
     };

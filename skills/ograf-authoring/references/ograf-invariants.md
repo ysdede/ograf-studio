@@ -124,12 +124,11 @@ reproducible when `goToTime()` seeks backward.
 
 ## Export playback review
 
-### Nodos preset packages
+### Nodos presets
 
-Studio's current-template Preview & Export offers **Export Nodos preset…** beside ordinary OGraf
-export. It adds `nodos.html` and one `ograf.<Name>.nosnode` preset to the exact certified OGraf
-package. This is a single-template wrapper, not coordinated-set export or a separate MCP export
-tool. Existing `.ogs` saving, certification and multi-template preview keep their own contracts.
+Studio's **Preferences → Nodos** keeps ticked templates set as ElectroNode presets, `ograf.<Name>`,
+in a Nodos engine through its Editor API, updating them as edits pause. Studio's server serves each
+template's exact certified OGraf package with `nodos.html`. Each preset wraps one template, not coordinated-set export or a separate MCP export tool. Existing `.ogs` saving, certification and multi-template preview keep their own contracts.
 The page requires a real-time or dual profile and loads public defaults before playing its first
 step. Use effective cropped output dimensions while preserving the authored canvas crop offset.
 
@@ -140,11 +139,11 @@ Pin names must not collide with ElectroNode's reserved `URL`, `Width`, `Height`,
 `ShowPreview` and `Output` pins. Complex values travel as JSON strings; scalar values use the
 declared scalar pin type. Generated shader fields follow the same exposure choices.
 
-The preset's relative `nodos.html` URL needs a host such as RealityHub to serve the extracted
-package and rewrite the URL to an absolute HTTP, HTTPS or file URL before sending it to Nodos.
-For Nodos 1.4, verify an ElectroNode build that forwards data pins through `window.nodos.onData`.
-OGraf certification validates the packaged OGraf graphic; it does not establish Nodos engine,
-RealityHub hosting or live pin bridge compatibility. Report those target checks as unverified
+Studio's server makes the preset's `nodos.html` URL absolute, at its own `/nodos/<preset name>/`
+address, so Nodos must run on the same machine while Studio keeps running. For Nodos 1.4, verify an
+ElectroNode build that forwards data pins through `window.nodos.onData`. OGraf certification
+validates the packaged OGraf graphic; it does not establish Nodos engine or live pin bridge
+compatibility. Report those target checks as unverified
 until exercised in the requested installed versions, including initial playback and pin updates.
 
 ### External renderer checks

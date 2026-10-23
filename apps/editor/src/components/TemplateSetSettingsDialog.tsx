@@ -24,6 +24,7 @@ import { COMPOSITION_PRESETS, matchesCompositionPreset } from '../panels/composi
 import { CompositionSettings } from '../panels/CompositionSettings';
 import { colorPickerValue } from '../canvas/compositionBackground';
 import { WorkspacePreferences } from './WorkspaceDialogs';
+import { NodosPreferences } from './NodosPreferences';
 import { useCropToolStore } from '../state/cropToolStore';
 import { useMovableDialog } from './useMovableDialog';
 import './TemplateSetSettingsDialog.css';
@@ -34,6 +35,11 @@ const SETTINGS_PAGES = {
       id: 'workspace',
       label: 'Workspace & windows',
       keywords: 'startup layout dock detached presets application',
+    },
+    {
+      id: 'nodos',
+      label: 'Nodos',
+      keywords: 'nodos electronode preset node menu engine address',
     },
   ],
   'template-set': [
@@ -339,7 +345,13 @@ function TemplateSetSettingsDialog() {
             disabled={scope === 'template-set' && !projectSet}
             className={`template-settings-content${scope === 'template' ? ' template-settings-content--template' : ''}`}
           >
-            {scope === 'studio' ? <WorkspacePreferences /> : null}
+            {scope === 'studio' ? (
+              section === 'nodos' ? (
+                <NodosPreferences />
+              ) : (
+                <WorkspacePreferences />
+              )
+            ) : null}
             {scope === 'template' ? (
               <CompositionSettings
                 filter=""

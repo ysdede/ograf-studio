@@ -2,7 +2,14 @@ import JSZip from 'jszip';
 import type { Composition, Project } from '@ograf-editor/scene-model';
 import { withExportThumbnail, type ExportProfile } from '@ograf-editor/codegen';
 import { saveBlobToFile } from './fileIO';
-import { addNodosPresetFiles, type NodosPresetOptions } from './nodosPreset';
+import {
+  buildNodosPresetDefinition,
+  buildNodosRendererPage,
+  NODOS_RENDERER_PAGE,
+  type NodosPackageFile,
+  type NodosPresetOptions,
+} from './nodosPreset';
+import { bytesToBase64 } from './projectSet';
 import {
   buildExportArtifacts,
   certifyExportArtifacts,
@@ -14,10 +21,6 @@ export { buildExportArtifacts } from './ografCompatibility';
 
 const ZIP_FILE_TYPES = [
   { description: 'OGraf Package', accept: { 'application/zip': ['.ograf.zip'] } },
-];
-
-const NODOS_ZIP_FILE_TYPES = [
-  { description: 'Nodos Preset Package', accept: { 'application/zip': ['.nodos.zip'] } },
 ];
 
 export type ExportZipResult = ExportArtifacts & {
@@ -103,33 +106,43 @@ export async function exportProjectAsZip(
   return { ...artifacts, compatibility, saveResult };
 }
 
+const textToBase64 = (text: string) => bytesToBase64(new TextEncoder().encode(text));
+
 /**
- * Packages an OGraf-certified project for Nodos: the OGraf package, a page that plays it, and a node definition file
- * with a preset that creates an ElectroNode showing that page. RealityHub serves the package and sends the preset.
+ * Builds an OGraf-certified project as a Nodos preset with the files its page needs: the OGraf package and a page that
+ * plays it. Studio's server serves the files and sends the preset to Nodos.
  */
-export async function exportProjectAsNodosPreset(
+export async function buildNodosPreset(
   project: Project,
   composition: Composition,
   options: NodosPresetOptions,
   profile?: ExportProfile,
-  saveOptions: { downloadOnly?: boolean; ownerWindow?: Window } = {},
-): Promise<ExportZipResult> {
+): Promise<{
+  preset: ReturnType<typeof buildNodosPresetDefinition>;
+  files: NodosPackageFile[];
+  compatibility: OGrafCompatibilityResult;
+}> {
   if (profile?.mode === 'non-realtime' || (!profile && !project.supportsRealTime))
-    throw new Error('Nodos preset export requires a Real-time or Dual-mode output profile.');
-  const { snapshot, snapshotComposition, artifacts, compatibility } = await buildCertifiedArtifacts(
+    throw new Error('A Nodos preset requires a Real-time or Dual-mode output profile.');
+  const { snapshotComposition, artifacts, compatibility } = await buildCertifiedArtifacts(
     project,
     composition,
     profile,
   );
-  const zip = new JSZip();
-  addPackageFiles(zip, artifacts);
-  addNodosPresetFiles(zip, artifacts.manifest.name, snapshotComposition, options);
-  const blob = await zip.generateAsync({ type: 'blob' });
-  const saveResult = await saveBlobToFile(
-    blob,
-    `${snapshot.name || 'untitled'}${profile?.fileNameSuffix ?? ''}.nodos.zip`,
-    NODOS_ZIP_FILE_TYPES,
-    ...(Object.keys(saveOptions).length ? [saveOptions] : []),
-  );
-  return { ...artifacts, compatibility, saveResult };
+  const files: NodosPackageFile[] = [
+    {
+      path: artifacts.manifestFileName,
+      base64: textToBase64(JSON.stringify(artifacts.manifest, null, 2)),
+    },
+    { path: 'main.js', base64: textToBase64(artifacts.mainJs) },
+    ...artifacts.resources.map((resource) => ({
+      path: resource.path,
+      base64: resource.base64 ? resource.data : textToBase64(resource.data),
+    })),
+    {
+      path: NODOS_RENDERER_PAGE,
+      base64: textToBase64(buildNodosRendererPage(artifacts.manifest.name, snapshotComposition)),
+    },
+  ];
+  return { preset: buildNodosPresetDefinition(snapshotComposition, options), files, compatibility };
 }

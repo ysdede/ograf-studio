@@ -99,7 +99,6 @@ text finishes, transparent overlays, and the effect-only **Signal Glitch**. Buil
 | Remote `.ogs` / `.ogp` URL | Public/CORS-enabled editable document            | **File → Open Template from URL**                                                                      |
 | `.ograf.zip`               | Certified playout package                        | **File → Import OGraf** for best-effort editable conversion, or extract it for an OGraf player/devtool |
 | `.ograf-set.zip`           | Bundle of certified template outputs             | **File → Export All Templates…**                                                                       |
-| `.nodos.zip`               | OGraf package with a Nodos preset                | Extract and serve it; RealityHub sends its preset to Nodos                                             |
 | Loose OGraf package files  | Manifest, `main.js`, and resources               | Select them together with **File → Import OGraf**                                                      |
 | SVG and raster images      | Reusable image assets                            | **Add Image** above the canvas, or drop files onto the canvas                                          |
 | Lottie `.json`             | Looping vector animation layer                   | **+ Lottie JSON** above the canvas                                                                     |
@@ -320,19 +319,31 @@ references it in the OGraf manifest's `thumbnails` list.
 
 ### Nodos presets
 
-In the current template's **Preview & Export** pane, **Export Nodos preset…**, next to
-**Export .ograf.zip**, asks for the name the graphic gets in the Nodos node menu and its menu
-category (`|` separates sub-categories). Choose a **Real-time** or **Dual** export profile: the
-Nodos page uses real-time playback. A non-real-time-only profile cannot play through this page.
+**File → Preferences → Nodos** keeps chosen templates of the open document set as presets in a
+Nodos engine. Turn on **Keep Nodos up to date**, enter the engine's address (`localhost:50052` by
+default) and the node menu category (`|` separates sub-categories), and tick the templates to send.
+Studio remembers these choices in this browser. A template must support real-time playback: the
+Nodos page plays it in real time.
 
-The `.nodos.zip` contains the exact certified OGraf package plus these Nodos files:
+Studio's server connects to Nodos as an editor and sets each ticked template as a node preset. The
+preset is named `ograf.<Name>` after the template when it is first ticked and keeps that name when
+the template is renamed, so nodes already made from it keep working; the menu entry shows the
+template's current name. Picking the preset in the Nodos node menu creates an ElectroNode that shows
+the template at the composition's width, height and frame rate, with one pin per exposed data field.
+A canvas crop sets the output dimensions; it does not change the authored composition or discard the
+crop's position.
 
-- `nodos.html`, a page that plays the graphic: it loads the graphic in real time with its public
-  data defaults, then plays its first step, on a transparent page background.
-- `ograf.<Name>.nosnode`, a Nodos node definition file with one preset. Picking the preset in the
-  Nodos node menu creates an ElectroNode that shows `nodos.html` at the composition's width, height
-  and frame rate, with one pin per exposed data field. A canvas crop sets the output dimensions;
-  it does not change the authored composition or discard the crop's position.
+Studio sends a ticked template again whenever its edits pause, and every ticked template when it
+connects to Nodos. Nodes made from a template take the new version and restart their ElectroNodes;
+pin values set in Nodos stay. The page shows the result of each template's last update. Unticking a
+template stops its updates and keeps its preset in Nodos.
+
+Studio's server serves what the ElectroNode loads at `http://127.0.0.1:4318/nodos/<preset name>/`:
+the exact certified OGraf package and `nodos.html`, a page that loads the graphic in real time
+with its public data defaults, then plays its first step, on a transparent page background. Studio
+keeps these files in memory and sends them again when it reconnects, so keep it running while Nodos
+plays the template. Studio's server listens only on `127.0.0.1`, so Nodos must run on the same
+machine. In development, run `npm run start:all` so that Studio's server runs beside the editor.
 
 Use **Data → Expose** to choose the fields that become Nodos pins. Each exposed field becomes a
 pin named by its key, labelled with its label and holding its public default. Internal fields
@@ -359,13 +370,11 @@ An exposed data field cannot be named `URL`, `Width`, `Height`, `FrameRate`, `Sh
 such a field. Nodos 1.4 needs an ElectroNode build that forwards data pins through the
 `window.nodos.onData` page bridge; a build without that bridge cannot deliver live pin changes.
 
-The preset's `URL` pin holds `nodos.html` relative to the package. Studio cannot know where the
-package will be served, so RealityHub serves the extracted package and replaces `URL` with the
-page's absolute address before sending the preset to Nodos. ElectroNode loads only absolute HTTP,
-HTTPS and file URLs. Verify both initial playback and pin changes in your installed Nodos and
-RealityHub versions; OGraf certification does not test those applications or their data bridge.
+Sending a preset needs a Nodos engine whose Editor API takes node presets (Editor API 5.1).
+Verify both initial playback and pin changes in your installed Nodos version; OGraf certification
+does not test Nodos or its data bridge.
 
-This export wraps one template. Whole-set coordinated OGraf export and Studio's multi-template
+This wraps one template. Whole-set coordinated OGraf export and Studio's multi-template
 preview remain separate features. It does not replace `.ogs` saving or add a coordinated Nodos
 controller.
 
