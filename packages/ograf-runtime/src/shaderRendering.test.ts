@@ -19,6 +19,7 @@ import {
   updateShaderParameters,
   renderShaderAtTime,
   disposeShader,
+  waitForShadersComplete,
 } from './shaderRendering';
 
 const element: ShaderElement = createShaderElement({
@@ -91,6 +92,11 @@ function mockCanvas(
     COLOR_BUFFER_BIT: 0x4000,
     TRIANGLES: 4,
     NO_ERROR: 0,
+    SYNC_GPU_COMMANDS_COMPLETE: 0x9117,
+    ALREADY_SIGNALED: 0x911a,
+    TIMEOUT_EXPIRED: 0x911b,
+    CONDITION_SATISFIED: 0x911c,
+    WAIT_FAILED: 0x911d,
     createShader: vi.fn((kind: number) => ({ kind })),
     shaderSource: vi.fn(),
     compileShader: vi.fn(),
@@ -140,6 +146,10 @@ function mockCanvas(
     clear: vi.fn(),
     drawArrays: vi.fn(),
     finish: vi.fn(),
+    fenceSync: vi.fn(() => ({})),
+    flush: vi.fn(),
+    clientWaitSync: vi.fn(() => 0x911a),
+    deleteSync: vi.fn(),
     getError: vi.fn(() => 0),
     getExtension: vi.fn(() => ({ loseContext })),
   };
@@ -254,7 +264,9 @@ describe('WebGL shader lifecycle', () => {
       'webgl2',
       expect.objectContaining({ preserveDrawingBuffer: true, premultipliedAlpha: true }),
     );
-    expect(gl.finish).toHaveBeenCalledTimes(4);
+    expect(gl.finish).not.toHaveBeenCalled();
+    expect(gl.getError).toHaveBeenCalledTimes(1);
+    expect(gl.fenceSync).not.toHaveBeenCalled();
     expect(gl.texStorage2D).toHaveBeenCalledWith(gl.TEXTURE_2D, 1, gl.RGBA8, 1920, 1080);
     expect(gl.blitFramebuffer).toHaveBeenCalledTimes(4);
     expect(gl.blitFramebuffer).toHaveBeenLastCalledWith(
@@ -334,7 +346,7 @@ describe('WebGL shader lifecycle', () => {
     expect(loseContext).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects missing WebGL2 and draw failures instead of reporting a ready blank frame', () => {
+  it('rejects missing WebGL2 and draw failures at explicit frame completion', async () => {
     const unavailable = { getContext: () => null } as unknown as HTMLCanvasElement;
     expect(() => createShaderRenderer(unavailable, element, { width: 16, height: 16 })).toThrow(
       'require WebGL 2',
@@ -342,9 +354,110 @@ describe('WebGL shader lifecycle', () => {
     const { canvas, gl } = mockCanvas();
     const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
     gl.getError.mockReturnValue(1282);
-    expect(() => renderer.render(1000)).toThrow('WebGL error 1282');
+    renderer.render(1000);
+    await expect(renderer.completeFrame()).rejects.toThrow('WebGL error 1282');
     expect(() => renderer.checkReady()).toThrow('WebGL error 1282');
     renderer.dispose();
+  });
+
+  it('waits asynchronously for submitted GPU work and reuses completion for an unchanged frame', async () => {
+    const { canvas, gl } = mockCanvas();
+    const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+    gl.clientWaitSync
+      .mockReturnValueOnce(gl.TIMEOUT_EXPIRED)
+      .mockReturnValue(gl.CONDITION_SATISFIED);
+    renderer.render(1000);
+    let completed = false;
+    const frame = renderer.completeFrame();
+    expect(renderer.completeFrame()).toBe(frame);
+    void frame.then(() => {
+      completed = true;
+    });
+    await Promise.resolve();
+    expect(completed).toBe(false);
+    expect(gl.clientWaitSync).not.toHaveBeenCalled();
+    await frame;
+    expect(gl.clientWaitSync).toHaveBeenCalledTimes(2);
+    expect(gl.clientWaitSync).toHaveBeenLastCalledWith(expect.anything(), 0, 0);
+    expect(gl.flush).toHaveBeenCalledTimes(1);
+    expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+    await renderer.completeFrame();
+    expect(gl.fenceSync).toHaveBeenCalledTimes(1);
+    renderer.render(2000);
+    await renderer.completeFrame();
+    expect(gl.fenceSync).toHaveBeenCalledTimes(2);
+    expect(gl.finish).not.toHaveBeenCalled();
+    renderer.dispose();
+  });
+
+  it('rejects pending completion promptly on context loss and can complete restored frames', async () => {
+    const { canvas, gl, setContextLost } = mockCanvas();
+    const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+    gl.clientWaitSync.mockReturnValue(gl.TIMEOUT_EXPIRED);
+    const completion = expect(renderer.completeFrame()).rejects.toThrow(ShaderContextLostError);
+    setContextLost(true);
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    await completion;
+    expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+    setContextLost(false);
+    gl.clientWaitSync.mockReturnValue(gl.ALREADY_SIGNALED);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    await renderer.completeFrame();
+    renderer.dispose();
+  });
+
+  it('rejects and releases pending completion when disposed', async () => {
+    const { canvas, gl } = mockCanvas();
+    const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+    const completion = expect(renderer.completeFrame()).rejects.toThrow('disposed');
+    renderer.dispose();
+    await completion;
+    expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+    expect(gl.clientWaitSync).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed GPU fence rather than resolving a capture with uncompleted pixels', async () => {
+    const { canvas, gl } = mockCanvas();
+    const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+    gl.clientWaitSync.mockReturnValue(gl.WAIT_FAILED);
+    await expect(renderer.completeFrame()).rejects.toThrow('GPU completion wait failed');
+    expect(() => renderer.checkReady()).toThrow('GPU completion wait failed');
+    expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+    renderer.dispose();
+  });
+
+  it('waits for the current mounted shader frame at seek and capture boundaries', async () => {
+    const { canvas, gl } = mockCanvas();
+    const host = mockHost(canvas);
+    host.querySelectorAll = (() => []) as unknown as typeof host.querySelectorAll;
+    mountShader(host, element, { width: 16, height: 16 });
+    renderShaderAtTime(host, 600);
+    expect(gl.fenceSync).not.toHaveBeenCalled();
+    await waitForShadersComplete(host);
+    expect(gl.fenceSync).toHaveBeenCalledTimes(1);
+    await waitForShadersComplete(host);
+    expect(gl.fenceSync).toHaveBeenCalledTimes(1);
+    renderShaderAtTime(host, 400);
+    await waitForShadersComplete(host);
+    expect(gl.fenceSync).toHaveBeenCalledTimes(2);
+    disposeShader(host);
+  });
+
+  it('bounds a non-completing GPU fence without using a blocking wait', async () => {
+    vi.useFakeTimers();
+    const { canvas, gl } = mockCanvas();
+    const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+    try {
+      gl.clientWaitSync.mockReturnValue(gl.TIMEOUT_EXPIRED);
+      const completion = expect(renderer.completeFrame()).rejects.toThrow('30000 ms');
+      await vi.advanceTimersByTimeAsync(30_001);
+      await completion;
+      expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+      expect(gl.finish).not.toHaveBeenCalled();
+    } finally {
+      renderer.dispose();
+      vi.useRealTimers();
+    }
   });
 });
 

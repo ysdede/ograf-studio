@@ -474,6 +474,47 @@ class ShaderEffectStackController {
     });
   }
 
+  async completeFrame(): Promise<void> {
+    const deadline = Date.now() + 30_000;
+    const timeout = new Error('Shader effect frame did not settle within 30000 ms.');
+    let expired = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const complete = async () => {
+      let revision: number;
+      do {
+        if (expired || Date.now() >= deadline) throw timeout;
+        await this.ready();
+        if (expired || Date.now() >= deadline) throw timeout;
+        if (this.disposed)
+          throw new Error('Shader effect stack was disposed before frame completion.');
+        revision = this.requested;
+        // Effect renderers are owned by this controller, not by mountedShaders. Keep fences out of
+        // render()/run(): only explicit readiness/capture boundaries complete submitted pixels.
+        await Promise.all(
+          [...this.shaders.values()].map((stage) => stage.renderer.completeFrame()),
+        );
+        if (expired || Date.now() >= deadline) throw timeout;
+        if (this.disposed)
+          throw new Error('Shader effect stack was disposed before frame completion.');
+        // Inputs may invalidate the output while the GPU wait yields. Follow those revisions, but
+        // bound the whole boundary so continuous realtime input cannot starve an exact capture.
+      } while (this.requested !== revision);
+    };
+    try {
+      await Promise.race([
+        complete(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            expired = true;
+            reject(timeout);
+          }, 30_000);
+        }),
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
   dispose(): void {
     this.disposed = true;
     this.host.removeEventListener?.(CHART_RENDERED_EVENT, this.onChartRendered);
@@ -516,5 +557,5 @@ export async function waitForShaderEffectStacksReady(root: ParentNode): Promise<
     const controller = shaderStacks.get(element as HTMLElement);
     return controller ? [controller] : [];
   });
-  await Promise.all(controllers.map((controller) => controller.ready()));
+  await Promise.all(controllers.map((controller) => controller.completeFrame()));
 }

@@ -210,6 +210,12 @@ const SHADER_PAINT_CAPABILITIES = {
     ],
     timing:
       'iTime is absolute composition elapsed seconds multiplied by speed; deterministic backward and repeated seeking.',
+    frameCompletion: {
+      realtime: 'asynchronous-gpu-submission-without-finish-or-per-draw-error-read',
+      deterministic: 'asynchronous-gpu-fence-at-content-readiness-seek-and-capture-boundaries',
+      contract:
+        'Ordinary shader animation submits GPU work without a blocking gl.finish or per-draw gl.getError. Explicit content readiness, OGraf goToTime and browser capture await the requested GPU frame using zero-timeout fence polling that yields to the event loop. Context loss, disposal, failed waits and a bounded timeout reject completion; they never report an unfinished capture as ready. Shader compilation and initialization diagnostics remain available. This changes GPU scheduling, not authored timing, uniforms, bindings, Rules or animation sampling.',
+    },
     portability:
       'The target renderer must support WebGL2. Source inspection is not a GLSL compile or rendering check. SVG-only previews cannot render shader pixels.',
     editing:
@@ -1927,7 +1933,7 @@ export function createOGrafToolRecords(
     'ograf_get_capabilities',
     {
       title: 'Get OGraf authoring capabilities',
-      description: 'Discover section contracts and browser-editor readiness.',
+      description: 'Discover section contracts and editor readiness.',
       inputSchema: {
         sections: z.array(z.enum(CAPABILITY_SECTIONS)).min(1).optional(),
       },
@@ -2022,6 +2028,17 @@ export function createOGrafToolRecords(
                 'Realtime skip batch Play shares final presentation for prepared independent lanes in one stage, outside nested Rules dispatch. Preserve each request/ready/advance event; release ordered Rules after stage readiness and check cancellation before the next stage. Direct Take, animated and non-real-time paths are unchanged.',
               rejectedSelection: 'status-550-with-on-air-selections-unchanged',
               supersession: 'newer-playout-commands-cancel-uncommitted-stages',
+            },
+            preparationCache: {
+              scope: 'realtime-pristine-dormant-template-instances-and-shared-probes',
+              maximumInstances: 4,
+              maximumEstimatedBytes: 67_108_864,
+              admission: 'unchanged-take-conditions-and-transition-timing',
+              nonRealtime: 'fresh-deterministic-replay-without-instance-cache',
+              diagnostics:
+                'Optional runtime getPreparationCacheSnapshot() reports cache counts, estimated bytes, hits/misses/evictions, limits and preparation activity. This is not an OGraf lifecycle method or operator state.',
+              contract:
+                'One bounded pool retains unused prepared template instances and reusable shared resource probes, never previously on-air mutable state. Idle preparation may warm likely alternatives without firing Rules, lifecycle events, timer alarms or occupancy changes. A matching Take adopts a pristine template instance once; unactivated shared probes may return after readiness. Current data, admission, dependencies and authored transition timing still apply. Canonical on-air shared renderers retain their separate lifecycle. Load, disposal and owner-document changes invalidate the pool. Mismatched entries are not adopted; least-recently prepared entries are disposed when space is needed. The memory limit is an estimate, not a browser GPU-memory guarantee. Cache misses follow ordinary preparation and do not alter correctness.',
             },
             statePresets: {
               minimumDefinitionVersion: 4,
@@ -3370,7 +3387,7 @@ export function createOGrafToolRecords(
     'ograf_inspect_scene',
     {
       title: 'Inspect OGraf scene',
-      description: 'Inspect scene, links, motion, warnings and revision.',
+      description: 'Inspect scene links/motion/warnings/revision.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3396,7 +3413,7 @@ export function createOGrafToolRecords(
     'ograf_query_scene',
     {
       title: 'Query OGraf scene by semantic intent',
-      description: 'Query layer semantics, names, bindings and motion.',
+      description: 'Query layer semantics/names/bindings/motion.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -4375,7 +4392,7 @@ export function createOGrafToolRecords(
     'ograf_review_design',
     {
       title: 'Review OGraf design and motion',
-      description: 'Advisory design QA with IDs; includeStrip captures frames. Not certification.',
+      description: 'Advisory QA with IDs; includeStrip adds frames. Not certification.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -4446,7 +4463,7 @@ export function createOGrafToolRecords(
     'ograf_measure_text',
     {
       title: 'Measure OGraf text in the browser',
-      description: 'Measure browser text fit/overflow/clipping at frame.',
+      description: 'Browser text fit/overflow/clipping at frame.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -5160,8 +5177,7 @@ export function createOGrafToolRecords(
     'ograf_get_playout',
     {
       title: 'Inspect Studio live playout',
-      description:
-        'Read coordinator revision, states and lane readiness/current/pending/errors; never mutates output.',
+      description: 'Read playout revision, states and lane readiness/current/pending/errors.',
       inputSchema: {},
       annotations: readOnly,
     },
@@ -5176,7 +5192,7 @@ export function createOGrafToolRecords(
     {
       title: 'Control Studio live playout',
       description:
-        'Playout: load/unload set; prepare/take/update/out/clear lane. template-action {slotId,actionId,data?}: on-air authored/clock command (templates.customActions IDs). Use playout revision + unique requestId; read status for completion. Take: omit stateId for prepared; Update: stateId guards active. Parent Out/Clear takes dependents Off and resets intent, keeping data; Take never restores them. Uncertain result: reuse requestId, never fresh retry.',
+        'Use playout revision + unique requestId; poll completion. Retry uncertain results with the same requestId. Take without stateId uses prepared; Update stateId guards active. Parent Out/Clear takes dependents Off, resets intent and keeps data; Take never restores them. template-action targets on-air templates.customActions IDs, including clocks.',
       inputSchema: {
         expectedRevision: z.string().min(1).max(256),
         requestId: z.string().min(1).max(256),

@@ -27,6 +27,7 @@ import { mountPattern, applyPatternPaint } from './patternRendering';
 import { disposeLayerEffects, waitForLayerEffectsReady } from './effectCompositing';
 import {
   waitForShadersReady,
+  waitForShadersComplete,
   disposeShader,
   mountShader,
   renderShaderAtTime,
@@ -368,6 +369,7 @@ export async function waitForElementContentReady(root: ParentNode): Promise<void
   await waitForMediaPaintContentReady(root);
   await waitForShadersReady(root);
   await waitForLayerEffectsReady(root);
+  await waitForShadersComplete(root);
   refreshCroppedImages(root);
 }
 

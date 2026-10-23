@@ -63,6 +63,7 @@ export {
   shaderBackingSizeForLayer,
   shaderTimeSeconds,
   updateShaderParameters,
+  waitForShadersComplete,
 } from './shaderRendering';
 export {
   applyAnimatedPaint,

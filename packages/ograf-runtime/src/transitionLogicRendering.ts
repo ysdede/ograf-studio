@@ -4,6 +4,7 @@ import { LoopPlaybackController } from './loopPlayback';
 import { applyCompiledMotionPaths } from './motionPathRendering';
 import { applyCompiledModifiers } from './modifierRendering';
 import { compositionHasBackdropBlur, setCompositionBackdropRoot } from './backdropEffectRendering';
+import { waitForLayerEffectsReady } from './effectCompositing';
 import { expandRuntimeCollections, isRuntimeCollectionLayerActive } from './runtimeCollections';
 import { bindRuntimePointerPosition, runtimeRelatedLayerId } from './runtimePointer';
 import {
@@ -14,7 +15,7 @@ import {
   type FiredRuntimeVisualRule,
   type RuntimeVisualRuleEffect,
 } from './runtimeVisualRules';
-import { shaderBackingSizeForLayer } from './shaderRendering';
+import { shaderBackingSizeForLayer, waitForShadersComplete } from './shaderRendering';
 import { shaderStrokePaddingForLayer } from './shaderPaintRendering';
 import { renderTextAnimationAtFrame, setTextAnimationPrevious } from './textAnimationRendering';
 import {
@@ -158,6 +159,8 @@ export interface TransitionLogicMount {
   host: HTMLDivElement;
   ready: Promise<void>;
   startFrame: number;
+  /** Rebase an unused, Off-air resource probe before handing it to a real request. */
+  prepareForTake?(frame: number, previousData?: Record<string, unknown>): void;
   setData(data: Record<string, unknown>, frame: number, skipAnimation?: boolean): void;
   setOnAir(onAir: boolean, frame: number): void;
   inheritRules(previous: TransitionLogicMount, previousData: Record<string, unknown>): void;
@@ -309,6 +312,7 @@ export function mountTransitionLogicComposition(options: {
   const unbindTimerAlarms: Array<() => void> = [];
   const canonicalClocks = new Map<string, { mount: TransitionLogicMount; sourceLayerId: string }>();
   let onAir = false;
+  let everActivated = false;
   let dataActivated = false;
   let playedIn = false;
   let steppedIn = false;
@@ -752,6 +756,30 @@ export function mountTransitionLogicComposition(options: {
       for (const layer of descriptor.layers) refreshContent(layer, layerEls.get(layer.id)!);
     },
     ready: Promise.resolve(),
+    prepareForTake(frame, before) {
+      if (disposed || everActivated)
+        throw new Error('Only an unused prepared instance can be adopted.');
+      previousRuleData = before;
+      mount.startFrame = frame;
+      // A speculative mount has no predecessor. Supply the actual predecessor now so text
+      // update FX and data-entry Rules match an ordinary request made at this same frame.
+      if (before)
+        for (const layer of descriptor.layers) {
+          const previous = resolveBoundElement(layer, before);
+          const next = content.get(layer.id);
+          if (
+            previous.type === 'text' &&
+            next?.type === 'text' &&
+            !next.clock &&
+            JSON.stringify(previous) !== JSON.stringify(next)
+          ) {
+            previousText.set(layer.id, previous);
+            textStarts.set(layer.id, frame);
+            if (normalizeTextAnimation(next.textAnimation).replayOnUpdate)
+              customTextStarts.set(layer.id, frame);
+          }
+        }
+    },
     inheritRules(previous, previousData) {
       const previousLoops = mountedLoops.get(previous);
       if (previousLoops) loopPlayback.inherit(previousLoops);
@@ -841,6 +869,7 @@ export function mountTransitionLogicComposition(options: {
     setOnAir(next, frame) {
       if (next === onAir || disposed) return;
       onAir = next;
+      if (next) everActivated = true;
       for (const clock of clocks.values()) {
         if (clock.onAir === next) continue;
         clock.onAir = next;
@@ -1001,8 +1030,14 @@ export function mountTransitionLogicComposition(options: {
         !animatedReadiness &&
         readiness?.version === contentVersion &&
         readiness.document === owner
-      )
-        return readiness.promise;
+      ) {
+        await readiness.promise;
+        // Content identity can remain unchanged while a later shader frame is submitted.
+        // Cached decoding/font readiness must not acknowledge that frame before its GPU work.
+        await waitForLayerEffectsReady(root);
+        await waitForShadersComplete(root);
+        return;
+      }
       const next = { version: contentVersion, document: owner, promise: Promise.resolve() };
       next.promise = (async () => {
         await ensureFonts();

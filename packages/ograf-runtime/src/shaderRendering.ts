@@ -152,6 +152,8 @@ export interface ShaderRenderer {
   setEffectBlend(config: ShaderEffectConfig): void;
   checkReady(): void;
   ready(): Promise<void>;
+  /** Wait for submitted pixels only at deterministic seek/capture boundaries. */
+  completeFrame(): Promise<void>;
   dispose(): void;
 }
 
@@ -191,10 +193,15 @@ export function createShaderRenderer(
   let timeUniform: WebGLUniformLocation | null = null;
   let resolutionUniform: WebGLUniformLocation | null = null;
   let channelResolutionUniform: WebGLUniformLocation | null = null;
+  let effectBlendUniform: WebGLUniformLocation | null = null;
+  let effectOpacityUniform: WebGLUniformLocation | null = null;
   const parameterUniforms = new Map<string, WebGLUniformLocation | null>();
   let error: Error | null = null;
   let disposed = false;
   let elapsedMs = 0;
+  let submittedRevision = 0;
+  let completedRevision = 0;
+  const completions = new Map<number, { promise: Promise<void>; cancel: (error: Error) => void }>();
   const inputImage = element.inputImage ? canvas.ownerDocument.createElement('img') : null;
   let inputReadyResolve: (() => void) | undefined;
   let inputReadySettled = !inputImage;
@@ -322,6 +329,12 @@ export function createShaderRenderer(
       timeUniform = gl.getUniformLocation(program, 'iTime');
       resolutionUniform = gl.getUniformLocation(program, 'iResolution');
       channelResolutionUniform = gl.getUniformLocation(program, 'iChannelResolution[0]');
+      effectBlendUniform = currentEffectConfig
+        ? gl.getUniformLocation(program, 'ografEffectBlendMode')
+        : null;
+      effectOpacityUniform = currentEffectConfig
+        ? gl.getUniformLocation(program, 'ografEffectOpacity')
+        : null;
       parameterUniforms.clear();
       for (const parameter of inspection.parameters) {
         parameterUniforms.set(parameter.name, gl.getUniformLocation(program, parameter.name));
@@ -417,14 +430,8 @@ export function createShaderRenderer(
       );
     }
     if (currentEffectConfig) {
-      gl.uniform1i(
-        gl.getUniformLocation(program!, 'ografEffectBlendMode'),
-        EFFECT_BLEND_INDEX[currentEffectConfig.blendMode],
-      );
-      gl.uniform1f(
-        gl.getUniformLocation(program!, 'ografEffectOpacity'),
-        currentEffectConfig.blendOpacity,
-      );
+      gl.uniform1i(effectBlendUniform, EFFECT_BLEND_INDEX[currentEffectConfig.blendMode]);
+      gl.uniform1f(effectOpacityUniform, currentEffectConfig.blendOpacity);
     }
     for (const parameter of inspection.parameters) {
       const location = parameterUniforms.get(parameter.name) ?? null;
@@ -468,8 +475,10 @@ export function createShaderRenderer(
       gl.NEAREST,
     );
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    // Complete the requested frame before OGraf goToTime resolves and before canvas capture.
-    gl.finish();
+    submittedRevision += 1;
+  };
+
+  const checkFrameError = () => {
     const code = gl.getError();
     if (code !== gl.NO_ERROR) {
       if (gl.isContextLost()) throw new ShaderContextLostError();
@@ -477,6 +486,75 @@ export function createShaderRenderer(
       reportError(error);
       throw error;
     }
+  };
+
+  const completeFrame = (): Promise<void> => {
+    try {
+      checkReady();
+    } catch (cause) {
+      return Promise.reject(cause);
+    }
+    const revision = submittedRevision;
+    if (revision <= completedRevision) return Promise.resolve();
+    const existing = completions.get(revision);
+    if (existing) return existing.promise;
+    // Realtime draws stay asynchronous. Fences are inserted only when OGraf requests an exact
+    // completed frame (seek, resource preparation, or capture), never for each animation tick.
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!sync) return Promise.reject(new Error('Unable to allocate a shader completion fence.'));
+    gl.flush();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+    let resolveCompletion!: () => void;
+    let rejectCompletion!: (error: Error) => void;
+    const promise = new Promise<void>((resolve, reject) => {
+      resolveCompletion = resolve;
+      rejectCompletion = reject;
+    });
+    const settle = (failure?: Error) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      gl.deleteSync(sync);
+      completions.delete(revision);
+      if (failure) rejectCompletion(failure);
+      else {
+        completedRevision = Math.max(completedRevision, revision);
+        resolveCompletion();
+      }
+    };
+    completions.set(revision, { promise, cancel: settle });
+    const deadline = Date.now() + 30_000;
+    const poll = () => {
+      try {
+        checkReady();
+        const status = gl.clientWaitSync(sync, 0, 0);
+        if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
+          checkFrameError();
+          settle();
+        } else if (status === gl.WAIT_FAILED) {
+          checkFrameError();
+          throw new Error('Shader GPU completion wait failed.');
+        } else if (Date.now() >= deadline) {
+          throw new Error('Shader GPU frame did not complete within 30000 ms.');
+        } else timer = setTimeout(poll, 0);
+      } catch (cause) {
+        const failure = cause instanceof Error ? cause : new Error(String(cause));
+        if (!disposed && !(failure instanceof ShaderContextLostError) && error !== failure) {
+          error = failure;
+          reportError(error);
+        }
+        settle(failure);
+      }
+    };
+    // The browser may have queued commands not yet visible to the GPU. Yield before the first
+    // zero-timeout poll, so completion never spins or blocks the main thread awaiting the GPU.
+    timer = setTimeout(poll, 0);
+    return promise;
+  };
+
+  const cancelCompletions = (failure: Error) => {
+    for (const completion of [...completions.values()]) completion.cancel(failure);
   };
 
   const updateParameters = (nextElement: ShaderPaint) => {
@@ -499,6 +577,7 @@ export function createShaderRenderer(
 
   const lost = (event: Event) => {
     event.preventDefault();
+    cancelCompletions(new ShaderContextLostError());
     // Context loss invalidates every GPU object; restored contexts must use fresh handles.
     program = null;
     vertexArray = null;
@@ -509,6 +588,8 @@ export function createShaderRenderer(
     timeUniform = null;
     resolutionUniform = null;
     channelResolutionUniform = null;
+    effectBlendUniform = null;
+    effectOpacityUniform = null;
     parameterUniforms.clear();
     error = new ShaderContextLostError();
     reportError(error);
@@ -529,6 +610,7 @@ export function createShaderRenderer(
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    cancelCompletions(new Error('Shader playback has been disposed.'));
     canvas.removeEventListener('webglcontextlost', lost);
     canvas.removeEventListener('webglcontextrestored', restored);
     if (inputImage) {
@@ -545,6 +627,8 @@ export function createShaderRenderer(
   try {
     initialize();
     render(0);
+    // Validate the initial submission once; normal realtime draws avoid synchronous error reads.
+    checkFrameError();
   } catch (cause) {
     dispose();
     throw cause;
@@ -598,6 +682,7 @@ export function createShaderRenderer(
     setEffectBlend,
     checkReady,
     ready,
+    completeFrame,
     dispose,
   };
 }
@@ -704,6 +789,16 @@ export async function waitForShadersReady(root: ParentNode): Promise<void> {
     return mounted?.renderer ? [mounted.renderer] : [];
   });
   await Promise.all(renderers.map((renderer) => renderer.ready()));
+}
+
+/** Ensures exact shader pixels after the final requested frame, without blocking realtime draws. */
+export async function waitForShadersComplete(root: ParentNode): Promise<void> {
+  const renderers = [root, ...root.querySelectorAll<HTMLElement>('*')].flatMap((element) => {
+    const mounted = mountedShaders.get(element as HTMLElement);
+    if (mounted?.error) throw mounted.error;
+    return mounted?.renderer ? [mounted.renderer] : [];
+  });
+  await Promise.all(renderers.map((renderer) => renderer.completeFrame()));
 }
 
 export function disposeShader(container: HTMLElement): void {

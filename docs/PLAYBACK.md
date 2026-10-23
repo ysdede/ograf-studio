@@ -41,6 +41,30 @@ The shared realtime ticker uses `requestAnimationFrame`. Studio's detached-windo
 
 Existing `.ogs` and `.ogp` documents retain their animation representation. Rebuilding an exported package embeds the frame player in its self-contained runtime bundle.
 
+## Prepared instances and GPU completion
+
+Realtime coordinated playback keeps one bounded pool of unused prepared template instances and
+shared resource probes: at most four entries and an estimated 64 MiB. Idle preparation can warm likely alternatives while all their
+clocks and events remain dormant. Taking a matching instance consumes it once; previously on-air
+mutable instances are not returned to the pool. Unactivated shared probes may return after readiness;
+canonical on-air shared renderers keep their separate lifecycle. Cache misses use ordinary preparation. Load,
+disposal and owner-document changes invalidate the pool. The estimate limits retained resources;
+it is not a measurement or guarantee of browser GPU memory use.
+
+`getPreparationCacheSnapshot()` is an optional runtime diagnostic for counts, estimated bytes,
+hits, misses, evictions, limits and preparation activity. It is not part of the OGraf lifecycle
+interface and does not change operator selections.
+
+Preparation does not put a lane On, satisfy admission, reserve layout space, fire Rules or alarms,
+or skip authored transition/dependency timing. Scheduled non-realtime rendering uses fresh replay
+and does not depend on this pool.
+
+Ordinary shader draws submit GPU work without `gl.finish()` or a synchronous error query for every
+draw. Explicit content readiness, OGraf `goToTime` and browser capture wait for the requested frame
+through asynchronous GPU fences. Compilation and initialization errors still surface, and context
+loss, disposal, failed waits or timeout reject unfinished work. Await these operations before
+reading exact pixels; a faster submission is not permission to capture an incomplete frame.
+
 ## Fullscreen playback and visual checks
 
 The Templates pane normally refreshes thumbnails after committed edits. During Preview & Export

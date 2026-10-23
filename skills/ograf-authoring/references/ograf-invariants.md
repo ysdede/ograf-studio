@@ -174,6 +174,30 @@ not return. Verify error payloads as well as rejected Promises: a numeric non-su
 can pass structural Devtool checks while the requested graphic never plays. Preserve independent
 validators and distinguish expected admission errors from successful startup.
 
+### Playback performance review
+
+Measure a fresh Load and first Take, repeated switches after preparation, and overlapping Out/In
+graphics separately. Await actions, record their responses and authored durations, and capture
+continuous frame timing or a performance trace while the output is visible. At 25 fps one authored
+frame is 40 ms; a delayed command response alone does not prove dropped animation frames. Report
+the measured package, host and cold/warm cases rather than promising a universal latency bound.
+
+Prepared-instance reuse is a realtime optimization for unused dormant template objects and shared
+resource probes, together bounded to four entries and an estimated 64 MiB. Verify data changes between preparation and Take, repeated state
+changes, Out/retake, Clear, superseding commands and reload. Prewarming must produce no Rules or
+lifecycle events, timer advancement, alarms or layout occupancy. A taken instance is consumed
+once, so its mutable on-air state cannot leak into a later use. An unactivated shared probe may be
+returned after readiness; canonical on-air shared renderers keep their separate lifecycle.
+Admission, requested/ready events,
+Rules order, timer reset/restart and dependency timing must match cache misses. Scheduled backward
+and repeated `goToTime` replay must remain deterministic and independent of the realtime cache.
+
+Realtime shader draws avoid blocking GPU completion and per-draw error queries. Explicit content
+readiness, seeking and browser capture await completion asynchronously; do not replace these awaits
+with a fixed delay or remove them to improve a benchmark. Check shader, fill, outline and effect
+pixels after repeated/backward seeks. Context loss, disposal, failed fences and timeout must settle
+pending operations with an error rather than resolving a blank or unfinished frame as ready.
+
 ### Internal fields and shader exposure
 
 **Data → Expose** shows the current template's controls in a searchable tree with nested fields

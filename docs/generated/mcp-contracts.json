@@ -5,7 +5,7 @@
     {
       "name": "ograf_get_capabilities",
       "title": "Get OGraf authoring capabilities",
-      "description": "Discover section contracts and browser-editor readiness.",
+      "description": "Discover section contracts and editor readiness.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -118,7 +118,7 @@
     {
       "name": "ograf_inspect_scene",
       "title": "Inspect OGraf scene",
-      "description": "Inspect scene, links, motion, warnings and revision.",
+      "description": "Inspect scene links/motion/warnings/revision.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -138,7 +138,7 @@
     {
       "name": "ograf_query_scene",
       "title": "Query OGraf scene by semantic intent",
-      "description": "Query layer semantics, names, bindings and motion.",
+      "description": "Query layer semantics/names/bindings/motion.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2779,7 +2779,7 @@
     {
       "name": "ograf_review_design",
       "title": "Review OGraf design and motion",
-      "description": "Advisory design QA with IDs; includeStrip captures frames. Not certification.",
+      "description": "Advisory QA with IDs; includeStrip adds frames. Not certification.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2804,7 +2804,7 @@
     {
       "name": "ograf_measure_text",
       "title": "Measure OGraf text in the browser",
-      "description": "Measure browser text fit/overflow/clipping at frame.",
+      "description": "Browser text fit/overflow/clipping at frame.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3595,7 +3595,7 @@
     {
       "name": "ograf_get_playout",
       "title": "Inspect Studio live playout",
-      "description": "Read coordinator revision, states and lane readiness/current/pending/errors; never mutates output.",
+      "description": "Read playout revision, states and lane readiness/current/pending/errors.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -3612,7 +3612,7 @@
     {
       "name": "ograf_control_playout",
       "title": "Control Studio live playout",
-      "description": "Playout: load/unload set; prepare/take/update/out/clear lane. template-action {slotId,actionId,data?}: on-air authored/clock command (templates.customActions IDs). Use playout revision + unique requestId; read status for completion. Take: omit stateId for prepared; Update: stateId guards active. Parent Out/Clear takes dependents Off and resets intent, keeping data; Take never restores them. Uncertain result: reuse requestId, never fresh retry.",
+      "description": "Use playout revision + unique requestId; poll completion. Retry uncertain results with the same requestId. Take without stateId uses prepared; Update stateId guards active. Parent Out/Clear takes dependents Off, resets intent and keeps data; Take never restores them. template-action targets on-air templates.customActions IDs, including clocks.",
       "inputSchema": {
         "type": "object",
         "properties": {
