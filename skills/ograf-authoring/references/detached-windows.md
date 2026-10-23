@@ -26,6 +26,13 @@ Panel hide or fullscreen exit also clears the interaction state.
 Studio's controls replace the browser context menu inside fullscreen output; native system picker
 menus remain outside that boundary.
 
+For a multi-monitor verification, enter fullscreen from the detached preview's own **Preview**
+button, then right-click while controls are hidden. **D** working by itself does not verify the
+right-click path. Check repositioning near the viewport edges, outside-click dismissal, editing,
+and docking back into the main window. Controls belong to the preview window and use its local
+viewport coordinates, including on monitors to the left of the main display. Preserve unsaved
+artwork and detached-window positions before reloading Studio to apply a window-handling fix.
+
 Keep the main editor open. Do not open another full editor to create a multi-monitor workspace:
 the newer editor takes over the MCP socket. Main reload/close preserves child-window geometry;
 startup preferences control reopening. A blocked popup stays available in the main editor with

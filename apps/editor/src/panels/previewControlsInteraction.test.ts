@@ -179,6 +179,96 @@ describe('fullscreen preview browser-menu scope', () => {
     doc.fullscreenElement = stage;
     expect(emit(viewport, 'contextmenu', stage).defaultPrevented).toBe(false);
   });
+
+  it('opens hidden controls after their viewport is adopted into the destination document', () => {
+    const f = fixture(false, false);
+    f.cleanup();
+    const detached = new TestDocument();
+    const open = vi.fn();
+    f.controls.hidden = true;
+    const cleanup = installPreviewControlsInteraction(
+      f.viewport as unknown as HTMLElement,
+      f.controls as unknown as HTMLElement,
+      false,
+      open,
+      detached as unknown as Document,
+    );
+    cleanups.push(cleanup);
+
+    // React child layout effects install before the parent moves the stable
+    // pane host. At installation the viewport still belongs to its old window.
+    Object.assign(f.viewport, { ownerDocument: detached });
+    f.doc.fullscreenElement = f.viewport;
+    expect(emit(f.viewport, 'contextmenu', f.stage).defaultPrevented).toBe(false);
+    detached.fullscreenElement = f.viewport;
+    const click = emit(f.viewport, 'contextmenu', f.stage, { clientX: 1640, clientY: 720 });
+    expect(click.defaultPrevented).toBe(true);
+    expect(open).toHaveBeenCalledExactlyOnceWith(click);
+
+    detached.fullscreenElement = null;
+    expect(emit(f.viewport, 'contextmenu', f.stage).defaultPrevented).toBe(false);
+    cleanup();
+    detached.fullscreenElement = f.viewport;
+    expect(emit(f.viewport, 'contextmenu', f.stage).defaultPrevented).toBe(false);
+  });
+
+  it('uses destination document events for editing and cleans them up before docking back', () => {
+    const f = fixture(true, false);
+    f.cleanup();
+    const detached = new TestDocument();
+    const detachedOpen = vi.fn();
+    const cleanupDetached = installPreviewControlsInteraction(
+      f.viewport as unknown as HTMLElement,
+      f.controls as unknown as HTMLElement,
+      true,
+      detachedOpen,
+      detached as unknown as Document,
+    );
+    cleanups.push(cleanupDetached);
+    Object.assign(f.viewport, { ownerDocument: detached });
+    detached.fullscreenElement = f.viewport;
+    emit(detached, 'fullscreenchange');
+    expect(f.controls.hasAttribute('data-preview-opacity-controls')).toBe(true);
+
+    emit(f.controls, 'focusin', f.hex);
+    expect(f.firstRow.hasAttribute('data-preview-active-control')).toBe(true);
+    emit(f.doc, 'pointerdown', f.stage);
+    expect(f.firstRow.hasAttribute('data-preview-active-control')).toBe(true);
+    emit(detached, 'pointerdown', f.stage);
+    expect(f.firstRow.hasAttribute('data-preview-active-control')).toBe(false);
+
+    emit(f.controls, 'focusin', f.value);
+    detached.fullscreenElement = null;
+    emit(detached, 'fullscreenchange');
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
+    expect(f.controls.hasAttribute('data-preview-opacity-controls')).toBe(false);
+
+    cleanupDetached();
+    Object.assign(f.viewport, { ownerDocument: f.doc });
+    const dockedOpen = vi.fn();
+    const cleanupDocked = installPreviewControlsInteraction(
+      f.viewport as unknown as HTMLElement,
+      f.controls as unknown as HTMLElement,
+      true,
+      dockedOpen,
+      f.doc as unknown as Document,
+    );
+    cleanups.push(cleanupDocked);
+    detached.fullscreenElement = f.viewport;
+    expect(emit(f.viewport, 'contextmenu', f.stage).defaultPrevented).toBe(false);
+    f.doc.fullscreenElement = f.viewport;
+    emit(f.doc, 'fullscreenchange');
+    expect(emit(f.viewport, 'contextmenu', f.stage).defaultPrevented).toBe(true);
+    expect(dockedOpen).toHaveBeenCalledOnce();
+    expect(detachedOpen).not.toHaveBeenCalled();
+    emit(f.controls, 'focusin', f.value);
+    emit(detached, 'pointerdown', f.stage);
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(true);
+    emit(f.doc, 'pointerdown', f.stage);
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
+    cleanupDocked();
+    expect(f.controls.hasAttribute('data-preview-opacity-controls')).toBe(false);
+  });
 });
 
 describe('fullscreen control editing emphasis', () => {
@@ -218,6 +308,10 @@ describe('fullscreen control editing emphasis', () => {
     emit(f.controls, 'focusin', f.value);
     emit(f.controls, 'pointerleave');
     expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(true);
+    emit(f.controls, 'pointerenter', f.value);
+    emit(f.controls, 'pointerleave');
+    expect(f.secondRow.hasAttribute('data-preview-active-control')).toBe(true);
+    expect(f.firstFrame.hasAttribute('data-preview-dimmed')).toBe(true);
     emit(f.controls, 'input', f.value);
     expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(true);
     emit(f.controls, 'keydown', f.value, { key: 'ArrowUp' });
@@ -303,6 +397,28 @@ describe('fullscreen control editing emphasis', () => {
     expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
     emit(f.controls, 'pointerdown', f.picker);
     emit(f.doc, 'pointermove', f.stage);
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
+  });
+
+  it('keeps a focused color editor isolated when returning from its native popup until commit', () => {
+    const f = fixture();
+    emit(f.controls, 'focusin', f.picker);
+    emit(f.controls, 'pointerdown', f.picker);
+    emit(f.controls, 'pointerleave');
+    emit(f.controls, 'pointerenter', f.picker);
+    emit(f.controls, 'pointerleave');
+    expect(f.firstRow.hasAttribute('data-preview-active-control')).toBe(true);
+    expect(f.secondFrame.hasAttribute('data-preview-dimmed')).toBe(true);
+    emit(f.controls, 'input', f.picker);
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(true);
+    emit(f.controls, 'change', f.picker);
+    expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
+
+    emit(f.controls, 'focusin', f.picker);
+    emit(f.controls, 'pointerdown', f.picker);
+    emit(f.controls, 'pointerleave');
+    emit(f.controls, 'pointerenter', f.picker);
+    emit(f.controls, 'focusout', f.picker, { relatedTarget: f.header });
     expect(f.controls.hasAttribute('data-preview-adjusting')).toBe(false);
   });
 

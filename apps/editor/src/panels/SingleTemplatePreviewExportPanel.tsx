@@ -788,7 +788,7 @@ export function SingleTemplatePreviewExportPanel() {
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    return registerPreviewPresentation({ enter: handleFullscreen, viewport });
+    return registerPreviewPresentation({ enter: handleFullscreen, viewport, ownerDocument });
   }, [handleFullscreen, ownerDocument]);
 
   const toggleFullscreenData = useCallback(() => {

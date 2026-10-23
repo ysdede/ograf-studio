@@ -166,7 +166,7 @@ export function PresenterPanel() {
   }, [ownerDocument]);
   useLayoutEffect(() => {
     if (viewportRef.current)
-      return registerPreviewPresentation({ viewport: viewportRef.current, enter });
+      return registerPreviewPresentation({ viewport: viewportRef.current, enter, ownerDocument });
   }, [ownerDocument, enter]);
   useEffect(() => {
     pendingRef.current = null;

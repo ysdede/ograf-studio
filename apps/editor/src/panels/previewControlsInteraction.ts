@@ -33,8 +33,8 @@ export function installPreviewControlsInteraction(
   controls: HTMLElement | null,
   active: boolean,
   onContextMenu?: (event: MouseEvent) => void,
+  ownerDocument: Document = viewport.ownerDocument,
 ): () => void {
-  const ownerDocument = viewport.ownerDocument;
   const marked = new Map<Element, Set<string>>();
   const opacityMarked = new Map<Element, Set<string>>();
   let disposed = false;
@@ -46,7 +46,9 @@ export function installPreviewControlsInteraction(
   let dragPointer: number | null = null;
   let suspendedAfterLeave = false;
 
-  const fullscreen = () => ownerDocument.fullscreenElement === viewport;
+  // A detached pane is adopted by its parent layout effect after child effects
+  // install. Subscribe in the destination document, but resolve ownership live.
+  const fullscreen = () => viewport.ownerDocument.fullscreenElement === viewport;
   const available = () =>
     !disposed &&
     active &&
@@ -229,7 +231,9 @@ export function installPreviewControlsInteraction(
   };
   const pointerEnter = (event: PointerEvent) => {
     pointerInside = true;
-    if (suspendedAfterLeave) popup = null;
+    // Returning from native UI ends an unfocused popup interaction. A focused
+    // editor or captured slider still owns its row until commit or release.
+    if (suspendedAfterLeave || (!hasFocusedEditor() && dragPointer === null)) popup = null;
     setHovered(unitFor(event.target));
   };
   const pointerLeave = () => {

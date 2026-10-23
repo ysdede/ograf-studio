@@ -63,7 +63,7 @@ export function CoordinatedPreviewSurface({
   }, []);
   useLayoutEffect(() => {
     if (registerPresentation && viewportRef.current)
-      return registerPreviewPresentation({ viewport: viewportRef.current, enter });
+      return registerPreviewPresentation({ viewport: viewportRef.current, enter, ownerDocument });
   }, [registerPresentation, enter, ownerDocument]);
   const toggle = useCallback(() => {
     if (
