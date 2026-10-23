@@ -1,4 +1,5 @@
 import { OgrafLogo } from '../components/OgrafLogo';
+import { useMovableDialog } from '../components/useMovableDialog';
 import {
   useEffect,
   useLayoutEffect,
@@ -119,6 +120,10 @@ export function Menubar({
   const cancelNameEditRef = useRef(false);
   const [importReport, setImportReport] = useState<OgrafImportResult | null>(null);
   const [remoteDialogOpen, setRemoteDialogOpen] = useState(false);
+  const remoteDialog = useRef<HTMLElement>(null);
+  const reportDialog = useRef<HTMLElement>(null);
+  const movableRemote = useMovableDialog(remoteDialog, { enabled: remoteDialogOpen });
+  const movableReport = useMovableDialog(reportDialog, { enabled: !!importReport });
   const [remoteUrl, setRemoteUrl] = useState('');
   const [remoteBusy, setRemoteBusy] = useState(false);
   const [editMenuOpen, setEditMenuOpen] = useState(false);
@@ -1271,12 +1276,14 @@ export function Menubar({
       {remoteDialogOpen && (
         <section
           className="ograf-import-report remote-project-dialog"
+          ref={remoteDialog}
+          {...movableRemote.dialogProps}
           role="dialog"
           aria-modal="true"
           aria-labelledby="remote-project-dialog-title"
         >
           <form onSubmit={(event) => void handleOpenUrl(event)}>
-            <div className="ograf-import-report-header">
+            <div className="ograf-import-report-header" {...movableRemote.handleProps}>
               <div>
                 <strong id="remote-project-dialog-title">Open Template from URL</strong>
                 <span>Download an editable .ogs document or legacy .ogp over HTTP(S)</span>
@@ -1325,11 +1332,13 @@ export function Menubar({
       {importReport && (
         <section
           className="ograf-import-report"
+          ref={reportDialog}
+          {...movableReport.dialogProps}
           role="dialog"
           aria-modal="true"
           aria-labelledby="ograf-import-report-title"
         >
-          <div className="ograf-import-report-header">
+          <div className="ograf-import-report-header" {...movableReport.handleProps}>
             <div>
               <strong id="ograf-import-report-title">OGraf import report</strong>
               <span>{importReport.project.name}</span>

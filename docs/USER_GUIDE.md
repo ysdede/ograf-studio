@@ -1441,6 +1441,25 @@ Deselect all, with the same shortcuts on the canvas (**Ctrl+X/C/V**, **Ctrl+G**,
 **Help** lists every keyboard shortcut, links to this guide, and shows the
 version.
 
+## Moving dialog windows
+
+Studio's dialog windows, including **Settings & Preferences**, save/export, resource editors,
+plugin details, Camera Settings, workspace management, keyboard shortcuts and import windows,
+can be moved by dragging an empty area of their header. Buttons, inputs and other controls in
+the header remain interactive. These windows are movable within their current browser window;
+they do not become dockable panes.
+
+Tab to the header and use the arrow keys to move it by 10 pixels, or hold **Shift** for 50-pixel
+steps. Press **Home**, or double-click an empty part of the header, to restore its initial
+position. Dragging and resizing the browser keep the window reachable within the viewport.
+Movement lasts while that dialog remains open; closing and reopening restores its initial
+position.
+
+Dialog positions are local interface state. They are not saved in templates, template sets or
+workspace presets. Existing dockable panes retain their docking, floating and detached-window
+behavior. Embedded plugin regions remain part of their containing pane, and operating-system
+file pickers use the operating system's window controls.
+
 ## Workspaces
 
 **Window → Workspaces** switches between **Default**, **Design**, **Animation**, **Data & Rules**,

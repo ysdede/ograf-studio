@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   rendererPluginKey,
@@ -25,6 +25,7 @@ import {
   installedApplicationGroups,
 } from './configurationApplications';
 import { ApplicationBundleDetails, ApplicationComponents } from './ApplicationBundleDetails';
+import { useMovableDialog } from './useMovableDialog';
 import './ConfigurationDialog.css';
 
 interface BundleReview {
@@ -64,6 +65,19 @@ export function ConfigurationDialog({
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLElement>(null);
   const subdialog = useRef<HTMLElement>(null);
+  const reviewDialog = useRef<HTMLElement>(null);
+  const removeDialog = useRef<HTMLElement>(null);
+  const managerMovement = useMovableDialog(dialog, { enabled: !embedded });
+  const reviewMovement = useMovableDialog(reviewDialog, { enabled: Boolean(review) });
+  const removeMovement = useMovableDialog(removeDialog, { enabled: Boolean(removing) });
+  const setReviewDialog = useCallback((element: HTMLElement | null) => {
+    reviewDialog.current = element;
+    subdialog.current = element;
+  }, []);
+  const setRemoveDialog = useCallback((element: HTMLElement | null) => {
+    removeDialog.current = element;
+    subdialog.current = element;
+  }, []);
   const updateTarget = useRef<StudioPluginSnapshot | null>(null);
   const browseRequest = useRef<() => void>(() => {});
   const lastAddRequest = useRef(0);
@@ -144,7 +158,7 @@ export function ConfigurationDialog({
     if (event.key !== 'Tab') return;
     const controls = [
       ...(scope?.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href]',
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href], [data-movable-dialog-handle]',
       ) ?? []),
     ].filter((control) => control.getClientRects().length > 0);
     const current = controls.indexOf(ownerDocument.activeElement as HTMLElement);
@@ -255,6 +269,7 @@ export function ConfigurationDialog({
   const after = review ? applicationComponents(review.snapshot) : null;
   const manager = (
     <section
+      {...(!embedded ? managerMovement.dialogProps : {})}
       className={`configuration-dialog${embedded ? ' configuration-embedded' : ''}`}
       role={embedded ? 'region' : 'dialog'}
       aria-modal={embedded ? undefined : true}
@@ -277,7 +292,11 @@ export function ConfigurationDialog({
       }}
     >
       {!embedded ? (
-        <header className="configuration-header" inert={Boolean(review || removing)}>
+        <header
+          {...managerMovement.handleProps}
+          className="configuration-header"
+          inert={Boolean(review || removing)}
+        >
           <strong id="configuration-title">Plugins</strong>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close Plugins">
             ×
@@ -505,15 +524,16 @@ export function ConfigurationDialog({
               {review && after ? (
                 <div className="configuration-subdialog-backdrop">
                   <section
+                    {...reviewMovement.dialogProps}
                     className="configuration-subdialog"
-                    ref={subdialog}
+                    ref={setReviewDialog}
                     tabIndex={-1}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Review application bundle"
                     onKeyDown={subdialogKeyDown}
                   >
-                    <header className="configuration-page-header">
+                    <header {...reviewMovement.handleProps} className="configuration-page-header">
                       <h2>
                         {review.intent === 'update'
                           ? 'Review application update'
@@ -659,15 +679,16 @@ export function ConfigurationDialog({
               {removing && removeUsage ? (
                 <div className="configuration-subdialog-backdrop">
                   <section
+                    {...removeMovement.dialogProps}
                     className="configuration-subdialog configuration-remove-review"
-                    ref={subdialog}
+                    ref={setRemoveDialog}
                     tabIndex={-1}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Remove application version"
                     onKeyDown={subdialogKeyDown}
                   >
-                    <h2>
+                    <h2 {...removeMovement.handleProps}>
                       Remove {applicationComponents(removing.snapshot).name}{' '}
                       {removing.snapshot.manifest.version}?
                     </h2>

@@ -9,6 +9,7 @@ import {
 } from '@ograf-editor/scene-model';
 import { saveProjectSourceToFile, saveProjectToFile } from '../state/fileIO';
 import { useEditorWindow } from '../layout/EditorWindow';
+import { useMovableDialog } from './useMovableDialog';
 import './TemplateSaveDialog.css';
 
 export function TemplateSaveDialog({
@@ -34,6 +35,7 @@ export function TemplateSaveDialog({
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
+  const movable = useMovableDialog(dialogRef);
   const snapshot = useMemo(() => ({ ...project, thumbnailFrame: frame }), [project, frame]);
   const composition = snapshot.compositions.find((item) => item.id === snapshot.mainCompositionId)!;
   const selectedFrame = projectThumbnailFrame(snapshot);
@@ -102,13 +104,14 @@ export function TemplateSaveDialog({
         aria-modal="true"
         aria-label={exportOptions ? 'Export OGraf with thumbnail' : 'Save template'}
         ref={dialogRef}
+        {...movable.dialogProps}
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === 'Escape' && !saving) onClose();
           if (event.key === 'Tab') {
             const controls = [
               ...(dialogRef.current?.querySelectorAll<HTMLElement>(
-                'input:not(:disabled), button:not(:disabled)',
+                'input:not(:disabled), button:not(:disabled), [data-movable-dialog-handle]',
               ) ?? []),
             ];
             const current = controls.indexOf(ownerDocument.activeElement as HTMLElement);
@@ -123,7 +126,7 @@ export function TemplateSaveDialog({
           }
         }}
       >
-        <h2>{exportOptions ? 'Export OGraf' : 'Save template'}</h2>
+        <h2 {...movable.handleProps}>{exportOptions ? 'Export OGraf' : 'Save template'}</h2>
         {!exportOptions && (
           <label>
             Template name

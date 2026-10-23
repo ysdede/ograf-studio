@@ -24,6 +24,7 @@ import {
   PluginTemplateWorkspace,
 } from '../components/PluginTemplateGallery';
 import { filterPluginTemplates } from '../components/pluginTemplateFilter';
+import { useMovableDialog } from '../components/useMovableDialog';
 import {
   animationPresetParameters,
   animationPresetTargetReason,
@@ -259,6 +260,10 @@ export function AnimationPresetGallery({
   const [presetError, setPresetError] = useState({ key: '', message: '' });
   const error = presetError.key === parameterKey ? presetError.message : '';
   const panel = useRef<HTMLElement>(null);
+  const { dialogProps, handleProps, hasMoved } = useMovableDialog(panel, { enabled: !embedded });
+  const hasMovedRef = useRef(hasMoved);
+  hasMovedRef.current = hasMoved;
+  const placePanel = useRef<(() => void) | null>(null);
   const [position, setPosition] = useState({ top: 80, left: 80 });
   const targets = composition.layers.filter((layer) => context.current.targets.includes(layer.id));
   const unlocked = targets.filter((layer) => !layer.isLocked);
@@ -302,6 +307,7 @@ export function AnimationPresetGallery({
   useEffect(() => {
     if (embedded) return;
     const place = () => {
+      if (hasMovedRef.current) return;
       const width = Math.min(410, ownerWindow.innerWidth - 16);
       const height = panel.current?.offsetHeight ?? 400;
       const rect = anchor?.getBoundingClientRect();
@@ -319,6 +325,7 @@ export function AnimationPresetGallery({
         ),
       });
     };
+    placePanel.current = place;
     const close = () => {
       onCloseRef.current();
       if (anchor?.isConnected) anchor.focus();
@@ -341,12 +348,16 @@ export function AnimationPresetGallery({
     ownerWindow.addEventListener('resize', place);
     ownerDocument.addEventListener('scroll', place, true);
     return () => {
+      placePanel.current = null;
       ownerDocument.removeEventListener('pointerdown', outside);
       ownerDocument.removeEventListener('keydown', key, true);
       ownerWindow.removeEventListener('resize', place);
       ownerDocument.removeEventListener('scroll', place, true);
     };
   }, [embedded, anchor, ownerDocument, ownerWindow]);
+  useEffect(() => {
+    if (!embedded && !hasMoved) placePanel.current?.();
+  }, [embedded, hasMoved]);
   const choose = (
     snapshot: AnimationPresetPluginSnapshot | undefined,
     nextSide: LayerMotionSide,
@@ -548,6 +559,7 @@ export function AnimationPresetGallery({
     );
   return createPortal(
     <section
+      {...dialogProps}
       ref={panel}
       className="animation-preset-picker"
       role="dialog"
@@ -556,7 +568,7 @@ export function AnimationPresetGallery({
       style={position}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <header>
+      <header {...handleProps}>
         <strong>{pluginId && pack ? pack.manifest.name : 'Animation presets'}</strong>
         <button type="button" aria-label="Close animation gallery" onClick={onClose}>
           ×

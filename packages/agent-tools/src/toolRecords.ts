@@ -2865,6 +2865,18 @@ export function createOGrafToolRecords(
           },
         },
         editorParity: {
+          dialogWindows: {
+            movement:
+              'Studio-owned standalone dialogs move within the current browser window by dragging an empty header area. Header buttons and form controls remain interactive. This covers Settings & Preferences, save/export, resource, plugin details, camera, workspace, keyboard shortcuts and import dialogs.',
+            keyboard:
+              'Focus the header; arrow keys move 10 pixels and Shift+arrows move 50 pixels. Home or an empty-header double-click restores the initial position. Viewport changes keep moved dialogs reachable.',
+            lifetime:
+              'Position belongs to the open dialog and resets when it is closed and reopened. It is not template data, Undo history or saved workspace geometry.',
+            boundary:
+              'Dialogs are movable, not dockable. Existing dockable/detached panes, embedded plugin regions and native operating-system file pickers keep their existing behavior. No authoring operation is created for dialog movement.',
+            informationalOnly: true,
+            exported: false,
+          },
           settingsScopes: {
             window: 'Settings & Preferences',
             search:

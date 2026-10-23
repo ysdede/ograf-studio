@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useEditorWindow } from '../layout/EditorWindow';
+import { useMovableDialog } from './useMovableDialog';
 import './KeyboardShortcutsDialog.css';
 
 const MOD = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
@@ -54,22 +56,27 @@ export const KEYBOARD_SHORTCUT_GROUPS: Array<{ title: string; items: Array<[stri
 ];
 
 export function KeyboardShortcutsDialog({ onClose }: { onClose: () => void }) {
+  const { document } = useEditorWindow();
+  const dialog = useRef<HTMLElement>(null);
+  const movable = useMovableDialog(dialog);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', close);
     return () => document.removeEventListener('keydown', close);
-  }, [onClose]);
+  }, [onClose, document]);
 
   return (
     <section
+      ref={dialog}
+      {...movable.dialogProps}
       className="shortcuts-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="keyboard-shortcuts-title"
     >
-      <header className="shortcuts-dialog-header">
+      <header className="shortcuts-dialog-header" {...movable.handleProps}>
         <div>
           <strong id="keyboard-shortcuts-title">Keyboard shortcuts</strong>
           <span>Text fields keep their own copy, paste and undo.</span>
