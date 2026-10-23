@@ -36,6 +36,10 @@ export interface WorkspaceStartup {
   restoreDetached: boolean;
 }
 
+export interface StudioEditorPreferences {
+  syncEditorPreview: boolean;
+}
+
 export interface PersistedWorkspaceState {
   format: 'ograf-studio-workspaces';
   version: 1;
@@ -46,6 +50,7 @@ export interface PersistedWorkspaceState {
     lastDetached?: Partial<Record<DockPaneId, DetachedPanePlacement>>;
   };
   startup: WorkspaceStartup;
+  editorPreferences?: StudioEditorPreferences;
 }
 
 export const WORKSPACE_STORAGE_KEY = 'ograf-studio:workspaces:v1';
@@ -345,6 +350,10 @@ export function parseWorkspaceState(value: unknown): PersistedWorkspaceState | n
           : DEFAULT_WORKSPACE_ID,
       restoreDetached: rawStartup.restoreDetached !== false,
     },
+    editorPreferences: {
+      syncEditorPreview:
+        record(value.editorPreferences) && value.editorPreferences.syncEditorPreview === true,
+    },
   };
 }
 
@@ -353,6 +362,7 @@ export function serializeWorkspaceState(state: {
   current: WorkspaceSnapshot;
   activePresetId: string;
   startup: WorkspaceStartup;
+  editorPreferences?: StudioEditorPreferences;
   lastDetached?: Partial<Record<DockPaneId, DetachedPanePlacement>>;
 }): PersistedWorkspaceState {
   return {
@@ -372,6 +382,9 @@ export function serializeWorkspaceState(state: {
       lastDetached: parseDetachedPlacements(state.lastDetached ?? state.current.detached),
     },
     startup: { ...state.startup },
+    editorPreferences: {
+      syncEditorPreview: state.editorPreferences?.syncEditorPreview === true,
+    },
   };
 }
 

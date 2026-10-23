@@ -33,7 +33,7 @@ const SETTINGS_PAGES = {
     {
       id: 'workspace',
       label: 'Workspace & windows',
-      keywords: 'startup layout dock detached presets application',
+      keywords: 'startup layout dock detached presets application preview sync editor scrub frame',
     },
   ],
   'template-set': [

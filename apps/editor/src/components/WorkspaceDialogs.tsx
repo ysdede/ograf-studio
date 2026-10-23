@@ -384,6 +384,7 @@ export function WorkspacePreferences() {
   const { window: owner } = useEditorWindow();
   const presets = useWorkspaceStore((state) => state.presets);
   const startup = useWorkspaceStore((state) => state.startup);
+  const editorPreferences = useWorkspaceStore((state) => state.editorPreferences);
   const storageError = useWorkspaceStore((state) => state.storageError);
   const detached = useDetachedWindows();
   const [error, setError] = useState('');
@@ -449,6 +450,23 @@ export function WorkspacePreferences() {
       <p>
         Workspace preferences are saved automatically for this user. You can export presets to use
         them on another installation.
+      </p>
+      <h3>Preview</h3>
+      <label className="template-settings-check">
+        <input
+          type="checkbox"
+          checked={editorPreferences.syncEditorPreview}
+          onChange={(event) =>
+            useWorkspaceStore
+              .getState()
+              .updateEditorPreferences({ syncEditorPreview: event.target.checked })
+          }
+        />
+        Sync editor and preview
+      </label>
+      <p>
+        Show the editor’s current frame in preview and fullscreen, including timeline scrubbing.
+        This preference applies to Studio and is saved automatically for this user.
       </p>
       {error || storageError ? (
         <p role="alert" className="workspace-preferences-error">

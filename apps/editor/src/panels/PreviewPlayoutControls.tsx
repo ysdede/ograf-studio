@@ -2,6 +2,7 @@ import type { PlayoutControlsSession } from '../state/playoutControlsStore';
 import { PreviewDataFields } from './PreviewDataFields';
 import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls';
 import { PreviewError } from './PreviewError';
+import { EditorPreviewControls } from './EditorPreviewControls';
 
 /** The fullscreen popup and dockable controls operate the same registered preview. */
 export function PreviewPlayoutControls({
@@ -21,11 +22,13 @@ export function PreviewPlayoutControls({
               {session.templateIndex + 1}/{session.templateCount}
             </small>
           )}
-          <span className="preview-step-indicator" role="status">
-            {session.currentStep === undefined
-              ? 'Off air'
-              : `Step ${session.currentStep + 1} of ${session.stepCount}`}
-          </span>
+          {!session.editorSynchronized && (
+            <span className="preview-step-indicator" role="status">
+              {session.currentStep === undefined
+                ? 'Off air'
+                : `Step ${session.currentStep + 1} of ${session.stepCount}`}
+            </span>
+          )}
         </div>
       )}
       <div className="preview-controls-row">
@@ -51,21 +54,30 @@ export function PreviewPlayoutControls({
             </button>
           </>
         )}
-        <button
-          type="button"
-          onClick={() => session.play({ delta: -1 })}
-          disabled={!session.ready || session.currentStep === undefined}
-          title="Go back one step"
-        >
-          ⏮ Back
-        </button>
-        <button type="button" onClick={() => session.play({ delta: 1 })} disabled={!session.ready}>
-          {session.currentStep === undefined ? 'Take In ▶' : 'Next ⏭'}
-        </button>
-        <button type="button" onClick={session.out} disabled={!session.ready}>
-          Take Out
-        </button>
+        {!session.editorSynchronized && (
+          <>
+            <button
+              type="button"
+              onClick={() => session.play({ delta: -1 })}
+              disabled={!session.ready || session.currentStep === undefined}
+              title="Go back one step"
+            >
+              ⏮ Back
+            </button>
+            <button
+              type="button"
+              onClick={() => session.play({ delta: 1 })}
+              disabled={!session.ready}
+            >
+              {session.currentStep === undefined ? 'Take In ▶' : 'Next ⏭'}
+            </button>
+            <button type="button" onClick={session.out} disabled={!session.ready}>
+              Take Out
+            </button>
+          </>
+        )}
       </div>
+      {session.editorSynchronized && <EditorPreviewControls />}
       {showStatus && session.loading && (
         <p className="playout-controls-note" role="status">
           Preparing preview…
@@ -73,12 +85,14 @@ export function PreviewPlayoutControls({
       )}
       {showStatus && session.error && <PreviewError message={session.error} />}
       {session.behaviorActive && <p className="playout-controls-note">{session.behaviorLabel}</p>}
-      <PreviewTransitionLogicControls
-        projectSet={session.projectSet}
-        activeTemplateId={session.activeTemplateId}
-        dataTemplateId={session.dataTemplateId}
-        data={session.data}
-      />
+      {!session.editorSynchronized && (
+        <PreviewTransitionLogicControls
+          projectSet={session.projectSet}
+          activeTemplateId={session.activeTemplateId}
+          dataTemplateId={session.dataTemplateId}
+          data={session.data}
+        />
+      )}
       {session.behaviorActive && session.fields.length > 0 && (
         <h4 className="preview-controls-data-heading">Data · {session.dataTemplateName}</h4>
       )}

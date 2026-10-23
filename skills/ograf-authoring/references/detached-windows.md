@@ -14,6 +14,20 @@ lane selections and runtime state, so opening or closing Playout Controls does n
 restart graphics. If the output pane is closed, Playout Controls offers **Open Preview & Export**.
 The dockable pane uses ordinary Studio styling; the transparency and dismissal behavior below
 apply only to the fullscreen popup. Workspace saving remembers the pane and detached geometry.
+
+**File → Preferences → OGraf Studio → Workspace & windows → Sync editor and preview** makes
+Preview & Export, including detached fullscreen, display the editor's current composition frame.
+Scrubbing, Timeline playback, property edits and editor test data appear in both views. The preview
+mirrors the existing rendered output, including shader/effect canvases and live clock text, without
+starting another timeline, timer or Rules runtime. Selection handles, safe-area guides and crop
+editing chrome stay in the editor. Preview data controls edit the same editor test values while
+sync is enabled; its Play/Pause/Stop and frame controls operate the editor Timeline. Playout lane
+controls return when sync is disabled. Existing coordinated preview is parked and paused while
+sync is enabled and resumes on reattachment; ordinary single-template preview is reloaded when
+returning to independent operation. This checkbox defaults off and persists in the user Studio
+profile/browser recovery, outside `.ogs` files and workspace preset snapshots. Operator controls
+remain Studio UI; the preference does not alter exported OGraf playback.
+
 Templates and Transitions PNG thumbnail generation pauses while that preview is fullscreen and resumes with the
 latest pending project after exit, so hidden thumbnails do not compete with the animation.
 

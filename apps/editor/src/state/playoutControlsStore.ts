@@ -5,6 +5,7 @@ import type { TestValue } from './testDataStore';
 
 /** A view of the mounted preview controller. No graphic instances or saved document state live here. */
 export interface PlayoutControlsSession {
+  editorSynchronized?: boolean;
   templateName: string;
   templateIndex: number;
   templateCount: number;
