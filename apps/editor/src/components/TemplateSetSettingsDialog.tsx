@@ -25,6 +25,7 @@ import { CompositionSettings } from '../panels/CompositionSettings';
 import { colorPickerValue } from '../canvas/compositionBackground';
 import { WorkspacePreferences } from './WorkspaceDialogs';
 import { useCropToolStore } from '../state/cropToolStore';
+import { useMovableDialog } from './useMovableDialog';
 import './TemplateSetSettingsDialog.css';
 
 const SETTINGS_PAGES = {
@@ -179,6 +180,7 @@ function TemplateSetSettingsDialog() {
     .filter((group) => group.pages.length > 0);
   const [error, setError] = useState('');
   const dialog = useRef<HTMLElement>(null);
+  const movable = useMovableDialog(dialog, { enabled: !cropping });
   const close = () => useTemplateSetSettingsStore.getState().close();
   useEffect(() => {
     if (cropping) return;
@@ -226,6 +228,7 @@ function TemplateSetSettingsDialog() {
     <div className="template-settings-backdrop">
       <section
         ref={dialog}
+        {...movable.dialogProps}
         className="template-settings-dialog"
         role="dialog"
         aria-modal="true"
@@ -253,7 +256,7 @@ function TemplateSetSettingsDialog() {
           }
         }}
       >
-        <header>
+        <header {...movable.handleProps}>
           <div>
             <h2 id="template-settings-title">Settings &amp; Preferences</h2>
             <p className="template-settings-scope-label">{scopeLabel}</p>

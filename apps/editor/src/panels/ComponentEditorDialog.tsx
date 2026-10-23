@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { useMovableDialog } from '../components/useMovableDialog';
 import { ColorInput } from '../components/ColorInput';
 import {
   addEffect,
@@ -510,6 +511,7 @@ function ComponentEditorDialog({
 }) {
   const { document, window: ownerWindow } = useEditorWindow();
   const dialog = useRef<HTMLDialogElement>(null);
+  const move = useMovableDialog(dialog);
   const croppingSource = useCropToolStore((state) => state.request?.kind === 'source');
   const sourceComposition = useMemo(
     () => ({ ...composition, ...component.context }),
@@ -657,6 +659,7 @@ function ComponentEditorDialog({
     <dialog
       ref={dialog}
       className="component-editor-dialog"
+      {...move.dialogProps}
       aria-labelledby="component-editor-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -664,7 +667,7 @@ function ComponentEditorDialog({
       }}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <header>
+      <header {...move.handleProps}>
         <div>
           <p className="component-editor-breadcrumb">
             {component.scope === 'set' ? 'Template Set' : 'Template'} / Resources / Components /

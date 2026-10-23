@@ -2876,6 +2876,18 @@ export function createOGrafToolRecords(
               'RealityHub or the serving host must serve the extracted package and rewrite the relative page URL to an absolute HTTP, HTTPS or file URL. Nodos 1.4 requires an ElectroNode build forwarding data pins through window.nodos.onData. OGraf certification does not verify Nodos engine, RealityHub or live pin changes; test those installed targets separately.',
             informationalOnly: true,
           },
+          dialogWindows: {
+            movement:
+              'Studio-owned standalone dialogs move within the current browser window by dragging an empty header area. Header buttons and form controls remain interactive. This covers Settings & Preferences, save/export, resource, plugin details, camera, workspace, keyboard shortcuts and import dialogs.',
+            keyboard:
+              'Focus the header; arrow keys move 10 pixels and Shift+arrows move 50 pixels. Home or an empty-header double-click restores the initial position. Viewport changes keep moved dialogs reachable.',
+            lifetime:
+              'Position belongs to the open dialog and resets when it is closed and reopened. It is not template data, Undo history or saved workspace geometry.',
+            boundary:
+              'Dialogs are movable, not dockable. Existing dockable/detached panes, embedded plugin regions and native operating-system file pickers keep their existing behavior. No authoring operation is created for dialog movement.',
+            informationalOnly: true,
+            exported: false,
+          },
           settingsScopes: {
             window: 'Settings & Preferences',
             search:

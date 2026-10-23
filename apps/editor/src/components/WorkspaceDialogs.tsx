@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useMovableDialog } from './useMovableDialog';
 import { EditorWindowContext, useEditorWindow, type EditorWindow } from '../layout/EditorWindow';
 import { useDetachedWindows } from '../layout/detachedWindowContext';
 import { useWorkspaceStore } from '../state/workspaceStore';
@@ -72,6 +73,7 @@ function WorkspaceDialog({ mode }: { mode: WorkspaceDialogMode }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLElement>(null);
+  const movable = useMovableDialog(dialog);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -148,6 +150,7 @@ function WorkspaceDialog({ mode }: { mode: WorkspaceDialogMode }) {
     <div className="workspace-dialog-backdrop" onPointerDown={(event) => event.stopPropagation()}>
       <section
         ref={dialog}
+        {...movable.dialogProps}
         className={`workspace-dialog ${mode === 'save' ? 'workspace-save-dialog' : ''}`}
         role="dialog"
         aria-modal="true"
@@ -161,7 +164,7 @@ function WorkspaceDialog({ mode }: { mode: WorkspaceDialogMode }) {
           if (event.key === 'Tab') {
             const controls = [
               ...(dialog.current?.querySelectorAll<HTMLElement>(
-                'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled)',
+                'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), [data-movable-dialog-handle]',
               ) ?? []),
             ].filter((element) => element.getClientRects().length > 0);
             const index = controls.indexOf(document.activeElement as HTMLElement);
@@ -175,7 +178,7 @@ function WorkspaceDialog({ mode }: { mode: WorkspaceDialogMode }) {
           }
         }}
       >
-        <header>
+        <header {...movable.handleProps}>
           <div>
             <h2 id="workspace-dialog-title">
               {mode === 'save' ? 'Save Workspace As' : 'Manage Workspaces'}

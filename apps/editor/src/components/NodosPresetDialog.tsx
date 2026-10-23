@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useEditorWindow } from '../layout/EditorWindow';
+import { useMovableDialog } from './useMovableDialog';
 import { nodosPresetName, type NodosPresetOptions } from '../state/nodosPreset';
 import './TemplateSaveDialog.css';
 
@@ -25,6 +26,7 @@ export function NodosPresetDialog({
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
+  const movable = useMovableDialog(dialogRef);
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
@@ -50,6 +52,7 @@ export function NodosPresetDialog({
         aria-modal="true"
         aria-label="Export Nodos preset"
         ref={dialogRef}
+        {...movable.dialogProps}
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === 'Escape' && !saving) onClose();
@@ -57,7 +60,7 @@ export function NodosPresetDialog({
           if (event.key === 'Tab') {
             const controls = [
               ...(dialogRef.current?.querySelectorAll<HTMLElement>(
-                'input:not(:disabled), button:not(:disabled)',
+                'input:not(:disabled), button:not(:disabled), [data-movable-dialog-handle]',
               ) ?? []),
             ];
             const current = controls.indexOf(ownerDocument.activeElement as HTMLElement);
@@ -72,7 +75,7 @@ export function NodosPresetDialog({
           }
         }}
       >
-        <h2>Export Nodos preset</h2>
+        <h2 {...movable.handleProps}>Export Nodos preset</h2>
         <label>
           Name in the Nodos node menu
           <input

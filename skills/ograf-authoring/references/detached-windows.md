@@ -37,6 +37,23 @@ window for OS-level monitor placement. A popup-blocked message leaves the pane s
 The normal revision-checked tools continue to operate on session `editor`; detaching is local UI
 state, not a scene operation or a new authoring session.
 
+## Movable dialog windows
+
+Studio-owned standalone dialogs use an empty part of their header as a drag handle. This includes
+Settings & Preferences, save/export, resource editors, plugin details, Camera Settings, workspace
+management, keyboard shortcuts and import dialogs. Header buttons and form controls keep their
+normal interaction. Dialogs stay within their current browser window and are not dockable.
+
+Focus the header with Tab, then use arrows to move 10 pixels or Shift+arrows for 50 pixels.
+Home or a double-click on the empty header restores the initial position. Viewport changes keep
+the moved dialog reachable. Positions last for that open dialog only; reopening starts at its
+initial position. These positions are local UI state, not project operations, `.ogs` data or
+saved workspace geometry.
+
+Existing dockable panes and embedded plugin regions keep their existing behavior. Native system
+file pickers are outside Studio's dialog controller. Do not infer a new docking or positioning
+MCP mutation from this interaction; continue using the existing authoring and window tools.
+
 ## Saved workspaces
 
 Use **Window → Workspaces** to switch presets, save the current arrangement under a unique name,
