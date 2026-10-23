@@ -11,7 +11,7 @@ If the MCP dependency is unavailable, use
 [references/setup.md](./references/setup.md) to start or recover the local editor and server. Do not
 replace the tools with raw file editing.
 
-Detached panes share one session; keep Studio open. See [multi-window guidance](./references/detached-windows.md).
+**Window → Playout Controls** shares the preview session. See [multi-window guidance](./references/detached-windows.md).
 
 For numbered canvas references, match each annotation to its rectangle or freehand outline. See
 [area references and operator review](./references/tool-workflows.md#canvas-area-references).

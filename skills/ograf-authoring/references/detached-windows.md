@@ -6,6 +6,14 @@ user gesture. Closing or Dock back restores the original dock location. The Wind
 an already-detached pane. The main menu's **Preview** command opens fullscreen preview.
 For another monitor, move the detached Preview & Export window there and use its header's
 **Preview** button. Fullscreen preserves the current graphic instance and playback position.
+Open **Window → Playout Controls** to operate that same preview from a separate dockable pane.
+It includes template navigation, lifecycle transport, transition lanes, custom actions and typed
+data controls. It can remain docked on the operator monitor or detach through its own pane header;
+keep Preview & Export open as the output destination. Both control views share preview data,
+lane selections and runtime state, so opening or closing Playout Controls does not create or
+restart graphics. If the output pane is closed, Playout Controls offers **Open Preview & Export**.
+The dockable pane uses ordinary Studio styling; the transparency and dismissal behavior below
+apply only to the fullscreen popup. Workspace saving remembers the pane and detached geometry.
 Templates and Transitions PNG thumbnail generation pauses while that preview is fullscreen and resumes with the
 latest pending project after exit, so hidden thumbnails do not compete with the animation.
 

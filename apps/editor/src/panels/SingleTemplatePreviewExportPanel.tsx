@@ -1,6 +1,5 @@
 import { useEditorWindow } from '../layout/EditorWindow';
 import { PropertyRow } from '../components/PropertyRow';
-import { ColorInput } from '../components/ColorInput';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { OgrafLogo } from '../components/OgrafLogo';
 import { TemplateSaveDialog } from '../components/TemplateSaveDialog';
@@ -22,7 +21,6 @@ import {
   hasElementMediaPaint,
   runBroadcastQa,
   type BroadcastQaIssue,
-  type FieldDefinition,
   type Project,
 } from '@ograf-editor/scene-model';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
@@ -43,7 +41,6 @@ import { useFitZoom } from '../canvas/useFitZoom';
 import { transparencyCheckerboardStyle } from '../canvas/compositionBackground';
 import {
   resolvePreviewDataRecord,
-  resolvePreviewFormValue,
   resolvePreviewDataFormSession,
   type PreviewDataFormSession,
 } from '../state/previewData';
@@ -67,7 +64,13 @@ import {
 } from '../state/behaviorPreviewStore';
 import { measureAgentText } from '../state/agentCapture';
 import { Panel } from './Panel';
-import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls';
+import { PreviewDataFields } from './PreviewDataFields';
+import { PreviewPlayoutControls } from './PreviewPlayoutControls';
+import {
+  publishPlayoutControls,
+  unregisterPlayoutControls,
+  type PlayoutControlsSession,
+} from '../state/playoutControlsStore';
 import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
@@ -109,129 +112,6 @@ function successful(result: unknown): boolean {
     'statusCode' in result &&
     typeof result.statusCode === 'number' &&
     result.statusCode >= 400
-  );
-}
-
-function StructuredPreviewValue({
-  fieldKey,
-  type,
-  value,
-  onValidChange,
-}: {
-  fieldKey: string;
-  type: 'array' | 'object';
-  value: TestValue;
-  onValidChange: (value: TestValue) => void;
-}) {
-  const [draft, setDraft] = useState(() => JSON.stringify(value, null, 2));
-  const [error, setError] = useState('');
-  const lastEmitted = useRef(JSON.stringify(value));
-
-  useEffect(() => {
-    const incoming = JSON.stringify(value);
-    if (incoming === lastEmitted.current) return;
-    setDraft(JSON.stringify(value, null, 2));
-    setError('');
-    lastEmitted.current = incoming;
-  }, [value]);
-
-  return (
-    <div className="preview-json-field">
-      <textarea
-        aria-label={`${fieldKey} JSON`}
-        aria-invalid={Boolean(error)}
-        rows={6}
-        spellCheck={false}
-        value={draft}
-        onChange={(event) => {
-          const next = event.target.value;
-          setDraft(next);
-          try {
-            const parsed: unknown = JSON.parse(next);
-            if (
-              type === 'array'
-                ? !Array.isArray(parsed)
-                : !parsed || typeof parsed !== 'object' || Array.isArray(parsed)
-            )
-              throw new Error(`Enter a JSON ${type}.`);
-            lastEmitted.current = JSON.stringify(parsed);
-            onValidChange(parsed as TestValue);
-            setError('');
-          } catch (reason) {
-            setError(reason instanceof Error ? reason.message : `Enter a JSON ${type}.`);
-          }
-        }}
-      />
-      {error && <span role="alert">{error}</span>}
-    </div>
-  );
-}
-
-export function PreviewDataFields({
-  fields,
-  values,
-  onChange,
-}: {
-  fields: FieldDefinition[];
-  values: Record<string, TestValue>;
-  onChange: (key: string, value: TestValue) => void;
-}) {
-  return (
-    <div className="preview-data-form">
-      {fields.map((field) => (
-        <PropertyRow
-          help={`${field.description ? field.description + ' ' : ''}Changes to ${field.key} update the preview automatically without changing its saved default.`}
-          key={field.id}
-          className="preview-data-row"
-        >
-          <span>{field.label || field.key}</span>
-          {field.type === 'array' ||
-          field.type === 'object' ||
-          field.type === 'gradient' ||
-          field.type === 'select-multiple' ? (
-            <StructuredPreviewValue
-              fieldKey={field.key}
-              type={field.type === 'array' || field.type === 'select-multiple' ? 'array' : 'object'}
-              value={values[field.key] ?? field.defaultValue}
-              onValidChange={(value) => onChange(field.key, value)}
-            />
-          ) : field.type === 'boolean' ? (
-            <input
-              type="checkbox"
-              aria-label={field.label || field.key}
-              checked={resolvePreviewFormValue(field, values[field.key]) === true}
-              onChange={(event) => onChange(field.key, event.currentTarget.checked)}
-            />
-          ) : field.type === 'color' ? (
-            <ColorInput
-              label={field.label || field.key}
-              value={String(values[field.key] ?? field.defaultValue ?? '#000000')}
-              alpha={field.generatedShaderParameter?.glslType === 'vec4'}
-              onChange={(value) => onChange(field.key, value)}
-            />
-          ) : field.type === 'select' ? (
-            <select
-              aria-label={field.label || field.key}
-              value={String(values[field.key] ?? field.defaultValue)}
-              onChange={(event) => onChange(field.key, event.target.value)}
-            >
-              {field.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type="text"
-              aria-label={field.label || field.key}
-              value={String(values[field.key] ?? '')}
-              onChange={(event) => onChange(field.key, event.target.value)}
-            />
-          )}
-        </PropertyRow>
-      ))}
-    </div>
   );
 }
 
@@ -879,6 +759,48 @@ export function SingleTemplatePreviewExportPanel() {
     void call('customAction', params, (g) => g.customAction(params));
   };
 
+  const playoutControls: PlayoutControlsSession = {
+    templateName: projectSet?.templates[templateIndex]?.name ?? project.name,
+    templateIndex,
+    templateCount,
+    currentStep,
+    stepCount: previewStepCount,
+    ready: canControlPreview,
+    loading: !isPreviewLoaded,
+    error: fullscreenError || (behaviorActive ? (behavior.error ?? '') : ''),
+    behaviorActive,
+    behaviorLabel: behavior.label ?? '',
+    projectSet,
+    activeTemplateId,
+    dataTemplateId: behaviorActive ? behavior.sourceTemplateId : activeTemplateId,
+    dataTemplateName:
+      projectSet?.templates.find((template) => template.id === behavior.sourceTemplateId)?.name ??
+      project.name,
+    data: previewData,
+    fields: previewFields,
+    values: dataForm,
+    customActions: descriptor.customActions,
+    changeTemplate,
+    play: handlePlayAction,
+    out: handleStop,
+    customAction: handleCustomAction,
+    updateData: updateDataField,
+    navigate: handleArrowNavigation,
+    canNavigate: () =>
+      canControlPreview &&
+      !arrowLandingRef.current &&
+      !transportCallsRef.current.has(graphicRef.current!),
+  };
+  const controlsOwner = useRef({});
+  // Publish after commit so every control view observes the same settled preview state.
+  useLayoutEffect(() => {
+    publishPlayoutControls(controlsOwner.current, playoutControls);
+  });
+  useLayoutEffect(() => {
+    const owner = controlsOwner.current;
+    return () => unregisterPlayoutControls(owner);
+  }, []);
+
   const addScheduleRow = () => {
     setScheduleRows((prev) => [
       ...prev,
@@ -1118,88 +1040,7 @@ export function SingleTemplatePreviewExportPanel() {
                       : `Step ${currentStep + 1} of ${previewStepCount}`}
                   </span>
                 </div>
-                <div className="preview-controls-row">
-                  {templateCount > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        aria-label="Previous template"
-                        title="Previous template"
-                        disabled={templateIndex <= 0}
-                        onClick={() => changeTemplate(-1)}
-                      >
-                        ←
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Next template"
-                        title="Next template"
-                        disabled={templateIndex >= templateCount - 1}
-                        onClick={() => changeTemplate(1)}
-                      >
-                        →
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handlePlayAction({ delta: -1 })}
-                    disabled={!canControlPreview || currentStep === undefined}
-                    title="Go back one step"
-                  >
-                    ⏮ Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePlayAction({ delta: 1 })}
-                    disabled={!canControlPreview}
-                  >
-                    {currentStep === undefined ? 'Take In ▶' : 'Next ⏭'}
-                  </button>
-                  <button type="button" onClick={handleStop} disabled={!canControlPreview}>
-                    Take Out
-                  </button>
-                </div>
-                {behaviorActive && <p className="preview-fullscreen-data-note">{behavior.label}</p>}
-                <PreviewTransitionLogicControls
-                  projectSet={projectSet}
-                  activeTemplateId={activeTemplateId}
-                  dataTemplateId={behaviorActive ? behavior.sourceTemplateId : activeTemplateId}
-                  data={previewData}
-                />
-                {behaviorActive && previewFields.length > 0 && (
-                  <h4 className="preview-controls-data-heading">
-                    Data ·{' '}
-                    {projectSet?.templates.find(
-                      (template) => template.id === behavior.sourceTemplateId,
-                    )?.name ?? project.name}
-                  </h4>
-                )}
-                {previewFields.length > 0 ? (
-                  <PreviewDataFields
-                    fields={previewFields}
-                    values={dataForm}
-                    onChange={updateDataField}
-                  />
-                ) : (
-                  <p className="preview-fullscreen-data-note">
-                    This template has no exposed data fields.
-                  </p>
-                )}
-                {!behaviorActive && descriptor.customActions.length > 0 && (
-                  <div className="preview-controls-row" aria-label="Custom actions">
-                    {descriptor.customActions.map((action) => (
-                      <button
-                        key={action.id}
-                        type="button"
-                        disabled={!canControlPreview}
-                        onClick={() => handleCustomAction(action.id)}
-                      >
-                        {action.name || action.id}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <PreviewPlayoutControls session={playoutControls} />
                 <p className="preview-fullscreen-data-note">
                   Right-click for controls · Drag to move · D toggles · Escape exits.
                 </p>

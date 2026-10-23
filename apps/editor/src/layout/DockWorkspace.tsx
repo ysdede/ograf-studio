@@ -21,6 +21,7 @@ import { ModifiersPanel } from '../panels/ModifiersPanel';
 import { DataPanel } from '../panels/DataPanel';
 import { RulesPanel } from '../panels/RulesPanel';
 import { PreviewExportPanel } from '../panels/PreviewExportPanel';
+import { PlayoutControlsPanel } from '../panels/PlayoutControlsPanel';
 import { TimelinePanel } from '../panels/TimelinePanel';
 import { PluginsPanel } from '../panels/PluginsPanel';
 import { TransitionsPanel } from '../panels/TransitionsPanel';
@@ -99,6 +100,8 @@ function PaneBody({ pane }: { pane: DockPaneId }) {
       return <RulesPanel />;
     case 'export':
       return <PreviewExportPanel />;
+    case 'playout-controls':
+      return <PlayoutControlsPanel />;
     case 'timeline':
       return <TimelinePanel />;
     case 'plugins':

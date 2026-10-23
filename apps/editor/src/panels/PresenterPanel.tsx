@@ -22,7 +22,7 @@ import {
   usePresenterStore,
 } from '../state/presenterStore';
 import { Panel } from './Panel';
-import { PreviewDataFields } from './SingleTemplatePreviewExportPanel';
+import { PreviewDataFields } from './PreviewDataFields';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import './PresenterPanel.css';
