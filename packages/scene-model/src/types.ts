@@ -1630,12 +1630,15 @@ export interface DataConnectionMapping {
   sourcePath: string;
 }
 
-/** Editor-side preview connector; exported OGraf still receives ordinary GDD data. */
+/** Studio preview connector; exported OGraf still receives ordinary GDD data. */
 export interface DataConnectionDefinition {
   id: string;
   name: string;
   format: 'json' | 'csv';
-  source: 'url' | 'embedded';
+  source: 'url' | 'embedded' | 'public-markets';
+  /** Omission retains legacy editor-only routing. */
+  target?: 'editor-preview' | 'coordinated-preview' | 'both';
+  publicMarkets?: { symbols: string[] };
   url: string;
   embeddedText: string;
   refreshMs: number;

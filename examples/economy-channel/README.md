@@ -21,20 +21,32 @@ rates and does not invent a live change percentage.
 The quote cards reserve space above the main ticker. Taking the FX ticker first lifts the cards
 and headline, then reveals the FX band. Out hides the FX band before returning that space.
 Taking one lane out leaves the others running. Headline and alert replace each other in one lane.
+The three Market watch cards have equal widths and consistent 16 px gaps. Vertical spacing stays
+at 16 px as ticker combinations change, and the headline keeps that same clearance from the
+Market pulse board. These arrangements are authored through transition logic, so each graphic
+can be taken independently without overlapping its neighbors.
 
 ## Live data
 
-With Studio running at `http://127.0.0.1:5242/`, run **Start Live Data.cmd** in this folder.
-Node.js 22 or newer is required. The companion processes run locally and log to this folder.
-They update only this set's already-visible combined preview. They never take graphics on air
-or overwrite editorial headline text. Enter fullscreen, then right-click for controls; **D**
-toggles the panel and Escape exits. Keep Studio's **Sync editor and preview** disabled for playout.
+Live data runs inside Studio. Open the saved set with an internet connection and take the desired
+lanes; no helper launcher, local feed server or API key is required. The set includes five enabled
+**AXIS · Coinbase + ECB** connections, one on each data-driven template. In **Data → Connections**
+their source is **Public markets**, their target is **Editor and on-air templates**, refresh is
+**5,000 ms**, and missing values use **Keep last**. The headline and alert remain editorial.
 
-The public sources need no API key: Coinbase quotes refresh every 15 seconds, and ECB/Frankfurter
-FX references refresh hourly with their publication date shown. Saved defaults say **SAVED
-SNAPSHOT** until the live bridge supplies current status. Quote changes update visible ticker items immediately at their
-next feed refresh; price, percentage, icon and color change together while scrolling continues. A stale/disconnected
-feed retains its last real values and marks their status.
+Connections continue running when the Data pane is closed and while preview is fullscreen.
+Updates reach existing on-air templates after pending transitions finish or playback resumes;
+they never retake a lane or change saved field defaults. Enter fullscreen, then right-click for
+controls; **D** toggles the panel and Escape exits. Keep Studio's **Sync editor and preview**
+disabled when operating independent playout lanes.
+
+The five connections share one browser data cache. Coinbase quotes have a 15-second refresh,
+their rolling 24-hour statistics a 60-second refresh, and ECB/Frankfurter references an hourly
+refresh with their publication date shown. Connections read that cache every five seconds.
+Saved defaults say **SAVED SNAPSHOT** until a successful native connection supplies current
+status. Quote changes update visible ticker items at the next feed refresh; price, percentage,
+icon and color change together while scrolling continues. A stale feed retains its last real
+values and marks their status.
 
 This demonstration carries digital assets and FX references. A Nasdaq/US-equity provider can
 replace the feed adapter using the same fields and lane controls. See [live-data contracts and
@@ -51,7 +63,12 @@ npx tsx examples/economy-channel/build-set.mts
 node examples/economy-channel/configure-playout.mjs
 ```
 
-`OGRAF_MCP_URL`, `AXIS_FEED_URL` and `AXIS_BUILD_STATE` select the endpoint, feed and local authoring
-checkpoint. The generated `.ogs` contains the font, linked component sources, bindings and full
-transition graph; the feed scripts remain external so source data and credentials are never
-embedded as executable network code in the graphic.
+`OGRAF_MCP_URL` and `AXIS_BUILD_STATE` select the Studio endpoint and local authoring checkpoint.
+`build-set.mts` uses the native public provider directly by default; optional `AXIS_FEED_URL`
+selects an alternative compatible feed while authoring. The generated `.ogs` contains the font,
+linked component sources, bindings, transition graph and native connection settings.
+
+Exported `.ograf.zip` graphics receive ordinary GDD updates from their external playout controller;
+the saved Studio connection does not become an automatic network task inside an exported graphic.
+Optional relay and MCP bridge scripts remain in this repository for integration work. Disable
+the corresponding native connections before using that bridge, so two data sources do not compete.

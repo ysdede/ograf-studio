@@ -856,12 +856,22 @@ the graphic retains internal defaults for its own Rules and animation after load
 
 ### Data connections
 
-Use **Data → Connections** to preview a template from JSON or CSV without changing its OGraf
-field contract. A connection can fetch an HTTP/HTTPS URL with optional polling or use pasted/imported
-JSON/CSV. Map each Studio field to a dot-separated JSON path or CSV column, choose default, empty, or
-keep-last handling for missing values, then select **Refresh now**. Status and failures stay visible
-in the panel. Connections are editor-side preview configuration; exported packages continue to
-receive ordinary GDD data from the playout system.
+Use **Data → Connections** for HTTP/HTTPS JSON or CSV, pasted/imported data, or the built-in
+**Public markets · Coinbase + ECB** source. Map fields to JSON paths or CSV columns, choose how
+missing values are handled, and enable the connection. **Update** selects the editor preview,
+on-air templates in the combined preview, or both. Existing saved connections retain their
+editor-only destination. Configuration and mappings are saved with the template or set.
+
+Enabled connections continue while the pane is closed and during fullscreen preview. Matching
+sources share requests. Status, last refresh and errors remain visible when you reopen the panel;
+**Refresh now** requests an update. On-air updates use the running graphics and retain their
+scrolling and transition timing. Paused or transitioning lanes receive the latest data when ready.
+
+The public-market source needs no API key or companion process. It supplies Coinbase USD spot
+quotes and signed 24-hour changes, plus dated daily ECB FX references. Quote observations refresh
+at most every 15 seconds. **Map matching field keys** connects recognized outputs automatically.
+Exports remain standard OGraf: the playout controller supplies GDD updates; Studio's polling is
+not embedded into the exported graphic.
 
 ### Rankings and paged collections
 

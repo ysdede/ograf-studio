@@ -2,6 +2,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 const endpoint = process.env.OGRAF_MCP_URL ?? 'http://127.0.0.1:5242/mcp';
 const path = process.env.AXIS_BUILD_STATE ?? '.axis-build-state.json';
 const state = JSON.parse(await readFile(path, 'utf8'));
+const panelGap = 16;
+const fxReservation = 52 + panelGap;
+const watchReservation = 68 + panelGap;
 async function call(name, args = {}) {
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -146,7 +149,7 @@ for (const [id, t] of Object.entries(state.templates)) {
       name: `Lift ${id} above FX`,
       slotId,
       whenSlotId: 'fx',
-      sharedOffsets: offsets(-76),
+      sharedOffsets: offsets(-fxReservation),
     });
     if (slotId === 'headline')
       graph.layoutRules.push({
@@ -154,7 +157,7 @@ for (const [id, t] of Object.entries(state.templates)) {
         name: `Lift ${id} above market watch`,
         slotId,
         whenSlotId: 'strip',
-        sharedOffsets: offsets(-84),
+        sharedOffsets: offsets(-watchReservation),
       });
   }
   graph.states.push(item);

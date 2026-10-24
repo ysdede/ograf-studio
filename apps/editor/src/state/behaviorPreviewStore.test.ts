@@ -290,6 +290,32 @@ async function workingPreview() {
 }
 
 describe('transactional coordinated behavior preview', () => {
+  it('applies connection-only edits live without flagging artwork stale, while field edits still require replay', async () => {
+    vi.useFakeTimers();
+    const { runtime } = await workingPreview();
+    const requestId = preview.useBehaviorPreviewStore.getState().requestId;
+    const connectionId = useProjectStore.getState().addDataConnection();
+    useProjectStore.getState().updateDataConnection(connectionId, {
+      url: 'https://example.test/markets.json',
+      enabled: true,
+      refreshMs: 5000,
+      target: 'both',
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(false);
+    useProjectStore.getState().updateDataConnection(connectionId, { enabled: false });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(false);
+    expect(preview.useBehaviorPreviewStore.getState().requestId).toBe(requestId);
+    expect(runtimeMocks.create).toHaveBeenCalledTimes(1);
+    expect(runtime.dispose).not.toHaveBeenCalled();
+    useProjectStore
+      .getState()
+      .updateDataField('preview-headline', { label: 'Updated operator field' });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(true);
+  });
+
   it('routes external lane data through the existing coordinator without resuming or rebuilding preview', async () => {
     const { runtime, request } = await workingPreview();
     const source = structuredClone(useProjectStore.getState().project);

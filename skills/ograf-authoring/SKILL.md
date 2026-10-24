@@ -156,6 +156,8 @@ After Effects, HbbTV, or other target-renderer parity, so report those separatel
 
 Native tickers: [guide](./references/native-ticker.md).
 
+Native live data connections: [guide](./references/data-connections.md).
+
 ## Chart.js layers
 
 See [charts.md](./references/charts.md) for chart authoring and verification.

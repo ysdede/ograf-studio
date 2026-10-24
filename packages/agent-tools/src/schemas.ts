@@ -228,6 +228,40 @@ const curve = z
 const valueMapSchema = z
   .record(z.string(), z.union([z.string(), z.number(), z.boolean(), gradientPaintSchema]))
   .optional();
+export const dataConnectionPatchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(256).optional(),
+    format: z.enum(['json', 'csv']).optional(),
+    source: z.enum(['url', 'embedded', 'public-markets']).optional(),
+    target: z.enum(['editor-preview', 'coordinated-preview', 'both']).optional(),
+    publicMarkets: z
+      .object({
+        symbols: z
+          .array(z.string().regex(/^[A-Z0-9]{1,12}-USD$/))
+          .min(1)
+          .max(16)
+          .refine(
+            (symbols) => new Set(symbols).size === symbols.length,
+            'Product IDs must be unique.',
+          ),
+      })
+      .strict()
+      .optional(),
+    url: z.string().max(8192).optional(),
+    embeddedText: z
+      .string()
+      .max(5 * 1024 * 1024)
+      .optional(),
+    refreshMs: z.number().int().min(0).max(86400000).optional(),
+    missing: z.enum(['default', 'empty', 'keep-last']).optional(),
+    enabled: z.boolean().optional(),
+    mappings: z
+      .array(z.object({ fieldId: z.string().min(1), sourcePath: z.string().max(1024) }).strict())
+      .max(512)
+      .optional(),
+  })
+  .strict();
+
 const layerBindingSchema = z.union([
   z.object({
     fieldId: z.string(),
@@ -1681,6 +1715,22 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     type: z.literal('reorder_layers'),
     compositionId,
     layerIds: z.array(z.string()),
+  }),
+  z.object({
+    type: z.literal('add_data_connection'),
+    compositionId,
+    connection: dataConnectionPatchSchema,
+  }),
+  z.object({
+    type: z.literal('update_data_connection'),
+    compositionId,
+    connectionId: z.string().min(1),
+    patch: dataConnectionPatchSchema,
+  }),
+  z.object({
+    type: z.literal('remove_data_connection'),
+    compositionId,
+    connectionId: z.string().min(1),
   }),
   z.object({
     type: z.literal('add_data_field'),

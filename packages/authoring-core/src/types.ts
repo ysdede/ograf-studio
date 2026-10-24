@@ -35,6 +35,7 @@ import type {
   MediaCue,
   RendererPluginReference,
   FieldDefinition,
+  DataConnectionPatch,
 } from '@ograf-editor/scene-model';
 import type { ProjectValidationResult } from '@ograf-editor/validation';
 
@@ -668,6 +669,24 @@ export type AuthoringOperation =
       layerIds: string[];
     }
   | {
+      type: 'add_data_connection';
+      compositionId?: string;
+      /** Internally reserved so proposal acceptance preserves generated identities. */
+      id?: string;
+      connection: DataConnectionPatch;
+    }
+  | {
+      type: 'update_data_connection';
+      compositionId?: string;
+      connectionId: string;
+      patch: DataConnectionPatch;
+    }
+  | {
+      type: 'remove_data_connection';
+      compositionId?: string;
+      connectionId: string;
+    }
+  | {
       type: 'add_data_field';
       defaultTokenId?: string | null;
       compositionId?: string;
@@ -800,6 +819,7 @@ export interface AuthoringChangeSummary {
       | 'property-key'
       | 'lifecycle-keyframe'
       | 'field'
+      | 'data-connection'
       | 'guide'
       | 'asset'
       | 'timeline-group'

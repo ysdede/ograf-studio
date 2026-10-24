@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { current, isDraft, produce } from 'immer';
 import {
   normalizeCanvasCrop,
+  normalizeDataConnection,
+  MAX_DATA_CONNECTIONS,
   layerCropErrors,
   type CropRect,
   type LayerCrop,
@@ -4612,21 +4614,27 @@ export const useProjectStore = create<ProjectStore>()(
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           composition.dataConnections ??= [];
-          composition.dataConnections.push({
-            id,
-            name: `Data connection ${composition.dataConnections.length + 1}`,
-            format: 'json',
-            source: 'url',
-            url: '',
-            embeddedText: '',
-            refreshMs: 0,
-            missing: 'default',
-            enabled: true,
-            mappings: composition.dataFields.map((field) => ({
-              fieldId: field.id,
-              sourcePath: field.key,
-            })),
-          });
+          if (composition.dataConnections.length >= MAX_DATA_CONNECTIONS)
+            throw new Error(
+              `A composition supports at most ${MAX_DATA_CONNECTIONS} data connections.`,
+            );
+          composition.dataConnections.push(
+            normalizeDataConnection({
+              id,
+              name: `Data connection ${composition.dataConnections.length + 1}`,
+              format: 'json',
+              source: 'url',
+              url: '',
+              embeddedText: '',
+              refreshMs: 0,
+              missing: 'default',
+              enabled: true,
+              mappings: composition.dataFields.map((field) => ({
+                fieldId: field.id,
+                sourcePath: field.key,
+              })),
+            }),
+          );
         });
         return id;
       },
@@ -4639,7 +4647,9 @@ export const useProjectStore = create<ProjectStore>()(
           );
           if (!connection) return;
           Object.assign(connection, structuredClone(patch));
-          connection.refreshMs = Math.max(0, Math.round(connection.refreshMs));
+          connection.refreshMs = Number.isFinite(connection.refreshMs)
+            ? Math.min(86400000, Math.max(0, Math.round(connection.refreshMs)))
+            : 0;
         }),
 
       removeDataConnection: (connectionId) =>
@@ -5014,6 +5024,10 @@ export const useProjectStore = create<ProjectStore>()(
               'Retarget or remove Hide on Empty modifiers before deleting their data field.',
             );
           composition.dataFields = composition.dataFields.filter((f) => f.id !== fieldId);
+          for (const connection of composition.dataConnections ?? [])
+            connection.mappings = connection.mappings.filter(
+              (mapping) => mapping.fieldId !== fieldId,
+            );
           composition.runtimeCollections = composition.runtimeCollections.filter(
             (collection) => collection.fieldId !== fieldId,
           );

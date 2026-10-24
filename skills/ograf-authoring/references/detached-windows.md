@@ -18,9 +18,11 @@ operation:{type:"update",slotId,stateId,data}}`. Preview accepts Update only; ta
 Studio's lane controls first. These updates preserve the same runtime, scrolling phase, authored
 transition timing and paused state, and never edit saved template defaults. Omitting `target`
 addresses the separate live/MCP session; it does not update the visible Preview & Export output.
-Saved Data Connections are editor preview connectors, not exported polling services. A market
-feed bridge should deliver ordinary GDD values, keep credentials outside templates, retain real
-source timestamps, identify reference/delayed prices and mark stale data explicitly.
+For ordinary Studio feeds, prefer native **Data → Connections** with its editor/on-air/both
+destinations. The application owns polling while panes are closed or detached fullscreen is active;
+an external MCP bridge is unnecessary. See [data connections](./data-connections.md). Exports still
+receive ordinary GDD values from their controller. Preserve source timestamps and distinguish
+reference/delayed prices from live observations.
 The dockable pane uses ordinary Studio styling; the transparency and dismissal behavior below
 apply only to the fullscreen popup. Workspace saving remembers the pane and detached geometry.
 

@@ -147,11 +147,22 @@ function sourceFingerprint(source: ProjectSetDocument): string {
     id: source.id,
     name: source.name,
     definition: source.transitionLogic,
-    templates: source.templates.map((template) => ({
-      id: template.id,
-      name: template.name,
-      project: resolveProjectSetTemplate(source, template.id),
-    })),
+    templates: source.templates.map((template) => {
+      const project = resolveProjectSetTemplate(source, template.id);
+      return {
+        id: template.id,
+        name: template.name,
+        project: {
+          ...project,
+          // Native connection configuration is applied live by the application service. It is
+          // not compiled artwork; fields, bindings, Rules and every other property still are.
+          compositions: project.compositions.map((composition) => ({
+            ...composition,
+            dataConnections: undefined,
+          })),
+        },
+      };
+    }),
     componentAssets: source.componentAssets,
   });
 }
@@ -714,6 +725,16 @@ export function readBehaviorPreviewPlayout(): Record<string, unknown> {
         fields: template.dataFields.map(({ key, type, label }) => ({ key, type, label })),
       })) ?? [],
   };
+}
+
+/** Frozen authoring contracts for routing native feeds; consumers must never mutate this source. */
+export function behaviorPreviewDataSource(): {
+  sessionId: string;
+  source: ProjectSetDocument;
+} | null {
+  return current?.runtime && !current.disposed && current.prepared
+    ? { sessionId: current.id, source: current.source }
+    : null;
 }
 
 /** The original compact data fields edit only the selected behavior's template. */

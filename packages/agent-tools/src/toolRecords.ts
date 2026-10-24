@@ -865,6 +865,7 @@ const PROJECT_INCLUDE_SECTIONS = [
   'elements',
   'tracks',
   'dataFields',
+  'dataConnections',
   'transitions',
   'layout',
   'patterns',
@@ -983,6 +984,9 @@ function projectSnapshotProjection(
         projectedComposition.dataFields = composition.dataFields;
         projectedComposition.runtimeCollections = composition.runtimeCollections;
       }
+      if (sections.has('dataConnections')) {
+        projectedComposition.dataConnections = composition.dataConnections;
+      }
       if (sections.has('transitions')) {
         projectedComposition.keyframes = composition.keyframes;
         projectedComposition.transitions = composition.transitions;
@@ -1067,6 +1071,7 @@ function generatedOperationResults(
         'effect',
         'modifier',
         'media-cue',
+        'data-connection',
       ].includes(generated.kind)
     ) {
       return [];
@@ -1128,6 +1133,14 @@ function generatedOperationResults(
         .flatMap((composition) => composition.dataFields)
         .find((candidate) => candidate.id === generated.id);
       return [{ ...base, ...(field ? { key: field.key } : {}) }];
+    }
+    if (generated.kind === 'data-connection') {
+      const connection = project.compositions
+        .flatMap((composition) => composition.dataConnections ?? [])
+        .find((candidate) => candidate.id === generated.id);
+      return [
+        { ...base, connectionId: generated.id, ...(connection ? { name: connection.name } : {}) },
+      ];
     }
     if (generated.kind === 'asset') {
       const asset = project.compositions
@@ -1375,6 +1388,7 @@ function normalizeOperationSelectors(
       if (!cue.id) cue.id = createId('media-cue');
     }
     if (operation.type === 'add_data_field') operation.id = createId('field');
+    if (operation.type === 'add_data_connection') operation.id = createId('data-connection');
     if (operation.type === 'create_timeline_group') operation.id = createId('timeline-group');
     if (operation.type === 'group_layers') operation.id = createId('group');
     if (operation.type === 'save_component') operation.id = createId('component');
@@ -2778,6 +2792,20 @@ export function createOGrafToolRecords(
         },
         bindings: {
           operations: ['set_layer_bindings', 'set_layer_binding (legacy single-binding replace)'],
+          dataConnections: {
+            operations: ['add_data_connection', 'update_data_connection', 'remove_data_connection'],
+            read: 'ograf_get_project include:["dataConnections","dataFields"]',
+            configuration:
+              'Connections belong to a composition and persist in standalone/set .ogs. Map sourcePath strings to existing local field IDs. URL and embedded JSON/CSV remain supported; public-markets uses Coinbase USD spot products plus dated ECB FX references without an API key.',
+            targets:
+              'editor-preview, coordinated-preview, or both. Omitted targets on older connections retain editor-only behavior. New public-market connections default to both.',
+            lifecycle:
+              'Enabled connections run at Studio application scope while the panel is closed or preview is fullscreen. Matching sources share requests. On-air delivery updates matching active template lanes without Take/Out, source edits or a new runtime; paused/transitioning lanes receive the latest values when ready.',
+            publicMarkets:
+              'Optional publicMarkets.symbols contains 1..16 unique Coinbase USD product IDs such as BTC-USD. Quotes use provider timestamps and 24-hour opening reference; triangles/colors follow that comparison. FX is a dated daily reference, never presented as streaming FX. Source errors and stale values remain visible.',
+            export:
+              'Studio manages connections. Exported OGraf graphics still receive ordinary GDD updates from their controller; exports do not embed Studio polling or credentials.',
+          },
           designerEdits:
             'Properties, inline text, update_element and effect edits synchronize the bound default or active mapping while preserving the binding. Nested edits preserve sibling values. Runtime data still overrides authored defaults.',
           semantics:

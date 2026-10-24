@@ -1,5 +1,7 @@
 import {
   isGradientPaint,
+  dataConnectionErrors,
+  MAX_DATA_CONNECTIONS,
   cropRectErrors,
   layerCropErrors,
   sourceCropErrors,
@@ -469,6 +471,21 @@ function validateFieldDefaultValue(
 
 function validateComposition(composition: Composition, errors: string[], warnings: string[]): void {
   const prefix = `Composition "${composition.name}"`;
+  const connections = composition.dataConnections ?? [];
+  if (!Array.isArray(connections) || connections.length > MAX_DATA_CONNECTIONS)
+    errors.push(
+      `${prefix}: data connections must contain at most ${MAX_DATA_CONNECTIONS} entries.`,
+    );
+  else {
+    const connectionIds = new Set<string>();
+    for (const connection of connections) {
+      const issues = dataConnectionErrors(connection, composition.dataFields);
+      errors.push(...issues.map((issue) => `${prefix}: ${issue}`));
+      if (!issues.length && connectionIds.has(connection.id))
+        errors.push(`${prefix}: duplicate data connection ${connection.id}.`);
+      connectionIds.add(connection?.id);
+    }
+  }
   const rendererPlugins = Array.isArray(composition.rendererPlugins)
     ? composition.rendererPlugins
     : [];

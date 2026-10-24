@@ -3,9 +3,13 @@ import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createTextElement } from '../../packages/scene-model/src/factory.ts';
 import { createShaderPaint } from '../../packages/scene-model/src/shader.ts';
+import {
+  createPublicMarketsProvider,
+  publicMarketFieldKeys,
+} from '../../apps/editor/src/data/publicMarkets.ts';
 
 const endpoint = process.env.OGRAF_MCP_URL ?? 'http://127.0.0.1:5242/mcp';
-const feedUrl = process.env.AXIS_FEED_URL ?? 'http://127.0.0.1:5250/market.json';
+const feedUrl = process.env.AXIS_FEED_URL;
 const statePath = process.env.AXIS_BUILD_STATE ?? '.axis-build-state.json';
 async function call(name: string, args: Record<string, unknown> = {}) {
   const response = await fetch(endpoint, {
@@ -78,6 +82,14 @@ async function checkpoint() {
   await writeFile(statePath, JSON.stringify(state, null, 2));
 }
 const font = 'Roboto Condensed, Arial Narrow, Arial, sans-serif';
+// Every independently operated panel retains the same 16 px outer gutter.
+const panelGap = 16;
+const primaryTickerY = 988;
+const tickerHeight = 52;
+const fxTickerY = primaryTickerY - tickerHeight - panelGap;
+const watchY = primaryTickerY - 68 - panelGap;
+const watchCardWidth = (1792 - panelGap * 2) / 3;
+const headlineY = primaryTickerY - 118 - panelGap;
 const palette = {
   navy: '#081521',
   panel: '#102637',
@@ -88,8 +100,38 @@ const palette = {
   up: '#46e2aa',
   down: '#ff6e78',
 };
-const feed = await (await fetch(feedUrl)).json();
-feed.cryptoStatus = 'SAVED SNAPSHOT · START LIVE DATA';
+const nativeFeed = createPublicMarketsProvider();
+const feed = feedUrl ? await (await fetch(feedUrl)).json() : await nativeFeed.fetchSnapshot();
+nativeFeed.dispose();
+feed.cryptoStatus = 'SAVED SNAPSHOT';
+async function attachNativeConnection() {
+  const snapshot = await project();
+  const composition = snapshot.project.compositions[0];
+  const keys = new Set(publicMarketFieldKeys());
+  const mappings = composition.dataFields
+    .filter((field: any) => keys.has(field.key))
+    .map((field: any) => ({ fieldId: field.id, sourcePath: field.key }));
+  if (!mappings.length) return;
+  const connection = {
+    name: 'AXIS · Coinbase + ECB',
+    source: 'public-markets',
+    format: 'json',
+    target: 'both',
+    refreshMs: 5000,
+    missing: 'keep-last',
+    enabled: true,
+    mappings,
+  };
+  const existing = composition.dataConnections.find((entry: any) => entry.name === connection.name);
+  await apply(
+    [
+      existing
+        ? { type: 'update_data_connection', connectionId: existing.id, patch: connection }
+        : { type: 'add_data_connection', connection },
+    ],
+    'Connect this template to native public market data',
+  );
+}
 const workspace = (await (await fetch(new URL('/health', endpoint))).json()).workspaceRoot;
 await mkdir(resolve(workspace, 'AXIS Markets/assets'), { recursive: true });
 await copyFile(
@@ -357,7 +399,7 @@ const definitions = [
     id: 'fx',
     name: '03 · FX Reference Ticker',
     build() {
-      ticker('fxItems', 928, 'FX REFERENCE');
+      ticker('fxItems', fxTickerY, 'FX REFERENCE');
     },
   },
   {
@@ -366,14 +408,14 @@ const definitions = [
     shared: true,
     build() {
       for (const [i, symbol] of ['btc', 'eth', 'sol'].entries()) {
-        const x = 64 + i * 602;
-        rect(`${symbol} card`, x, 908, 586, 68, gradient('#102a3a', '#0a1c2a'), 4);
-        rect(`${symbol} rule`, x, 908, 3, 68, palette.cyan);
+        const x = 64 + i * (watchCardWidth + panelGap);
+        rect(`${symbol} card`, x, watchY, watchCardWidth, 68, gradient('#102a3a', '#0a1c2a'), 4);
+        rect(`${symbol} rule`, x, watchY, 3, 68, palette.cyan);
         text(
           `${symbol} symbol`,
           symbol.toUpperCase() + ' / USD',
           x + 20,
-          914,
+          watchY + 6,
           140,
           24,
           20,
@@ -384,7 +426,7 @@ const definitions = [
           `${symbol} value`,
           feed[symbol + 'Price'],
           x + 162,
-          911,
+          watchY + 3,
           230,
           54,
           36,
@@ -397,7 +439,7 @@ const definitions = [
           `${symbol} change`,
           feed[symbol + 'Change'],
           x + 412,
-          910,
+          watchY + 2,
           156,
           56,
           28,
@@ -408,7 +450,7 @@ const definitions = [
         field(symbol + 'Change', feed[symbol + 'Change'], `${symbol} change`);
         field(symbol + 'Color', feed[symbol + 'Color'], `${symbol} change`, 'color', 'color');
       }
-      text('Strip source', feed.cryptoStatus, 84, 950, 142, 18, 13, palette.muted, 500);
+      text('Strip source', feed.cryptoStatus, 84, watchY + 42, 142, 18, 13, palette.muted, 500);
       field('cryptoStatus', feed.cryptoStatus, 'Strip source');
       ops.find(
         (op) => op.type === 'set_layer_bindings' && op.layerName === 'Strip source',
@@ -416,7 +458,7 @@ const definitions = [
         'LIVE · COINBASE · 24H CHANGE': 'COINBASE / LIVE',
         'STALE · LAST QUOTES': 'LAST QUOTES / STALE',
         'CONNECTING · COINBASE': 'CONNECTING',
-        'SAVED SNAPSHOT · START LIVE DATA': 'SAVED QUOTES',
+        'SAVED SNAPSHOT': 'SAVED QUOTES',
         'FEED DISCONNECTED · LAST QUOTES': 'FEED OFFLINE',
       };
     },
@@ -426,16 +468,16 @@ const definitions = [
     name: '05 · Market Brief',
     shared: true,
     build() {
-      rect('Headline glass', 64, 858, 1220, 118, glass, 4);
-      rect('Editorial rule', 64, 858, 5, 118, palette.cyan);
-      text('Section', 'THE MARKET BRIEF', 88, 868, 650, 25, 20, palette.cyan, 700);
+      rect('Headline glass', 64, headlineY, 1240, 118, glass, 4);
+      rect('Editorial rule', 64, headlineY, 5, 118, palette.cyan);
+      text('Section', 'THE MARKET BRIEF', 88, headlineY + 10, 650, 25, 20, palette.cyan, 700);
       field('section', 'THE MARKET BRIEF', 'Section');
       text(
         'Headline',
         'Global markets. One clear perspective.',
         88,
-        898,
-        1170,
+        headlineY + 40,
+        1190,
         54,
         43,
         palette.white,
@@ -446,8 +488,8 @@ const definitions = [
         'Context',
         'Digital assets live  •  FX at the latest ECB reference',
         88,
-        952,
-        1170,
+        headlineY + 94,
+        1190,
         18,
         18,
         palette.muted,
@@ -461,16 +503,16 @@ const definitions = [
     name: '06 · Market Alert',
     shared: true,
     build() {
-      rect('Alert glass', 64, 858, 1220, 118, glass, 4);
-      rect('Alert edge', 64, 858, 5, 118, palette.gold);
-      rect('Alert tag', 88, 870, 190, 25, palette.gold, 2);
-      text('Alert label', 'MARKET ALERT', 100, 870, 166, 25, 19, palette.navy, 800);
+      rect('Alert glass', 64, headlineY, 1240, 118, glass, 4);
+      rect('Alert edge', 64, headlineY, 5, 118, palette.gold);
+      rect('Alert tag', 88, headlineY + 12, 190, 25, palette.gold, 2);
+      text('Alert label', 'MARKET ALERT', 100, headlineY + 12, 166, 25, 19, palette.navy, 800);
       text(
         'Headline',
         'Digital assets / volatility watch',
         88,
-        901,
-        1170,
+        headlineY + 43,
+        1190,
         48,
         42,
         palette.white,
@@ -481,8 +523,8 @@ const definitions = [
         'Context',
         '24-hour moves across major USD spot markets',
         88,
-        952,
-        1170,
+        headlineY + 94,
+        1190,
         18,
         17,
         palette.gold,
@@ -589,6 +631,7 @@ for (const def of definitions) {
       `Repair optional quote schema values`,
     );
     const c = (await project()).project.compositions[0];
+    await attachNativeConnection();
     const component = await apply(
       [
         {
@@ -708,6 +751,7 @@ for (const def of definitions) {
   await apply(ops, `Author ${def.name}`);
   const finished = await project();
   const c = finished.project.compositions[0];
+  await attachNativeConnection();
   const component = await apply(
     [
       {

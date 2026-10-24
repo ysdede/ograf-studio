@@ -29,6 +29,9 @@ import {
   normalizeTextAnimation,
   normalizeTextCrawl,
   normalizeTicker,
+  normalizeDataConnection,
+  dataConnectionErrors,
+  MAX_DATA_CONNECTIONS,
   normalizeClockTimerSettings,
   validateClockTimerSettings,
   validateTimerAlarmTrigger,
@@ -3112,6 +3115,44 @@ export function applyAuthoringOperations(
         });
         break;
       }
+      case 'add_data_connection': {
+        composition.dataConnections ??= [];
+        if (composition.dataConnections.length >= MAX_DATA_CONNECTIONS)
+          throw new Error(
+            `A composition supports at most ${MAX_DATA_CONNECTIONS} data connections.`,
+          );
+        const connection = normalizeDataConnection({
+          name: `Data connection ${composition.dataConnections.length + 1}`,
+          ...operation.connection,
+          ...(operation.id !== undefined ? { id: operation.id } : {}),
+        });
+        if (composition.dataConnections.some((candidate) => candidate.id === connection.id))
+          throw new Error(`Data connection id already exists: ${connection.id}`);
+        const errors = dataConnectionErrors(connection, composition.dataFields);
+        if (errors.length) throw new Error(errors.join(' '));
+        composition.dataConnections.push(connection);
+        summary.generatedIds.push({ operationIndex, kind: 'data-connection', id: connection.id });
+        break;
+      }
+      case 'update_data_connection': {
+        const connection = (composition.dataConnections ?? []).find(
+          (c) => c.id === operation.connectionId,
+        );
+        if (!connection) throw new Error(`Data connection not found: ${operation.connectionId}`);
+        const next = { ...connection, ...structuredClone(operation.patch), id: connection.id };
+        const errors = dataConnectionErrors(next, composition.dataFields);
+        if (errors.length) throw new Error(errors.join(' '));
+        Object.assign(connection, next);
+        break;
+      }
+      case 'remove_data_connection': {
+        if (!(composition.dataConnections ?? []).some((c) => c.id === operation.connectionId))
+          throw new Error(`Data connection not found: ${operation.connectionId}`);
+        composition.dataConnections = composition.dataConnections.filter(
+          (c) => c.id !== operation.connectionId,
+        );
+        break;
+      }
       case 'add_data_field': {
         if (composition.dataFields.some((field) => field.key === operation.key)) {
           throw new Error(`Data field key already exists: ${operation.key}`);
@@ -3260,7 +3301,15 @@ export function applyAuthoringOperations(
         const collectionConsumers = composition.runtimeCollections.filter(
           (collection) => collection.fieldId === operation.fieldId,
         );
-        if ((consumers.length > 0 || collectionConsumers.length > 0) && !operation.force) {
+        const connectionConsumers = (composition.dataConnections ?? []).filter((connection) =>
+          connection.mappings.some((mapping) => mapping.fieldId === operation.fieldId),
+        );
+        if (
+          (consumers.length > 0 ||
+            collectionConsumers.length > 0 ||
+            connectionConsumers.length > 0) &&
+          !operation.force
+        ) {
           throw new Error(
             `Cannot remove data field "${field.key}" while it is used by ${[
               consumers.length
@@ -3268,6 +3317,9 @@ export function applyAuthoringOperations(
                 : '',
               collectionConsumers.length
                 ? `runtime collection${collectionConsumers.length === 1 ? '' : 's'} ${collectionConsumers.map((collection) => `"${collection.name}" (${collection.id})`).join(', ')}`
+                : '',
+              connectionConsumers.length
+                ? `data connection${connectionConsumers.length === 1 ? '' : 's'} ${connectionConsumers.map((connection) => `"${connection.name}" (${connection.id})`).join(', ')}`
                 : '',
             ]
               .filter(Boolean)
@@ -3301,6 +3353,10 @@ export function applyAuthoringOperations(
         composition.dataFields = composition.dataFields.filter(
           (candidate) => candidate.id !== field.id,
         );
+        for (const connection of connectionConsumers)
+          connection.mappings = connection.mappings.filter(
+            (mapping) => mapping.fieldId !== field.id,
+          );
         if (collectionConsumers.length > 0) {
           composition.runtimeCollections = composition.runtimeCollections.filter(
             (collection) => collection.fieldId !== field.id,
