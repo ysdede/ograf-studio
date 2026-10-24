@@ -184,6 +184,7 @@ export function compileDescriptor(
         : undefined;
     return {
       id: layer.id,
+      ...(element.type === 'ticker' ? { name: layer.name } : {}),
       ...(chartMarkAnimations ? { chartMarkAnimations } : {}),
       ...(layer.groupId && modifierGroups.has(layer.groupId) ? { groupId: layer.groupId } : {}),
       ...(layer.modifiers?.length ? { modifiers: structuredClone(layer.modifiers) } : {}),

@@ -21,6 +21,11 @@ import { compileDescriptor } from './compileDescriptor';
 import { compileDataExposure, fieldValueForExport } from './compileDataSchema';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
 import { RUNTIME_DEPENDENCY_LICENSES } from './runtimeLicenses';
+import {
+  mapTickerFeedResources,
+  tickerFeedResourceRuntimeSource,
+  TICKER_FEED_RESOURCE_PATH,
+} from './tickerFeedResources';
 
 export interface ExportArtifacts {
   /** Exact packaged descriptor, available before importing the generated entry module. */
@@ -81,6 +86,7 @@ function exportedResourceUrl(value) {
   if (typeof value !== 'string' || (!exportedResourcePaths.has(value) && !value.startsWith('assets/'))) return value;
   return exportedRelativeResourceUrl(value);
 }
+${tickerFeedResourceRuntimeSource('exportedResourceUrl')}
 const exportedLayers = [...exportedDescriptor.layers, ...(exportedDescriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers)];
 const exportedImageBindings = [];
 for (const cue of exportedDescriptor.mediaCues ?? []) {
@@ -113,6 +119,11 @@ for (const layer of exportedLayers) {
   exportedElementResources(layer.element);
   if (layer.element.type === 'ticker')
     for (const binding of layer.bindings ?? []) {
+      if (binding.targetProperty === 'items') {
+        exportedImageBindings.push({ ...binding, sourcePath: [...(binding.sourcePath ?? []), ${JSON.stringify(TICKER_FEED_RESOURCE_PATH)}] });
+        if (binding.valueMap) binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key, value]) => [key, exportedTickerFeedResources(value)]));
+        continue;
+      }
       const target = /^items\\.([^.]+)\\.src$/.exec(binding.targetProperty);
       if (!target || layer.element.items.find((item) => item.id === target[1])?.element.type !== 'image') continue;
       exportedImageBindings.push(binding);
@@ -142,6 +153,7 @@ for (const plugin of exportedDescriptor.rendererPlugins ?? []) {
   if (plugin.moduleUrl) plugin.moduleUrl = exportedResourceUrl(plugin.moduleUrl);
 }
 function exportedImageValue(value, path) {
+  if (path.length === 1 && path[0] === ${JSON.stringify(TICKER_FEED_RESOURCE_PATH)}) return exportedTickerFeedResources(value);
   if (Array.isArray(value)) return value.map((item) => exportedImageValue(item, path));
   if (path.length === 0) return exportedResourceUrl(value);
   if (!value || typeof value !== 'object' || !Object.prototype.hasOwnProperty.call(value, path[0])) return value;
@@ -421,6 +433,8 @@ export function packageDescriptorResources(
     value: Composition['dataFields'][number]['defaultValue'],
     path: readonly string[],
   ): typeof value => {
+    if (path.length === 1 && path[0] === TICKER_FEED_RESOURCE_PATH)
+      return mapTickerFeedResources(value, packageUri) as typeof value;
     if (Array.isArray(value)) return value.map((item) => packageBoundValue(item, path));
     if (!path.length) return typeof value === 'string' ? packageUri(value) : value;
     if (!value || typeof value !== 'object' || !Object.hasOwn(value, path[0]!)) return value;
@@ -431,6 +445,24 @@ export function packageDescriptorResources(
   // actual bound default as well; value-map inputs remain keys, not resource URLs.
   for (const layer of packagedLayers) {
     for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : [])) {
+      if (layer.element.type === 'ticker' && binding.targetProperty === 'items') {
+        if (binding.valueMap)
+          binding.valueMap = Object.fromEntries(
+            Object.entries(binding.valueMap).map(([key, value]) => [
+              key,
+              mapTickerFeedResources(value, packageUri) as typeof value,
+            ]),
+          );
+        else {
+          const field = packagedComposition.dataFields.find((item) => item.key === binding.dataKey);
+          if (field)
+            field.defaultValue = packageBoundValue(field.defaultValue, [
+              ...(binding.sourcePath ?? []),
+              TICKER_FEED_RESOURCE_PATH,
+            ]);
+        }
+        continue;
+      }
       if (!isElementImageSourceBinding(layer.element, binding.targetProperty) || binding.valueMap)
         continue;
       const field = packagedComposition.dataFields.find((item) => item.key === binding.dataKey);

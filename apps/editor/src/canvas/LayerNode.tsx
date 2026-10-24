@@ -432,6 +432,10 @@ export function LayerNode({
           frameRate: compositionFrameRate,
           rendererPlugins,
           chartMarkAnimations: chartMarkContent.compiled,
+          ...(element.type === 'ticker' ? { tickerUpdateContext: 'authoring' as const } : {}),
+          ...(element.type === 'ticker' && host.querySelector('[data-ograf-ticker="true"]')
+            ? { timestampMs: shaderPreviewClock.sample(performance.now()) }
+            : {}),
           ...(element.type === 'lottie' ? { lottieBackingSize } : {}),
           ...(hasShaderPaint || hasMediaPaint ? { shaderBackingSize, shaderStrokePadding } : {}),
         });
@@ -468,6 +472,7 @@ export function LayerNode({
     rendererPlugins,
     pluginPolicyRevision,
     chartMarkContent,
+    shaderPreviewClock,
     isClock,
     projectId,
     composition.id,
@@ -708,6 +713,7 @@ export function LayerNode({
     <div
       ref={registerRef}
       data-layer-id={layer.id}
+      data-layer-name={layer.name}
       className={[
         'layer-node',
         isSelected && 'selected',

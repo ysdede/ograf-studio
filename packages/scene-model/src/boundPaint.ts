@@ -22,9 +22,27 @@ const NUMERIC_TEXT_PROPERTIES = new Set([
 /** Immutable data overrides, shared by Studio, diagnostic capture and exported runtime. */
 export function applyElementDataValue(element: Element, property: string, value: unknown): Element {
   if (element.type === 'ticker') {
+    if (property === 'items') {
+      let items = value;
+      if (typeof items === 'string') {
+        try {
+          items = JSON.parse(items);
+        } catch {
+          throw new Error('Ticker items must be a JSON array.');
+        }
+      }
+      return normalizeTicker({ ...element, items: items as typeof element.items });
+    }
     const target = /^items\.([^.]+)\.(.+)$/.exec(property);
     if (target) {
       const childProperty = target[2]!;
+      if (childProperty === 'width' || childProperty === 'height')
+        return normalizeTicker({
+          ...element,
+          items: element.items.map((item) =>
+            item.id === target[1] ? { ...item, [childProperty]: Number(value) } : item,
+          ),
+        });
       return {
         ...element,
         items: element.items.map((item) =>
@@ -58,7 +76,7 @@ export function applyElementDataValue(element: Element, property: string, value:
     }
     if (['speedPixelsPerSecond', 'gap', 'entryFade', 'exitFade', 'fadeSoftness'].includes(property))
       return normalizeTicker({ ...element, [property]: Number(value) });
-    if (['direction', 'textDirection'].includes(property))
+    if (['direction', 'textDirection', 'updatePolicy'].includes(property))
       return normalizeTicker({ ...element, [property]: value });
   }
   if (property === 'clock.manualValue') {
@@ -171,10 +189,12 @@ export function applyElementDataValue(element: Element, property: string, value:
 /** The value `applyElementDataValue` would replace; `undefined` when the element lacks it. */
 export function readElementDataValue(element: Element, property: string): unknown {
   if (element.type === 'ticker') {
+    if (property === 'items') return element.items;
     const target = /^items\.([^.]+)\.(.+)$/.exec(property);
     if (target) {
       const item = element.items.find((item) => item.id === target[1]);
       if (!item) return undefined;
+      if (target[2] === 'width' || target[2] === 'height') return item[target[2]];
       if (target[2] === 'dropShadowColor')
         return (item.effects ?? createLayerEffects()).dropShadowColor;
       if (parseEffectProperty(target[2]!))

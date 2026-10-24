@@ -150,6 +150,8 @@ export const BINDABLE_PROPERTIES: Record<ElementType, BindableProperty[]> = {
     { value: 'fadeSoftness', label: 'Fade softness' },
     { value: 'direction', label: 'Scroll direction' },
     { value: 'textDirection', label: 'Text direction' },
+    { value: 'updatePolicy', label: 'Apply updates' },
+    { value: 'items', label: 'Items (JSON array)' },
   ],
   text: [
     { value: 'content', label: 'Text Content' },
@@ -205,9 +207,18 @@ export function resolveDesignerElement(
 ): Element {
   return layer.bindings.reduce<Element>((resolved, binding) => {
     const field = dataFields.find((candidate) => candidate.id === binding.fieldId);
-    const rootValue = resolvePreviewFieldValue(field, testValues[binding.fieldId]);
+    const previewValue = testValues[binding.fieldId];
+    const wholeTickerFeed = resolved.type === 'ticker' && binding.targetProperty === 'items';
+    const rootValue =
+      wholeTickerFeed && previewValue !== undefined
+        ? previewValue
+        : resolvePreviewFieldValue(field, previewValue);
     const itemValue =
-      field?.type === 'array' && Array.isArray(rootValue) ? rootValue[0] : rootValue;
+      field?.type === 'array' &&
+      Array.isArray(rootValue) &&
+      !(resolved.type === 'ticker' && binding.targetProperty === 'items')
+        ? rootValue[0]
+        : rootValue;
     const value = valueAtSourcePath(itemValue, binding.sourcePath);
     if (value === undefined) return resolved;
     const mapped = binding.valueMap?.[String(value)] ?? value;
@@ -265,6 +276,8 @@ export function bindableProperties(
   if (element.type === 'ticker')
     for (const item of element.items)
       result.push(
+        { value: `items.${item.id}.width`, label: `${item.name ?? item.id} · Width` },
+        { value: `items.${item.id}.height`, label: `${item.name ?? item.id} · Height` },
         ...bindableProperties(item.element, item.effects).map((property) => ({
           value: `items.${item.id}.${property.value}`,
           label: `${item.name ?? item.id} · ${property.label}`,

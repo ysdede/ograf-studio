@@ -6,6 +6,7 @@ import {
   createTextElement,
   createLayerKeyframe,
   createDefaultTransform,
+  createFieldDefinition,
 } from '@ograf-editor/scene-model';
 import { validateProject } from './validateProject';
 
@@ -79,5 +80,46 @@ describe('ticker nested content validation', () => {
     const errors = validateProject(project).errors.join();
     expect(errors).toContain('mainImage');
     expect(errors).toContain('Effects stack must be an array');
+  });
+
+  it('accepts full native ticker feeds without requiring a runtime collection', () => {
+    for (const asJson of [false, true]) {
+      const { project, layer } = fixture();
+      const items = [{ id: 'news', width: 240, element: createTextElement() }];
+      const field = asJson
+        ? createFieldDefinition('textarea', {
+            id: 'feed',
+            key: 'feed',
+            defaultValue: JSON.stringify(items),
+          })
+        : createFieldDefinition('array', {
+            id: 'feed',
+            key: 'feed',
+            defaultValue: items as never,
+            items: createFieldDefinition('object'),
+          });
+      project.compositions[0]!.dataFields.push(field);
+      layer.bindings.push({ fieldId: 'feed', targetProperty: 'items' });
+      expect(validateProject(project).errors).toEqual([]);
+      field.defaultValue = (
+        asJson ? JSON.stringify([{ ...items[0], width: 0 }]) : [{ ...items[0], width: 0 }]
+      ) as never;
+      expect(validateProject(project).errors.join()).toContain('item feed default');
+    }
+  });
+
+  it('accepts item width and optional height bindings while rejecting invalid item IDs', () => {
+    const { project, layer } = fixture();
+    const id = layer.element.type === 'ticker' ? layer.element.items[0]!.id : '';
+    project.compositions[0]!.dataFields.push(
+      createFieldDefinition('number', { id: 'size', key: 'size', defaultValue: 200 }),
+    );
+    layer.bindings.push(
+      { fieldId: 'size', targetProperty: `items.${id}.width` },
+      { fieldId: 'size', targetProperty: `items.${id}.height` },
+    );
+    expect(validateProject(project).errors).toEqual([]);
+    layer.bindings.push({ fieldId: 'size', targetProperty: 'items.missing.height' });
+    expect(validateProject(project).errors.join()).toContain('missing item property');
   });
 });

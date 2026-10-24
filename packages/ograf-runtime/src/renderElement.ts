@@ -94,6 +94,8 @@ import {
   renderTickerAtTime,
   updateTicker,
   waitForTickersReady,
+  setTickerDeterministicRendering,
+  tickerReadinessScope,
 } from './tickerRendering';
 import {
   clockTimerTextAnimationAtTime,
@@ -157,6 +159,9 @@ interface LottieSizedLayer {
 }
 
 export interface ElementContentRenderOptions {
+  timestampMs?: number;
+  tickerUpdateContext?: 'authoring' | 'playout';
+  tickerAuthoringPaused?: boolean;
   lottieBackingSize?: { width: number; height: number };
   shaderBackingSize?: { width: number; height: number };
   shaderStrokePadding?: number;
@@ -367,6 +372,7 @@ function mountedLottiesWithin(root: ParentNode): MountedLottie[] {
 /** Waits for embedded assets and surfaces shader compilation, context, and draw failures. */
 export async function waitForElementContentReady(root: ParentNode): Promise<void> {
   await waitForTickersReady(root);
+  root = tickerReadinessScope(root);
   refreshCroppedImages(root);
   const mounted = mountedLottiesWithin(root);
   await Promise.all(mounted.map((entry) => entry.readiness));
@@ -383,6 +389,7 @@ export async function waitForElementContentReady(root: ParentNode): Promise<void
 
 /** Rebuilds Canvas state between changed frames for repeatable non-realtime seeks. */
 export function setLottieDeterministicRendering(root: ParentNode, enabled: boolean): void {
+  setTickerDeterministicRendering(root, enabled);
   for (const mounted of mountedLottiesWithin(root)) {
     if (enabled && !mounted.deterministic && mounted.ready) {
       const replacement = remountMountedLottie(mounted);

@@ -142,6 +142,163 @@ function resourceSources(ticker: TickerElement) {
 }
 
 describe('native ticker portable export contract', () => {
+  it.each(['next-appearance', 'immediate'] as const)(
+    'preserves the %s update policy in single and coordinated exports',
+    (updatePolicy) => {
+      const { ticker, composition, project, input } = fixture();
+      ticker.updatePolicy = updatePolicy;
+      const before = structuredClone(input);
+      const single = buildExportArtifactsWithRuntime(
+        project,
+        composition,
+        'class GraphicElement {}',
+      );
+      const coordinated = buildCoordinatedExportArtifactsWithRuntime(
+        input,
+        'class CoordinatedGraphicElement {}',
+      );
+      expect(single.valid, single.errors.join('\n')).toBe(true);
+      expect(coordinated.valid, coordinated.errors.join('\n')).toBe(true);
+      for (const descriptor of [
+        single.descriptor!,
+        coordinated.transitionDescriptor!.templates[0]!.descriptor,
+      ])
+        expect(tickerOf(descriptor).updatePolicy).toBe(updatePolicy);
+      for (const artifact of [single, coordinated])
+        expect(artifact.mainJs).toContain(`"updatePolicy":"${updatePolicy}"`);
+      expect(input).toEqual(before);
+    },
+  );
+
+  it('defaults newly authored ticker exports to Next appearance without changing item identity', () => {
+    const { ticker, composition, project, input } = fixture();
+    expect(ticker.updatePolicy).toBe('next-appearance');
+    const single = buildExportArtifactsWithRuntime(project, composition, 'class GraphicElement {}');
+    const coordinated = buildCoordinatedExportArtifactsWithRuntime(
+      input,
+      'class CoordinatedGraphicElement {}',
+    );
+    for (const descriptor of [
+      single.descriptor!,
+      coordinated.transitionDescriptor!.templates[0]!.descriptor,
+    ]) {
+      const exported = tickerOf(descriptor);
+      expect(exported.updatePolicy).toBe('next-appearance');
+      expect(exported.items.map((item) => item.id)).toEqual(ticker.items.map((item) => item.id));
+    }
+  });
+
+  it.each(['single', 'coordinated'] as const)(
+    'packages and rebases resources inside an Items feed binding in %s exports',
+    (kind) => {
+      const { ticker, composition, project, input } = fixture();
+      const feed = createFieldDefinition('array', {
+        id: 'feed',
+        key: 'feed',
+        label: 'Ticker feed',
+        defaultValue: structuredClone(ticker.items) as never,
+      });
+      composition.dataFields = [feed];
+      composition.layers[0]!.bindings = [{ fieldId: feed.id, targetProperty: 'items' }];
+      const stub =
+        kind === 'single'
+          ? 'class GraphicElement { filterPublicData(data) { return data; } updateAction(params) { return params; } }'
+          : 'class CoordinatedGraphicElement { filterPublicTemplateData(id,data) { return data; } }';
+      const artifacts =
+        kind === 'single'
+          ? buildExportArtifactsWithRuntime(project, composition, stub)
+          : buildCoordinatedExportArtifactsWithRuntime(input, stub);
+      expect(artifacts.valid, artifacts.errors.join('\n')).toBe(true);
+      const exportedFeed = (
+        kind === 'single'
+          ? (artifacts.manifest.schema!.properties as Record<string, { default: unknown }>).feed!
+              .default
+          : artifacts.transitionDescriptor!.templates[0]!.dataDefaults!.feed
+      ) as TickerElement['items'];
+      const logo = exportedFeed.find((item) => item.id === 'logo')!.element;
+      if (logo.type !== 'image') throw new Error('Expected image item');
+      expect(logo.src).not.toMatch(/^(asset:|data:)/);
+      expect(artifacts.resources.some((resource) => resource.path === logo.src)).toBe(true);
+      const base = 'https://playout.example.test/native-ticker/main.js';
+      const className = kind === 'single' ? 'ExportedGraphic' : 'ExportedCoordinatedGraphic';
+      const Graphic = new Function(
+        artifacts.mainJs
+          .replaceAll('import.meta.url', JSON.stringify(base))
+          .replace(`export default ${className};`, `return ${className};`),
+      )() as {
+        new (): {
+          updateAction?: (params: { data: unknown }) => { data: { feed: TickerElement['items'] } };
+          resolveTemplateData?: (id: string, data: unknown) => { feed: TickerElement['items'] };
+        };
+      };
+      const instance = new Graphic();
+      const update =
+        kind === 'single'
+          ? instance.updateAction!({ data: { feed: exportedFeed } }).data
+          : instance.resolveTemplateData!('ticker', { feed: exportedFeed });
+      const resolvedLogo = update.feed.find((item) => item.id === 'logo')!.element;
+      expect(resolvedLogo.type === 'image' && resolvedLogo.src).toBe(new URL(logo.src!, base).href);
+    },
+  );
+
+  it.each(['single', 'coordinated'] as const)(
+    'rebases a JSON-string feed behind a nested binding source path in %s exports',
+    (kind) => {
+      const { ticker, composition, project, input } = fixture();
+      const news = createFieldDefinition('object', {
+        id: 'news',
+        key: 'news',
+        defaultValue: { messages: JSON.stringify(ticker.items) },
+        properties: [createFieldDefinition('textarea', { key: 'messages' })],
+      });
+      composition.dataFields = [news];
+      composition.layers[0]!.bindings = [
+        { fieldId: news.id, targetProperty: 'items', sourcePath: ['messages'] },
+      ];
+      const stub =
+        kind === 'single'
+          ? 'class GraphicElement { filterPublicData(data) { return data; } updateAction(params) { return params; } }'
+          : 'class CoordinatedGraphicElement { filterPublicTemplateData(id,data) { return data; } }';
+      const artifacts =
+        kind === 'single'
+          ? buildExportArtifactsWithRuntime(project, composition, stub)
+          : buildCoordinatedExportArtifactsWithRuntime(input, stub);
+      expect(artifacts.valid, artifacts.errors.join('\n')).toBe(true);
+      const exported = (
+        kind === 'single'
+          ? (artifacts.manifest.schema!.properties as Record<string, { default: unknown }>).news!
+              .default
+          : artifacts.transitionDescriptor!.templates[0]!.dataDefaults!.news
+      ) as { messages: string };
+      const packagedFeed = JSON.parse(exported.messages) as TickerElement['items'];
+      const logo = packagedFeed.find((item) => item.id === 'logo')!.element;
+      if (logo.type !== 'image') throw new Error('Expected image item');
+      expect(logo.src).not.toMatch(/^(asset:|data:)/);
+      expect(artifacts.resources.some((resource) => resource.path === logo.src)).toBe(true);
+      const base = 'https://playout.example.test/native-ticker/main.js';
+      const className = kind === 'single' ? 'ExportedGraphic' : 'ExportedCoordinatedGraphic';
+      const Graphic = new Function(
+        artifacts.mainJs
+          .replaceAll('import.meta.url', JSON.stringify(base))
+          .replace(`export default ${className};`, `return ${className};`),
+      )() as {
+        new (): {
+          resolveExternalData?: (data: unknown) => { news: { messages: string } };
+          resolveTemplateData?: (id: string, data: unknown) => { news: { messages: string } };
+        };
+      };
+      const instance = new Graphic();
+      // This external-data hook is used for both live and scheduled custom-action payloads.
+      const resolved =
+        kind === 'single'
+          ? instance.resolveExternalData!({ news: exported })
+          : instance.resolveTemplateData!('ticker', { news: exported });
+      const feed = JSON.parse(resolved.news.messages) as TickerElement['items'];
+      const resolvedLogo = feed.find((item) => item.id === 'logo')!.element;
+      expect(resolvedLogo.type === 'image' && resolvedLogo.src).toBe(new URL(logo.src!, base).href);
+    },
+  );
+
   it.each(FRAME_RATES)(
     'preserves exact mixed-content timing at %s FPS in both export types',
     (fps) => {

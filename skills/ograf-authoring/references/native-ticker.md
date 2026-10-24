@@ -26,6 +26,7 @@ text, Lottie or shader definitions that omit required native settings.
 | `gap`                   | Composition pixels between items, from 0 to 16384.                                              |
 | `direction`             | Defaults to `right` (left-to-right travel); `left` means right-to-left travel.                  |
 | `textDirection`         | `auto`, `ltr` or `rtl`; independent of travel direction.                                        |
+| `updatePolicy`          | `next-appearance` (default) or `immediate`; controls when prepared item edits become visible.   |
 | `entryFade`, `exitFade` | Independent stationary alpha-fade widths in composition pixels. Zero disables that edge's fade. |
 | `fadeSoftness`          | From 0 to 1; changes the fade curve.                                                            |
 | `background`            | Optional normal Paint behind content, outside the content edge mask.                            |
@@ -52,7 +53,7 @@ Nested tickers, charts and audio are not supported as ticker items. An existing 
 be copied into a ticker item where its element type is supported; the copied element and effects
 remain editable, but a ticker item is not a linked component instance.
 
-## Data and shaders
+## Data and bindings
 
 Bindings use stable IDs, not array positions:
 
@@ -63,7 +64,46 @@ Bindings use stable IDs, not array positions:
 
 The usual child property semantics and field exposure controls apply. Numeric ticker settings
 such as `speedPixelsPerSecond`, `gap`, `entryFade`, `exitFade` and `fadeSoftness`, plus `direction`
-and `textDirection`, can also be bound. Reordering items must preserve their IDs and bindings.
+and `textDirection`, can also be bound. `items.ID.width` and `items.ID.height` edit the item box.
+To bind an entire feed, use an `array` field with target property `items`; incoming values may be
+an array of complete native item definitions or a JSON array string. Invalid IDs, duplicate IDs,
+unsupported content or invalid widths are rejected. Reordering items must preserve their IDs and bindings.
+
+## Safe updates while scrolling
+
+**Apply updates → Next appearance** is the default, including older native ticker definitions
+that omit `updatePolicy`. An admitted copy retains its content, width, height, effects and shaping
+for that pass. The revised item is prepared offscreen and enters in the normal feed order.
+Inserted items enter from the entry edge; removing an item prevents future entries while its
+admitted copies finish leaving. Repeated copies are independent: a short feed can show an old
+copy and a revised copy together without waiting for every copy to disappear simultaneously.
+
+Use stable item IDs for editorial edits. Replacing an ID means removing one item and inserting
+another. Repeated edits to an unadmitted item retain the latest requested revision. A copy already
+admitted for its approaching pass keeps its reserved revision and geometry. Do not restart the
+ticker or change its speed to apply a feed edit. Stopped scrolling can leave a revision pending
+until travel resumes. A paused Studio authoring edit updates the stopped design immediately;
+this does not flush queued data changes in an on-air or paused playout session.
+
+Properties and the existing preview/playout controls show **pending** updates. The count describes
+changed, added or removed feed items, not every repeated render copy; its detail also reports
+resource preparation or an error requiring attention. Prepared content must pass the normal
+font/image/shader readiness gate before admission. A late resource result from a replaced revision
+must not clear the current pending state or change an admitted copy.
+
+For MCP inspection, read `ograf_get_playout.tickerUpdates`. Each mounted ticker reports its
+policy, pending/changed/added/removed counts, preparation count and any current resource error.
+Inspect the active output's status rather than counting repeated DOM copies or assuming that a
+successful data write means the visible revision has already changed.
+
+Choose **Immediately** for a deliberate on-screen correction; it applies ready content without
+the Next appearance guarantee. Feed visual deferral must not defer bound data or Rules events:
+Rules receive the update at their normal authored time, including any existing update-transition
+timing, and item deferral adds no extra Rules delay. Non-realtime
+exports replay feed changes at their scheduled millisecond timestamps before sampling the target
+frame, including backward and repeated seeks.
+
+## Shader paints and portable resources
 
 Ticker background, child fill/outline and item shader-effect usages appear in
 **Resources → Shaders** and open the normal shader editor. Paints move with their prepared item;
@@ -94,8 +134,9 @@ All image-sequence frames are decoded before admission, sharing one preparation 
 across repeated copies. Removed frame sources are released from that feed's preparation cache.
 When replacing content, only the current preparation generation may reveal its item or report
 its failure; a late failure from a replaced image must not poison the corrected feed. A failed
-replacement retains the previous visible pixels and their animation clock until corrected
-content is ready, then swaps atomically and disposes the old renderer. Ordinary image items retain normal
+replacement retains the previous visible pixels and their animation clock. Corrected content is
+prepared atomically: Next appearance admits it on a later pass; Immediately can swap it when ready.
+Retired renderers are then disposed. Ordinary image items retain normal
 image loading; require cross-origin pixel access only when the actual paint/effect needs it.
 
 Prepared shader text must retain layout and visible glyph alpha while its replacement is staged.
@@ -104,9 +145,9 @@ Use non-inherited content opacity to suppress presentation during preparation; i
 The shader/effect mask capture must ignore that temporary presentation opacity. Verify actual
 rendered text, not just the ticker's bounds, movement or readiness status.
 
-Realtime speed and content edits retain the live pose where possible; deterministic seeks must
-still reproduce the requested timestamp. Changing the set of item IDs or removing the visible
-item can change the design, so review those edits explicitly.
+Realtime speed edits retain the live pose where possible. Next appearance preserves admitted
+item geometry across content, width, insertion and removal edits; deterministic seeks must still
+reproduce the requested timestamp and its feed-event history.
 
 Compositor travel reduces main-thread sensitivity, but heavy shaders, effects, decoder work and
 display/output cadence can still cause dropped or repeated frames. Do not promise zero stutter
@@ -124,8 +165,10 @@ tab throttling invalidates smoothness measurements.
    apart, allowing modulo-equivalent positions at the repeat seam.
 3. Review both travel directions, mixed-script text, the repeat seam, alpha on light/dark/checker
    mattes, independent background opacity, and entry/exit fades during viewport resizing.
-4. Exercise pause/resume, restart, visible text/image updates and a live speed change. Check that
-   unrelated transition lanes and their Rules continue normally.
+4. Exercise pause/resume, restart, visible text/image and width updates, insertion/removal and a
+   live speed change. Under Next appearance, inspect old and new repeated copies separately and
+   confirm pending clears after the correct entry/exit. Check that unrelated transition lanes
+   and their Rules continue normally and that an empty feed lets its last visible items finish.
 5. Test standalone and coordinated exports, including backward/repeated non-realtime seeks,
    animated child frames and shader time. Repeated timestamps must reproduce the same output.
 6. Review visible movement and frame-drop counters separately. RAF intervals and sampled CSS

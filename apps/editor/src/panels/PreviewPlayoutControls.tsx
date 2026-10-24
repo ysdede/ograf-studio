@@ -3,6 +3,7 @@ import { PreviewDataFields } from './PreviewDataFields';
 import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls';
 import { PreviewError } from './PreviewError';
 import { EditorPreviewControls } from './EditorPreviewControls';
+import { TickerPendingUpdates } from './TickerPendingUpdates';
 
 /** The fullscreen popup and dockable controls operate the same registered preview. */
 export function PreviewPlayoutControls({
@@ -78,6 +79,7 @@ export function PreviewPlayoutControls({
         )}
       </div>
       {session.editorSynchronized && <EditorPreviewControls />}
+      <TickerPendingUpdates statuses={session.tickerUpdates ?? []} />
       {showStatus && session.loading && (
         <p className="playout-controls-note" role="status">
           Preparing preview…

@@ -31,6 +31,11 @@ export function tickerErrors(value: unknown): string[] {
     errors.push('Ticker direction must be left or right.');
   if (!['auto', 'ltr', 'rtl'].includes(String(ticker.textDirection)))
     errors.push('Ticker text direction must be auto, ltr or rtl.');
+  if (
+    ticker.updatePolicy !== undefined &&
+    !['next-appearance', 'immediate'].includes(String(ticker.updatePolicy))
+  )
+    errors.push('Ticker update policy must be next-appearance or immediate.');
   for (const field of ['entryFade', 'exitFade'])
     if (!bounded(ticker[field], MAX_TICKER_ITEM_SIZE))
       errors.push(`Ticker ${field} must be from 0 to ${MAX_TICKER_ITEM_SIZE} pixels.`);
@@ -125,6 +130,7 @@ export function normalizeTicker(value: Partial<TickerElement> = {}): TickerEleme
     gap: 64,
     direction: 'right',
     textDirection: 'auto',
+    updatePolicy: 'next-appearance',
     entryFade: 40,
     exitFade: 40,
     fadeSoftness: 1,

@@ -31,9 +31,19 @@ function fieldSeed(layer: Layer, target: string): FieldSeed | null {
   }
   const { element, effects } = layer;
   if (element.type === 'ticker') {
+    if (target === 'items')
+      return {
+        type: 'array',
+        defaultValue: structuredClone(element.items) as unknown as FieldValue,
+      };
     const nested = /^items\.([^.]+)\.(.+)$/.exec(target);
     if (nested) {
       const item = element.items.find((candidate) => candidate.id === nested[1]);
+      if (item && (nested[2] === 'width' || nested[2] === 'height'))
+        return {
+          type: 'number',
+          defaultValue: item[nested[2]] ?? layer.keyframes[0]?.transform.height ?? 72,
+        };
       return item
         ? fieldSeed(
             { ...layer, element: item.element, effects: item.effects ?? effects },
@@ -43,6 +53,15 @@ function fieldSeed(layer: Layer, target: string): FieldSeed | null {
     }
     if (['speedPixelsPerSecond', 'gap', 'entryFade', 'exitFade', 'fadeSoftness'].includes(target))
       return { type: 'number', defaultValue: element[target as 'speedPixelsPerSecond'] };
+    if (target === 'updatePolicy')
+      return {
+        type: 'select',
+        defaultValue: element.updatePolicy ?? 'next-appearance',
+        options: [
+          { value: 'next-appearance', label: 'Next appearance' },
+          { value: 'immediate', label: 'Immediately' },
+        ],
+      };
     if (target === 'direction' || target === 'textDirection')
       return {
         type: 'select',

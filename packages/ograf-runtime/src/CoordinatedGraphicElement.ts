@@ -20,6 +20,7 @@ import type {
   UpdateActionParams,
 } from '@ograf-editor/ograf-types';
 import { filterExposedData } from './dataExposure';
+import { getTickerUpdateStatuses, setTickerOutputActive } from './tickerRendering';
 import {
   clockTimerActionId,
   parseClockTimerActionId,
@@ -341,6 +342,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#waiters.clear();
       this.#publish(true);
     });
+  }
+
+  getTickerUpdates() {
+    return this.shadowRoot ? getTickerUpdateStatuses(this.shadowRoot) : [];
   }
 
   getPlayoutSnapshot(): CoordinatedPlayoutSnapshot {
@@ -1923,7 +1928,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     ) {
       const previousMount = this.#mounts.get(snapshotKey(previous));
       if (previousMount) {
-        mount.inheritRules(previousMount, previous.data);
+        mount.inheritRules(previousMount, previous.data, this.#frame);
         const loopStart = this.#loopStarts.get(previousMount);
         if (loopStart !== undefined) this.#loopStarts.set(mount, loopStart);
       }
@@ -1932,6 +1937,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     mount.host.dataset.ografTransitionState = selection.stateId;
     mount.host.dataset.ografTransitionSnapshot = selection.requestId;
     mount.host.style.opacity = '0';
+    setTickerOutputActive(mount.host, false);
     mount.host.style.zIndex = String(
       (this.#definition!.slots.find((slot) => slot.id === slotId)?.order ?? 0) * 2 + 1,
     );
@@ -2393,7 +2399,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             // Preparation may have started before a later click changed an event override.
             // Carry the latest instance state at commit, without sharing either rules engine.
             if (previousMount) {
-              mount.inheritRules(previousMount, effect.plan.from.data);
+              mount.inheritRules(previousMount, effect.plan.from.data, effect.plan.startFrame);
               const loopStart = this.#loopStarts.get(previousMount);
               if (loopStart !== undefined) this.#loopStarts.set(mount, loopStart);
             }
@@ -2637,6 +2643,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             : '0'
           : '';
       if (mount.host.style.opacity !== sharedOpacity) mount.host.style.opacity = sharedOpacity;
+      setTickerOutputActive(mount.host, sharedVisible);
       if (skipAnimation) mount.settleText();
       mount.render(
         frame,
@@ -2656,6 +2663,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     for (const [key, mount] of this.#mounts)
       if (!activeContent.has(key)) {
         contentPose(mount.host, 0, 'fade', false, 0);
+        setTickerOutputActive(mount.host, false);
         if (mount.host.style.visibility !== 'hidden') mount.host.style.visibility = 'hidden';
       }
     for (const slot of sample.slots) {
@@ -2723,6 +2731,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             leaving,
             this.#descriptor!.height,
           );
+        setTickerOutputActive(mount.host, mount.host.style.opacity !== '0');
         if (skipAnimation) mount.settleText();
         mount.render(
           frame,

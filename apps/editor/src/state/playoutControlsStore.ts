@@ -2,9 +2,11 @@ import { create } from 'zustand';
 import type { FieldDefinition } from '@ograf-editor/scene-model';
 import type { ProjectSetDocument } from './projectSet';
 import type { TestValue } from './testDataStore';
+import type { TickerUpdateStatus } from '@ograf-editor/ograf-runtime';
 
 /** A view of the mounted preview controller. No graphic instances or saved document state live here. */
 export interface PlayoutControlsSession {
+  tickerUpdates?: TickerUpdateStatus[];
   editorSynchronized?: boolean;
   templateName: string;
   templateIndex: number;

@@ -69,6 +69,8 @@ export interface CompiledFontResource {
 
 export interface CompiledLayer {
   id: string;
+  /** Optional operator-facing label for runtime ticker queue feedback. */
+  name?: string;
   /** Persistent membership retained only for deterministic modifier references. */
   groupId?: string | null;
   modifiers?: import('@ograf-editor/scene-model').LayerModifier[];

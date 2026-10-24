@@ -16,6 +16,7 @@ import {
   textAnimationErrors,
   textCrawlErrors,
   tickerErrors,
+  applyElementDataValue,
   elementAssetReferences,
   walkElementContents,
   readElementDataValue,
@@ -1683,7 +1684,11 @@ function validateComposition(composition: Composition, errors: string[], warning
       if (layer.element.type === 'ticker' && binding.targetProperty.startsWith('items.')) {
         const target = /^items\.([^.]+)\.(.+)$/.exec(binding.targetProperty);
         const item = target ? layer.element.items.find((item) => item.id === target[1]) : undefined;
-        if (!item || readElementDataValue(item.element, target![2]!) === undefined)
+        if (
+          !item ||
+          (target![2] !== 'height' &&
+            readElementDataValue(layer.element, binding.targetProperty) === undefined)
+        )
           errors.push(
             `${prefix}: ticker "${layer.name}" binds a missing item property "${binding.targetProperty}".`,
           );
@@ -1721,7 +1726,8 @@ function validateComposition(composition: Composition, errors: string[], warning
         errors.push(`${prefix}: layer "${layer.name}" binds a missing gradient color stop.`);
       const field = fieldById.get(binding.fieldId)!;
       const collection = collectionByPrototypeLayerId.get(layer.id);
-      const fromArrayItem = field.type === 'array';
+      const tickerFeed = layer.element.type === 'ticker' && binding.targetProperty === 'items';
+      const fromArrayItem = field.type === 'array' && !tickerFeed;
       if (fromArrayItem && collection?.fieldId !== field.id) {
         errors.push(
           `${prefix}: layer "${layer.name}" can bind array field "${field.key}" only inside its runtime collection prototype.`,
@@ -1729,6 +1735,29 @@ function validateComposition(composition: Composition, errors: string[], warning
         continue;
       }
       const resolved = fieldDefinitionAtPath(field, binding.sourcePath ?? [], { fromArrayItem });
+      if (tickerFeed) {
+        if (
+          resolved?.type !== 'array' &&
+          resolved?.type !== 'text' &&
+          resolved?.type !== 'textarea'
+        )
+          errors.push(
+            `${prefix}: ticker "${layer.name}" item feed requires an array or JSON text field.`,
+          );
+        else {
+          try {
+            applyElementDataValue(
+              layer.element,
+              'items',
+              valueAtSourcePath(field.defaultValue, binding.sourcePath),
+            );
+          } catch (error) {
+            errors.push(
+              `${prefix}: ticker "${layer.name}" item feed default: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+      }
       if (parseModifierProperty(binding.targetProperty)) {
         const numericTypes = new Set(['number', 'integer', 'percentage', 'duration-ms']);
         if (resolved && !numericTypes.has(resolved.type) && !binding.valueMap)
@@ -1821,7 +1850,11 @@ function validateComposition(composition: Composition, errors: string[], warning
             (child) => child.key === axis && (child.type === 'number' || child.type === 'integer'),
           ),
         );
-      if (!resolved || (resolved.type === 'object' && !vectorObject) || resolved.type === 'array') {
+      if (
+        !resolved ||
+        (resolved.type === 'object' && !vectorObject) ||
+        (resolved.type === 'array' && !tickerFeed)
+      ) {
         errors.push(
           `${prefix}: layer "${layer.name}" binding path for field "${field.key}" must resolve to a scalar leaf.`,
         );

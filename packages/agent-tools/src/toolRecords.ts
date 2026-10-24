@@ -2063,6 +2063,8 @@ export function createOGrafToolRecords(
             livePlayout: {
               available: editor.playoutReady === true,
               read: 'ograf_get_playout',
+              tickerUpdates:
+                'Read-only runtime ticker queue status: policy, pendingCount, updatedCount, addedCount, removedCount, preparingCount and preparation errors. Counts describe source items awaiting their next appearance, not repeated pass copies.',
               control: 'ograf_control_playout',
               operations: [
                 'load',
@@ -2148,6 +2150,8 @@ export function createOGrafToolRecords(
               'left | right; defaults to right (left-to-right travel). Scroll direction is independent of Unicode text direction.',
             textDirection:
               'auto | ltr | rtl; native browser bidi shaping preserves Arabic/Hebrew and mixed-script text.',
+            updatePolicy:
+              'next-appearance | immediate; defaults to next-appearance. Visible item copies retain their text, artwork, width, effects and animation until they leave. New content is prepared offscreen; safe insertion/removal preserves travel and the preceding visible gap. Pending updates report items waiting for their next appearance.',
             gap: '0..16384 pixels between prepared items.',
             entryFade:
               '0..16384 pixels, stationary transparent entry mask; follows scroll direction.',
@@ -2175,7 +2179,7 @@ export function createOGrafToolRecords(
             bounds:
               'Ticker transform owns clipping/masking and ordinary lifecycle transitions; scrolling is independent of outer-layer entrance/exit animation.',
             binding:
-              'items.<itemId>.<childProperty> targets ordinary child controls (for example content, src, fill.parameters.gain); settings speedPixelsPerSecond, gap, entryFade, exitFade, fadeSoftness, direction and textDirection are also bindable. Item IDs remain stable during updates.',
+              'items binds a complete array or JSON text feed and validates unique stable IDs and widths. items.<itemId>.width/height controls item geometry; items.<itemId>.<childProperty> targets ordinary child controls (for example content, src, fill.parameters.gain). Settings speedPixelsPerSecond, gap, entryFade, exitFade, fadeSoftness, direction, textDirection and updatePolicy are also bindable. Next-appearance snapshots preserve visible copies while additions/removals queue safely.',
             shaderResources:
               'Resources > Shaders includes ticker background, item fill/outline and item effect paints. Edit shader opens the normal shared shader editor; each usage remains independent.',
           },
@@ -2933,6 +2937,7 @@ export function createOGrafToolRecords(
             'image-sequence': ['fill.parameters.NAME', 'dropShadowColor'],
             lottie: ['fill.parameters.NAME', 'dropShadowColor'],
             ticker: [
+              'items',
               'speedPixelsPerSecond',
               'gap',
               'entryFade',
@@ -2940,6 +2945,9 @@ export function createOGrafToolRecords(
               'fadeSoftness',
               'direction',
               'textDirection',
+              'updatePolicy',
+              'items.ID.width',
+              'items.ID.height',
               'items.ID.content',
               'items.ID.src',
               'items.ID.fill.parameters.NAME',
@@ -5264,7 +5272,8 @@ export function createOGrafToolRecords(
     'ograf_get_playout',
     {
       title: 'Inspect Studio live playout',
-      description: 'Read playout revision, states and lane readiness/current/pending/errors.',
+      description:
+        'Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates queue/preparation status.',
       inputSchema: {},
       annotations: readOnly,
     },

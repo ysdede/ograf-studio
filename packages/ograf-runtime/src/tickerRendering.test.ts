@@ -179,6 +179,7 @@ function setup() {
     dispose: vi.fn(),
   };
   const element = createTickerElement({
+    updatePolicy: 'immediate',
     direction: 'left',
     speedPixelsPerSecond: 137.5,
     gap: 47.25,

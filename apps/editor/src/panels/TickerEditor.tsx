@@ -23,6 +23,9 @@ import { TextAnimationEditor } from './TextAnimationEditor';
 import { useEditorWindow } from '../layout/EditorWindow';
 import { openShaderResourceEditor } from '../state/shaderEditorRequest';
 import { FONT_OPTIONS } from './fontOptions';
+import { useEditorPreviewSourceStore } from '../state/editorPreviewSourceStore';
+import { useTickerUpdateStatuses } from './useTickerUpdateStatuses';
+import { TickerPendingUpdates } from './TickerPendingUpdates';
 import './TickerEditor.css';
 
 type ItemKind = TickerContentElement['type'];
@@ -78,6 +81,10 @@ export function TickerEditor({
   const [busy, setBusy] = useState(false);
   const { window: ownerWindow } = useEditorWindow();
   const uploadRef = useRef<HTMLInputElement>(null);
+  const outputRoot = useEditorPreviewSourceStore((state) => state.source?.root ?? null);
+  const pendingUpdates = useTickerUpdateStatuses(outputRoot).filter(
+    (status) => status.layerId === layerId,
+  );
   const item = value.items.find((candidate) => candidate.id === selectedId) ?? value.items[0];
   const element = item?.element;
   const patchItem = (patch: Partial<TickerItem>) => {
@@ -129,6 +136,20 @@ export function TickerEditor({
 
   return (
     <fieldset className="ticker-editor" disabled={disabled || busy}>
+      <Row label="Apply updates">
+        <select
+          aria-label="Ticker apply updates"
+          title="Next appearance keeps visible items unchanged until they leave. New items enter in order; removed items finish their visible pass."
+          value={value.updatePolicy ?? 'next-appearance'}
+          onChange={(event) =>
+            onChange({ updatePolicy: event.target.value as TickerElement['updatePolicy'] })
+          }
+        >
+          <option value="next-appearance">Next appearance</option>
+          <option value="immediate">Immediately</option>
+        </select>
+      </Row>
+      <TickerPendingUpdates statuses={pendingUpdates} />
       <Row label="Speed px/s">
         <input
           aria-label="Ticker speed"

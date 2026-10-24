@@ -35,6 +35,11 @@ import { compileDataSchema, fieldValueForExport, publicDataForExport } from './c
 import { compileDescriptor } from './compileDescriptor';
 import { compileTransitionContentAnimations } from './compileTransitionContentAnimations';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
+import {
+  tickerFeedResourceRuntimeSource,
+  tickerFeedResourceValues,
+  TICKER_FEED_RESOURCE_PATH,
+} from './tickerFeedResources';
 
 /** Portable input. Callers resolve inherited set defaults before compiling. */
 export interface CoordinatedExportInput {
@@ -67,7 +72,16 @@ function dataResourcePaths(packaged: PackagedComposition): string[][] {
   ])
     if (layer.element.type === 'image' || layer.element.type === 'ticker')
       for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
-        if (isElementImageSourceBinding(layer.element, binding.targetProperty) && !binding.valueMap)
+        if (
+          layer.element.type === 'ticker' &&
+          binding.targetProperty === 'items' &&
+          !binding.valueMap
+        )
+          paths.push([binding.dataKey, ...(binding.sourcePath ?? []), TICKER_FEED_RESOURCE_PATH]);
+        else if (
+          isElementImageSourceBinding(layer.element, binding.targetProperty) &&
+          !binding.valueMap
+        )
           paths.push([binding.dataKey, ...(binding.sourcePath ?? [])]);
   return [...new Map(paths.map((path) => [JSON.stringify(path), path])).values()];
 }
@@ -89,7 +103,9 @@ function resourceValues(packaged: PackagedComposition): string[] {
       values.push(fill.source.kind === 'clip' ? fill.source.src : (fill.source.fallback ?? ''));
     if (element.type === 'image' || element.type === 'ticker')
       for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
-        if (isElementImageSourceBinding(element, binding.targetProperty))
+        if (element.type === 'ticker' && binding.targetProperty === 'items')
+          values.push(...Object.values(binding.valueMap ?? {}).flatMap(tickerFeedResourceValues));
+        else if (isElementImageSourceBinding(element, binding.targetProperty))
           values.push(
             ...Object.values(binding.valueMap ?? {}).filter(
               (value): value is string => typeof value === 'string',
@@ -104,7 +120,9 @@ function resourceValues(packaged: PackagedComposition): string[] {
   );
   const defaults = dataDefaults(packaged.composition);
   function collect(value: unknown, path: string[]): void {
-    if (Array.isArray(value)) for (const item of value) collect(item, path);
+    if (path.length === 1 && path[0] === TICKER_FEED_RESOURCE_PATH)
+      values.push(...tickerFeedResourceValues(value));
+    else if (Array.isArray(value)) for (const item of value) collect(item, path);
     else if (!path.length && typeof value === 'string') values.push(value);
     else if (value && typeof value === 'object' && path.length)
       collect((value as Record<string, unknown>)[path[0]!], path.slice(1));
@@ -908,8 +926,10 @@ function exportedResourceValue(value) {
   }
   return value;
 }
+${tickerFeedResourceRuntimeSource('exportedResourceValue')}
 const exportedDataPaths = ${JSON.stringify(dataPaths)};
 function exportedDataPath(value, path) {
+  if (path.length === 1 && path[0] === ${JSON.stringify(TICKER_FEED_RESOURCE_PATH)}) return exportedTickerFeedResources(value);
   if (Array.isArray(value)) return value.map((item) => exportedDataPath(item, path));
   if (!path.length) return exportedResourceValue(value);
   if (!value || typeof value !== 'object' || !Object.hasOwn(value, path[0])) return value;
@@ -944,6 +964,10 @@ function exportedPrepareDescriptor(descriptor) {
     elementResources(layer.element);
     if (layer.element.type === 'ticker')
       for (const binding of layer.bindings ?? []) {
+        if (binding.targetProperty === 'items' && binding.valueMap) {
+          binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key, value]) => [key, exportedTickerFeedResources(value)]));
+          continue;
+        }
         const target = /^items\\.([^.]+)\\.src$/.exec(binding.targetProperty);
         if (target && layer.element.items.find((item) => item.id === target[1])?.element.type === 'image' && binding.valueMap)
           binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key,value]) => [key, exportedResourceValue(value)]));

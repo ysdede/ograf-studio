@@ -709,6 +709,8 @@ export interface TickerElement {
   gap: number;
   direction: 'left' | 'right';
   textDirection: 'auto' | 'ltr' | 'rtl';
+  /** Visible passes retain their snapshots until they leave; missing values use next-appearance. */
+  updatePolicy?: 'next-appearance' | 'immediate';
   /** Stationary viewport mask widths in composition pixels; background remains independent. */
   entryFade: number;
   exitFade: number;

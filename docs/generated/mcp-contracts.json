@@ -2774,6 +2774,7 @@
               "gap": { "$ref": "#/$defs/j" },
               "direction": { "enum": ["left", "right"] },
               "textDirection": { "enum": ["auto", "ltr", "rtl"] },
+              "updatePolicy": { "enum": ["next-appearance", "immediate"] },
               "entryFade": { "$ref": "#/$defs/j" },
               "exitFade": { "$ref": "#/$defs/j" },
               "fadeSoftness": { "$ref": "#/$defs/9" },
@@ -3652,7 +3653,7 @@
     {
       "name": "ograf_get_playout",
       "title": "Inspect Studio live playout",
-      "description": "Read playout revision, states and lane readiness/current/pending/errors.",
+      "description": "Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates queue/preparation status.",
       "inputSchema": {
         "type": "object",
         "properties": {},

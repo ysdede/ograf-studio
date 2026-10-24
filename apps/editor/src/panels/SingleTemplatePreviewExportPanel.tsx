@@ -13,7 +13,12 @@ import {
   type ExportProfileMode,
 } from '@ograf-editor/codegen';
 import { registerGraphicElement } from '@ograf-editor/ograf-runtime';
-import type { Graphic, RenderType, ScheduledAction } from '@ograf-editor/ograf-types';
+import type {
+  CompiledGraphicDescriptor,
+  Graphic,
+  RenderType,
+  ScheduledAction,
+} from '@ograf-editor/ograf-types';
 import { validateManifest } from '@ograf-editor/validation';
 import {
   computeKeyframeFrames,
@@ -49,6 +54,7 @@ import {
   type PreviewDataFormSession,
 } from '../state/previewData';
 import { canReusePreviewForShaderParameters } from '../state/shaderPreviewReuse';
+import { canReusePreviewForTickerElements } from '../state/tickerPreviewReuse';
 import {
   enterPreviewFullscreen,
   installPreviewShortcuts,
@@ -80,6 +86,7 @@ import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import { didFinishPreviewEdit } from './previewControlsInteraction';
 import { PreviewError } from './PreviewError';
+import { useTickerUpdateStatuses } from './useTickerUpdateStatuses';
 import { resolveSourceOverlayGeometry } from './sourceOverlay';
 import { mediaCompatibleExportProfile, mediaCompatibleRenderType } from './mediaExportProfile';
 import './PreviewExportPanel.css';
@@ -91,6 +98,11 @@ interface LogEntry {
   resultSummary: string;
   isError: boolean;
 }
+
+type TickerPreviewGraphic = HTMLElement &
+  Graphic & {
+    updateTickerElements?: (descriptor: CompiledGraphicDescriptor) => boolean;
+  };
 
 interface ScheduleRow {
   id: number;
@@ -195,7 +207,12 @@ export function SingleTemplatePreviewExportPanel() {
     }
   };
   const containerRef = useRef<HTMLDivElement>(null);
-  const graphicRef = useRef<(HTMLElement & Graphic) | null>(null);
+  const graphicRef = useRef<TickerPreviewGraphic | null>(null);
+  const pendingTickerDescriptor = useRef<{
+    graphic: TickerPreviewGraphic;
+    descriptor: CompiledGraphicDescriptor;
+  } | null>(null);
+  const [, requestTickerPreviewRebuild] = useState(0);
   const transportCallsRef = useRef(new Map<HTMLElement & Graphic, number>());
   const zoom = useFitZoom(
     viewportRef,
@@ -233,11 +250,13 @@ export function SingleTemplatePreviewExportPanel() {
     dataSessionKey,
     previewFields,
     previewDefaults,
+    composition,
   );
   // Reset synchronously so the new graphic's initial load cannot receive the old template's data.
   if (resolvedDataSession !== dataSession) setDataSession(resolvedDataSession);
   const dataForm = syncEditorPreview
-    ? resolvePreviewDataFormSession(null, dataSessionKey, previewFields, testValues).values
+    ? resolvePreviewDataFormSession(null, dataSessionKey, previewFields, testValues, composition)
+        .values
     : resolvedDataSession.values;
   const updateDataField = useCallback(
     (key: string, value: TestValue) => {
@@ -255,6 +274,7 @@ export function SingleTemplatePreviewExportPanel() {
           dataSessionKey,
           previewFields,
           previewDefaults,
+          composition,
         );
         return { ...current, values: { ...current.values, [key]: value } };
       });
@@ -338,15 +358,24 @@ export function SingleTemplatePreviewExportPanel() {
   });
   if (previewDescriptorRef.current.latest !== descriptor) {
     const previous = previewDescriptorRef.current;
+    const tickerPatch =
+      nativePreviewLoaded &&
+      !syncEditorPreview &&
+      !behaviorActive &&
+      graphicRef.current?.updateTickerElements &&
+      canReusePreviewForTickerElements(previous.latest, descriptor);
     // Parameter patches retain lifecycle-array identity in the store. Loading another document
     // (even one with the same IDs) supplies fresh arrays and must start a fresh preview session.
     if (
       previous.projectId !== project.id ||
       previous.compositionId !== composition.id ||
       previous.keyframes !== composition.keyframes ||
-      !canReusePreviewForShaderParameters(previous.latest, descriptor)
+      (!tickerPatch && !canReusePreviewForShaderParameters(previous.latest, descriptor))
     ) {
       previewDescriptorRef.current.mounted = descriptor;
+      pendingTickerDescriptor.current = null;
+    } else if (tickerPatch && graphicRef.current) {
+      pendingTickerDescriptor.current = { graphic: graphicRef.current, descriptor };
     }
     previewDescriptorRef.current.latest = descriptor;
     previewDescriptorRef.current.projectId = project.id;
@@ -354,6 +383,10 @@ export function SingleTemplatePreviewExportPanel() {
     previewDescriptorRef.current.keyframes = composition.keyframes;
   }
   const previewDescriptor = previewDescriptorRef.current.mounted;
+  const tickerUpdates = useTickerUpdateStatuses(
+    syncEditorPreview ? (matchingEditorSource?.root ?? null) : viewportRef,
+    behaviorActive ? behavior.requestId : previewDescriptor,
+  );
   const previewData = useMemo(
     () => resolvePreviewDataRecord({ ...composition, dataFields: previewFields }, dataForm),
     [composition, previewFields, dataForm],
@@ -417,6 +450,16 @@ export function SingleTemplatePreviewExportPanel() {
     },
     [appendLog],
   );
+
+  useLayoutEffect(() => {
+    const pending = pendingTickerDescriptor.current;
+    if (!pending || pending.graphic !== graphicRef.current) return;
+    pendingTickerDescriptor.current = null;
+    if (pending.graphic.updateTickerElements?.(pending.descriptor)) return;
+    // Older or not-yet-loaded runtimes can still use the existing full preparation path.
+    previewDescriptorRef.current.mounted = pending.descriptor;
+    requestTickerPreviewRebuild((revision) => revision + 1);
+  }, [descriptor]);
 
   useLayoutEffect(() => {
     if (behaviorActive && containerRef.current)
@@ -859,6 +902,7 @@ export function SingleTemplatePreviewExportPanel() {
   };
 
   const playoutControls: PlayoutControlsSession = {
+    tickerUpdates,
     editorSynchronized: syncEditorPreview,
     templateName: projectSet?.templates[templateIndex]?.name ?? project.name,
     templateIndex,

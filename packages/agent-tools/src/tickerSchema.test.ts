@@ -18,8 +18,15 @@ describe('native ticker authoring schema', () => {
       entryFade: 48,
       exitFade: 64,
       fadeSoftness: 0.5,
+      updatePolicy: 'next-appearance',
     };
     expect(tickerPatchSchema.parse(patch)).toEqual(patch);
+  });
+  it('supports explicit immediate updates and rejects unknown update policies', () => {
+    expect(tickerPatchSchema.parse({ updatePolicy: 'immediate' })).toEqual({
+      updatePolicy: 'immediate',
+    });
+    expect(tickerPatchSchema.safeParse({ updatePolicy: 'cycle' }).success).toBe(false);
   });
   it('accepts animated image and Lottie items without flattening their content', () => {
     const items = [

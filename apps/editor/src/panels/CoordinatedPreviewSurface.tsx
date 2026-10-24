@@ -7,6 +7,8 @@ import { registerPreviewPresentation } from '../state/previewPresentationStore';
 import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
+import { useTickerUpdateStatuses } from './useTickerUpdateStatuses';
+import { TickerPendingUpdates } from './TickerPendingUpdates';
 import './PreviewExportPanel.css';
 import './LivePlayoutPanel.css';
 
@@ -30,6 +32,7 @@ export function CoordinatedPreviewSurface({
   const viewportRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const tickerUpdates = useTickerUpdateStatuses(stageRef);
   const controlsRef = useRef<HTMLElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [showData, setShowData] = useState(false);
@@ -170,6 +173,7 @@ export function CoordinatedPreviewSurface({
               </div>
             )}
             {controls}
+            <TickerPendingUpdates statuses={tickerUpdates} />
             {fullscreen && (
               <p className="playout-note">
                 Right-click for controls at the pointer. Drag the header to move this window. D

@@ -88,6 +88,10 @@ export {
   waitForTickersReady,
   pauseTickerAnimations,
   mirrorTickerTransport,
+  getTickerUpdateStatuses,
+  renderTickerHistory,
+  inheritTickerPlayback,
+  type TickerUpdateStatus,
 } from './tickerRendering';
 export {
   applyCompiledClipPaths,

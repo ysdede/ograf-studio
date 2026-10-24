@@ -156,6 +156,7 @@ export const tickerPatchSchema = z
     gap: z.number().finite().min(0).max(16384).optional(),
     direction: z.enum(['left', 'right']).optional(),
     textDirection: z.enum(['auto', 'ltr', 'rtl']).optional(),
+    updatePolicy: z.enum(['next-appearance', 'immediate']).optional(),
     entryFade: z.number().finite().min(0).max(16384).optional(),
     exitFade: z.number().finite().min(0).max(16384).optional(),
     fadeSoftness: z.number().finite().min(0).max(1).optional(),

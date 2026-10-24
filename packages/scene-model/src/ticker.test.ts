@@ -91,6 +91,9 @@ describe('native ticker', () => {
       'Ticker gap must be from 0 to 16384 pixels.',
     );
     expect(() => normalizeTicker({ fadeSoftness: 2 })).toThrow('fade softness');
+    expect(normalizeTicker().updatePolicy).toBe('next-appearance');
+    expect(normalizeTicker({ updatePolicy: 'immediate' }).updatePolicy).toBe('immediate');
+    expect(() => normalizeTicker({ updatePolicy: 'cycle' as never })).toThrow('update policy');
     const item = createTickerElement().items[0]!;
     expect(tickerErrors({ ...createTickerElement(), items: [item, item] }).join()).toContain(
       'unique',
@@ -142,6 +145,27 @@ describe('native ticker', () => {
         'items.headline.dropShadowColor',
       ),
     ).toBe('#0088ff');
+  });
+
+  it('binds full item arrays or JSON feeds and validates geometry updates atomically', () => {
+    const ticker = createTickerElement();
+    const items = [{ id: 'new', width: 220, element: createTextElement({ content: 'new feed' }) }];
+    const arrayBound = applyElementDataValue(ticker, 'items', items);
+    expect(readElementDataValue(arrayBound, 'items')).toEqual(items);
+    expect(applyElementDataValue(ticker, 'items', JSON.stringify(items))).toEqual(arrayBound);
+    const resized = applyElementDataValue(arrayBound, 'items.new.width', 310);
+    expect(readElementDataValue(resized, 'items.new.width')).toBe(310);
+    expect(
+      readElementDataValue(
+        applyElementDataValue(resized, 'items.new.height', 52),
+        'items.new.height',
+      ),
+    ).toBe(52);
+    expect(() => applyElementDataValue(arrayBound, 'items.new.width', 0)).toThrow('width');
+    expect(() => applyElementDataValue(ticker, 'items', 'not json')).toThrow('JSON array');
+    expect(() => applyElementDataValue(ticker, 'items', {})).toThrow('must be an array');
+    expect(() => applyElementDataValue(ticker, 'items', [items[0], items[0]])).toThrow('unique');
+    expect(readElementDataValue(ticker, 'items')).not.toEqual(items);
   });
 
   it('discovers and resolves nested media assets and preserves save/load payload', () => {

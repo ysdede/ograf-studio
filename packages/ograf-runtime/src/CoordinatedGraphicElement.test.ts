@@ -304,6 +304,32 @@ beforeEach(() => {
   mock.readiness.clear();
 });
 
+describe('coordinated ticker update commit timing', () => {
+  it('inherits queued same-instance data at actual commit rather than its earlier preparation frame', async () => {
+    const graphic = await create();
+    const first = take(graphic, 'headline', { headline: 'Original' });
+    await flush();
+    await tick(5);
+    const queued = take(graphic, 'headline', { headline: 'Queued revision' });
+    await flush();
+    const incoming = live().find((mount) => mount.data.headline === 'Queued revision')!;
+    expect(incoming).toBeDefined();
+    expect(graphic.getPlayoutSnapshot().slots.main!.transition?.startFrame).toBe(0);
+    expect(incoming.inheritRules.mock.calls.at(-1)?.[2]).toBe(5);
+    await tick(19);
+    expect(incoming.setOnAir).not.toHaveBeenCalledWith(true, 19);
+    expect(incoming.inheritRules.mock.calls.at(-1)?.[2]).toBe(5);
+    await tick(20);
+    expect(await first).toMatchObject({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.main!.transition?.startFrame).toBe(20);
+    expect(incoming.inheritRules.mock.calls.at(-1)?.[2]).toBe(20);
+    expect(incoming.setOnAir).toHaveBeenCalledWith(true, 20);
+    await tick(40);
+    expect(await queued).toMatchObject({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.headline).toBe('Queued revision');
+  });
+});
+
 describe('bounded dormant coordinated preparation cache', () => {
   function source(count = 4, width = 1920, height = 1080) {
     const value = descriptor();

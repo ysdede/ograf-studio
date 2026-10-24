@@ -50,6 +50,7 @@ import {
   normalizeClockTimerSettings,
   visualRuleSetDataValue,
   type TextElement,
+  type TickerElement,
   type VisualRuleAction,
   modifierParameterValue,
   numericModifierProperties,
@@ -107,7 +108,12 @@ import {
   type ClockTimerEvent,
 } from './clockTimerRuntime';
 import { clockTimerAlarmEventsAtTime, compiledTimerAlarms } from './timerAlarms';
-import { pauseTickerAnimations } from './tickerRendering';
+import {
+  pauseTickerAnimations,
+  getTickerUpdateStatuses,
+  renderTickerHistory,
+  type TickerPlaybackUpdate,
+} from './tickerRendering';
 
 /** How deep rule -> custom action -> rule chains may go before rules stop answering. */
 const MAX_RULE_CUSTOM_ACTION_DEPTH = 4;
@@ -284,6 +290,43 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   private get activeDescriptor(): CompiledGraphicDescriptor {
     return this.#renderDescriptor ?? this.descriptor;
+  }
+
+  getTickerUpdates() {
+    return this.shadowRoot ? getTickerUpdateStatuses(this.shadowRoot) : [];
+  }
+
+  /** Studio may edit ticker artwork without replacing the loaded timeline or Rules engine. */
+  updateTickerElements(next: CompiledGraphicDescriptor): boolean {
+    const current = this.activeDescriptor;
+    if (
+      current.layers.length !== next.layers.length ||
+      current.width !== next.width ||
+      current.height !== next.height
+    )
+      return false;
+    const layers = current.layers.map((layer) => {
+      const candidate = next.layers.find((value) => value.id === layer.id);
+      return layer.element.type === 'ticker' && candidate?.element.type === 'ticker'
+        ? { ...layer, element: candidate.element }
+        : layer;
+    });
+    this.#renderDescriptor = { ...current, layers };
+    for (const layer of layers)
+      if (layer.element.type === 'ticker') {
+        const host = this.#layerEls.get(layer.id);
+        if (!host) continue;
+        renderElementContent(host, this.#resolveLayerElement(layer), 0, {
+          ...contentOptions(layer, current.frameRate, current.rendererPlugins),
+          timestampMs: this.#contentElapsedMs,
+          tickerUpdateContext: 'authoring',
+          tickerAuthoringPaused: this.#currentStep === undefined && this.#activeTransition === null,
+        });
+        renderAnimatedElementAtTime(host, layer.element, this.#contentElapsedMs, {
+          playing: this.#renderType === 'realtime' && this.#contentAnimationFrame !== null,
+        });
+      }
+    return true;
   }
 
   #resolveLayerElement(layer: CompiledGraphicDescriptor['layers'][number], data = this.#lastData) {
@@ -1359,6 +1402,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         el.dataset.ografCollectionIndex = String(layer.collectionItem.slot);
         el.dataset.ografCollectionDataKey = layer.collectionItem.dataKey;
       }
+      el.dataset.ografLayerId = layer.id;
+      el.dataset.ografLayerName = layer.name ?? 'Ticker';
       el.style.mixBlendMode =
         !layer.blendMode || layer.blendMode === 'normal' ? '' : layer.blendMode;
       const firstTransform = [...layer.keyframes].sort((a, b) => a.frame - b.frame)[0]?.transform;
@@ -1622,16 +1667,14 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         if (element.type === 'text' && element.clock) {
           this.#clocks.get(layer.id)?.configure(element, this.activeDescriptor.frameRate);
         } else if (el.dataset.ografRenderedElement !== JSON.stringify(element)) {
-          renderElementContent(
-            el,
-            element,
-            0,
-            contentOptions(
+          renderElementContent(el, element, 0, {
+            ...contentOptions(
               layer,
               this.activeDescriptor.frameRate,
               this.activeDescriptor.rendererPlugins,
             ),
-          );
+            timestampMs: this.#contentElapsedMs,
+          });
           setLottieDeterministicRendering(el, this.#renderType === 'non-realtime');
         }
         const state = sampleCompiledLayerVisualState(
@@ -2357,12 +2400,25 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     const textAnimationSkipped = new Set<string>();
     const chartAnimationEpochs = new Map<string, { timestamp: number; skip: boolean }>();
     const chartAnimationHistory = new Map<string, ChartAnimationHistoryEntry[]>();
+    const tickerInitial = new Map<string, TickerElement>();
+    const tickerHistory = new Map<string, TickerPlaybackUpdate[]>();
     const recordChartHistory = (
       values: Record<string, unknown>,
       at: number,
       reset = false,
       skip = false,
     ) => {
+      for (const layer of this.activeDescriptor.layers)
+        if (layer.element.type === 'ticker') {
+          const element = this.#resolveLayerElement(layer, values);
+          if (element.type !== 'ticker') continue;
+          if (!tickerInitial.has(layer.id)) tickerInitial.set(layer.id, element);
+          const entries = tickerHistory.get(layer.id) ?? [];
+          const previous = entries.at(-1)?.element ?? tickerInitial.get(layer.id);
+          if (JSON.stringify(previous) !== JSON.stringify(element))
+            entries.push({ timestamp: at, element });
+          tickerHistory.set(layer.id, entries);
+        }
       for (const layer of this.activeDescriptor.layers) {
         if (layer.element.type !== 'chart' || layer.element.animation?.updateMode !== 'morph')
           continue;
@@ -3002,6 +3058,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     rules?.publish(timestamp);
     this.#lastData = displayData;
     this.#refreshBoundLayers();
+    for (const [id, initial] of tickerInitial) {
+      const host = this.#layerEls.get(id);
+      if (host) renderTickerHistory(host, initial, tickerHistory.get(id) ?? [], timestamp);
+    }
     this.#setBoundContentOpacity(updateKeys, updateOpacity);
     this.#currentStep = step;
     advanceTo(timestamp);
@@ -3100,6 +3160,16 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         this.#renderLoopSnapshot(params.timestamp, new Map());
       }
       await this.#awaitContentReady();
+      // The final schedule pass can rebuild ticker children after the prior
+      // native-content sample. Settle those children at the requested frame.
+      for (const layer of this.activeDescriptor.layers) {
+        if (layer.element.type !== 'ticker') continue;
+        const host = this.#layerEls.get(layer.id);
+        if (host)
+          renderAnimatedElementAtTime(host, layer.element, params.timestamp, { playing: false });
+      }
+      if (this.activeDescriptor.layers.some((layer) => layer.element.type === 'ticker'))
+        await this.#awaitContentReady();
       return { statusCode: 200 };
     } catch (err) {
       return errorPayload(err);

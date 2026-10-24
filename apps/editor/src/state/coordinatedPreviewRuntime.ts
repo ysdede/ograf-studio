@@ -33,6 +33,13 @@ export interface CoordinatedPreviewRuntime {
   dispose(): Promise<void>;
 }
 
+/** Rehosting a prepared runtime can change the visible queue without changing a ticker itself. */
+function refreshTickerControls(container: HTMLElement | null): void {
+  if (!container) return;
+  const EventClass = container.ownerDocument.defaultView?.Event ?? Event;
+  container.dispatchEvent(new EventClass('ograf-ticker-status', { bubbles: true, composed: true }));
+}
+
 /** Studio and rehearsal load the same module and resource bytes used by coordinated export. */
 export async function createCoordinatedPreviewRuntime(
   set: ProjectSetDocument,
@@ -81,7 +88,9 @@ export async function createCoordinatedPreviewRuntime(
     try {
       if (graphic) await graphic.dispose();
     } finally {
+      const container = graphic?.parentElement ?? null;
       graphic?.remove();
+      refreshTickerControls(container);
       parking.remove();
       delete registry[moduleUrl];
       resources.dispose();
@@ -148,10 +157,19 @@ export async function createCoordinatedPreviewRuntime(
       definition: descriptor.definition,
       templates,
       attach(container) {
-        if (!disposed) container.replaceChildren(instance);
+        if (!disposed) {
+          const previous = instance.parentElement;
+          container.replaceChildren(instance);
+          if (previous !== container) refreshTickerControls(previous);
+          refreshTickerControls(container);
+        }
       },
       park() {
-        if (!disposed) parking.append(instance);
+        if (!disposed) {
+          const previous = instance.parentElement;
+          parking.append(instance);
+          refreshTickerControls(previous);
+        }
       },
       dispose,
     };
