@@ -123,7 +123,7 @@ export function normalizeTicker(value: Partial<TickerElement> = {}): TickerEleme
     items: [],
     speedPixelsPerSecond: 100,
     gap: 64,
-    direction: 'left',
+    direction: 'right',
     textDirection: 'auto',
     entryFade: 40,
     exitFade: 40,

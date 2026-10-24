@@ -2144,7 +2144,8 @@ export function createOGrafToolRecords(
               'Native mixed-content ticker. add_layer kind:"ticker"; update_element.patch edits the same fields. Legacy create_ticker remains a text-crawl recipe.',
             speedPixelsPerSecond:
               '0..2000; absolute elapsed-time movement, independent of composition FPS; fractional positions preserved.',
-            direction: 'left | right; scroll direction is independent of Unicode text direction.',
+            direction:
+              'left | right; defaults to right (left-to-right travel). Scroll direction is independent of Unicode text direction.',
             textDirection:
               'auto | ltr | rtl; native browser bidi shaping preserves Arabic/Hebrew and mixed-script text.',
             gap: '0..16384 pixels between prepared items.',

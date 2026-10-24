@@ -912,7 +912,7 @@ Lottie animations, image sequences, shapes or shaders. Each item has an explicit
 optional height. Set widths to fit representative content so live updates retain a stable layout.
 
 **Speed px/s** uses pixels per second at every output FPS, including fractional rates.
-**Scroll** controls travel direction; **Text direction** separately controls automatic, LTR or
+**Scroll** defaults to left-to-right travel; **Text direction** separately controls automatic, LTR or
 RTL shaping for Arabic, Hebrew and mixed languages. **Entry fade px** and **Exit fade px** make
 content dissolve transparently over the graphics underneath. Their sides follow scrolling
 direction. **Fade softness** adjusts the curve, and **Background** is independent of those fades.

@@ -24,6 +24,7 @@ import {
 describe('native ticker', () => {
   it('samples identical subpixel travel across integer and fractional frame rates', () => {
     const ticker = createTickerElement({
+      direction: 'left',
       speedPixelsPerSecond: 137.25,
       gap: 45.5,
       items: [{ id: 'headline', width: 1000.25, element: createTextElement() }],
@@ -41,6 +42,7 @@ describe('native ticker', () => {
 
   it('keeps scroll direction independent from RTL text shaping and wraps seamlessly', () => {
     const ticker = createTickerElement({
+      direction: 'left',
       gap: 20,
       speedPixelsPerSecond: 100,
       textDirection: 'rtl',

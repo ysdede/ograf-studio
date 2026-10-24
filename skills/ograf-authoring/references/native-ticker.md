@@ -24,7 +24,7 @@ text, Lottie or shader definitions that omit required native settings.
 | `items[].height`        | Optional height; defaults to the viewport height.                                               |
 | `speedPixelsPerSecond`  | Fractional pixels per second, from 0 to 2000. Zero stops travel.                                |
 | `gap`                   | Composition pixels between items, from 0 to 16384.                                              |
-| `direction`             | `left` means right-to-left travel; `right` means left-to-right travel.                          |
+| `direction`             | Defaults to `right` (left-to-right travel); `left` means right-to-left travel.                  |
 | `textDirection`         | `auto`, `ltr` or `rtl`; independent of travel direction.                                        |
 | `entryFade`, `exitFade` | Independent stationary alpha-fade widths in composition pixels. Zero disables that edge's fade. |
 | `fadeSoftness`          | From 0 to 1; changes the fade curve.                                                            |
