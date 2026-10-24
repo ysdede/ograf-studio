@@ -42,13 +42,25 @@ function validateReference(value: unknown): ShaderResourceDragReference {
   }
   if (
     Object.keys(target).some(
-      (key) => !['compositionId', 'layerId', 'slot', 'componentId', 'effectId'].includes(key),
+      (key) =>
+        ![
+          'compositionId',
+          'layerId',
+          'slot',
+          'componentId',
+          'effectId',
+          'itemId',
+          'tickerBackground',
+        ].includes(key),
     ) ||
     !identifier(target.compositionId) ||
     !identifier(target.layerId) ||
     (target.slot !== 'fill' && target.slot !== 'stroke' && target.slot !== 'effect') ||
     (target.slot === 'effect' ? !identifier(target.effectId) : 'effectId' in target) ||
-    ('componentId' in target && !identifier(target.componentId))
+    ('componentId' in target && !identifier(target.componentId)) ||
+    ('itemId' in target && !identifier(target.itemId)) ||
+    ('tickerBackground' in target &&
+      (target.tickerBackground !== true || target.slot !== 'fill' || 'itemId' in target))
   ) {
     throw new Error('Invalid shader resource drag target.');
   }
@@ -60,6 +72,8 @@ function validateReference(value: unknown): ShaderResourceDragReference {
       slot: target.slot,
       ...(target.slot === 'effect' ? { effectId: target.effectId as string } : {}),
       ...(typeof target.componentId === 'string' ? { componentId: target.componentId } : {}),
+      ...(typeof target.itemId === 'string' ? { itemId: target.itemId } : {}),
+      ...(target.tickerBackground ? { tickerBackground: true } : {}),
     } as ShaderResourceTarget,
   };
 }

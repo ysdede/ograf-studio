@@ -15,6 +15,10 @@ import {
   normalizeTextAnimation,
   textAnimationErrors,
   textCrawlErrors,
+  tickerErrors,
+  elementAssetReferences,
+  walkElementContents,
+  readElementDataValue,
   validateClockTimerSettings,
   validateTimerAlarmTrigger,
   clockTimerActionId,
@@ -1676,6 +1680,14 @@ function validateComposition(composition: Composition, errors: string[], warning
     for (const error of typographyBindingErrors(layer, typographyCatalog))
       errors.push(`${prefix}: layer "${layer.name}" ${error}`);
     for (const binding of layer.bindings) {
+      if (layer.element.type === 'ticker' && binding.targetProperty.startsWith('items.')) {
+        const target = /^items\.([^.]+)\.(.+)$/.exec(binding.targetProperty);
+        const item = target ? layer.element.items.find((item) => item.id === target[1]) : undefined;
+        if (!item || readElementDataValue(item.element, target![2]!) === undefined)
+          errors.push(
+            `${prefix}: ticker "${layer.name}" binds a missing item property "${binding.targetProperty}".`,
+          );
+      }
       if (
         layer.element.type === 'text' &&
         layer.element.clock &&
@@ -1998,7 +2010,84 @@ function validateComposition(composition: Composition, errors: string[], warning
         }
       }
     }
-    for (const { slot, paint } of getElementShaderPaints(layer.element)) {
+    if (layer.element.type === 'ticker') {
+      const tickerProblems = tickerErrors(layer.element);
+      errors.push(
+        ...tickerProblems.map((problem) => `${prefix}: ticker "${layer.name}": ${problem}`),
+      );
+      if (!tickerProblems.length) {
+        for (const reference of elementAssetReferences(layer.element))
+          validateAssetReference(reference, `ticker "${layer.name}"`);
+        if (layer.element.background)
+          errors.push(
+            ...validatePaint(layer.element.background).map(
+              (problem) => `${prefix}: ticker "${layer.name}" background: ${problem}`,
+            ),
+          );
+        for (const item of layer.element.items) {
+          const owner = `${prefix}: ticker "${layer.name}" item "${item.name ?? item.id}"`;
+          if (item.effects)
+            errors.push(
+              ...layerEffectErrors({ element: item.element, effects: item.effects }).map(
+                (problem) => `${owner}: ${problem}`,
+              ),
+            );
+          const element = item.element;
+          if ('fill' in element && element.fill)
+            errors.push(...validatePaint(element.fill).map((problem) => `${owner}: ${problem}`));
+          if (element.type === 'text') {
+            errors.push(
+              ...textAnimationErrors(element.textAnimation).map(
+                (problem) => `${owner}: ${problem}`,
+              ),
+            );
+            if (!['auto', 'ltr', 'rtl'].includes(element.direction))
+              errors.push(`${owner}: invalid text direction.`);
+            if (
+              !Number.isFinite(element.fontSize) ||
+              element.fontSize <= 0 ||
+              typeof element.content !== 'string'
+            )
+              errors.push(`${owner}: invalid text content or font size.`);
+            if (element.clock)
+              errors.push(
+                ...validateClockTimerSettings(element.clock).map(
+                  (problem) => `${owner}: ${problem}`,
+                ),
+              );
+          }
+          if (
+            element.type === 'image-sequence' &&
+            (!Array.isArray(element.frames) || !Number.isFinite(element.fps) || element.fps <= 0)
+          )
+            errors.push(`${owner}: invalid image sequence.`);
+          if (element.type === 'lottie') {
+            if (!element.animationData) errors.push(`${owner}: Lottie has no animation JSON.`);
+            else
+              errors.push(
+                ...inspectLottieAnimationData(element.animationData).errors.map(
+                  (problem) => `${owner}: ${problem}`,
+                ),
+              );
+            if (!Number.isFinite(element.speed) || element.speed < 0)
+              errors.push(`${owner}: invalid Lottie speed.`);
+          }
+          if (element.type === 'image' || element.type === 'image-sequence') {
+            if (element.crop)
+              errors.push(
+                ...sourceCropErrors(element.crop).map((problem) => `${owner}: ${problem}`),
+              );
+            if (element.fit && !['contain', 'cover', 'fill'].includes(element.fit))
+              errors.push(`${owner}: invalid image fit.`);
+          }
+        }
+      }
+    }
+    for (const { slot, paint } of (layer.element.type === 'ticker' &&
+    tickerErrors(layer.element).length
+      ? []
+      : walkElementContents(layer.element)
+    ).flatMap(getElementShaderPaints)) {
       errors.push(
         ...inspectShaderElement(paint).errors.map(
           (error) => `${prefix}: layer "${layer.name}" ${slot} paint: ${error}`,

@@ -142,6 +142,15 @@ interface BindableProperty {
 
 /** Layer properties a data field can drive through Studio's binding controls. */
 export const BINDABLE_PROPERTIES: Record<ElementType, BindableProperty[]> = {
+  ticker: [
+    { value: 'speedPixelsPerSecond', label: 'Scroll speed (px/s)' },
+    { value: 'gap', label: 'Item gap' },
+    { value: 'entryFade', label: 'Entry fade width' },
+    { value: 'exitFade', label: 'Exit fade width' },
+    { value: 'fadeSoftness', label: 'Fade softness' },
+    { value: 'direction', label: 'Scroll direction' },
+    { value: 'textDirection', label: 'Text direction' },
+  ],
   text: [
     { value: 'content', label: 'Text Content' },
     { value: 'color', label: 'Text Color' },
@@ -253,6 +262,14 @@ export function bindableProperties(
   ];
   if (element.type === 'text' && element.clock?.source === 'manual')
     result.unshift({ value: 'clock.manualValue', label: 'Clock / Timer value' });
+  if (element.type === 'ticker')
+    for (const item of element.items)
+      result.push(
+        ...bindableProperties(item.element, item.effects).map((property) => ({
+          value: `items.${item.id}.${property.value}`,
+          label: `${item.name ?? item.id} · ${property.label}`,
+        })),
+      );
   if (effects)
     for (const effect of getEffectStack(effects).filter((e) => !e.legacy))
       for (const [key, spec] of Object.entries(EFFECT_CATALOG[effect.type].params))

@@ -63,6 +63,7 @@ export * from './projectSource';
 export * from './projectThumbnail';
 export * from './textAnimation';
 export * from './textCrawl';
+export * from './ticker';
 export * from './clockTimer';
 export * from './transitionLogic';
 export * from './transitionContentAnimation';

@@ -1,4 +1,5 @@
 import { createId } from './id';
+import { walkElementContents } from './ticker';
 import { getLayerTransformAtFrame, getResolvedLayerAnimationTracks } from './layerAnimation';
 import { isVisualRuleStateAction, remapVisualRule, visualRuleFieldIds } from './visualRules';
 import {
@@ -469,11 +470,11 @@ export function buildComponentDefinition(
   collect(context.mediaCues ?? []);
   const fonts = new Set(
     layers.flatMap((layer) =>
-      layer.element.type === 'text'
-        ? layer.element.fontFamily
-            .split(',')
-            .map((family) => family.trim().replace(/^['"]|['"]$/g, ''))
-        : [],
+      walkElementContents(layer.element).flatMap((element) =>
+        element.type === 'text'
+          ? element.fontFamily.split(',').map((family) => family.trim().replace(/^['"]|['"]$/g, ''))
+          : [],
+      ),
     ),
   );
   const resources = (composition.assets ?? [])
@@ -485,7 +486,9 @@ export function buildComponentDefinition(
     .map(cloneComponentValue);
   const patternIds = new Set(
     layers.flatMap((layer) => [
-      ...(layer.element.type === 'pattern' ? [layer.element.patternId] : []),
+      ...walkElementContents(layer.element).flatMap((element) =>
+        element.type === 'pattern' ? [element.patternId] : [],
+      ),
       ...(layer.lighting ? [layer.lighting.patternId] : []),
     ]),
   );

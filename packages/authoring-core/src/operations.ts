@@ -28,6 +28,7 @@ import {
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
   normalizeTextCrawl,
+  normalizeTicker,
   normalizeClockTimerSettings,
   validateClockTimerSettings,
   validateTimerAlarmTrigger,
@@ -604,6 +605,7 @@ function addLayer(
     if (layer.element.type === 'chart' && elementPatch.data !== undefined)
       elementPatch.data = parseChartData(elementPatch.data);
     Object.assign(layer.element, elementPatch);
+    if (layer.element.type === 'ticker') layer.element = normalizeTicker(layer.element);
     if (layer.element.type === 'text' && elementPatch.clock === null) delete layer.element.clock;
   }
   refreshClockFallbackText(layer);
@@ -2630,6 +2632,7 @@ export function applyAuthoringOperations(
           if (String(elementPatch.content) !== authoredText) elementPatch.runs = [];
         }
         Object.assign(layer.element, elementPatch);
+        if (layer.element.type === 'ticker') layer.element = normalizeTicker(layer.element);
         if (layer.element.type === 'text' && elementPatch.crawl === null)
           delete layer.element.crawl;
         if (layer.element.type === 'text' && elementPatch.clock === null)

@@ -1,4 +1,5 @@
 /** A second view of the editor's existing output, with no second playback runtime. */
+import { mirrorTickerTransport } from '@ograf-editor/ograf-runtime';
 let nextMirrorId = 0;
 
 const EXCLUDED =
@@ -50,6 +51,7 @@ export function installEditorPreviewMirror(source: HTMLElement, target: HTMLElem
   const prefix = `ograf-editor-mirror-${++nextMirrorId}-`;
   const nodes = new Map<Node, Node>();
   const pixels = new Map<PixelSource, HTMLCanvasElement>();
+  const tickerTransports = new Map<Node, () => void>();
   let disposed = false;
   let frame: number | undefined;
   let frameOwner: Window | null = null;
@@ -182,6 +184,9 @@ export function installEditorPreviewMirror(source: HTMLElement, target: HTMLElem
     const to = owner.createElementNS(element.namespaceURI, localName);
     nodes.set(from, to);
     syncAttributes(element, to);
+    if (element.getAttribute('data-ograf-ticker-track') === 'true') {
+      tickerTransports.set(from, mirrorTickerTransport(element as HTMLElement, to as HTMLElement));
+    }
     if (element.localName === 'canvas' || element.localName === 'video') {
       pixels.set(element as PixelSource, to as HTMLCanvasElement);
     } else {
@@ -196,6 +201,8 @@ export function installEditorPreviewMirror(source: HTMLElement, target: HTMLElem
   const forget = (node: Node) => {
     for (const child of [...node.childNodes]) forget(child);
     pixels.delete(node as PixelSource);
+    tickerTransports.get(node)?.();
+    tickerTransports.delete(node);
     nodes.delete(node);
   };
 
@@ -327,6 +334,8 @@ export function installEditorPreviewMirror(source: HTMLElement, target: HTMLElem
     cancelFrame();
     nodes.clear();
     pixels.clear();
+    for (const dispose of tickerTransports.values()) dispose();
+    tickerTransports.clear();
     if (initial?.parentNode === target) target.removeChild(initial);
   };
 }

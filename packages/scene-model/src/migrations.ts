@@ -31,6 +31,7 @@ import { normalizeLayerAutoLayout } from './autoLayout';
 import { parseShaderAnimationProperty } from './shaderAnimation';
 import { normalizeTextAnimation } from './textAnimation';
 import { normalizeTextCrawl } from './textCrawl';
+import { normalizeTicker } from './ticker';
 import { normalizeClockTimerSettings } from './clockTimer';
 import { normalizeChartAnimation } from './chartAnimation';
 import { parseChartData } from './chartData';
@@ -187,6 +188,14 @@ function normalizeMediaPaintElement(element: Element): Element {
 }
 
 function normalizeElement(element: Element): Element {
+  if (element.type === 'ticker')
+    return normalizeTicker({
+      ...element,
+      items: element.items.map((item) => ({
+        ...item,
+        element: normalizeElement(item.element) as typeof item.element,
+      })),
+    });
   if (element.type === 'chart')
     return {
       ...element,

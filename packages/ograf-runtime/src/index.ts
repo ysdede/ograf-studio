@@ -81,6 +81,15 @@ export {
 } from './renderElement';
 export { easingForProgress } from './easing';
 export {
+  mountTicker,
+  renderTickerAtTime,
+  updateTicker,
+  disposeTicker,
+  waitForTickersReady,
+  pauseTickerAnimations,
+  mirrorTickerTransport,
+} from './tickerRendering';
+export {
   applyCompiledClipPaths,
   applyCompiledLayerVisualState,
   compiledLoopElapsedFrames,

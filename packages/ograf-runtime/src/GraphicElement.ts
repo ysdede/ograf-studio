@@ -107,6 +107,7 @@ import {
   type ClockTimerEvent,
 } from './clockTimerRuntime';
 import { clockTimerAlarmEventsAtTime, compiledTimerAlarms } from './timerAlarms';
+import { pauseTickerAnimations } from './tickerRendering';
 
 /** How deep rule -> custom action -> rule chains may go before rules stop answering. */
 const MAX_RULE_CUSTOM_ACTION_DEPTH = 4;
@@ -423,6 +424,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   #clearContentAnimationFrames(): void {
+    if (this.shadowRoot) pauseTickerAnimations(this.shadowRoot);
     if (this.#contentAnimationFrame !== null && typeof cancelAnimationFrame !== 'undefined') {
       this.#cancelFrame(this.#contentAnimationFrame);
     }
@@ -1481,6 +1483,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #remountAnimatedCanvasContent(): void {
     for (const layer of this.activeDescriptor.layers) {
       if (
+        layer.element.type !== 'ticker' &&
         !hasElementShaderPaint(layer.element) &&
         !hasElementMediaPaint(layer.element) &&
         (layer.element.type !== 'lottie' || !layer.element.animationData)
@@ -1505,6 +1508,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#clearContentAnimationFrames();
     const layers = this.activeDescriptor.layers.filter(
       (layer) =>
+        layer.element.type === 'ticker' ||
         (layer.element.type === 'image-sequence' && layer.element.frames.length > 0) ||
         (layer.element.type === 'lottie' && !!layer.element.animationData) ||
         (layer.element.type === 'text' && !!layer.element.crawl) ||
@@ -1538,6 +1542,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         layers.some((layer) => {
           const element = layer.element;
           if (
+            element.type === 'ticker' ||
             element.type === 'lottie' ||
             (element.type === 'text' && !!element.crawl) ||
             hasElementShaderPaint(element) ||
@@ -1569,6 +1574,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         (effect) => effect.type === 'shader' && effectEnabled(effect, layer.effects),
       );
       if (
+        layer.element.type !== 'ticker' &&
         layer.element.type !== 'image-sequence' &&
         layer.element.type !== 'lottie' &&
         !(layer.element.type === 'text' && layer.element.crawl) &&
@@ -1582,6 +1588,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       // Shader uniforms belong to the mounted, data-resolved element. Frame ticks only advance
       // time; passing the authored descriptor here must never reset a live parameter binding.
       if (
+        layer.element.type === 'ticker' ||
         layer.element.type === 'image-sequence' ||
         layer.element.type === 'lottie' ||
         (layer.element.type === 'text' && !!layer.element.crawl) ||

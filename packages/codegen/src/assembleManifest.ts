@@ -4,7 +4,11 @@ import {
   type OGrafManifest,
 } from '@ograf-editor/ograf-types';
 import type { Composition, Project } from '@ograf-editor/scene-model';
-import { isMediaPaint } from '@ograf-editor/scene-model';
+import {
+  isMediaPaint,
+  walkElementContents,
+  elementAssetReferences,
+} from '@ograf-editor/scene-model';
 import { compileCustomActions, compileDataSchema } from './compileDataSchema';
 import type { CompiledGraphicDescriptor } from './compileDescriptor';
 
@@ -99,8 +103,15 @@ export function assembleManifest(
     }
   }
   const mediaPaints = compiledLayers.flatMap((layer) => {
-    const fill = 'fill' in layer.element ? layer.element.fill : undefined;
-    return isMediaPaint(fill) ? [fill] : [];
+    return walkElementContents(layer.element).flatMap((element) => {
+      const fill =
+        element.type === 'ticker'
+          ? element.background
+          : 'fill' in element
+            ? element.fill
+            : undefined;
+      return isMediaPaint(fill) ? [fill] : [];
+    });
   });
   const cueSources = (descriptor.mediaCues ?? []).flatMap((cue) => cue.sources);
   const needsLiveMedia =
@@ -113,6 +124,8 @@ export function assembleManifest(
         : /^https?:\/\//i.test(source.fallback ?? ''),
     ) ||
     compiledLayers.some((layer) => {
+      if (elementAssetReferences(layer.element).some((source) => /^https?:\/\//i.test(source)))
+        return true;
       const element = layer.element;
       if (element.type === 'image') return /^https?:\/\//i.test(element.src ?? '');
       if (element.type === 'audio') return /^https?:\/\//i.test(element.src ?? '');

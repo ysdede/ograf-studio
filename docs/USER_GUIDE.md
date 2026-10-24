@@ -904,6 +904,35 @@ layer retains one transform, outline, animation, and data identity. A content bi
 styled runs while its value matches the authored text. New operator text replaces them with plain
 text to avoid applying stale character ranges.
 
+### Native ticker
+
+Choose **Ticker** in the add-object toolbar. Its layer box is the scrolling viewport; resize or
+animate that box using the normal layer controls. In Properties, add and reorder text, logos,
+Lottie animations, image sequences, shapes or shaders. Each item has an explicit width and an
+optional height. Set widths to fit representative content so live updates retain a stable layout.
+
+**Speed px/s** uses pixels per second at every output FPS, including fractional rates.
+**Scroll** controls travel direction; **Text direction** separately controls automatic, LTR or
+RTL shaping for Arabic, Hebrew and mixed languages. **Entry fade px** and **Exit fade px** make
+content dissolve transparently over the graphics underneath. Their sides follow scrolling
+direction. **Fade softness** adjusts the curve, and **Background** is independent of those fades.
+
+Text supports normal fonts, paint and Text FX. Images retain transparency, fit and source crop.
+Lottie, image sequences and shaders use the same content clock as scrolling. Optional item
+Fade, Rise or Scale motion runs from that clock, while normal Start/Step/End animation controls
+the whole ticker. Compatible scene objects can be copied into an item with their element and
+effects; this creates an editable copy, not a linked component instance.
+
+Ticker shader usages appear in **Resources → Shaders**. Data bindings address item IDs rather
+than ordering, for example `items.headline.content` or `items.logo.src`, so reordering retains
+their links. The same ticker works in single-template and coordinated OGraf exports. Existing
+text-crawl templates remain unchanged.
+
+Playback prepares upcoming content and repeat seams. Extremely dense feeds may exceed the
+2048-instance preparation limit; increase item widths or gaps if Studio reports that limit.
+Smoothness also depends on shader load, hardware and display cadence. For broadcast review,
+test the actual exported package at its output FPS and keep the test window visible.
+
 ### Clocks and timers
 
 Choose **Clock / Timer** from the add-object toolbar. It has the same font, alignment, fill,

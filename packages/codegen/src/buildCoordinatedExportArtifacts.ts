@@ -12,6 +12,8 @@ import {
   createComposition,
   createProject,
   isMediaPaint,
+  elementAssetReferences,
+  isElementImageSourceBinding,
   transitionLogicErrors,
   safeTransitionLogicStartupStates,
   type ComponentDefinition,
@@ -63,9 +65,9 @@ function dataResourcePaths(packaged: PackagedComposition): string[][] {
     ...packaged.descriptor.layers,
     ...(packaged.descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
   ])
-    if (layer.element.type === 'image')
+    if (layer.element.type === 'image' || layer.element.type === 'ticker')
       for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
-        if (binding.targetProperty === 'src' && !binding.valueMap)
+        if (isElementImageSourceBinding(layer.element, binding.targetProperty) && !binding.valueMap)
           paths.push([binding.dataKey, ...(binding.sourcePath ?? [])]);
   return [...new Map(paths.map((path) => [JSON.stringify(path), path])).values()];
 }
@@ -78,15 +80,16 @@ function resourceValues(packaged: PackagedComposition): string[] {
     ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
   ]) {
     const element = layer.element;
+    values.push(...elementAssetReferences(element));
     if ((element.type === 'image' || element.type === 'audio') && element.src)
       values.push(element.src);
     if (element.type === 'image-sequence') values.push(...element.frames);
     const fill = 'fill' in element ? element.fill : undefined;
     if (isMediaPaint(fill))
       values.push(fill.source.kind === 'clip' ? fill.source.src : (fill.source.fallback ?? ''));
-    if (element.type === 'image')
+    if (element.type === 'image' || element.type === 'ticker')
       for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
-        if (binding.targetProperty === 'src')
+        if (isElementImageSourceBinding(element, binding.targetProperty))
           values.push(
             ...Object.values(binding.valueMap ?? {}).filter(
               (value): value is string => typeof value === 'string',
@@ -918,11 +921,33 @@ function exportedTemplateData(data, paths) {
 }
 function exportedPrepareDescriptor(descriptor) {
   const paint = (value) => {
+    if (value?.type === 'shader' && value.inputImage) value.inputImage.source = exportedResourceValue(value.inputImage.source);
     if (value?.type !== 'media') return;
     if (value.source?.kind === 'clip') value.source.src = exportedResourceValue(value.source.src);
     else if (value.source?.kind === 'live' && value.source.fallback) value.source.fallback = exportedResourceValue(value.source.fallback);
   };
+  const elementResources = (element) => {
+    if (element.type === 'ticker') {
+      paint(element.background);
+      for (const item of element.items) {
+        elementResources(item.element);
+        for (const effect of item.effects?.stack ?? []) paint(effect.shader);
+      }
+    }
+    paint(element.fill);
+    paint(element.strokePaint);
+    if (element.type === 'shader') paint(element);
+    if (element.type === 'image' || element.type === 'audio') element.src = exportedResourceValue(element.src);
+    if (element.type === 'image-sequence') element.frames = element.frames.map(exportedResourceValue);
+  };
   for (const layer of [...descriptor.layers, ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers)]) {
+    elementResources(layer.element);
+    if (layer.element.type === 'ticker')
+      for (const binding of layer.bindings ?? []) {
+        const target = /^items\\.([^.]+)\\.src$/.exec(binding.targetProperty);
+        if (target && layer.element.items.find((item) => item.id === target[1])?.element.type === 'image' && binding.valueMap)
+          binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key,value]) => [key, exportedResourceValue(value)]));
+      }
     paint(layer.element.fill);
     if (layer.element.type === 'image' || layer.element.type === 'audio') layer.element.src = exportedResourceValue(layer.element.src);
     if (layer.element.type === 'image-sequence') layer.element.frames = layer.element.frames.map(exportedResourceValue);

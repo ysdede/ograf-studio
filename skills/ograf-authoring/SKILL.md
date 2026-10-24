@@ -154,6 +154,8 @@ realtime playback retain one efficient player. Certification compares Canvas pix
 across its backward/repeated seek. A successful Canvas result does not establish SVG, original
 After Effects, HbbTV, or other target-renderer parity, so report those separately.
 
+Native tickers: [guide](./references/native-ticker.md).
+
 ## Chart.js layers
 
 See [charts.md](./references/charts.md) for chart authoring and verification.

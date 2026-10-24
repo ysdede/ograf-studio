@@ -44,6 +44,8 @@ import {
   numericModifierProperties,
   patternRows,
   patternRowOffset,
+  sampleTicker,
+  getTickerLayout,
   PATTERN_PRESETS,
   getPatternPresetPatch,
   BLEND_MODES,
@@ -2121,6 +2123,7 @@ export function createOGrafToolRecords(
             'set_composition.crop: whole canvas pixels, non-empty and inside the authored canvas; null resets. Output dimensions change; authored layer coordinates and animation stay intact.',
         },
         elementTypes: [
+          'ticker',
           'rectangle',
           'ellipse',
           'chart',
@@ -2136,6 +2139,45 @@ export function createOGrafToolRecords(
           media: MEDIA_PAINT_CAPABILITIES,
         },
         elementSchemas: {
+          ticker: {
+            authoring:
+              'Native mixed-content ticker. add_layer kind:"ticker"; update_element.patch edits the same fields. Legacy create_ticker remains a text-crawl recipe.',
+            speedPixelsPerSecond:
+              '0..2000; absolute elapsed-time movement, independent of composition FPS; fractional positions preserved.',
+            direction: 'left | right; scroll direction is independent of Unicode text direction.',
+            textDirection:
+              'auto | ltr | rtl; native browser bidi shaping preserves Arabic/Hebrew and mixed-script text.',
+            gap: '0..16384 pixels between prepared items.',
+            entryFade:
+              '0..16384 pixels, stationary transparent entry mask; follows scroll direction.',
+            exitFade:
+              '0..16384 pixels, stationary transparent exit mask; follows scroll direction.',
+            fadeSoftness: '0..1; fade curve softness.',
+            background: 'Optional native Paint behind content; independent of edge fades.',
+            items:
+              '0..128 entries {id,name?,width:1..16384,height?:1..16384,element,effects?,animation?}. Stable IDs match [-A-Za-z0-9_]{1,100}; explicit widths preserve prepared layout. height defaults to ticker viewport. effects uses the standard LayerEffects stack.',
+            itemElements: [
+              'text',
+              'image',
+              'image-sequence',
+              'lottie',
+              'rectangle',
+              'ellipse',
+              'path',
+              'pattern',
+              'shader',
+            ],
+            itemAnimation:
+              '{type:"none"|"fade"|"rise"|"scale",durationMs:0..60000,delayMs:0..60000}; Take animation shares the absolute OGraf content clock and does not restart each time the item enters the viewport.',
+            assets:
+              'Use normal asset:<id> sources for images/sequence frames; self-contained Lottie JSON and inline ShaderPaint retain native rendering. Nested tickers, chart and audio items are not supported.',
+            bounds:
+              'Ticker transform owns clipping/masking and ordinary lifecycle transitions; scrolling is independent of outer-layer entrance/exit animation.',
+            binding:
+              'items.<itemId>.<childProperty> targets ordinary child controls (for example content, src, fill.parameters.gain); settings speedPixelsPerSecond, gap, entryFade, exitFade, fadeSoftness, direction and textDirection are also bindable. Item IDs remain stable during updates.',
+            shaderResources:
+              'Resources > Shaders includes ticker background, item fill/outline and item effect paints. Edit shader opens the normal shared shader editor; each usage remains independent.',
+          },
           chart: {
             renderer: 'Pinned chart renderer plugin (HTML Canvas)',
             provider:
@@ -2889,6 +2931,19 @@ export function createOGrafToolRecords(
             ],
             'image-sequence': ['fill.parameters.NAME', 'dropShadowColor'],
             lottie: ['fill.parameters.NAME', 'dropShadowColor'],
+            ticker: [
+              'speedPixelsPerSecond',
+              'gap',
+              'entryFade',
+              'exitFade',
+              'fadeSoftness',
+              'direction',
+              'textDirection',
+              'items.ID.content',
+              'items.ID.src',
+              'items.ID.fill.parameters.NAME',
+              'items.ID.dropShadowColor',
+            ],
           },
         },
         editorParity: {
@@ -3434,6 +3489,7 @@ export function createOGrafToolRecords(
         elementTypes: z
           .array(
             z.enum([
+              'ticker',
               'rectangle',
               'ellipse',
               'text',
@@ -3512,7 +3568,9 @@ export function createOGrafToolRecords(
           if (visible !== undefined && layer.isVisible !== visible) return null;
           if (
             animated !== undefined &&
-            (animatedProperties.length > 0 || layer.element.type === 'pattern') !== animated
+            (animatedProperties.length > 0 ||
+              layer.element.type === 'pattern' ||
+              layer.element.type === 'ticker') !== animated
           )
             return null;
           if (
@@ -3565,7 +3623,10 @@ export function createOGrafToolRecords(
               };
             }),
             animatedProperties,
-            hasLoop: Boolean(layer.loop) || layer.element.type === 'pattern',
+            hasLoop:
+              Boolean(layer.loop) ||
+              layer.element.type === 'pattern' ||
+              layer.element.type === 'ticker',
             patternId: layer.element.type === 'pattern' ? layer.element.patternId : null,
             componentLink: componentLinkSummary(layer.componentLink),
             runtimeCollectionId:
@@ -3713,6 +3774,21 @@ export function createOGrafToolRecords(
                 bottom: pose.y + pose.height,
               },
               opacity: pose.opacity,
+              ...(layer.element.type === 'ticker'
+                ? {
+                    ticker: {
+                      ...sampleTicker(
+                        layer.element,
+                        pose.width,
+                        ((loopElapsedFrame ?? frame) / composition.frameRate) * 1000,
+                      ),
+                      layout: getTickerLayout(layer.element, pose.height),
+                      speedPixelsPerSecond: layer.element.speedPixelsPerSecond,
+                      direction: layer.element.direction,
+                      textDirection: layer.element.textDirection,
+                    },
+                  }
+                : {}),
               ...(layer.lighting
                 ? {
                     lighting: {

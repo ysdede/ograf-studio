@@ -20,6 +20,7 @@ import { bindableProperties } from './dataBinding';
 interface FieldSeed {
   type: FieldType;
   defaultValue: FieldValue;
+  options?: Array<{ value: string; label: string }>;
   vector?: { x: number; y: number };
 }
 
@@ -29,6 +30,28 @@ function fieldSeed(layer: Layer, target: string): FieldSeed | null {
     return value === undefined ? null : { type: 'number', defaultValue: value };
   }
   const { element, effects } = layer;
+  if (element.type === 'ticker') {
+    const nested = /^items\.([^.]+)\.(.+)$/.exec(target);
+    if (nested) {
+      const item = element.items.find((candidate) => candidate.id === nested[1]);
+      return item
+        ? fieldSeed(
+            { ...layer, element: item.element, effects: item.effects ?? effects },
+            nested[2]!,
+          )
+        : null;
+    }
+    if (['speedPixelsPerSecond', 'gap', 'entryFade', 'exitFade', 'fadeSoftness'].includes(target))
+      return { type: 'number', defaultValue: element[target as 'speedPixelsPerSecond'] };
+    if (target === 'direction' || target === 'textDirection')
+      return {
+        type: 'select',
+        defaultValue: element[target],
+        options: (target === 'direction' ? ['left', 'right'] : ['auto', 'ltr', 'rtl']).map(
+          (value) => ({ value, label: value }),
+        ),
+      };
+  }
   if (target === 'clock.manualValue' && element.type === 'text' && element.clock) {
     const value = element.clock.manualValue;
     return { type: typeof value === 'number' ? 'number' : 'text', defaultValue: value };
@@ -152,6 +175,7 @@ export function createNextBinding(
     key: uniqueFieldKey(layer.name, property.value, existingFields),
     label: `${layer.name}: ${property.label}`,
     defaultValue: seed.defaultValue,
+    ...(seed.options ? { options: seed.options } : {}),
     ...(seed.vector
       ? {
           properties: (['x', 'y'] as const).map((axis) =>
@@ -176,6 +200,16 @@ export function playoutProperty(layer: Layer): { value: string; label: string } 
       : null;
   if (layer.element.type === 'text') return { value: 'content', label: 'Text' };
   if (layer.element.type === 'image') return { value: 'src', label: 'Image' };
+  if (layer.element.type === 'ticker') {
+    const item =
+      layer.element.items.find((candidate) => candidate.element.type === 'text') ??
+      layer.element.items.find((candidate) => candidate.element.type === 'image');
+    if (item)
+      return {
+        value: `items.${item.id}.${item.element.type === 'text' ? 'content' : 'src'}`,
+        label: item.name ?? (item.element.type === 'text' ? 'Ticker text' : 'Ticker image'),
+      };
+  }
   return null;
 }
 

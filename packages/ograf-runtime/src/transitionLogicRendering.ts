@@ -289,6 +289,7 @@ export function mountTransitionLogicComposition(options: {
   let readiness: { version: number; document: Document; promise: Promise<void> } | null = null;
   const animatedReadiness = descriptor.layers.some(
     (layer) =>
+      layer.element.type === 'ticker' ||
       layer.element.type === 'lottie' ||
       layer.element.type === 'image-sequence' ||
       hasElementMediaPaint(layer.element),

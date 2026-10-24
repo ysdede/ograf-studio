@@ -37,6 +37,10 @@ import {
   type FieldValue,
   type Layer,
   type Project,
+  sampleTicker,
+  getTickerLayout,
+  isShaderPaint,
+  isMediaPaint,
 } from '@ograf-editor/scene-model';
 
 const escapeXml = (value: unknown) =>
@@ -78,6 +82,52 @@ function elementSvg(
   if (hasElementShaderPaint(element))
     return `<rect width="${width}" height="${height}" fill="transparent"/>`;
   switch (element.type) {
+    case 'ticker': {
+      const clipId = `${svgId}-ticker-clip`,
+        fadeId = `${svgId}-ticker-fade`,
+        gradientId = `${svgId}-ticker-gradient`;
+      const sample = sampleTicker(element, width, (frame / compositionFrameRate) * 1000);
+      const layout = getTickerLayout(element, height);
+      const left = Math.min(
+        width / 2,
+        element.direction === 'left' ? element.exitFade : element.entryFade,
+      );
+      const right = Math.min(
+        width / 2,
+        element.direction === 'left' ? element.entryFade : element.exitFade,
+      );
+      const background =
+        element.background &&
+        !isShaderPaint(element.background) &&
+        !isMediaPaint(element.background)
+          ? svgPaint(element.background, width, height, `${svgId}-background`)
+          : undefined;
+      const fade =
+        left || right
+          ? `<linearGradient id="${gradientId}"><stop offset="0" stop-color="white" stop-opacity="${left ? 0 : 1}"/><stop offset="${width ? left / width : 0}" stop-color="white"/><stop offset="${width ? 1 - right / width : 1}" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="${right ? 0 : 1}"/></linearGradient><mask id="${fadeId}" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="url(#${gradientId})"/></mask>`
+          : '';
+      const tracks = Array.from({ length: Math.min(128, sample.copies) }, (_, copy) =>
+        element.items
+          .map((item, index) => {
+            const box = layout[index]!;
+            const x = box.x + copy * sample.period + sample.offset;
+            if (x + box.width <= 0 || x >= width) return '';
+            const itemId = `${svgId}-item-${copy}-${index}`;
+            const filters = item.effects ? effectStackToSvg(item.effects) : '';
+            const content = elementSvg(
+              item.element,
+              box.width,
+              box.height,
+              frame,
+              compositionFrameRate,
+              itemId,
+            );
+            return `<g transform="translate(${x} ${(height - box.height) / 2})"${filters ? ` filter="url(#${itemId}-effect)"` : ''}>${filters ? `<defs><filter id="${itemId}-effect">${filters}</filter></defs>` : ''}${content}</g>`;
+          })
+          .join(''),
+      ).join('');
+      return `<defs><clipPath id="${clipId}"><rect width="${width}" height="${height}"/></clipPath>${fade}${background?.defs ?? ''}</defs>${background ? `<rect width="${width}" height="${height}" fill="${background.fill}"/>` : ''}<g clip-path="url(#${clipId})"${fade ? ` mask="url(#${fadeId})"` : ''} direction="${element.textDirection}" style="unicode-bidi:plaintext">${tracks}</g>`;
+    }
     case 'pattern':
       return element.definition
         ? `<svg width="${width}" height="${height}" viewBox="0 0 ${element.definition.width} ${element.definition.height}" preserveAspectRatio="none">${tilingSvgContent(element, svgId, 0)}</svg>`
