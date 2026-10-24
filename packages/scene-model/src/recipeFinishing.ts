@@ -6,6 +6,8 @@ import { readColor } from './stylePackColorLinks';
 import { normalizeTextAnimation } from './textAnimation';
 import { layerMotionWindows } from './layerMotion';
 import { ensureRecipeFonts } from './recipeFonts';
+import { finishRecipePanelMotion } from './recipePanelMotion';
+import type { MotionDirection } from './motionPresets';
 import type {
   Composition,
   DesignTokenTargetProperty,
@@ -61,7 +63,9 @@ function gradientBindings(layer: Layer, property: 'fill' | 'color', stops: numbe
 export function finishRecipeMaterials(
   composition: Composition,
   layers: Record<string, Layer>,
+  motion?: { exit: MotionDirection },
 ): void {
+  finishRecipePanelMotion(composition, layers, motion);
   const scale = Math.max(0.25, composition.height / 1080);
   const entranceFrames = layerMotionWindows(composition)?.inFrames ?? 12;
   const panel = layers.panel ?? layers.window;

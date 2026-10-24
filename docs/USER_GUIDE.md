@@ -23,6 +23,11 @@ headlines and cleaner numbers. The variable font and its license are embedded in
 so the same typography travels with component assets and exported graphics. Existing custom
 Brand Kit fonts remain authoritative; change the family and weights in the Brand Kit to restyle them.
 
+Default recipes occupy separate areas: scoreboard at the top left, bug and clocks down the right,
+lower third above the bottom ticker. Labels and scores stay aligned inside their full text boxes,
+and text, accents and digit windows travel with their panels. Placement and motion overrides remain
+available for your own layouts.
+
 **Ticker** travels right to left by default. Text layout and travel direction can be changed
 independently. Edit native items in Properties to use images, animations or shaders. **Next
 appearance** preserves each visible item's content and width until it leaves the window; pending

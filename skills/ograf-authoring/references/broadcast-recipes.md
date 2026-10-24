@@ -18,6 +18,21 @@ Recipes require a pausable OGraf Step. Shared `motion` overrides use `wipe`, `st
 styling, source components, fields, effect stacks and tracks remain ordinary editable Studio data;
 no downloaded shader/animation pack or executable renderer plugin is needed to create these starters.
 
+Default placements reserve separate areas: scoreboard at the top left; bug, clock and countdown
+down the right; lower third above the bottom ticker. Explicit placement overrides still win.
+Clock/timer motion stays in its row by entering and leaving from the right; the lower third
+leaves to the left, so its exit does not cross the ticker. Explicit motion overrides still win.
+Recipe text retains its full authored boxes with native shrink-to-fit, so
+center/right and vertical alignment remain meaningful. Do not add Max Text Width indiscriminately
+to these boxes: it intentionally reduces their geometry to the glyph bounds. News/Sports label
+defaults are 32 px at the reference layout; Brand Kit values remain editable.
+
+Recipe hierarchy supplies clipping, not automatic transform inheritance. Their ordinary editable
+tracks carry the panel translation into otherwise stationary descendants, including nested timer
+digit windows. Review entrance and exit together: text must travel with its panel, while a wipe's
+moving clipping edge must not pull its content along. Keep authored independent child motion,
+Text FX, bindings, alarm Rules, easing and lifecycle timing intact.
+
 Plain-color accent sheens use a native shader fill with a Brand Kit color parameter and a normal
 glow effect. This keeps their appearance editable without repeatedly flattening a shader effect
 stack through Canvas 2D. Reserve post-process shaders for artwork that actually needs an input

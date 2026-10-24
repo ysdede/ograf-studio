@@ -56,15 +56,16 @@ function materializeLegacyClock(
   const name = options.name?.trim() || 'Clock';
   const ctx = context(composition, options.stylePack, 'news', options.motion, {
     style: 'slide',
-    entrance: 'up',
-    exit: 'up',
+    entrance: 'right',
+    exit: 'right',
   });
   const width = Math.max(220, Math.round(options.placement?.width ?? composition.width * 0.15));
   const height = Math.max(72, Math.round(options.placement?.height ?? composition.height * 0.09));
   const x = Math.round(
     options.placement?.x ?? composition.width - width - composition.width * 0.045,
   );
-  const y = Math.round(options.placement?.y ?? composition.height * 0.055);
+  // Reserve the top-right corner for the channel bug when the starters share a scene.
+  const y = Math.round(options.placement?.y ?? composition.height * 0.17);
   const panel = recipeLayer(
     composition,
     'clock',
@@ -162,17 +163,26 @@ function materializeNativeClock(
     options.motion,
     {
       style: 'slide',
-      entrance: 'up',
-      exit: 'up',
+      entrance: 'right',
+      exit: 'right',
     },
   );
   const hasAlarms = mode !== 'clock' && (options.alarms ?? recipe === 'countdown');
   const width = Math.max(240, Math.round(options.placement?.width ?? composition.width * 0.18));
-  const height = Math.max(96, Math.round(options.placement?.height ?? composition.height * 0.115));
+  const height = Math.max(
+    96,
+    Math.round(
+      options.placement?.height ??
+        composition.height * (hasAlarms || recipe === 'countdown' ? 0.23 : 0.16),
+    ),
+  );
   const x = Math.round(
     options.placement?.x ?? composition.width - width - composition.width * 0.045,
   );
-  const y = Math.round(options.placement?.y ?? composition.height * 0.055);
+  // Separate the bug, clock, and countdown instead of stacking their default panels.
+  const y = Math.round(
+    options.placement?.y ?? composition.height * (recipe === 'countdown' ? 0.36 : 0.17),
+  );
   const panel = recipeLayer(
     composition,
     recipe,
@@ -205,9 +215,9 @@ function materializeNativeClock(
     'text',
     'label',
     ['identity', 'qa:static-text'],
-    pose(x + 22, y + height * 0.09, width - 44, height * 0.18),
+    pose(x + 22, y + height * 0.08, width - 44, height * 0.22),
   );
-  const valuePose = pose(x + 20, y + height * 0.28, width - 40, height * (hasAlarms ? 0.48 : 0.6));
+  const valuePose = pose(x + 20, y + height * 0.34, width - 40, height * (hasAlarms ? 0.43 : 0.55));
   const valueWindow = staticRecipeLayer(
     composition,
     recipe,
@@ -323,7 +333,7 @@ function materializeNativeClock(
       'text',
       'label',
       ['alarm', 'warning', 'qa:static-text'],
-      pose(x + 20, y + height * 0.78, width - 40, height * 0.15),
+      pose(x + 20, y + height * 0.8, width - 40, height * 0.16),
     );
     const finished = staticRecipeLayer(
       composition,
@@ -333,7 +343,7 @@ function materializeNativeClock(
       'text',
       'label',
       ['alarm', 'finished', 'qa:static-text'],
-      pose(x + 20, y + height * 0.78, width - 40, height * 0.15),
+      pose(x + 20, y + height * 0.8, width - 40, height * 0.16),
     );
     for (const status of [warning, finished]) {
       status.isVisible = false;

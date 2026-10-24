@@ -140,10 +140,11 @@ export function materializeLowerThird(
   const packMotion = resolveStylePackMotion(composition, stylePack);
   const packValue = (key: Parameters<typeof styleTokenValue>[1], fallback: string | number) =>
     styleTokenValue(composition, key, fallback);
-  const x = Math.round(options.placement?.x ?? composition.width * 0.08);
-  const y = Math.round(options.placement?.y ?? composition.height * 0.74);
+  const x = Math.round(options.placement?.x ?? composition.width * 0.05);
+  // Keep a visible gap above the native ticker's default bottom strip.
+  const y = Math.round(options.placement?.y ?? composition.height * 0.68);
   const width = Math.max(320, Math.round(options.placement?.width ?? composition.width * 0.62));
-  const height = Math.max(96, Math.round(options.placement?.height ?? composition.height * 0.16));
+  const height = Math.max(96, Math.round(options.placement?.height ?? composition.height * 0.18));
   const accentWidth = Math.max(8, Math.round(height * 0.08));
   const horizontalPadding = Math.max(24, Math.round(height * 0.22));
   const groupId = createId('group');
@@ -151,7 +152,7 @@ export function materializeLowerThird(
   const motion = {
     style: options.motion?.style ?? 'wipe',
     entrance: options.motion?.entrance ?? 'left',
-    exit: options.motion?.exit ?? 'down',
+    exit: options.motion?.exit ?? 'left',
     staggerFrames: Math.round(options.motion?.staggerFrames ?? packMotion?.staggerFrames ?? 3),
     entranceDurationFrames: Math.round(
       options.motion?.entranceDurationFrames ?? packMotion?.entranceFrames ?? 12,
@@ -292,6 +293,8 @@ export function materializeLowerThird(
     headline.element.autoFit = 'shrink-to-fit';
     headline.element.minFontSize = Math.max(18, Math.round(headline.element.fontSize * 0.55));
     headline.element.overflowPolicy = 'clip';
+    headline.element.textAlign = 'left';
+    headline.element.verticalAlign = 'middle';
   }
 
   const subheadline = recipeLayer(
@@ -323,6 +326,8 @@ export function materializeLowerThird(
     subheadline.element.autoFit = 'shrink-to-fit';
     subheadline.element.minFontSize = Math.max(14, Math.round(subheadline.element.fontSize * 0.6));
     subheadline.element.overflowPolicy = 'clip';
+    subheadline.element.textAlign = 'left';
+    subheadline.element.verticalAlign = 'middle';
   }
 
   if (motion.style === 'wipe') {
@@ -405,7 +410,7 @@ export function materializeLowerThird(
     }
   }
 
-  finishRecipeMaterials(composition, layers);
+  finishRecipeMaterials(composition, layers, motion);
   // Specular dots stay neutral white over every palette, with their strength set by layer alpha.
   if (texture.element.type === 'pattern') texture.element.fill = '#ffffff';
   texture.designTokenBindings = texture.designTokenBindings.filter(
@@ -461,14 +466,7 @@ export function materializeLowerThird(
   }
   for (const text of [headline, subheadline]) {
     if (text.element.type !== 'text') continue;
-    text.modifiers = [
-      ...(text.modifiers ?? []),
-      createLayerModifier('max-text-width', {
-        maxWidth: textWidth,
-        mode: 'shrink',
-        minFontSize: text.element.minFontSize,
-      }),
-    ];
+    // Native fitting retains the full aligned box and its ascender/descender clearance.
     text.element.textAnimation = normalizeTextAnimation({
       type: text === headline ? 'word-reveal' : 'fade',
       split: 'word',

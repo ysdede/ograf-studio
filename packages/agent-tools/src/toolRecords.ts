@@ -2631,6 +2631,8 @@ export function createOGrafToolRecords(
             'create_repeater',
           ],
           recipes: {
+            layout:
+              'Default starters reserve separate areas: scoreboard top-left; bug, clock and countdown down the right; lower third above the bottom ticker. Explicit placements and Brand Kit values win. Compact labels/scores use fixed shrink-to-fit boxes rather than geometry-hugging Max Text Width. Editable child tracks follow panel translation while retaining wipe clipping, independent motion, Text FX and Rules.',
             materials:
               'Plain-color accent sheens use a native shader fill with a Brand Kit color parameter and normal glow effect. Post-process shader effects remain available for input-image processing. Preserve ticker compositor travel through delayed forward samples; inspect continuous motion alongside materials, not just still captures.',
             typography:

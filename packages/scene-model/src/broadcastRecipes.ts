@@ -6,7 +6,6 @@ import {
   createAsset,
 } from './factory';
 import { finishRecipeMaterials, finishRecipeComponent } from './recipeFinishing';
-import { addLayerModifier } from './modifiers';
 import { STYLE_TOKEN_KEYS } from './stylePacks';
 import {
   context,
@@ -47,13 +46,9 @@ function finish(
 ): MaterializedBroadcastRecipe {
   const result = finishBase(composition, ctx, recipe, name, layers, fields);
   finishRecipeMaterials(composition, layers);
-  for (const layer of Object.values(layers))
-    if (layer.element.type === 'text' && !layer.modifiers?.length)
-      addLayerModifier(layer, 'max-text-width', {
-        mode: 'shrink',
-        maxWidth: Math.max(1, ...layer.keyframes.map((key) => key.transform.width)),
-        minFontSize: layer.element.minFontSize,
-      });
+  // Compact recipes align text inside fixed label/score boxes. Max Text Width instead
+  // sizes the wrapper to its glyphs, removing the space center/right/middle alignment needs.
+  // Their authored shrink-to-fit keeps those boxes intact as external values change.
   return {
     ...result,
     ...finishRecipeComponent(
@@ -116,12 +111,14 @@ export function materializeBug(
     'text',
     'label',
     ['editable', 'identity'],
-    pose(x + accentWidth + 18, y + 12, width - accentWidth - 36, height - 24),
+    pose(x + accentWidth + 18, y + 10, width - accentWidth - 36, height - 20),
   );
   if (label.element.type === 'text') {
     label.element.content = options.content?.label ?? 'LIVE';
     label.element.autoFit = 'shrink-to-fit';
     label.element.overflowPolicy = 'clip';
+    label.element.textAlign = 'center';
+    label.element.verticalAlign = 'middle';
   }
   accent.parentId = panel.id;
   label.parentId = panel.id;
@@ -338,7 +335,7 @@ export function materializeScoreboard(
   });
   const width = Math.max(560, Math.round(options.placement?.width ?? composition.width * 0.42));
   const height = Math.max(96, Math.round(options.placement?.height ?? composition.height * 0.12));
-  const x = Math.round(options.placement?.x ?? (composition.width - width) / 2);
+  const x = Math.round(options.placement?.x ?? composition.width * 0.05);
   const y = Math.round(options.placement?.y ?? composition.height * 0.055);
   const panel = recipeLayer(
     composition,
