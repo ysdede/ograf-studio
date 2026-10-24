@@ -25,6 +25,10 @@ The three Market watch cards have equal widths and consistent 16 px gaps. Vertic
 at 16 px as ticker combinations change, and the headline keeps that same clearance from the
 Market pulse board. These arrangements are authored through transition logic, so each graphic
 can be taken independently without overlapping its neighbors.
+The AXIS identity box grows upward to span both ticker rows when FX is on. The Pulse board
+keeps its top 16 px below the UTC clock and resizes its bottom to match the headline, maintaining
+16 px clearance above the next visible band. Its footer follows the bottom edge. These changes
+make room before a band enters and restore space after it leaves.
 
 ## Live data
 

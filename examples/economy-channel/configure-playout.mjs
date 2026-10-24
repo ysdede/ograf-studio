@@ -108,7 +108,7 @@ for (const [id, t] of Object.entries(state.templates)) {
     slotId,
     templateId: t.templateId,
   };
-  if (['headline', 'alert', 'strip'].includes(id)) {
+  if (['headline', 'alert', 'strip', 'identity', 'board'].includes(id)) {
     const c = t.component;
     if (!c) throw Error('Missing component identity');
     graph.sharedInstances.push({
@@ -136,6 +136,23 @@ for (const [id, t] of Object.entries(state.templates)) {
         { instanceId: c.instanceId, sourceLayerId, property: 'y', value: layer.y },
         { instanceId: c.instanceId, sourceLayerId, property: 'opacity', value: 1 },
       );
+      if (
+        (id === 'identity' && layer.name === 'Network plate') ||
+        (id === 'board' && layer.name === 'Board glass')
+      ) {
+        if (!Number.isFinite(layer.height))
+          throw Error(
+            `Missing resting height for ${id}/${layer.name}; refresh the build-state layer geometry.`,
+          );
+        const size = {
+          instanceId: c.instanceId,
+          sourceLayerId,
+          property: 'height',
+          value: layer.height,
+        };
+        graph.initialSharedValues.push(size);
+        item.sharedValues.push({ ...size });
+      }
     }
     const offsets = (amount) =>
       Object.keys(c.layers).map((sourceLayerId) => ({
@@ -144,13 +161,52 @@ for (const [id, t] of Object.entries(state.templates)) {
         property: 'y',
         value: amount,
       }));
-    graph.layoutRules.push({
-      id: `${id}-above-fx`,
-      name: `Lift ${id} above FX`,
-      slotId,
-      whenSlotId: 'fx',
-      sharedOffsets: offsets(-fxReservation),
-    });
+    const namedOffset = (name, property, value) => {
+      const layer = t.layers.find((layer) => layer.name === name);
+      const sourceLayerId = Object.keys(c.layers).find(
+        (sourceId) => c.layers[sourceId] === layer?.id,
+      );
+      if (!sourceLayerId) throw Error(`Missing shared source layer ${id}/${name}`);
+      return { instanceId: c.instanceId, sourceLayerId, property, value };
+    };
+    if (id === 'identity') {
+      graph.layoutRules.push({
+        id: 'identity-span-fx',
+        name: 'Extend network identity alongside both tickers',
+        slotId,
+        whenSlotId: 'fx',
+        sharedOffsets: [
+          namedOffset('Network plate', 'y', -fxReservation),
+          namedOffset('Network plate', 'height', fxReservation),
+          namedOffset('AXIS wordmark', 'y', -fxReservation / 2),
+          namedOffset('Network', 'y', -fxReservation / 2),
+        ],
+      });
+    } else if (id === 'board') {
+      for (const [whenSlotId, amount] of [
+        ['fx', fxReservation],
+        ['strip', watchReservation],
+      ])
+        graph.layoutRules.push({
+          id: `board-above-${whenSlotId}`,
+          name: `Resize market pulse above ${whenSlotId}`,
+          slotId,
+          whenSlotId,
+          sharedOffsets: [
+            namedOffset('Board glass', 'height', -amount),
+            namedOffset('Board source', 'y', -amount),
+            namedOffset('Board time', 'y', -amount),
+          ],
+        });
+    } else {
+      graph.layoutRules.push({
+        id: `${id}-above-fx`,
+        name: `Lift ${id} above FX`,
+        slotId,
+        whenSlotId: 'fx',
+        sharedOffsets: offsets(-fxReservation),
+      });
+    }
     if (slotId === 'headline')
       graph.layoutRules.push({
         id: `${id}-above-watch`,

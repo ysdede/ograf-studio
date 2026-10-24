@@ -3,6 +3,7 @@ import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createTextElement } from '../../packages/scene-model/src/factory.ts';
 import { createShaderPaint } from '../../packages/scene-model/src/shader.ts';
+import { getLayerTransformAtFrame } from '../../packages/scene-model/src/layerAnimation.ts';
 import {
   createPublicMarketsProvider,
   publicMarketFieldKeys,
@@ -90,6 +91,8 @@ const fxTickerY = primaryTickerY - tickerHeight - panelGap;
 const watchY = primaryTickerY - 68 - panelGap;
 const watchCardWidth = (1792 - panelGap * 2) / 3;
 const headlineY = primaryTickerY - 118 - panelGap;
+const boardY = 142 + panelGap;
+const boardBottom = primaryTickerY - panelGap;
 const palette = {
   navy: '#081521',
   panel: '#102637',
@@ -537,25 +540,25 @@ const definitions = [
     id: 'board',
     name: '07 · Market Pulse Board',
     build() {
-      rect('Board glass', 1320, 174, 536, 620, glass, 5);
-      rect('Board top rule', 1320, 174, 536, 4, palette.cyan);
+      rect('Board glass', 1320, boardY, 536, boardBottom - boardY, glass, 5);
+      rect('Board top rule', 1320, boardY, 536, 4, palette.cyan);
       text(
         'Board eyebrow',
         'AXIS / MARKET INTELLIGENCE',
         1344,
-        192,
+        176,
         488,
         25,
         18,
         palette.cyan,
         600,
       );
-      text('Board title', 'MARKET PULSE', 1344, 225, 488, 44, 39, palette.white, 800);
+      text('Board title', 'MARKET PULSE', 1344, 209, 488, 44, 39, palette.white, 800);
       text(
         'Board columns',
         'DIGITAL ASSET              USD           24H',
         1344,
-        278,
+        262,
         488,
         24,
         16,
@@ -595,13 +598,27 @@ const definitions = [
         field(`mover${i}Change`, feed[`mover${i}Change`], `Change ${i}`);
         field(`mover${i}Color`, feed[`mover${i}Color`], `Change ${i}`, 'color', 'color');
       }
-      text('Board source', feed.cryptoStatus, 1344, 741, 488, 23, 17, palette.muted, 500);
+      text(
+        'Board source',
+        feed.cryptoStatus,
+        1344,
+        boardBottom - 53,
+        488,
+        23,
+        17,
+        palette.muted,
+        500,
+      );
       field('cryptoStatus', feed.cryptoStatus, 'Board source');
-      text('Board time', feed.asOf, 1344, 766, 488, 18, 15, palette.muted, 500);
+      text('Board time', feed.asOf, 1344, boardBottom - 28, 488, 18, 15, palette.muted, 500);
       field('asOf', feed.asOf, 'Board time');
     },
   },
 ];
+function checkpointLayer(layer: any) {
+  const { y, height } = getLayerTransformAtFrame(layer, 30);
+  return { id: layer.id, name: layer.name, y, height };
+}
 for (const def of definitions) {
   if (state.templates[def.id]?.done) continue;
   if (!state.templates[def.id]) {
@@ -647,11 +664,7 @@ for (const def of definitions) {
       ...state.templates[def.id],
       done: true,
       compositionId: c.id,
-      layers: c.layers.map((l: any) => ({
-        id: l.id,
-        name: l.name,
-        y: l.animationTracks?.y?.find((k: any) => k.frame === 30)?.value,
-      })),
+      layers: c.layers.map(checkpointLayer),
       component: component.summary?.componentInstances?.[0],
     };
     await checkpoint();
@@ -767,11 +780,7 @@ for (const def of definitions) {
     ...state.templates[def.id],
     done: true,
     compositionId: c.id,
-    layers: c.layers.map((l: any) => ({
-      id: l.id,
-      name: l.name,
-      y: authored.find((a) => a.name === l.name)?.y,
-    })),
+    layers: c.layers.map(checkpointLayer),
     component: component.summary?.componentInstances?.[0],
   };
   await checkpoint();
