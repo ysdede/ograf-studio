@@ -2634,7 +2634,7 @@ export function createOGrafToolRecords(
             layout:
               'Default starters reserve separate areas: scoreboard top-left; bug, clock and countdown down the right; lower third above the bottom ticker. Explicit placements and Brand Kit values win. Compact labels/scores use fixed shrink-to-fit boxes rather than geometry-hugging Max Text Width. Editable child tracks follow panel translation while retaining wipe clipping, independent motion, Text FX and Rules.',
             materials:
-              'Plain-color accent sheens use a native shader fill with a Brand Kit color parameter and normal glow effect. Post-process shader effects remain available for input-image processing. Preserve ticker compositor travel through delayed forward samples; inspect continuous motion alongside materials, not just still captures.',
+              'New recipe panels use one native animated shader fill: News signal grid, Sports velocity diagonals, Entertainment studio ribbons or Documentary contours. Kit surface/accent colors bind to ink/accent and their generated field defaults; strength/speed stay editable. Applying kits switches untouched built-in motifs across linked sources/instances while preserving real overrides, exposure choices and custom paints. Inherited paint/field baselines stay aligned through repeated kit switches. The reflection lives in this background; new accents use native gradient/glow to limit GPU contexts. Post-process effects remain available for input-image processing. Preserve ticker travel and review continuous motion.',
             typography:
               'News/Sports defaults embed Roboto Condensed variable 100–900 with its license before component creation: 900 headline/display, 600 body/ticker. Existing custom Brand Kit families and same-family project fonts are preserved. No online font dependency; component sources and exports carry the font.',
             lowerThird:
@@ -3051,7 +3051,9 @@ export function createOGrafToolRecords(
               activeField:
                 'Make the focused data/value DOM row or composite color picker row 80% transparent while retaining focus and editability. While it is being edited, every other control and the pane background are 100% transparent. Restore the normal 60% default or 50% hovered appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
               opening:
-                'Right-click opens or repositions the controls at the pointer, clamped within the viewport. D shows or hides the controls outside an editor, and Escape exits fullscreen. Previous/next template navigation remains available. There is no duplicate Show/Hide Controls and Exit Preview toolbar.',
+                'Right-click opens or repositions the controls at the pointer, clamped within the viewport. D shows or hides the controls outside an editor. Exit fullscreen in the popup header and Escape leave the owning preview window fullscreen without stopping playback. There is no duplicate Show/Hide Controls toolbar.',
+              navigation:
+                'Left/Right buttons and keys share Steps-first navigation, then adjacent templates. With no adjacent template, Right from the last Step plays Out and Left from the first Step returns to Start; Right from Off takes In. Native data inputs and the popup drag handle keep their own arrow keys. Synced editor mode retains frame navigation.',
               restoreOn: [
                 'focus-leave',
                 'edit-commit',

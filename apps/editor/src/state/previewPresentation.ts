@@ -19,6 +19,20 @@ export function resolvePreviewArrowNavigation(
   return next >= 0 && next < count ? { type: 'step', step: next } : { type: 'template', delta };
 }
 
+/** Describe the same steps-first route used by the popup, docked controls and keyboard. */
+export function previewArrowNavigationLabel(
+  delta: -1 | 1,
+  currentStep: number | undefined,
+  stepCount: number,
+  hasAdjacentTemplate: boolean,
+): string {
+  const target = resolvePreviewArrowNavigation(delta, currentStep, stepCount);
+  if (target.type === 'step')
+    return currentStep === undefined ? 'Take In' : delta < 0 ? 'Previous step' : 'Next step';
+  if (hasAdjacentTemplate) return delta < 0 ? 'Previous template' : 'Next template';
+  return delta > 0 ? (currentStep === undefined ? 'Take In' : 'Take Out') : 'Back to Start';
+}
+
 /** Preview navigation takes priority over editor Timeline shortcuts only in its own surface. */
 export function installPreviewShortcuts(
   owner: Document,

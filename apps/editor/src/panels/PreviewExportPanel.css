@@ -230,6 +230,17 @@
   font-size: 12px;
 }
 
+.preview-fullscreen-data-heading .preview-controls-drag-handle strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-exit-fullscreen {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .preview-popup-body {
   display: flex;
   flex-direction: column;

@@ -1,4 +1,5 @@
 import { applyDesignTokenBinding, syncDesignTokenFieldDefaults } from './designSystem';
+import { isRecipeBackgroundPaint, syncRecipeBackgroundStyle } from './recipeBackgrounds';
 import { planStylePackPalette, applyStylePackPalette } from './stylePackPalette';
 import {
   createStylePackRestore,
@@ -699,6 +700,23 @@ export function applyStylePack(
   const affected = new Set<string>();
   for (const layer of composition.layers) {
     for (const binding of layer.designTokenBindings) {
+      if (binding.overridden) continue;
+      // Owned recipe paints update their inherited baselines with these palette values below.
+      if (
+        ['fill.parameters.ink', 'fill.parameters.accent'].includes(binding.targetProperty) &&
+        layer.element.type === 'rectangle' &&
+        isRecipeBackgroundPaint(layer.element.fill)
+      )
+        continue;
+      if (binding.targetProperty.startsWith('fill.parameters.')) {
+        const path = `/element/${binding.targetProperty.replaceAll('.', '/')}`;
+        if (
+          layer.componentLink?.overridePaths?.some(
+            (override) => override === path || path.startsWith(`${override}/`),
+          )
+        )
+          continue;
+      }
       const token = packTokenById.get(binding.tokenId);
       if (!token) continue;
       if (
@@ -717,6 +735,7 @@ export function applyStylePack(
     if (materializeLayerStyle(composition, layer, tokenByKey)) affected.add(layer.id);
   }
   for (const id of applyStylePackPalette(composition, palette, !allowed)) affected.add(id);
+  for (const id of syncRecipeBackgroundStyle(composition, packId, allowed)) affected.add(id);
   const affectedLayerIds = [...affected];
   if (refreshTokens) {
     composition.updateTransitionFrames = resolveStylePackMotion(composition, packId).updateFrames;

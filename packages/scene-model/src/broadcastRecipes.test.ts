@@ -88,14 +88,22 @@ describe('materialized broadcast recipes', () => {
     const bugPanel = composition.layers.find((layer) => layer.id === bug.layers.panel)!;
     expect(bugPanel.element).toMatchObject({
       type: 'rectangle',
-      fill: { type: 'linear', stops: [{ color: '#123A63' }, { color: '#123A63' }] },
+      fill: {
+        type: 'shader',
+        name: 'News / Signal grid',
+        parameters: { ink: [18 / 255, 58 / 255, 99 / 255, 1] },
+      },
     });
 
     materializeScoreboard(composition, { stylePack: 'sports' });
 
     expect(bugPanel.element).toMatchObject({
       type: 'rectangle',
-      fill: { type: 'linear', stops: [{ color: '#13232A' }, { color: '#13232A' }] },
+      fill: {
+        type: 'shader',
+        name: 'Sports / Velocity diagonals',
+        parameters: { ink: [19 / 255, 35 / 255, 42 / 255, 1] },
+      },
     });
   });
 

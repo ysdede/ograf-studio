@@ -32,11 +32,14 @@ Templates and Transitions PNG thumbnail generation pauses while that preview is 
 latest pending project after exit, so hidden thumbnails do not compete with the animation.
 
 The semi-transparent fullscreen data panel shares Preview & Export's data values and automatic
-updates; boolean fields use checkboxes. **D** shows or hides the panel outside editors. There is no
-duplicate Show/Hide Controls and
-Exit Preview toolbar. Space/Right advances an OGraf step and Left goes
-back one step. The previous/next template buttons share the **Templates** pane's selection.
-Shortcuts work outside inputs, buttons and the data panel; Escape exits fullscreen. Operator
+updates; boolean fields use checkboxes. **D** shows or hides the panel outside editors. Its header
+includes **Exit fullscreen**, which works in the preview's own document, including detached windows,
+without stopping playback. There is no duplicate Show/Hide Controls toolbar.
+Space advances the lifecycle. Left/Right buttons and keys use the same route: visit an available
+Step, then cross to an adjacent template. At the last template's final Step, Right plays Out;
+at the first template's first Step, Left returns to Start. Right from Off takes In. Native data
+inputs retain their editing arrows, and a focused drag handle retains its positioning arrows.
+Ordinary preview buttons do not block navigation. Escape also exits fullscreen. Operator
 controls are Studio UI and are never exported. Editing a template rebuilds its preview.
 Fullscreen uses the same controls in main and detached panes. Right-click opens or repositions
 the controls at the clicked location, clamped within the viewport. The pane background and rows are

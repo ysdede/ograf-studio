@@ -58,6 +58,7 @@ import { canReusePreviewForTickerElements } from '../state/tickerPreviewReuse';
 import {
   enterPreviewFullscreen,
   installPreviewShortcuts,
+  previewArrowNavigationLabel,
   resolvePreviewArrowNavigation,
 } from '../state/previewPresentation';
 import { registerPreviewPresentation } from '../state/previewPresentationStore';
@@ -81,7 +82,7 @@ import {
   unregisterPlayoutControls,
   type PlayoutControlsSession,
 } from '../state/playoutControlsStore';
-import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
+import { PreviewControlsHeading } from './PreviewControlsHeading';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import { didFinishPreviewEdit } from './previewControlsInteraction';
@@ -761,7 +762,12 @@ export function SingleTemplatePreviewExportPanel() {
           (template) => template.id === session.activeTemplateId,
         ) ?? -1;
       const target = session.projectSet?.templates[index + delta];
-      if (!target) return;
+      if (!target) {
+        // The final template still has its normal OUT; the first has its rewind to Start.
+        // Rewinding an already Off graphic has no further destination.
+        if (delta > 0 || currentStep !== undefined) handlePlayAction({ delta });
+        return;
+      }
       arrowLandingRef.current = { templateId: target.id, projectId: target.project.id, delta };
       try {
         setFullscreenError('');
@@ -1180,8 +1186,7 @@ export function SingleTemplatePreviewExportPanel() {
               data-preview-controls
             >
               <div className="preview-popup-body">
-                <div className="preview-fullscreen-data-heading">
-                  <PreviewControlsDragHandle position={controlsPosition} />
+                <PreviewControlsHeading position={controlsPosition}>
                   {!syncEditorPreview && (
                     <span className="preview-step-indicator" aria-live="polite">
                       {currentStep === undefined
@@ -1189,7 +1194,7 @@ export function SingleTemplatePreviewExportPanel() {
                         : `Step ${currentStep + 1} of ${previewStepCount}`}
                     </span>
                   )}
-                </div>
+                </PreviewControlsHeading>
                 <PreviewPlayoutControls session={playoutControls} />
                 <p className="preview-fullscreen-data-note">
                   Right-click for controls · Drag to move · D toggles · Escape exits.
@@ -1261,34 +1266,37 @@ export function SingleTemplatePreviewExportPanel() {
                     {behavior.error && <PreviewError message={behavior.error} />}
                   </div>
                 )}
-                {templateCount > 1 && (
-                  <div className="preview-template-navigation" aria-label="Template navigation">
-                    <button
-                      type="button"
-                      aria-label="Previous template"
-                      disabled={templateIndex <= 0}
-                      title="Previous template"
-                      onClick={() => changeTemplate(-1)}
-                    >
-                      ←
-                    </button>
-                    <span title={projectSet?.templates[templateIndex]?.name}>
-                      {projectSet?.templates[templateIndex]?.name ?? project.name}
-                    </span>
+                <div className="preview-template-navigation" aria-label="Preview navigation">
+                  <button
+                    type="button"
+                    aria-label={`Navigate backward: ${previewArrowNavigationLabel(-1, currentStep, previewStepCount, templateIndex > 0)}`}
+                    disabled={
+                      !playoutControls.canNavigate() ||
+                      (currentStep === undefined && templateIndex <= 0)
+                    }
+                    title={`${previewArrowNavigationLabel(-1, currentStep, previewStepCount, templateIndex > 0)} (Left arrow)`}
+                    onClick={() => handleArrowNavigation(-1)}
+                  >
+                    ←
+                  </button>
+                  <span title={projectSet?.templates[templateIndex]?.name}>
+                    {projectSet?.templates[templateIndex]?.name ?? project.name}
+                  </span>
+                  {templateCount > 1 && (
                     <small>
                       {templateIndex + 1}/{templateCount}
                     </small>
-                    <button
-                      type="button"
-                      aria-label="Next template"
-                      disabled={templateIndex >= templateCount - 1}
-                      title="Next template"
-                      onClick={() => changeTemplate(1)}
-                    >
-                      →
-                    </button>
-                  </div>
-                )}
+                  )}
+                  <button
+                    type="button"
+                    aria-label={`Navigate forward: ${previewArrowNavigationLabel(1, currentStep, previewStepCount, templateIndex < templateCount - 1)}`}
+                    disabled={!playoutControls.canNavigate()}
+                    title={`${previewArrowNavigationLabel(1, currentStep, previewStepCount, templateIndex < templateCount - 1)} (Right arrow)`}
+                    onClick={() => handleArrowNavigation(1)}
+                  >
+                    →
+                  </button>
+                </div>
                 <div className="preview-controls-row">
                   <button
                     type="button"

@@ -1,4 +1,5 @@
 import type { PlayoutControlsSession } from '../state/playoutControlsStore';
+import { previewArrowNavigationLabel } from '../state/previewPresentation';
 import { PreviewDataFields } from './PreviewDataFields';
 import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls';
 import { PreviewError } from './PreviewError';
@@ -13,6 +14,18 @@ export function PreviewPlayoutControls({
   session: PlayoutControlsSession;
   showStatus?: boolean;
 }) {
+  const backwardLabel = previewArrowNavigationLabel(
+    -1,
+    session.currentStep,
+    session.stepCount,
+    session.templateIndex > 0,
+  );
+  const forwardLabel = previewArrowNavigationLabel(
+    1,
+    session.currentStep,
+    session.stepCount,
+    session.templateIndex < session.templateCount - 1,
+  );
   return (
     <>
       {showStatus && (
@@ -33,23 +46,26 @@ export function PreviewPlayoutControls({
         </div>
       )}
       <div className="preview-controls-row">
-        {session.templateCount > 1 && (
+        {!session.editorSynchronized && (
           <>
             <button
               type="button"
-              aria-label="Previous template"
-              title="Previous template"
-              disabled={session.templateIndex <= 0}
-              onClick={() => session.changeTemplate(-1)}
+              aria-label={`Navigate backward: ${backwardLabel}`}
+              title={`${backwardLabel} (Left arrow)`}
+              disabled={
+                !session.canNavigate() ||
+                (session.currentStep === undefined && session.templateIndex <= 0)
+              }
+              onClick={() => session.navigate(-1)}
             >
               ←
             </button>
             <button
               type="button"
-              aria-label="Next template"
-              title="Next template"
-              disabled={session.templateIndex >= session.templateCount - 1}
-              onClick={() => session.changeTemplate(1)}
+              aria-label={`Navigate forward: ${forwardLabel}`}
+              title={`${forwardLabel} (Right arrow)`}
+              disabled={!session.canNavigate()}
+              onClick={() => session.navigate(1)}
             >
               →
             </button>

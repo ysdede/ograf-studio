@@ -7,6 +7,7 @@ import { normalizeTextAnimation } from './textAnimation';
 import { layerMotionWindows } from './layerMotion';
 import { ensureRecipeFonts } from './recipeFonts';
 import { finishRecipePanelMotion } from './recipePanelMotion';
+import { finishRecipeBackground } from './recipeBackgrounds';
 import type { MotionDirection } from './motionPresets';
 import type {
   Composition,
@@ -69,19 +70,9 @@ export function finishRecipeMaterials(
   const scale = Math.max(0.25, composition.height / 1080);
   const entranceFrames = layerMotionWindows(composition)?.inFrames ?? 12;
   const panel = layers.panel ?? layers.window;
+  let shaderPanel = false;
   if (panel?.element.type === 'rectangle') {
-    if (typeof panel.element.fill === 'string') {
-      const base = panel.element.fill;
-      panel.element.fill = {
-        type: 'linear',
-        angle: 100,
-        stops: [
-          { offset: 0, color: base, opacity: 0.97 },
-          { offset: 1, color: base, opacity: 0.78 },
-        ],
-      };
-      gradientBindings(panel, 'fill', [0, 1]);
-    }
+    shaderPanel = finishRecipeBackground(composition, panel);
     panel.element.strokeColor = '#ffffff26';
     panel.element.strokeWidth = Math.max(0.5, scale);
     addEffect(panel, 'drop-shadow', {
@@ -100,11 +91,26 @@ export function finishRecipeMaterials(
   const accent = layers.accent ?? layers.labelPlate ?? layers.divider;
   if (accent?.element.type === 'rectangle') {
     if (typeof accent.element.fill === 'string') {
-      const sheen = createRecipeAccentSheen(accent.element.fill);
-      if (sheen) {
-        accent.element.fill = sheen;
-        for (const binding of accent.designTokenBindings)
-          if (binding.targetProperty === 'fill') binding.targetProperty = 'fill.parameters.ink';
+      if (shaderPanel) {
+        // The panel already contains the moving reflection. A native gradient accent avoids
+        // doubling WebGL contexts when all six starters are visible in editor and preview.
+        const base = accent.element.fill;
+        accent.element.fill = {
+          type: 'linear',
+          angle: 180,
+          stops: [
+            { offset: 0, color: base, opacity: 1 },
+            { offset: 1, color: base, opacity: 0.84 },
+          ],
+        };
+        gradientBindings(accent, 'fill', [0, 1]);
+      } else {
+        const sheen = createRecipeAccentSheen(accent.element.fill);
+        if (sheen) {
+          accent.element.fill = sheen;
+          for (const binding of accent.designTokenBindings)
+            if (binding.targetProperty === 'fill') binding.targetProperty = 'fill.parameters.ink';
+        }
       }
     }
     addEffect(accent, 'glow', {

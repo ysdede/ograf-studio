@@ -28,6 +28,12 @@ lower third above the bottom ticker. Labels and scores stay aligned inside their
 and text, accents and digit windows travel with their panels. Placement and motion overrides remain
 available for your own layouts.
 
+Each built-in Brand Kit supplies its own animated panel shader: News uses a signal grid, Sports
+uses velocity diagonals, Entertainment uses studio ribbons, and Documentary uses contour lines.
+The surface and accent follow the kit's colors; strength and speed remain editable. New starters
+combine one native background shader with gradient/glow accents. Explicit custom paints and
+edited shader sources remain yours when switching kits.
+
 **Ticker** travels right to left by default. Text layout and travel direction can be changed
 independently. Edit native items in Properties to use images, animations or shaders. **Next
 appearance** preserves each visible item's content and width until it leaves the window; pending
@@ -1641,8 +1647,8 @@ values and the standard color picker with editable hex for color fields. They up
 preview only. Each fullscreen entry starts with the controls hidden. Right-click the fullscreen
 output to open or reposition the controls at that location; the pane stays within the screen edges.
 Drag the panel header to move it. Clicking outside the panel or pressing **D** outside an editor
-hides the controls. **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit
-Preview toolbar.
+hides the controls. **Exit fullscreen** in the popup header or **Escape** exits fullscreen without
+stopping playback. There is no separate Show/Hide Controls toolbar.
 The panel background and rows are 60% transparent by default; a hovered row is 50% transparent.
 While you change a focused value, its row becomes 80% transparent while keeping focus and
 accepting edits. Every other control and the panel background are completely transparent
@@ -1664,9 +1670,11 @@ there, then use the detached window's **Preview** button. Fullscreen preserves c
 proportions. With focus in Preview, **Left/Right Arrow** visit the template's previous/next Step.
 At a Step boundary they select the previous/next template: moving forward lands on its first Step,
 moving backward on its last Step. **Right Arrow** takes an off-air template to its first Step.
-At the ends of the template set, navigation stops. **Space** retains the native lifecycle behavior,
+At the last template's final Step, Right plays Out; at the first template's first Step, Left returns
+to Start. **Space** retains the native lifecycle behavior,
 including Take Out after the last Step, and **D** toggles the data panel. Text fields keep their
-editing keys. The previous/next template buttons switch templates directly.
+editing keys, and the popup drag handle retains its positioning arrows. Left/right buttons follow
+the same route as the keyboard and describe their next action.
 
 ### Save and export
 
@@ -1696,7 +1704,8 @@ fullscreen, with checkboxes for Boolean values and the standard color picker for
 Changes update the running preview automatically. Right-click the fullscreen output to open or
 reposition the controls at the pointer, with the pane kept within the screen edges. Drag the panel
 header to reposition it. Click outside or press **D** when you are not editing a control to hide the
-panel; **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit Preview toolbar.
+panel; **Exit fullscreen** in the header or **Escape** exits fullscreen. There is no separate
+Show/Hide Controls toolbar.
 These controls appear only in Studio; they are not included in exported graphics.
 Rows are 60% transparent by default and 50% on hover. A focused row becomes 80% transparent while
 its value is being changed, but remains focused and editable. All other controls and the panel

@@ -33,11 +33,22 @@ digit windows. Review entrance and exit together: text must travel with its pane
 moving clipping edge must not pull its content along. Keep authored independent child motion,
 Text FX, bindings, alarm Rules, easing and lifecycle timing intact.
 
-Plain-color accent sheens use a native shader fill with a Brand Kit color parameter and a normal
-glow effect. This keeps their appearance editable without repeatedly flattening a shader effect
-stack through Canvas 2D. Reserve post-process shaders for artwork that actually needs an input
-image. Review continuous ticker movement alongside the materials; a still PNG cannot reveal
-rendering stalls. Do not reduce scrolling speed or authored transition durations to hide them.
+New default panels use a native shader fill: News signal grid, Sports velocity diagonals,
+Entertainment studio ribbons, or Documentary contour atlas. `ink` and `accent` follow their
+validated Brand Kit color bindings; `strength` and `speed` remain editable. Applying a different
+built-in kit swaps an untouched built-in motif, including linked component sources/instances,
+while preserving overridden values and edited/custom shader sources. Custom gradient/media paints
+and explicit recipe themes stay authoritative. These shaders appear in Resources → Shaders.
+Generated ink/accent fields follow the same token defaults as the native paint. Preserve their
+exposure choices and genuine Data overrides; keep inherited component/field baselines aligned
+when changing kits, so a palette refresh does not become a false instance override.
+
+The panel shader includes the travelling reflection; new accents use native gradients/glow, so
+six starters do not double their WebGL context count. Existing saved/custom accent shaders remain
+intact. Reserve post-process shaders for artwork that needs an input image; ordinary decoration
+must not flatten/copy a shader effect through Canvas 2D every frame. Review continuous ticker
+movement alongside the materials; a still PNG cannot reveal rendering stalls. Do not reduce
+scrolling speed or authored transition durations to hide them.
 
 ## Linked assets and safe editing
 

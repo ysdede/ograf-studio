@@ -4,7 +4,7 @@ import { useFitZoom } from '../canvas/useFitZoom';
 import { transparencyCheckerboardStyle } from '../canvas/compositionBackground';
 import { enterPreviewFullscreen } from '../state/previewPresentation';
 import { registerPreviewPresentation } from '../state/previewPresentationStore';
-import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
+import { PreviewControlsHeading } from './PreviewControlsHeading';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import { useTickerUpdateStatuses } from './useTickerUpdateStatuses';
@@ -167,11 +167,7 @@ export function CoordinatedPreviewSurface({
           hidden={fullscreen && !showData}
         >
           <div className="preview-popup-body">
-            {fullscreen && (
-              <div className="preview-fullscreen-data-heading">
-                <PreviewControlsDragHandle position={controlsPosition} />
-              </div>
-            )}
+            {fullscreen && <PreviewControlsHeading position={controlsPosition} />}
             {controls}
             <TickerPendingUpdates statuses={tickerUpdates} />
             {fullscreen && (
