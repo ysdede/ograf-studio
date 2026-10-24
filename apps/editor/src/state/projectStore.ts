@@ -113,6 +113,7 @@ import {
   createShaderResource as createStoredShaderResource,
   createRectangleElement,
   inspectShaderElement,
+  inspectShaderSource,
   inspectShaderResourcePaint,
   getElementShaderPaints,
   getElementShaderPaint,
@@ -219,6 +220,9 @@ import {
   type RectangleElement,
   type RuntimeCollectionDefinition,
   type TextElement,
+  type TickerElement,
+  normalizeTicker,
+  tickerErrors,
 } from '@ograf-editor/scene-model';
 import {
   alignedPatches,
@@ -290,15 +294,16 @@ export type { NewLayerKind } from '@ograf-editor/scene-model';
 export type ElementFields = { fill: Paint } & Omit<RectangleElement, 'type' | 'fill'> & {
     patternId: string;
   } & Omit<EllipseElement, 'type' | 'fill'> &
-  Omit<TextElement, 'type' | 'fill' | 'clock'> & { clock?: ClockTimerSettings | null } & Omit<
-    ImageElement,
-    'type' | 'fill'
-  > &
+  Omit<TextElement, 'type' | 'fill' | 'clock' | 'direction'> & {
+    clock?: ClockTimerSettings | null;
+    direction: TextElement['direction'] | TickerElement['direction'];
+  } & Omit<ImageElement, 'type' | 'fill'> &
   Omit<AudioElement, 'type'> &
   Omit<PathElement, 'type' | 'fill'> &
   Omit<ImageSequenceElement, 'type' | 'fill'> &
   Omit<LottieElement, 'type' | 'fill'> &
   Omit<ChartElement, 'type'> &
+  Omit<TickerElement, 'type' | 'direction'> &
   Omit<ShaderElement, 'type'>;
 
 interface ProjectState {
@@ -630,6 +635,7 @@ interface ProjectActions {
         | 'defaultValue'
         | 'defaultTokenId'
         | 'required'
+        | 'exposeToOgraf'
         | 'options'
         | 'constraints'
         | 'fileExtensions'
@@ -638,6 +644,8 @@ interface ProjectActions {
       >
     >,
   ) => void;
+  /** Expose or hide complete field schemas together as one undoable edit. */
+  setDataFieldsExposure: (fieldIds: readonly string[], exposed: boolean) => void;
   setLayerBindings: (layerId: string, bindings: LayerBinding[]) => void;
   addLayerBinding: (layerId: string) => string | null;
   /** Creates or removes the one field + binding that lets playout fill this layer's content. */
@@ -2921,6 +2929,12 @@ export const useProjectStore = create<ProjectStore>()(
         designerEdit(layerId, Object.keys(patch), (state, composition, layers) => {
           const layer = layers[0]!;
           if (layer && !layer.isLocked) {
+            if (layer.element.type === 'ticker') {
+              const ticker = { ...layer.element, ...patch };
+              const errors = tickerErrors(ticker);
+              if (errors.length) throw new Error(errors.join('\n'));
+              Object.assign(patch, normalizeTicker(ticker as TickerElement));
+            }
             const shaderPaints = getElementShaderPaints({
               ...layer.element,
               ...patch,
@@ -3181,12 +3195,74 @@ export const useProjectStore = create<ProjectStore>()(
             resource.paint = shaderPaintWithPatch(paint, patch, { libraryResource: true });
             return;
           }
-          const { composition, component, layer, paint } = resolveShaderResource(
+          const { composition, component, layer, paint, item } = resolveShaderResource(
             state.project,
             target,
           );
           const before = { element: current(layer.element), effects: current(layer.effects) };
           if (layer.isLocked) throw new Error(`Shader resource object "${layer.name}" is locked.`);
+          if (target.tickerBackground) {
+            if (layer.element.type !== 'ticker') throw new Error('Expected a ticker.');
+            layer.element.background = shaderPaintWithPatch(paint, patch);
+            return;
+          }
+          if (item) {
+            const next = shaderPaintWithPatch(paint, patch, {
+              channel0Provided: target.slot === 'effect',
+            });
+            if (target.slot === 'effect') {
+              const effect =
+                item.effects &&
+                getEffectStack(item.effects).find(
+                  (entry) => entry.id === target.effectId && entry.type === 'shader',
+                );
+              if (!effect) throw new Error('The ticker shader effect no longer exists.');
+              effect.shader = next;
+              return;
+            }
+            if (target.slot === 'stroke') {
+              if (item.element.type !== 'text') throw new Error('Shader outlines require text.');
+              item.element.strokePaint = next;
+            } else if (item.element.type === 'shader') item.element = next;
+            else if ('fill' in item.element) item.element.fill = next;
+            else throw new Error('The ticker item cannot use this shader paint.');
+            const prefix = `items.${item.id}.${shaderParameterTarget('', target.slot)}`;
+            const parameters = new Set(
+              inspectShaderSource(next.fragmentSource).parameters.map(
+                (parameter) => parameter.name,
+              ),
+            );
+            layer.bindings = layer.bindings.filter(
+              (binding) =>
+                !binding.targetProperty.startsWith(prefix) ||
+                parameters.has(binding.targetProperty.slice(prefix.length)),
+            );
+            const scope = component
+              ? {
+                  ...composition,
+                  layers: component.layers,
+                  dataFields: component.dataFields,
+                  runtimeCollections: [],
+                  components: [],
+                }
+              : composition;
+            resets.push(
+              ...syncDesignerBindingDefaults(
+                scope,
+                layer,
+                before,
+                Object.keys(patch.parameters ?? {}).map((name) => `${prefix}${name}`),
+                Object.fromEntries(
+                  scope.dataFields.map((field) => [
+                    field.id,
+                    resolvePreviewFieldValue(field, values[field.id])!,
+                  ]),
+                ),
+              ),
+            );
+            if (component) component.dataFields = scope.dataFields;
+            return;
+          }
           if (target.slot === 'effect') {
             const next = shaderPaintWithPatch(paint, patch, { channel0Provided: true });
             updateEffect(layer, target.effectId, { shader: next });
@@ -3262,8 +3338,35 @@ export const useProjectStore = create<ProjectStore>()(
             );
             return;
           }
-          const { composition, component, layer } = resolveShaderResource(state.project, target);
+          const { composition, component, layer, item } = resolveShaderResource(
+            state.project,
+            target,
+          );
           if (layer.isLocked) throw new Error(`Shader resource object "${layer.name}" is locked.`);
+          if (target.tickerBackground) {
+            if (layer.element.type !== 'ticker') throw new Error('Expected a ticker.');
+            delete layer.element.background;
+            return;
+          }
+          if (item) {
+            if (target.slot === 'effect') {
+              if (item.effects)
+                item.effects.stack = getEffectStack(item.effects).filter(
+                  (entry) => entry.id !== target.effectId,
+                );
+            } else if (target.slot === 'stroke' && item.element.type === 'text')
+              delete item.element.strokePaint;
+            else if (item.element.type === 'shader')
+              item.element = createRectangleElement({ fill: '#3b3f4a' });
+            else if (['text', 'image', 'image-sequence', 'lottie'].includes(item.element.type))
+              delete (item.element as { fill?: Paint }).fill;
+            else if ('fill' in item.element) item.element.fill = '#3b3f4a';
+            const prefix = `items.${item.id}.${target.slot === 'effect' ? `effects.${target.effectId}.` : shaderParameterTarget('', target.slot)}`;
+            layer.bindings = layer.bindings.filter(
+              (binding) => !binding.targetProperty.startsWith(prefix),
+            );
+            return;
+          }
           if (target.slot === 'effect') {
             removeEffect(layer, target.effectId);
             return;
@@ -4947,6 +5050,20 @@ export const useProjectStore = create<ProjectStore>()(
           }
           if (field.generatedShaderParameter) syncCompositionShaderParameterFields(composition);
         }),
+
+      setDataFieldsExposure: (fieldIds, exposed) => {
+        const selected = new Set(fieldIds);
+        if (!selected.size) return;
+        set((state) => {
+          const composition = getActiveComposition(state.project, state.activeCompositionId);
+          const apply = (field: FieldDefinition) => {
+            if ((field.exposeToOgraf !== false) !== exposed) field.exposeToOgraf = exposed;
+            for (const property of field.properties) apply(property);
+            if (field.items) apply(field.items);
+          };
+          for (const field of composition.dataFields) if (selected.has(field.id)) apply(field);
+        });
+      },
 
       setLayerBindings: (layerId, bindings) =>
         set((state) => {

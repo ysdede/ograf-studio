@@ -9,13 +9,43 @@ import { runDiscreteHistoryStep } from './historyStore';
 import { useTimelineStore } from './timelineStore';
 import { type TemplateSetSettings } from './templateSetSettings';
 
+export type SettingsScope = 'studio' | 'template-set' | 'template';
+export type SettingsSection =
+  | 'workspace'
+  | 'plugins'
+  | 'output'
+  | 'timing'
+  | 'canvas'
+  | 'inheritance'
+  | 'background'
+  | 'guides';
+
+export const SETTINGS_SCOPE_SECTIONS: Record<SettingsScope, readonly SettingsSection[]> = {
+  studio: ['workspace', 'plugins'],
+  'template-set': ['output', 'timing', 'canvas', 'inheritance', 'plugins'],
+  template: ['output', 'background', 'canvas', 'guides', 'plugins'],
+};
+
+export function settingsSectionForScope(scope: SettingsScope, section?: string): SettingsSection {
+  const sections = SETTINGS_SCOPE_SECTIONS[scope];
+  return sections.includes(section as SettingsSection)
+    ? (section as SettingsSection)
+    : sections[0]!;
+}
+
+/** Navigation belongs to the interface; it never changes or saves a document. */
 export const useTemplateSetSettingsStore = create<{
   open: boolean;
-  show: () => void;
+  scope: SettingsScope;
+  section: SettingsSection;
+  show: (scope?: SettingsScope, section?: string) => void;
   close: () => void;
 }>((set) => ({
   open: false,
-  show: () => set({ open: true }),
+  scope: 'template-set',
+  section: 'output',
+  show: (scope = 'template-set', section) =>
+    set({ open: true, scope, section: settingsSectionForScope(scope, section) }),
   close: () => set({ open: false }),
 }));
 

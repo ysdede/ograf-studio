@@ -6,6 +6,7 @@
 
 - Node.js 22 or newer
 - npm
+- [Bun 1.3.11](https://bun.sh/) to build the included first-party plugins from their sources
 - A modern Chromium-based browser is recommended for the File System Access API; other browsers use
   download/upload fallbacks.
 
@@ -19,6 +20,11 @@ npm run dev
 ```
 
 Open `http://localhost:5173/`.
+
+Editor development and production builds regenerate the included shader packs, Broadcast Motion
+and Chart.js bundles. Their exact hashes are compiled into the application, and their archives
+are served locally, including in the offline standalone executable. `npm run plugins:bundle`
+regenerates these assets explicitly; `npm run plugins:check` verifies their source and byte pins.
 
 The root development command builds the runtime bundle before starting Vite. If you change
 `packages/ograf-runtime/src` while the editor is already running, rebuild it explicitly:

@@ -16,8 +16,12 @@ export function usePreviewControlsInteraction(
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (viewport)
-      return installPreviewControlsInteraction(viewport, controlsRef.current, active, (event) =>
-        contextMenu.current?.(event),
+      return installPreviewControlsInteraction(
+        viewport,
+        controlsRef.current,
+        active,
+        (event) => contextMenu.current?.(event),
+        ownerDocument,
       );
   }, [viewportRef, controlsRef, active, ownerDocument]);
 }

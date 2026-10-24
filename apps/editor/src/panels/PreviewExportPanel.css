@@ -5,6 +5,16 @@
   margin: 0 -6px -4px;
 }
 
+.editor-preview-mirror {
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.editor-preview-mirror .canvas-stage-frame {
+  overflow: hidden !important;
+}
+
 .preview-template-navigation {
   display: flex;
   align-items: center;

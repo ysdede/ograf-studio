@@ -32,6 +32,7 @@ import type {
   OGrafManifest,
 } from '@ograf-editor/ograf-types';
 import { validateManifest, validateProject } from '@ograf-editor/validation';
+import { restoreFieldExposureDefinition } from './fieldExposure';
 
 const MAX_PACKAGE_BYTES = 128 * 1024 * 1024;
 const UTF8 = new TextDecoder();
@@ -1330,6 +1331,15 @@ async function importEntries(entries: Map<string, Uint8Array>): Promise<OgrafImp
   }
   const descriptor = mainBytes ? extractCompiledDescriptor(mainSource, warnings) : null;
   if (descriptor) {
+    if (descriptor.dataExposure && Array.isArray(descriptor.sourceDataFields)) {
+      for (const source of descriptor.sourceDataFields) {
+        if (!Object.hasOwn(descriptor.dataExposure, source.key)) continue;
+        const index = dataFields.findIndex((field) => field.key === source.key);
+        const recovered = restoreFieldExposureDefinition(source, dataFields[index]);
+        if (index < 0) dataFields.push(recovered);
+        else dataFields[index] = recovered;
+      }
+    }
     const project = projectFromDescriptor(
       manifest,
       descriptor,

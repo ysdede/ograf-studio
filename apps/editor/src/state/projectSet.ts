@@ -37,6 +37,7 @@ import type {
   PresenterDefinition,
 } from '@ograf-editor/scene-model';
 import { parseProjectSource } from './studioDocument';
+import { applyFieldExposureOverrides, preserveFieldExposureEdits } from './fieldExposure';
 import {
   applyTemplateSetSettings,
   templateSetSettingsErrors,
@@ -491,7 +492,16 @@ export function saveProjectSetTemplateEdits(
       if (!sourceField || !composition) continue;
       const index = composition.dataFields.findIndex((item) => item.id === binding.fieldId);
       if (index < 0) composition.dataFields.push(structuredClone(sourceField));
-      else composition.dataFields[index] = structuredClone(sourceField);
+      else {
+        const previousField = before.compositions
+          .find((item) => item.id === binding.compositionId)
+          ?.dataFields.find((item) => item.id === binding.fieldId);
+        composition.dataFields[index] = preserveFieldExposureEdits(
+          sourceField,
+          previousField,
+          composition.dataFields[index]!,
+        );
+      }
     }
   }
 
@@ -1843,7 +1853,7 @@ export function resolveProjectSetTemplate(set: ProjectSetDocument, templateId: s
       const index = composition.dataFields.findIndex((item) => item.id === binding.fieldId);
       const target = composition.dataFields[index]!;
       composition.dataFields[index] = {
-        ...structuredClone(control.field),
+        ...applyFieldExposureOverrides(control.field, target),
         id: target.id,
         defaultTokenId: null,
         generatedShaderParameter: target.generatedShaderParameter,

@@ -64,12 +64,17 @@ const mock = vi.hoisted(() => {
     masks: vi.fn(),
     paths: vi.fn(),
     ready: vi.fn(async () => {}),
+    shaderComplete: vi.fn(async () => {}),
   };
 });
 vi.mock('lottie-web/build/player/lottie_light_canvas.js', () => ({ default: {} }));
 vi.mock('./autoLayoutRendering', () => ({ applyCompiledAutoLayout() {} }));
 vi.mock('./maskRendering', () => ({ applyCompiledMasks: mock.masks }));
 vi.mock('./motionPathRendering', () => ({ applyCompiledMotionPaths: mock.paths }));
+vi.mock('./shaderRendering', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./shaderRendering')>()),
+  waitForShadersComplete: mock.shaderComplete,
+}));
 vi.mock('./backdropEffectRendering', () => ({
   compositionHasBackdropBlur: () => false,
   setCompositionBackdropRoot() {},
@@ -1472,5 +1477,245 @@ describe('coordinated composition rendering', () => {
     rendered.render(35, [], false);
     expect(mock.text.mock.lastCall?.[2]).toBe(20);
     rendered.dispose();
+  });
+
+  it('keeps unused prepared instances dormant without firing data, lifecycle or alarm Rules', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-down',
+          initialValueMs: 10000,
+          autoStart: true,
+          format: 'ss',
+        }),
+      }),
+    );
+    timer.id = 'timer';
+    const action = {
+      type: 'set-data' as const,
+      fieldId: 'status',
+      dataKey: 'status',
+      mode: 'set' as const,
+      value: 'FIRED',
+    };
+    timer.visualRules = [
+      {
+        id: 'matching-data',
+        name: 'Matching data',
+        enabled: true,
+        trigger: 'data',
+        dataKey: 'enabled',
+        sourcePath: [],
+        operator: 'equals',
+        value: true,
+        actions: [action],
+      },
+      {
+        id: 'played',
+        name: 'Played',
+        enabled: true,
+        trigger: 'play',
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        actions: [action],
+      },
+      {
+        id: 'expired',
+        name: 'Expired',
+        enabled: true,
+        trigger: 'timer-alarm',
+        timerAlarm: { sourceLayerId: timer.id, thresholdMs: 0, direction: 'down' },
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        actions: [action],
+      },
+    ];
+    const scheduled = vi.fn();
+    const changed = vi.fn();
+    const prepared = mount([timer], {
+      data: { enabled: true },
+      deterministic: true,
+      scheduleRule: scheduled,
+      ruleDataChanged: changed,
+    });
+    await prepared.ready;
+    prepared.render(1000, [], false);
+    prepared.fireLifecycle('play', 1000);
+    prepared.customAction!(clockTimerActionId(timer.id, 'restart'), 1000);
+    expect(prepared.nextAlarmFrame!(1000)).toBeUndefined();
+    expect(mock.text.mock.lastCall?.[1].content).toBe('10');
+    expect(scheduled).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+    prepared.dispose();
+  });
+
+  it.each([undefined, { enabled: false }, { enabled: true }])(
+    'adopts prepared data Rules with the same predecessor semantics as a cold mount: %s',
+    async (before) => {
+      const controller = layer();
+      controller.visualRules = [
+        {
+          id: 'enabled',
+          name: 'Enabled',
+          enabled: true,
+          trigger: 'data',
+          dataKey: 'enabled',
+          sourcePath: [],
+          operator: 'equals',
+          value: true,
+          actions: [
+            { type: 'set-data', fieldId: 'status', dataKey: 'status', mode: 'set', value: 'ON' },
+          ],
+        },
+      ];
+      const preparedWork: TransitionLogicRuleWork[] = [];
+      const coldWork: TransitionLogicRuleWork[] = [];
+      const prepared = mount([controller], {
+        startFrame: 0,
+        data: { enabled: true },
+        scheduleRule: (entry) => preparedWork.push(entry),
+      });
+      const cold = mount([controller], {
+        startFrame: 100,
+        data: { enabled: true },
+        ...(before ? { previousData: before } : {}),
+        scheduleRule: (entry) => coldWork.push(entry),
+      });
+      await Promise.all([prepared.ready, cold.ready]);
+      expect(preparedWork).toHaveLength(0);
+      prepared.prepareForTake!(100, before);
+      prepared.setOnAir(true, 100);
+      cold.setOnAir(true, 100);
+      expect(preparedWork.map(({ id, frame }) => ({ id, frame }))).toEqual(
+        coldWork.map(({ id, frame }) => ({ id, frame })),
+      );
+      expect(preparedWork).toHaveLength(before?.enabled === true ? 0 : 1);
+      prepared.dispose();
+      cold.dispose();
+    },
+  );
+
+  it('rebases prepared countdown alarms to Take and preserves exact warning and expiry frames', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-down',
+          initialValueMs: 10000,
+          autoStart: true,
+          format: 'ss',
+          endBehavior: 'stop',
+        }),
+      }),
+    );
+    timer.id = 'timer';
+    timer.visualRules = [5000, 0].map((threshold) => ({
+      id: `alarm-${threshold}`,
+      name: `Alarm ${threshold}`,
+      enabled: true,
+      trigger: 'timer-alarm',
+      timerAlarm: { sourceLayerId: timer.id, thresholdMs: threshold, direction: 'down' },
+      dataKey: '',
+      sourcePath: [],
+      operator: 'equals',
+      actions: [
+        {
+          type: 'set-data',
+          fieldId: 'status',
+          dataKey: 'status',
+          mode: 'set',
+          value: threshold === 0 ? 'TIME UP' : 'WARNING',
+        },
+      ],
+    }));
+    const work: TransitionLogicRuleWork[] = [];
+    const changed = vi.fn();
+    const prepared = mount([timer], {
+      deterministic: true,
+      scheduleRule: (entry) => work.push(entry),
+      ruleDataChanged: changed,
+    });
+    await prepared.ready;
+    prepared.render(700, [], false);
+    prepared.prepareForTake!(1000);
+    prepared.setOnAir(true, 1000);
+    prepared.render(1000, [], false);
+    expect(prepared.nextAlarmFrame!(1000)).toBe(1250);
+    expect(mock.text.mock.lastCall?.[1].content).toBe('10');
+    prepared.render(1249, [], false);
+    expect(work).toHaveLength(0);
+    prepared.render(1250, [], false);
+    expect(work).toHaveLength(1);
+    expect(work[0]!.frame).toBe(1250);
+    work.shift()!.run();
+    expect(changed).toHaveBeenLastCalledWith({ status: 'WARNING' }, 1250);
+    prepared.render(1500, [], false);
+    expect(work).toHaveLength(1);
+    expect(work[0]!.frame).toBe(1500);
+    work.shift()!.run();
+    expect(changed).toHaveBeenLastCalledWith({ status: 'TIME UP' }, 1500);
+    prepared.render(1600, [], false);
+    expect(work).toHaveLength(0);
+    prepared.dispose();
+  });
+
+  it('supplies actual predecessor text to a prepared rolling update without restarting its clock', async () => {
+    const text = layer(
+      createTextElement({
+        textAnimation: {
+          ...createTextElement().textAnimation,
+          type: 'roll-up',
+          durationFrames: 20,
+          replayOnUpdate: true,
+        },
+      }),
+    );
+    text.bindings = [{ dataKey: 'value', targetProperty: 'content' }];
+    const prepared = mount([text], { data: { value: '10' } });
+    await prepared.ready;
+    prepared.prepareForTake!(100, { value: '9' });
+    prepared.setOnAir(true, 100);
+    prepared.render(105, [], false);
+    expect(mock.previous.mock.lastCall?.[1].content).toBe('9');
+    expect(mock.text.mock.lastCall?.[1].content).toBe('10');
+    expect(mock.text.mock.lastCall?.[2]).toBe(5);
+    prepared.dispose();
+  });
+
+  it('rejects adopting active, previously active and disposed renderers as pristine instances', async () => {
+    const prepared = mount([layer()]);
+    await prepared.ready;
+    prepared.prepareForTake!(100);
+    prepared.setOnAir(true, 100);
+    expect(() => prepared.prepareForTake!(200)).toThrow('unused prepared instance');
+    prepared.setOnAir(false, 200);
+    expect(() => prepared.prepareForTake!(300)).toThrow('unused prepared instance');
+    prepared.dispose();
+    expect(() => prepared.prepareForTake!(400)).toThrow('unused prepared instance');
+  });
+
+  it('awaits newly submitted shader work even when decoded content readiness is cached', async () => {
+    const prepared = mount([layer()]);
+    await prepared.ready;
+    expect(mock.ready).toHaveBeenCalledTimes(1);
+    let release!: () => void;
+    const completion = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mock.shaderComplete.mockImplementationOnce(() => completion);
+    prepared.render(50, [], false);
+    let settled = false;
+    const waiting = prepared.waitReady().then(() => {
+      settled = true;
+    });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(mock.shaderComplete).toHaveBeenCalledTimes(1);
+    expect(mock.ready).toHaveBeenCalledTimes(1);
+    expect(settled).toBe(false);
+    release();
+    await waiting;
+    expect(settled).toBe(true);
+    prepared.dispose();
   });
 });

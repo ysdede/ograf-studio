@@ -14,6 +14,7 @@ const KINDS: { kind: NewLayerKind; label: string }[] = [
   { kind: 'ellipse', label: 'Ellipse' },
   { kind: 'text', label: 'Text' },
   { kind: 'clock', label: 'Clock / Timer' },
+  { kind: 'ticker', label: 'Ticker' },
   { kind: 'image', label: 'Image' },
   { kind: 'path', label: 'Path' },
   { kind: 'pattern', label: 'Procedural Pattern' },
@@ -43,6 +44,12 @@ function ElementIcon({ kind }: { kind: NewLayerKind }) {
         <>
           <circle cx="12" cy="12" r="8.5" />
           <path d="M12 6.5V12l4 2.5M12 3.5v1M12 19.5v1M3.5 12h1M19.5 12h1" />
+        </>
+      )}
+      {kind === 'ticker' && (
+        <>
+          <rect x="2.5" y="6" width="19" height="12" rx="1.5" />
+          <path d="M6 10h10M6 14h7M17 12h4m-2-2 2 2-2 2" />
         </>
       )}
       {kind === 'image' && (

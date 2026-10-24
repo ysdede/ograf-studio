@@ -93,6 +93,15 @@
   font-size: 11px;
 }
 
+/* Keep the sticky search flush with its scrollport; padded gutters expose scrolling rows. */
+.panel-body:has(> .inspector > .properties-filter) {
+  padding: 0;
+}
+
+.panel-body > .inspector:has(> .properties-filter) {
+  margin: 0;
+}
+
 .properties-filter {
   position: sticky;
   top: 0;

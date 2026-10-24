@@ -6,6 +6,28 @@ user gesture. Closing or Dock back restores the original dock location. The Wind
 an already-detached pane. The main menu's **Preview** command opens fullscreen preview.
 For another monitor, move the detached Preview & Export window there and use its header's
 **Preview** button. Fullscreen preserves the current graphic instance and playback position.
+Open **Window → Playout Controls** to operate that same preview from a separate dockable pane.
+It includes template navigation, lifecycle transport, transition lanes, custom actions and typed
+data controls. It can remain docked on the operator monitor or detach through its own pane header;
+keep Preview & Export open as the output destination. Both control views share preview data,
+lane selections and runtime state, so opening or closing Playout Controls does not create or
+restart graphics. If the output pane is closed, Playout Controls offers **Open Preview & Export**.
+The dockable pane uses ordinary Studio styling; the transparency and dismissal behavior below
+apply only to the fullscreen popup. Workspace saving remembers the pane and detached geometry.
+
+**File → Preferences → OGraf Studio → Workspace & windows → Sync editor and preview** makes
+Preview & Export, including detached fullscreen, display the editor's current composition frame.
+Scrubbing, Timeline playback, property edits and editor test data appear in both views. The preview
+mirrors the existing rendered output, including shader/effect canvases and live clock text, without
+starting another timeline, timer or Rules runtime. Selection handles, safe-area guides and crop
+editing chrome stay in the editor. Preview data controls edit the same editor test values while
+sync is enabled; its Play/Pause/Stop and frame controls operate the editor Timeline. Playout lane
+controls return when sync is disabled. Existing coordinated preview is parked and paused while
+sync is enabled and resumes on reattachment; ordinary single-template preview is reloaded when
+returning to independent operation. This checkbox defaults off and persists in the user Studio
+profile/browser recovery, outside `.ogs` files and workspace preset snapshots. Operator controls
+remain Studio UI; the preference does not alter exported OGraf playback.
+
 Templates and Transitions PNG thumbnail generation pauses while that preview is fullscreen and resumes with the
 latest pending project after exit, so hidden thumbnails do not compete with the animation.
 
@@ -18,13 +40,20 @@ Shortcuts work outside inputs, buttons and the data panel; Escape exits fullscre
 controls are Studio UI and are never exported. Editing a template rebuilds its preview.
 Fullscreen uses the same controls in main and detached panes. Right-click opens or repositions
 the controls at the clicked location, clamped within the viewport. The pane background and rows are
-80% transparent by default; a hovered row is 50% transparent. A focused row becomes 100%
+60% transparent by default; a hovered row is 50% transparent. A focused row becomes 80%
 transparent while its value is being changed, while retaining focus and editability. All other
-controls and the pane background are also 100% transparent during editing. Color swatch, hex and
+controls and the pane background are 100% transparent during editing. Color swatch, hex and
 alpha inputs share one row. Focus leave, edit commit or cancel restores the normal appearance.
 Panel hide or fullscreen exit also clears the interaction state.
 Studio's controls replace the browser context menu inside fullscreen output; native system picker
 menus remain outside that boundary.
+
+For a multi-monitor verification, enter fullscreen from the detached preview's own **Preview**
+button, then right-click while controls are hidden. **D** working by itself does not verify the
+right-click path. Check repositioning near the viewport edges, outside-click dismissal, editing,
+and docking back into the main window. Controls belong to the preview window and use its local
+viewport coordinates, including on monitors to the left of the main display. Preserve unsaved
+artwork and detached-window positions before reloading Studio to apply a window-handling fix.
 
 Keep the main editor open. Do not open another full editor to create a multi-monitor workspace:
 the newer editor takes over the MCP socket. Main reload/close preserves child-window geometry;
@@ -37,6 +66,23 @@ window for OS-level monitor placement. A popup-blocked message leaves the pane s
 The normal revision-checked tools continue to operate on session `editor`; detaching is local UI
 state, not a scene operation or a new authoring session.
 
+## Movable dialog windows
+
+Studio-owned standalone dialogs use an empty part of their header as a drag handle. This includes
+Settings & Preferences, save/export, resource editors, plugin details, Camera Settings, workspace
+management, keyboard shortcuts and import dialogs. Header buttons and form controls keep their
+normal interaction. Dialogs stay within their current browser window and are not dockable.
+
+Focus the header with Tab, then use arrows to move 10 pixels or Shift+arrows for 50 pixels.
+Home or a double-click on the empty header restores the initial position. Viewport changes keep
+the moved dialog reachable. Positions last for that open dialog only; reopening starts at its
+initial position. These positions are local UI state, not project operations, `.ogs` data or
+saved workspace geometry.
+
+Existing dockable panes and embedded plugin regions keep their existing behavior. Native system
+file pickers are outside Studio's dialog controller. Do not infer a new docking or positioning
+MCP mutation from this interaction; continue using the existing authoring and window tools.
+
 ## Saved workspaces
 
 Use **Window → Workspaces** to switch presets, save the current arrangement under a unique name,
@@ -45,8 +91,14 @@ Animation, Data & Rules, and Dual Monitor are built-in starting points. Named pr
 on explicit update; session recovery tracks ongoing panel rearrangement. Detached panes remember
 their last position after docking or closing, and saved presets include the detached arrangement.
 
-**File → Preferences → Application → Workspace** selects last-session or preset startup and
+**File → Preferences → OGraf Studio → Workspace & windows** selects last-session or preset startup and
 automatic detached-window reopening. Browser profiles are origin-specific; standalone builds also
 persist a per-user profile. These are local UI preferences, independent of `.ogs` authoring data.
+The same searchable **Settings & Preferences** window has separate **Template Set** and **Template**
+scopes. Set defaults are staged until Apply/OK and then saved with the set `.ogs`; Template controls
+reuse composition Properties, apply immediately through undoable authoring edits, and are saved with
+the template or set. File → Preferences opens the user-local Studio scope; the Templates gear opens
+the set scope, and template context/Properties Settings opens the template scope. Scope selection
+does not move workspace preferences into the document.
 Monitor restoration uses available browser screen information and previously granted permission;
 do not assume precise native placement in an embedded browser or promise automatic popup reopening.

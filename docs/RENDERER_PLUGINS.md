@@ -2,16 +2,33 @@
 
 ## Manage plugins in Studio
 
-Open **Plugins** from the menu and choose **Charts** in the dockable pane beside Timeline.
+Open **Window → Plugins** and choose **Charts** in the dockable pane beside Timeline.
 Select a provider's plugin card, its exact version and a chart template below the card to
 create a chart pinned to that provider, not to a different global default.
-The gear inside a plugin card opens its installation settings. Right-click **Manage plugin…**
-opens the same controls. Disabled versions remain manageable but cannot create or preview charts;
-existing charts keep their pins. Chart drawing is plugin-only: Studio has no integrated chart
-renderer, preinstalled engine, or hidden fallback. With no enabled plugins, open **Plugins → Add plugin…**
-instead of creating an unrenderable chart.
+The gear inside a plugin card and **Manage plugin…** open
+**File → Preferences → OGraf Studio → Plugins**. Disabled versions remain manageable but cannot
+create or preview charts; existing charts keep their pins. Chart drawing uses an exact plugin
+provider. Studio includes Chart.js as the initial new-chart default, while each created chart
+retains its chosen version and digest. A missing pin never silently substitutes another renderer.
 
-Open **Plugins** to install a renderer:
+### Included with Studio
+
+Every distribution includes ZD News Shaders 1 and 2, Broadcast Motion and the Chart.js renderer.
+They are available offline, enabled initially and labeled **Included with Studio**. Included
+versions can be disabled but cannot be uninstalled. Explicit enable/disable and chart-default
+choices persist; older installed versions and existing template pins are preserved across updates.
+Trust applies only to the exact bundle identities compiled into the application. Additional or
+modified bundles still require review, even if their names or versions match an included pack.
+
+**Template Set → Plugins** and **Template → Plugins** in Settings & Preferences list saved exact
+requirements and usage. Installation and trust remain Studio settings. Object-specific shader,
+animation and chart options remain in Properties and are saved with their template.
+
+The source build generates the four bundles with `npm run plugins:bundle`; editor development and
+production builds do this automatically. `npm run plugins:check` checks generated metadata and
+archive hashes. Standalone packaging validates the distribution before embedding all four archives.
+
+Open **File → Preferences → OGraf Studio → Plugins** to install another renderer:
 
 1. Click **Add plugin…** and choose an `.ogsplugin.zip` file.
 2. Review its identity, versions, SHA-256 digest, and component licenses.
@@ -24,7 +41,7 @@ and licenses. Older manifests without a library license display it as undeclared
 explicitly named bundled notice identifies MIT; that result is labeled as coming from the notice.
 Studio does not verify ownership, license compatibility, or redistribution permission.
 
-The same pane also manages data-only **animation preset** plugins. Their packs
+The same preferences page also manages data-only **animation preset** plugins. Their packs
 use `presets.json` rather than `renderer.js` and do not install a rendering engine; see
 [Animation plugins](ANIMATION_PLUGINS.md). Chart defaults and JavaScript trust remain separate
 from animation-preset application.
@@ -44,7 +61,8 @@ notices stay in the package's `LICENSE.txt`. Separate-library installation, raw 
 updates, and commercial BYOL are not implemented; commercial permissions remain the user's
 responsibility. Do not assume source/template exports omit third-party code.
 
-Enable, disable, and remove installed versions independently. Installation and default changes
+Enable and disable installed versions independently; additional versions can also be removed.
+Installation and default changes
 do not upgrade existing charts: each chart pins an exact version and digest. Select another
 renderer explicitly to change it. Local installation settings are separate from the template.
 Chart creation from the selected plugin does not require a global default.
@@ -53,7 +71,7 @@ Changing a chart's provider preserves its other controls and removes its former 
 when no layer or saved component still references it.
 
 An `.ogs` source carries the selected renderer's source and license. Opening a template never
-trusts that code automatically. In **Plugins → Charts**, select the provider and exact version,
+grants unfamiliar code execution permission. In **Plugins → Charts**, select the provider and exact version,
 open its **settings gear**, choose **Review saved bundle**, then **Trust & Install** only after
 reviewing and approving that exact code. New code always requires user approval; a new installed
 version never upgrades existing chart pins automatically. Disabled, missing, or untrusted renderers show a blocked chart and

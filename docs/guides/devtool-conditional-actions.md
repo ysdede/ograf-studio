@@ -1,4 +1,4 @@
-# Conditional lane and state action controls in OGraf Devtool
+# Conditional lane, state and data controls in OGraf Devtool
 
 Coordinated exports label `slotId` as **Lane** and `stateId` as **Template state**.
 The initial pair selects a state from the first populated lane. Each lane has a
@@ -15,12 +15,20 @@ when an action is submitted.
 
 ## Configure a local Devtool checkout
 
-The optional integration adapts the local OGraf Devtool action form to these
-conditional schemas. From the Studio repository, run:
+The optional integration adapts both the main graphic-data form and custom-action
+forms to these conditional schemas, recursively through nested objects and arrays.
+From the Studio repository, run:
 
 ```sh
 node scripts/configureDevtoolConditionalForms.mjs --devtool /path/to/ograf-devtool
 ```
+
+Changing the lane or template state updates its public controls and supplies
+defaults for newly available fields.
+Fields belonging only to the previous state are removed, so hidden keys are not
+resubmitted. Valid values in the selected branch are retained, as are unrelated
+values in open schema objects; closed objects follow `additionalProperties:false`.
+The package also enforces field exposure when external data arrives.
 
 The current Devtool checkout also needs a resource URL fix when loading graphics
 from its nested `/graphic/<manifest>` route. Its resource helper otherwise uses
@@ -116,8 +124,10 @@ sources, is safe to apply repeatedly, and rejects unfamiliar upstream edits.
 This is a local Devtool host correction. It changes no exported graphic, schema,
 OGraf action semantics, validator, lifecycle checker, or test assertions.
 
-The conditional-form script updates the local action form (`GraphicAction.jsx`) and adds the
-conditional-form helper maintained in `scripts/integrations/ograf-devtool/`.
+The conditional-form script updates the local action form (`GraphicAction.jsx`) and main
+data form (`lib/GDD/ograf-form.jsx`), and adds the recursive conditional-form helper maintained
+in `scripts/integrations/ograf-devtool/`. It backs up the replaced sources and rejects
+unfamiliar upstream changes.
 Rebuild the Devtool client using that checkout's normal build command, then run:
 
 ```sh
@@ -136,8 +146,11 @@ After loading a newly exported coordinated package, open **Graphic Control** and
 find **Take**. Changing **Lane** now lists only that lane's states and **Off**, and
 selects its first state (or **Off** for an empty lane). Choosing **Off** within the
 current lane is preserved. Loading a valid supplied payload does not rewrite its
-state; automatic selection happens when the operator changes lanes. Other action
-fields and payloads retain their existing behavior.
+state; automatic selection happens when the operator changes lanes. The same
+conditional handling applies to state-specific data controls in the main form
+and nested custom-action payloads. Check that switching states loads defaults for
+newly available fields and removes previous-state fields without discarding
+unrelated open-context values.
 
 ## Template actions and loop groups
 

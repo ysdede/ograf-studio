@@ -196,23 +196,53 @@ area is excluded from output. Preview, thumbnails, and OGraf export use the crop
 Choose **Reset** and **Apply** in the crop toolbar to restore the full canvas. Crop changes are
 undoable and stored in `.ogs` documents and legacy `.ogp` sets.
 
-### Template set preferences
+### Settings & Preferences
 
-Choose **File → Preferences** or the gear in the Templates pane to open **Preferences & Settings**.
-Set canvas size, frame rate, background, render modes, data-change fades, safe-area displays,
-rulers, snapping, grid spacing, and canvas bounds. **Apply** keeps the window open; **OK** applies
-and closes it. Defaults affect every inheriting template's main composition and new or inserted
-templates. Resolution changes respect layer constraints and preserve animation frames and easing.
-Media and audio templates retain their required real-time profile.
+One **Settings & Preferences** window contains **OGraf Studio**, **Template Set** and **Template**
+scopes. Search the category list by name or setting keywords, then choose a matching page. The
+scope heading identifies whether you are changing this user's Studio setup, the open set or the
+active template.
 
-Under **Templates**, uncheck a template to keep custom settings or choose **Enable inheritance for
-all templates**. Properties also offers **Use template set defaults** when editing a composition.
+| Scope            | Open it from                                                         | Changes and storage                                                                                                                                                                             |
+| ---------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **OGraf Studio** | **File → Preferences**                                               | Workspace startup, preset and detached-window reopening preferences save immediately in this user's profile. They are independent of `.ogs` documents.                                          |
+| **Template Set** | The gear in the **Templates** pane                                   | Output, data transitions, canvas/snapping and inheritance defaults are staged. **Apply** updates the open set; **OK** applies and closes. Save the set `.ogs` to keep them on disk.             |
+| **Template**     | **Template Settings…** in a template's context menu or in Properties | Output/timing, background, canvas and guides use the same controls as composition Properties. Changes apply immediately and are undoable. Save the template or set `.ogs` to keep them on disk. |
+
+Studio preferences and Template edits do not wait for Apply. Closing the window does not undo
+those immediate changes; use Undo for template authoring edits. Unapplied Template Set changes
+remain a draft while switching scopes and are discarded when the window is closed. Opening
+Preferences does not create a template set.
+
+**OGraf Studio → Plugins** manages installed versions, enabled state, trust and the default chart
+provider. Shader Packs 1 and 2, Broadcast Motion and Chart.js are included offline and enabled on
+fresh installations. Included versions can be disabled and remain installed. The **Plugins** pane
+browses their templates; its Add and management buttons open this same preferences page.
+**Template Set → Plugins** and **Template → Plugins** list exact saved requirements and usage.
+Installing a new version never automatically changes existing template pins or object options.
+
+Starting a canvas or source crop temporarily hides Settings so you can adjust the crop on the
+canvas. **Apply** or **Cancel** restores the window and retains any pending Template Set draft.
+
+Template Set defaults cover canvas size, frame rate, background, render modes, data-change fades,
+safe-area displays, rulers, snapping, grid spacing and canvas bounds. They affect every inheriting
+template's main composition and new or inserted templates. Resolution changes respect layer
+constraints and preserve animation frames and easing. Media and audio templates retain their
+required real-time profile.
+
+Under **Template Set → Template inheritance**, uncheck a template to keep custom settings or
+choose **Enable inheritance for all templates**. Properties also offers **Use template set defaults** when editing a composition.
 Inherited fields remain editable. Their **Inherited** badge identifies the Template Set source;
 editing a field creates an **Overridden** value for that property only. Click **Inherited** to pin
 the current value without changing it, or **Reset** to follow the set again. Other properties keep
 inheriting. Whole-template opt-out remains available.
 Each template keeps its own guides and timeline folders. Defaults and inheritance choices are saved
 in set `.ogs` documents, legacy `.ogp` files and autosaves.
+
+Coordinated exports require all states to use the same effective output width/height and frame
+rate, including any canvas crop. Template overrides remain editable; resolve incompatible output
+settings before exporting a coordinated package. Standalone template saves and exports include
+their resolved settings and resources.
 
 ### Master Brand Kit
 
@@ -750,6 +780,35 @@ double-click fires only the double-click rule. Playout triggers, delays, and tra
 exactly in non-real-time scheduled rendering; pointer events do not, so use a playout custom action
 for a deterministic or remote trigger.
 
+### Data fields
+
+Use **Data → Fields** to edit field definitions and values. **Data → Expose** provides a
+searchable tree of the current template's controls, grouped by scene objects with nested object
+properties and array items. Each control shows its OGraf exposure status and a checkbox deciding
+whether it appears in the exported graphic's public data schema and accepts external playout
+updates. Exposure is enabled by default, including for existing templates. Uncheck it to keep a
+field internal: its default value, bindings, Rules, animations and Studio controls remain available.
+**Required** applies only when the field is exposed.
+
+Object and group checkboxes change all their controls together. Checked means all are exposed,
+unchecked means none are exposed, and a mixed checkbox means only some are exposed; clicking a
+mixed checkbox exposes all. These bulk changes include collapsed or filtered-out controls and
+recursively update their object properties and array items.
+
+The tree distinguishes a control's own checkbox from its effective status. An internal parent
+field keeps its children internal without changing their individual choices; an internal item schema
+keeps the whole array internal. Generated shader fields appear in the same tree; hiding one from
+playout does not remove its shader control or animation. Exposure choices are saved in `.ogs`
+and respected by standalone and coordinated exports.
+An explicit template-level exposure choice is preserved when its field inherits a shared control's value.
+When states in a coordinated lane expose different fields, their forms use conditional schemas.
+Controllers that resolve these conditions show the selected state's fields; the package also
+enforces the exposure policy when receiving external data.
+
+Public updates to part of an object preserve its internal values, including nested branches left
+out of the update. Exported schemas, public defaults and data examples include only exposed fields;
+the graphic retains internal defaults for its own Rules and animation after loading or replaying.
+
 ### Data connections
 
 Use **Data → Connections** to preview a template from JSON or CSV without changing its OGraf
@@ -844,6 +903,50 @@ into ordered editable runs; each run can override color, weight, italics, and fo
 layer retains one transform, outline, animation, and data identity. A content binding preserves
 styled runs while its value matches the authored text. New operator text replaces them with plain
 text to avoid applying stale character ranges.
+
+### Native ticker
+
+Choose **Ticker** in the add-object toolbar. Its layer box is the scrolling viewport; resize or
+animate that box using the normal layer controls. In Properties, add and reorder text, logos,
+Lottie animations, image sequences, shapes or shaders. Each item has an explicit width and an
+optional height. Set widths to fit representative content so live updates retain a stable layout.
+
+**Speed px/s** uses pixels per second at every output FPS, including fractional rates.
+**Scroll** defaults to left-to-right travel; **Text direction** separately controls automatic, LTR or
+RTL shaping for Arabic, Hebrew and mixed languages. **Entry fade px** and **Exit fade px** make
+content dissolve transparently over the graphics underneath. Their sides follow scrolling
+direction. **Fade softness** adjusts the curve, and **Background** is independent of those fades.
+
+**Apply updates** defaults to **Next appearance**. Editing text, artwork, effects or an item width
+keeps copies already entering or on screen unchanged until they leave. Studio prepares the new
+version offscreen for its next entry. New items enter in feed order; removed items finish their
+current pass and do not return. A short repeating feed can briefly show both old and new copies.
+Use **Immediately** when an on-screen correction is intentional.
+
+Properties and preview/playout controls show a **pending** count while changes wait for entry,
+exit or resource preparation. Hover its detail for changed, added and removed counts or a
+preparation error. If scrolling is stopped, changes may remain pending until it resumes.
+Changing a feed does not restart scrolling, delay its Rules or alter authored transitions.
+
+Text supports normal fonts, paint and Text FX. Images retain transparency, fit and source crop.
+Lottie, image sequences and shaders use the same content clock as scrolling. Optional item
+Fade, Rise or Scale motion runs from that clock, while normal Start/Step/End animation controls
+the whole ticker. Compatible scene objects can be copied into an item with their element and
+effects; this creates an editable copy, not a linked component instance.
+
+Ticker shader usages appear in **Resources → Shaders**. Data bindings address item IDs rather
+than ordering, for example `items.headline.content` or `items.logo.src`, so reordering retains
+their links. The same ticker works in single-template and coordinated OGraf exports. Existing
+text-crawl templates remain unchanged.
+
+For an external feed, bind an array data field to **Items**. Send complete item definitions with
+stable IDs. An existing ID updates that item; a new ID inserts it; an omitted ID removes it.
+Individual bindings such as `items.headline.width` can also update an item's reserved width.
+
+Playback prepares upcoming content and repeat seams. Extremely dense feeds may exceed the
+2048-instance preparation limit; increase item widths or gaps if Studio reports that limit.
+Smoothness also depends on shader load, hardware and display cadence. For broadcast review,
+test the actual exported package at its output FPS and keep the test window visible.
 
 ### Clocks and timers
 
@@ -1291,6 +1394,8 @@ Every marked symbol gets a normal field in **Data** and a `fill.parameters.NAME`
 hexadecimal RGB/RGBA strings in OGraf data; vectors use `{ "x": 0, "y": 0 }`. Control edits and
 field defaults stay synchronized. Field keys and labels may be renamed; change the source pragma
 to change a field's type, limits, or presence. Duplicated objects get independent shader fields.
+Uncheck the generated field's **Expose to OGraf playout** option to keep it internal while
+retaining the shader control, default, bindings, Rules and animation.
 Changing to Shader detaches incompatible whole-fill and gradient-stop bindings while keeping
 their data fields and Brand Kit tokens available.
 Text outline parameters use `strokePaint.parameters.NAME` and independent fields, so the same
@@ -1387,6 +1492,25 @@ Deselect all, with the same shortcuts on the canvas (**Ctrl+X/C/V**, **Ctrl+G**,
 **Help** lists every keyboard shortcut, links to this guide, and shows the
 version.
 
+## Moving dialog windows
+
+Studio's dialog windows, including **Settings & Preferences**, save/export, resource editors,
+plugin details, Camera Settings, workspace management, keyboard shortcuts and import windows,
+can be moved by dragging an empty area of their header. Buttons, inputs and other controls in
+the header remain interactive. These windows are movable within their current browser window;
+they do not become dockable panes.
+
+Tab to the header and use the arrow keys to move it by 10 pixels, or hold **Shift** for 50-pixel
+steps. Press **Home**, or double-click an empty part of the header, to restore its initial
+position. Dragging and resizing the browser keep the window reachable within the viewport.
+Movement lasts while that dialog remains open; closing and reopening restores its initial
+position.
+
+Dialog positions are local interface state. They are not saved in templates, template sets or
+workspace presets. Existing dockable panes retain their docking, floating and detached-window
+behavior. Embedded plugin regions remain part of their containing pane, and operating-system
+file pickers use the operating system's window controls.
+
 ## Workspaces
 
 **Window → Workspaces** switches between **Default**, **Design**, **Animation**, **Data & Rules**,
@@ -1400,7 +1524,7 @@ automatically and marks the workspace as modified, while the named preset change
 **Manage Workspaces…** applies, renames, deletes, imports, and exports custom presets as JSON.
 Names are unique without regard to case; imports receive a numbered suffix if a name is already used.
 
-Under **File → Preferences → Application → Workspace**, choose whether startup restores the last
+Under **File → Preferences → OGraf Studio → Workspace & windows**, choose whether startup restores the last
 session or a specific preset, and whether to reopen detached windows. These application preferences
 save immediately and are independent of template-set output defaults.
 
@@ -1480,9 +1604,9 @@ output to open or reposition the controls at that location; the pane stays withi
 Drag the panel header to move it. Clicking outside the panel or pressing **D** outside an editor
 hides the controls. **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit
 Preview toolbar.
-The panel background and rows are 80% transparent by default; a hovered row is 50% transparent.
-While you change a focused value, its row becomes 100% transparent while keeping focus and
-accepting edits. Every other control and the panel background are also completely transparent
+The panel background and rows are 60% transparent by default; a hovered row is 50% transparent.
+While you change a focused value, its row becomes 80% transparent while keeping focus and
+accepting edits. Every other control and the panel background are completely transparent
 during the edit. A color picker's swatch, hex and alpha controls stay together as one row. Moving
 focus away, committing or cancelling the edit restores the normal controls appearance. Hiding the
 panel or leaving fullscreen also clears the editing state.
@@ -1528,16 +1652,16 @@ like a video renderer. The raw OGraf call log and the scheduled-action tester ar
 
 Choose **Fullscreen** for the active template's lifecycle preview.
 
-A compact data panel with an 80% transparent background lets you edit the template's data fields in
+A compact data panel with a 60% transparent background lets you edit the template's data fields in
 fullscreen, with checkboxes for Boolean values and the standard color picker for color fields.
 Changes update the running preview automatically. Right-click the fullscreen output to open or
 reposition the controls at the pointer, with the pane kept within the screen edges. Drag the panel
 header to reposition it. Click outside or press **D** when you are not editing a control to hide the
 panel; **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit Preview toolbar.
 These controls appear only in Studio; they are not included in exported graphics.
-Rows are 80% transparent by default and 50% on hover. A focused row becomes 100% transparent while
+Rows are 60% transparent by default and 50% on hover. A focused row becomes 80% transparent while
 its value is being changed, but remains focused and editable. All other controls and the panel
-background are also 100% transparent during editing. The swatch, hex and alpha inputs of a color
+background are 100% transparent during editing. The swatch, hex and alpha inputs of a color
 field stay together. Moving focus away, committing or cancelling the edit restores the normal
 controls appearance. Hiding the panel or leaving fullscreen also clears the editing state.
 Right-click uses Studio's controls instead of

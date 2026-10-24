@@ -412,7 +412,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
       crawl: {
         speedPixelsPerSecond: 180 * (composition.height / 1080),
         gap: 72 * (composition.height / 1080),
-        direction: 'left',
+        direction: 'right',
       },
     });
   });

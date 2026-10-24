@@ -190,12 +190,138 @@ beforeEach(() => {
     updateParameters: vi.fn(),
     render: vi.fn(),
     ready: vi.fn(async () => {}),
+    completeFrame: vi.fn(async () => {}),
     dispose: vi.fn(),
   }));
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('shader effect compositing', () => {
+  it('keeps realtime effects fence-free and completes their GPU work only at explicit readiness', async () => {
+    const { host } = fixture();
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'screen' });
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await vi.waitFor(() => expect(mocks.createRenderer).toHaveBeenCalledOnce());
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    expect(renderer.render).toHaveBeenCalled();
+    expect(renderer.completeFrame).not.toHaveBeenCalled();
+    let resolveGpu!: () => void;
+    renderer.completeFrame.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveGpu = resolve;
+      }),
+    );
+    let settled = false;
+    const readiness = waitForLayerEffectsReady(host as unknown as HTMLElement).then(() => {
+      settled = true;
+    });
+    await vi.waitFor(() => expect(renderer.completeFrame).toHaveBeenCalledOnce());
+    expect(settled).toBe(false);
+    resolveGpu();
+    await readiness;
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 600);
+    await vi.waitFor(() => expect(renderer.render).toHaveBeenLastCalledWith(600));
+    expect(renderer.completeFrame).toHaveBeenCalledOnce();
+    await waitForLayerEffectsReady(host as unknown as HTMLElement);
+    expect(renderer.completeFrame).toHaveBeenCalledTimes(2);
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
+  it('rejects explicit effect readiness when the GPU completion fails', async () => {
+    const { host } = fixture();
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'screen' });
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await vi.waitFor(() => expect(mocks.createRenderer).toHaveBeenCalledOnce());
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    renderer.completeFrame.mockRejectedValue(new Error('Shader GPU completion wait failed.'));
+    await expect(waitForLayerEffectsReady(host as unknown as HTMLElement)).rejects.toThrow(
+      'GPU completion wait failed',
+    );
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
+  it('awaits a newer effect request arriving during explicit GPU completion', async () => {
+    const { host } = fixture();
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'screen' });
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await vi.waitFor(() => expect(mocks.createRenderer).toHaveBeenCalledOnce());
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    let finishFirst!: () => void;
+    let finishLatest!: () => void;
+    renderer.completeFrame
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishFirst = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishLatest = resolve;
+        }),
+      );
+    let settled = false;
+    const readiness = waitForLayerEffectsReady(host as unknown as HTMLElement).then(() => {
+      settled = true;
+    });
+    await vi.waitFor(() => expect(renderer.completeFrame).toHaveBeenCalledOnce());
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 900);
+    finishFirst();
+    await vi.waitFor(() => expect(renderer.completeFrame).toHaveBeenCalledTimes(2));
+    expect(renderer.render).toHaveBeenLastCalledWith(900);
+    expect(settled).toBe(false);
+    finishLatest();
+    await readiness;
+    disposeLayerEffects(host as unknown as HTMLElement);
+  });
+
+  it('bounds the total completion wait while newer effect frames keep arriving', async () => {
+    const { host } = fixture();
+    const layer = createLayerOfKind('rectangle');
+    layer.effects.stack = [];
+    addEffect(layer, 'shader', { blendMode: 'screen' });
+    applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 0);
+    await vi.waitFor(() => expect(mocks.createRenderer).toHaveBeenCalledOnce());
+    const renderer = mocks.createRenderer.mock.results[0]!.value;
+    let finishFirst!: () => void;
+    let finishLatest!: () => void;
+    renderer.completeFrame
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishFirst = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishLatest = resolve;
+        }),
+      );
+    vi.useFakeTimers();
+    try {
+      const readiness = expect(
+        waitForLayerEffectsReady(host as unknown as HTMLElement),
+      ).rejects.toThrow('30000 ms');
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(renderer.completeFrame).toHaveBeenCalledOnce();
+      applyLayerEffectsFilter(host as unknown as HTMLElement, layer.effects, 900);
+      finishFirst();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(renderer.completeFrame).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(10_001);
+      await readiness;
+      finishLatest();
+      await vi.advanceTimersByTimeAsync(0);
+    } finally {
+      disposeLayerEffects(host as unknown as HTMLElement);
+      vi.useRealTimers();
+    }
+  });
+
   it.each([1, 0.5])(
     'composites a transparent generated shader over the incoming image at Normal opacity %s',
     async (blendOpacity) => {
@@ -738,6 +864,7 @@ describe('shader effect compositing', () => {
       updateParameters: vi.fn(),
       render: vi.fn(),
       ready,
+      completeFrame: vi.fn(async () => {}),
       dispose: vi.fn(),
     }));
 

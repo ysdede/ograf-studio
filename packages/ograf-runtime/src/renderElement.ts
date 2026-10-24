@@ -33,6 +33,7 @@ import { mountPattern, applyPatternPaint } from './patternRendering';
 import { disposeLayerEffects, waitForLayerEffectsReady } from './effectCompositing';
 import {
   waitForShadersReady,
+  waitForShadersComplete,
   disposeShader,
   mountShader,
   renderShaderAtTime,
@@ -95,6 +96,15 @@ import {
 } from './textCrawlRendering';
 import { normalizeClockTimerSettings } from '@ograf-editor/scene-model';
 import {
+  disposeTicker,
+  mountTicker,
+  renderTickerAtTime,
+  updateTicker,
+  waitForTickersReady,
+  setTickerDeterministicRendering,
+  tickerReadinessScope,
+} from './tickerRendering';
+import {
   clockTimerTextAnimationAtTime,
   clockTimerStateAtTime,
   resolveClockTimerText,
@@ -156,6 +166,9 @@ interface LottieSizedLayer {
 }
 
 export interface ElementContentRenderOptions {
+  timestampMs?: number;
+  tickerUpdateContext?: 'authoring' | 'playout';
+  tickerAuthoringPaused?: boolean;
   lottieBackingSize?: { width: number; height: number };
   shaderBackingSize?: { width: number; height: number };
   shaderStrokePadding?: number;
@@ -365,6 +378,8 @@ function mountedLottiesWithin(root: ParentNode): MountedLottie[] {
 
 /** Waits for embedded assets and surfaces shader compilation, context, and draw failures. */
 export async function waitForElementContentReady(root: ParentNode): Promise<void> {
+  await waitForTickersReady(root);
+  root = tickerReadinessScope(root);
   refreshCroppedImages(root);
   const mounted = mountedLottiesWithin(root);
   await Promise.all(mounted.map((entry) => entry.readiness));
@@ -375,11 +390,13 @@ export async function waitForElementContentReady(root: ParentNode): Promise<void
   await waitForMediaPaintContentReady(root);
   await waitForShadersReady(root);
   await waitForLayerEffectsReady(root);
+  await waitForShadersComplete(root);
   refreshCroppedImages(root);
 }
 
 /** Rebuilds Canvas state between changed frames for repeatable non-realtime seeks. */
 export function setLottieDeterministicRendering(root: ParentNode, enabled: boolean): void {
+  setTickerDeterministicRendering(root, enabled);
   for (const mounted of mountedLottiesWithin(root)) {
     if (enabled && !mounted.deterministic && mounted.ready) {
       const replacement = remountMountedLottie(mounted);
@@ -507,6 +524,7 @@ export function findFittedFontSize(options: {
 
 /** Disconnects text-fitting observation before a renderer discards a content host. */
 export function disposeElementContent(container: HTMLElement): void {
+  disposeTicker(container);
   disposeTextCrawl(container);
   disposeCroppedImage(container);
   if (typeof container.querySelectorAll === 'function') {
@@ -634,6 +652,10 @@ export function renderElementContent(
   if (options.frameRate !== undefined) {
     container.dataset.ografFrameRate = String(Math.max(1, options.frameRate));
   }
+  if (element.type === 'ticker' && updateTicker(container, element, options)) {
+    container.dataset.ografRenderedElement = JSON.stringify(element);
+    return;
+  }
   if (element.type === 'chart' && updateMountedChart(container, element, options)) {
     container.dataset.ografRenderedElement = JSON.stringify(element);
     return;
@@ -687,6 +709,17 @@ export function renderElementContent(
     });
   } else
     switch (element.type) {
+      case 'ticker': {
+        mountTicker(container, element, options, {
+          render: (host, item, itemOptions) =>
+            renderElementContent(host, item, frameIndex, itemOptions),
+          renderAtTime: renderAnimatedElementAtTime,
+          ready: waitForElementContentReady,
+          dispose: disposeElementContent,
+          deterministic: setLottieDeterministicRendering,
+        });
+        break;
+      }
       case 'shader': {
         mountShader(container, element, options.shaderBackingSize);
         break;
@@ -1278,6 +1311,10 @@ export function renderAnimatedElementAtTime(
   elapsedMs: number,
   options: { playing?: boolean; chartMarkFrame?: number } = {},
 ): void {
+  if (element.type === 'ticker') {
+    renderTickerAtTime(container, element, elapsedMs, options);
+    return;
+  }
   if (element.type === 'chart' && options.chartMarkFrame !== undefined)
     setChartMarkAnimationFrame(container, options.chartMarkFrame);
   if (element.type === 'text' && element.clock) {

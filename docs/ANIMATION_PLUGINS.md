@@ -6,7 +6,9 @@ normal editable property tracks. Chart renderer plugins remain a separate plugin
 
 ## Use a pack
 
-1. Open **Plugins → Add plugin…** and select an `.ogsplugin.zip`.
+Broadcast Motion is included with Studio and enabled on fresh installations. To add another pack:
+
+1. Open **File → Preferences → OGraf Studio → Plugins → Add plugin…** and select an `.ogsplugin.zip`.
 2. Review its type, publisher, version and declared license, then install it.
 3. Select objects, open **Plugins**, choose **Animation** and select the pack's card and version. **Animate In/Out → Plugins…** is also available in Properties.
 4. Choose a template card, then set the side, duration and numeric controls in **Animation Settings** on the right and **Apply**. One application is one

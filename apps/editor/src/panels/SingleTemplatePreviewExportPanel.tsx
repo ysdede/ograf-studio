@@ -1,6 +1,5 @@
 import { useEditorWindow } from '../layout/EditorWindow';
 import { PropertyRow } from '../components/PropertyRow';
-import { ColorInput } from '../components/ColorInput';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { OgrafLogo } from '../components/OgrafLogo';
 import { TemplateSaveDialog } from '../components/TemplateSaveDialog';
@@ -14,7 +13,12 @@ import {
   type ExportProfileMode,
 } from '@ograf-editor/codegen';
 import { registerGraphicElement } from '@ograf-editor/ograf-runtime';
-import type { Graphic, RenderType, ScheduledAction } from '@ograf-editor/ograf-types';
+import type {
+  CompiledGraphicDescriptor,
+  Graphic,
+  RenderType,
+  ScheduledAction,
+} from '@ograf-editor/ograf-types';
 import { validateManifest } from '@ograf-editor/validation';
 import {
   computeKeyframeFrames,
@@ -22,11 +26,14 @@ import {
   hasElementMediaPaint,
   runBroadcastQa,
   type BroadcastQaIssue,
-  type FieldDefinition,
   type Project,
 } from '@ograf-editor/scene-model';
 import { useActiveComposition, useProjectStore } from '../state/projectStore';
 import { useProjectSetStore } from '../state/projectSetStore';
+import { useWorkspaceStore } from '../state/workspaceStore';
+import { useTimelineStore } from '../state/timelineStore';
+import { useEditorPreviewSourceStore } from '../state/editorPreviewSourceStore';
+import { installEditorPreviewMirror } from '../canvas/editorPreviewMirror';
 import { activateAdjacentProjectSetTemplate } from '../state/projectSetSession';
 import { useTestDataStore, type TestValue } from '../state/testDataStore';
 import {
@@ -43,11 +50,11 @@ import { useFitZoom } from '../canvas/useFitZoom';
 import { transparencyCheckerboardStyle } from '../canvas/compositionBackground';
 import {
   resolvePreviewDataRecord,
-  resolvePreviewFormValue,
   resolvePreviewDataFormSession,
   type PreviewDataFormSession,
 } from '../state/previewData';
 import { canReusePreviewForShaderParameters } from '../state/shaderPreviewReuse';
+import { canReusePreviewForTickerElements } from '../state/tickerPreviewReuse';
 import {
   enterPreviewFullscreen,
   installPreviewShortcuts,
@@ -67,12 +74,19 @@ import {
 } from '../state/behaviorPreviewStore';
 import { measureAgentText } from '../state/agentCapture';
 import { Panel } from './Panel';
-import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls';
+import { PreviewDataFields } from './PreviewDataFields';
+import { PreviewPlayoutControls } from './PreviewPlayoutControls';
+import {
+  publishPlayoutControls,
+  unregisterPlayoutControls,
+  type PlayoutControlsSession,
+} from '../state/playoutControlsStore';
 import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import { didFinishPreviewEdit } from './previewControlsInteraction';
 import { PreviewError } from './PreviewError';
+import { useTickerUpdateStatuses } from './useTickerUpdateStatuses';
 import { resolveSourceOverlayGeometry } from './sourceOverlay';
 import { mediaCompatibleExportProfile, mediaCompatibleRenderType } from './mediaExportProfile';
 import './PreviewExportPanel.css';
@@ -84,6 +98,11 @@ interface LogEntry {
   resultSummary: string;
   isError: boolean;
 }
+
+type TickerPreviewGraphic = HTMLElement &
+  Graphic & {
+    updateTickerElements?: (descriptor: CompiledGraphicDescriptor) => boolean;
+  };
 
 interface ScheduleRow {
   id: number;
@@ -112,129 +131,6 @@ function successful(result: unknown): boolean {
   );
 }
 
-function StructuredPreviewValue({
-  fieldKey,
-  type,
-  value,
-  onValidChange,
-}: {
-  fieldKey: string;
-  type: 'array' | 'object';
-  value: TestValue;
-  onValidChange: (value: TestValue) => void;
-}) {
-  const [draft, setDraft] = useState(() => JSON.stringify(value, null, 2));
-  const [error, setError] = useState('');
-  const lastEmitted = useRef(JSON.stringify(value));
-
-  useEffect(() => {
-    const incoming = JSON.stringify(value);
-    if (incoming === lastEmitted.current) return;
-    setDraft(JSON.stringify(value, null, 2));
-    setError('');
-    lastEmitted.current = incoming;
-  }, [value]);
-
-  return (
-    <div className="preview-json-field">
-      <textarea
-        aria-label={`${fieldKey} JSON`}
-        aria-invalid={Boolean(error)}
-        rows={6}
-        spellCheck={false}
-        value={draft}
-        onChange={(event) => {
-          const next = event.target.value;
-          setDraft(next);
-          try {
-            const parsed: unknown = JSON.parse(next);
-            if (
-              type === 'array'
-                ? !Array.isArray(parsed)
-                : !parsed || typeof parsed !== 'object' || Array.isArray(parsed)
-            )
-              throw new Error(`Enter a JSON ${type}.`);
-            lastEmitted.current = JSON.stringify(parsed);
-            onValidChange(parsed as TestValue);
-            setError('');
-          } catch (reason) {
-            setError(reason instanceof Error ? reason.message : `Enter a JSON ${type}.`);
-          }
-        }}
-      />
-      {error && <span role="alert">{error}</span>}
-    </div>
-  );
-}
-
-export function PreviewDataFields({
-  fields,
-  values,
-  onChange,
-}: {
-  fields: FieldDefinition[];
-  values: Record<string, TestValue>;
-  onChange: (key: string, value: TestValue) => void;
-}) {
-  return (
-    <div className="preview-data-form">
-      {fields.map((field) => (
-        <PropertyRow
-          help={`${field.description ? field.description + ' ' : ''}Changes to ${field.key} update the preview automatically without changing its saved default.`}
-          key={field.id}
-          className="preview-data-row"
-        >
-          <span>{field.label || field.key}</span>
-          {field.type === 'array' ||
-          field.type === 'object' ||
-          field.type === 'gradient' ||
-          field.type === 'select-multiple' ? (
-            <StructuredPreviewValue
-              fieldKey={field.key}
-              type={field.type === 'array' || field.type === 'select-multiple' ? 'array' : 'object'}
-              value={values[field.key] ?? field.defaultValue}
-              onValidChange={(value) => onChange(field.key, value)}
-            />
-          ) : field.type === 'boolean' ? (
-            <input
-              type="checkbox"
-              aria-label={field.label || field.key}
-              checked={resolvePreviewFormValue(field, values[field.key]) === true}
-              onChange={(event) => onChange(field.key, event.currentTarget.checked)}
-            />
-          ) : field.type === 'color' ? (
-            <ColorInput
-              label={field.label || field.key}
-              value={String(values[field.key] ?? field.defaultValue ?? '#000000')}
-              alpha={field.generatedShaderParameter?.glslType === 'vec4'}
-              onChange={(value) => onChange(field.key, value)}
-            />
-          ) : field.type === 'select' ? (
-            <select
-              aria-label={field.label || field.key}
-              value={String(values[field.key] ?? field.defaultValue)}
-              onChange={(event) => onChange(field.key, event.target.value)}
-            >
-              {field.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type="text"
-              aria-label={field.label || field.key}
-              value={String(values[field.key] ?? '')}
-              onChange={(event) => onChange(field.key, event.target.value)}
-            />
-          )}
-        </PropertyRow>
-      ))}
-    </div>
-  );
-}
-
 export function SingleTemplatePreviewExportPanel() {
   const { window, document: ownerDocument } = useEditorWindow();
   const project = useProjectStore((s) => s.project);
@@ -244,12 +140,23 @@ export function SingleTemplatePreviewExportPanel() {
     projectSet?.templates.findIndex((template) => template.id === activeTemplateId) ?? -1;
   const templateCount = projectSet?.templates.length ?? 0;
   const composition = useActiveComposition();
+  const syncEditorPreview = useWorkspaceStore((state) => state.editorPreferences.syncEditorPreview);
+  const editorSource = useEditorPreviewSourceStore((state) =>
+    syncEditorPreview ? state.source : null,
+  );
+  const matchingEditorSource =
+    editorSource?.projectId === project.id && editorSource.compositionId === composition.id
+      ? editorSource
+      : null;
   const needsRulePlayoutPreview = project.compositions.some(hasRulePlayoutActions);
   const behavior = useBehaviorPreviewStore();
-  const behaviorActive = Boolean(behavior.requestId);
-  const output = behaviorActive
-    ? { width: behavior.width, height: behavior.height }
-    : getCompositionOutputRect(composition);
+  const behaviorActive = !syncEditorPreview && Boolean(behavior.requestId);
+  const output =
+    syncEditorPreview && matchingEditorSource
+      ? matchingEditorSource.output
+      : behaviorActive
+        ? { width: behavior.width, height: behavior.height }
+        : getCompositionOutputRect(composition);
   const testValues = useTestDataStore((s) => s.values);
   const previewFields = behaviorActive ? behavior.dataFields : composition.dataFields;
   const previewDefaults = useMemo(
@@ -300,7 +207,12 @@ export function SingleTemplatePreviewExportPanel() {
     }
   };
   const containerRef = useRef<HTMLDivElement>(null);
-  const graphicRef = useRef<(HTMLElement & Graphic) | null>(null);
+  const graphicRef = useRef<TickerPreviewGraphic | null>(null);
+  const pendingTickerDescriptor = useRef<{
+    graphic: TickerPreviewGraphic;
+    descriptor: CompiledGraphicDescriptor;
+  } | null>(null);
+  const [, requestTickerPreviewRebuild] = useState(0);
   const transportCallsRef = useRef(new Map<HTMLElement & Graphic, number>());
   const zoom = useFitZoom(
     viewportRef,
@@ -314,10 +226,16 @@ export function SingleTemplatePreviewExportPanel() {
   const [nativeCurrentStep, setCurrentStep] = useState<number | undefined>();
   const [renderType, setRenderType] = useState<RenderType>('realtime');
   const [nativePreviewLoaded, setIsPreviewLoaded] = useState(false);
-  const currentStep = behaviorActive ? behavior.currentStep : nativeCurrentStep;
-  const isPreviewLoaded = behaviorActive
-    ? Boolean(behavior.snapshot?.loaded && !behavior.loading)
-    : nativePreviewLoaded;
+  const currentStep = syncEditorPreview
+    ? undefined
+    : behaviorActive
+      ? behavior.currentStep
+      : nativeCurrentStep;
+  const isPreviewLoaded = syncEditorPreview
+    ? Boolean(matchingEditorSource)
+    : behaviorActive
+      ? Boolean(behavior.snapshot?.loaded && !behavior.loading)
+      : nativePreviewLoaded;
   const canControlPreview = isPreviewLoaded && (!behaviorActive || !behavior.busy);
   const dataSessionKey = JSON.stringify([
     activeTemplateId,
@@ -332,23 +250,36 @@ export function SingleTemplatePreviewExportPanel() {
     dataSessionKey,
     previewFields,
     previewDefaults,
+    composition,
   );
   // Reset synchronously so the new graphic's initial load cannot receive the old template's data.
   if (resolvedDataSession !== dataSession) setDataSession(resolvedDataSession);
-  const dataForm = resolvedDataSession.values;
+  const dataForm = syncEditorPreview
+    ? resolvePreviewDataFormSession(null, dataSessionKey, previewFields, testValues, composition)
+        .values
+    : resolvedDataSession.values;
   const updateDataField = useCallback(
     (key: string, value: TestValue) => {
+      if (syncEditorPreview) {
+        const field = composition.dataFields.find((candidate) => candidate.key === key);
+        if (field)
+          useTestDataStore
+            .getState()
+            .setValue(field.id, value, composition.layers, composition.dataFields);
+        return;
+      }
       setDataSession((previous) => {
         const current = resolvePreviewDataFormSession(
           previous,
           dataSessionKey,
           previewFields,
           previewDefaults,
+          composition,
         );
         return { ...current, values: { ...current.values, [key]: value } };
       });
     },
-    [dataSessionKey, previewFields, previewDefaults],
+    [syncEditorPreview, composition, dataSessionKey, previewFields, previewDefaults],
   );
   const [exportStatus, setExportStatus] = useState('');
   const [isExporting, setIsExporting] = useState(false);
@@ -427,15 +358,24 @@ export function SingleTemplatePreviewExportPanel() {
   });
   if (previewDescriptorRef.current.latest !== descriptor) {
     const previous = previewDescriptorRef.current;
+    const tickerPatch =
+      nativePreviewLoaded &&
+      !syncEditorPreview &&
+      !behaviorActive &&
+      graphicRef.current?.updateTickerElements &&
+      canReusePreviewForTickerElements(previous.latest, descriptor);
     // Parameter patches retain lifecycle-array identity in the store. Loading another document
     // (even one with the same IDs) supplies fresh arrays and must start a fresh preview session.
     if (
       previous.projectId !== project.id ||
       previous.compositionId !== composition.id ||
       previous.keyframes !== composition.keyframes ||
-      !canReusePreviewForShaderParameters(previous.latest, descriptor)
+      (!tickerPatch && !canReusePreviewForShaderParameters(previous.latest, descriptor))
     ) {
       previewDescriptorRef.current.mounted = descriptor;
+      pendingTickerDescriptor.current = null;
+    } else if (tickerPatch && graphicRef.current) {
+      pendingTickerDescriptor.current = { graphic: graphicRef.current, descriptor };
     }
     previewDescriptorRef.current.latest = descriptor;
     previewDescriptorRef.current.projectId = project.id;
@@ -443,6 +383,10 @@ export function SingleTemplatePreviewExportPanel() {
     previewDescriptorRef.current.keyframes = composition.keyframes;
   }
   const previewDescriptor = previewDescriptorRef.current.mounted;
+  const tickerUpdates = useTickerUpdateStatuses(
+    syncEditorPreview ? (matchingEditorSource?.root ?? null) : viewportRef,
+    behaviorActive ? behavior.requestId : previewDescriptor,
+  );
   const previewData = useMemo(
     () => resolvePreviewDataRecord({ ...composition, dataFields: previewFields }, dataForm),
     [composition, previewFields, dataForm],
@@ -508,18 +452,67 @@ export function SingleTemplatePreviewExportPanel() {
   );
 
   useLayoutEffect(() => {
+    const pending = pendingTickerDescriptor.current;
+    if (!pending || pending.graphic !== graphicRef.current) return;
+    pendingTickerDescriptor.current = null;
+    if (pending.graphic.updateTickerElements?.(pending.descriptor)) return;
+    // Older or not-yet-loaded runtimes can still use the existing full preparation path.
+    previewDescriptorRef.current.mounted = pending.descriptor;
+    requestTickerPreviewRebuild((revision) => revision + 1);
+  }, [descriptor]);
+
+  useLayoutEffect(() => {
     if (behaviorActive && containerRef.current)
       return attachBehaviorPreviewViewport(containerRef.current);
   }, [behaviorActive, ownerDocument]);
 
   useLayoutEffect(() => {
-    if (!behavior.requestId) return;
+    const container = containerRef.current;
+    if (!syncEditorPreview || !container) return;
+    setFullscreenError('');
+    arrowLandingRef.current = null;
+    container.replaceChildren();
+    if (!matchingEditorSource) return;
+    const mirror = container.ownerDocument.createElement('div');
+    mirror.className = 'editor-preview-mirror';
+    Object.assign(mirror.style, {
+      position: 'absolute',
+      left: `${-matchingEditorSource.output.x}px`,
+      top: `${-matchingEditorSource.output.y}px`,
+      width: `${composition.width}px`,
+      height: `${composition.height}px`,
+    });
+    container.appendChild(mirror);
+    let dispose: () => void;
+    try {
+      dispose = installEditorPreviewMirror(matchingEditorSource.root, mirror);
+    } catch (cause) {
+      mirror.remove();
+      setFullscreenError(
+        cause instanceof Error ? cause.message : 'Unable to mirror the editor output.',
+      );
+      return;
+    }
+    return () => {
+      dispose();
+      mirror.remove();
+    };
+  }, [
+    syncEditorPreview,
+    matchingEditorSource,
+    composition.width,
+    composition.height,
+    ownerDocument,
+  ]);
+
+  useLayoutEffect(() => {
+    if (syncEditorPreview || !behavior.requestId) return;
     const section = viewportRef.current?.closest('details');
     if (section && !section.open) {
       section.querySelector<HTMLElement>('summary')?.click();
       section.open = true;
     }
-  }, [behavior.requestId]);
+  }, [syncEditorPreview, behavior.requestId]);
 
   // A new coordinated request has already loaded its own initial data. Only subsequent edits
   // should issue an update; replaying IN must not immediately trigger a second animation.
@@ -538,6 +531,7 @@ export function SingleTemplatePreviewExportPanel() {
   // the instance keeps its current Step, content clock and GPU resources while a control moves.
   // Source, bindings, backing and other structural authoring edits still create a fresh preview.
   useEffect(() => {
+    if (syncEditorPreview) return;
     if (behaviorActive) {
       setIsPreviewLoaded(false);
       setLog([]);
@@ -645,6 +639,7 @@ export function SingleTemplatePreviewExportPanel() {
       el.remove();
     };
   }, [
+    syncEditorPreview,
     behaviorActive,
     needsRulePlayoutPreview,
     activeTemplateId,
@@ -664,6 +659,7 @@ export function SingleTemplatePreviewExportPanel() {
   }, [project, composition, exportProfileId]);
 
   useEffect(() => {
+    if (syncEditorPreview) return;
     if (!canControlPreview) return;
     if (!behaviorActive && needsRulePlayoutPreview) return;
     const signature = JSON.stringify(previewData);
@@ -687,6 +683,7 @@ export function SingleTemplatePreviewExportPanel() {
 
     return () => window.clearTimeout(timeout);
   }, [
+    syncEditorPreview,
     call,
     canControlPreview,
     behaviorActive,
@@ -698,6 +695,12 @@ export function SingleTemplatePreviewExportPanel() {
 
   const handlePlayAction = useCallback(
     (params: { delta?: number; goto?: number }) => {
+      if (syncEditorPreview) {
+        const timeline = useTimelineStore.getState();
+        if (timeline.isPlaying) timeline.controller?.pause();
+        else timeline.controller?.play();
+        return;
+      }
       if (behaviorActive) {
         if (!canControlPreview) return;
         void (
@@ -720,11 +723,25 @@ export function SingleTemplatePreviewExportPanel() {
         return result;
       });
     },
-    [behaviorActive, needsRulePlayoutPreview, canControlPreview, currentStep, call],
+    [
+      syncEditorPreview,
+      behaviorActive,
+      needsRulePlayoutPreview,
+      canControlPreview,
+      currentStep,
+      call,
+    ],
   );
 
   const handleArrowNavigation = useCallback(
     (delta: -1 | 1) => {
+      if (syncEditorPreview) {
+        const timeline = useTimelineStore.getState();
+        timeline.controller?.seek(
+          Math.max(0, Math.min(timeline.durationFrames, timeline.currentFrame + delta)),
+        );
+        return;
+      }
       const graphic = graphicRef.current;
       if (
         (!behaviorActive && !graphic && !needsRulePlayoutPreview) ||
@@ -755,6 +772,7 @@ export function SingleTemplatePreviewExportPanel() {
       }
     },
     [
+      syncEditorPreview,
       behaviorActive,
       needsRulePlayoutPreview,
       currentStep,
@@ -777,18 +795,18 @@ export function SingleTemplatePreviewExportPanel() {
     }
     try {
       await enterPreviewFullscreen(viewport);
-      if (!behaviorActive && needsRulePlayoutPreview)
+      if (!syncEditorPreview && !behaviorActive && needsRulePlayoutPreview)
         await requestRulePlayoutPreview({ autoplay: false, data: latestPreviewDataRef.current });
     } catch (error: unknown) {
       setFullscreenError(error instanceof Error ? error.message : 'Unable to enter fullscreen.');
       throw error;
     }
-  }, [behaviorActive, needsRulePlayoutPreview]);
+  }, [syncEditorPreview, behaviorActive, needsRulePlayoutPreview]);
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    return registerPreviewPresentation({ enter: handleFullscreen, viewport });
+    return registerPreviewPresentation({ enter: handleFullscreen, viewport, ownerDocument });
   }, [handleFullscreen, ownerDocument]);
 
   const toggleFullscreenData = useCallback(() => {
@@ -863,6 +881,10 @@ export function SingleTemplatePreviewExportPanel() {
   ]);
 
   const handleStop = () => {
+    if (syncEditorPreview) {
+      useTimelineStore.getState().controller?.stop();
+      return;
+    }
     if (behaviorActive) {
       if (canControlPreview) void outBehaviorPreview().catch(() => undefined);
       return;
@@ -878,6 +900,50 @@ export function SingleTemplatePreviewExportPanel() {
     const params = { id: actionId, payload: {} };
     void call('customAction', params, (g) => g.customAction(params));
   };
+
+  const playoutControls: PlayoutControlsSession = {
+    tickerUpdates,
+    editorSynchronized: syncEditorPreview,
+    templateName: projectSet?.templates[templateIndex]?.name ?? project.name,
+    templateIndex,
+    templateCount,
+    currentStep,
+    stepCount: previewStepCount,
+    ready: canControlPreview,
+    loading: !isPreviewLoaded,
+    error: fullscreenError || (behaviorActive ? (behavior.error ?? '') : ''),
+    behaviorActive,
+    behaviorLabel: behavior.label ?? '',
+    projectSet,
+    activeTemplateId,
+    dataTemplateId: behaviorActive ? behavior.sourceTemplateId : activeTemplateId,
+    dataTemplateName:
+      projectSet?.templates.find((template) => template.id === behavior.sourceTemplateId)?.name ??
+      project.name,
+    data: previewData,
+    fields: previewFields,
+    values: dataForm,
+    customActions: syncEditorPreview ? [] : descriptor.customActions,
+    changeTemplate,
+    play: handlePlayAction,
+    out: handleStop,
+    customAction: handleCustomAction,
+    updateData: updateDataField,
+    navigate: handleArrowNavigation,
+    canNavigate: () =>
+      canControlPreview &&
+      !arrowLandingRef.current &&
+      !transportCallsRef.current.has(graphicRef.current!),
+  };
+  const controlsOwner = useRef({});
+  // Publish after commit so every control view observes the same settled preview state.
+  useLayoutEffect(() => {
+    publishPlayoutControls(controlsOwner.current, playoutControls);
+  });
+  useLayoutEffect(() => {
+    const owner = controlsOwner.current;
+    return () => unregisterPlayoutControls(owner);
+  }, []);
 
   const addScheduleRow = () => {
     setScheduleRows((prev) => [
@@ -1048,7 +1114,11 @@ export function SingleTemplatePreviewExportPanel() {
             className="preview-stage-wrap"
             ref={viewportRef}
             tabIndex={0}
-            aria-label="Graphic preview. In fullscreen, right-click for controls at the pointer. Left/Right: steps, then templates. Space: next lifecycle step. D: show or hide controls. Escape: exit fullscreen."
+            aria-label={
+              syncEditorPreview
+                ? 'Graphic preview synced to editor. Left/Right: editor frames. Space: play or pause the editor Timeline. In fullscreen, right-click or D for controls. Escape: exit fullscreen.'
+                : 'Graphic preview. In fullscreen, right-click for controls at the pointer. Left/Right: steps, then templates. Space: next lifecycle step. D: show or hide controls. Escape: exit fullscreen.'
+            }
             onMouseDown={(event) => {
               if (
                 event.button === 0 &&
@@ -1073,7 +1143,7 @@ export function SingleTemplatePreviewExportPanel() {
                     : undefined),
                 }}
               />
-              {!behaviorActive && comparisonAsset && (
+              {!syncEditorPreview && !behaviorActive && comparisonAsset && (
                 <img
                   className="preview-source-overlay"
                   src={comparisonAsset.dataUri}
@@ -1112,94 +1182,15 @@ export function SingleTemplatePreviewExportPanel() {
               <div className="preview-popup-body">
                 <div className="preview-fullscreen-data-heading">
                   <PreviewControlsDragHandle position={controlsPosition} />
-                  <span className="preview-step-indicator" aria-live="polite">
-                    {currentStep === undefined
-                      ? 'Off air'
-                      : `Step ${currentStep + 1} of ${previewStepCount}`}
-                  </span>
-                </div>
-                <div className="preview-controls-row">
-                  {templateCount > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        aria-label="Previous template"
-                        title="Previous template"
-                        disabled={templateIndex <= 0}
-                        onClick={() => changeTemplate(-1)}
-                      >
-                        ←
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Next template"
-                        title="Next template"
-                        disabled={templateIndex >= templateCount - 1}
-                        onClick={() => changeTemplate(1)}
-                      >
-                        →
-                      </button>
-                    </>
+                  {!syncEditorPreview && (
+                    <span className="preview-step-indicator" aria-live="polite">
+                      {currentStep === undefined
+                        ? 'Off air'
+                        : `Step ${currentStep + 1} of ${previewStepCount}`}
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => handlePlayAction({ delta: -1 })}
-                    disabled={!canControlPreview || currentStep === undefined}
-                    title="Go back one step"
-                  >
-                    ⏮ Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePlayAction({ delta: 1 })}
-                    disabled={!canControlPreview}
-                  >
-                    {currentStep === undefined ? 'Take In ▶' : 'Next ⏭'}
-                  </button>
-                  <button type="button" onClick={handleStop} disabled={!canControlPreview}>
-                    Take Out
-                  </button>
                 </div>
-                {behaviorActive && <p className="preview-fullscreen-data-note">{behavior.label}</p>}
-                <PreviewTransitionLogicControls
-                  projectSet={projectSet}
-                  activeTemplateId={activeTemplateId}
-                  dataTemplateId={behaviorActive ? behavior.sourceTemplateId : activeTemplateId}
-                  data={previewData}
-                />
-                {behaviorActive && previewFields.length > 0 && (
-                  <h4 className="preview-controls-data-heading">
-                    Data ·{' '}
-                    {projectSet?.templates.find(
-                      (template) => template.id === behavior.sourceTemplateId,
-                    )?.name ?? project.name}
-                  </h4>
-                )}
-                {previewFields.length > 0 ? (
-                  <PreviewDataFields
-                    fields={previewFields}
-                    values={dataForm}
-                    onChange={updateDataField}
-                  />
-                ) : (
-                  <p className="preview-fullscreen-data-note">
-                    This template has no exposed data fields.
-                  </p>
-                )}
-                {!behaviorActive && descriptor.customActions.length > 0 && (
-                  <div className="preview-controls-row" aria-label="Custom actions">
-                    {descriptor.customActions.map((action) => (
-                      <button
-                        key={action.id}
-                        type="button"
-                        disabled={!canControlPreview}
-                        onClick={() => handleCustomAction(action.id)}
-                      >
-                        {action.name || action.id}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <PreviewPlayoutControls session={playoutControls} />
                 <p className="preview-fullscreen-data-note">
                   Right-click for controls · Drag to move · D toggles · Escape exits.
                 </p>
@@ -1225,230 +1216,252 @@ export function SingleTemplatePreviewExportPanel() {
           )}
 
           <div className="preview-controls">
-            {behaviorActive && (
-              <div className="preview-behavior-status">
-                <span role="status">
-                  {behavior.loading ? 'Preparing combined preview…' : behavior.label}
-                </span>
+            {syncEditorPreview ? (
+              <>
                 <button
                   type="button"
-                  disabled={behavior.loading || behavior.busy}
-                  onClick={() =>
-                    void replayBehaviorPreview().catch((cause) =>
-                      setFullscreenError(cause instanceof Error ? cause.message : String(cause)),
-                    )
-                  }
-                  title="Replay this behavior using the latest draft and template edits"
+                  onClick={() => void handleFullscreen().catch(() => undefined)}
                 >
-                  Replay
+                  Fullscreen
                 </button>
-                <button
-                  type="button"
-                  onClick={clearBehaviorPreview}
-                  title="Close behavior preview"
-                  aria-label="Close behavior preview"
-                >
-                  ×
-                </button>
-                {behavior.sourceChanged && <small>The design changed. Replay to refresh.</small>}
-                {behavior.error && <PreviewError message={behavior.error} />}
-              </div>
-            )}
-            {templateCount > 1 && (
-              <div className="preview-template-navigation" aria-label="Template navigation">
-                <button
-                  type="button"
-                  aria-label="Previous template"
-                  disabled={templateIndex <= 0}
-                  title="Previous template"
-                  onClick={() => changeTemplate(-1)}
-                >
-                  ←
-                </button>
-                <span title={projectSet?.templates[templateIndex]?.name}>
-                  {projectSet?.templates[templateIndex]?.name ?? project.name}
-                </span>
-                <small>
-                  {templateIndex + 1}/{templateCount}
-                </small>
-                <button
-                  type="button"
-                  aria-label="Next template"
-                  disabled={templateIndex >= templateCount - 1}
-                  title="Next template"
-                  onClick={() => changeTemplate(1)}
-                >
-                  →
-                </button>
-              </div>
-            )}
-            <div className="preview-controls-row">
-              <button
-                type="button"
-                title="Show this template's lifecycle preview fullscreen"
-                onClick={() => void handleFullscreen().catch(() => undefined)}
-              >
-                Fullscreen
-              </button>
-              <select
-                aria-label="Playback mode"
-                title="Live plays like a playout server. Rendered steps through time exactly, like a video renderer."
-                value={behaviorActive ? 'realtime' : renderType}
-                disabled={behaviorActive}
-                onChange={(e) => setRenderType(e.target.value as RenderType)}
-              >
-                <option value="realtime">Live</option>
-                <option value="non-realtime" disabled={usesMediaPaint}>
-                  Rendered
-                </option>
-              </select>
-              <button
-                type="button"
-                onClick={() => handlePlayAction({ delta: -1 })}
-                disabled={!canControlPreview || currentStep === undefined}
-                title="Go back one step"
-              >
-                {'⏮ Back'}
-              </button>
-              <span className="preview-step-indicator">
-                {currentStep === undefined
-                  ? 'Off air'
-                  : `On air · step ${currentStep + 1} of ${previewStepCount}`}
-              </span>
-              <button
-                type="button"
-                onClick={() => handlePlayAction({ delta: 1 })}
-                disabled={!canControlPreview}
-                title={
-                  currentStep === undefined
-                    ? 'Play the graphic in'
-                    : 'Continue to the next step, or out after the last one'
-                }
-              >
-                {currentStep === undefined ? 'Take In ▶' : 'Next ⏭'}
-              </button>
-              <button type="button" onClick={handleStop} disabled={!canControlPreview}>
-                Take Out
-              </button>
-            </div>
-
-            {!behaviorActive && renderType === 'non-realtime' && (
-              <details className="preview-developer">
-                <summary>Developer · scheduled actions</summary>
-                <div className="preview-schedule">
-                  <div className="preview-controls-row">
-                    <span className="preview-step-indicator">goToTime</span>
-                    <input
-                      type="number"
-                      className="preview-schedule-timestamp"
-                      value={scrubTimestamp}
-                      onChange={(e) => setScrubTimestamp(Number(e.target.value))}
-                    />
-                    <span className="preview-step-indicator">ms</span>
-                    <button type="button" onClick={handleGoToTime}>
-                      Go to time
-                    </button>
-                  </div>
-
-                  {scheduleRows.map((row) => (
-                    <div key={row.id} className="preview-schedule-row">
-                      <input
-                        type="number"
-                        className="preview-schedule-timestamp"
-                        value={row.timestamp}
-                        onChange={(e) =>
-                          updateScheduleRow(row.id, { timestamp: Number(e.target.value) })
-                        }
-                      />
-                      <span className="preview-step-indicator">ms</span>
-                      <select
-                        value={row.actionType}
-                        onChange={(e) => {
-                          const actionType = e.target.value as ScheduledAction['action']['type'];
-                          updateScheduleRow(row.id, {
-                            actionType,
-                            paramsJson: DEFAULT_SCHEDULE_PARAMS_JSON[actionType],
-                          });
-                        }}
-                      >
-                        <option value="updateAction">updateAction</option>
-                        <option value="playAction">playAction</option>
-                        <option value="stopAction">stopAction</option>
-                        <option value="customAction">customAction</option>
-                      </select>
-                      <input
-                        type="text"
-                        className="preview-schedule-params"
-                        value={row.paramsJson}
-                        onChange={(e) => updateScheduleRow(row.id, { paramsJson: e.target.value })}
-                      />
-                      <button type="button" onClick={() => removeScheduleRow(row.id)}>
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-
-                  <div className="preview-controls-row">
-                    <button type="button" onClick={addScheduleRow}>
-                      + Schedule row
-                    </button>
-                    <button type="button" onClick={handleSendSchedule}>
-                      Send setActionsSchedule
-                    </button>
-                  </div>
-                </div>
-              </details>
-            )}
-
-            {previewFields.length > 0 && (
-              <PreviewDataFields
-                fields={previewFields}
-                values={dataForm}
-                onChange={updateDataField}
-              />
-            )}
-
-            {!behaviorActive && descriptor.customActions.length > 0 && (
-              <div className="preview-controls-row">
-                {descriptor.customActions.map((action) => (
-                  <button
-                    key={action.id}
-                    type="button"
-                    disabled={!canControlPreview}
-                    onClick={() => handleCustomAction(action.id)}
-                  >
-                    {action.name || action.id}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <details className="preview-developer">
-              <summary>
-                Developer · call log
-                {log.some((entry) => entry.isError) ? (
-                  <span className="preview-developer-error"> · error</span>
-                ) : null}
-              </summary>
-              <div className="preview-log">
-                {log.length === 0 ? (
-                  <p className="panel-placeholder">
-                    OGraf calls from the buttons above, with their data and results, appear here.
-                  </p>
-                ) : (
-                  log.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className={`preview-log-entry${entry.isError ? ' error' : ''}`}
+                <PreviewPlayoutControls session={playoutControls} showStatus />
+              </>
+            ) : (
+              <>
+                {behaviorActive && (
+                  <div className="preview-behavior-status">
+                    <span role="status">
+                      {behavior.loading ? 'Preparing combined preview…' : behavior.label}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={behavior.loading || behavior.busy}
+                      onClick={() =>
+                        void replayBehaviorPreview().catch((cause) =>
+                          setFullscreenError(
+                            cause instanceof Error ? cause.message : String(cause),
+                          ),
+                        )
+                      }
+                      title="Replay this behavior using the latest draft and template edits"
                     >
-                      <span className="preview-log-method">{entry.method}</span>
-                      <span className="preview-log-params">{entry.paramsSummary}</span>
-                      <span className="preview-log-result">{entry.resultSummary}</span>
-                    </div>
-                  ))
+                      Replay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearBehaviorPreview}
+                      title="Close behavior preview"
+                      aria-label="Close behavior preview"
+                    >
+                      ×
+                    </button>
+                    {behavior.sourceChanged && (
+                      <small>The design changed. Replay to refresh.</small>
+                    )}
+                    {behavior.error && <PreviewError message={behavior.error} />}
+                  </div>
                 )}
-              </div>
-            </details>
+                {templateCount > 1 && (
+                  <div className="preview-template-navigation" aria-label="Template navigation">
+                    <button
+                      type="button"
+                      aria-label="Previous template"
+                      disabled={templateIndex <= 0}
+                      title="Previous template"
+                      onClick={() => changeTemplate(-1)}
+                    >
+                      ←
+                    </button>
+                    <span title={projectSet?.templates[templateIndex]?.name}>
+                      {projectSet?.templates[templateIndex]?.name ?? project.name}
+                    </span>
+                    <small>
+                      {templateIndex + 1}/{templateCount}
+                    </small>
+                    <button
+                      type="button"
+                      aria-label="Next template"
+                      disabled={templateIndex >= templateCount - 1}
+                      title="Next template"
+                      onClick={() => changeTemplate(1)}
+                    >
+                      →
+                    </button>
+                  </div>
+                )}
+                <div className="preview-controls-row">
+                  <button
+                    type="button"
+                    title="Show this template's lifecycle preview fullscreen"
+                    onClick={() => void handleFullscreen().catch(() => undefined)}
+                  >
+                    Fullscreen
+                  </button>
+                  <select
+                    aria-label="Playback mode"
+                    title="Live plays like a playout server. Rendered steps through time exactly, like a video renderer."
+                    value={behaviorActive ? 'realtime' : renderType}
+                    disabled={behaviorActive}
+                    onChange={(e) => setRenderType(e.target.value as RenderType)}
+                  >
+                    <option value="realtime">Live</option>
+                    <option value="non-realtime" disabled={usesMediaPaint}>
+                      Rendered
+                    </option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handlePlayAction({ delta: -1 })}
+                    disabled={!canControlPreview || currentStep === undefined}
+                    title="Go back one step"
+                  >
+                    {'⏮ Back'}
+                  </button>
+                  <span className="preview-step-indicator">
+                    {currentStep === undefined
+                      ? 'Off air'
+                      : `On air · step ${currentStep + 1} of ${previewStepCount}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handlePlayAction({ delta: 1 })}
+                    disabled={!canControlPreview}
+                    title={
+                      currentStep === undefined
+                        ? 'Play the graphic in'
+                        : 'Continue to the next step, or out after the last one'
+                    }
+                  >
+                    {currentStep === undefined ? 'Take In ▶' : 'Next ⏭'}
+                  </button>
+                  <button type="button" onClick={handleStop} disabled={!canControlPreview}>
+                    Take Out
+                  </button>
+                </div>
+
+                {!behaviorActive && renderType === 'non-realtime' && (
+                  <details className="preview-developer">
+                    <summary>Developer · scheduled actions</summary>
+                    <div className="preview-schedule">
+                      <div className="preview-controls-row">
+                        <span className="preview-step-indicator">goToTime</span>
+                        <input
+                          type="number"
+                          className="preview-schedule-timestamp"
+                          value={scrubTimestamp}
+                          onChange={(e) => setScrubTimestamp(Number(e.target.value))}
+                        />
+                        <span className="preview-step-indicator">ms</span>
+                        <button type="button" onClick={handleGoToTime}>
+                          Go to time
+                        </button>
+                      </div>
+
+                      {scheduleRows.map((row) => (
+                        <div key={row.id} className="preview-schedule-row">
+                          <input
+                            type="number"
+                            className="preview-schedule-timestamp"
+                            value={row.timestamp}
+                            onChange={(e) =>
+                              updateScheduleRow(row.id, { timestamp: Number(e.target.value) })
+                            }
+                          />
+                          <span className="preview-step-indicator">ms</span>
+                          <select
+                            value={row.actionType}
+                            onChange={(e) => {
+                              const actionType = e.target
+                                .value as ScheduledAction['action']['type'];
+                              updateScheduleRow(row.id, {
+                                actionType,
+                                paramsJson: DEFAULT_SCHEDULE_PARAMS_JSON[actionType],
+                              });
+                            }}
+                          >
+                            <option value="updateAction">updateAction</option>
+                            <option value="playAction">playAction</option>
+                            <option value="stopAction">stopAction</option>
+                            <option value="customAction">customAction</option>
+                          </select>
+                          <input
+                            type="text"
+                            className="preview-schedule-params"
+                            value={row.paramsJson}
+                            onChange={(e) =>
+                              updateScheduleRow(row.id, { paramsJson: e.target.value })
+                            }
+                          />
+                          <button type="button" onClick={() => removeScheduleRow(row.id)}>
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+
+                      <div className="preview-controls-row">
+                        <button type="button" onClick={addScheduleRow}>
+                          + Schedule row
+                        </button>
+                        <button type="button" onClick={handleSendSchedule}>
+                          Send setActionsSchedule
+                        </button>
+                      </div>
+                    </div>
+                  </details>
+                )}
+
+                {previewFields.length > 0 && (
+                  <PreviewDataFields
+                    fields={previewFields}
+                    values={dataForm}
+                    onChange={updateDataField}
+                  />
+                )}
+
+                {!behaviorActive && descriptor.customActions.length > 0 && (
+                  <div className="preview-controls-row">
+                    {descriptor.customActions.map((action) => (
+                      <button
+                        key={action.id}
+                        type="button"
+                        disabled={!canControlPreview}
+                        onClick={() => handleCustomAction(action.id)}
+                      >
+                        {action.name || action.id}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <details className="preview-developer">
+                  <summary>
+                    Developer · call log
+                    {log.some((entry) => entry.isError) ? (
+                      <span className="preview-developer-error"> · error</span>
+                    ) : null}
+                  </summary>
+                  <div className="preview-log">
+                    {log.length === 0 ? (
+                      <p className="panel-placeholder">
+                        OGraf calls from the buttons above, with their data and results, appear
+                        here.
+                      </p>
+                    ) : (
+                      log.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className={`preview-log-entry${entry.isError ? ' error' : ''}`}
+                        >
+                          <span className="preview-log-method">{entry.method}</span>
+                          <span className="preview-log-params">{entry.paramsSummary}</span>
+                          <span className="preview-log-result">{entry.resultSummary}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </details>
+              </>
+            )}
           </div>
         </CollapsibleSection>
 

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useMovableDialog } from '../components/useMovableDialog';
 import { createShaderRenderer } from '@ograf-editor/ograf-runtime';
 import {
   MAX_SHADER_SOURCE_BYTES,
@@ -61,6 +62,7 @@ function ShaderResourceDialog({
 }) {
   const { document } = useEditorWindow();
   const dialog = useRef<HTMLDialogElement>(null);
+  const move = useMovableDialog(dialog);
   const updateShader = useProjectStore((state) => state.updateShaderResource);
   const createShader = useProjectStore((state) => state.createShaderResource);
   const isNew = request.target === undefined;
@@ -142,6 +144,7 @@ function ShaderResourceDialog({
     <dialog
       ref={dialog}
       className="shader-resource-dialog"
+      {...move.dialogProps}
       aria-labelledby="shader-resource-dialog-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -149,7 +152,7 @@ function ShaderResourceDialog({
       }}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <header className="shader-resource-dialog-header">
+      <header className="shader-resource-dialog-header" {...move.handleProps}>
         {(isNew || resource) && (
           <ShaderLivePreview
             paint={previewPaint}

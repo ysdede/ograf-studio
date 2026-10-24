@@ -334,6 +334,7 @@ function publicSnapshot(): Record<string, unknown> {
     width: state.width,
     height: state.height,
     snapshot,
+    tickerUpdates: structuredClone(runtime?.graphic.getTickerUpdates?.() ?? []),
     dataOmitted,
     states:
       state.definition?.states.map(({ id, name, slotId, templateId }) => ({

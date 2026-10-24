@@ -1346,7 +1346,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       .snapshot()
       .project.compositions[0]!.layers.find((layer) => layer.semantics.role === 'ticker');
     expect(ticker?.element.type === 'text' && ticker.element.crawl).toMatchObject({
-      direction: 'left',
+      direction: 'right',
       gap: 72,
     });
   });
@@ -3324,6 +3324,13 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
             playPlanning: 'whole-selection-preflight-and-resource-preparation-before-output',
             rejectedSelection: 'status-550-with-on-air-selections-unchanged',
           },
+          preparationCache: {
+            scope: 'realtime-pristine-dormant-template-instances-and-shared-probes',
+            maximumInstances: 4,
+            maximumEstimatedBytes: 67_108_864,
+            admission: 'unchanged-take-conditions-and-transition-timing',
+            nonRealtime: 'fresh-deterministic-replay-without-instance-cache',
+          },
           statePresets: {
             minimumDefinitionVersion: 4,
             field: 'state.dataDefaults',
@@ -3347,6 +3354,26 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
     });
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toContain('live editor to be connected');
+  });
+
+  it('advertises asynchronous shader draws and explicit deterministic GPU completion', async () => {
+    const capabilities = await client.callTool({
+      name: 'ograf_get_capabilities',
+      arguments: { sections: ['shaders'] },
+    });
+    expect(capabilities.structuredContent).toMatchObject({
+      paintSchemas: {
+        shader: {
+          runtimeProfile: {
+            frameCompletion: {
+              realtime: 'asynchronous-gpu-submission-without-finish-or-per-draw-error-read',
+              deterministic:
+                'asynchronous-gpu-fence-at-content-readiness-seek-and-capture-boundaries',
+            },
+          },
+        },
+      },
+    });
   });
 
   it('advertises chart mark Paint support with its explicit provider feature requirement', async () => {

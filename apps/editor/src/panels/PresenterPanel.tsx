@@ -22,7 +22,7 @@ import {
   usePresenterStore,
 } from '../state/presenterStore';
 import { Panel } from './Panel';
-import { PreviewDataFields } from './SingleTemplatePreviewExportPanel';
+import { PreviewDataFields } from './PreviewDataFields';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import './PresenterPanel.css';
@@ -166,7 +166,7 @@ export function PresenterPanel() {
   }, [ownerDocument]);
   useLayoutEffect(() => {
     if (viewportRef.current)
-      return registerPreviewPresentation({ viewport: viewportRef.current, enter });
+      return registerPreviewPresentation({ viewport: viewportRef.current, enter, ownerDocument });
   }, [ownerDocument, enter]);
   useEffect(() => {
     pendingRef.current = null;

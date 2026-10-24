@@ -19,12 +19,16 @@ import type {
   TransitionLogicControlData,
   UpdateActionParams,
 } from '@ograf-editor/ograf-types';
+import { filterExposedData } from './dataExposure';
+import { getTickerUpdateStatuses, setTickerOutputActive } from './tickerRendering';
 import {
   clockTimerActionId,
   parseClockTimerActionId,
   remapClockTimerActionId,
   createTransitionLogicSession,
   prepareTransitionLogicDefinition,
+  hasElementMediaPaint,
+  hasElementShaderPaint,
   reduceTransitionLogic,
   sampleTransitionLogic,
   transitionLogicAdmissionError,
@@ -38,6 +42,11 @@ import {
   type TransitionLogicSession,
 } from '@ograf-editor/scene-model';
 import { FramePlayer } from './framePlayer';
+import {
+  PreparedInstanceCache,
+  DEFAULT_PREPARED_INSTANCE_BYTES,
+  DEFAULT_PREPARED_INSTANCE_LIMIT,
+} from './PreparedInstanceCache';
 import { resolvePlayTarget } from './lifecycle';
 import {
   mountTransitionLogicComposition,
@@ -94,6 +103,20 @@ interface PreparedSlotResources {
   snapshot: CoordinatedPreparedSlot;
   mount: TransitionLogicMount | null;
   shared: TransitionLogicMount[];
+}
+interface CachedPreparedInstance {
+  key: string;
+  mount: TransitionLogicMount;
+  estimatedBytes: number;
+  ready: boolean;
+}
+interface WarmCandidate {
+  key: string;
+  estimatedBytes: number;
+  selection: TransitionLogicSelection;
+  sharedInstanceId?: string;
+  data: Record<string, unknown>;
+  descriptor: CompiledGraphicDescriptor;
 }
 interface CoordinatedPlayBatch {
   id: number;
@@ -186,6 +209,18 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   #surface: HTMLDivElement | null = null;
   #player: FramePlayer | null = null;
   #mounts = new Map<string, TransitionLogicMount>();
+  #instanceCache = new PreparedInstanceCache<CachedPreparedInstance>({
+    dispose: (entry) => entry.mount.dispose(),
+  });
+  #mountBindings = new WeakMap<TransitionLogicMount, { selection: TransitionLogicSelection }>();
+  #probeCacheEntries = new WeakMap<TransitionLogicMount, CachedPreparedInstance>();
+  #probeReleases = new Set<CachedPreparedInstance>();
+  #warmCancel: (() => void) | null = null;
+  #warmInFlight: CachedPreparedInstance | null = null;
+  #warmToken = 0;
+  #warmNumber = 0;
+  #warmRecent: string[] = [];
+  #warmFailed = new Set<string>();
   #shared = new Map<string, TransitionLogicMount>();
   #activeShared = new Set<TransitionLogicMount>();
   #sharedDataCache = new Map<string, Map<string, Record<string, unknown>>>();
@@ -197,6 +232,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   #retainedSelection = new Map<string, string>();
   #loadControls: TransitionLogicControlData = { slots: {} };
   #schedule: ScheduledAction[] = [];
+  #externalSchedule = new WeakSet<ScheduledAction>();
   #currentStep: number | undefined;
   #renderType: 'realtime' | 'non-realtime' = 'realtime';
   #epoch = 0;
@@ -251,7 +287,41 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     return data;
   }
 
+  /** Exported packages enforce the public field policy; Studio authoring retains all fields. */
+  protected resolveExternalTemplateData(
+    _templateId: string,
+    data: Record<string, unknown>,
+    _current: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return data;
+  }
+
+  protected filterPublicTemplateData(
+    templateId: string,
+    data: Record<string, unknown>,
+    current: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const descriptor = this.transitionDescriptor.templates.find(
+      (template) => template.id === templateId,
+    )?.descriptor;
+    return filterExposedData(data, descriptor?.dataExposure, current) as Record<string, unknown>;
+  }
+
+  #externalStateData(
+    stateId: string | null,
+    data: unknown,
+    current: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const values = dataRecord(data);
+    const state = this.#definition!.states.find((entry) => entry.id === stateId);
+    return state ? this.resolveExternalTemplateData(state.templateId, values, current) : values;
+  }
+
   adoptedCallback(): void {
+    this.#cancelWarmup();
+    this.#instanceCache.clear();
+    for (const entry of this.#probeReleases) entry.mount.dispose();
+    this.#probeReleases.clear();
     this.#cancelStartupPlay();
     this.#player?.setClockOwner(this.ownerDocument.defaultView);
     const generation = this.#generation;
@@ -272,6 +342,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#waiters.clear();
       this.#publish(true);
     });
+  }
+
+  getTickerUpdates() {
+    return this.shadowRoot ? getTickerUpdateStatuses(this.shadowRoot) : [];
   }
 
   getPlayoutSnapshot(): CoordinatedPlayoutSnapshot {
@@ -418,7 +492,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#preparations.get(prepared.snapshot.requestId)?.();
       this.#preparations.delete(prepared.snapshot.requestId);
       prepared.mount?.dispose();
-      for (const mount of prepared.shared) mount.dispose();
+      for (const mount of prepared.shared) this.#releaseProbe(mount);
     }
     if (publish) this.#publish(true);
   }
@@ -459,17 +533,29 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     if (this.#renderType === 'non-realtime') return this.#enqueue(operation);
     try {
       this.#assertLive();
+      this.#cancelWarmup();
       return await operation();
     } catch (cause) {
       return errorPayload(cause) as T;
+    } finally {
+      this.#scheduleWarmup();
     }
   }
 
   #reset(): void {
+    this.#cancelWarmup();
     this.#cancelPlayBatch('Graphic was disposed or reloaded.');
     ++this.#generation;
     this.#loaded = false;
     this.#cancelPrepared(undefined, false);
+    for (const entry of this.#probeReleases) entry.mount.dispose();
+    this.#probeReleases.clear();
+    this.#instanceCache.clear();
+    this.#warmFailed.clear();
+    this.#warmRecent = [];
+    this.#warmNumber = 0;
+    this.#mountBindings = new WeakMap();
+    this.#probeCacheEntries = new WeakMap();
     this.#player?.dispose();
     this.#player = null;
     for (const cancel of this.#cancellations) cancel();
@@ -829,6 +915,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     const state = this.#definition!.states.find((entry) => entry.id === stateId);
     return state
       ? jsonCopy({
+          ...this.#template(state.templateId).descriptor.dataDefaults,
           ...this.#template(state.templateId).dataDefaults,
           ...state.dataDefaults,
           ...this.#retainedData.get(state.id),
@@ -878,7 +965,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     const mounted = new Set(this.#mounts.values());
     for (const resource of batch.resources.values()) {
       if (resource.mount && !mounted.has(resource.mount)) resource.mount.dispose();
-      for (const probe of resource.shared) probe.dispose();
+      for (const probe of resource.shared) this.#releaseProbe(probe);
     }
     batch.resources.clear();
   }
@@ -1023,6 +1110,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     this.#playBatch = null;
     this.#releasePlayResources(batch);
     batch.resolve();
+    this.#scheduleWarmup();
   }
 
   #acknowledgeFinalPlayBarrier(): void {
@@ -1388,7 +1476,11 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     return this.#mergeControls({ slots }, this.#descriptor!.dataDefaults);
   }
 
-  #mergeControls(base: TransitionLogicControlData, patch: unknown): TransitionLogicControlData {
+  #mergeControls(
+    base: TransitionLogicControlData,
+    patch: unknown,
+    external = false,
+  ): TransitionLogicControlData {
     if (patch === undefined) return jsonCopy(base);
     if (
       !object(patch) ||
@@ -1404,11 +1496,16 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       const stateId = chosen === '' ? null : chosen;
       this.#validateState(slotId, stateId);
       const before = next.slots[slotId];
+      const previousData = before?.stateId === stateId ? before.data : this.#defaultData(stateId);
       next.slots[slotId] = {
         stateId,
         data: {
-          ...(before?.stateId === stateId ? before.data : this.#defaultData(stateId)),
-          ...(value.data === undefined ? {} : dataRecord(value.data)),
+          ...previousData,
+          ...(value.data === undefined
+            ? {}
+            : external
+              ? this.#externalStateData(stateId, value.data, previousData)
+              : dataRecord(value.data)),
         },
       };
     }
@@ -1419,6 +1516,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     type: ScheduledAction['action']['type'],
     value: unknown,
     controls = this.#controls,
+    external = false,
   ): TransitionLogicControlData {
     if (!object(value)) throw new TypeError('Action parameters must be an object.');
     if (value.skipAnimation !== undefined && typeof value.skipAnimation !== 'boolean')
@@ -1435,7 +1533,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       throw new Error(`Unknown ${type} parameter.`);
     if (type === 'updateAction') {
       if (!object(value.data)) throw new TypeError('updateAction requires data.');
-      return this.#mergeControls(controls, value.data);
+      return this.#mergeControls(controls, value.data, external);
     }
     if (type === 'playAction') {
       for (const key of ['goto', 'delta'])
@@ -1485,14 +1583,18 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#validateState(payload.slotId, stateId);
       if (payload.data !== undefined) dataRecord(payload.data);
       if (value.id === 'transition.take')
-        return this.#mergeControls(controls, {
-          slots: {
-            [payload.slotId]: {
-              stateId,
-              ...(payload.data === undefined ? {} : { data: payload.data }),
+        return this.#mergeControls(
+          controls,
+          {
+            slots: {
+              [payload.slotId]: {
+                stateId,
+                ...(payload.data === undefined ? {} : { data: payload.data }),
+              },
             },
           },
-        });
+          external,
+        );
     }
     return controls;
   }
@@ -1522,9 +1624,253 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       : { clockEpoch: this.#epoch };
   }
 
+  /** Diagnostic counts only; prepared resources never become an operator selection. */
+  getPreparationCacheSnapshot() {
+    return {
+      ...this.#instanceCache.stats,
+      maxEntries: DEFAULT_PREPARED_INSTANCE_LIMIT,
+      maxEstimatedBytes: DEFAULT_PREPARED_INSTANCE_BYTES,
+      preparing: this.#warmInFlight !== null,
+      enabled: this.#loaded && this.#renderType === 'realtime',
+    };
+  }
+
+  #cancelWarmup(): void {
+    ++this.#warmToken;
+    this.#warmCancel?.();
+    this.#warmCancel = null;
+    this.#warmInFlight?.mount.dispose();
+    this.#warmInFlight = null;
+  }
+
+  #instanceKey(selection: TransitionLogicSelection): string {
+    // A new Take gets a new request/instance identity; dormant resources have neither yet.
+    return JSON.stringify(['template', selection.stateId, selection.templateId, selection.data]);
+  }
+
+  #sharedProbeKey(instanceId: string, data: Record<string, unknown>): string {
+    return JSON.stringify(['shared', instanceId, data]);
+  }
+
+  #estimatePreparedBytes(descriptor: CompiledGraphicDescriptor): number {
+    // Deliberately conservative backing-surface estimate, not a claim about driver VRAM.
+    const pixels = Math.max(1, descriptor.width) * Math.max(1, descriptor.height);
+    const canvasLayers = descriptor.layers.filter(
+      (layer) =>
+        hasElementShaderPaint(layer.element) ||
+        hasElementMediaPaint(layer.element) ||
+        layer.element.type === 'chart' ||
+        layer.element.type === 'lottie' ||
+        (layer.effects.stack ?? []).some((effect) => effect.type === 'shader'),
+    ).length;
+    return pixels * 4 * (1 + canvasLayers * 2) + descriptor.layers.length * 4096;
+  }
+
+  #warmBusy(): boolean {
+    return (
+      !this.#loaded ||
+      this.#renderType !== 'realtime' ||
+      !!this.#renderError ||
+      !!this.#playBatch ||
+      this.#rulePreparationCount > 0 ||
+      this.#drainingRules ||
+      Object.values(this.#session?.slots ?? {}).some((slot) => slot.transition || slot.pending)
+    );
+  }
+
+  #warmCandidates(): WarmCandidate[] {
+    if (!this.#definition || !this.#descriptor) return [];
+    const states = this.#definition.states;
+    const recentSlots = new Set(
+      this.#warmRecent.flatMap((id) => states.find((state) => state.id === id)?.slotId ?? []),
+    );
+    const ordered = [
+      ...this.#warmRecent.flatMap((id) => states.find((state) => state.id === id) ?? []),
+      ...states.filter((state) => recentSlots.has(state.slotId)),
+      ...states,
+    ];
+    const candidates = new Map<string, WarmCandidate>();
+    for (const state of ordered) {
+      if (
+        [...(this.#startupPlay?.batch.resources.values() ?? [])].some(
+          (entry) => entry.snapshot.stateId === state.id,
+        )
+      )
+        continue;
+      const template = this.#template(state.templateId);
+      const control = this.#controls.slots[state.slotId];
+      const data = dataRecord(
+        this.resolveTemplateData(
+          state.templateId,
+          control?.stateId === state.id ? control.data : this.#defaultData(state.id),
+        ),
+      );
+      const selection: TransitionLogicSelection = {
+        requestId: 'warm',
+        instanceId: 'warm',
+        stateId: state.id,
+        templateId: state.templateId,
+        data,
+      };
+      const live = this.#session!.slots[state.slotId]!;
+      const active = live.transition?.to ?? live.settled;
+      const local = template.descriptor.layers.some(
+        (layer) => !template.sharedLayers.some((link) => link.layerId === layer.id),
+      );
+      if (local && active?.stateId !== state.id) {
+        const key = this.#instanceKey(selection);
+        candidates.set(key, {
+          key,
+          selection,
+          data,
+          descriptor: template.descriptor,
+          estimatedBytes: this.#estimatePreparedBytes(template.descriptor),
+        });
+      }
+      for (const instance of this.#definition.sharedInstances) {
+        if (instance.slotId && instance.slotId !== state.slotId) continue;
+        const values = this.#sharedData(instance.id, selection, false);
+        if (!values || !this.#needsSharedProbe(instance.id, values)) continue;
+        const source = this.#descriptor.sharedInstances.find((entry) => entry.id === instance.id)!;
+        const key = this.#sharedProbeKey(instance.id, values);
+        candidates.set(key, {
+          key,
+          selection,
+          data: values,
+          descriptor: source.descriptor,
+          sharedInstanceId: instance.id,
+          estimatedBytes: this.#estimatePreparedBytes(source.descriptor),
+        });
+      }
+    }
+    const admitted: WarmCandidate[] = [];
+    let bytes = 0;
+    for (const candidate of candidates.values()) {
+      if (
+        this.#warmFailed.has(candidate.key) ||
+        bytes + candidate.estimatedBytes > DEFAULT_PREPARED_INSTANCE_BYTES
+      )
+        continue;
+      admitted.push(candidate);
+      bytes += candidate.estimatedBytes;
+      if (admitted.length === DEFAULT_PREPARED_INSTANCE_LIMIT) break;
+    }
+    return admitted;
+  }
+
+  #scheduleWarmup(): void {
+    if (this.#warmCancel || this.#warmInFlight || this.#warmBusy()) return;
+    const owner = this.ownerDocument.defaultView;
+    // Do not manufacture a new clock/realm; detached previews use their document's scheduler.
+    if (!owner) return;
+    const candidates = this.#warmCandidates();
+    // Older exact-data entries remain useful for a return Take. Let the bounded LRU evict
+    // them when a new candidate needs space, rather than destroying a probe just released.
+    const candidate = candidates.find((entry) => !this.#instanceCache.has(entry.key));
+    if (!candidate) return;
+    const token = this.#warmToken;
+    const generation = this.#generation;
+    const run = () => {
+      this.#warmCancel = null;
+      if (token !== this.#warmToken || generation !== this.#generation || this.#warmBusy()) return;
+      let entry: CachedPreparedInstance;
+      try {
+        const selection = {
+          ...candidate.selection,
+          requestId: `warm-${++this.#warmNumber}`,
+          instanceId: `warm-${this.#warmNumber}`,
+        };
+        const mount = candidate.sharedInstanceId
+          ? mountTransitionLogicComposition({
+              parent: this.#surface!,
+              descriptor: candidate.descriptor,
+              data: candidate.data,
+              startFrame: this.#frame,
+              ...this.#clockOptions(),
+            })
+          : this.#mountSelection(selection, true, true);
+        this.#mounts.delete(snapshotKey(selection));
+        entry = {
+          key: candidate.key,
+          mount,
+          estimatedBytes: candidate.estimatedBytes,
+          ready: false,
+        };
+        this.#warmInFlight = entry;
+      } catch {
+        this.#warmFailed.add(candidate.key);
+        this.#scheduleWarmup();
+        return;
+      }
+      void (async () => {
+        try {
+          await entry.mount.ready;
+          await entry.mount.waitReady();
+          if (token !== this.#warmToken || generation !== this.#generation || this.#warmBusy()) {
+            entry.mount.dispose();
+            return;
+          }
+          entry.ready = true;
+          this.#instanceCache.put(entry.key, entry, entry.estimatedBytes);
+        } catch {
+          entry.mount.dispose();
+          if (token === this.#warmToken && generation === this.#generation)
+            this.#warmFailed.add(entry.key);
+        } finally {
+          if (this.#warmInFlight === entry) this.#warmInFlight = null;
+          if (token === this.#warmToken && generation === this.#generation) this.#scheduleWarmup();
+        }
+      })();
+    };
+    if (owner.requestIdleCallback) {
+      const id = owner.requestIdleCallback((deadline) => {
+        if (deadline.timeRemaining() < 2) {
+          this.#warmCancel = null;
+          this.#scheduleWarmup();
+        } else run();
+      });
+      this.#warmCancel = () => owner.cancelIdleCallback(id);
+    } else {
+      const id = owner.setTimeout(run, 100);
+      this.#warmCancel = () => owner.clearTimeout(id);
+    }
+  }
+
+  #releaseProbe(mount: TransitionLogicMount): void {
+    const entry = this.#probeCacheEntries.get(mount);
+    this.#probeCacheEntries.delete(mount);
+    if (!entry?.ready || !this.#loaded || this.#renderType !== 'realtime' || this.#renderError) {
+      mount.dispose();
+      return;
+    }
+    const generation = this.#generation;
+    this.#probeReleases.add(entry);
+    void mount
+      .waitReady()
+      .then(
+        () => {
+          if (
+            this.#probeReleases.has(entry) &&
+            generation === this.#generation &&
+            this.#loaded &&
+            !this.#renderError
+          )
+            this.#instanceCache.put(entry.key, entry, entry.estimatedBytes);
+          else mount.dispose();
+        },
+        () => {
+          mount.dispose();
+        },
+      )
+      .finally(() => {
+        this.#probeReleases.delete(entry);
+      });
+  }
+
   #mountSelection(
     selection: TransitionLogicSelection,
     resourceProbe = false,
+    warming = false,
   ): TransitionLogicMount {
     const key = snapshotKey(selection);
     const existing = this.#mounts.get(key);
@@ -1532,26 +1878,48 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     const template = this.#template(selection.templateId);
     const slotId = this.#definition!.states.find((state) => state.id === selection.stateId)!.slotId;
     const slot = this.#session!.slots[slotId]!;
-    const previous = slot.transition ? slot.transition.to : slot.settled;
+    const previous = warming ? null : slot.transition ? slot.transition.to : slot.settled;
+    const binding = { selection };
+    const cached =
+      !warming && this.#renderType === 'realtime'
+        ? this.#instanceCache.take(this.#instanceKey(selection))
+        : undefined;
     let mount: TransitionLogicMount;
-    mount = mountTransitionLogicComposition({
-      parent: this.#surface!,
-      descriptor: template.descriptor,
-      data: selection.data,
-      startFrame: this.#starts.get(key) ?? this.#frame,
-      ...this.#clockOptions(),
-      deterministic: this.#renderType === 'non-realtime',
-      sharedKeys: new Map(
-        template.sharedLayers.map((link) => [
-          link.layerId,
-          sharedLayerKey(link.instanceId, link.sourceLayerId),
-        ]),
-      ),
-      hiddenLayers: new Set(template.sharedLayers.map((link) => link.layerId)),
-      ...(previous?.templateId === selection.templateId ? { previousData: previous.data } : {}),
-      scheduleRule: (work) => this.#queueRule(`template:${template.id}`, mount, work),
-      ruleDataChanged: (patch, frame) => this.#patchSelectionData(slotId, key, patch, frame),
-    });
+    if (cached) {
+      mount = cached.mount;
+      this.#mountBindings.get(mount)!.selection = selection;
+      mount.prepareForTake?.(
+        this.#starts.get(key) ?? this.#frame,
+        previous?.templateId === selection.templateId ? previous.data : undefined,
+      );
+    } else {
+      mount = mountTransitionLogicComposition({
+        parent: this.#surface!,
+        descriptor: template.descriptor,
+        data: selection.data,
+        startFrame: this.#starts.get(key) ?? this.#frame,
+        ...this.#clockOptions(),
+        deterministic: this.#renderType === 'non-realtime',
+        sharedKeys: new Map(
+          template.sharedLayers.map((link) => [
+            link.layerId,
+            sharedLayerKey(link.instanceId, link.sourceLayerId),
+          ]),
+        ),
+        hiddenLayers: new Set(template.sharedLayers.map((link) => link.layerId)),
+        ...(previous?.templateId === selection.templateId ? { previousData: previous.data } : {}),
+        scheduleRule: (work) => this.#queueRule(`template:${template.id}`, mount, work),
+        ruleDataChanged: (patch, frame) =>
+          this.#patchSelectionData(slotId, snapshotKey(binding.selection), patch, frame),
+      });
+      this.#mountBindings.set(mount, binding);
+    }
+    if (!warming) {
+      this.#warmRecent = [
+        selection.stateId,
+        ...this.#warmRecent.filter((id) => id !== selection.stateId),
+      ];
+    }
     this.#mountRuleCauses.set(mount, this.#requestRuleCauses.get(selection.requestId) ?? []);
     if (!resourceProbe) this.#bindSelectionTimerAlarms(selection, mount);
     if (
@@ -1560,7 +1928,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     ) {
       const previousMount = this.#mounts.get(snapshotKey(previous));
       if (previousMount) {
-        mount.inheritRules(previousMount, previous.data);
+        mount.inheritRules(previousMount, previous.data, this.#frame);
         const loopStart = this.#loopStarts.get(previousMount);
         if (loopStart !== undefined) this.#loopStarts.set(mount, loopStart);
       }
@@ -1569,6 +1937,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     mount.host.dataset.ografTransitionState = selection.stateId;
     mount.host.dataset.ografTransitionSnapshot = selection.requestId;
     mount.host.style.opacity = '0';
+    setTickerOutputActive(mount.host, false);
     mount.host.style.zIndex = String(
       (this.#definition!.slots.find((slot) => slot.id === slotId)?.order ?? 0) * 2 + 1,
     );
@@ -1647,13 +2016,16 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   #sharedData(
     instanceId: string,
     selection: TransitionLogicSelection,
+    cacheResult = true,
   ): Record<string, unknown> | null {
     const template = this.#template(selection.templateId);
     const binding = template.sharedDataBindings.find((entry) => entry.instanceId === instanceId);
     if (!binding && !template.sharedLayers.some((entry) => entry.instanceId === instanceId))
       return null;
     const selectionKey = snapshotKey(selection);
-    const cached = this.#sharedDataCache.get(instanceId)?.get(selectionKey);
+    const cached = cacheResult
+      ? this.#sharedDataCache.get(instanceId)?.get(selectionKey)
+      : undefined;
     if (cached) return cached;
     const values = jsonCopy(
       this.#descriptor!.sharedInstances.find((entry) => entry.id === instanceId)!.dataDefaults ??
@@ -1661,10 +2033,40 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     );
     for (const [source, target] of Object.entries(binding?.fields ?? {}))
       if (Object.hasOwn(selection.data, target)) values[source] = selection.data[target];
-    let cache = this.#sharedDataCache.get(instanceId);
-    if (!cache) this.#sharedDataCache.set(instanceId, (cache = new Map()));
-    cache.set(selectionKey, values);
+    if (cacheResult) {
+      let cache = this.#sharedDataCache.get(instanceId);
+      if (!cache) this.#sharedDataCache.set(instanceId, (cache = new Map()));
+      cache.set(selectionKey, values);
+    }
     return values;
+  }
+
+  #needsSharedProbe(instanceId: string, values: Record<string, unknown>): boolean {
+    const source = this.#descriptor!.sharedInstances.find((entry) => entry.id === instanceId)!;
+    const active = this.#shared.get(instanceId);
+    const previous =
+      active && this.#activeShared.has(active) ? this.#sharedDataIdentity.get(active) : undefined;
+    if (!previous) return true;
+    const plainTextKeys = new Set(
+      source.descriptor.layers.flatMap((layer) => [
+        ...layer.bindings
+          .filter(
+            (binding) =>
+              binding.targetProperty === 'content' ||
+              binding.targetProperty === 'clock.manualValue',
+          )
+          .map((binding) => binding.dataKey),
+        ...(layer.loop?.holdDataKey ? [layer.loop.holdDataKey] : []),
+      ]),
+    );
+    for (const layer of source.descriptor.layers)
+      for (const binding of layer.bindings)
+        if (binding.targetProperty !== 'content' && binding.targetProperty !== 'clock.manualValue')
+          plainTextKeys.delete(binding.dataKey);
+    return [...new Set([...Object.keys(previous), ...Object.keys(values)])].some(
+      (key) =>
+        JSON.stringify(previous[key]) !== JSON.stringify(values[key]) && !plainTextKeys.has(key),
+    );
   }
 
   #stageShared(slotId: string, selection: TransitionLogicSelection): TransitionLogicMount[] {
@@ -1675,51 +2077,39 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         const values = this.#sharedData(instance.id, selection);
         if (!values) continue;
         const source = this.#descriptor!.sharedInstances.find((entry) => entry.id === instance.id)!;
-        const active = this.#shared.get(instance.id);
-        const previous =
-          active && this.#activeShared.has(active)
-            ? this.#sharedDataIdentity.get(active)
-            : undefined;
-        if (previous) {
-          const plainTextKeys = new Set(
-            source.descriptor.layers.flatMap((layer) => [
-              ...layer.bindings
-                .filter(
-                  (binding) =>
-                    binding.targetProperty === 'content' ||
-                    binding.targetProperty === 'clock.manualValue',
-                )
-                .map((binding) => binding.dataKey),
-              ...(layer.loop?.holdDataKey ? [layer.loop.holdDataKey] : []),
-            ]),
-          );
-          for (const layer of source.descriptor.layers)
-            for (const binding of layer.bindings)
-              if (
-                binding.targetProperty !== 'content' &&
-                binding.targetProperty !== 'clock.manualValue'
-              )
-                plainTextKeys.delete(binding.dataKey);
-          const changed = [...new Set([...Object.keys(previous), ...Object.keys(values)])].filter(
-            (key) => JSON.stringify(previous[key]) !== JSON.stringify(values[key]),
-          );
-          if (changed.every((key) => plainTextKeys.has(key))) continue;
-        }
-        const mount = mountTransitionLogicComposition({
-          parent: this.#surface!,
-          descriptor: source.descriptor,
-          data: values,
-          startFrame: 0,
-          ...this.#clockOptions(),
-          deterministic: this.#renderType === 'non-realtime',
-        });
+        if (!this.#needsSharedProbe(instance.id, values)) continue;
+        const key = this.#sharedProbeKey(instance.id, values);
+        const cached = this.#renderType === 'realtime' ? this.#instanceCache.take(key) : undefined;
+        const mount =
+          cached?.mount ??
+          mountTransitionLogicComposition({
+            parent: this.#surface!,
+            descriptor: source.descriptor,
+            data: values,
+            startFrame: 0,
+            ...this.#clockOptions(),
+            deterministic: this.#renderType === 'non-realtime',
+          });
+        const entry = cached ?? {
+          key,
+          mount,
+          estimatedBytes: this.#estimatePreparedBytes(source.descriptor),
+          ready: false,
+        };
+        this.#probeCacheEntries.set(mount, entry);
+        void mount.ready.then(
+          () => {
+            entry.ready = true;
+          },
+          () => {},
+        );
         if (mount.host.style.visibility !== 'hidden') mount.host.style.visibility = 'hidden';
         staged.push(mount);
         void mount.ready.catch(() => undefined);
       }
       return staged;
     } catch (cause) {
-      for (const mount of staged) mount.dispose();
+      for (const mount of staged) this.#releaseProbe(mount);
       throw cause;
     }
   }
@@ -1737,7 +2127,13 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       const previous = this.#controls.slots[slotId]!;
       const data = {
         ...(previous.stateId === stateId ? previous.data : this.#defaultData(stateId)),
-        ...(params.data === undefined ? {} : dataRecord(params.data)),
+        ...(params.data === undefined
+          ? {}
+          : this.#externalStateData(
+              stateId,
+              params.data,
+              previous.stateId === stateId ? previous.data : this.#defaultData(stateId),
+            )),
       };
       const resolved = state ? dataRecord(this.resolveTemplateData(state.templateId, data)) : data;
       const requestId = `prepare-${++this.#requestNumber}`;
@@ -1819,7 +2215,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           return { statusCode: 409, statusMessage: 'Preparation superseded or disposed.' };
         entry.mount?.dispose();
         entry.mount = null;
-        for (const mount of entry.shared) mount.dispose();
+        for (const mount of entry.shared) this.#releaseProbe(mount);
         entry.shared = [];
         entry.snapshot.status = 'failed';
         entry.snapshot.error = cause instanceof Error ? cause.message : String(cause);
@@ -1861,6 +2257,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   }
 
   #dispatch(event: TransitionLogicEvent): void {
+    if (event.type !== 'advance') this.#cancelWarmup();
     const beforeSelections = new Map(
       Object.entries(this.#session!.slots).map(([id, slot]) => [
         id,
@@ -2002,7 +2399,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             // Preparation may have started before a later click changed an event override.
             // Carry the latest instance state at commit, without sharing either rules engine.
             if (previousMount) {
-              mount.inheritRules(previousMount, effect.plan.from.data);
+              mount.inheritRules(previousMount, effect.plan.from.data, effect.plan.startFrame);
               const loopStart = this.#loopStarts.get(previousMount);
               if (loopStart !== undefined) this.#loopStarts.set(mount, loopStart);
             }
@@ -2115,6 +2512,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     this.#publish(event.type !== 'advance' || result.effects.length > 0);
     this.#kickRules();
     this.#kickPlayBatch();
+    if (result.effects.length) this.#scheduleWarmup();
   }
 
   #prune(): void {
@@ -2245,6 +2643,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             : '0'
           : '';
       if (mount.host.style.opacity !== sharedOpacity) mount.host.style.opacity = sharedOpacity;
+      setTickerOutputActive(mount.host, sharedVisible);
       if (skipAnimation) mount.settleText();
       mount.render(
         frame,
@@ -2264,6 +2663,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     for (const [key, mount] of this.#mounts)
       if (!activeContent.has(key)) {
         contentPose(mount.host, 0, 'fade', false, 0);
+        setTickerOutputActive(mount.host, false);
         if (mount.host.style.visibility !== 'hidden') mount.host.style.visibility = 'hidden';
       }
     for (const slot of sample.slots) {
@@ -2331,6 +2731,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             leaving,
             this.#descriptor!.height,
           );
+        setTickerOutputActive(mount.host, mount.host.style.opacity !== '0');
         if (skipAnimation) mount.settleText();
         mount.render(
           frame,
@@ -2429,6 +2830,13 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           // The planner may retain a newer instance identity since Prepare; adopt its already
           // loaded content under the committed request rather than allocating a second renderer.
           this.#mounts.set(snapshotKey(selection), prepared.mount);
+          const binding = this.#mountBindings.get(prepared.mount);
+          if (binding) binding.selection = selection;
+          prepared.mount.host.dataset.ografTransitionSnapshot = selection.requestId;
+          this.#mountRuleCauses.set(
+            prepared.mount,
+            this.#requestRuleCauses.get(selection.requestId) ?? [],
+          );
           this.#bindSelectionTimerAlarms(selection, prepared.mount);
         }
         const mount = this.#mountSelection(selection);
@@ -2501,9 +2909,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         this.#kickRules();
       }
       if (generation === this.#generation) this.#waiters.delete(requestId);
-      for (const mount of staged) mount.dispose();
+      for (const mount of staged) this.#releaseProbe(mount);
       if (prepared?.mount && ![...this.#mounts.values()].includes(prepared.mount))
         prepared.mount.dispose();
+      this.#scheduleWarmup();
     }
   }
 
@@ -2567,7 +2976,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         throw new Error('Invalid coordinated graphic descriptor.');
       this.#definition = prepareTransitionLogicDefinition(this.#descriptor.definition);
       for (const state of this.#definition.states) this.#template(state.templateId);
-      this.#controls = this.#mergeControls(this.#defaultControls(), params.data);
+      this.#controls = this.#mergeControls(this.#defaultControls(), params.data, true);
       this.#loadControls = jsonCopy(this.#controls);
       this.#renderType = params.renderType;
       this.#useClockEpoch =
@@ -2636,6 +3045,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           .play();
       }
       this.#publish(true);
+      this.#scheduleWarmup();
       return { statusCode: 200 };
     } catch (cause) {
       if (generation === this.#generation) this.#reset();
@@ -2649,8 +3059,8 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     return { statusCode: 200 };
   }
 
-  async #update(params: UpdateActionParams): Promise<ReturnPayload> {
-    const next = this.#validateAction('updateAction', params);
+  async #update(params: UpdateActionParams, external = false): Promise<ReturnPayload> {
+    const next = this.#validateAction('updateAction', params, this.#controls, external);
     const changed = Object.keys(next.slots).filter(
       (id) => JSON.stringify(next.slots[id]) !== JSON.stringify(this.#controls.slots[id]),
     );
@@ -2663,7 +3073,10 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         !!(slot.settled || slot.transition || slot.pending),
       );
     }
-    if (changed.length) this.#cancelPlayBatch('A control update superseded Coordinated Play.');
+    if (changed.length) {
+      this.#cancelWarmup();
+      this.#cancelPlayBatch('A control update superseded Coordinated Play.');
+    }
     for (const id of changed) {
       const previous = this.#controls.slots[id]!;
       if (previous.stateId && previous.stateId !== next.slots[id]!.stateId)
@@ -2688,11 +3101,12 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
           return this.#take(id, value.stateId, value.data, Boolean(params.skipAnimation));
         }),
     );
+    this.#scheduleWarmup();
     return { statusCode: 200 };
   }
 
   async updateAction(params: UpdateActionParams): Promise<ReturnPayload> {
-    return this.#action(() => this.#update(params));
+    return this.#action(() => this.#update(params, true));
   }
 
   async #play(params: PlayActionParams): Promise<PlayActionReturnPayload> {
@@ -2781,8 +3195,12 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     return this.#action(() => this.#stop(params));
   }
 
-  async #custom(params: CustomActionParams, waitForCompletion = true): Promise<ReturnPayload> {
-    this.#validateAction('customAction', params);
+  async #custom(
+    params: CustomActionParams,
+    waitForCompletion = true,
+    external = false,
+  ): Promise<ReturnPayload> {
+    this.#validateAction('customAction', params, this.#controls, external);
     if (params.id === 'template.action') {
       const payload = params.payload as {
         slotId: string;
@@ -2807,7 +3225,9 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       if (payload.data) {
         const data = this.resolveTemplateData(template.id, {
           ...selection.data,
-          ...dataRecord(payload.data),
+          ...(external
+            ? this.#externalStateData(selection.stateId, payload.data, selection.data)
+            : dataRecord(payload.data)),
         });
         this.#patchSelectionData(payload.slotId, snapshotKey(selection), data);
         this.#mounts
@@ -2895,7 +3315,15 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     const previous = this.#controls.slots[slotId]!;
     const data = {
       ...(previous.stateId === stateId ? previous.data : this.#defaultData(stateId)),
-      ...(payload.data === undefined ? {} : dataRecord(payload.data)),
+      ...(payload.data === undefined
+        ? {}
+        : external
+          ? this.#externalStateData(
+              stateId,
+              payload.data,
+              previous.stateId === stateId ? previous.data : this.#defaultData(stateId),
+            )
+          : dataRecord(payload.data)),
     };
     if (params.id === 'transition.take') {
       if (previous.stateId && previous.stateId !== stateId)
@@ -2919,7 +3347,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   }
 
   async customAction(params: CustomActionParams): Promise<ReturnPayload> {
-    return this.#action(() => this.#custom(params));
+    return this.#action(() => this.#custom(params, true, true));
   }
 
   async setActionsSchedule(params: SetActionsScheduleParams): Promise<ReturnPayload> {
@@ -2947,8 +3375,9 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         .map(({ entry }) => entry);
       let controls = this.#loadControls;
       for (const entry of ordered)
-        controls = this.#validateAction(entry.action.type, entry.action.params, controls);
+        controls = this.#validateAction(entry.action.type, entry.action.params, controls, true);
       this.#schedule = ordered;
+      this.#externalSchedule = new WeakSet(this.#schedule);
       return { statusCode: 200 };
     });
   }
@@ -2996,7 +3425,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         const value = entry.action.params;
         switch (entry.action.type) {
           case 'updateAction':
-            await this.#update(value as UpdateActionParams);
+            await this.#update(value as UpdateActionParams, this.#externalSchedule.has(entry));
             break;
           case 'playAction':
             await this.#play(value as PlayActionParams);
@@ -3005,7 +3434,11 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
             await this.#stop(value as StopActionParams);
             break;
           case 'customAction':
-            await this.#custom(value as CustomActionParams);
+            await this.#custom(
+              value as CustomActionParams,
+              true,
+              this.#externalSchedule.has(entry),
+            );
             break;
         }
       }

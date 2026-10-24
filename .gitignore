@@ -16,6 +16,9 @@ npm-debug.log*
 
 *.tsbuildinfo
 
+# Generated from first-party plugin sources before editor development/builds.
+/apps/editor/public/bundled-plugins/
+
 # Local Studio authoring/export output and imported test media.
 /Exports/
 /Projects/

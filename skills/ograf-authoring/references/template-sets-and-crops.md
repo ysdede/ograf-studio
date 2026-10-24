@@ -281,11 +281,33 @@ Prepare or an On prerequisite. State/data changes, superseding commands, reload 
 invalidate it. Invalid selections still fail at Play, and failed preparation is released for the
 ordinary Play readiness/error path. Non-real-time playback keeps its existing behavior.
 
+Realtime preparation also uses one bounded pool of pristine dormant template instances and shared
+resource probes: at most four entries and an estimated 64 MiB. These are unused prepared resources,
+never previously on-air mutable state.
+Idle preparation can warm likely alternatives without advancing clocks, emitting lifecycle or Rules
+events, firing alarms, reserving layout space, or making a lane count as prepared/On for admission.
+A Take can adopt a matching template instance once; unactivated shared probes may return to the pool
+after readiness. Canonical on-air shared renderers retain their separate lifecycle. Take still applies current data, checks admission and follows
+the same authored transition, dependency and cancellation timing. Misses use ordinary preparation.
+Load, disposal and owner-document changes invalidate the pool; evicted entries release resources.
+The byte estimate is a cache budget, not a measured browser/GPU memory limit. Non-real-time replay
+does not reuse this instance pool. Do not use cache warmth as evidence that a lane is On or an
+otherwise blocked Take is allowed.
+The optional runtime `getPreparationCacheSnapshot()` reports counts, estimated bytes, hits, misses,
+evictions, limits and preparation activity. It is diagnostic information, not an OGraf lifecycle
+method or operator selection.
+
 `skipAnimation:true` removes authored transition waits, while resource, rendering and GPU work
 still take finite time. In OGraf Devtool, use the complete exported multilane scene, await
 successful Load, then time and await the first Play from Off. Check the response and capture ready output after
 completion; measure warm replay separately. Recheck state/data changes and report the actual
 template and host timings rather than a universal latency bound.
+
+Normal shader animation submits GPU work asynchronously. Exact-frame readiness, `goToTime` and
+capture wait for GPU completion with asynchronous fences instead of a blocking wait on every draw.
+Await the operation before inspecting pixels; this scheduling change does not shorten Rules delays,
+transition durations or dependency barriers. See [playback performance review](./ograf-invariants.md#playback-performance-review)
+for cold/warm and continuous-motion checks.
 
 During real-time skip batch Play, prepared independent lanes in one dependency stage share a
 final coherent frame and readiness pass outside nested Rules dispatch. Each lane retains its
@@ -380,9 +402,9 @@ Right-click the fullscreen output to open or reposition the controls at the clic
 clamping the pane within the viewport. Drag its header to reposition it. Clicking outside or pressing
 **D** outside editors hides the panel; **Escape** exits fullscreen. Remove the duplicate Show/Hide
 Controls and Exit Preview toolbar. Previous/next template navigation remains available.
-The pane background and rows are 80% transparent by default; hovered rows are 50% transparent.
-During a focused data/value/color edit, make the edited row 100% transparent while retaining focus
-and editability. Every other control and the pane background are also 100% transparent until editing finishes.
+The pane background and rows are 60% transparent by default; hovered rows are 50% transparent.
+During a focused data/value/color edit, make the edited row 80% transparent while retaining focus
+and editability. Every other control and the pane background are 100% transparent until editing finishes.
 Treat a color picker's swatch, hex and alpha controls as one row, and avoid compounded opacity
 through nested containers. Focus leave, edit commit or cancel restores the normal appearance.
 Hiding the panel or exiting fullscreen also clears the editing state. Replace the browser context menu inside fullscreen output
@@ -439,6 +461,40 @@ values/16 levels. Large state data may be omitted from inspection (`dataOmitted:
 revision is independent of the source/project revisions; progress frames do not change it.
 
 ## Commands
+
+### Settings scopes and storage
+
+**Settings & Preferences** is one searchable window with **OGraf Studio**, **Template Set** and
+**Template** scopes. File → Preferences opens Studio workspace preferences; the Templates gear
+opens the set defaults; **Template Settings…** in the template context menu or Properties opens
+the active template controls.
+Search filters scope/category names and setting keywords. Studio workspace startup, preset and
+detached-window reopening preferences save immediately in the local user profile, outside `.ogs`.
+
+Template Set output, data transitions, canvas/snapping and inheritance defaults are a draft until
+**Apply** or **OK**; save the set `.ogs` after applying. Template scope reuses composition Properties
+for output/timing, background, canvas and guides. Those edits apply immediately, are undoable and
+belong to canonical project/composition data saved in the template or set `.ogs`. Closing settings
+does not roll back immediate template or Studio changes; unapplied set drafts are discarded.
+Existing per-property overrides and Reset, whole-template opt-out and resolved standalone source
+remain the same authoring contract.
+
+Canvas/source crop temporarily hides Settings; crop Apply or Cancel restores it with pending
+Template Set drafts retained.
+
+Read `editorParity.settingsScopes` in the `editor` capability section for the routes and storage
+boundaries. Use existing `ograf_update_template_set` operations `set_defaults`, `set_inheritance`
+and `set_setting_override` with the opaque set revision. Template values use ordinary
+revision-checked `ograf_apply_operations` such as `set_composition`, `set_composition_layout`,
+`set_project_metadata` and canvas-guide operations; rich backgrounds keep their existing
+background/style workflows. There is no separate settings mutation model.
+
+Coordinated export still requires matching effective output width/height, including canvas crop,
+and frame rate across every state. Local output overrides are available, but incompatible values
+must be resolved before coordinated export. Standalone template saves and graphic exports hydrate
+resolved ordinary settings and resources; local Studio workspace preferences are never exported.
+
+### Template-set operations
 
 The update tool accepts one `operation` with these `type` values:
 

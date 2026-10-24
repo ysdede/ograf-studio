@@ -56,6 +56,7 @@ const mock = vi.hoisted(() => {
       waitReady: ReturnType<typeof vi.fn>;
       disposed: boolean;
       setData: ReturnType<typeof vi.fn>;
+      prepareForTake: ReturnType<typeof vi.fn>;
       setOnAir: ReturnType<typeof vi.fn>;
       fireLifecycle: ReturnType<typeof vi.fn>;
       customAction: ReturnType<typeof vi.fn>;
@@ -116,6 +117,9 @@ vi.mock('./transitionLogicRendering', () => ({
       disposed: false,
       setData: vi.fn((data: Record<string, unknown>) => {
         mount.data = structuredClone(data);
+      }),
+      prepareForTake: vi.fn((frame: number) => {
+        mount.startFrame = frame;
       }),
       setOnAir: vi.fn(),
       fireLifecycle: vi.fn(),
@@ -298,6 +302,515 @@ beforeEach(() => {
   mock.players.length = 0;
   mock.mounts.length = 0;
   mock.readiness.clear();
+});
+
+describe('coordinated ticker update commit timing', () => {
+  it('inherits queued same-instance data at actual commit rather than its earlier preparation frame', async () => {
+    const graphic = await create();
+    const first = take(graphic, 'headline', { headline: 'Original' });
+    await flush();
+    await tick(5);
+    const queued = take(graphic, 'headline', { headline: 'Queued revision' });
+    await flush();
+    const incoming = live().find((mount) => mount.data.headline === 'Queued revision')!;
+    expect(incoming).toBeDefined();
+    expect(graphic.getPlayoutSnapshot().slots.main!.transition?.startFrame).toBe(0);
+    expect(incoming.inheritRules.mock.calls.at(-1)?.[2]).toBe(5);
+    await tick(19);
+    expect(incoming.setOnAir).not.toHaveBeenCalledWith(true, 19);
+    expect(incoming.inheritRules.mock.calls.at(-1)?.[2]).toBe(5);
+    await tick(20);
+    expect(await first).toMatchObject({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.main!.transition?.startFrame).toBe(20);
+    expect(incoming.inheritRules.mock.calls.at(-1)?.[2]).toBe(20);
+    expect(incoming.setOnAir).toHaveBeenCalledWith(true, 20);
+    await tick(40);
+    expect(await queued).toMatchObject({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.headline).toBe('Queued revision');
+  });
+});
+
+describe('bounded dormant coordinated preparation cache', () => {
+  function source(count = 4, width = 1920, height = 1080) {
+    const value = descriptor();
+    const ids = Array.from({ length: count }, (_, index) => `state-${index}`);
+    value.definition.states = ids.map((id) => ({
+      id,
+      name: id,
+      slotId: 'main',
+      templateId: id,
+    }));
+    value.definition.sharedInstances = [];
+    value.definition.initialSharedValues = [];
+    value.sharedInstances = [];
+    value.templates = ids.map((id) => ({
+      id,
+      name: id,
+      descriptor: {
+        ...compiled,
+        width,
+        height,
+        layers: [
+          {
+            id: 'local',
+            element: createRectangleLayer().element,
+            effects: createLayerEffects(),
+            isVisible: true,
+            bindings: [],
+            keyframes: [],
+            animationTracks: {},
+          },
+        ],
+      },
+      dataDefaults: { headline: id },
+      sharedLayers: [],
+      sharedDataBindings: [],
+    }));
+    value.dataDefaults = {
+      slots: { main: { stateId: null, data: {} }, ticker: { stateId: null, data: {} } },
+    };
+    return value;
+  }
+
+  function idleOwner() {
+    let number = 0;
+    const callbacks = new Map<number, (deadline: IdleDeadline) => void>();
+    const owner = {
+      requestIdleCallback: vi.fn((callback: (deadline: IdleDeadline) => void) => {
+        const id = ++number;
+        callbacks.set(id, callback);
+        return id;
+      }),
+      cancelIdleCallback: vi.fn((id: number) => callbacks.delete(id)),
+    };
+    return {
+      owner,
+      callbacks,
+      async next(timeRemaining = 50) {
+        const next = callbacks.entries().next().value;
+        if (!next) return false;
+        callbacks.delete(next[0]);
+        next[1]({ didTimeout: false, timeRemaining: () => timeRemaining });
+        await flush();
+        return true;
+      },
+      async drain() {
+        for (let i = 0; i < 32 && callbacks.size; i++) await this.next();
+        expect(callbacks.size).toBe(0);
+      },
+    };
+  }
+
+  async function cachedGraphic(
+    value = source(),
+    renderType: LoadParams['renderType'] = 'realtime',
+  ) {
+    class Graphic extends CoordinatedGraphicElement {
+      static transitionDescriptor = value;
+    }
+    const graphic = new Graphic();
+    instances.push(graphic);
+    const idle = idleOwner();
+    Object.assign(graphic.ownerDocument, { defaultView: idle.owner });
+    expect(await graphic.load({ renderType, renderCharacteristics: {}, data: {} })).toEqual({
+      statusCode: 200,
+    });
+    return { graphic, idle };
+  }
+
+  const cachedTake = (graphic: CoordinatedGraphicElement, stateId: string, data = {}) =>
+    graphic.customAction({
+      id: 'transition.take',
+      payload: { slotId: 'main', stateId, data },
+      skipAnimation: true,
+    });
+
+  it('prepares dormant resources only when idle and consumes their actual DOM on a later Take', async () => {
+    const { graphic, idle } = await cachedGraphic();
+    expect(graphic.getPreparationCacheSnapshot().entries).toBe(0);
+    await idle.drain();
+    expect(graphic.getPreparationCacheSnapshot()).toMatchObject({
+      entries: 4,
+      hits: 0,
+      preparing: false,
+      enabled: true,
+    });
+    const prepared = mock.mounts.find((mount) => mount.data.headline === 'state-2')!;
+    expect(prepared.setOnAir).not.toHaveBeenCalled();
+    expect(prepared.fireLifecycle).not.toHaveBeenCalled();
+    expect(prepared.render).not.toHaveBeenCalled();
+    expect(graphic.getPlayoutSnapshot()).toMatchObject({
+      prepared: {},
+      slots: { main: { current: null, pending: null, transition: null } },
+    });
+    const allocations = mock.mounts.length;
+    await tick(37);
+    expect((await cachedTake(graphic, 'state-2')).statusCode).toBe(200);
+    expect(mock.mounts).toHaveLength(allocations);
+    expect(prepared.prepareForTake).toHaveBeenCalledWith(37, undefined);
+    expect(prepared.startFrame).toBe(37);
+    expect(prepared.setOnAir).toHaveBeenCalledWith(true, 37);
+    expect(graphic.getPreparationCacheSnapshot().hits).toBe(1);
+    prepared.ruleDataChanged!({ headline: 'Changed by adopted rule' }, 38);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.headline).toBe(
+      'Changed by adopted rule',
+    );
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.requestId).toBe(
+      prepared.host.dataset.ografTransitionSnapshot,
+    );
+    prepared.scheduleRule!({
+      id: 'adopted-rule-clear',
+      frame: 40,
+      data: {},
+      run: () => [{ type: 'playout', operation: 'clear', slotId: 'main' }],
+    });
+    await tick(39);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.stateId).toBe('state-2');
+    await tick(40);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+  });
+
+  it('never turns discarded active snapshots into reusable prepared instances', async () => {
+    const { graphic, idle } = await cachedGraphic();
+    await idle.drain();
+    await cachedTake(graphic, 'state-0');
+    const active = visible()[0]!;
+    await cachedTake(graphic, 'state-1');
+    expect(active.disposed).toBe(true);
+    await idle.drain();
+    const pristine = mock.mounts.find(
+      (mount) => !mount.disposed && mount !== active && mount.data.headline === 'state-0',
+    )!;
+    expect(pristine).toBeDefined();
+    await cachedTake(graphic, 'state-0');
+    expect(pristine.prepareForTake).toHaveBeenCalledOnce();
+    expect(active.prepareForTake).toHaveBeenCalledOnce();
+    expect(active.disposed).toBe(true);
+    expect(visible().includes(pristine)).toBe(true);
+  });
+
+  it('defers warmup when the available idle interval is too short', async () => {
+    const { graphic, idle } = await cachedGraphic();
+    expect(idle.callbacks.size).toBe(1);
+    await idle.next(0);
+    expect(mock.mounts).toHaveLength(0);
+    expect(graphic.getPreparationCacheSnapshot().entries).toBe(0);
+    expect(idle.callbacks.size).toBe(1);
+    await idle.next();
+    expect(graphic.getPreparationCacheSnapshot().entries).toBe(1);
+  });
+
+  it('reuses dormant shared probes while retaining the canonical on-air component', async () => {
+    const value = descriptor();
+    value.dataDefaults = {
+      slots: { main: { stateId: null, data: {} }, ticker: { stateId: null, data: {} } },
+    };
+    const { graphic, idle } = await cachedGraphic(value);
+    const canonical = shared();
+    await idle.drain();
+    const probe = mock.mounts.find(
+      (mount) => mount !== canonical && mount.data.panelHeadline === 'headline',
+    )!;
+    expect(probe).toBeDefined();
+    expect(probe.setOnAir).not.toHaveBeenCalled();
+    expect(probe.fireLifecycle).not.toHaveBeenCalled();
+    const allocations = mock.mounts.length;
+    expect((await cachedTake(graphic, 'headline')).statusCode).toBe(200);
+    // The request owns a lightweight local snapshot, while shared resources use the probe.
+    expect(mock.mounts).toHaveLength(allocations + 1);
+    expect(shared()).toBe(canonical);
+    expect(probe.disposed).toBe(false);
+    expect(graphic.getPreparationCacheSnapshot().hits).toBe(1);
+    expect(
+      (
+        await graphic.customAction({
+          id: 'transition.out',
+          payload: { slotId: 'main' },
+          skipAnimation: true,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await cachedTake(graphic, 'headline')).statusCode).toBe(200);
+    expect(graphic.getPreparationCacheSnapshot().hits).toBe(2);
+    expect(shared()).toBe(canonical);
+    expect(probe.disposed).toBe(false);
+    expect(probe.setOnAir).not.toHaveBeenCalled();
+    expect(canonical.setOnAir).toHaveBeenCalledWith(true, 0);
+  });
+
+  it('does not return a pending shared probe from the old document after adoption', async () => {
+    const value = descriptor();
+    value.dataDefaults = {
+      slots: { main: { stateId: null, data: {} }, ticker: { stateId: null, data: {} } },
+    };
+    const { graphic, idle } = await cachedGraphic(value);
+    await idle.drain();
+    const probe = mock.mounts.find((mount) => mount.data.panelHeadline === 'headline')!;
+    const completion = pending();
+    probe.waitReady.mockImplementationOnce(() => completion.promise);
+    expect((await cachedTake(graphic, 'headline')).statusCode).toBe(200);
+    graphic.adoptedCallback();
+    expect(graphic.getPreparationCacheSnapshot().entries).toBe(0);
+    completion.resolve();
+    await flush();
+    expect(probe.disposed).toBe(true);
+    expect(graphic.getPreparationCacheSnapshot().entries).toBe(0);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.stateId).toBe('headline');
+  });
+
+  it('fits the entire wanted pool within both count and byte budgets without repeated eviction', async () => {
+    const { graphic, idle } = await cachedGraphic(source(8, 3000, 2400));
+    await idle.drain();
+    const stats = graphic.getPreparationCacheSnapshot();
+    expect(stats.entries).toBeGreaterThan(0);
+    expect(stats.entries).toBeLessThanOrEqual(stats.maxEntries);
+    expect(stats.estimatedBytes).toBeLessThanOrEqual(stats.maxEstimatedBytes);
+    expect(stats.evictions).toBe(0);
+    expect(mock.mounts).toHaveLength(stats.entries);
+    const allocations = mock.mounts.length;
+    await tick(50);
+    await idle.drain();
+    expect(mock.mounts).toHaveLength(allocations);
+  });
+
+  it('keeps edited Off-lane data out of stale cached defaults and adopts the latest prepared values', async () => {
+    const { graphic, idle } = await cachedGraphic();
+    await idle.drain();
+    const stale = mock.mounts.find((mount) => mount.data.headline === 'state-1')!;
+    expect(
+      (
+        await graphic.updateAction({
+          data: {
+            slots: { main: { stateId: 'state-1', data: { headline: 'Latest operator value' } } },
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    await idle.drain();
+    expect(stale.disposed).toBe(true);
+    const fresh = mock.mounts.find((mount) => mount.data.headline === 'Latest operator value')!;
+    expect(fresh.setOnAir).not.toHaveBeenCalled();
+    expect((await cachedTake(graphic, 'state-1')).statusCode).toBe(200);
+    expect(fresh.prepareForTake).toHaveBeenCalledOnce();
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.headline).toBe(
+      'Latest operator value',
+    );
+  });
+
+  it('drops a failed speculative resource without failing on-air playout', async () => {
+    const value = source();
+    value.templates[0]!.dataDefaults = { headline: 'state-0', resource: 'failed-warm' };
+    const failed = pending();
+    mock.readiness.set('failed-warm', failed.promise);
+    const { graphic, idle } = await cachedGraphic(value);
+    await idle.next();
+    const candidate = mock.mounts.find((mount) => mount.data.resource === 'failed-warm')!;
+    expect(graphic.getPreparationCacheSnapshot().preparing).toBe(true);
+    failed.reject(new Error('Speculative resource unavailable'));
+    await flush();
+    await idle.drain();
+    expect(candidate.disposed).toBe(true);
+    expect(graphic.getPreparationCacheSnapshot().entries).toBe(3);
+    expect(graphic.getPlayoutSnapshot().error).toBeNull();
+    expect((await cachedTake(graphic, 'state-1')).statusCode).toBe(200);
+  });
+
+  it('rejects stale warming after edits, Clear, reload, document adoption and disposal', async () => {
+    const value = source();
+    value.templates[0]!.dataDefaults = { headline: 'state-0', resource: 'pending-warm' };
+    const resource = pending();
+    mock.readiness.set('pending-warm', resource.promise);
+    const { graphic, idle } = await cachedGraphic(value);
+    await idle.next();
+    const stale = mock.mounts[0]!;
+    expect(graphic.getPreparationCacheSnapshot().preparing).toBe(true);
+    await graphic.updateAction({ data: { slots: { main: { stateId: 'state-1' } } } });
+    expect(stale.disposed).toBe(true);
+    resource.resolve();
+    await flush();
+    expect(graphic.getPreparationCacheSnapshot().entries).toBe(0);
+    await graphic.customAction({ id: 'transition.clear', payload: {} });
+    await idle.drain();
+    expect(graphic.getPlayoutSnapshot().slots.main!.current).toBeNull();
+    const old = mock.mounts.filter((mount) => !mount.disposed);
+    graphic.adoptedCallback();
+    expect(old.every((mount) => mount.disposed)).toBe(true);
+    expect(graphic.getPreparationCacheSnapshot().entries).toBe(0);
+    expect(
+      await graphic.load({ renderType: 'realtime', renderCharacteristics: {}, data: {} }),
+    ).toEqual({
+      statusCode: 200,
+    });
+    await idle.drain();
+    expect(graphic.getPreparationCacheSnapshot().entries).toBeGreaterThan(0);
+    await graphic.dispose();
+    expect(graphic.getPreparationCacheSnapshot()).toMatchObject({
+      enabled: false,
+      entries: 0,
+      preparing: false,
+    });
+    expect(idle.callbacks.size).toBe(0);
+    expect(mock.mounts.every((mount) => mount.disposed)).toBe(true);
+  });
+
+  it('keeps speculative preparation disabled for deterministic schedule rendering', async () => {
+    const { graphic, idle } = await cachedGraphic(source(), 'non-realtime');
+    await tick(50);
+    expect(idle.owner.requestIdleCallback).not.toHaveBeenCalled();
+    expect(graphic.getPreparationCacheSnapshot()).toMatchObject({ entries: 0, enabled: false });
+    expect((await cachedTake(graphic, 'state-0')).statusCode).toBe(200);
+    expect(graphic.getPreparationCacheSnapshot().hits).toBe(0);
+  });
+});
+
+describe('exported coordinated field exposure', () => {
+  function source() {
+    const value = descriptor();
+    for (const template of value.templates) {
+      template.descriptor = {
+        ...template.descriptor,
+        dataExposure: { gain: { exposed: false, defaultValue: 0.4 } },
+        dataDefaults: { gain: 0.4 },
+        customActions: [{ id: 'probe', name: 'Probe', durationFrames: 0 }],
+      };
+    }
+    return value;
+  }
+
+  async function exported(renderType: LoadParams['renderType']) {
+    class Exported extends CoordinatedGraphicElement {
+      static transitionDescriptor = source();
+      protected resolveExternalTemplateData(
+        templateId: string,
+        data: Record<string, unknown>,
+        current: Record<string, unknown>,
+      ) {
+        return this.filterPublicTemplateData(templateId, data, current);
+      }
+    }
+    const graphic = new Exported();
+    instances.push(graphic);
+    expect(
+      await graphic.load({
+        renderType,
+        renderCharacteristics: {},
+        data: {
+          slots: { main: { stateId: 'headline', data: { gain: 9, headline: 'Load headline' } } },
+        },
+      }),
+    ).toEqual({ statusCode: 200 });
+    return graphic;
+  }
+
+  it('blocks load/update/take/custom field writes while preserving internal Rules data', async () => {
+    const graphic = await exported('realtime');
+    expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data).toMatchObject({
+      gain: 0.4,
+      headline: 'Load headline',
+    });
+    let local = visible().find((mount) => mount.host.dataset.ografTransitionState === 'headline')!;
+    expect(local.data).toMatchObject({ gain: 0.4, headline: 'Load headline' });
+    expect(
+      await graphic.updateAction({
+        data: { slots: { main: { data: { gain: 8, headline: 'Public update' } } } },
+        skipAnimation: true,
+      }),
+    ).toEqual({ statusCode: 200 });
+    local = visible().find((mount) => mount.host.dataset.ografTransitionState === 'headline')!;
+    expect(local.data).toMatchObject({ gain: 0.4, headline: 'Public update' });
+    local.ruleDataChanged!({ gain: 1.6 }, 2);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.gain).toBe(1.6);
+    expect(
+      await graphic.customAction({
+        id: 'template.action',
+        payload: {
+          slotId: 'main',
+          actionId: 'probe',
+          data: { gain: 7, headline: 'Custom public' },
+        },
+        skipAnimation: true,
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(local.data).toMatchObject({ gain: 1.6, headline: 'Custom public' });
+    expect(local.customAction).toHaveBeenCalledWith('probe', 0, true);
+    expect(await take(graphic, 'headline', { gain: 6, headline: 'Taken public' }, true)).toEqual({
+      statusCode: 200,
+    });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data).toMatchObject({
+      gain: 1.6,
+      headline: 'Taken public',
+    });
+  });
+
+  it('enforces hidden-field policy during deterministic schedules and backward replay', async () => {
+    const graphic = await exported('non-realtime');
+    expect(
+      await graphic.setActionsSchedule({
+        schedule: [
+          { timestamp: 0, action: { type: 'playAction', params: { skipAnimation: true } } },
+          {
+            timestamp: 100,
+            action: {
+              type: 'updateAction',
+              params: {
+                data: { slots: { main: { data: { gain: 8, headline: 'Updated' } } } },
+                skipAnimation: true,
+              },
+            },
+          },
+          {
+            timestamp: 200,
+            action: {
+              type: 'customAction',
+              params: {
+                id: 'template.action',
+                payload: {
+                  slotId: 'main',
+                  actionId: 'probe',
+                  data: { gain: 7, headline: 'Custom' },
+                },
+                skipAnimation: true,
+              },
+            },
+          },
+          {
+            timestamp: 300,
+            action: {
+              type: 'customAction',
+              params: {
+                id: 'transition.take',
+                payload: {
+                  slotId: 'main',
+                  stateId: 'headline',
+                  data: { gain: 6, headline: 'Taken' },
+                },
+                skipAnimation: true,
+              },
+            },
+          },
+        ],
+      }),
+    ).toEqual({ statusCode: 200 });
+    for (const [timestamp, headline] of [
+      [50, 'Load headline'],
+      [150, 'Updated'],
+      [250, 'Custom'],
+      [350, 'Taken'],
+      [50, 'Load headline'],
+      [350, 'Taken'],
+    ] as const) {
+      expect(await graphic.goToTime({ timestamp })).toEqual({ statusCode: 200 });
+      expect(graphic.getPlayoutSnapshot().slots.main!.current?.data).toMatchObject({
+        gain: 0.4,
+        headline,
+      });
+      expect(
+        visible().find((mount) => mount.host.dataset.ografTransitionState === 'headline')!.data,
+      ).toMatchObject({ gain: 0.4, headline });
+    }
+  });
 });
 
 function dependentDescriptor() {
@@ -1848,11 +2361,18 @@ describe('coordinated realtime playout', () => {
         {
           id: 'backing',
           bindings: [{ dataKey: 'panelHeadline', targetProperty: 'content' }],
-        } as unknown as CompiledGraphicDescriptor['layers'][number],
+          element: createTextElement(),
+          effects: createLayerEffects(),
+          isVisible: true,
+          keyframes: [],
+          animationTracks: {},
+        },
       ],
     };
     const graphic = await create('realtime', source);
-    await take(graphic, 'headline', { headline: 'Before' }, true);
+    expect(await take(graphic, 'headline', { headline: 'Before' }, true)).toEqual({
+      statusCode: 200,
+    });
     const before = mock.mounts.length;
     await take(graphic, 'headline', { headline: 'After' }, true);
     expect(mock.mounts.length - before).toBe(1);

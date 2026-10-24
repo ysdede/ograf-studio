@@ -15,6 +15,8 @@ import {
   type ShaderPaintSlot,
   type ShaderParameterValue,
   type ShaderResource,
+  type TickerItem,
+  isShaderPaint,
 } from '@ograf-editor/scene-model';
 
 /** Persist only identity when opening a resource editor; resolve the current paint before writing. */
@@ -23,6 +25,8 @@ export interface ShaderUsageTarget {
   layerId: string;
   slot: ShaderPaintSlot;
   componentId?: string;
+  itemId?: string;
+  tickerBackground?: true;
 }
 export interface ShaderEffectUsageTarget extends Omit<ShaderUsageTarget, 'slot'> {
   slot: 'effect';
@@ -48,6 +52,8 @@ export function shaderResourceTarget(target: ShaderResourceTarget): ShaderResour
     compositionId: target.compositionId,
     layerId: target.layerId,
     ...(target.componentId === undefined ? {} : { componentId: target.componentId }),
+    ...(target.itemId === undefined ? {} : { itemId: target.itemId }),
+    ...(target.tickerBackground ? { tickerBackground: true as const } : {}),
   };
   return target.slot === 'effect'
     ? { ...identity, slot: 'effect', effectId: target.effectId }
@@ -69,6 +75,8 @@ export type ShaderResourceUsage = ShaderResourceTarget & {
 export function shaderResourceKey(target: ShaderResourceTarget): string {
   if (isStoredShaderResourceTarget(target)) return JSON.stringify(['library', target.shaderId]);
   const identity = [target.compositionId, target.componentId ?? null, target.layerId, target.slot];
+  if (target.itemId) identity.push('ticker-item', target.itemId);
+  if (target.tickerBackground) identity.push('ticker-background');
   if (target.slot === 'effect') identity.push(target.effectId);
   return JSON.stringify(identity);
 }
@@ -158,7 +166,45 @@ export function collectShaderResources(project: Project): ShaderResourceUsage[] 
             const usageLabel = `${layer.name} · Effect: ${effect.name}${effectEnabled(effect, layer.effects) ? '' : ' (Bypassed)'}`;
             return [usage(target, effect.shader, usageLabel)];
           });
-          return [...paints, ...effects];
+          const nested =
+            layer.element.type === 'ticker'
+              ? layer.element.items.flatMap((item) => {
+                  const itemScope = { ...scope, itemId: item.id };
+                  const label = `${layer.name} · ${item.name ?? item.id}`;
+                  const itemPaints = getElementShaderPaints(item.element).map(({ slot, paint }) =>
+                    usage(
+                      { ...itemScope, slot },
+                      paint,
+                      `${label} · ${slot === 'stroke' ? 'Outline' : 'Fill'}`,
+                    ),
+                  );
+                  const itemEffects = item.effects
+                    ? getEffectStack(item.effects).flatMap((effect) =>
+                        effect.type === 'shader' && effect.shader
+                          ? [
+                              usage(
+                                { ...itemScope, slot: 'effect', effectId: effect.id },
+                                effect.shader,
+                                `${label} · Effect: ${effect.name}${effectEnabled(effect, item.effects!) ? '' : ' (Bypassed)'}`,
+                              ),
+                            ]
+                          : [],
+                      )
+                    : [];
+                  return [...itemPaints, ...itemEffects];
+                })
+              : [];
+          const background =
+            layer.element.type === 'ticker' && isShaderPaint(layer.element.background)
+              ? [
+                  usage(
+                    { ...scope, slot: 'fill', tickerBackground: true },
+                    layer.element.background,
+                    `${layer.name} · Background`,
+                  ),
+                ]
+              : [];
+          return [...paints, ...effects, ...nested, ...background];
         });
       return [
         ...collect(composition.layers),
@@ -187,6 +233,7 @@ interface ResolvedShaderUsage {
   component?: ComponentDefinition;
   layer: Layer;
   paint: ShaderPaint;
+  item?: TickerItem;
 }
 interface ResolvedStoredShader {
   scope: 'library';
@@ -230,14 +277,33 @@ export function resolveShaderResource(
     (item) => item.id === target.layerId,
   );
   if (!layer) throw new Error('The shader resource object no longer exists.');
+  if (target.itemId && target.tickerBackground)
+    throw new Error('Choose a ticker item or background.');
+  const item =
+    target.itemId && layer.element.type === 'ticker'
+      ? layer.element.items.find((candidate) => candidate.id === target.itemId)
+      : undefined;
+  if (target.itemId && !item) throw new Error('The ticker item no longer exists.');
+  if (target.tickerBackground) {
+    if (
+      target.slot !== 'fill' ||
+      layer.element.type !== 'ticker' ||
+      !isShaderPaint(layer.element.background)
+    )
+      throw new Error('The ticker no longer uses a background shader.');
+    return { scope: 'usage', composition, component, layer, paint: layer.element.background };
+  }
   const paint =
     target.slot === 'effect'
-      ? getEffectStack(layer.effects).find(
-          (effect) => effect.id === target.effectId && effect.type === 'shader',
-        )?.shader
-      : getElementShaderPaint(layer.element, target.slot);
+      ? (item
+          ? item.effects
+            ? getEffectStack(item.effects)
+            : []
+          : getEffectStack(layer.effects)
+        ).find((effect) => effect.id === target.effectId && effect.type === 'shader')?.shader
+      : getElementShaderPaint(item?.element ?? layer.element, target.slot);
   if (!paint) throw new Error('This object no longer uses a shader in the selected paint slot.');
-  return { scope: 'usage', composition, component, layer, paint };
+  return { scope: 'usage', composition, component, layer, paint, ...(item ? { item } : {}) };
 }
 
 /** Preserve compatible controls using the latest values, dropping removed or retyped symbols. */

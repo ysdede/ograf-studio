@@ -107,6 +107,7 @@ import { usePropertiesFilter } from './propertiesFilterLogic';
 import { audioFileImportError } from './mediaFileImport';
 import { TextAnimationEditor } from './TextAnimationEditor';
 import { ClockTimerEditor } from './ClockTimerEditor';
+import { TickerEditor } from './TickerEditor';
 import { ChartEditor } from './ChartEditor';
 import './InspectorPanel.css';
 
@@ -1203,6 +1204,15 @@ export function InspectorPanel() {
               : elementSectionLabel(layer.element.type)
           }
         >
+          {layer.element.type === 'ticker' && (
+            <TickerEditor
+              layerId={layer.id}
+              value={layer.element}
+              composition={composition}
+              disabled={layer.isLocked}
+              onChange={setElement}
+            />
+          )}
           {layer.designTokenBindings.some(
             (binding) =>
               !['fontFamily', 'fontSize', 'fontWeight', 'strokeColor', 'strokeWidth'].includes(

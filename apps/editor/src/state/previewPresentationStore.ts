@@ -1,6 +1,8 @@
 interface PreviewPresentation {
   enter: () => Promise<void>;
   viewport: HTMLElement;
+  /** Destination portal document, which can be known before the host is adopted. */
+  ownerDocument?: Document;
 }
 
 interface RegisteredPreview extends PreviewPresentation {
@@ -33,7 +35,7 @@ export function registerPreviewPresentation(presentation: PreviewPresentation): 
   registeredPreview?.clearFocusListener?.();
   registeredPreview?.clearFullscreenListener?.();
   registeredPreview = registration;
-  const owner = registration.viewport.ownerDocument;
+  const owner = registration.ownerDocument ?? registration.viewport.ownerDocument;
   const onFullscreenChange = () => publishFullscreenChange();
   owner.addEventListener('fullscreenchange', onFullscreenChange);
   registration.clearFullscreenListener = () =>

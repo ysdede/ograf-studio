@@ -44,6 +44,8 @@ import {
   numericModifierProperties,
   patternRows,
   patternRowOffset,
+  sampleTicker,
+  getTickerLayout,
   PATTERN_PRESETS,
   getPatternPresetPatch,
   BLEND_MODES,
@@ -182,7 +184,7 @@ const SHADER_PAINT_CAPABILITIES = {
     declarations:
       'Literal global float/int/bool/vec2/vec3/vec4 constants or object-like #define constants. slider: float/int; color: vec3/vec4; toggle: bool; vector2: vec2.',
     exposure:
-      'Every marked parameter automatically gets an ordinary typed OGraf data field and fill.parameters.NAME or strokePaint.parameters.NAME binding. Identical parameter names in fill and outline remain independent. No separate expose option or manual field creation is needed. Removed symbols remove only unused generated fields; copies get independent fields.',
+      'Every marked parameter automatically gets an ordinary typed data field and fill.parameters.NAME or strokePaint.parameters.NAME binding, exposed to OGraf by default. Identical parameter names in fill and outline remain independent. No pragma expose keyword or manual field creation is needed. Set the generated field exposeToOgraf:false to keep its controls, defaults, bindings and Rules internal while excluding it from public playout data. Removed symbols remove only unused generated fields; copies get independent fields.',
     dataTypes:
       'float: number; int: integer; bool: boolean; vec3/vec4 colors: #rrggbb/#rrggbbaa; vec2: object with numeric x and y properties.',
   },
@@ -212,6 +214,12 @@ const SHADER_PAINT_CAPABILITIES = {
     ],
     timing:
       'iTime is absolute composition elapsed seconds multiplied by speed; deterministic backward and repeated seeking.',
+    frameCompletion: {
+      realtime: 'asynchronous-gpu-submission-without-finish-or-per-draw-error-read',
+      deterministic: 'asynchronous-gpu-fence-at-content-readiness-seek-and-capture-boundaries',
+      contract:
+        'Ordinary shader animation submits GPU work without a blocking gl.finish or per-draw gl.getError. Explicit content readiness, OGraf goToTime and browser capture await the requested GPU frame using zero-timeout fence polling that yields to the event loop. Context loss, disposal, failed waits and a bounded timeout reject completion; they never report an unfinished capture as ready. Shader compilation and initialization diagnostics remain available. This changes GPU scheduling, not authored timing, uniforms, bindings, Rules or animation sampling.',
+    },
     portability:
       'The target renderer must support WebGL2. Source inspection is not a GLSL compile or rendering check. SVG-only previews cannot render shader pixels.',
     editing:
@@ -2062,7 +2070,7 @@ export function createOGrafToolRecords(
     'ograf_get_capabilities',
     {
       title: 'Get OGraf authoring capabilities',
-      description: 'Discover section contracts and browser-editor readiness.',
+      description: 'Discover section contracts and editor readiness.',
       inputSchema: {
         sections: z.array(z.enum(CAPABILITY_SECTIONS)).min(1).optional(),
       },
@@ -2158,6 +2166,17 @@ export function createOGrafToolRecords(
               rejectedSelection: 'status-550-with-on-air-selections-unchanged',
               supersession: 'newer-playout-commands-cancel-uncommitted-stages',
             },
+            preparationCache: {
+              scope: 'realtime-pristine-dormant-template-instances-and-shared-probes',
+              maximumInstances: 4,
+              maximumEstimatedBytes: 67_108_864,
+              admission: 'unchanged-take-conditions-and-transition-timing',
+              nonRealtime: 'fresh-deterministic-replay-without-instance-cache',
+              diagnostics:
+                'Optional runtime getPreparationCacheSnapshot() reports cache counts, estimated bytes, hits/misses/evictions, limits and preparation activity. This is not an OGraf lifecycle method or operator state.',
+              contract:
+                'One bounded pool retains unused prepared template instances and reusable shared resource probes, never previously on-air mutable state. Idle preparation may warm likely alternatives without firing Rules, lifecycle events, timer alarms or occupancy changes. A matching Take adopts a pristine template instance once; unactivated shared probes may return after readiness. Current data, admission, dependencies and authored transition timing still apply. Canonical on-air shared renderers retain their separate lifecycle. Load, disposal and owner-document changes invalidate the pool. Mismatched entries are not adopted; least-recently prepared entries are disposed when space is needed. The memory limit is an estimate, not a browser GPU-memory guarantee. Cache misses follow ordinary preparation and do not alter correctness.',
+            },
             statePresets: {
               minimumDefinitionVersion: 4,
               field: 'state.dataDefaults',
@@ -2171,7 +2190,7 @@ export function createOGrafToolRecords(
                 'Named states may share one template while supplying different editorial defaults. Use declared field keys and JSON-safe values, at most 64 KiB/4096 values/16 levels. Export validates field types, nested values and constraints; asset/image presets are packaged and resolved with their template namespace. A state name alone never changes its text or style. Preserve defaults in complete definition updates; caller data overrides only when deliberately supplied.',
             },
             scope:
-              'Rules uses one searchable list and a resizable editor. + New rule immediately creates an undoable numbered Rule #N. Target above When moves ownership to an object or group; explicit action targets stay unchanged. The list holds Active, Duplicate and Delete. Then → Playout offers Take/Update/Out/Clear with Lane/Template targets through the coordinator. Window → Transitions authors lanes, matrix moments, styles, timing and shared make-room behavior. Playback stays in Preview & Export; canvas Try is an overflow action.',
+              'Rules has a searchable list and resizable editor. + New rule creates undoable Rule #N. Target above When changes ownership; explicit action targets remain. Active/Duplicate/Delete live in the list. Then → Playout offers Take/Update/Out/Clear with Lane/Template targets. Window → Transitions authors lanes, matrix moments, styles, timing and make-room behavior. Preview & Export owns playback; Window → Playout Controls shares its transport, lane choices, actions and data in a dockable/detachable pane, including operation of fullscreen on another monitor. Keep the output pane open. Studio Preferences → Workspace & windows → Sync editor and preview mirrors the actual editor output for scrubbing/playback, uses editor test data and transport, and parks independent coordinated playout until disabled. This user preference is outside .ogs and exported OGraf. Canvas Try is an overflow action.',
             behavior:
               'The active transition finishes before the latest pending ready request; Clear is immediate. Preparation failures keep current output. Editor selection is separate from playout state.',
             limits:
@@ -2179,6 +2198,8 @@ export function createOGrafToolRecords(
             livePlayout: {
               available: editor.playoutReady === true,
               read: 'ograf_get_playout',
+              tickerUpdates:
+                'Read-only runtime ticker queue status: policy, pendingCount, updatedCount, addedCount, removedCount, preparingCount and preparation errors. Counts describe source items awaiting their next appearance, not repeated pass copies.',
               control: 'ograf_control_playout',
               operations: [
                 'load',
@@ -2239,6 +2260,7 @@ export function createOGrafToolRecords(
             'set_composition.crop: whole canvas pixels, non-empty and inside the authored canvas; null resets. Output dimensions change; authored layer coordinates and animation stay intact.',
         },
         elementTypes: [
+          'ticker',
           'rectangle',
           'ellipse',
           'chart',
@@ -2254,6 +2276,48 @@ export function createOGrafToolRecords(
           media: MEDIA_PAINT_CAPABILITIES,
         },
         elementSchemas: {
+          ticker: {
+            authoring:
+              'Native mixed-content ticker. add_layer kind:"ticker"; update_element.patch edits the same fields. Legacy create_ticker remains a text-crawl recipe.',
+            speedPixelsPerSecond:
+              '0..2000; absolute elapsed-time movement, independent of composition FPS; fractional positions preserved.',
+            direction:
+              'left | right; defaults to right (left-to-right travel). Scroll direction is independent of Unicode text direction.',
+            textDirection:
+              'auto | ltr | rtl; native browser bidi shaping preserves Arabic/Hebrew and mixed-script text.',
+            updatePolicy:
+              'next-appearance | immediate; defaults to next-appearance. Visible item copies retain their text, artwork, width, effects and animation until they leave. New content is prepared offscreen; safe insertion/removal preserves travel and the preceding visible gap. Pending updates report items waiting for their next appearance.',
+            gap: '0..16384 pixels between prepared items.',
+            entryFade:
+              '0..16384 pixels, stationary transparent entry mask; follows scroll direction.',
+            exitFade:
+              '0..16384 pixels, stationary transparent exit mask; follows scroll direction.',
+            fadeSoftness: '0..1; fade curve softness.',
+            background: 'Optional native Paint behind content; independent of edge fades.',
+            items:
+              '0..128 entries {id,name?,width:1..16384,height?:1..16384,element,effects?,animation?}. Stable IDs match [-A-Za-z0-9_]{1,100}; explicit widths preserve prepared layout. height defaults to ticker viewport. effects uses the standard LayerEffects stack.',
+            itemElements: [
+              'text',
+              'image',
+              'image-sequence',
+              'lottie',
+              'rectangle',
+              'ellipse',
+              'path',
+              'pattern',
+              'shader',
+            ],
+            itemAnimation:
+              '{type:"none"|"fade"|"rise"|"scale",durationMs:0..60000,delayMs:0..60000}; Take animation shares the absolute OGraf content clock and does not restart each time the item enters the viewport.',
+            assets:
+              'Use normal asset:<id> sources for images/sequence frames; self-contained Lottie JSON and inline ShaderPaint retain native rendering. Nested tickers, chart and audio items are not supported.',
+            bounds:
+              'Ticker transform owns clipping/masking and ordinary lifecycle transitions; scrolling is independent of outer-layer entrance/exit animation.',
+            binding:
+              'items binds a complete array or JSON text feed and validates unique stable IDs and widths. items.<itemId>.width/height controls item geometry; items.<itemId>.<childProperty> targets ordinary child controls (for example content, src, fill.parameters.gain). Settings speedPixelsPerSecond, gap, entryFade, exitFade, fadeSoftness, direction, textDirection and updatePolicy are also bindable. Next-appearance snapshots preserve visible copies while additions/removals queue safely.',
+            shaderResources:
+              'Resources > Shaders includes ticker background, item fill/outline and item effect paints. Edit shader opens the normal shared shader editor; each usage remains independent.',
+          },
           chart: {
             renderer: 'Pinned chart renderer plugin (HTML Canvas)',
             provider:
@@ -2791,13 +2855,23 @@ export function createOGrafToolRecords(
           kinds: ['chart'],
           packageFiles: ['manifest.json', 'renderer.js', 'LICENSE.txt'],
           installation:
-            'The Plugins pane manages .ogsplugin.zip bundles with Add plugin and reviewed Update. For a saved chart bundle, select Charts, the provider and exact version, then its settings gear > Review saved bundle > Trust & Install. Installation and trust are explicit human actions, not MCP operations.',
+            'File > Preferences > OGraf Studio > Plugins manages installation, review, enabled state, removal and new-chart defaults. The Plugins pane browses templates; Add, gear and Manage plugin route to the same preferences page. Imported or unfamiliar saved code requires human Review saved bundle > Trust & Install. MCP cannot install or grant trust.',
+          includedWithStudio: {
+            ids: [
+              'ograf.zd-news-shaders',
+              'ograf.zd-news-shaders-2',
+              'ograf.broadcast-motion',
+              'ograf.chartjs',
+            ],
+            behavior:
+              'The four offline bundles are installed and enabled on fresh profiles; Chart.js is the initial new-chart default. Only exact bundle and snapshot hashes compiled into the application grant included trust. Names or version labels never grant trust. Included versions cannot be removed; disabling and explicit defaults persist. Older installed versions and document pins remain intact. Template Set/Template > Plugins lists exact requirements and usage without automatic migration. Retry loading plugins recovers failed archives while verified packs remain available.',
+          },
           components:
             'Top-level author/version/license describe the Studio adapter; optional library metadata describes the upstream engine separately. Declarations are not legal or identity verification. Bundled code contains both; independent vendor-file updates/BYOL are unsupported.',
           updates:
             'Same adapter ID/API/kind required. Review compares adapter/library versions and bytes, warns about downgrades and preset changes, then installs alongside old pins. Use for new charts changes only the default when explicitly chosen; existing templates never auto-upgrade.',
           toolbar:
-            'The Plugins toolbar opens the dockable Plugins pane. Select Charts, a provider and exact version to pin a gallery chart independently of the global new-chart default. The provider settings gear or Manage plugin opens its installation controls.',
+            'The Plugins toolbar opens the dockable template browser. Select Charts, a provider and exact version to pin a gallery chart independently of the global new-chart default. Its gear or Manage plugin opens Studio Plugins in Settings & Preferences.',
           icons:
             'Optional manifest.icon is an embedded PNG/WebP data URL with matching signature and at most 32 KiB decoded bytes. Remote URLs and executable toolbar UI are unsupported; absent icons use a standard chart glyph.',
           selection:
@@ -2831,7 +2905,7 @@ export function createOGrafToolRecords(
           packageFiles: ['manifest.json', 'shaders.json', 'LICENSE.txt'],
           targets: ['fill', 'outline', 'effect'],
           installation:
-            'Configuration > Plugins installs reviewed shader packs. GLSL is GPU code, not JavaScript; parsing and review never compile or preview it. Installation and trust remain human actions, not MCP operations.',
+            'File > Preferences > OGraf Studio > Plugins manages shader packs. Both ZD News packs ship enabled with exact build-pinned trust; unfamiliar packs still require human review. GLSL is GPU code, not JavaScript; parsing and review never compile or preview it. MCP cannot install or grant trust.',
           application:
             'The Plugins toolbar gallery applies independent editable ShaderPaint copies or imports a compatible fill preset into Resources > Shaders. Shader controls retain normal #pragma ograf fields, bindings and tracks. Effects reserve iChannel0 for the incoming layer; effect-only presets cannot become fill resources without an image.',
           portability:
@@ -2936,7 +3010,21 @@ export function createOGrafToolRecords(
             'object',
             'array',
           ],
-          gdd: 'Every compiled field emits gddType plus operator description, select labels, file extensions, JSON Schema constraints, recursive object properties, and array item schemas when authored.',
+          gdd: 'Every publicly exposed compiled field emits gddType plus operator description, select labels, file extensions, JSON Schema constraints, recursive object properties, and array item schemas when authored.',
+          playoutExposure: {
+            property: 'exposeToOgraf',
+            default: true,
+            operations: ['add_data_field', 'update_data_field', 'update_component_field'],
+            ui: 'Data > Expose: searchable tree of current-template controls grouped by scene objects, with nested object properties/array items and exposure checkboxes. Object/group checkboxes show all, none or mixed exposure; clicking mixed exposes all. Bulk changes include collapsed/filtered-out descendants and recursively update properties/items. Effective status accounts for internal parents/items; Data > Fields edits definitions and values.',
+            semantics:
+              'New and legacy fields are public unless explicitly disabled. true exposes a field; false keeps its default, local authoring controls, bindings and Rules available inside the graphic, but removes it from public OGraf schema and external playout updates. Omitting the flag in an update preserves its current value. Applies recursively to object properties; an internal parent hides its subtree and an explicitly internal item schema makes its array internal. Required only affects publicly exposed schema; it never forces an internal field into playout.',
+            authoring:
+              'Use exposeToOgraf:false for internal state or shader/effect controls the operator should not receive. get_project retains the complete field definition; revision-checked authoring operations may still change its default or exposure. Individual parent-field toggles retain child choices. For bulk MCP edits, batch the existing field operations and include the intended nested properties/items.',
+            coordinatedForms:
+              'Mixed per-state exposure uses standard conditional schemas. A conditional-aware controller shows the fields for the selected state; the exported runtime enforces each state policy independently of form support.',
+            verification:
+              'After save/reopen, check standalone and coordinated public schemas, defaults and README examples omit internal keys while internal descriptor defaults remain. Test public updates, blocked external writes to internal fields, internal Rule/custom-action writes, shader animation and replay in the actual renderer. Partial object updates must preserve omitted internal descendants; vector object-key ordering must not change shader validation, and merged color schemas must retain their GDD pattern.',
+          },
           runtimeCollections: {
             operations: [
               'create_runtime_collection',
@@ -2995,23 +3083,111 @@ export function createOGrafToolRecords(
             ],
             'image-sequence': ['fill.parameters.NAME', 'dropShadowColor'],
             lottie: ['fill.parameters.NAME', 'dropShadowColor'],
+            ticker: [
+              'items',
+              'speedPixelsPerSecond',
+              'gap',
+              'entryFade',
+              'exitFade',
+              'fadeSoftness',
+              'direction',
+              'textDirection',
+              'updatePolicy',
+              'items.ID.width',
+              'items.ID.height',
+              'items.ID.content',
+              'items.ID.src',
+              'items.ID.fill.parameters.NAME',
+              'items.ID.dropShadowColor',
+            ],
           },
         },
         editorParity: {
+          dialogWindows: {
+            movement:
+              'Studio-owned standalone dialogs move within the current browser window by dragging an empty header area. Header buttons and form controls remain interactive. This covers Settings & Preferences, save/export, resource, plugin details, camera, workspace, keyboard shortcuts and import dialogs.',
+            keyboard:
+              'Focus the header; arrow keys move 10 pixels and Shift+arrows move 50 pixels. Home or an empty-header double-click restores the initial position. Viewport changes keep moved dialogs reachable.',
+            lifetime:
+              'Position belongs to the open dialog and resets when it is closed and reopened. It is not template data, Undo history or saved workspace geometry.',
+            boundary:
+              'Dialogs are movable, not dockable. Existing dockable/detached panes, embedded plugin regions and native operating-system file pickers keep their existing behavior. No authoring operation is created for dialog movement.',
+            informationalOnly: true,
+            exported: false,
+          },
+          settingsScopes: {
+            window: 'Settings & Preferences',
+            search:
+              'One settings window; search filters the scope/category list by names and setting keywords. Choosing a category opens its existing controls.',
+            entryPoints: {
+              filePreferences: { scope: 'studio', section: 'workspace' },
+              templateSetGear: { scope: 'template-set', section: 'output' },
+              templateContextSettings: { scope: 'template', section: 'output' },
+              propertiesSettings: { scope: 'template', section: 'output' },
+            },
+            scopes: {
+              studio: {
+                label: 'OGraf Studio',
+                sections: ['workspace'],
+                changes: 'immediate-user-preferences',
+                storage: 'browser-origin-profile-or-standalone-user-workspace-profile',
+                detail:
+                  'Existing workspace startup, preset and detached-window reopening preferences save automatically for this user. They do not enter .ogs source, template undo history or rendered output. Opening Preferences does not create a template set.',
+              },
+              'template-set': {
+                label: 'Template Set',
+                sections: ['output', 'timing', 'canvas', 'inheritance'],
+                changes: 'staged-until-apply-or-ok',
+                storage: 'template-set-.ogs',
+                detail:
+                  'Output, render modes, data transitions, canvas aids/snapping and inheritance edit shared defaults. Apply updates the open set and keeps the window open; OK applies and closes. Save the .ogs file to persist them. Per-property overrides and whole-template inheritance choices remain explicit; local guides and animation identities stay with each template.',
+                mcp: {
+                  tool: 'ograf_update_template_set',
+                  operations: ['set_defaults', 'set_inheritance', 'set_setting_override'],
+                  concurrency:
+                    'Use the current opaque set revision; re-read after conflicts or uncertain responses.',
+                },
+              },
+              template: {
+                label: 'Template',
+                sections: ['output', 'background', 'canvas', 'guides'],
+                changes: 'immediate-undoable-authoring',
+                storage: 'canonical-project-and-composition-in-.ogs',
+                detail:
+                  'Uses the same composition controls as Properties. Template edits apply immediately and are undoable; save the template or set to persist them. Editing an inherited supported property creates a local override for that property; Reset restores inheritance. Standalone source and graphic exports contain resolved ordinary values and resources.',
+                mcp: {
+                  tool: 'ograf_apply_operations',
+                  operations: [
+                    'set_composition',
+                    'set_composition_layout',
+                    'set_project_metadata',
+                    'add_canvas_guide',
+                    'update_canvas_guide',
+                    'remove_canvas_guide',
+                  ],
+                  inheritance:
+                    'Use the existing template-set set_setting_override operation to pin/reset independent setting keys; preserve canonical background/style operations and numeric project revisions for authoring batches.',
+                },
+              },
+            },
+            exportBoundary:
+              'Studio preferences are local UI state. Set defaults, inheritance and template values are saved authoring data; canvas guides/backdrops remain editor-only where already defined. Coordinated exports require matching effective output dimensions (including canvas crop) and frame rate across states; local overrides remain available and compatibility is checked before export.',
+            informationalOnly: true,
+          },
           fullscreenPreview: {
             surfaces: ['single-template', 'coordinated-set'],
             contextMenu:
               'Suppress the browser context menu inside Studio fullscreen output and open or reposition the preview controls at the right-clicked location, clamped within the viewport. Native operating-system picker/popover menus are outside this DOM boundary.',
             controls: {
-              normalBackgroundTransparency: 0.8,
-              defaultRowTransparency: 0.8,
+              normalBackgroundTransparency: 0.6,
+              defaultRowTransparency: 0.6,
               hoveredRowTransparency: 0.5,
-              editingRowTransparency: 1,
+              editingRowTransparency: 0.8,
               inactiveEditingTransparency: 1,
               editingBackgroundTransparency: 1,
               transparentEditorRetainsFocus: true,
               activeField:
-                'Make the focused data/value DOM row or composite color picker row 100% transparent while retaining focus and editability. While it is being edited, every other control and the pane background are also 100% transparent. Restore the normal 80% default or 50% hovered appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
+                'Make the focused data/value DOM row or composite color picker row 80% transparent while retaining focus and editability. While it is being edited, every other control and the pane background are 100% transparent. Restore the normal 60% default or 50% hovered appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
               opening:
                 'Right-click opens or repositions the controls at the pointer, clamped within the viewport. D shows or hides the controls outside an editor, and Escape exits fullscreen. Previous/next template navigation remains available. There is no duplicate Show/Hide Controls and Exit Preview toolbar.',
               restoreOn: [
@@ -3432,7 +3608,7 @@ export function createOGrafToolRecords(
     'ograf_inspect_scene',
     {
       title: 'Inspect OGraf scene',
-      description: 'Inspect scene, links, motion, warnings and revision.',
+      description: 'Inspect scene links/motion/warnings/revision.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3458,7 +3634,7 @@ export function createOGrafToolRecords(
     'ograf_query_scene',
     {
       title: 'Query OGraf scene by semantic intent',
-      description: 'Query layer semantics, names, bindings and motion.',
+      description: 'Query layer semantics/names/bindings/motion.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -3469,6 +3645,7 @@ export function createOGrafToolRecords(
         elementTypes: z
           .array(
             z.enum([
+              'ticker',
               'rectangle',
               'ellipse',
               'text',
@@ -3547,7 +3724,9 @@ export function createOGrafToolRecords(
           if (visible !== undefined && layer.isVisible !== visible) return null;
           if (
             animated !== undefined &&
-            (animatedProperties.length > 0 || layer.element.type === 'pattern') !== animated
+            (animatedProperties.length > 0 ||
+              layer.element.type === 'pattern' ||
+              layer.element.type === 'ticker') !== animated
           )
             return null;
           if (
@@ -3600,7 +3779,10 @@ export function createOGrafToolRecords(
               };
             }),
             animatedProperties,
-            hasLoop: Boolean(layer.loop) || layer.element.type === 'pattern',
+            hasLoop:
+              Boolean(layer.loop) ||
+              layer.element.type === 'pattern' ||
+              layer.element.type === 'ticker',
             patternId: layer.element.type === 'pattern' ? layer.element.patternId : null,
             componentLink: componentLinkSummary(layer.componentLink),
             runtimeCollectionId:
@@ -3748,6 +3930,21 @@ export function createOGrafToolRecords(
                 bottom: pose.y + pose.height,
               },
               opacity: pose.opacity,
+              ...(layer.element.type === 'ticker'
+                ? {
+                    ticker: {
+                      ...sampleTicker(
+                        layer.element,
+                        pose.width,
+                        ((loopElapsedFrame ?? frame) / composition.frameRate) * 1000,
+                      ),
+                      layout: getTickerLayout(layer.element, pose.height),
+                      speedPixelsPerSecond: layer.element.speedPixelsPerSecond,
+                      direction: layer.element.direction,
+                      textDirection: layer.element.textDirection,
+                    },
+                  }
+                : {}),
               ...(layer.lighting
                 ? {
                     lighting: {
@@ -4573,7 +4770,7 @@ export function createOGrafToolRecords(
     'ograf_measure_text',
     {
       title: 'Measure OGraf text in the browser',
-      description: 'Measure browser text fit/overflow/clipping at frame.',
+      description: 'Browser text fit/overflow/clipping at frame.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
@@ -5349,7 +5546,7 @@ export function createOGrafToolRecords(
     {
       title: 'Inspect Studio live playout',
       description:
-        'Read coordinator revision, states and lane readiness/current/pending/errors; never mutates output.',
+        'Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates queue/preparation status.',
       inputSchema: {},
       annotations: readOnly,
     },
@@ -5364,7 +5561,7 @@ export function createOGrafToolRecords(
     {
       title: 'Control Studio live playout',
       description:
-        'Playout: load/unload set; prepare/take/update/out/clear lane. template-action {slotId,actionId,data?}: on-air authored/clock command (templates.customActions IDs). Use playout revision + unique requestId; read status for completion. Take: omit stateId for prepared; Update: stateId guards active. Parent Out/Clear takes dependents Off and resets intent, keeping data; Take never restores them. Uncertain result: reuse requestId, never fresh retry.',
+        'Use playout revision + unique requestId; poll completion. Retry uncertain results with the same requestId. Take without stateId uses prepared; Update stateId guards active. Parent Out/Clear takes dependents Off, resets intent and keeps data; Take never restores them. template-action targets on-air templates.customActions IDs, including clocks.',
       inputSchema: {
         expectedRevision: z.string().min(1).max(256),
         requestId: z.string().min(1).max(256),

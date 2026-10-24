@@ -1,5 +1,9 @@
 import { migrateShaderElement, migrateShaderBindingTarget } from '@ograf-editor/scene-model';
-import { compileCustomActions } from './compileDataSchema';
+import {
+  compileCustomActions,
+  compileDataExposure,
+  fieldValueForExport,
+} from './compileDataSchema';
 import {
   coerceVisualRuleSetDataValue,
   isVisualRuleMouseFieldId,
@@ -53,6 +57,7 @@ export function compileDescriptor(
   const keyframeFrames = computeKeyframeFrames(composition);
   const frameByKeyframeId = new Map(keyframeFrames.map((k) => [k.keyframeId, k.frame]));
   const fieldKeyById = new Map(composition.dataFields.map((f) => [f.id, f.key]));
+  const dataExposure = compileDataExposure(composition.dataFields);
   const modifierGroups = new Set(
     composition.layers.flatMap((layer) =>
       layerModifierGeometryReferences(layer).flatMap((reference) =>
@@ -392,6 +397,18 @@ export function compileDescriptor(
     frameRate: composition.frameRate,
     updateTransitionFrames: composition.updateTransitionFrames,
     updateInterruption: composition.updateInterruption ?? 'queue',
+    ...(dataExposure
+      ? {
+          dataExposure,
+          sourceDataFields: structuredClone(composition.dataFields),
+          dataDefaults: Object.fromEntries(
+            composition.dataFields.map((field) => [
+              field.key,
+              fieldValueForExport(field, field.defaultValue),
+            ]),
+          ),
+        }
+      : {}),
     rendererPlugins: (Array.isArray(composition.rendererPlugins) ? composition.rendererPlugins : [])
       .filter((snapshot) => {
         if (validateRendererPluginSnapshot(snapshot).length) return false;

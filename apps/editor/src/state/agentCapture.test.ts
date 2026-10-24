@@ -4,6 +4,7 @@ import {
   createDefaultTransform,
   createFieldDefinition,
   createImageLayer,
+  createImageSequenceElement,
   createLayerOfKind,
   createLayerKeyframe,
   createLayerLoopClip,
@@ -17,6 +18,7 @@ import {
   createLayerVisualRule,
   createLayerModifier,
   type Asset,
+  type FieldValue,
 } from '@ograf-editor/scene-model';
 import { compileDescriptor } from '@ograf-editor/codegen';
 
@@ -374,6 +376,47 @@ describe('capture image bindings', () => {
     expect(() =>
       resolveCaptureElement(layer, { programmeImage: 'asset:missing' }, composition),
     ).toThrow('unknown asset');
+  });
+
+  it('resolves image and sequence references after a whole ticker feed replaces compiled artwork', () => {
+    const ticker = createLayerOfKind('ticker');
+    if (ticker.element.type !== 'ticker') throw Error('Expected ticker.');
+    ticker.element.items = [
+      { id: 'original', width: 96, element: { type: 'image', src: 'asset:default-image' } },
+    ];
+    const feed = [
+      { id: 'logo', width: 96, element: { type: 'image', src: 'asset:bound-image' } },
+      {
+        id: 'sequence',
+        width: 128,
+        element: createImageSequenceElement({
+          frames: ['asset:default-image', 'asset:bound-image'],
+        }),
+      },
+    ];
+    const field = createFieldDefinition('array', {
+      key: 'tickerFeed',
+      defaultValue: JSON.parse(JSON.stringify(feed)) as FieldValue,
+    });
+    ticker.bindings = [{ fieldId: field.id, targetProperty: 'items' }];
+    const composition = createComposition({ assets, layers: [ticker], dataFields: [field] });
+    const compiled = compileDescriptor(composition).layers[0]!;
+    expect(compiled.element).toMatchObject({
+      items: [{ id: 'original', element: { src: assets[0]!.dataUri } }],
+    });
+    const captured = resolveCaptureElement(
+      compiled,
+      { tickerFeed: field.defaultValue },
+      composition,
+    );
+    expect(captured).toMatchObject({
+      items: [
+        { id: 'logo', element: { src: assets[1]!.dataUri } },
+        { id: 'sequence', element: { frames: assets.map((asset) => asset.dataUri) } },
+      ],
+    });
+    expect(field.defaultValue).toEqual(feed);
+    expect(ticker.element.items[0]!.element).toMatchObject({ src: 'asset:default-image' });
   });
 });
 

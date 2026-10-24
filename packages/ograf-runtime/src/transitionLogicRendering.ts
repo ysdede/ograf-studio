@@ -1,9 +1,11 @@
 import { applyCompiledAutoLayout } from './autoLayoutRendering';
+import { inheritTickerPlayback, tickerReadinessScope } from './tickerRendering';
 import { applyCompiledMasks } from './maskRendering';
 import { LoopPlaybackController } from './loopPlayback';
 import { applyCompiledMotionPaths } from './motionPathRendering';
 import { applyCompiledModifiers } from './modifierRendering';
 import { compositionHasBackdropBlur, setCompositionBackdropRoot } from './backdropEffectRendering';
+import { waitForLayerEffectsReady } from './effectCompositing';
 import { expandRuntimeCollections, isRuntimeCollectionLayerActive } from './runtimeCollections';
 import { bindRuntimePointerPosition, runtimeRelatedLayerId } from './runtimePointer';
 import {
@@ -14,7 +16,7 @@ import {
   type FiredRuntimeVisualRule,
   type RuntimeVisualRuleEffect,
 } from './runtimeVisualRules';
-import { shaderBackingSizeForLayer } from './shaderRendering';
+import { shaderBackingSizeForLayer, waitForShadersComplete } from './shaderRendering';
 import { shaderStrokePaddingForLayer } from './shaderPaintRendering';
 import { renderTextAnimationAtFrame, setTextAnimationPrevious } from './textAnimationRendering';
 import {
@@ -75,6 +77,10 @@ import {
 const fontLoads = new WeakMap<Document, Map<string, Promise<unknown>>>();
 const mountedRules = new WeakMap<TransitionLogicMount, RuntimeVisualRules>();
 const mountedLoops = new WeakMap<TransitionLogicMount, LoopPlaybackController>();
+const mountedTickers = new WeakMap<
+  TransitionLogicMount,
+  { layers: Map<string, HTMLElement>; origin: () => number }
+>();
 const mountedCharts = new WeakMap<
   TransitionLogicMount,
   Map<string, ChartAnimationHistoryEntry[]>
@@ -158,9 +164,15 @@ export interface TransitionLogicMount {
   host: HTMLDivElement;
   ready: Promise<void>;
   startFrame: number;
+  /** Rebase an unused, Off-air resource probe before handing it to a real request. */
+  prepareForTake?(frame: number, previousData?: Record<string, unknown>): void;
   setData(data: Record<string, unknown>, frame: number, skipAnimation?: boolean): void;
   setOnAir(onAir: boolean, frame: number): void;
-  inheritRules(previous: TransitionLogicMount, previousData: Record<string, unknown>): void;
+  inheritRules(
+    previous: TransitionLogicMount,
+    previousData: Record<string, unknown>,
+    frame?: number,
+  ): void;
   fireLifecycle(trigger: 'play' | 'step' | 'stop', frame: number, eventId?: string): void;
   customAction?(
     actionId: string,
@@ -286,6 +298,7 @@ export function mountTransitionLogicComposition(options: {
   let readiness: { version: number; document: Document; promise: Promise<void> } | null = null;
   const animatedReadiness = descriptor.layers.some(
     (layer) =>
+      layer.element.type === 'ticker' ||
       layer.element.type === 'lottie' ||
       layer.element.type === 'image-sequence' ||
       hasElementMediaPaint(layer.element),
@@ -309,6 +322,7 @@ export function mountTransitionLogicComposition(options: {
   const unbindTimerAlarms: Array<() => void> = [];
   const canonicalClocks = new Map<string, { mount: TransitionLogicMount; sourceLayerId: string }>();
   let onAir = false;
+  let everActivated = false;
   let dataActivated = false;
   let playedIn = false;
   let steppedIn = false;
@@ -318,6 +332,8 @@ export function mountTransitionLogicComposition(options: {
   const settledTexts = new Map<string, string>();
   const abort = new AbortController();
   let startFrame = options.startFrame;
+  let tickerOriginFrame = options.startFrame;
+  let tickerInherited = false;
   const loopPlayback = new LoopPlaybackController();
   let currentLifecycle: TransitionLogicLifecyclePose | undefined;
   const holdFrame =
@@ -521,6 +537,7 @@ export function mountTransitionLogicComposition(options: {
     contentSignatures.set(layer.id, signature);
     contentVersion += 1;
     renderElementContent(element, resolved, 0, {
+      timestampMs: (Math.max(0, currentFrame - tickerOriginFrame) * 1000) / descriptor.frameRate,
       frameRate: descriptor.frameRate,
       rendererPlugins: descriptor.rendererPlugins,
       chartMarkAnimations: layer.chartMarkAnimations,
@@ -542,6 +559,7 @@ export function mountTransitionLogicComposition(options: {
       element.style.cssText =
         'position:absolute;left:0;top:0;box-sizing:border-box;pointer-events:none;';
       element.dataset.transitionLayerId = layer.id;
+      element.dataset.ografLayerName = layer.name ?? 'Ticker';
       element.style.mixBlendMode = layer.blendMode ?? 'normal';
       const pose = sampleCompiledLayerVisualState(layer, holdFrame, undefined, data);
       element.style.width = `${pose.transform.width}px`;
@@ -747,12 +765,54 @@ export function mountTransitionLogicComposition(options: {
       for (const [id, start] of textStarts) textStarts.set(id, start + delta);
       for (const entry of ownedChartEvents.values()) entry.frame += delta;
       for (const clock of clocks.values()) if (!clock.inherited) clock.originFrame += delta;
+      if (!tickerInherited) tickerOriginFrame += delta;
       for (const event of ownedClockEvents)
         event.timestamp += (delta * 1000) / descriptor.frameRate;
       for (const layer of descriptor.layers) refreshContent(layer, layerEls.get(layer.id)!);
     },
     ready: Promise.resolve(),
-    inheritRules(previous, previousData) {
+    prepareForTake(frame, before) {
+      if (disposed || everActivated)
+        throw new Error('Only an unused prepared instance can be adopted.');
+      previousRuleData = before;
+      mount.startFrame = frame;
+      // A speculative mount has no predecessor. Supply the actual predecessor now so text
+      // update FX and data-entry Rules match an ordinary request made at this same frame.
+      if (before)
+        for (const layer of descriptor.layers) {
+          const previous = resolveBoundElement(layer, before);
+          const next = content.get(layer.id);
+          if (
+            previous.type === 'text' &&
+            next?.type === 'text' &&
+            !next.clock &&
+            JSON.stringify(previous) !== JSON.stringify(next)
+          ) {
+            previousText.set(layer.id, previous);
+            textStarts.set(layer.id, frame);
+            if (normalizeTextAnimation(next.textAnimation).replayOnUpdate)
+              customTextStarts.set(layer.id, frame);
+          }
+        }
+    },
+    inheritRules(previous, previousData, committedFrame = currentFrame) {
+      const previousTickers = mountedTickers.get(previous);
+      if (previousTickers) {
+        tickerOriginFrame = previousTickers.origin();
+        tickerInherited = true;
+        for (const layer of descriptor.layers)
+          if (layer.element.type === 'ticker') {
+            const before = previousTickers.layers.get(layer.id);
+            const after = layerEls.get(layer.id);
+            if (before && after)
+              inheritTickerPlayback(
+                before,
+                after,
+                (Math.max(0, committedFrame - tickerOriginFrame) * 1000) / descriptor.frameRate,
+              );
+          }
+        contentVersion++;
+      }
       const previousLoops = mountedLoops.get(previous);
       if (previousLoops) loopPlayback.inherit(previousLoops);
       const previousClocks = mountedClocks.get(previous);
@@ -841,6 +901,7 @@ export function mountTransitionLogicComposition(options: {
     setOnAir(next, frame) {
       if (next === onAir || disposed) return;
       onAir = next;
+      if (next) everActivated = true;
       for (const clock of clocks.values()) {
         if (clock.onAir === next) continue;
         clock.onAir = next;
@@ -1001,14 +1062,20 @@ export function mountTransitionLogicComposition(options: {
         !animatedReadiness &&
         readiness?.version === contentVersion &&
         readiness.document === owner
-      )
-        return readiness.promise;
+      ) {
+        await readiness.promise;
+        // Content identity can remain unchanged while a later shader frame is submitted.
+        // Cached decoding/font readiness must not acknowledge that frame before its GPU work.
+        await waitForLayerEffectsReady(root);
+        await waitForShadersComplete(tickerReadinessScope(root));
+        return;
+      }
       const next = { version: contentVersion, document: owner, promise: Promise.resolve() };
       next.promise = (async () => {
         await ensureFonts();
         if (disposed) return;
         await waitForElementContentReady(root);
-        await waitForImages(root, abort.signal);
+        await waitForImages(tickerReadinessScope(root), abort.signal);
       })();
       readiness = next;
       try {
@@ -1139,10 +1206,17 @@ export function mountTransitionLogicComposition(options: {
               : snapshot.frame,
           );
         } else if (resolved.type !== 'audio') {
-          renderAnimatedElementAtTime(element, resolved, elapsedMs, {
-            playing,
-            chartMarkFrame: timing.frame,
-          });
+          renderAnimatedElementAtTime(
+            element,
+            resolved,
+            resolved.type === 'ticker'
+              ? (Math.max(0, frame - tickerOriginFrame) * 1000) / descriptor.frameRate
+              : elapsedMs,
+            {
+              playing,
+              chartMarkFrame: timing.frame,
+            },
+          );
           if (resolved.type === 'chart') {
             const history = chartHistory.get(layer.id);
             const entry = history?.at(-1);
@@ -1205,6 +1279,7 @@ export function mountTransitionLogicComposition(options: {
       disposed = true;
       mountedRules.delete(mount);
       mountedLoops.delete(mount);
+      mountedTickers.delete(mount);
       mountedCharts.delete(mount);
       mountedClocks.delete(mount);
       disposePointer();
@@ -1221,6 +1296,7 @@ export function mountTransitionLogicComposition(options: {
   };
   mountedRules.set(mount, rules);
   mountedLoops.set(mount, loopPlayback);
+  mountedTickers.set(mount, { layers: layerEls, origin: () => tickerOriginFrame });
   mountedCharts.set(mount, chartHistory);
   mountedClocks.set(mount, clocks);
   try {

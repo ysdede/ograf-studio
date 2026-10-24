@@ -11,8 +11,9 @@
     "lint": "oxlint",
     "typecheck": "tsc -b",
     "preview": "vite preview",
-    "prebuild": "node ../../scripts/packageAuthoringSkill.mjs",
-    "prebuild:standalone": "node ../../scripts/packageAuthoringSkill.mjs"
+    "predev": "bun run ../../scripts/buildBundledStudioPlugins.mjs",
+    "prebuild": "node ../../scripts/packageAuthoringSkill.mjs && bun run ../../scripts/buildBundledStudioPlugins.mjs",
+    "prebuild:standalone": "node ../../scripts/packageAuthoringSkill.mjs && bun run ../../scripts/buildBundledStudioPlugins.mjs"
   },
   "dependencies": {
     "@fontsource/nunito": "^5.3.0",

@@ -2,6 +2,7 @@ import { PropertyRow } from '../components/PropertyRow';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { ColorInput } from '../components/ColorInput';
 import { DataConnectionsSection } from './DataConnectionsSection';
+import { DataExposureSection } from './DataExposureSection';
 import { Fragment, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   createFieldDefinition,
@@ -74,13 +75,19 @@ function optionalNumber(value: string): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-type DataTab = 'fields' | 'lists' | 'actions' | 'connections' | 'schema';
+type DataTab = 'fields' | 'expose' | 'lists' | 'actions' | 'connections' | 'schema';
 
 const DATA_TABS: Array<{ id: DataTab; label: string; intro: string }> = [
   {
     id: 'fields',
     label: 'Fields',
-    intro: 'Values playout fills in, such as names and scores. Test values preview them here.',
+    intro: 'Define values used by bindings and Rules. Manage playout visibility in Expose.',
+  },
+  {
+    id: 'expose',
+    label: 'Expose',
+    intro:
+      'Choose which controls playout can edit. Internal controls still work in bindings and Rules.',
   },
   {
     id: 'lists',
@@ -369,6 +376,7 @@ export function DataPanel() {
             )}
           </>
         ) : null}
+        {tab === 'expose' ? <DataExposureSection key={composition.id} /> : null}
         {tab === 'lists' ? <RuntimeCollectionsSection /> : null}
         {tab === 'actions' ? (
           <>
@@ -773,6 +781,7 @@ function resetFieldType(field: FieldDefinition, type: FieldType): FieldDefinitio
     label: field.label,
     description: field.description,
     required: field.required,
+    ...(field.exposeToOgraf !== undefined ? { exposeToOgraf: field.exposeToOgraf } : {}),
   });
 }
 

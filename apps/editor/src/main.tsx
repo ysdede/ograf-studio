@@ -18,7 +18,7 @@ import {
 } from './state/pluginSettingsStore';
 
 registerRendererPluginPolicy();
-void useRendererPluginSettingsStore.getState().initialize();
+const pluginsReady = useRendererPluginSettingsStore.getState().initialize();
 registerWebcamPreviewAdapter();
 useProjectStore.subscribe((next, previous) => {
   if (next.project.id !== previous.project.id) stopWebcamPreview();
@@ -30,7 +30,8 @@ const renderApp = () =>
       <App />
     </StrictMode>,
   );
-void Promise.all([initializeEditorSession(), initializeStandaloneWorkspacePreferences()]).then(
-  renderApp,
-  renderApp,
-);
+void Promise.all([
+  initializeEditorSession(),
+  initializeStandaloneWorkspacePreferences(),
+  pluginsReady,
+]).then(renderApp, renderApp);

@@ -1683,5 +1683,82 @@
     "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261021_FIELDS.md. Generated from native modifiers, chart preset windows, loop hold data or Rule scope/timer settings; authors do not write this descriptor member directly. Source/fixture review only, not visual or production acceptance.",
     "guideRefs": ["design-kit/UPSTREAM_20261021_FIELDS.md"],
     "testRefs": ["packages/ograf-runtime/src/modifierRendering.test.ts"]
+  },
+  {
+    "identity": "CompiledDataExposure.exposed",
+    "signatureHash": "290353b094af742624ff1a299d91b05be6528f5b56a36733b9363339c95b0391",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261024_FIELDS.md. Emitted from native data-field exposeToOgraf choices; authors set the native field exposure, never this descriptor member. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261024_FIELDS.md"],
+    "testRefs": [
+      "packages/codegen/src/dataExposure.test.ts",
+      "packages/ograf-runtime/src/dataExposure.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledDataExposure.defaultValue",
+    "signatureHash": "e9a2cec963e19e471ea074e0c14c242e5afb51ab9b5620972750bd7e6c1a2aba",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261024_FIELDS.md. Emitted from native data-field exposeToOgraf choices; authors set the native field exposure, never this descriptor member. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261024_FIELDS.md"],
+    "testRefs": [
+      "packages/codegen/src/dataExposure.test.ts",
+      "packages/ograf-runtime/src/dataExposure.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledDataExposure.properties",
+    "signatureHash": "39f8e4a97840ccff71d645a1b2ef52951995c1bcbaff1241b045949fb7e27f6e",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261024_FIELDS.md. Emitted from native data-field exposeToOgraf choices; authors set the native field exposure, never this descriptor member. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261024_FIELDS.md"],
+    "testRefs": [
+      "packages/codegen/src/dataExposure.test.ts",
+      "packages/ograf-runtime/src/dataExposure.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledDataExposure.items",
+    "signatureHash": "00128da0507ed5a23dbdb1ee528d9f26dafa0cbecbc94c54c4f1fc5ac2a93399",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261024_FIELDS.md. Emitted from native data-field exposeToOgraf choices; authors set the native field exposure, never this descriptor member. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261024_FIELDS.md"],
+    "testRefs": [
+      "packages/codegen/src/dataExposure.test.ts",
+      "packages/ograf-runtime/src/dataExposure.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledGraphicDescriptor.dataExposure",
+    "signatureHash": "8290e0a124c944259372aeeeb449c5ca1ba453679e628298c4d2c66f70e442c5",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261024_FIELDS.md. Emitted from native data-field exposeToOgraf choices; authors set the native field exposure, never this descriptor member. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261024_FIELDS.md"],
+    "testRefs": [
+      "packages/codegen/src/dataExposure.test.ts",
+      "packages/ograf-runtime/src/dataExposure.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledGraphicDescriptor.dataDefaults",
+    "signatureHash": "8703e0bb77c76fa74c2f209568c368d254b18a7b60ddf9bbceebd0772e7289e1",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261024_FIELDS.md. Emitted from native data-field exposeToOgraf choices; authors set the native field exposure, never this descriptor member. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261024_FIELDS.md"],
+    "testRefs": [
+      "packages/codegen/src/dataExposure.test.ts",
+      "packages/ograf-runtime/src/dataExposure.test.ts"
+    ]
+  },
+  {
+    "identity": "CompiledGraphicDescriptor.sourceDataFields",
+    "signatureHash": "9879c862b2ed2efaba884c3e935e191f78cb2c38a1b90f239a48bd76da9c37ef",
+    "status": "compiler-managed-output",
+    "reason": "Reviewed native authoring/compiler/runtime boundary in design-kit/UPSTREAM_20261024_FIELDS.md. Emitted from native data-field exposeToOgraf choices; authors set the native field exposure, never this descriptor member. Source/fixture review only, not visual or production acceptance.",
+    "guideRefs": ["design-kit/UPSTREAM_20261024_FIELDS.md"],
+    "testRefs": [
+      "packages/codegen/src/dataExposure.test.ts",
+      "packages/ograf-runtime/src/dataExposure.test.ts"
+    ]
   }
 ]

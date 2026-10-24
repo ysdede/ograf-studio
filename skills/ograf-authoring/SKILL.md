@@ -11,7 +11,7 @@ If the MCP dependency is unavailable, use
 [references/setup.md](./references/setup.md) to start or recover the local editor and server. Do not
 replace the tools with raw file editing.
 
-Detached panes share one session; keep Studio open. See [multi-window guidance](./references/detached-windows.md).
+**Window → Playout Controls** shares the preview session. See [multi-window guidance](./references/detached-windows.md).
 
 For numbered canvas references, match each annotation to its rectangle or freehand outline. See
 [area references and operator review](./references/tool-workflows.md#canvas-area-references).
@@ -108,6 +108,8 @@ switch the live editor's project. Creation does not certify the design or produc
    values and inspect output. Static references do not prove visible effects.
    See [export playback review](./references/ograf-invariants.md#export-playback-review) when testing
    coordinated packages in an external controller.
+   For transition stutter or latency work, use the [playback performance review](./references/ograf-invariants.md#playback-performance-review)
+   to distinguish cold preparation, warm switches and authored timing while preserving deterministic capture.
 6. Call `ograf_certify_project` before reporting output as compatible. Pass `profile` when the
    result is specifically real-time, non-real-time, or dual-mode; omitting it certifies the project-
    declared flags.
@@ -194,6 +196,8 @@ byte-repeatable. Paused Timeline scrubbing uses the same settled-frame rule, whi
 realtime playback retain one efficient player. Certification compares Canvas pixel signatures
 across its backward/repeated seek. A successful Canvas result does not establish SVG, original
 After Effects, HbbTV, or other target-renderer parity, so report those separately.
+
+Native tickers: [guide](./references/native-ticker.md).
 
 ## Chart.js layers
 

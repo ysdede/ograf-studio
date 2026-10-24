@@ -69,6 +69,7 @@ export {
   shaderBackingSizeForLayer,
   shaderTimeSeconds,
   updateShaderParameters,
+  waitForShadersComplete,
 } from './shaderRendering';
 export {
   applyAnimatedPaint,
@@ -85,6 +86,19 @@ export {
   resolveBoundEffects,
 } from './renderElement';
 export { easingForProgress } from './easing';
+export {
+  mountTicker,
+  renderTickerAtTime,
+  updateTicker,
+  disposeTicker,
+  waitForTickersReady,
+  pauseTickerAnimations,
+  mirrorTickerTransport,
+  getTickerUpdateStatuses,
+  renderTickerHistory,
+  inheritTickerPlayback,
+  type TickerUpdateStatus,
+} from './tickerRendering';
 export {
   applyCompiledClipPaths,
   applyCompiledLayerVisualState,

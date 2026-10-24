@@ -109,8 +109,63 @@ export const clockTimerSettingsPatchSchema = z
   })
   .strict();
 
+export const tickerItemSchema = z
+  .object({
+    id: z.string().regex(/^[-A-Za-z0-9_]{1,100}$/),
+    name: z.string().max(512).optional(),
+    width: z.number().finite().positive().max(16384),
+    height: z.number().finite().positive().max(16384).optional(),
+    element: z
+      .object({
+        type: z.enum([
+          'rectangle',
+          'ellipse',
+          'text',
+          'image',
+          'path',
+          'pattern',
+          'image-sequence',
+          'lottie',
+          'shader',
+        ]),
+      })
+      .catchall(z.unknown()),
+    effects: z.record(z.string(), z.unknown()).optional(),
+    animation: z
+      .object({
+        type: z.enum(['none', 'fade', 'rise', 'scale']),
+        durationMs: z.number().finite().min(0).max(60000),
+        delayMs: z.number().finite().min(0).max(60000),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+export const tickerPatchSchema = z
+  .object({
+    items: z
+      .array(tickerItemSchema)
+      .max(128)
+      .refine(
+        (items) => new Set(items.map((item) => item.id)).size === items.length,
+        'Ticker item IDs must be unique.',
+      )
+      .optional(),
+    speedPixelsPerSecond: z.number().finite().min(0).max(2000).optional(),
+    gap: z.number().finite().min(0).max(16384).optional(),
+    direction: z.enum(['left', 'right']).optional(),
+    textDirection: z.enum(['auto', 'ltr', 'rtl']).optional(),
+    updatePolicy: z.enum(['next-appearance', 'immediate']).optional(),
+    entryFade: z.number().finite().min(0).max(16384).optional(),
+    exitFade: z.number().finite().min(0).max(16384).optional(),
+    fadeSoftness: z.number().finite().min(0).max(1).optional(),
+  })
+  .strict();
+
 const elementPatchSchema = z
   .object({
+    ...tickerPatchSchema.shape,
     crawl: z
       .object({
         speedPixelsPerSecond: z.number().finite().min(0).max(2000).optional(),
@@ -316,6 +371,7 @@ const fieldSchemaInputSchema: z.ZodType = z.lazy(() =>
       fieldType: fieldTypeSchema,
       defaultValue: fieldValueSchema.optional(),
       required: z.boolean().optional(),
+      exposeToOgraf: z.boolean().optional(),
       options: z.array(fieldOptionSchema).optional(),
       constraints: fieldConstraintsSchema.optional(),
       fileExtensions: z.array(z.string()).optional(),
@@ -860,6 +916,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         defaultValue: fieldValueSchema.optional(),
         defaultTokenId: z.string().nullable().optional(),
         required: z.boolean().optional(),
+        exposeToOgraf: z.boolean().optional(),
         options: z.array(fieldOptionSchema).optional(),
         constraints: fieldConstraintsSchema.optional(),
         fileExtensions: z.array(z.string()).optional(),
@@ -969,6 +1026,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
       'chart',
       'text',
       'clock',
+      'ticker',
       'image',
       'path',
       'pattern',
@@ -1610,6 +1668,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     description: z.string().optional(),
     defaultValue: fieldValueSchema.optional(),
     required: z.boolean().optional(),
+    exposeToOgraf: z.boolean().optional(),
     options: z.array(fieldOptionSchema).optional(),
     constraints: fieldConstraintsSchema.optional(),
     fileExtensions: z.array(z.string()).optional(),
@@ -1628,6 +1687,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     description: z.string().optional(),
     defaultValue: fieldValueSchema.optional(),
     required: z.boolean().optional(),
+    exposeToOgraf: z.boolean().optional(),
     options: z.array(fieldOptionSchema).optional(),
     constraints: fieldConstraintsSchema.optional(),
     fileExtensions: z.array(z.string()).optional(),

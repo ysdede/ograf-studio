@@ -28,6 +28,7 @@ import {
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
   normalizeTextCrawl,
+  normalizeTicker,
   normalizeClockTimerSettings,
   validateClockTimerSettings,
   validateTimerAlarmTrigger,
@@ -633,6 +634,7 @@ function addLayer(
     if (layer.element.type === 'chart' && elementPatch.data !== undefined)
       elementPatch.data = parseChartData(elementPatch.data);
     Object.assign(layer.element, elementPatch);
+    if (layer.element.type === 'ticker') layer.element = normalizeTicker(layer.element);
     if (layer.element.type === 'text' && elementPatch.clock === null) delete layer.element.clock;
   }
   refreshClockFallbackText(layer);
@@ -2685,6 +2687,7 @@ export function applyAuthoringOperations(
         const proposedElement = { ...layer.element, ...elementPatch } as Element;
         assertCanvasMaskedTextNumericVariant(proposedElement);
         Object.assign(layer.element, elementPatch);
+        if (layer.element.type === 'ticker') layer.element = normalizeTicker(layer.element);
         if (layer.element.type === 'text' && elementPatch.crawl === null)
           delete layer.element.crawl;
         if (layer.element.type === 'text' && elementPatch.clock === null)
@@ -3158,6 +3161,9 @@ export function applyAuthoringOperations(
           description: operation.description ?? '',
           ...(operation.defaultValue !== undefined ? { defaultValue: operation.defaultValue } : {}),
           required: operation.required ?? false,
+          ...(operation.exposeToOgraf !== undefined
+            ? { exposeToOgraf: operation.exposeToOgraf }
+            : {}),
           ...(operation.options ? { options: operation.options } : {}),
           ...(operation.constraints ? { constraints: operation.constraints } : {}),
           ...(operation.fileExtensions ? { fileExtensions: operation.fileExtensions } : {}),
@@ -3253,6 +3259,7 @@ export function applyAuthoringOperations(
           }
         }
         if (operation.required !== undefined) field.required = operation.required;
+        if (operation.exposeToOgraf !== undefined) field.exposeToOgraf = operation.exposeToOgraf;
         if (operation.defaultTokenId !== undefined)
           bindFieldDefaultToken(composition, field, operation.defaultTokenId);
         else if (operation.defaultValue !== undefined || operation.fieldType !== undefined)

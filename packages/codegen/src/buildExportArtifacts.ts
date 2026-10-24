@@ -6,6 +6,10 @@ import type {
 import {
   isMediaPaint,
   getElementShaderPaints,
+  isShaderPaint,
+  mapElementContents,
+  walkElementContents,
+  isElementImageSourceBinding,
   templateThumbnailName,
   type Composition,
   type Paint,
@@ -14,8 +18,14 @@ import {
 import { validateManifest, validateProject } from '@ograf-editor/validation';
 import { assembleManifest } from './assembleManifest';
 import { compileDescriptor } from './compileDescriptor';
+import { compileDataExposure, fieldValueForExport } from './compileDataSchema';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
 import { RUNTIME_DEPENDENCY_LICENSES } from './runtimeLicenses';
+import {
+  mapTickerFeedResources,
+  tickerFeedResourceRuntimeSource,
+  TICKER_FEED_RESOURCE_PATH,
+} from './tickerFeedResources';
 
 export interface ExportArtifacts {
   /** Exact packaged descriptor, available before importing the generated entry module. */
@@ -76,6 +86,7 @@ function exportedResourceUrl(value) {
   if (typeof value !== 'string' || (!exportedResourcePaths.has(value) && !value.startsWith('assets/'))) return value;
   return exportedRelativeResourceUrl(value);
 }
+${tickerFeedResourceRuntimeSource('exportedResourceUrl')}
 const exportedLayers = [...exportedDescriptor.layers, ...(exportedDescriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers)];
 const exportedImageBindings = [];
 for (const cue of exportedDescriptor.mediaCues ?? []) {
@@ -84,12 +95,40 @@ for (const cue of exportedDescriptor.mediaCues ?? []) {
     : { ...source, ...(source.fallback ? { fallback: exportedResourceUrl(source.fallback) } : {}) });
 }
 function exportedPaintResources(paint) {
+  if (paint?.type === 'shader' && paint.inputImage) return { ...paint, inputImage: { ...paint.inputImage, source: exportedResourceUrl(paint.inputImage.source) } };
   if (!paint || typeof paint !== 'object' || paint.type !== 'media') return paint;
   if (paint.source?.kind === 'clip') return { ...paint, source: { ...paint.source, src: exportedResourceUrl(paint.source.src) } };
   if (paint.source?.kind === 'live' && paint.source.fallback) return { ...paint, source: { ...paint.source, fallback: exportedResourceUrl(paint.source.fallback) } };
   return paint;
 }
+function exportedElementResources(element) {
+  if (element.type === 'ticker') {
+    element.background = exportedPaintResources(element.background);
+    for (const item of element.items) {
+      exportedElementResources(item.element);
+      for (const effect of item.effects?.stack ?? []) if (effect.shader) effect.shader = exportedPaintResources(effect.shader);
+    }
+  }
+  if ('fill' in element) element.fill = exportedPaintResources(element.fill);
+  if (element.type === 'text' && element.strokePaint) element.strokePaint = exportedPaintResources(element.strokePaint);
+  if (element.type === 'shader' && element.inputImage) element.inputImage.source = exportedResourceUrl(element.inputImage.source);
+  if (element.type === 'image' || element.type === 'audio') element.src = exportedResourceUrl(element.src);
+  if (element.type === 'image-sequence') element.frames = element.frames.map(exportedResourceUrl);
+}
 for (const layer of exportedLayers) {
+  exportedElementResources(layer.element);
+  if (layer.element.type === 'ticker')
+    for (const binding of layer.bindings ?? []) {
+      if (binding.targetProperty === 'items') {
+        exportedImageBindings.push({ ...binding, sourcePath: [...(binding.sourcePath ?? []), ${JSON.stringify(TICKER_FEED_RESOURCE_PATH)}] });
+        if (binding.valueMap) binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key, value]) => [key, exportedTickerFeedResources(value)]));
+        continue;
+      }
+      const target = /^items\\.([^.]+)\\.src$/.exec(binding.targetProperty);
+      if (!target || layer.element.items.find((item) => item.id === target[1])?.element.type !== 'image') continue;
+      exportedImageBindings.push(binding);
+      if (binding.valueMap) binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key, value]) => [key, exportedResourceUrl(value)]));
+    }
   if (layer.element && typeof layer.element === 'object' && 'fill' in layer.element)
     layer.element.fill = exportedPaintResources(layer.element.fill);
   if (layer.element.type === 'image') {
@@ -114,6 +153,7 @@ for (const plugin of exportedDescriptor.rendererPlugins ?? []) {
   if (plugin.moduleUrl) plugin.moduleUrl = exportedResourceUrl(plugin.moduleUrl);
 }
 function exportedImageValue(value, path) {
+  if (path.length === 1 && path[0] === ${JSON.stringify(TICKER_FEED_RESOURCE_PATH)}) return exportedTickerFeedResources(value);
   if (Array.isArray(value)) return value.map((item) => exportedImageValue(item, path));
   if (path.length === 0) return exportedResourceUrl(value);
   if (!value || typeof value !== 'object' || !Object.prototype.hasOwnProperty.call(value, path[0])) return value;
@@ -130,6 +170,7 @@ function exportedData(data) {
 }
 class ExportedGraphic extends GraphicElement {
   static descriptor = exportedDescriptor;
+  resolveExternalData(data, current) { return exportedData(this.filterPublicData(data, current)); }
   load(params) { return super.load({ ...params, data: exportedData(params?.data) }); }
   updateAction(params) { return super.updateAction({ ...params, data: exportedData(params?.data) }); }
   setActionsSchedule(params) {
@@ -138,6 +179,7 @@ class ExportedGraphic extends GraphicElement {
     ) : params?.schedule });
   }
 }
+if (exportedDescriptor.dataDefaults) exportedDescriptor.dataDefaults = exportedData(exportedDescriptor.dataDefaults);
 export default ExportedGraphic;
 `;
 }
@@ -177,7 +219,17 @@ export function packageDescriptorResources(
     ...(packaged.collections ?? []).flatMap((collection) => collection.prototypeLayers),
   ]) {
     const paints = [
-      ...getElementShaderPaints(layer.element).map((entry) => entry.paint),
+      ...walkElementContents(layer.element)
+        .flatMap(getElementShaderPaints)
+        .map((entry) => entry.paint),
+      ...(layer.element.type === 'ticker'
+        ? layer.element.items.flatMap((item) =>
+            (item.effects?.stack ?? []).flatMap((effect) => (effect.shader ? [effect.shader] : [])),
+          )
+        : []),
+      ...(layer.element.type === 'ticker' && isShaderPaint(layer.element.background)
+        ? [layer.element.background]
+        : []),
       ...(layer.effects.stack ?? []).flatMap((effect) => (effect.shader ? [effect.shader] : [])),
     ];
     for (const paint of paints) {
@@ -264,6 +316,11 @@ export function packageDescriptorResources(
   };
 
   const packagePaint = (paint: Paint | undefined): Paint | undefined => {
+    if (isShaderPaint(paint) && paint.inputImage)
+      return {
+        ...paint,
+        inputImage: { ...paint.inputImage, source: packageUri(paint.inputImage.source) },
+      };
     if (!isMediaPaint(paint)) return paint;
     return paint.source.kind === 'clip'
       ? { ...paint, source: { ...paint.source, src: packageUri(paint.source.src) } }
@@ -281,6 +338,33 @@ export function packageDescriptorResources(
     ...(packaged.collections ?? []).flatMap((collection) => collection.prototypeLayers),
   ];
   for (const layer of packagedLayers) {
+    layer.element = mapElementContents(layer.element, (element) => {
+      if (element.type === 'ticker') {
+        if (element.background) element.background = packagePaint(element.background)!;
+        for (const item of element.items)
+          for (const effect of item.effects?.stack ?? [])
+            if (effect.shader) effect.shader = packagePaint(effect.shader) as typeof effect.shader;
+      }
+      if ('fill' in element && element.fill)
+        element.fill = packagePaint(element.fill) as typeof element.fill;
+      if (element.type === 'text' && element.strokePaint)
+        element.strokePaint = packagePaint(element.strokePaint) as typeof element.strokePaint;
+      if (element.type === 'shader' && element.inputImage)
+        element.inputImage.source = packageUri(element.inputImage.source);
+      if ((element.type === 'image' || element.type === 'audio') && element.src)
+        element.src = packageUri(element.src);
+      if (element.type === 'image-sequence') element.frames = element.frames.map(packageUri);
+      return element;
+    });
+    if (layer.element.type === 'ticker')
+      for (const binding of layer.bindings ?? [])
+        if (isElementImageSourceBinding(layer.element, binding.targetProperty) && binding.valueMap)
+          binding.valueMap = Object.fromEntries(
+            Object.entries(binding.valueMap).map(([key, value]) => [
+              key,
+              typeof value === 'string' ? packageUri(value) : value,
+            ]),
+          );
     if ('fill' in layer.element && layer.element.fill)
       layer.element.fill = packagePaint(layer.element.fill) as typeof layer.element.fill;
     if (layer.element.type === 'image') {
@@ -357,6 +441,8 @@ export function packageDescriptorResources(
     value: Composition['dataFields'][number]['defaultValue'],
     path: readonly string[],
   ): typeof value => {
+    if (path.length === 1 && path[0] === TICKER_FEED_RESOURCE_PATH)
+      return mapTickerFeedResources(value, packageUri) as typeof value;
     if (Array.isArray(value)) return value.map((item) => packageBoundValue(item, path));
     if (!path.length) return typeof value === 'string' ? packageUri(value) : value;
     if (!value || typeof value !== 'object' || !Object.hasOwn(value, path[0]!)) return value;
@@ -366,13 +452,42 @@ export function packageDescriptorResources(
   // Image bindings may use a text/file-path field or an object/collection child. Package the
   // actual bound default as well; value-map inputs remain keys, not resource URLs.
   for (const layer of packagedLayers) {
-    if (layer.element.type !== 'image') continue;
     for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : [])) {
-      if (binding.targetProperty !== 'src' || binding.valueMap) continue;
+      if (layer.element.type === 'ticker' && binding.targetProperty === 'items') {
+        if (binding.valueMap)
+          binding.valueMap = Object.fromEntries(
+            Object.entries(binding.valueMap).map(([key, value]) => [
+              key,
+              mapTickerFeedResources(value, packageUri) as typeof value,
+            ]),
+          );
+        else {
+          const field = packagedComposition.dataFields.find((item) => item.key === binding.dataKey);
+          if (field)
+            field.defaultValue = packageBoundValue(field.defaultValue, [
+              ...(binding.sourcePath ?? []),
+              TICKER_FEED_RESOURCE_PATH,
+            ]);
+        }
+        continue;
+      }
+      if (!isElementImageSourceBinding(layer.element, binding.targetProperty) || binding.valueMap)
+        continue;
       const field = packagedComposition.dataFields.find((item) => item.key === binding.dataKey);
       if (field)
         field.defaultValue = packageBoundValue(field.defaultValue, binding.sourcePath ?? []);
     }
+  }
+  if (packaged.dataExposure) {
+    packaged.sourceDataFields = structuredClone(packagedComposition.dataFields);
+    packaged.dataExposure =
+      compileDataExposure(packagedComposition.dataFields) ?? packaged.dataExposure;
+    packaged.dataDefaults = Object.fromEntries(
+      packagedComposition.dataFields.map((field) => [
+        field.key,
+        fieldValueForExport(field, field.defaultValue),
+      ]),
+    );
   }
   return {
     descriptor: packaged,

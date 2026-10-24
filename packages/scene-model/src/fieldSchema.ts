@@ -1,6 +1,11 @@
 import type { FieldDefinition, FieldValue } from './types';
 import { createId } from './id';
 
+/** Existing documents expose fields unless the author explicitly opts them out. */
+export function isFieldExposedToOgraf(field: Pick<FieldDefinition, 'exposeToOgraf'>): boolean {
+  return field.exposeToOgraf !== false;
+}
+
 export function valueAtSourcePath(value: unknown, sourcePath: readonly string[] = []): unknown {
   let current = value;
   for (const segment of sourcePath) {

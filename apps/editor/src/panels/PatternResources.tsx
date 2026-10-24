@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useMovableDialog } from '../components/useMovableDialog';
 import {
   createTilingPattern,
   getPatternPresetPatch,
@@ -225,6 +226,7 @@ function PatternDialog({ patternId, onClose }: { patternId?: string; onClose: ()
   const selectedIds = useSelectionStore((state) => state.selectedLayerIds);
   const frame = useTimelineStore((state) => state.currentFrame);
   const dialog = useRef<HTMLDialogElement>(null);
+  const move = useMovableDialog(dialog);
   const [preset, setPreset] = useState<PatternPresetId | 'selection'>('dots');
   const [addToCanvas, setAddToCanvas] = useState(true);
   const [error, setError] = useState('');
@@ -284,6 +286,7 @@ function PatternDialog({ patternId, onClose }: { patternId?: string; onClose: ()
     <dialog
       ref={dialog}
       className="pattern-resource-dialog"
+      {...move.dialogProps}
       aria-labelledby="pattern-dialog-title"
       onKeyDown={(event) => event.stopPropagation()}
       onCancel={(event) => {
@@ -291,7 +294,7 @@ function PatternDialog({ patternId, onClose }: { patternId?: string; onClose: ()
         onClose();
       }}
     >
-      <header>
+      <header {...move.handleProps}>
         <div>
           <h2 id="pattern-dialog-title">{patternId ? 'Edit pattern' : 'Create pattern'}</h2>
           <p>

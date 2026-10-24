@@ -17,7 +17,10 @@ describe('dock pane disclosure sections', () => {
   ])('%s exposes remembered collapsible groups', (path, prefix) => {
     const text = source(path);
     expect(text).toContain('CollapsibleSection');
-    expect(text).toContain(`sectionId="${prefix}.`);
+    if (path.endsWith('CompositionSettings.tsx')) {
+      expect(text).toContain("mode === 'settings' ? 'settings.template' : 'properties'");
+      expect(text).toContain("sectionId={sectionId('composition')}");
+    } else expect(text).toContain(`sectionId="${prefix}.`);
   });
 
   it('routes the Preview & Export dock pane to its remembered single-template sections', () => {

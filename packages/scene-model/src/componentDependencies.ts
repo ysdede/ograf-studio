@@ -4,6 +4,7 @@ import {
   componentLifecycleIds,
 } from './componentInheritance';
 import type { ComponentDefinition, Composition } from './types';
+import { walkElementContents } from './ticker';
 
 /** Keep a source's portable resource closure current when its content or parameters change. */
 export function refreshComponentDependencies(
@@ -174,7 +175,9 @@ export function refreshComponentDependencies(
   collect(definition.context?.mediaCues);
   const patternIds = new Set(
     definition.layers.flatMap((layer) => [
-      ...(layer.element.type === 'pattern' ? [layer.element.patternId] : []),
+      ...walkElementContents(layer.element).flatMap((element) =>
+        element.type === 'pattern' ? [element.patternId] : [],
+      ),
       ...(layer.lighting ? [layer.lighting.patternId] : []),
     ]),
   );
@@ -188,11 +191,11 @@ export function refreshComponentDependencies(
   collect(capturedPatterns);
   const fonts = new Set(
     definition.layers.flatMap((layer) =>
-      layer.element.type === 'text'
-        ? layer.element.fontFamily
-            .split(',')
-            .map((family) => family.trim().replace(/^['"]|['"]$/g, ''))
-        : [],
+      walkElementContents(layer.element).flatMap((element) =>
+        element.type === 'text'
+          ? element.fontFamily.split(',').map((family) => family.trim().replace(/^['"]|['"]$/g, ''))
+          : [],
+      ),
     ),
   );
   const resources = new Map(

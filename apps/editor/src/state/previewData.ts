@@ -1,5 +1,7 @@
 import {
   resolveAssetValue,
+  applyElementDataValue,
+  resolveElementAssetReferences,
   type Composition,
   type FieldDefinition,
   type FieldValue,
@@ -8,6 +10,31 @@ import { resolvePreviewFieldValue } from './previewFieldValue';
 
 function hasOwn(record: Record<string, FieldValue>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(record, key);
+}
+
+function tickerFeedLayer(composition: Pick<Composition, 'layers'> | undefined, fieldId: string) {
+  return composition?.layers.find(
+    (layer) =>
+      layer.element.type === 'ticker' &&
+      layer.bindings.some(
+        (binding) =>
+          binding.fieldId === fieldId &&
+          binding.targetProperty === 'items' &&
+          !binding.sourcePath?.length,
+      ),
+  );
+}
+
+function previewFieldValue(
+  composition: Pick<Composition, 'layers'> | undefined,
+  field: FieldDefinition,
+  value: FieldValue | undefined,
+): FieldValue {
+  // A feed is an ordered replacement keyed by item ID. Merging defaults by array index can
+  // attach a removed entry's optional artwork or animation to a newly inserted item.
+  return value !== undefined && tickerFeedLayer(composition, field.id)
+    ? value
+    : resolvePreviewFieldValue(field, value)!;
 }
 
 /** Keeps the Preview & Export form compatible with the current field definition after schema edits. */
@@ -47,6 +74,7 @@ export function resolvePreviewDataFormSession(
   sessionKey: string,
   fields: readonly FieldDefinition[],
   testValuesByFieldId: Record<string, FieldValue>,
+  composition?: Pick<Composition, 'layers'>,
 ): PreviewDataFormSession {
   if (current?.sessionKey === sessionKey && current.fields === fields) return current;
   return {
@@ -55,7 +83,9 @@ export function resolvePreviewDataFormSession(
     values: Object.fromEntries(
       fields.map((field) => [
         field.key,
-        resolvePreviewFormValue(field, testValuesByFieldId[field.id]),
+        tickerFeedLayer(composition, field.id)
+          ? previewFieldValue(composition, field, testValuesByFieldId[field.id])
+          : resolvePreviewFormValue(field, testValuesByFieldId[field.id]),
       ]),
     ),
   };
@@ -66,6 +96,14 @@ function resolveFieldValue(
   field: Composition['dataFields'][number],
   value: FieldValue,
 ): FieldValue {
+  const ticker = tickerFeedLayer(composition, field.id);
+  if (ticker) {
+    const resolved = resolveElementAssetReferences(
+      applyElementDataValue(ticker.element, 'items', value),
+      composition.assets,
+    );
+    if (resolved.type === 'ticker') return resolved.items as unknown as FieldValue;
+  }
   if (field.type === 'boolean') return resolvePreviewFormValue(field, value);
   if (field.type === 'image-url' && typeof value === 'string') {
     return resolveAssetValue(value, composition.assets);
@@ -93,7 +131,7 @@ export function buildPreviewDataFromTestValues(
 ): Record<string, FieldValue> {
   return Object.fromEntries(
     composition.dataFields.map((field) => {
-      const value = resolvePreviewFieldValue(field, testValuesByFieldId[field.id])!;
+      const value = previewFieldValue(composition, field, testValuesByFieldId[field.id]);
       return [field.key, resolveFieldValue(composition, field, value)];
     }),
   );

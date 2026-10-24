@@ -1,3 +1,4 @@
+import { registerEditorPreviewSource } from '../state/editorPreviewSourceStore';
 import { editorVisualRuleEffects, resolveDesignerElement } from '../state/dataBinding';
 import {
   copyLayers as copyLayerSelection,
@@ -29,6 +30,7 @@ import { useSelectionStore } from '../state/selectionStore';
 import { useTimelineStore, type TimelineController } from '../state/timelineStore';
 import {
   getTotalFrames,
+  getCompositionOutputRect,
   clipPathForParentBounds,
   compositionBackgroundLayer,
   normalizeAuthoredTransformPatch,
@@ -186,6 +188,17 @@ export function Stage({ style }: { style?: CSSProperties }) {
     };
   }, [authoredComposition, cropRequestId, project.id]);
   const backgroundLayer = useMemo(() => compositionBackgroundLayer(composition), [composition]);
+  const outputSourceRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = outputSourceRef.current;
+    if (!root) return;
+    return registerEditorPreviewSource({
+      root,
+      projectId: project.id,
+      compositionId: composition.id,
+      output: getCompositionOutputRect(composition),
+    });
+  }, [project.id, composition]);
   const shaderDropChoices = (() => {
     if (!shaderDrop) return null;
     try {
@@ -1426,174 +1439,188 @@ export function Stage({ style }: { style?: CSSProperties }) {
                 transform: `scale(${zoom})`,
               }}
             >
-              <CanvasPresentationBackground composition={composition} />
               <div
-                className="canvas-stage-frame"
-                data-ograf-backdrop-root={
-                  compositionHasBackdropBlur(composition.layers) ? 'true' : undefined
-                }
+                ref={outputSourceRef}
+                className="editor-output-source"
                 style={{
+                  position: 'absolute',
                   left: 0,
                   top: 0,
                   width: composition.width,
                   height: composition.height,
-                  backgroundColor:
-                    composition.backgroundPaint === undefined
-                      ? composition.backgroundColor
-                      : 'transparent',
-                  isolation: 'isolate',
-                  filter: compositionHasBackdropBlur(composition.layers) ? 'opacity(1)' : undefined,
-                  overflow: composition.layout.overflowPreview,
-                }}
-                onMouseDown={(e) => {
-                  if (cropping) return;
-                  if (e.target !== e.currentTarget) return;
-                  if (editingPath) {
-                    e.preventDefault();
-                    pasteboardRef.current
-                      ?.querySelector<SVGSVGElement>('.path-editor-overlay')
-                      ?.focus();
-                    return;
-                  }
-                  select(null);
                 }}
               >
-                {backgroundLayer ? (
-                  <div
-                    data-composition-background="true"
-                    inert
-                    aria-hidden="true"
-                    style={{ display: 'contents', pointerEvents: 'none' }}
-                  >
-                    <LayerNode
-                      layer={backgroundLayer}
-                      pose={getLayerTransformAtFrame(
-                        backgroundLayer,
-                        useTimelineStore.getState().currentFrame,
-                      )}
-                      isSelected={false}
-                      onSelect={() => {}}
-                      registerRef={getLayerRefCallback(backgroundLayer.id)}
-                      assets={composition.assets}
-                      dataFields={composition.dataFields}
-                      compositionFrameRate={composition.frameRate}
-                      shaderPreviewClock={shaderPreviewClock}
-                      patterns={composition.patterns}
-                      allowInlineTextEditing={false}
-                      editingInlineText={false}
-                      onCommitInlineText={commitInlineText}
-                      onPreviewInlineText={previewInlineText}
-                      onInlineTextEditingChange={handleInlineTextEditingChange}
-                      onClockDisplay={publishClockDisplay}
-                    />
-                  </div>
-                ) : null}
-                {composition.layers.map((layer) => {
-                  const frame = useTimelineStore.getState().currentFrame;
-                  const ruleEffects = editorVisualRuleEffects(
-                    composition.layers,
-                    composition.dataFields,
-                    useTestDataStore.getState().values,
-                    useTestDataStore.getState().visualRuleStateOverrides,
-                  );
-                  const rulePose = (candidate: Layer) =>
-                    applyLayerRuleGeometry(
-                      getLayerTransformAtFrame(candidate, frame),
-                      layerRuleModifiers(ruleEffects.get(candidate.id)?.properties),
-                    );
-                  const authoredPose = rulePose(layer);
-                  const pose =
-                    inlineTextPreview?.layerId === layer.id
-                      ? { ...authoredPose, ...inlineTextPreview.transform }
-                      : authoredPose;
-                  const parent = layer.parentId
-                    ? composition.layers.find(
-                        (candidate) => candidate.id === layer.parentId && candidate.clipChildren,
-                      )
-                    : undefined;
-                  const clipPath = parent
-                    ? clipPathForParentBounds(
-                        pose,
-                        rulePose(parent),
-                        parent.element.type === 'rectangle' ? parent.element.borderRadius : 0,
-                      )
-                    : undefined;
-                  return (
-                    <LayerNode
-                      key={layer.id}
-                      layer={
-                        editingPath &&
-                        layer.id === pathLayerId &&
-                        pathDraft &&
-                        layer.element.type === 'path'
-                          ? {
-                              ...layer,
-                              element: { ...layer.element, d: pathDraft, overflow: 'visible' },
-                            }
-                          : layer
-                      }
-                      pose={pose}
-                      isSelected={
-                        !cropping &&
-                        !isPlaying &&
-                        interactionLayerIds.includes(layer.id) &&
-                        !isPersistentGroup
-                      }
-                      onSelect={(additive) => {
-                        if (cropping) return;
-                        const selectionIds = selectionIdsForLayer(composition, layer.id);
-                        if (additive) {
-                          toggleManyLayerSelection(selectionIds);
-                        } else if (!selectedLayerIds.includes(layer.id)) {
-                          selectMany(selectionIds);
-                        }
-                      }}
-                      registerRef={getLayerRefCallback(layer.id)}
-                      assets={composition.assets}
-                      dataFields={composition.dataFields}
-                      clipPath={clipPath}
-                      compositionFrameRate={composition.frameRate}
-                      shaderPreviewClock={shaderPreviewClock}
-                      patterns={composition.patterns}
-                      onClockDisplay={publishClockDisplay}
-                      allowInlineTextEditing={!isPlaying && !editingPath && !cropping}
-                      editingInlineText={!cropping && inlineTextEditingLayerId === layer.id}
-                      inlineTextCaretPoint={
-                        inlineTextEditingLayerId === layer.id
-                          ? (inlineTextCaretPoint ?? undefined)
-                          : undefined
-                      }
-                      onCommitInlineText={commitInlineText}
-                      onPreviewInlineText={previewInlineText}
-                      onInlineTextEditingChange={handleInlineTextEditingChange}
-                    />
-                  );
-                })}
-                {composition.layers
-                  .filter((layer) => layer.crop)
-                  .map((layer) => (
+                <CanvasPresentationBackground composition={composition} />
+                <div
+                  className="canvas-stage-frame"
+                  data-ograf-backdrop-root={
+                    compositionHasBackdropBlur(composition.layers) ? 'true' : undefined
+                  }
+                  style={{
+                    left: 0,
+                    top: 0,
+                    width: composition.width,
+                    height: composition.height,
+                    backgroundColor:
+                      composition.backgroundPaint === undefined
+                        ? composition.backgroundColor
+                        : 'transparent',
+                    isolation: 'isolate',
+                    filter: compositionHasBackdropBlur(composition.layers)
+                      ? 'opacity(1)'
+                      : undefined,
+                    overflow: composition.layout.overflowPreview,
+                  }}
+                  onMouseDown={(e) => {
+                    if (cropping) return;
+                    if (e.target !== e.currentTarget) return;
+                    if (editingPath) {
+                      e.preventDefault();
+                      pasteboardRef.current
+                        ?.querySelector<SVGSVGElement>('.path-editor-overlay')
+                        ?.focus();
+                      return;
+                    }
+                    select(null);
+                  }}
+                >
+                  {backgroundLayer ? (
                     <div
-                      key={`selection-${layer.id}`}
-                      ref={getSelectionRefCallback(layer.id)}
-                      data-layer-id={layer.id}
-                      data-crop-selection-target="true"
-                      className="layer-crop-selection-target"
+                      data-composition-background="true"
+                      inert
                       aria-hidden="true"
-                    />
-                  ))}
-                {!cropping && <CanvasLayoutOverlay composition={composition} zoom={zoom} />}
-                {composition.crop ? (
-                  <div className="canvas-output-crop" aria-hidden="true">
-                    <div
-                      style={{
-                        left: composition.crop.x,
-                        top: composition.crop.y,
-                        width: composition.crop.width,
-                        height: composition.crop.height,
-                      }}
-                    />
-                  </div>
-                ) : null}
+                      style={{ display: 'contents', pointerEvents: 'none' }}
+                    >
+                      <LayerNode
+                        layer={backgroundLayer}
+                        pose={getLayerTransformAtFrame(
+                          backgroundLayer,
+                          useTimelineStore.getState().currentFrame,
+                        )}
+                        isSelected={false}
+                        onSelect={() => {}}
+                        registerRef={getLayerRefCallback(backgroundLayer.id)}
+                        assets={composition.assets}
+                        dataFields={composition.dataFields}
+                        compositionFrameRate={composition.frameRate}
+                        shaderPreviewClock={shaderPreviewClock}
+                        patterns={composition.patterns}
+                        allowInlineTextEditing={false}
+                        editingInlineText={false}
+                        onCommitInlineText={commitInlineText}
+                        onPreviewInlineText={previewInlineText}
+                        onInlineTextEditingChange={handleInlineTextEditingChange}
+                        onClockDisplay={publishClockDisplay}
+                      />
+                    </div>
+                  ) : null}
+                  {composition.layers.map((layer) => {
+                    const frame = useTimelineStore.getState().currentFrame;
+                    const ruleEffects = editorVisualRuleEffects(
+                      composition.layers,
+                      composition.dataFields,
+                      useTestDataStore.getState().values,
+                      useTestDataStore.getState().visualRuleStateOverrides,
+                    );
+                    const rulePose = (candidate: Layer) =>
+                      applyLayerRuleGeometry(
+                        getLayerTransformAtFrame(candidate, frame),
+                        layerRuleModifiers(ruleEffects.get(candidate.id)?.properties),
+                      );
+                    const authoredPose = rulePose(layer);
+                    const pose =
+                      inlineTextPreview?.layerId === layer.id
+                        ? { ...authoredPose, ...inlineTextPreview.transform }
+                        : authoredPose;
+                    const parent = layer.parentId
+                      ? composition.layers.find(
+                          (candidate) => candidate.id === layer.parentId && candidate.clipChildren,
+                        )
+                      : undefined;
+                    const clipPath = parent
+                      ? clipPathForParentBounds(
+                          pose,
+                          rulePose(parent),
+                          parent.element.type === 'rectangle' ? parent.element.borderRadius : 0,
+                        )
+                      : undefined;
+                    return (
+                      <LayerNode
+                        key={layer.id}
+                        layer={
+                          editingPath &&
+                          layer.id === pathLayerId &&
+                          pathDraft &&
+                          layer.element.type === 'path'
+                            ? {
+                                ...layer,
+                                element: { ...layer.element, d: pathDraft, overflow: 'visible' },
+                              }
+                            : layer
+                        }
+                        pose={pose}
+                        isSelected={
+                          !cropping &&
+                          !isPlaying &&
+                          interactionLayerIds.includes(layer.id) &&
+                          !isPersistentGroup
+                        }
+                        onSelect={(additive) => {
+                          if (cropping) return;
+                          const selectionIds = selectionIdsForLayer(composition, layer.id);
+                          if (additive) {
+                            toggleManyLayerSelection(selectionIds);
+                          } else if (!selectedLayerIds.includes(layer.id)) {
+                            selectMany(selectionIds);
+                          }
+                        }}
+                        registerRef={getLayerRefCallback(layer.id)}
+                        assets={composition.assets}
+                        dataFields={composition.dataFields}
+                        clipPath={clipPath}
+                        compositionFrameRate={composition.frameRate}
+                        shaderPreviewClock={shaderPreviewClock}
+                        patterns={composition.patterns}
+                        onClockDisplay={publishClockDisplay}
+                        allowInlineTextEditing={!isPlaying && !editingPath && !cropping}
+                        editingInlineText={!cropping && inlineTextEditingLayerId === layer.id}
+                        inlineTextCaretPoint={
+                          inlineTextEditingLayerId === layer.id
+                            ? (inlineTextCaretPoint ?? undefined)
+                            : undefined
+                        }
+                        onCommitInlineText={commitInlineText}
+                        onPreviewInlineText={previewInlineText}
+                        onInlineTextEditingChange={handleInlineTextEditingChange}
+                      />
+                    );
+                  })}
+                  {composition.layers
+                    .filter((layer) => layer.crop)
+                    .map((layer) => (
+                      <div
+                        key={`selection-${layer.id}`}
+                        ref={getSelectionRefCallback(layer.id)}
+                        data-layer-id={layer.id}
+                        data-crop-selection-target="true"
+                        className="layer-crop-selection-target"
+                        aria-hidden="true"
+                      />
+                    ))}
+                  {!cropping && <CanvasLayoutOverlay composition={composition} zoom={zoom} />}
+                  {composition.crop ? (
+                    <div className="canvas-output-crop" aria-hidden="true">
+                      <div
+                        style={{
+                          left: composition.crop.x,
+                          top: composition.crop.y,
+                          width: composition.crop.width,
+                          height: composition.crop.height,
+                        }}
+                      />
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
             <div

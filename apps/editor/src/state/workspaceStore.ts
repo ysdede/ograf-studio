@@ -18,6 +18,7 @@ import {
   workspaceSnapshotsEqual,
   type DetachedPanePlacement,
   type PersistedWorkspaceState,
+  type StudioEditorPreferences,
   type WorkspacePreset,
   type WorkspaceSnapshot,
   type WorkspaceStartup,
@@ -25,6 +26,7 @@ import {
 
 export type {
   DetachedPanePlacement,
+  StudioEditorPreferences,
   WorkspacePreset,
   WorkspaceSnapshot,
   WorkspaceStartup,
@@ -37,6 +39,7 @@ export interface WorkspaceStoreState {
   activePresetId: string;
   presets: WorkspacePreset[];
   startup: WorkspaceStartup;
+  editorPreferences: StudioEditorPreferences;
   applyRevision: number;
   modified: boolean;
   storageError: string | null;
@@ -50,6 +53,7 @@ export interface WorkspaceStoreState {
   renamePreset: (id: string, name: string) => void;
   deletePreset: (id: string) => void;
   updateStartup: (startup: Partial<WorkspaceStartup>) => void;
+  updateEditorPreferences: (preferences: Partial<StudioEditorPreferences>) => void;
   importPresets: (value: unknown) => void;
   exportPresets: () => object;
   flush: () => void;
@@ -72,6 +76,9 @@ function restoredState(persisted: PersistedWorkspaceState) {
     current,
     lastDetached: { ...persisted.session.lastDetached, ...current.detached },
     startup: persisted.startup,
+    editorPreferences: {
+      syncEditorPreview: persisted.editorPreferences?.syncEditorPreview === true,
+    },
     modified: !workspaceSnapshotsEqual(current, active.snapshot),
   };
 }
@@ -88,6 +95,7 @@ function initialState() {
       presetId: DEFAULT_WORKSPACE_ID,
       restoreDetached: true,
     } as WorkspaceStartup,
+    editorPreferences: { syncEditorPreview: false },
     modified: false,
     storageError: null as string | null,
   };
@@ -317,6 +325,14 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => {
       });
       get().flush();
     },
+    updateEditorPreferences: (patch) => {
+      const previous = get().editorPreferences;
+      const next = { ...previous, ...patch };
+      const syncEditorPreview = next.syncEditorPreview === true;
+      if (syncEditorPreview === previous.syncEditorPreview) return;
+      set({ editorPreferences: { syncEditorPreview } });
+      get().flush();
+    },
     importPresets: (value) => {
       const incoming = parseWorkspacePresetImport(value);
       const state = get();
@@ -390,7 +406,8 @@ useWorkspaceStore.subscribe((state, previous) => {
     state.lastDetached === previous.lastDetached &&
     state.presets === previous.presets &&
     state.activePresetId === previous.activePresetId &&
-    state.startup === previous.startup
+    state.startup === previous.startup &&
+    state.editorPreferences === previous.editorPreferences
   )
     return;
   if (persistTimer) clearTimeout(persistTimer);

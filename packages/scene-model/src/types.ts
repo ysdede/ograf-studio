@@ -681,6 +681,49 @@ export interface AudioElement {
 /** @deprecated Import compatibility only; current scenes use a rectangle with ShaderPaint. */
 export type ShaderElement = ShaderPaint;
 
+/** A prepared visual segment. Explicit widths keep feed updates from moving visible content. */
+export interface TickerItem {
+  id: string;
+  name?: string;
+  width: number;
+  height?: number;
+  element: TickerContentElement;
+  effects?: LayerEffects;
+  animation?: {
+    type: 'none' | 'fade' | 'rise' | 'scale';
+    durationMs: number;
+    delayMs: number;
+  };
+}
+
+export type TickerContentElement =
+  | RectangleElement
+  | EllipseElement
+  | TextElement
+  | ImageElement
+  | PathElement
+  | PatternElement
+  | ImageSequenceElement
+  | LottieElement
+  | ShaderElement;
+
+/** Native mixed-content crawl, sampled in pixels per second independently of output FPS. */
+export interface TickerElement {
+  type: 'ticker';
+  items: TickerItem[];
+  speedPixelsPerSecond: number;
+  gap: number;
+  direction: 'left' | 'right';
+  textDirection: 'auto' | 'ltr' | 'rtl';
+  /** Visible passes retain their snapshots until they leave; missing values use next-appearance. */
+  updatePolicy?: 'next-appearance' | 'immediate';
+  /** Stationary viewport mask widths in composition pixels; background remains independent. */
+  entryFade: number;
+  exitFade: number;
+  fadeSoftness: number;
+  background?: Paint;
+}
+
 /** An authoring-only reusable shader; applying it creates an independent inline paint copy. */
 export interface ShaderResource {
   id: string;
@@ -697,6 +740,7 @@ export type Element =
   | PatternElement
   | ImageSequenceElement
   | LottieElement
+  | TickerElement
   | AudioElement
   | ShaderElement;
 export type ElementType = Element['type'];
@@ -1533,6 +1577,8 @@ export interface FieldDefinition {
     paintSlot?: ShaderPaintSlot;
   };
   required: boolean;
+  /** False keeps this field internal to Studio/Rules; omitted means exposed for older sources. */
+  exposeToOgraf?: boolean;
   /** Ordered values/labels for select and select-multiple controls. */
   options: FieldOption[];
   /** JSON Schema validation communicated to playout/operator form builders. */
@@ -1554,6 +1600,8 @@ export interface FieldSchemaInput {
   fieldType: FieldType;
   defaultValue?: FieldValue;
   required?: boolean;
+  /** Final playout exposure switch; omitted retains the backwards-compatible exposed behavior. */
+  exposeToOgraf?: boolean;
   options?: FieldOption[];
   constraints?: FieldConstraints;
   fileExtensions?: string[];

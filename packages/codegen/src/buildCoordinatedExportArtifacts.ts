@@ -12,6 +12,8 @@ import {
   createComposition,
   createProject,
   isMediaPaint,
+  elementAssetReferences,
+  isElementImageSourceBinding,
   transitionLogicErrors,
   safeTransitionLogicStartupStates,
   type ComponentDefinition,
@@ -29,10 +31,15 @@ import {
   validatePackageLayout,
   type ExportArtifacts,
 } from './buildExportArtifacts';
-import { compileDataSchema, fieldValueForExport } from './compileDataSchema';
+import { compileDataSchema, fieldValueForExport, publicDataForExport } from './compileDataSchema';
 import { compileDescriptor } from './compileDescriptor';
 import { compileTransitionContentAnimations } from './compileTransitionContentAnimations';
 import { projectForExportProfile, type ExportProfile } from './exportProfiles';
+import {
+  tickerFeedResourceRuntimeSource,
+  tickerFeedResourceValues,
+  TICKER_FEED_RESOURCE_PATH,
+} from './tickerFeedResources';
 
 /** Portable input. Callers resolve inherited set defaults before compiling. */
 export interface CoordinatedExportInput {
@@ -63,9 +70,18 @@ function dataResourcePaths(packaged: PackagedComposition): string[][] {
     ...packaged.descriptor.layers,
     ...(packaged.descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
   ])
-    if (layer.element.type === 'image')
+    if (layer.element.type === 'image' || layer.element.type === 'ticker')
       for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
-        if (binding.targetProperty === 'src' && !binding.valueMap)
+        if (
+          layer.element.type === 'ticker' &&
+          binding.targetProperty === 'items' &&
+          !binding.valueMap
+        )
+          paths.push([binding.dataKey, ...(binding.sourcePath ?? []), TICKER_FEED_RESOURCE_PATH]);
+        else if (
+          isElementImageSourceBinding(layer.element, binding.targetProperty) &&
+          !binding.valueMap
+        )
           paths.push([binding.dataKey, ...(binding.sourcePath ?? [])]);
   return [...new Map(paths.map((path) => [JSON.stringify(path), path])).values()];
 }
@@ -78,15 +94,18 @@ function resourceValues(packaged: PackagedComposition): string[] {
     ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
   ]) {
     const element = layer.element;
+    values.push(...elementAssetReferences(element));
     if ((element.type === 'image' || element.type === 'audio') && element.src)
       values.push(element.src);
     if (element.type === 'image-sequence') values.push(...element.frames);
     const fill = 'fill' in element ? element.fill : undefined;
     if (isMediaPaint(fill))
       values.push(fill.source.kind === 'clip' ? fill.source.src : (fill.source.fallback ?? ''));
-    if (element.type === 'image')
+    if (element.type === 'image' || element.type === 'ticker')
       for (const binding of layer.bindings ?? (layer.binding ? [layer.binding] : []))
-        if (binding.targetProperty === 'src')
+        if (element.type === 'ticker' && binding.targetProperty === 'items')
+          values.push(...Object.values(binding.valueMap ?? {}).flatMap(tickerFeedResourceValues));
+        else if (isElementImageSourceBinding(element, binding.targetProperty))
           values.push(
             ...Object.values(binding.valueMap ?? {}).filter(
               (value): value is string => typeof value === 'string',
@@ -101,7 +120,9 @@ function resourceValues(packaged: PackagedComposition): string[] {
   );
   const defaults = dataDefaults(packaged.composition);
   function collect(value: unknown, path: string[]): void {
-    if (Array.isArray(value)) for (const item of value) collect(item, path);
+    if (path.length === 1 && path[0] === TICKER_FEED_RESOURCE_PATH)
+      values.push(...tickerFeedResourceValues(value));
+    else if (Array.isArray(value)) for (const item of value) collect(item, path);
     else if (!path.length && typeof value === 'string') values.push(value);
     else if (value && typeof value === 'object' && path.length)
       collect((value as Record<string, unknown>)[path[0]!], path.slice(1));
@@ -117,6 +138,21 @@ function dataDefaults(composition: Composition): Record<string, unknown> {
       fieldValueForExport(field, field.defaultValue),
     ]),
   );
+}
+
+function publicStateDataSchema(
+  state: { templateId: string; dataDefaults?: Record<string, unknown> },
+  templates: Map<string, PackagedComposition>,
+): Record<string, unknown> {
+  const composition = templates.get(state.templateId)!.composition;
+  return {
+    ...compileDataSchema(composition),
+    default: publicDataForExport(composition, {
+      ...dataDefaults(composition),
+      ...state.dataDefaults,
+    }),
+    additionalProperties: false,
+  };
 }
 
 /**
@@ -374,10 +410,21 @@ function controlSchema(
 ): Record<string, unknown> {
   const publicDefaults = {
     slots: Object.fromEntries(
-      Object.entries(defaults.slots).map(([id, value]) => [
-        id,
-        { ...value, stateId: value.stateId ?? '' },
-      ]),
+      Object.entries(defaults.slots).map(([id, value]) => {
+        const state =
+          definition.states.find((state) => state.id === value.stateId) ??
+          definition.states.find((state) => state.slotId === id);
+        return [
+          id,
+          {
+            ...value,
+            stateId: value.stateId ?? '',
+            data: state
+              ? publicDataForExport(templates.get(state.templateId)!.composition, value.data)
+              : value.data,
+          },
+        ];
+      }),
     ),
   };
   function mergeSchema(
@@ -397,6 +444,9 @@ function controlSchema(
       ...(left.title ? { title: left.title } : {}),
       ...(left.default !== undefined ? { default: left.default } : {}),
       ...(left.gddType === right.gddType && left.gddType ? { gddType: left.gddType } : {}),
+      // GDD color types require their pattern on this object, even when anyOf
+      // carries the individual templates' full schemas and shader ownership.
+      ...(left.pattern === right.pattern && left.pattern ? { pattern: left.pattern } : {}),
       anyOf: [...(Array.isArray(left.anyOf) ? left.anyOf : [left]), right],
     };
     if (left.type === 'object') {
@@ -433,6 +483,9 @@ function controlSchema(
   const slots = Object.fromEntries(
     definition.slots.map((slot) => {
       const states = definition.states.filter((state) => state.slotId === slot.id);
+      const stateExposure = states.some((state) =>
+        packagedTemplatesHaveExposure(templates.get(state.templateId)!),
+      );
       const properties: Record<string, unknown> = {};
       for (const state of states) {
         const schema = compileDataSchema(templates.get(state.templateId)!.composition);
@@ -446,6 +499,14 @@ function controlSchema(
             );
         }
       }
+      // Exposure-sensitive keys belong to the selected state's conditional schema. Keeping
+      // their union defaults here would reintroduce a hidden value from another template.
+      if (stateExposure)
+        for (const state of states)
+          for (const key of Object.keys(
+            templates.get(state.templateId)!.descriptor.dataExposure ?? {},
+          ))
+            delete properties[key];
       return [
         slot.id,
         {
@@ -470,9 +531,27 @@ function controlSchema(
               type: 'object',
               title: 'Template data',
               properties,
-              default: defaults.slots[slot.id]!.data,
+              default: publicDefaults.slots[slot.id]!.data,
             },
           },
+          ...(stateExposure
+            ? {
+                allOf: states.map((state) => ({
+                  type: 'object',
+                  properties: {},
+                  if: {
+                    type: 'object',
+                    properties: { stateId: { type: 'string', const: state.id } },
+                    required: ['stateId'],
+                  },
+                  // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+                  then: {
+                    type: 'object',
+                    properties: { data: publicStateDataSchema(state, templates) },
+                  },
+                })),
+              }
+            : {}),
           additionalProperties: false,
         },
       ];
@@ -492,6 +571,10 @@ function controlSchema(
     default: publicDefaults,
     additionalProperties: false,
   };
+}
+
+function packagedTemplatesHaveExposure(template: PackagedComposition): boolean {
+  return !!template.descriptor.dataExposure;
 }
 
 interface LaneCommandTargets {
@@ -667,6 +750,7 @@ function laneCommandSchema(
 function operatorReadme(
   descriptor: CompiledTransitionLogicDescriptor,
   commands: ReturnType<typeof coordinatedCommandTargets>,
+  publicDefaults?: unknown,
 ): string {
   const lines = [
     `# ${descriptor.name} — coordinated OGraf graphic`,
@@ -703,10 +787,11 @@ function operatorReadme(
     ) ?? orderedStates[0];
   const slotId = first?.slotId ?? descriptor.definition.slots[0]?.id;
   const stateId = first?.id ?? null;
-  const data = {
-    ...descriptor.templates.find((template) => template.id === first?.templateId)?.dataDefaults,
-    ...first?.dataDefaults,
-  };
+  const publishedDefaults = publicDefaults as
+    { slots?: Record<string, { data?: Record<string, unknown> }> } | undefined;
+  // Operator examples may only use the published contract. An absent public
+  // default is empty data, never a reason to copy internal template values.
+  const data = publishedDefaults?.slots?.[slotId ?? '']?.data ?? {};
   lines.push(
     '## Data and lifecycle',
     '',
@@ -802,7 +887,7 @@ function operatorReadme(
     '',
     '```json',
     JSON.stringify(
-      {
+      publicDefaults ?? {
         slots: Object.fromEntries(
           Object.entries(descriptor.dataDefaults?.slots ?? {}).map(([id, slot]) => [
             id,
@@ -841,8 +926,10 @@ function exportedResourceValue(value) {
   }
   return value;
 }
+${tickerFeedResourceRuntimeSource('exportedResourceValue')}
 const exportedDataPaths = ${JSON.stringify(dataPaths)};
 function exportedDataPath(value, path) {
+  if (path.length === 1 && path[0] === ${JSON.stringify(TICKER_FEED_RESOURCE_PATH)}) return exportedTickerFeedResources(value);
   if (Array.isArray(value)) return value.map((item) => exportedDataPath(item, path));
   if (!path.length) return exportedResourceValue(value);
   if (!value || typeof value !== 'object' || !Object.hasOwn(value, path[0])) return value;
@@ -854,11 +941,37 @@ function exportedTemplateData(data, paths) {
 }
 function exportedPrepareDescriptor(descriptor) {
   const paint = (value) => {
+    if (value?.type === 'shader' && value.inputImage) value.inputImage.source = exportedResourceValue(value.inputImage.source);
     if (value?.type !== 'media') return;
     if (value.source?.kind === 'clip') value.source.src = exportedResourceValue(value.source.src);
     else if (value.source?.kind === 'live' && value.source.fallback) value.source.fallback = exportedResourceValue(value.source.fallback);
   };
+  const elementResources = (element) => {
+    if (element.type === 'ticker') {
+      paint(element.background);
+      for (const item of element.items) {
+        elementResources(item.element);
+        for (const effect of item.effects?.stack ?? []) paint(effect.shader);
+      }
+    }
+    paint(element.fill);
+    paint(element.strokePaint);
+    if (element.type === 'shader') paint(element);
+    if (element.type === 'image' || element.type === 'audio') element.src = exportedResourceValue(element.src);
+    if (element.type === 'image-sequence') element.frames = element.frames.map(exportedResourceValue);
+  };
   for (const layer of [...descriptor.layers, ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers)]) {
+    elementResources(layer.element);
+    if (layer.element.type === 'ticker')
+      for (const binding of layer.bindings ?? []) {
+        if (binding.targetProperty === 'items' && binding.valueMap) {
+          binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key, value]) => [key, exportedTickerFeedResources(value)]));
+          continue;
+        }
+        const target = /^items\\.([^.]+)\\.src$/.exec(binding.targetProperty);
+        if (target && layer.element.items.find((item) => item.id === target[1])?.element.type === 'image' && binding.valueMap)
+          binding.valueMap = Object.fromEntries(Object.entries(binding.valueMap).map(([key,value]) => [key, exportedResourceValue(value)]));
+      }
     paint(layer.element.fill);
     if (layer.element.type === 'image' || layer.element.type === 'audio') layer.element.src = exportedResourceValue(layer.element.src);
     if (layer.element.type === 'image-sequence') layer.element.frames = layer.element.frames.map(exportedResourceValue);
@@ -892,6 +1005,9 @@ for (const slot of Object.values(exportedTransitionDescriptor.dataDefaults?.slot
 }
 class ExportedCoordinatedGraphic extends CoordinatedGraphicElement {
   static transitionDescriptor = exportedTransitionDescriptor;
+  resolveExternalTemplateData(templateId, data, current) {
+    return this.filterPublicTemplateData(templateId, data, current);
+  }
   resolveTemplateData(templateId, data) {
     return exportedTemplateData(data, exportedDataPaths.templates[templateId]);
   }
@@ -1456,6 +1572,26 @@ export function buildCoordinatedExportArtifactsWithRuntime(
                     },
                   },
                 },
+                ...(states.some((state) =>
+                  packagedTemplatesHaveExposure(packagedTemplates.get(state.templateId)!),
+                )
+                  ? {
+                      allOf: states.map((state) => ({
+                        type: 'object',
+                        properties: {},
+                        if: {
+                          type: 'object',
+                          properties: { stateId: { type: 'string', const: state.id } },
+                          required: ['stateId'],
+                        },
+                        // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+                        then: {
+                          type: 'object',
+                          properties: { data: publicStateDataSchema(state, packagedTemplates) },
+                        },
+                      })),
+                    }
+                  : {}),
               },
             };
           }),
@@ -1542,7 +1678,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
   };
   resources.set('README.md', {
     path: 'README.md',
-    data: operatorReadme(transitionDescriptor, commands),
+    data: operatorReadme(transitionDescriptor, commands, manifest.schema?.default),
     base64: false,
     mimeType: 'text/markdown',
   });

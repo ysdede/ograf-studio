@@ -34,7 +34,7 @@
     {
       "name": "ograf_get_capabilities",
       "title": "Get OGraf authoring capabilities",
-      "description": "Discover section contracts and browser-editor readiness.",
+      "description": "Discover section contracts and editor readiness.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -177,7 +177,7 @@
     {
       "name": "ograf_inspect_scene",
       "title": "Inspect OGraf scene",
-      "description": "Inspect scene, links, motion, warnings and revision.",
+      "description": "Inspect scene links/motion/warnings/revision.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -204,7 +204,7 @@
     {
       "name": "ograf_query_scene",
       "title": "Query OGraf scene by semantic intent",
-      "description": "Query layer semantics, names, bindings and motion.",
+      "description": "Query layer semantics/names/bindings/motion.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -266,6 +266,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "ticker",
                 "rectangle",
                 "ellipse",
                 "text",
@@ -2403,6 +2404,9 @@
                         "required": {
                           "type": "boolean"
                         },
+                        "exposeToOgraf": {
+                          "type": "boolean"
+                        },
                         "options": {
                           "type": "array",
                           "items": {
@@ -3483,6 +3487,7 @@
                         "chart",
                         "text",
                         "clock",
+                        "ticker",
                         "image",
                         "path",
                         "pattern",
@@ -3531,6 +3536,146 @@
                     "element": {
                       "type": "object",
                       "properties": {
+                        "items": {
+                          "maxItems": 128,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[-A-Za-z0-9_]{1,100}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 512
+                              },
+                              "width": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 16384
+                              },
+                              "height": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 16384
+                              },
+                              "element": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "rectangle",
+                                      "ellipse",
+                                      "text",
+                                      "image",
+                                      "path",
+                                      "pattern",
+                                      "image-sequence",
+                                      "lottie",
+                                      "shader"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "type"
+                                ],
+                                "additionalProperties": {}
+                              },
+                              "effects": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "animation": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "none",
+                                      "fade",
+                                      "rise",
+                                      "scale"
+                                    ]
+                                  },
+                                  "durationMs": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 60000
+                                  },
+                                  "delayMs": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 60000
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "durationMs",
+                                  "delayMs"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "width",
+                              "element"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "speedPixelsPerSecond": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 2000
+                        },
+                        "gap": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 16384
+                        },
+                        "direction": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "textDirection": {
+                          "type": "string",
+                          "enum": [
+                            "auto",
+                            "ltr",
+                            "rtl"
+                          ]
+                        },
+                        "updatePolicy": {
+                          "type": "string",
+                          "enum": [
+                            "next-appearance",
+                            "immediate"
+                          ]
+                        },
+                        "entryFade": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 16384
+                        },
+                        "exitFade": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 16384
+                        },
+                        "fadeSoftness": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
                         "crawl": {
                           "anyOf": [
                             {
@@ -5699,6 +5844,146 @@
                     "patch": {
                       "type": "object",
                       "properties": {
+                        "items": {
+                          "maxItems": 128,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[-A-Za-z0-9_]{1,100}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 512
+                              },
+                              "width": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 16384
+                              },
+                              "height": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 16384
+                              },
+                              "element": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "rectangle",
+                                      "ellipse",
+                                      "text",
+                                      "image",
+                                      "path",
+                                      "pattern",
+                                      "image-sequence",
+                                      "lottie",
+                                      "shader"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "type"
+                                ],
+                                "additionalProperties": {}
+                              },
+                              "effects": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "animation": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "none",
+                                      "fade",
+                                      "rise",
+                                      "scale"
+                                    ]
+                                  },
+                                  "durationMs": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 60000
+                                  },
+                                  "delayMs": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 60000
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "durationMs",
+                                  "delayMs"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "width",
+                              "element"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "speedPixelsPerSecond": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 2000
+                        },
+                        "gap": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 16384
+                        },
+                        "direction": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "textDirection": {
+                          "type": "string",
+                          "enum": [
+                            "auto",
+                            "ltr",
+                            "rtl"
+                          ]
+                        },
+                        "updatePolicy": {
+                          "type": "string",
+                          "enum": [
+                            "next-appearance",
+                            "immediate"
+                          ]
+                        },
+                        "entryFade": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 16384
+                        },
+                        "exitFade": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 16384
+                        },
+                        "fadeSoftness": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
                         "crawl": {
                           "anyOf": [
                             {
@@ -7015,6 +7300,9 @@
                     "required": {
                       "type": "boolean"
                     },
+                    "exposeToOgraf": {
+                      "type": "boolean"
+                    },
                     "options": {
                       "type": "array",
                       "items": {
@@ -7165,6 +7453,9 @@
                       ]
                     },
                     "required": {
+                      "type": "boolean"
+                    },
+                    "exposeToOgraf": {
                       "type": "boolean"
                     },
                     "options": {
@@ -8294,6 +8585,9 @@
               "required": {
                 "type": "boolean"
               },
+              "exposeToOgraf": {
+                "type": "boolean"
+              },
               "options": {
                 "type": "array",
                 "items": {
@@ -8534,7 +8828,7 @@
     {
       "name": "ograf_measure_text",
       "title": "Measure OGraf text in the browser",
-      "description": "Measure browser text fit/overflow/clipping at frame.",
+      "description": "Browser text fit/overflow/clipping at frame.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -10293,7 +10587,7 @@
     {
       "name": "ograf_get_playout",
       "title": "Inspect Studio live playout",
-      "description": "Read coordinator revision, states and lane readiness/current/pending/errors; never mutates output.",
+      "description": "Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates queue/preparation status.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -10312,7 +10606,7 @@
     {
       "name": "ograf_control_playout",
       "title": "Control Studio live playout",
-      "description": "Playout: load/unload set; prepare/take/update/out/clear lane. template-action {slotId,actionId,data?}: on-air authored/clock command (templates.customActions IDs). Use playout revision + unique requestId; read status for completion. Take: omit stateId for prepared; Update: stateId guards active. Parent Out/Clear takes dependents Off and resets intent, keeping data; Take never restores them. Uncertain result: reuse requestId, never fresh retry.",
+      "description": "Use playout revision + unique requestId; poll completion. Retry uncertain results with the same requestId. Take without stateId uses prepared; Update stateId guards active. Parent Out/Clear takes dependents Off, resets intent and keeps data; Take never restores them. template-action targets on-air templates.customActions IDs, including clocks.",
       "inputSchema": {
         "type": "object",
         "properties": {

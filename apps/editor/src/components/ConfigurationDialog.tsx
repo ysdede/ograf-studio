@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   rendererPluginKey,
@@ -25,6 +25,7 @@ import {
   installedApplicationGroups,
 } from './configurationApplications';
 import { ApplicationBundleDetails, ApplicationComponents } from './ApplicationBundleDetails';
+import { useMovableDialog } from './useMovableDialog';
 import './ConfigurationDialog.css';
 
 interface BundleReview {
@@ -38,6 +39,8 @@ interface BundleReview {
 export interface ConfigurationDialogProps {
   onClose?: () => void;
   embedded?: boolean;
+  /** Complete manager inside the unified Studio preferences page. */
+  showAll?: boolean;
   selectedPlugin?: { id: string; kind: StudioPluginSnapshot['manifest']['kind'] };
   selectedVersionKey?: string;
   onSelectVersion?: (key: string) => void;
@@ -47,6 +50,7 @@ export interface ConfigurationDialogProps {
 export function ConfigurationDialog({
   onClose = () => {},
   embedded = false,
+  showAll = false,
   selectedPlugin,
   selectedVersionKey,
   onSelectVersion,
@@ -62,15 +66,31 @@ export function ConfigurationDialog({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const selectedCard = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLElement>(null);
   const subdialog = useRef<HTMLElement>(null);
+  const reviewDialog = useRef<HTMLElement>(null);
+  const removeDialog = useRef<HTMLElement>(null);
+  const managerMovement = useMovableDialog(dialog, { enabled: !embedded });
+  const reviewMovement = useMovableDialog(reviewDialog, { enabled: Boolean(review) });
+  const removeMovement = useMovableDialog(removeDialog, { enabled: Boolean(removing) });
+  const setReviewDialog = useCallback((element: HTMLElement | null) => {
+    reviewDialog.current = element;
+    subdialog.current = element;
+  }, []);
+  const setRemoveDialog = useCallback((element: HTMLElement | null) => {
+    removeDialog.current = element;
+    subdialog.current = element;
+  }, []);
   const updateTarget = useRef<StudioPluginSnapshot | null>(null);
   const browseRequest = useRef<() => void>(() => {});
   const lastAddRequest = useRef(0);
   const returnFocus = useRef<HTMLElement | null>(null);
   const allGroups = installedApplicationGroups(settings.installed, settings.defaultProvider);
+  const fullManager = !embedded || showAll;
   const matchesSelection = (snapshot: StudioPluginSnapshot) =>
-    !embedded ||
+    fullManager ||
     Boolean(
       selectedPlugin &&
       snapshot.manifest.id === selectedPlugin.id &&
@@ -80,7 +100,7 @@ export function ConfigurationDialog({
     );
   const groups = allGroups.filter(
     (group) =>
-      !embedded ||
+      fullManager ||
       Boolean(
         selectedPlugin &&
         group.id === selectedPlugin.id &&
@@ -96,7 +116,7 @@ export function ConfigurationDialog({
   const blocked = requiredProjectStudioPlugins(project).filter(
     (snapshot) =>
       matchesSelection(snapshot) &&
-      (!embedded ||
+      (fullManager ||
         !settings.installed.some(
           (entry) =>
             rendererPluginKey(rendererPluginReference(entry.snapshot)) ===
@@ -123,6 +143,9 @@ export function ConfigurationDialog({
     if (!embedded) dialog.current?.focus();
   }, [embedded]);
   useEffect(() => {
+    if (showAll && selectedPlugin?.id) selectedCard.current?.scrollIntoView({ block: 'nearest' });
+  }, [showAll, selectedPlugin?.id, selectedPlugin?.kind, selectedVersionKey, settings.loading]);
+  useEffect(() => {
     if (!subdialogIdentity) return;
     const active = ownerDocument.activeElement;
     if (isDomElement(active) && !subdialog.current?.contains(active)) returnFocus.current = active;
@@ -144,7 +167,7 @@ export function ConfigurationDialog({
     if (event.key !== 'Tab') return;
     const controls = [
       ...(scope?.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href]',
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href], [data-movable-dialog-handle]',
       ) ?? []),
     ].filter((control) => control.getClientRects().length > 0);
     const current = controls.indexOf(ownerDocument.activeElement as HTMLElement);
@@ -198,7 +221,7 @@ export function ConfigurationDialog({
         plan,
         intent: previous ? 'update' : 'add',
         useForNew:
-          !embedded &&
+          fullManager &&
           Boolean(
             isRendererPluginSnapshot(snapshot) &&
             previous &&
@@ -222,8 +245,11 @@ export function ConfigurationDialog({
   useEffect(() => {
     if (!embedded || !addRequestId || addRequestId === lastAddRequest.current) return;
     lastAddRequest.current = addRequestId;
-    browseRequest.current();
-  }, [embedded, addRequestId]);
+    // Navigation may mount this page after the browser's file-picker gesture expires.
+    // Focus the real Add button so the picker is opened by its own user click.
+    if (showAll) addButton.current?.focus();
+    else browseRequest.current();
+  }, [embedded, showAll, addRequestId]);
   const restore = (snapshot: StudioPluginSnapshot) => {
     setError('');
     setReview({ snapshot, useForNew: false, intent: 'restore' });
@@ -241,7 +267,7 @@ export function ConfigurationDialog({
     }));
     if (embedded) onSelectVersion?.(installedKey);
     setReview(null);
-    if (!embedded && approved.useForNew && isRendererPluginSnapshot(approved.snapshot)) {
+    if (fullManager && approved.useForNew && isRendererPluginSnapshot(approved.snapshot)) {
       try {
         settings.setDefaultProvider(rendererPluginReference(approved.snapshot));
       } catch (cause) {
@@ -255,6 +281,7 @@ export function ConfigurationDialog({
   const after = review ? applicationComponents(review.snapshot) : null;
   const manager = (
     <section
+      {...(!embedded ? managerMovement.dialogProps : {})}
       className={`configuration-dialog${embedded ? ' configuration-embedded' : ''}`}
       role={embedded ? 'region' : 'dialog'}
       aria-modal={embedded ? undefined : true}
@@ -277,7 +304,11 @@ export function ConfigurationDialog({
       }}
     >
       {!embedded ? (
-        <header className="configuration-header" inert={Boolean(review || removing)}>
+        <header
+          {...managerMovement.handleProps}
+          className="configuration-header"
+          inert={Boolean(review || removing)}
+        >
           <strong id="configuration-title">Plugins</strong>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close Plugins">
             ×
@@ -294,9 +325,9 @@ export function ConfigurationDialog({
         ) : null}
         <div className="configuration-page">
           <div className="configuration-page-header">
-            <h2>{embedded ? 'Plugin settings' : 'Installed plugins'}</h2>
-            {!embedded ? (
-              <button type="button" disabled={busy} onClick={() => browse(null)}>
+            <h2>{fullManager ? 'Installed plugins' : 'Plugin settings'}</h2>
+            {fullManager ? (
+              <button ref={addButton} type="button" disabled={busy} onClick={() => browse(null)}>
                 Add plugin…
               </button>
             ) : null}
@@ -311,8 +342,12 @@ export function ConfigurationDialog({
               event.target.value = '';
             }}
           />
-          {!embedded ? (
+          {fullManager ? (
             <>
+              <p className="configuration-help">
+                The included plugins are available with Studio. Enabled state and the default chart
+                provider are preferences for this user. Templates keep their exact saved versions.
+              </p>
               <p className="configuration-help">
                 Install .ogsplugin.zip bundles. Charts run JavaScript; animation packs use validated
                 JSON; shader packs run GLSL on the GPU. Names, versions and licenses are publisher
@@ -323,6 +358,43 @@ export function ConfigurationDialog({
                 (BYOL) setup are not supported.
               </p>
             </>
+          ) : null}
+          {fullManager ? (
+            <label className="configuration-default-provider">
+              Default for new charts
+              <select
+                value={settings.defaultProvider ? rendererPluginKey(settings.defaultProvider) : ''}
+                disabled={busy}
+                onChange={(event) =>
+                  void run(() => {
+                    const chosen = settings.installed.find(
+                      (entry) =>
+                        rendererPluginKey(rendererPluginReference(entry.snapshot)) ===
+                        event.target.value,
+                    );
+                    settings.setDefaultProvider(
+                      chosen ? rendererPluginReference(chosen.snapshot) : null,
+                    );
+                  })
+                }
+              >
+                <option value="">No default provider</option>
+                {settings.installed
+                  .filter(
+                    (entry) =>
+                      entry.enabled && entry.trusted && isRendererPluginSnapshot(entry.snapshot),
+                  )
+                  .map((entry) => {
+                    const reference = rendererPluginReference(entry.snapshot);
+                    const key = rendererPluginKey(reference);
+                    return (
+                      <option key={key} value={key}>
+                        {applicationComponents(entry.snapshot).name} {reference.version}
+                      </option>
+                    );
+                  })}
+              </select>
+            </label>
           ) : null}
           {settings.loading ? (
             <p className="configuration-help">Loading installed plugins…</p>
@@ -340,9 +412,13 @@ export function ConfigurationDialog({
                 group.versions.find(
                   (version) =>
                     rendererPluginKey(rendererPluginReference(version.snapshot)) ===
-                    (embedded && selectedVersionKey !== undefined
-                      ? selectedVersionKey
-                      : selectedVersions[group.key]),
+                    (selectedVersions[group.key] ??
+                      (embedded &&
+                      selectedVersionKey !== undefined &&
+                      (!showAll ||
+                        (group.id === selectedPlugin?.id && group.kind === selectedPlugin?.kind))
+                        ? selectedVersionKey
+                        : undefined)),
                 ) ?? group.preferred;
               const snapshot = entry.snapshot;
               const reference = rendererPluginReference(snapshot);
@@ -354,11 +430,16 @@ export function ConfigurationDialog({
               const usage = applicationProjectUsage(project, reference);
               return (
                 <article
+                  ref={
+                    group.id === selectedPlugin?.id && group.kind === selectedPlugin?.kind
+                      ? selectedCard
+                      : undefined
+                  }
                   className="configuration-application-card"
                   key={group.key}
                   aria-label={`Application ${info.name}`}
                 >
-                  {!embedded ? (
+                  {fullManager ? (
                     <header>
                       <strong>{info.name}</strong>
                       <span className="application-kind">
@@ -381,6 +462,9 @@ export function ConfigurationDialog({
                       </span>
                       {isDefault ? (
                         <span className="application-default-badge">Default</span>
+                      ) : null}
+                      {entry.bundled ? (
+                        <span className="application-included-badge">Included with Studio</span>
                       ) : null}
                       {group.versions.length > 1 ? (
                         <select
@@ -448,7 +532,12 @@ export function ConfigurationDialog({
                       </button>
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={busy || entry.bundled}
+                        title={
+                          entry.bundled
+                            ? 'Included plugins stay installed with Studio. You can disable this version.'
+                            : undefined
+                        }
                         onClick={() => {
                           setError('');
                           setRemoving(entry);
@@ -497,6 +586,15 @@ export function ConfigurationDialog({
               {error || settings.error}
             </p>
           ) : null}
+          {settings.error ? (
+            <button
+              type="button"
+              disabled={busy || settings.loading}
+              onClick={() => void run(() => settings.refresh())}
+            >
+              Retry loading plugins
+            </button>
+          ) : null}
         </div>
       </div>
       {review || removing
@@ -505,15 +603,16 @@ export function ConfigurationDialog({
               {review && after ? (
                 <div className="configuration-subdialog-backdrop">
                   <section
+                    {...reviewMovement.dialogProps}
                     className="configuration-subdialog"
-                    ref={subdialog}
+                    ref={setReviewDialog}
                     tabIndex={-1}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Review application bundle"
                     onKeyDown={subdialogKeyDown}
                   >
-                    <header className="configuration-page-header">
+                    <header {...reviewMovement.handleProps} className="configuration-page-header">
                       <h2>
                         {review.intent === 'update'
                           ? 'Review application update'
@@ -607,7 +706,7 @@ export function ConfigurationDialog({
                       </ul>
                     ) : null}
                     <ApplicationBundleDetails snapshot={review.snapshot} />
-                    {!embedded && review.snapshot.manifest.kind === 'chart' ? (
+                    {fullManager && review.snapshot.manifest.kind === 'chart' ? (
                       <label className="application-new-default">
                         <input
                           type="checkbox"
@@ -659,15 +758,16 @@ export function ConfigurationDialog({
               {removing && removeUsage ? (
                 <div className="configuration-subdialog-backdrop">
                   <section
+                    {...removeMovement.dialogProps}
                     className="configuration-subdialog configuration-remove-review"
-                    ref={subdialog}
+                    ref={setRemoveDialog}
                     tabIndex={-1}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Remove application version"
                     onKeyDown={subdialogKeyDown}
                   >
-                    <h2>
+                    <h2 {...removeMovement.handleProps}>
                       Remove {applicationComponents(removing.snapshot).name}{' '}
                       {removing.snapshot.manifest.version}?
                     </h2>

@@ -460,6 +460,187 @@ beforeEach(() => {
   mock.frames.length = 0;
 });
 
+describe('exported shader field exposure', () => {
+  function exposureDescriptor(): CompiledGraphicDescriptor {
+    const source = descriptor();
+    const layer = source.layers[0]!;
+    if (
+      layer.element.type !== 'rectangle' ||
+      typeof layer.element.fill !== 'object' ||
+      layer.element.fill.type !== 'shader'
+    )
+      throw Error('Expected shader rectangle');
+    layer.element.fill.fragmentSource = layer.element.fill.fragmentSource.replace(
+      'void mainImage',
+      '#pragma ograf phase slider min(0.0) max(2.0)\nconst float phase = 0.2;\nvoid mainImage',
+    );
+    layer.bindings = [
+      ...layer.bindings!,
+      { dataKey: 'phase', targetProperty: 'fill.parameters.phase' },
+    ];
+    layer.loop!.tracks = {
+      'fill.parameters.phase': [
+        { id: 'phase-start', frame: 0, value: 0, easing: 'linear' },
+        { id: 'phase-end', frame: 10, value: 2, easing: 'linear' },
+      ],
+    };
+    layer.visualRules = [
+      {
+        id: 'boost',
+        name: 'Internal gain from public trigger',
+        enabled: true,
+        trigger: 'data',
+        dataKey: 'boost',
+        sourcePath: [],
+        operator: 'equals',
+        value: true,
+        actions: [{ type: 'set-data', fieldId: 'gain', dataKey: 'gain', mode: 'set', value: 1.6 }],
+      },
+      {
+        id: 'probe-rule',
+        name: 'Custom action still controls internal gain',
+        enabled: true,
+        trigger: 'custom-action',
+        eventId: 'probe',
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        actions: [{ type: 'set-data', fieldId: 'gain', dataKey: 'gain', mode: 'set', value: 0.9 }],
+      },
+    ];
+    source.customActions = [{ id: 'probe', name: 'Probe', durationFrames: 0 }];
+    source.dataExposure = {
+      gain: { exposed: false, defaultValue: 0.4 },
+      phase: { exposed: false, defaultValue: 0.2 },
+    };
+    source.dataDefaults = { gain: 0.4, phase: 0.2, count: 3, boost: false };
+    return source;
+  }
+
+  const currentShader = (graphic: GraphicElement) => {
+    const host = (graphic.shadowRoot as unknown as InstanceType<typeof mock.Host>).children.find(
+      (child) => child.style.position === 'absolute',
+    )!;
+    const element = JSON.parse(host.dataset.ografRenderedElement!) as Element;
+    if (
+      element.type !== 'rectangle' ||
+      typeof element.fill !== 'object' ||
+      element.fill.type !== 'shader'
+    )
+      throw Error('Expected shader');
+    return resolveShaderParameters(element.fill);
+  };
+
+  it('blocks external load/update/custom writes but keeps hidden bindings and Rules live', async () => {
+    class Exported extends GraphicElement {
+      static descriptor = exposureDescriptor();
+      protected resolveExternalData(data: unknown, current: Record<string, unknown>): unknown {
+        return this.filterPublicData(data, current);
+      }
+    }
+    const graphic = new Exported();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({
+        renderType: 'realtime',
+        renderCharacteristics: {},
+        data: { gain: 1.9, phase: 1.8, count: 4 },
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    expect(currentShader(graphic)).toMatchObject({ gain: 0.4, phase: 0.2, count: 4 });
+    expect(
+      await graphic.updateAction({
+        data: { gain: 1.9, count: 5, boost: true },
+        skipAnimation: true,
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    expect(currentShader(graphic)).toMatchObject({ gain: 1.6, phase: 0.2, count: 5 });
+    expect(
+      await graphic.customAction({
+        id: 'probe',
+        payload: { gain: 0.1, phase: 1.7, count: 6 },
+        skipAnimation: true,
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    expect(currentShader(graphic)).toMatchObject({ gain: 0.9, phase: 0.2, count: 6 });
+    await graphic.dispose();
+  });
+
+  it('retains hidden shader animation and internal Rules through scheduled and backward replay', async () => {
+    class Exported extends GraphicElement {
+      static descriptor = exposureDescriptor();
+      protected resolveExternalData(data: unknown, current: Record<string, unknown>): unknown {
+        return this.filterPublicData(data, current);
+      }
+    }
+    const graphic = new Exported();
+    graphic.connectedCallback();
+    expect(
+      await graphic.load({
+        renderType: 'non-realtime',
+        renderCharacteristics: {},
+        data: { gain: 1.9, phase: 1.8 },
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    expect(
+      await graphic.setActionsSchedule({
+        schedule: [
+          { timestamp: 0, action: { type: 'playAction', params: { skipAnimation: true } } },
+          {
+            timestamp: 100,
+            action: {
+              type: 'updateAction',
+              params: {
+                data: { gain: 1.9, phase: 1.8, count: 5, boost: true },
+                skipAnimation: true,
+              },
+            },
+          },
+          {
+            timestamp: 200,
+            action: {
+              type: 'customAction',
+              params: {
+                id: 'probe',
+                payload: { gain: 0.1, phase: 1.7, count: 6 },
+                skipAnimation: true,
+              },
+            },
+          },
+        ],
+      }),
+    ).toMatchObject({ statusCode: 200 });
+    for (const [timestamp, gain, count] of [
+      [50, 0.4, 3],
+      [150, 1.6, 5],
+      [250, 0.9, 6],
+      [50, 0.4, 3],
+      [250, 0.9, 6],
+    ] as const) {
+      expect(await graphic.goToTime({ timestamp })).toMatchObject({ statusCode: 200 });
+      expect(currentShader(graphic)).toMatchObject({ gain, count });
+      const [host, tracks, frame] = mock.paint.mock.calls.at(-1) as [
+        HTMLElement,
+        LayerAnimationTracks,
+        number,
+      ];
+      const base = JSON.parse(host.dataset.ografRenderedElement!) as Element;
+      const animated = applyShaderAnimationValues(
+        base,
+        sampleShaderAnimationValues(base, tracks, frame),
+      );
+      if (
+        animated.type !== 'rectangle' ||
+        typeof animated.fill !== 'object' ||
+        animated.fill.type !== 'shader'
+      )
+        throw Error('Expected animated shader');
+      expect(resolveShaderParameters(animated.fill).phase).toBeCloseTo(timestamp / 500);
+    }
+    await graphic.dispose();
+  });
+});
+
 describe('timer alarms through exported Graphic Rules', () => {
   function alarmDescriptor(manual = false): CompiledGraphicDescriptor {
     const result = descriptor();

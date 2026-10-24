@@ -38,7 +38,7 @@ describe('materialized broadcast recipes', () => {
     expect(crawl.element.type === 'text' && crawl.element.crawl).toEqual({
       speedPixelsPerSecond: 240,
       gap: 72,
-      direction: 'left',
+      direction: 'right',
     });
     expect(new Set(getResolvedLayerAnimationTracks(crawl).x?.map((key) => key.value))).toHaveLength(
       1,

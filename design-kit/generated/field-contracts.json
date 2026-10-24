@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "sourceDigest": "6cf3447ac25236ca7cd0fe8b6d0fe959b59d4cd025a3ecebbd8b856f786945ba",
+  "sourceDigest": "36a082d3d40434246a434a3081e2e4ed6dac18f99cbce4a89c31fd1111ef280f",
   "scope": "Native input fields and source types, not runtime/visual/artifact verification. Element patch records require the source-type and semantic validators.",
   "schemaReference": "design-package.schema.json",
   "definitions": {
@@ -127,6 +127,9 @@
           "$ref": "#/$defs/__schema0"
         },
         "required": {
+          "type": "boolean"
+        },
+        "exposeToOgraf": {
           "type": "boolean"
         },
         "options": {
@@ -422,6 +425,9 @@
         "required": {
           "type": "boolean"
         },
+        "exposeToOgraf": {
+          "type": "boolean"
+        },
         "options": {
           "type": "array",
           "items": {
@@ -621,6 +627,7 @@
             "chart",
             "text",
             "clock",
+            "ticker",
             "image",
             "path",
             "pattern",
@@ -669,6 +676,146 @@
         "element": {
           "type": "object",
           "properties": {
+            "items": {
+              "maxItems": 128,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[-A-Za-z0-9_]{1,100}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 512
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 16384
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 16384
+                  },
+                  "element": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "rectangle",
+                          "ellipse",
+                          "text",
+                          "image",
+                          "path",
+                          "pattern",
+                          "image-sequence",
+                          "lottie",
+                          "shader"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "effects": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "animation": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "fade",
+                          "rise",
+                          "scale"
+                        ]
+                      },
+                      "durationMs": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 60000
+                      },
+                      "delayMs": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 60000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "durationMs",
+                      "delayMs"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "width",
+                  "element"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "speedPixelsPerSecond": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2000
+            },
+            "gap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "left",
+                "right"
+              ]
+            },
+            "textDirection": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "ltr",
+                "rtl"
+              ]
+            },
+            "updatePolicy": {
+              "type": "string",
+              "enum": [
+                "next-appearance",
+                "immediate"
+              ]
+            },
+            "entryFade": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "exitFade": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "fadeSoftness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
             "crawl": {
               "anyOf": [
                 {
@@ -7366,6 +7513,9 @@
             "required": {
               "type": "boolean"
             },
+            "exposeToOgraf": {
+              "type": "boolean"
+            },
             "options": {
               "type": "array",
               "items": {
@@ -7619,6 +7769,9 @@
           "$ref": "#/$defs/__schema0"
         },
         "required": {
+          "type": "boolean"
+        },
+        "exposeToOgraf": {
           "type": "boolean"
         },
         "options": {
@@ -7888,6 +8041,146 @@
         "patch": {
           "type": "object",
           "properties": {
+            "items": {
+              "maxItems": 128,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[-A-Za-z0-9_]{1,100}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 512
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 16384
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 16384
+                  },
+                  "element": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "rectangle",
+                          "ellipse",
+                          "text",
+                          "image",
+                          "path",
+                          "pattern",
+                          "image-sequence",
+                          "lottie",
+                          "shader"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "effects": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "animation": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "fade",
+                          "rise",
+                          "scale"
+                        ]
+                      },
+                      "durationMs": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 60000
+                      },
+                      "delayMs": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 60000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "durationMs",
+                      "delayMs"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "width",
+                  "element"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "speedPixelsPerSecond": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2000
+            },
+            "gap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "left",
+                "right"
+              ]
+            },
+            "textDirection": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "ltr",
+                "rtl"
+              ]
+            },
+            "updatePolicy": {
+              "type": "string",
+              "enum": [
+                "next-appearance",
+                "immediate"
+              ]
+            },
+            "entryFade": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "exitFade": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "fadeSoftness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
             "crawl": {
               "anyOf": [
                 {
@@ -9661,6 +9954,96 @@
         "line": 678
       }
     ],
+    "ticker": [
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'ticker'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 712
+      },
+      {
+        "name": "items",
+        "optional": false,
+        "type": "TickerItem[]",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 713
+      },
+      {
+        "name": "speedPixelsPerSecond",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 714
+      },
+      {
+        "name": "gap",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 715
+      },
+      {
+        "name": "direction",
+        "optional": false,
+        "type": "'left' | 'right'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 716
+      },
+      {
+        "name": "textDirection",
+        "optional": false,
+        "type": "'auto' | 'ltr' | 'rtl'",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 717
+      },
+      {
+        "name": "updatePolicy",
+        "optional": true,
+        "type": "'next-appearance' | 'immediate'",
+        "comment": "/** Visible passes retain their snapshots until they leave; missing values use next-appearance. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 719
+      },
+      {
+        "name": "entryFade",
+        "optional": false,
+        "type": "number",
+        "comment": "/** Stationary viewport mask widths in composition pixels; background remains independent. */",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 721
+      },
+      {
+        "name": "exitFade",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 722
+      },
+      {
+        "name": "fadeSoftness",
+        "optional": false,
+        "type": "number",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 723
+      },
+      {
+        "name": "background",
+        "optional": true,
+        "type": "Paint",
+        "comment": "",
+        "source": "packages/scene-model/src/types.ts",
+        "line": 724
+      }
+    ],
     "playout": [
       {
         "name": "type",
@@ -9668,7 +10051,7 @@
         "type": "'playout'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 788
+        "line": 832
       },
       {
         "name": "operation",
@@ -9676,7 +10059,7 @@
         "type": "'take' | 'update' | 'out' | 'clear'",
         "comment": "",
         "source": "packages/scene-model/src/types.ts",
-        "line": 789
+        "line": 833
       },
       {
         "name": "slotId",
@@ -9684,7 +10067,7 @@
         "type": "string",
         "comment": "/** Stable Transition Logic lane ID; required for every rule command. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 791
+        "line": 835
       },
       {
         "name": "stateId",
@@ -9692,7 +10075,7 @@
         "type": "string",
         "comment": "/** Required for Take; on Update this guards the current state without switching templates. */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 793
+        "line": 837
       },
       {
         "name": "data",
@@ -9700,7 +10083,7 @@
         "type": "Record<string, FieldValue>",
         "comment": "/**\n   * Literal data using runtime field keys. Take without data keeps the target's retained/default\n   * values. Update without data uses the triggering rule's current template data; an explicit {}\n   * applies no data patch. Out/Clear accept neither a state nor data.\n   */",
         "source": "packages/scene-model/src/types.ts",
-        "line": 799
+        "line": 843
       }
     ]
   },

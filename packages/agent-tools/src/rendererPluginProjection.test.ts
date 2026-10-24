@@ -218,7 +218,9 @@ describe('renderer plugin MCP discovery and projections', () => {
       apiVersion: 1,
       kinds: ['chart'],
       packageFiles: ['manifest.json', 'renderer.js', 'LICENSE.txt'],
-      installation: expect.stringMatching(/explicit human actions, not MCP operations/),
+      installation: expect.stringMatching(
+        /requires human Review saved bundle > Trust & Install\. MCP cannot install or grant trust\./,
+      ),
       selection: expect.stringMatching(/cannot install or trust code/),
       portability: expect.stringMatching(/selected exact versions/),
     });

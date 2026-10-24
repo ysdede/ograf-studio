@@ -16,6 +16,11 @@ import {
   normalizeTextAnimation,
   textAnimationErrors,
   textCrawlErrors,
+  tickerErrors,
+  applyElementDataValue,
+  elementAssetReferences,
+  walkElementContents,
+  readElementDataValue,
   validateClockTimerSettings,
   validateTimerAlarmTrigger,
   clockTimerActionId,
@@ -1763,6 +1768,18 @@ function validateComposition(composition: Composition, errors: string[], warning
     for (const error of typographyBindingErrors(layer, typographyCatalog))
       errors.push(`${prefix}: layer "${layer.name}" ${error}`);
     for (const binding of layer.bindings) {
+      if (layer.element.type === 'ticker' && binding.targetProperty.startsWith('items.')) {
+        const target = /^items\.([^.]+)\.(.+)$/.exec(binding.targetProperty);
+        const item = target ? layer.element.items.find((item) => item.id === target[1]) : undefined;
+        if (
+          !item ||
+          (target![2] !== 'height' &&
+            readElementDataValue(layer.element, binding.targetProperty) === undefined)
+        )
+          errors.push(
+            `${prefix}: ticker "${layer.name}" binds a missing item property "${binding.targetProperty}".`,
+          );
+      }
       if (
         layer.element.type === 'text' &&
         layer.element.clock &&
@@ -1796,7 +1813,8 @@ function validateComposition(composition: Composition, errors: string[], warning
         errors.push(`${prefix}: layer "${layer.name}" binds a missing gradient color stop.`);
       const field = fieldById.get(binding.fieldId)!;
       const collection = collectionByPrototypeLayerId.get(layer.id);
-      const fromArrayItem = field.type === 'array';
+      const tickerFeed = layer.element.type === 'ticker' && binding.targetProperty === 'items';
+      const fromArrayItem = field.type === 'array' && !tickerFeed;
       if (fromArrayItem && collection?.fieldId !== field.id) {
         errors.push(
           `${prefix}: layer "${layer.name}" can bind array field "${field.key}" only inside its runtime collection prototype.`,
@@ -1804,6 +1822,29 @@ function validateComposition(composition: Composition, errors: string[], warning
         continue;
       }
       const resolved = fieldDefinitionAtPath(field, binding.sourcePath ?? [], { fromArrayItem });
+      if (tickerFeed) {
+        if (
+          resolved?.type !== 'array' &&
+          resolved?.type !== 'text' &&
+          resolved?.type !== 'textarea'
+        )
+          errors.push(
+            `${prefix}: ticker "${layer.name}" item feed requires an array or JSON text field.`,
+          );
+        else {
+          try {
+            applyElementDataValue(
+              layer.element,
+              'items',
+              valueAtSourcePath(field.defaultValue, binding.sourcePath),
+            );
+          } catch (error) {
+            errors.push(
+              `${prefix}: ticker "${layer.name}" item feed default: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+      }
       if (parseModifierProperty(binding.targetProperty)) {
         const numericTypes = new Set(['number', 'integer', 'percentage', 'duration-ms']);
         if (resolved && !numericTypes.has(resolved.type) && !binding.valueMap)
@@ -1896,7 +1937,11 @@ function validateComposition(composition: Composition, errors: string[], warning
             (child) => child.key === axis && (child.type === 'number' || child.type === 'integer'),
           ),
         );
-      if (!resolved || (resolved.type === 'object' && !vectorObject) || resolved.type === 'array') {
+      if (
+        !resolved ||
+        (resolved.type === 'object' && !vectorObject) ||
+        (resolved.type === 'array' && !tickerFeed)
+      ) {
         errors.push(
           `${prefix}: layer "${layer.name}" binding path for field "${field.key}" must resolve to a scalar leaf.`,
         );
@@ -2085,7 +2130,84 @@ function validateComposition(composition: Composition, errors: string[], warning
         }
       }
     }
-    for (const { slot, paint } of getElementShaderPaints(layer.element)) {
+    if (layer.element.type === 'ticker') {
+      const tickerProblems = tickerErrors(layer.element);
+      errors.push(
+        ...tickerProblems.map((problem) => `${prefix}: ticker "${layer.name}": ${problem}`),
+      );
+      if (!tickerProblems.length) {
+        for (const reference of elementAssetReferences(layer.element))
+          validateAssetReference(reference, `ticker "${layer.name}"`);
+        if (layer.element.background)
+          errors.push(
+            ...validatePaint(layer.element.background).map(
+              (problem) => `${prefix}: ticker "${layer.name}" background: ${problem}`,
+            ),
+          );
+        for (const item of layer.element.items) {
+          const owner = `${prefix}: ticker "${layer.name}" item "${item.name ?? item.id}"`;
+          if (item.effects)
+            errors.push(
+              ...layerEffectErrors({ element: item.element, effects: item.effects }).map(
+                (problem) => `${owner}: ${problem}`,
+              ),
+            );
+          const element = item.element;
+          if ('fill' in element && element.fill)
+            errors.push(...validatePaint(element.fill).map((problem) => `${owner}: ${problem}`));
+          if (element.type === 'text') {
+            errors.push(
+              ...textAnimationErrors(element.textAnimation).map(
+                (problem) => `${owner}: ${problem}`,
+              ),
+            );
+            if (!['auto', 'ltr', 'rtl'].includes(element.direction))
+              errors.push(`${owner}: invalid text direction.`);
+            if (
+              !Number.isFinite(element.fontSize) ||
+              element.fontSize <= 0 ||
+              typeof element.content !== 'string'
+            )
+              errors.push(`${owner}: invalid text content or font size.`);
+            if (element.clock)
+              errors.push(
+                ...validateClockTimerSettings(element.clock).map(
+                  (problem) => `${owner}: ${problem}`,
+                ),
+              );
+          }
+          if (
+            element.type === 'image-sequence' &&
+            (!Array.isArray(element.frames) || !Number.isFinite(element.fps) || element.fps <= 0)
+          )
+            errors.push(`${owner}: invalid image sequence.`);
+          if (element.type === 'lottie') {
+            if (!element.animationData) errors.push(`${owner}: Lottie has no animation JSON.`);
+            else
+              errors.push(
+                ...inspectLottieAnimationData(element.animationData).errors.map(
+                  (problem) => `${owner}: ${problem}`,
+                ),
+              );
+            if (!Number.isFinite(element.speed) || element.speed < 0)
+              errors.push(`${owner}: invalid Lottie speed.`);
+          }
+          if (element.type === 'image' || element.type === 'image-sequence') {
+            if (element.crop)
+              errors.push(
+                ...sourceCropErrors(element.crop).map((problem) => `${owner}: ${problem}`),
+              );
+            if (element.fit && !['contain', 'cover', 'fill'].includes(element.fit))
+              errors.push(`${owner}: invalid image fit.`);
+          }
+        }
+      }
+    }
+    for (const { slot, paint } of (layer.element.type === 'ticker' &&
+    tickerErrors(layer.element).length
+      ? []
+      : walkElementContents(layer.element)
+    ).flatMap(getElementShaderPaints)) {
       errors.push(
         ...inspectShaderElement(paint).errors.map(
           (error) => `${prefix}: layer "${layer.name}" ${slot} paint: ${error}`,

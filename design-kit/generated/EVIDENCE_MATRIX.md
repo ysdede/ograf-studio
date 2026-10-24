@@ -1,6 +1,6 @@
 # OGraf Studio feature evidence matrix
 
-Studio 0.23.0-rc.1 · commit bbfb5f1b246854e2cb582cda83bb599274892392 · source digest 6cf3447ac25236ca7cd0fe8b6d0fe959b59d4cd025a3ecebbd8b856f786945ba
+Studio 0.23.0-rc.1 · commit e893cb9159bcb16be7544ccdf8b07ccb66fc0184 · source digest 36a082d3d40434246a434a3081e2e4ed6dac18f99cbce4a89c31fd1111ef280f
 
 Generated declarations describe source/schema shape only. They do not establish editor, persistence, export, playback, certification or round-trip behavior.
 
@@ -234,7 +234,7 @@ Coverage gaps:
 
 ## Native source inventory
 
-Element kinds: rectangle, ellipse, chart, text, image, path, pattern, image-sequence, lottie
+Element kinds: ticker, rectangle, ellipse, chart, text, image, path, pattern, image-sequence, lottie
 
 Field types: text, textarea, number, integer, duration-ms, percentage, boolean, color, gradient, image-url, file-path, select, select-multiple, object, array
 
@@ -249,7 +249,7 @@ MCP operation declarations: 99
 | add_asset | assetsMedia | type, name, mimeType, data | type, compositionId, name, mimeType, fontFamily, fontWeight, fontStyle, packagePath, licenseName, licenseUrl, licenseText, data |
 | add_canvas_guide | visualStructure | type, axis, position | type, compositionId, axis, position |
 | add_custom_action | rulesActions | type, actionId | type, compositionId, actionId, name, description |
-| add_data_field | data | type, fieldType, key | type, defaultTokenId, compositionId, fieldType, key, label, description, defaultValue, required, options, constraints, fileExtensions, properties, items |
+| add_data_field | data | type, fieldType, key | type, defaultTokenId, compositionId, fieldType, key, label, description, defaultValue, required, exposeToOgraf, options, constraints, fileExtensions, properties, items |
 | add_effect | paintEffects | type, effectType | type, compositionId, layerId, layerName, groupId, effectType, patch, index |
 | add_layer | elements | type, kind | type, compositionId, kind, name, transform, element, effects, index |
 | add_lifecycle_step | timelineMotion | type | type, compositionId, name |
@@ -336,7 +336,7 @@ MCP operation declarations: 99
 | update_component_from_layers | repeatedData | type, componentId, layerIds | type, compositionId, componentId, layerIds |
 | update_component_layer | repeatedData | type, componentId, sourceLayerId, patch | type, compositionId, componentId, sourceLayerId, patch |
 | update_custom_action | rulesActions | type, actionId | type, compositionId, actionId, nextActionId, name, description |
-| update_data_field | data | type | type, defaultTokenId, compositionId, fieldId, fieldKey, fieldType, key, label, description, defaultValue, required, options, constraints, fileExtensions, properties, items |
+| update_data_field | data | type | type, defaultTokenId, compositionId, fieldId, fieldKey, fieldType, key, label, description, defaultValue, required, exposeToOgraf, options, constraints, fileExtensions, properties, items |
 | update_effect | paintEffects | type, effectId, patch | type, compositionId, layerId, layerName, groupId, effectId, patch, scope, frame |
 | update_effects | paintEffects | type, patch | type, compositionId, layerId, layerName, scope, frame, patch |
 | update_element | elements | type, patch | type, compositionId, layerId, layerName, patch |
@@ -373,6 +373,7 @@ MCP operation declarations: 99
 - **shader:** type: 'shader'; name?: string; fragmentSource: string; speed: number; resolutionScale: number; parameters: Record<string, ShaderParameterValue>; inputImage?: ShaderImageInput; packProvenance?: ShaderPackProvenance
 - **media:** type: 'media'; source: MediaPaintSource; fit: MediaPaintFit; crop?: SourceCrop; positionX: number; positionY: number; loop: boolean; speed: number; offsetMs: number; trimEndMs: number | null; timelineStartMs: number; muted: true
 - **audio:** type: 'audio'; src: string | null; volume: number; loop: boolean; trimStartMs: number; trimEndMs: number | null; timelineStartMs: number
+- **ticker:** type: 'ticker'; items: TickerItem[]; speedPixelsPerSecond: number; gap: number; direction: 'left' | 'right'; textDirection: 'auto' | 'ltr' | 'rtl'; updatePolicy?: 'next-appearance' | 'immediate'; entryFade: number; exitFade: number; fadeSoftness: number; background?: Paint
 - **playout:** type: 'playout'; operation: 'take' | 'update' | 'out' | 'clear'; slotId: string; stateId?: string; data?: Record<string, FieldValue>
 
 ## Drift and remaining holes

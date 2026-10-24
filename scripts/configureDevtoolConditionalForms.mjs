@@ -13,6 +13,7 @@ const packageJson = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'
 if (packageJson.name !== 'ograf-devtool')
   throw new Error('Target is not an OGraf Devtool checkout.');
 const componentPath = join(root, 'client/src/components/GraphicAction.jsx');
+const formPath = join(root, 'client/src/lib/GDD/ograf-form.jsx');
 const helperPath = join(root, 'client/src/lib/GDD/conditionalActionSchema.js');
 const sourcePath = fileURLToPath(
   new URL('./integrations/ograf-devtool/conditionalActionSchema.js', import.meta.url),
@@ -57,17 +58,108 @@ if (!updated.includes(marker)) {
       throw new Error('Existing conditional integration differs; review before updating.');
   }
 }
+const formMarker = '// OGraf Studio conditional main data form integration';
+const formOriginal = await readFile(formPath, 'utf8');
+const formNewline = formOriginal.includes('\r\n') ? '\r\n' : '\n';
+let formUpdated = formOriginal.replaceAll('\r\n', '\n');
+if (!formUpdated.includes(formMarker)) {
+  const replacements = [
+    [
+      "import { getDefaultDataFromSchema, validateGDDSchema } from 'ograf-form'",
+      "import { getDefaultDataFromSchema, validateGDDSchema } from 'ograf-form'\n" +
+        formMarker +
+        "\nimport { resolveConditionalActionSchema, normalizeConditionalActionData } from './conditionalActionSchema.js'",
+    ],
+    [
+      '\t\tprops.data ? props.data : schema ? getDefaultDataFromSchema(schema) : {}',
+      '\t\tnormalizeConditionalActionData(schema, props.data ? props.data : schema ? getDefaultDataFromSchema(schema) : {})',
+    ],
+    [
+      '\tconst prevPropsDataJsonRef = React.useRef(JSON.stringify(props.data))',
+      '\tconst prevPropsDataJsonRef = React.useRef(JSON.stringify(props.data))\n' +
+        '\tconst normalizedData = normalizeConditionalActionData(schema, data)\n' +
+        '\tconst formSchema = resolveConditionalActionSchema(schema, normalizedData)\n' +
+        '\tconst formKey = JSON.stringify(formSchema)\n' +
+        '\tconst publishedDataJsonRef = React.useRef()\n' +
+        '\tReact.useEffect(() => {\n' +
+        '\t\tconst inputJson = JSON.stringify(props.data)\n' +
+        '\t\tif (prevPropsDataJsonRef.current !== inputJson) return\n' +
+        '\t\tconst json = JSON.stringify(normalizedData)\n' +
+        '\t\tconst publicationKey = JSON.stringify([inputJson, json])\n' +
+        '\t\tif (JSON.stringify(data) !== json) setData(normalizedData)\n' +
+        '\t\tif (inputJson !== json && publishedDataJsonRef.current !== publicationKey) {\n' +
+        '\t\t\tpublishedDataJsonRef.current = publicationKey\n' +
+        '\t\t\tprops.setData?.(normalizedData)\n' +
+        '\t\t}\n' +
+        '\t}, [normalizedData, data, props.data, props.setData])',
+    ],
+    [
+      '\t\t\tsetData(props.data ? props.data : schema ? getDefaultDataFromSchema(schema) : {})',
+      '\t\t\tsetData(normalizeConditionalActionData(schema, props.data ? props.data : schema ? getDefaultDataFromSchema(schema) : {}, data))',
+    ],
+    [
+      '\t\t\tprevPropsDataJsonRef.current = JSON.stringify(newData)\n\t\t\tsetData(newData)\n\t\t\tprops.setData(newData)',
+      '\t\t\tconst normalized = normalizeConditionalActionData(schema, newData, data)\n' +
+        '\t\t\tconst json = JSON.stringify(normalized)\n' +
+        '\t\t\tprevPropsDataJsonRef.current = json\n' +
+        '\t\t\tpublishedDataJsonRef.current = json\n' +
+        '\t\t\tif (JSON.stringify(data) !== json) setData(normalized)\n' +
+        '\t\t\tif (JSON.stringify(props.data) !== json) props.setData?.(normalized)',
+    ],
+    ['\t\t[props]\n', '\t\t[props, schema, data]\n'],
+    ['\t\tvalidateGDDSchema(schema)', '\t\tvalidateGDDSchema(formSchema)'],
+    ['\t\t\t<superflytv-ograf-form\n', '\t\t\t<superflytv-ograf-form\n\t\t\t\tkey={formKey}\n'],
+    ['\t\t\t\tschema={JSON.stringify(schema)}', '\t\t\t\tschema={JSON.stringify(formSchema)}'],
+    ['\t\t\t\tvalue={JSON.stringify(data)}', '\t\t\t\tvalue={JSON.stringify(normalizedData)}'],
+  ];
+  for (const [from, to] of replacements) {
+    if (formUpdated.split(from).length !== 2)
+      throw new Error(
+        'Devtool OGrafForm has changed. Review the main data integration before applying.',
+      );
+    formUpdated = formUpdated.replace(from, to);
+  }
+} else {
+  for (const required of [
+    'key={formKey}',
+    'normalizeConditionalActionData(schema, newData, data)',
+    'schema={JSON.stringify(formSchema)}',
+  ])
+    if (!formUpdated.includes(required))
+      throw new Error(
+        'Existing main conditional form integration differs; review before updating.',
+      );
+}
+const originalListener =
+  "\t\tif (formRef.current) {\n\t\t\tconst listener = (e) => {\n\t\t\t\tonDataChange(e.detail.value)\n\t\t\t}\n\t\t\tformRef.current.addEventListener('change', listener)\n\t\t\treturn () => formRef.current.removeEventListener('change', listener)\n\t\t}";
+const stableListener =
+  "\t\tconst form = formRef.current\n\t\tif (form) {\n\t\t\tconst listener = (e) => {\n\t\t\t\tonDataChange(e.detail.value)\n\t\t\t}\n\t\t\tform.addEventListener('change', listener)\n\t\t\treturn () => form.removeEventListener('change', listener)\n\t\t}";
+if (formUpdated.includes(originalListener))
+  formUpdated = formUpdated.replace(originalListener, stableListener);
+else if (!formUpdated.includes(stableListener))
+  throw new Error('Devtool form listener has changed; review cleanup before applying.');
 const backupDirectory = join(root, '.ograf-studio-integration-backups');
 await mkdir(backupDirectory, { recursive: true });
-const hash = createHash('sha256').update(original).digest('hex').slice(0, 16);
-const backupPath = join(backupDirectory, `GraphicAction-${hash}.jsx`);
-try {
-  await access(backupPath);
-} catch {
-  await writeFile(backupPath, original);
+async function backup(name, content, extension) {
+  const hash = createHash('sha256').update(content).digest('hex').slice(0, 16);
+  const path = join(backupDirectory, `${name}-${hash}.${extension}`);
+  try {
+    await access(path);
+  } catch {
+    await writeFile(path, content);
+  }
+  return path;
 }
+const backupPath = await backup('GraphicAction', original, 'jsx');
+const formBackupPath = await backup('ograf-form', formOriginal, 'jsx');
+const previousHelper = await readFile(helperPath, 'utf8').catch(() => undefined);
+const helperBackupPath =
+  previousHelper === undefined
+    ? undefined
+    : await backup('conditionalActionSchema', previousHelper, 'js');
 await copyFile(sourcePath, helperPath);
 await writeFile(componentPath, updated.replaceAll('\n', newline));
+await writeFile(formPath, formUpdated.replaceAll('\n', formNewline));
 if (args.includes('--refresh-client')) {
   // Upstream emits a stable index.js filename with a long cache lifetime.
   const htmlPath = join(root, 'client/dist/index.html');
@@ -85,6 +177,9 @@ console.log(
       componentPath,
       helperPath,
       backupPath,
+      formPath,
+      formBackupPath,
+      helperBackupPath,
       refreshedClient: args.includes('--refresh-client'),
       rebuildClient: !args.includes('--refresh-client'),
     },

@@ -27,6 +27,9 @@ const mock = vi.hoisted(() => {
     }
     addEventListener() {}
     removeEventListener() {}
+    querySelectorAll() {
+      return [];
+    }
     querySelector() {
       return null;
     }

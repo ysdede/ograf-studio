@@ -432,6 +432,10 @@ export function LayerNode({
           frameRate: compositionFrameRate,
           rendererPlugins,
           chartMarkAnimations: chartMarkContent.compiled,
+          ...(element.type === 'ticker' ? { tickerUpdateContext: 'authoring' as const } : {}),
+          ...(element.type === 'ticker' && host.querySelector('[data-ograf-ticker="true"]')
+            ? { timestampMs: shaderPreviewClock.sample(performance.now()) }
+            : {}),
           ...(element.type === 'lottie' ? { lottieBackingSize } : {}),
           ...(hasShaderPaint || hasMediaPaint ? { shaderBackingSize, shaderStrokePadding } : {}),
         });
@@ -439,6 +443,7 @@ export function LayerNode({
         if (
           element.type === 'chart' ||
           element.type === 'lottie' ||
+          element.type === 'ticker' ||
           hasShaderPaint ||
           hasMediaPaint
         )
@@ -467,6 +472,7 @@ export function LayerNode({
     rendererPlugins,
     pluginPolicyRevision,
     chartMarkContent,
+    shaderPreviewClock,
     isClock,
     projectId,
     composition.id,
@@ -535,14 +541,19 @@ export function LayerNode({
   }, [effectiveVisible, pluginPolicyRevision]);
 
   useLayoutEffect(() => {
-    if (hasShaderPaint || hasMediaPaint || (element.type === 'text' && element.crawl)) {
+    if (
+      hasShaderPaint ||
+      hasMediaPaint ||
+      element.type === 'ticker' ||
+      (element.type === 'text' && element.crawl)
+    ) {
       let animationFrame: number | null = null;
       const render = () => {
         animationFrame = null;
         const host = contentRef.current;
         if (!host) return;
         try {
-          if (element.type === 'lottie')
+          if (element.type === 'lottie' || element.type === 'ticker')
             setLottieDeterministicRendering(host, !shaderPreviewClock.running);
           // The master timeline and Stage's local-loop sampler own animated uniforms. This
           // independent clock advances iTime only, so a held loop's values are never replaced.
@@ -702,6 +713,7 @@ export function LayerNode({
     <div
       ref={registerRef}
       data-layer-id={layer.id}
+      data-layer-name={layer.name}
       className={[
         'layer-node',
         isSelected && 'selected',

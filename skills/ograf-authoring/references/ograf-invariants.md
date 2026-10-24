@@ -173,3 +173,64 @@ After a newer Take/Out/Stop/Clear or reload supersedes a running batch, canceled
 not return. Verify error payloads as well as rejected Promises: a numeric non-success `statusCode`
 can pass structural Devtool checks while the requested graphic never plays. Preserve independent
 validators and distinguish expected admission errors from successful startup.
+
+### Playback performance review
+
+Measure a fresh Load and first Take, repeated switches after preparation, and overlapping Out/In
+graphics separately. Await actions, record their responses and authored durations, and capture
+continuous frame timing or a performance trace while the output is visible. At 25 fps one authored
+frame is 40 ms; a delayed command response alone does not prove dropped animation frames. Report
+the measured package, host and cold/warm cases rather than promising a universal latency bound.
+
+Prepared-instance reuse is a realtime optimization for unused dormant template objects and shared
+resource probes, together bounded to four entries and an estimated 64 MiB. Verify data changes between preparation and Take, repeated state
+changes, Out/retake, Clear, superseding commands and reload. Prewarming must produce no Rules or
+lifecycle events, timer advancement, alarms or layout occupancy. A taken instance is consumed
+once, so its mutable on-air state cannot leak into a later use. An unactivated shared probe may be
+returned after readiness; canonical on-air shared renderers keep their separate lifecycle.
+Admission, requested/ready events,
+Rules order, timer reset/restart and dependency timing must match cache misses. Scheduled backward
+and repeated `goToTime` replay must remain deterministic and independent of the realtime cache.
+
+Realtime shader draws avoid blocking GPU completion and per-draw error queries. Explicit content
+readiness, seeking and browser capture await completion asynchronously; do not replace these awaits
+with a fixed delay or remove them to improve a benchmark. Check shader, fill, outline and effect
+pixels after repeated/backward seeks. Context loss, disposal, failed fences and timeout must settle
+pending operations with an error rather than resolving a blank or unfinished frame as ready.
+
+### Internal fields and shader exposure
+
+**Data → Expose** shows the current template's controls in a searchable tree with nested fields
+and effective exposure status. **Fields** retains definition/value editing. An internal parent
+keeps descendants internal without replacing their authored checkbox choices; disabling an array's
+item schema makes the whole array internal, even when the array's own checkbox is enabled.
+Scene object/group checkboxes show all, none or mixed exposure; clicking mixed exposes all.
+Their bulk changes include collapsed and filtered-out controls, recursively setting properties
+and items. Individual parent-field toggles still preserve authored child choices. MCP bulk edits
+use batches of the existing field operations with the intended nested definitions.
+
+For an exposure change, save and reopen the `.ogs`, then export both standalone and coordinated
+packages. Inspect the public manifest schema, action schemas, public defaults and README data
+examples: internal keys must be absent everywhere intended for playout input. Keep their defaults
+inside the graphic for bindings and Rules. Coordinated states sharing a color key must retain
+valid GDD color constraints; schema merging must not drop the color pattern. Reordering `vec2`
+object keys during save/import must not cause false range errors or alter its values, limits or
+exposure choices.
+
+Validate conditional schemas with the official GDD form as well as JSON Schema/Ajv. Strict GDD
+forms need explicit `type:"object"` and `properties:{}` on conditional `allOf` nodes, plus
+`type:"string"` on `stateId` const guards. Switch states in main and custom-action forms, including
+nested selectors: show only the selected state's public controls and remove prior-state values.
+For a local Devtool checkout, use the repository's `scripts/configureDevtoolConditionalForms.mjs`
+integration and rebuild its client. It resolves both main-data and custom-action forms recursively,
+including selected-state defaults, while preserving unrelated values in open schema objects.
+See `docs/guides/devtool-conditional-actions.md` for setup and client refresh.
+
+In the requested external renderer, start from a fresh load and capture the artwork. Update a
+public color/value and confirm its visible result, then attempt an external write to an internal
+field and confirm it cannot change that field. Trigger an authored Rule/custom action that writes
+the same internal field and confirm it still works; sample its shader animation/loop at separated
+times. Follow with partial object updates that omit an intermediate branch containing internal
+descendants: retain their current values, or their internal defaults on first use. Repeat after
+reload and replay so initialization uses the descriptor's internal defaults even if a wrapper
+omits optional defaults. Match visible pixels with data/state evidence and report each separately.

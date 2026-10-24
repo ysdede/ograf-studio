@@ -31,8 +31,14 @@ import {
 } from '../state/behaviorPreviewStore';
 import { PreviewError } from './PreviewError';
 import { operatorPreviewContext } from '../state/operatorPreviewContext';
+import {
+  previewSlotSelectionKey,
+  setPreviewSlotSelection,
+  usePreviewSlotSelectionStore,
+} from '../state/previewSlotSelectionStore';
 
 function SlotControls({
+  selectionKey,
   slot,
   states,
   status,
@@ -44,6 +50,7 @@ function SlotControls({
   customActions,
   onCustomAction,
 }: {
+  selectionKey: string;
   slot: TransitionLogicDefinition['slots'][number];
   states: TransitionLogicState[];
   status?: CoordinatedPlayoutSlot;
@@ -55,17 +62,20 @@ function SlotControls({
   customActions: Array<{ id: string; name: string }>;
   onCustomAction: (actionId: string) => void;
 }) {
-  const [choice, setChoice] = useState(() => {
-    const onScreen = status?.incoming ?? status?.current;
-    return (
-      states.find((state) => state.id === onScreen?.stateId)?.id ??
-      states.find((state) => state.id === requestedStateId)?.id ??
-      states.find((state) => state.templateId === activeTemplateId)?.id ??
-      states[0]?.id ??
-      ''
-    );
-  });
-  const selected = states.find((state) => state.id === choice) ?? states[0];
+  const choice = usePreviewSlotSelectionStore((state) => state.choices[selectionKey]);
+  const onScreen = status?.incoming ?? status?.current;
+  const selected =
+    states.find((state) => state.id === choice) ??
+    states.find((state) => state.id === onScreen?.stateId) ??
+    states.find((state) => state.id === requestedStateId) ??
+    states.find((state) => state.templateId === activeTemplateId) ??
+    states[0];
+  const selectedId = selected?.id ?? '';
+  useEffect(() => {
+    // Seed new views and replace removed states without resetting valid operator choices
+    // when snapshots, runtime requests or the number of mounted control views change.
+    if (choice !== selectedId) setPreviewSlotSelection(selectionKey, selectedId);
+  }, [selectionKey, choice, selectedId]);
   const visible = status?.incoming ?? status?.current ?? status?.outgoing;
   const visibleName = states.find((state) => state.id === visible?.stateId)?.name;
   const pendingName = states.find((state) => state.id === status?.pending?.stateId)?.name;
@@ -98,7 +108,7 @@ function SlotControls({
           aria-label={`${slot.name} graphic`}
           value={selected?.id ?? ''}
           disabled={disabled || !states.length}
-          onChange={(event) => setChoice(event.currentTarget.value)}
+          onChange={(event) => setPreviewSlotSelection(selectionKey, event.currentTarget.value)}
         >
           {!states.length && <option value="">No graphics configured</option>}
           {states.map((state) => (
@@ -258,7 +268,13 @@ export function PreviewTransitionLogicControls({
         .sort((a, b) => a.order - b.order)
         .map((slot) => (
           <SlotControls
-            key={`${behavior.requestId && sessionHere ? behavior.requestId : `${definition.id}:${activeTemplateId}`}:${slot.id}`}
+            key={previewSlotSelectionKey(projectSet.id, definition.id, activeTemplateId, slot.id)}
+            selectionKey={previewSlotSelectionKey(
+              projectSet.id,
+              definition.id,
+              activeTemplateId,
+              slot.id,
+            )}
             slot={slot}
             states={definition.states.filter((state) => state.slotId === slot.id)}
             status={sessionHere ? behavior.snapshot?.slots[slot.id] : undefined}

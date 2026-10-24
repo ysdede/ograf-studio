@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useMovableDialog } from './useMovableDialog';
 import { isDomElement, useEditorWindow } from '../layout/EditorWindow';
 import {
   applyWebcamSettings,
@@ -271,6 +272,7 @@ export function WebcamCameraSettingsDialog({
 }) {
   const { document } = useEditorWindow();
   const dialog = useRef<HTMLDialogElement>(null);
+  const move = useMovableDialog(dialog);
   const titleId = useId();
   const [draft, setDraft] = useState<WebcamCaptureSettings>(() => ({
     ...cameraSettings.requested,
@@ -304,6 +306,7 @@ export function WebcamCameraSettingsDialog({
     <dialog
       ref={dialog}
       className="webcam-camera-settings"
+      {...move.dialogProps}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -336,7 +339,7 @@ export function WebcamCameraSettingsDialog({
           }
         }}
       >
-        <header>
+        <header {...move.handleProps}>
           <h2 id={titleId}>Camera Settings</h2>
           <button type="button" aria-label="Close Camera Settings" onClick={onClose}>
             ×

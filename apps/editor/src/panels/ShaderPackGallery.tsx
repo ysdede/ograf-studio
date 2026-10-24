@@ -28,6 +28,7 @@ import {
 } from '../components/PluginTemplateGallery';
 import { ShaderLivePreview } from './ShaderLivePreview';
 import { ShaderPresetIcon } from '../components/ShaderPresetIcon';
+import { useMovableDialog } from '../components/useMovableDialog';
 import {
   filterShaderPackPresets,
   shaderPackPreviewPaint,
@@ -167,6 +168,10 @@ export function ShaderPackGallery({
   const [error, setError] = useState('');
   const [position, setPosition] = useState({ top: 80, left: 80 });
   const panel = useRef<HTMLElement>(null);
+  const { dialogProps, handleProps, hasMoved } = useMovableDialog(panel, { enabled: !embedded });
+  const hasMovedRef = useRef(hasMoved);
+  hasMovedRef.current = hasMoved;
+  const placePanel = useRef<(() => void) | null>(null);
   const presets = filterShaderPackPresets(pack?.shaders ?? [], target, query);
   const preset = presets.find((entry) => entry.id === presetId) ?? presets[0];
   const targets = composition.layers.filter((layer) =>
@@ -231,6 +236,7 @@ export function ShaderPackGallery({
   useEffect(() => {
     if (embedded) return;
     const place = () => {
+      if (hasMovedRef.current) return;
       const width = Math.min(620, ownerWindow.innerWidth - 16);
       const height = panel.current?.offsetHeight ?? 430;
       const rect = anchor?.getBoundingClientRect();
@@ -253,6 +259,7 @@ export function ShaderPackGallery({
         ),
       });
     };
+    placePanel.current = place;
     const dismiss = () => {
       closeRef.current();
       if (anchor?.isConnected) anchor.focus();
@@ -274,12 +281,16 @@ export function ShaderPackGallery({
     ownerWindow.addEventListener('resize', place);
     ownerDocument.addEventListener('scroll', place, true);
     return () => {
+      placePanel.current = null;
       ownerDocument.removeEventListener('pointerdown', outside);
       ownerDocument.removeEventListener('keydown', key, true);
       ownerWindow.removeEventListener('resize', place);
       ownerDocument.removeEventListener('scroll', place, true);
     };
   }, [embedded, anchor, ownerDocument, ownerWindow]);
+  useEffect(() => {
+    if (!embedded && !hasMoved) placePanel.current?.();
+  }, [embedded, hasMoved]);
   const choose = (
     snapshot: ShaderPackPluginSnapshot | undefined,
     nextTarget: ShaderPackPresetTarget,
@@ -483,6 +494,7 @@ export function ShaderPackGallery({
   );
   const content = (
     <section
+      {...(!embedded ? dialogProps : {})}
       ref={panel}
       className={`shader-pack-picker${embedded ? ' is-embedded' : ''}`}
       role={embedded ? 'region' : 'dialog'}
@@ -509,7 +521,7 @@ export function ShaderPackGallery({
         />
       ) : (
         <>
-          <header>
+          <header {...handleProps}>
             <strong>{pack?.manifest.name ?? 'Shader packs'}</strong>
             <button type="button" aria-label="Close shader gallery" onClick={close}>
               ×

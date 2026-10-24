@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useMovableDialog } from './useMovableDialog';
 import { EditorWindowContext, useEditorWindow, type EditorWindow } from '../layout/EditorWindow';
 import { useDetachedWindows } from '../layout/detachedWindowContext';
 import { useWorkspaceStore } from '../state/workspaceStore';
@@ -72,6 +73,7 @@ function WorkspaceDialog({ mode }: { mode: WorkspaceDialogMode }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLElement>(null);
+  const movable = useMovableDialog(dialog);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -148,6 +150,7 @@ function WorkspaceDialog({ mode }: { mode: WorkspaceDialogMode }) {
     <div className="workspace-dialog-backdrop" onPointerDown={(event) => event.stopPropagation()}>
       <section
         ref={dialog}
+        {...movable.dialogProps}
         className={`workspace-dialog ${mode === 'save' ? 'workspace-save-dialog' : ''}`}
         role="dialog"
         aria-modal="true"
@@ -161,7 +164,7 @@ function WorkspaceDialog({ mode }: { mode: WorkspaceDialogMode }) {
           if (event.key === 'Tab') {
             const controls = [
               ...(dialog.current?.querySelectorAll<HTMLElement>(
-                'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled)',
+                'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), [data-movable-dialog-handle]',
               ) ?? []),
             ].filter((element) => element.getClientRects().length > 0);
             const index = controls.indexOf(document.activeElement as HTMLElement);
@@ -175,7 +178,7 @@ function WorkspaceDialog({ mode }: { mode: WorkspaceDialogMode }) {
           }
         }}
       >
-        <header>
+        <header {...movable.handleProps}>
           <div>
             <h2 id="workspace-dialog-title">
               {mode === 'save' ? 'Save Workspace As' : 'Manage Workspaces'}
@@ -381,6 +384,7 @@ export function WorkspacePreferences() {
   const { window: owner } = useEditorWindow();
   const presets = useWorkspaceStore((state) => state.presets);
   const startup = useWorkspaceStore((state) => state.startup);
+  const editorPreferences = useWorkspaceStore((state) => state.editorPreferences);
   const storageError = useWorkspaceStore((state) => state.storageError);
   const detached = useDetachedWindows();
   const [error, setError] = useState('');
@@ -446,6 +450,23 @@ export function WorkspacePreferences() {
       <p>
         Workspace preferences are saved automatically for this user. You can export presets to use
         them on another installation.
+      </p>
+      <h3>Preview</h3>
+      <label className="template-settings-check">
+        <input
+          type="checkbox"
+          checked={editorPreferences.syncEditorPreview}
+          onChange={(event) =>
+            useWorkspaceStore
+              .getState()
+              .updateEditorPreferences({ syncEditorPreview: event.target.checked })
+          }
+        />
+        Sync editor and preview
+      </label>
+      <p>
+        Show the editor’s current frame in preview and fullscreen, including timeline scrubbing.
+        This preference applies to Studio and is saved automatically for this user.
       </p>
       {error || storageError ? (
         <p role="alert" className="workspace-preferences-error">

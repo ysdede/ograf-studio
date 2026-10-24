@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { loadBundledStudioPlugins, type BundledStudioPluginLoad } from './bundledStudioPlugins';
 import {
   rendererPluginKey,
   assertRendererPluginModule,
@@ -29,6 +30,7 @@ export interface RendererPluginCatalogEntry {
 export interface InstalledStudioPlugin extends RendererPluginCatalogEntry {
   enabled: boolean;
   trusted: boolean;
+  bundled?: boolean;
 }
 export interface InstalledRendererPlugin extends InstalledStudioPlugin {
   snapshot: RendererPluginSnapshot;
@@ -62,6 +64,7 @@ interface PluginPreferences {
   enabled: Record<string, boolean>;
   trusted: string[];
   defaultProvider: RendererPluginReference | null;
+  defaultProviderConfigured?: boolean;
 }
 
 interface RendererPluginSettings {
@@ -83,7 +86,12 @@ interface RendererPluginSettings {
 }
 
 function readPreferences(storage?: PreferencesStorage): PluginPreferences {
-  const empty = { enabled: {}, trusted: [], defaultProvider: null };
+  const empty = {
+    enabled: {},
+    trusted: [],
+    defaultProvider: null,
+    defaultProviderConfigured: false,
+  };
   try {
     const value = JSON.parse(
       storage?.getItem(PREFERENCES_KEY) ?? 'null',
@@ -101,6 +109,9 @@ function readPreferences(storage?: PreferencesStorage): PluginPreferences {
         typeof value.defaultProvider.sha256 === 'string'
           ? value.defaultProvider
           : null,
+      defaultProviderConfigured:
+        value.defaultProviderConfigured === true ||
+        (value.defaultProviderConfigured === undefined && Object.hasOwn(value, 'defaultProvider')),
     };
   } catch {
     return empty;
@@ -180,11 +191,14 @@ function indexedDbCatalog(): RendererPluginCatalogStorage {
 export function createRendererPluginSettingsStore(
   catalog: RendererPluginCatalogStorage,
   storage?: PreferencesStorage,
+  includedPlugins?: () => Promise<BundledStudioPluginLoad>,
 ) {
   let preferences = readPreferences(storage);
   let initializing: Promise<void> | undefined;
   let refreshEpoch = 0;
   let installationQueue: Promise<void> = Promise.resolve();
+  let bundledEntries: RendererPluginCatalogEntry[] = [];
+  const bundledKeys = new Set<string>();
   const latestPreferences = () => (storage ? readPreferences(storage) : preferences);
   const persist = (next: PluginPreferences) => {
     storage?.setItem(PREFERENCES_KEY, JSON.stringify(next));
@@ -199,11 +213,21 @@ export function createRendererPluginSettingsStore(
       const key = rendererPluginKey(rendererPluginReference(entry.snapshot));
       return {
         ...entry,
-        trusted: current.trusted.includes(key),
-        enabled: current.enabled[key] === true,
+        bundled: bundledKeys.has(key),
+        trusted: bundledKeys.has(key) || current.trusted.includes(key),
+        enabled: Object.hasOwn(current.enabled, key)
+          ? current.enabled[key] === true
+          : bundledKeys.has(key),
       };
     });
-    const reference = current.defaultProvider;
+    const includedChart = installed.find(
+      (entry) => entry.bundled && entry.enabled && isInstalledChartPlugin(entry),
+    );
+    const reference =
+      current.defaultProvider ??
+      (!current.defaultProviderConfigured && includedChart
+        ? rendererPluginReference(includedChart.snapshot)
+        : null);
     const defaultProvider =
       reference &&
       installed.some(
@@ -230,7 +254,7 @@ export function createRendererPluginSettingsStore(
       initializing = get().refresh();
       return initializing;
     },
-    refresh() {
+    async refresh() {
       const epoch = ++refreshEpoch;
       preferences = latestPreferences();
       set((state) => ({
@@ -238,38 +262,124 @@ export function createRendererPluginSettingsStore(
         loading: true,
         revision: state.revision + 1,
       }));
-      return catalog
-        .list()
-        .then((entries) => {
-          if (epoch !== refreshEpoch) return;
-          preferences = latestPreferences();
-          const validEntries = entries.filter(
-            (entry) => validateStudioPluginSnapshot(entry.snapshot).length === 0,
+      try {
+        const [local, included] = await Promise.allSettled([
+          catalog.list(),
+          includedPlugins ? includedPlugins() : Promise.resolve({ snapshots: [], errors: [] }),
+        ]);
+        if (epoch !== refreshEpoch) return;
+        const issues: string[] = [];
+        if (local.status === 'rejected')
+          issues.push(
+            local.reason instanceof Error
+              ? local.reason.message
+              : 'Local plugin storage is unavailable.',
           );
-          const kinds = new Map<string, string>();
-          for (const entry of validEntries) {
-            const manifest = entry.snapshot.manifest;
-            if (kinds.has(manifest.id) && kinds.get(manifest.id) !== manifest.kind)
-              throw new Error('The local catalog contains conflicting plugin kinds for one ID.');
-            kinds.set(manifest.id, manifest.kind);
-          }
-          const resolved = applyPreferences(validEntries, preferences);
-          set((state) => ({
-            ...resolved,
-            initialized: true,
-            loading: false,
-            error: '',
-            revision: state.revision + 1,
-          }));
-        })
-        .catch((cause: unknown) => {
-          if (epoch !== refreshEpoch) return;
-          set({
-            initialized: true,
-            loading: false,
-            error: cause instanceof Error ? cause.message : String(cause),
+        if (included.status === 'rejected')
+          issues.push(
+            included.reason instanceof Error
+              ? included.reason.message
+              : 'Included plugins could not be loaded.',
+          );
+        const entries =
+          local.status === 'fulfilled'
+            ? local.value.filter(
+                (entry) => entry && validateStudioPluginSnapshot(entry.snapshot).length === 0,
+              )
+            : [];
+        if (included.status === 'fulfilled') {
+          issues.push(...included.value.errors);
+          bundledEntries = included.value.snapshots.map((snapshot) => {
+            const errors = validateStudioPluginSnapshot(snapshot);
+            if (errors.length) throw new Error(errors.join('\n'));
+            const key = rendererPluginKey(rendererPluginReference(snapshot));
+            const previous = entries.find(
+              (entry) => rendererPluginKey(rendererPluginReference(entry.snapshot)) === key,
+            );
+            return { snapshot, installedAt: previous?.installedAt ?? new Date().toISOString() };
           });
+          bundledKeys.clear();
+          for (const entry of bundledEntries)
+            bundledKeys.add(rendererPluginKey(rendererPluginReference(entry.snapshot)));
+          // Retain exact included versions across future Studio upgrades and portable exports.
+          if (local.status === 'fulfilled') {
+            for (const entry of bundledEntries) {
+              const key = rendererPluginKey(rendererPluginReference(entry.snapshot));
+              const previous = entries.find(
+                (item) => rendererPluginKey(rendererPluginReference(item.snapshot)) === key,
+              );
+              if (previous && JSON.stringify(previous.snapshot) === JSON.stringify(entry.snapshot))
+                continue;
+              try {
+                await catalog.save(entry);
+              } catch (cause) {
+                issues.push(
+                  cause instanceof Error
+                    ? cause.message
+                    : 'Included plugin bytes could not be saved locally.',
+                );
+              }
+              if (epoch !== refreshEpoch) return;
+            }
+          }
+          const current = latestPreferences();
+          const next = {
+            ...current,
+            enabled: { ...current.enabled },
+            trusted: [...current.trusted],
+          };
+          for (const key of bundledKeys) {
+            if (!Object.hasOwn(next.enabled, key)) next.enabled[key] = true;
+            if (!next.trusted.includes(key)) next.trusted.push(key);
+          }
+          if (JSON.stringify(next) !== JSON.stringify(current)) {
+            try {
+              persist(next);
+            } catch (cause) {
+              issues.push(
+                cause instanceof Error
+                  ? cause.message
+                  : 'Included plugin preferences could not be saved.',
+              );
+            }
+          }
+        }
+        preferences = latestPreferences();
+        const includedKinds = new Map(
+          bundledEntries.map((entry) => [entry.snapshot.manifest.id, entry.snapshot.manifest.kind]),
+        );
+        const validEntries = entries
+          .filter((entry) => validateStudioPluginSnapshot(entry.snapshot).length === 0)
+          .filter(
+            (entry) =>
+              !bundledKeys.has(rendererPluginKey(rendererPluginReference(entry.snapshot))) &&
+              (!includedKinds.has(entry.snapshot.manifest.id) ||
+                includedKinds.get(entry.snapshot.manifest.id) === entry.snapshot.manifest.kind),
+          );
+        validEntries.push(...bundledEntries);
+        const kinds = new Map<string, string>();
+        for (const entry of validEntries) {
+          const manifest = entry.snapshot.manifest;
+          if (kinds.has(manifest.id) && kinds.get(manifest.id) !== manifest.kind)
+            throw new Error('The local catalog contains conflicting plugin kinds for one ID.');
+          kinds.set(manifest.id, manifest.kind);
+        }
+        const resolved = applyPreferences(validEntries, preferences);
+        set((state) => ({
+          ...resolved,
+          initialized: true,
+          loading: false,
+          error: [...new Set(issues)].join(' '),
+          revision: state.revision + 1,
+        }));
+      } catch (cause: unknown) {
+        if (epoch !== refreshEpoch) return;
+        set({
+          initialized: true,
+          loading: false,
+          error: cause instanceof Error ? cause.message : String(cause),
         });
+      }
     },
     async install(snapshot) {
       const errors = validateStudioPluginSnapshot(snapshot);
@@ -289,7 +399,7 @@ export function createRendererPluginSettingsStore(
         const entry = { snapshot: copy, installedAt: new Date().toISOString() };
         const existing = await catalog.list();
         if (
-          existing.some(
+          [...existing, ...bundledEntries].some(
             (item) =>
               item.snapshot.manifest.id === copy.manifest.id &&
               item.snapshot.manifest.kind !== copy.manifest.kind,
@@ -325,7 +435,7 @@ export function createRendererPluginSettingsStore(
             ...state.installed.filter(
               (item) => rendererPluginKey(rendererPluginReference(item.snapshot)) !== key,
             ),
-            { ...entry, enabled: true, trusted: true },
+            { ...entry, enabled: true, trusted: true, bundled: bundledKeys.has(key) },
           ],
           error: '',
           revision: state.revision + 1,
@@ -341,7 +451,7 @@ export function createRendererPluginSettingsStore(
       const entry = get().installed.find(
         (item) => rendererPluginKey(rendererPluginReference(item.snapshot)) === key,
       );
-      if (!entry || !current.trusted.includes(key))
+      if (!entry || (!bundledKeys.has(key) && !current.trusted.includes(key)))
         throw new Error('Review and trust this exact plugin version before enabling it.');
       const defaultProvider =
         !enabled && current.defaultProvider && rendererPluginKey(current.defaultProvider) === key
@@ -361,7 +471,12 @@ export function createRendererPluginSettingsStore(
       if (refreshing) void get().refresh();
     },
     async remove(reference) {
+      await get().initialize();
       const key = rendererPluginKey(reference);
+      if (bundledKeys.has(key))
+        throw new Error(
+          'This plugin is included with Studio. You can disable it, but it cannot be removed.',
+        );
       const current = latestPreferences();
       const defaultProvider =
         current.defaultProvider && rendererPluginKey(current.defaultProvider) === key
@@ -369,6 +484,7 @@ export function createRendererPluginSettingsStore(
           : current.defaultProvider;
       // Revocation is immediate; deleting installed bytes never deletes the project's pinned copy.
       persist({
+        ...current,
         enabled: { ...current.enabled, [key]: false },
         trusted: current.trusted.filter((item) => item !== key),
         defaultProvider,
@@ -393,14 +509,20 @@ export function createRendererPluginSettingsStore(
           !get().installed.some(
             (item) =>
               isInstalledChartPlugin(item) &&
-              current.enabled[key] === true &&
-              current.trusted.includes(key) &&
+              (Object.hasOwn(current.enabled, key)
+                ? current.enabled[key] === true
+                : bundledKeys.has(key)) &&
+              (bundledKeys.has(key) || current.trusted.includes(key)) &&
               rendererPluginKey(rendererPluginReference(item.snapshot)) === key,
           )
         )
           throw new Error('The default chart provider must be installed, trusted and enabled.');
       }
-      persist({ ...current, defaultProvider: reference ? { ...reference } : null });
+      persist({
+        ...current,
+        defaultProvider: reference ? { ...reference } : null,
+        defaultProviderConfigured: true,
+      });
       const refreshing = get().loading;
       refreshEpoch += 1;
       set((state) => ({
@@ -434,6 +556,7 @@ function canonicalMetadata(value: unknown): unknown {
 export const useRendererPluginSettingsStore = createRendererPluginSettingsStore(
   indexedDbCatalog(),
   browserPreferences(),
+  loadBundledStudioPlugins,
 );
 
 /** Exact installed bytes and trust must match; a project never grants itself execution permission. */

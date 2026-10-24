@@ -10,6 +10,7 @@ export const DOCK_PANE_IDS = [
   'data',
   'rules',
   'export',
+  'playout-controls',
   'timeline',
   'plugins',
   'transitions',
@@ -75,6 +76,7 @@ export const DOCK_PANE_LABELS: Record<DockPaneId, string> = {
   data: 'Data',
   rules: 'Rules',
   export: 'Preview & Export',
+  'playout-controls': 'Playout Controls',
   timeline: 'Timeline',
   plugins: 'Plugins',
   transitions: 'Transitions',
@@ -136,7 +138,15 @@ export function createDefaultDockLayout(): DockLayoutState {
         { id: 'right-scene-tree', panes: ['scene-tree'], activePane: 'scene-tree', weight: 1 },
         {
           id: 'right-properties',
-          panes: ['inspector', 'modifiers', 'brand-kit', 'data', 'rules', 'export'],
+          panes: [
+            'inspector',
+            'modifiers',
+            'brand-kit',
+            'data',
+            'rules',
+            'export',
+            'playout-controls',
+          ],
           activePane: 'inspector',
           weight: 1,
         },
@@ -341,7 +351,12 @@ export function reopenDockPane(
   position: Partial<Omit<FloatingPaneState, 'pane'>> = {},
 ): DockLayoutState {
   if (!layout.closed.includes(pane)) return layout;
-  if (pane === 'plugins' || pane === 'modifiers' || isTransitionPane(pane))
+  if (
+    pane === 'plugins' ||
+    pane === 'modifiers' ||
+    pane === 'playout-controls' ||
+    isTransitionPane(pane)
+  )
     return revealDockPane(layout, pane);
   return floatDockPane(layout, pane, position);
 }
@@ -358,6 +373,12 @@ export function revealDockPane(layout: DockLayoutState, pane: DockPaneId): DockL
       : dockPaneToZone(layout, pane, 'right');
   }
   if (pane === 'scene-tree') return dockPaneToZone(layout, pane, 'right');
+  if (pane === 'playout-controls') {
+    const previewGroup = findDockGroup(layout, 'export');
+    return previewGroup
+      ? dockPaneAdjacentToTab(layout, pane, previewGroup, 'export', 'after')
+      : dockPaneToZone(layout, pane, 'right');
+  }
   if (pane === 'plugins' || isTransitionPane(pane)) {
     const timelineGroup = findDockGroup(layout, 'timeline');
     if (timelineGroup) {
@@ -498,6 +519,12 @@ export function parseDockLayout(value: unknown): DockLayoutState {
   const defaults = createDefaultDockLayout();
   for (const pane of DOCK_PANE_IDS) {
     if (seen.has(pane)) continue;
+    if (pane === 'playout-controls') {
+      // Keep existing workspace arrangements intact until the operator opens the new pane.
+      closed.push(pane);
+      seen.add(pane);
+      continue;
+    }
     if (pane === 'modifiers') {
       const propertiesGroup = ZONES.flatMap((zone) => zones[zone]).find((group) =>
         group.panes.includes('inspector'),

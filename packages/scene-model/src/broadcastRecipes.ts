@@ -437,7 +437,7 @@ export function materializeTicker(
         Math.max(0, Number(options.speedPixelsPerSecond ?? 180 * (composition.height / 1080))),
       ),
       gap: 72 * (composition.height / 1080),
-      direction: 'left',
+      direction: 'right',
     };
   }
   for (const child of [labelPlate, label, crawl]) child.parentId = window.id;
