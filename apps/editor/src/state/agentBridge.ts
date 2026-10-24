@@ -37,6 +37,7 @@ import type {
   CoordinatedExportRequest,
 } from '@ograf-editor/agent-tools/template-set-storage';
 import { handleLivePlayoutRequest } from './livePlayoutStore';
+import { handlePreviewPlayoutRequest } from './previewPlayoutBridge';
 
 interface AgentBridgeStatus {
   connected: boolean;
@@ -729,13 +730,20 @@ export function useAgentBridge(): void {
               throw new Error('This Studio connection is no longer authoritative.');
             if (!Number.isFinite(message.expiresAt) || Date.now() >= message.expiresAt)
               throw new Error('Live playout request expired before admission; no change was made.');
-            const result = await handleLivePlayoutRequest(message.request);
+            const result = await (message.request.target === 'preview'
+              ? handlePreviewPlayoutRequest(message.request)
+              : handleLivePlayoutRequest(message.request));
             if (requestSocket.readyState === WebSocket.OPEN)
               requestSocket.send(
                 JSON.stringify({ type: 'playout.result', requestId: message.requestId, result }),
               );
             if (message.request.action === 'command')
-              status({ activity: 'Live playout command admitted' });
+              status({
+                activity:
+                  message.request.target === 'preview'
+                    ? 'Preview data update admitted'
+                    : 'Live playout command admitted',
+              });
           } catch (cause) {
             if (requestSocket.readyState === WebSocket.OPEN)
               requestSocket.send(

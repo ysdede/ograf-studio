@@ -1718,4 +1718,46 @@ describe('coordinated composition rendering', () => {
     expect(settled).toBe(true);
     prepared.dispose();
   });
+
+  it('does not turn an Out-disposed pending shader fence into a permanent playout failure', async () => {
+    const prepared = mount([layer()]);
+    await prepared.ready;
+    let rejectFence!: (error: Error) => void;
+    mock.shaderComplete.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectFence = reject;
+        }),
+    );
+    const waiting = prepared.waitReady();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(rejectFence).toBeTypeOf('function');
+    prepared.dispose();
+    rejectFence(new Error('Shader playback has been disposed.'));
+    await expect(waiting).resolves.toBeUndefined();
+  });
+
+  it('does not hide a shader fence failure while the composition is still owned', async () => {
+    const prepared = mount([layer()]);
+    await prepared.ready;
+    mock.shaderComplete.mockRejectedValueOnce(new Error('Shader GPU completion wait failed.'));
+    await expect(prepared.waitReady()).rejects.toThrow('Shader GPU completion wait failed');
+    prepared.dispose();
+  });
+
+  it('settles initial resource cancellation when its prepared composition is discarded', async () => {
+    let rejectReady!: (error: Error) => void;
+    mock.ready.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectReady = reject;
+        }),
+    );
+    const prepared = mount([layer()]);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(rejectReady).toBeTypeOf('function');
+    prepared.dispose();
+    rejectReady(new Error('Shader playback has been disposed.'));
+    await expect(prepared.ready).resolves.toBeUndefined();
+  });
 });

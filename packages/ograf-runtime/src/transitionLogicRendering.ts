@@ -1063,11 +1063,20 @@ export function mountTransitionLogicComposition(options: {
         readiness?.version === contentVersion &&
         readiness.document === owner
       ) {
-        await readiness.promise;
-        // Content identity can remain unchanged while a later shader frame is submitted.
-        // Cached decoding/font readiness must not acknowledge that frame before its GPU work.
-        await waitForLayerEffectsReady(root);
-        await waitForShadersComplete(tickerReadinessScope(root));
+        try {
+          await readiness.promise;
+          if (disposed) return;
+          // Content identity can remain unchanged while a later shader frame is submitted.
+          // Cached decoding/font readiness must not acknowledge that frame before its GPU work.
+          await waitForLayerEffectsReady(root);
+          if (disposed) return;
+          await waitForShadersComplete(tickerReadinessScope(root));
+        } catch (cause) {
+          // Out/Clear can release this mount while a realtime frame awaits its GPU fence.
+          // The discarded frame is no longer output; its cancellation must not poison the
+          // coordinator or subsequent Takes. Failures on a still-owned mount remain fatal.
+          if (!disposed) throw cause;
+        }
         return;
       }
       const next = { version: contentVersion, document: owner, promise: Promise.resolve() };
@@ -1082,7 +1091,7 @@ export function mountTransitionLogicComposition(options: {
         await next.promise;
       } catch (cause) {
         if (readiness === next) readiness = null;
-        throw cause;
+        if (!disposed) throw cause;
       }
     },
     render(frame, shared, playing, lifecycle) {

@@ -668,6 +668,54 @@ export async function runBehaviorPreviewTemplateAction(
   await command(requireSession(), { type: 'template-action', slotId, actionId });
 }
 
+/** External feeds update the visible preview through its existing coordinator, without taking
+ * graphics, restarting its clock, resuming paused playback or editing the source document. */
+export async function updateBehaviorPreviewSlot(
+  slotId: string,
+  data: Record<string, unknown>,
+  stateId?: string,
+): Promise<void> {
+  const session = requireSession();
+  await runCoordinatedPreviewCommand(session.runtime, {
+    type: 'update',
+    slotId,
+    ...(stateId === undefined ? {} : { stateId }),
+    data,
+  });
+}
+
+/** Snapshot of the visible coordinated preview; deliberately separate from MCP live output. */
+export function readBehaviorPreviewPlayout(): Record<string, unknown> {
+  const state = useBehaviorPreviewStore.getState();
+  const runtime = current?.runtime;
+  return {
+    available: true,
+    target: 'preview',
+    sessionId: state.requestId,
+    loading: state.loading,
+    sourceSetId: state.sourceSetId,
+    sourceChanged: state.sourceChanged,
+    error: state.error,
+    width: state.width,
+    height: state.height,
+    snapshot: runtime?.graphic.getPlayoutSnapshot() ?? state.snapshot,
+    tickerUpdates: structuredClone(runtime?.graphic.getTickerUpdates?.() ?? []),
+    states:
+      state.definition?.states.map(({ id, name, slotId, templateId }) => ({
+        id,
+        name,
+        slotId,
+        templateId,
+      })) ?? [],
+    templates:
+      runtime?.templates.map((template) => ({
+        id: template.id,
+        name: template.name,
+        fields: template.dataFields.map(({ key, type, label }) => ({ key, type, label })),
+      })) ?? [],
+  };
+}
+
 /** The original compact data fields edit only the selected behavior's template. */
 export async function updateBehaviorPreview(values: Record<string, FieldValue>): Promise<void> {
   const session = requireSession();

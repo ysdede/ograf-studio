@@ -192,6 +192,11 @@ Admission, requested/ready events,
 Rules order, timer reset/restart and dependency timing must match cache misses. Scheduled backward
 and repeated `goToTime` replay must remain deterministic and independent of the realtime cache.
 
+Out/Clear can dispose an outgoing composition while a realtime frame awaits shader readiness.
+Treat cancellation as cleanup only when that exact composition is already disposed; keep genuine
+shader failures on active output visible. Review Play → Out/Clear → Update → Play so a discarded
+GPU fence cannot poison subsequent coordinated commands.
+
 Realtime shader draws avoid blocking GPU completion and per-draw error queries. Explicit content
 readiness, seeking and browser capture await completion asynchronously; do not replace these awaits
 with a fixed delay or remove them to improve a benchmark. Check shader, fill, outline and effect

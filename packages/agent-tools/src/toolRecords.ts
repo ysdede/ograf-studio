@@ -5291,14 +5291,16 @@ export function createOGrafToolRecords(
     {
       title: 'Inspect Studio live playout',
       description:
-        'Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates queue/preparation status.',
-      inputSchema: {},
+        'Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates. target:preview reads the visible combined Preview & Export session; omitted/live reads the separate live/MCP session.',
+      inputSchema: { target: z.enum(['live', 'preview']).optional() },
       annotations: readOnly,
     },
-    async () => {
+    async ({ target }) => {
       if (!bridge.requestLivePlayout)
         throw new Error('Live playout tools require an updated, connected Studio bridge.');
-      return textResult(await bridge.requestLivePlayout({ action: 'read' }));
+      return textResult(
+        await bridge.requestLivePlayout({ action: 'read', ...(target ? { target } : {}) }),
+      );
     },
   );
   server.registerTool(
@@ -5306,8 +5308,9 @@ export function createOGrafToolRecords(
     {
       title: 'Control Studio live playout',
       description:
-        'Use playout revision + unique requestId; poll completion. Retry uncertain results with the same requestId. Take without stateId uses prepared; Update stateId guards active. Parent Out/Clear takes dependents Off, resets intent and keeps data; Take never restores them. template-action targets on-air templates.customActions IDs, including clocks.',
+        'Use matching-target revision + unique requestId; poll completion and retry uncertain results with the same requestId. target:preview accepts Update only for graphics already taken in Studio controls, preserving runtime/timing and saved source. Omitted/live: Take uses prepared state when stateId omitted; Update guards active state; parent Out/Clear cascades without restore; template-action runs on-air actions including clocks.',
       inputSchema: {
+        target: z.enum(['live', 'preview']).optional(),
         expectedRevision: z.string().min(1).max(256),
         requestId: z.string().min(1).max(256),
         operation: livePlayoutOperationSchema,
@@ -5319,12 +5322,13 @@ export function createOGrafToolRecords(
         openWorldHint: false,
       },
     },
-    async ({ expectedRevision, requestId, operation }) => {
+    async ({ expectedRevision, requestId, operation, target }) => {
       if (!bridge.requestLivePlayout)
         throw new Error('Live playout tools require an updated, connected Studio bridge.');
       return textResult(
         await bridge.requestLivePlayout({
           action: 'command',
+          ...(target ? { target } : {}),
           expectedRevision,
           requestId,
           operation,

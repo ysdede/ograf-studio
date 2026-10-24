@@ -797,6 +797,13 @@ export function renderElementContent(
         if (normalizeTextAnimation(element.textAnimation).type !== 'none') {
           mountTextAnimationContent(content, element);
         } else if (element.runs.length > 0) {
+          // The outer column flexbox owns vertical alignment. Keep all styled runs in one
+          // inline formatting context so a color/font boundary does not become a new row.
+          const flow = document.createElement('span');
+          flow.dataset.ografRichTextFlow = 'true';
+          flow.style.display = 'block';
+          flow.style.width = '100%';
+          flow.style.flexShrink = '0';
           for (const run of element.runs) {
             const span = document.createElement('span');
             span.textContent = run.text;
@@ -805,8 +812,9 @@ export function renderElementContent(
             if (run.fontWeight !== undefined) span.style.fontWeight = String(run.fontWeight);
             if (run.fontStyle) span.style.fontStyle = run.fontStyle;
             if (run.fontFamily) span.style.fontFamily = run.fontFamily;
-            content.appendChild(span);
+            flow.appendChild(span);
           }
+          content.appendChild(flow);
         } else content.textContent = element.content;
         container.appendChild(content);
         if (isGradientPaint(fill)) applyTextAnimationGradient(content, paintToCss(fill));

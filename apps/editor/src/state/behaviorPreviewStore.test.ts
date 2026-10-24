@@ -290,6 +290,27 @@ async function workingPreview() {
 }
 
 describe('transactional coordinated behavior preview', () => {
+  it('routes external lane data through the existing coordinator without resuming or rebuilding preview', async () => {
+    const { runtime, request } = await workingPreview();
+    const source = structuredClone(useProjectStore.getState().project);
+    preview.pauseBehaviorPreview();
+    runtime.graphic.resumePlayout.mockClear();
+    runtimeMocks.command.mockClear();
+    const builds = runtimeMocks.create.mock.calls.length;
+    const state = request.definition.states[0]!;
+    await preview.updateBehaviorPreviewSlot(state.slotId, { headline: 'Fresh feed' }, state.id);
+    expect(runtimeMocks.command).toHaveBeenCalledExactlyOnceWith(runtime, {
+      type: 'update',
+      slotId: state.slotId,
+      stateId: state.id,
+      data: { headline: 'Fresh feed' },
+    });
+    expect(runtime.graphic.resumePlayout).not.toHaveBeenCalled();
+    expect(runtimeMocks.create).toHaveBeenCalledTimes(builds);
+    expect(useProjectStore.getState().project).toEqual(source);
+    expect(preview.useBehaviorPreviewStore.getState().data.headline).toBe('Fresh feed');
+  });
+
   it('updates the selected template data form after actions while ignoring other lane or template data', async () => {
     const { request, runtime } = await workingPreview();
     const slotId = request.definition.states[0]!.slotId;

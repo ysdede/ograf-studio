@@ -362,6 +362,8 @@ export async function handleLivePlayoutRequest(input: unknown): Promise<Record<s
   if (new TextEncoder().encode(JSON.stringify(input)).byteLength > MAX_PLAYOUT_REQUEST_BYTES)
     throw new Error('Playout request is too large.');
   const request = livePlayoutRequestSchema.parse(input);
+  if (request.target === 'preview')
+    throw new Error('Preview requests must use the visible preview bridge.');
   if (request.action === 'read') return publicSnapshot();
   const entry = admitCommand(request.operation, request.requestId, request.expectedRevision);
   return { ...publicSnapshot(), request: { ...entry.status }, accepted: true };

@@ -3676,10 +3676,10 @@
     {
       "name": "ograf_get_playout",
       "title": "Inspect Studio live playout",
-      "description": "Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates queue/preparation status.",
+      "description": "Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates. target:preview reads the visible combined Preview & Export session; omitted/live reads the separate live/MCP session.",
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": { "target": { "enum": ["live", "preview"] } },
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
       "annotations": {
@@ -3693,10 +3693,11 @@
     {
       "name": "ograf_control_playout",
       "title": "Control Studio live playout",
-      "description": "Use playout revision + unique requestId; poll completion. Retry uncertain results with the same requestId. Take without stateId uses prepared; Update stateId guards active. Parent Out/Clear takes dependents Off, resets intent and keeps data; Take never restores them. template-action targets on-air templates.customActions IDs, including clocks.",
+      "description": "Use matching-target revision + unique requestId; poll completion and retry uncertain results with the same requestId. target:preview accepts Update only for graphics already taken in Studio controls, preserving runtime/timing and saved source. Omitted/live: Take uses prepared state when stateId omitted; Update guards active state; parent Out/Clear cascades without restore; template-action runs on-air actions including clocks.",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "target": { "enum": ["live", "preview"] },
           "expectedRevision": { "$ref": "#/$defs/1" },
           "requestId": { "$ref": "#/$defs/1" },
           "operation": {

@@ -39,6 +39,11 @@ item box does not automatically grow to fit a longer headline.
 
 Child content uses the existing native renderer:
 
+For market quotes, keep symbol, price and signed change in one rich-text item so a data update
+replaces the quote atomically at its next appearance. Static rich-text runs must share one inline
+flow inside the vertical-alignment container; placing each run directly in a column flexbox
+incorrectly stacks the quote into clipped rows. Review colored quotes at full output size.
+
 - Text retains fonts, gradients, shader fill/outline, bidirectional shaping and Text FX.
 - Images and image sequences use normal `asset:<id>` references or embedded sources. Their alpha,
   fit and source crop remain intact. Sequence FPS is independent of the output frame rate.
