@@ -1063,6 +1063,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('create_lower_third'),
     compositionId,
+    asComponent: z.boolean().optional(),
     stylePack: stylePackSchema.optional(),
     name: z.string().min(1).optional(),
     placement: recipePlacementSchema.optional(),
@@ -1105,8 +1106,15 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     gap: z.number().nonnegative().default(24),
   }),
   z.object({
-    type: z.enum(['create_bug', 'create_ticker', 'create_scoreboard', 'create_clock']),
+    type: z.enum([
+      'create_bug',
+      'create_ticker',
+      'create_scoreboard',
+      'create_clock',
+      'create_countdown',
+    ]),
     compositionId,
+    asComponent: z.boolean().optional(),
     stylePack: stylePackSchema.optional(),
     name: z.string().min(1).optional(),
     placement: recipePlacementSchema.optional(),
@@ -1134,10 +1142,26 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         awayName: z.string().min(1).optional(),
         hours: z.string().min(1).optional(),
         minutes: z.string().min(1).optional(),
+        value: z.string().min(1).optional(),
+        feed: z.string().min(1).optional(),
       })
       .strict()
       .optional(),
-    speedPixelsPerSecond: z.number().positive().max(4000).optional(),
+    ...tickerPatchSchema.shape,
+    // Recipe calls historically accepted up to 4000; native playback normalizes to its limit.
+    speedPixelsPerSecond: z.number().finite().min(0).max(4000).optional(),
+    mode: clockTimerSettingsPatchSchema.shape.mode,
+    source: clockTimerSettingsPatchSchema.shape.source,
+    format: clockTimerSettingsPatchSchema.shape.format,
+    timeZone: clockTimerSettingsPatchSchema.shape.timeZone,
+    hourCycle: clockTimerSettingsPatchSchema.shape.hourCycle,
+    durationSeconds: z
+      .number()
+      .finite()
+      .min(0)
+      .max(MAX_TIMER_VALUE_MS / 1000)
+      .optional(),
+    alarms: z.boolean().optional(),
     motion: recipeMotionSchema.optional(),
   }),
   z.object({

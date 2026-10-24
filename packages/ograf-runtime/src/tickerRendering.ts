@@ -206,9 +206,25 @@ export function getTickerUpdateStatuses(root: ParentNode): TickerUpdateStatus[] 
 
 function dimensions(host: HTMLElement) {
   const computed = host.ownerDocument.defaultView?.getComputedStyle(host);
+  // Capture creates its layer tree before attaching it. Preserve explicit pixel geometry
+  // during that cold layout so the first ticker window is populated at its authored size.
+  // Percentages/calc still require actual layout and must not be interpreted as pixels.
+  const inlinePixels = (value: string) =>
+    /^(?:\d+\.?\d*|\.\d+)px$/.test(value) ? Number.parseFloat(value) : 0;
   return {
-    width: Math.max(0, Number.parseFloat(computed?.width ?? '') || host.clientWidth),
-    height: Math.max(1, Number.parseFloat(computed?.height ?? '') || host.clientHeight || 48),
+    width: Math.max(
+      0,
+      Number.parseFloat(computed?.width ?? '') ||
+        host.clientWidth ||
+        inlinePixels(host.style.width),
+    ),
+    height: Math.max(
+      1,
+      Number.parseFloat(computed?.height ?? '') ||
+        host.clientHeight ||
+        inlinePixels(host.style.height) ||
+        48,
+    ),
   };
 }
 function periodOf(element: TickerElement) {

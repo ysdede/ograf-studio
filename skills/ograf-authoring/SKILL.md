@@ -249,13 +249,11 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 ## Authoring rules
 
 - Prefer `sessionId: "editor"` when collaborating in the visible application.
-- Assign meaningful `set_layer_semantics` roles, tags, and descriptions to authored layers. Use
-  `create_lower_third`, `create_bug`, `create_ticker`, `create_scoreboard`, or `create_clock` when
-  the brief matches a standard grouped semantic recipe, then use `ograf_query_scene` for compact
-  later selection. The ticker recipe uses clipped repeated text sampled from the graphic clock,
-  measuring bound content to avoid empty repeat gaps. See [continuous tickers](./references/loop-controls.md#continuous-tickers)
-  for `update_element.patch.crawl`; local property clips remain independent. Recipe output is ordinary editable OGraf layers, fields,
-  groups, and tracks; semantic metadata guides authoring and QA but never enters compiled playout.
+- Assign meaningful `set_layer_semantics` roles, tags, and descriptions. For built-in lower third,
+  bug, native ticker, scoreboard, live clock/timer or countdown starters, read
+  [broadcast recipes](./references/broadcast-recipes.md). Recipes create editable linked assets by
+  default; `asComponent:false` keeps independent layers. Query stable returned IDs for later edits.
+  Semantic metadata guides authoring and QA but never enters compiled playout.
 - Prefer `apply_style_pack` before broad styling. `news`, `sports`, `entertainment`, and
   `documentary` copy an immutable catalog definition into normal editable Brand Kit tokens, then
   materialize compatible semantic layer properties. Palette, modular type scale, radius/outline,

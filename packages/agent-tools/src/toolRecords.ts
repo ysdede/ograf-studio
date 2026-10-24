@@ -2143,7 +2143,7 @@ export function createOGrafToolRecords(
         elementSchemas: {
           ticker: {
             authoring:
-              'Native mixed-content ticker. add_layer kind:"ticker"; update_element.patch edits the same fields. Legacy create_ticker remains a text-crawl recipe.',
+              'Native mixed-content ticker. add_layer kind:"ticker" and create_ticker use the same ticker element; update_element.patch edits its feed, direction, edge fades and update policy.',
             speedPixelsPerSecond:
               '0..2000; absolute elapsed-time movement, independent of composition FPS; fractional positions preserved.',
             direction:
@@ -2627,20 +2627,23 @@ export function createOGrafToolRecords(
             'create_ticker',
             'create_scoreboard',
             'create_clock',
+            'create_countdown',
             'create_repeater',
           ],
           recipes: {
             lowerThird:
-              'Creates a grouped four-layer/two-field lower third with semantic roles. The default wipe uses a deterministic clipChildren mask, cubic-out entrance, and cubic-in exit; stagger, slide, and none remain explicit alternatives. The result remains ordinary editable OGraf layers.',
+              'Creates an editable lower third with semantic roles, Brand Kit paints, dynamic text, a clipped lifecycle reveal and coordinated motion. Recipes become linked reusable component assets by default; asComponent:false retains independent layers. Entrance/exit keys and component source remain editable.',
             repeater:
               'Materializes a horizontal or vertical data collection as grouped ordinary layers with independent field mappings and semantic item/index tags.',
-            bug: 'Creates a compact grouped bug/DOG with one editable label and style-pack-aware motion.',
+            bug: 'Creates a linked reusable bug/DOG with an editable identity field, Brand Kit material styling and lifecycle motion.',
             ticker:
-              'Creates a clipped ticker window, editable label/crawl fields, and frame-clock repeated text measured from the bound content. Text update_element.patch.crawl accepts {speedPixelsPerSecond:0..2000,gap:0..8192,direction:left|right}; null removes it. Copies wrap at measured glyph width plus gap, preserving authored layer geometry.',
+              'Creates a native mixed-content ticker with editable label/headline fields. Defaults to left-to-right travel, Next appearance updates and transparent edge fades; visible copies retain their payload/geometry until exit. Supports items, RTL text, images, animations and shaders through the native ticker fields. result.layers.crawl is retained as the ticker layer ID alias; the headline binding targets items.headline.content, not legacy text crawl.',
             scoreboard:
-              'Creates a grouped two-team/four-field scoreboard with outlined score values and portable semantic layers.',
+              'Creates a linked two-team scoreboard with constrained score fields, rolling update text effects, Brand Kit paints and editable lifecycle motion.',
             clock:
-              'Creates a grouped two-field 24-hour clock with static punctuation and validated hour/minute controls.',
+              'Creates a live system clock or timer with configurable format, time zone, 12/24-hour display and automatic/manual source. count-up/count-down use durationSeconds; alarms creates linked Rules. Explicit legacy content.hours/minutes or fieldKeys.hours/minutes retain the two-field compatibility path. New live recipes expose fieldKeys.value for external manual values.',
+            countdown:
+              'Creates a native countdown timer with a duration, rolling text updates and editable Rules at five seconds and zero. Start/Pause/Reset/Restart use the existing clock commands; resets/restarts rearm alarms. Change Rule actions normally; coordinated exports retain timer commands and alarms.',
           },
           motionPresets: [...MOTION_PRESET_NAMES],
         },
@@ -4906,16 +4909,21 @@ export function createOGrafToolRecords(
           type: 'duplicate_group',
           copies: group.copies,
         }));
-        const componentResults = result.summary.componentInstances.map((instance) => ({
-          index: instance.operationIndex,
-          type: typedOperations[instance.operationIndex]?.type ?? 'instantiate_component',
-          componentId: instance.componentId,
-          instanceId: instance.instanceId,
-          groupId: instance.groupId,
-          linked: instance.linked,
-          layers: instance.layers,
-          fields: instance.fields,
-        }));
+        const recipeOperationIndices = new Set(
+          result.summary.semanticBlocks.map((block) => block.operationIndex),
+        );
+        const componentResults = result.summary.componentInstances
+          .filter((instance) => !recipeOperationIndices.has(instance.operationIndex))
+          .map((instance) => ({
+            index: instance.operationIndex,
+            type: typedOperations[instance.operationIndex]?.type ?? 'instantiate_component',
+            componentId: instance.componentId,
+            instanceId: instance.instanceId,
+            groupId: instance.groupId,
+            linked: instance.linked,
+            layers: instance.layers,
+            fields: instance.fields,
+          }));
         const repeaterResults = result.summary.repeaters.map((repeater) => ({
           index: repeater.operationIndex,
           type: 'create_repeater',
@@ -4934,6 +4942,8 @@ export function createOGrafToolRecords(
           layers: block.layers,
           fields: block.fields,
           ...(block.stylePack ? { stylePack: block.stylePack } : {}),
+          ...(block.componentId ? { componentId: block.componentId } : {}),
+          ...(block.instanceId ? { instanceId: block.instanceId } : {}),
         }));
         const stylePackResults = result.summary.stylePacks.map((pack) => ({
           index: pack.operationIndex,

@@ -451,6 +451,10 @@ export type AuthoringOperation =
       type: 'create_clock';
       compositionId?: string;
     } & ClockRecipeOptions)
+  | ({
+      type: 'create_countdown';
+      compositionId?: string;
+    } & ClockRecipeOptions)
   | {
       type: 'duplicate_group';
       compositionId?: string;
@@ -830,13 +834,15 @@ export interface AuthoringChangeSummary {
   }>;
   semanticBlocks: Array<{
     operationIndex: number;
-    recipe: 'lower-third' | 'bug' | 'ticker' | 'scoreboard' | 'clock';
+    recipe: 'lower-third' | 'bug' | 'ticker' | 'scoreboard' | 'clock' | 'countdown';
     name: string;
     groupId: string;
     timelineGroupId: string;
     layers: Record<string, string>;
     fields: Record<string, string>;
     stylePack?: StylePackId;
+    componentId?: string;
+    instanceId?: string;
   }>;
   stylePacks: Array<{
     operationIndex: number;

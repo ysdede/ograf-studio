@@ -2,6 +2,35 @@
 
 [Back to overview](../README.md) · [AI authoring](AI_AUTHORING.md) · [Development](DEVELOPMENT.md)
 
+## Broadcast recipes
+
+Choose **+ Recipe…** above the canvas for a ready-to-edit graphic. Each starter creates a reusable
+component asset and a linked scene instance. Edit the asset to update its instances, or keep an
+instance change as an override. Colors and materials use the template's Brand Kit; text, effect
+stacks and entrance/exit tracks remain editable.
+
+| Recipe        | What it includes                                                                      |
+| ------------- | ------------------------------------------------------------------------------------- |
+| Lower Third   | Headline and subheadline controls, clipped reveal and coordinated lifecycle motion    |
+| Bug / DOG     | Channel identity control, material panel and compact entrance/exit                    |
+| Ticker        | Native mixed-content ticker, transparent edge fades and safe Next appearance updates  |
+| Scoreboard    | Team names and constrained score controls with rolling text updates                   |
+| Clock / Timer | Live system clock, formats, time zones, 12/24-hour display and automatic/manual input |
+| Countdown     | Native timer with editable five-second and zero alarm Rules                           |
+
+**Ticker** travels left to right by default. Text layout and travel direction can be changed
+independently. Edit native items in Properties to use images, animations or shaders. **Next
+appearance** preserves each visible item's content and width until it leaves the window; pending
+indicators show queued edits, insertions and removals.
+
+**Clock / Timer** uses the system clock by default. Switch its mode/source in Properties for a timer
+or an external data feed. **Countdown** includes normal Rules for five seconds and zero; edit their
+actions in Rules. Start, Pause, Reset and Restart use the same timer controls as other clock layers.
+
+Recipes require a pausable Step. They create content in the current template. Use **Transitions**
+to add template-set lanes, conflicts or make-room behavior; playback stays in **Preview & Export**
+and **Playout Controls**. Use **Data → Expose** to choose the controls sent to OGraf playout.
+
 ## Plugins
 
 Open **Plugins** from the menu. Its dockable pane starts immediately to the right of the **Timeline** tab. Choose

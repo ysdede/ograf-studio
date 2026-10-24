@@ -128,6 +128,7 @@ import {
   instantiateComponentDefinition,
   materializeBug,
   materializeClock,
+  materializeCountdown,
   materializeLowerThird,
   materializeScoreboard,
   materializeTicker,
@@ -1006,8 +1007,8 @@ function recordSemanticBlock(
   operationIndex: number,
   block: MaterializedLowerThird | MaterializedBroadcastRecipe,
 ): void {
-  const layerIds = Object.values(block.layers);
-  const fieldIds = Object.values(block.fields);
+  const layerIds = [...new Set(Object.values(block.layers))];
+  const fieldIds = [...new Set(Object.values(block.fields))];
   summary.affectedLayerIds.push(...layerIds);
   for (const id of layerIds) summary.generatedIds.push({ operationIndex, kind: 'layer', id });
   for (const id of fieldIds) summary.generatedIds.push({ operationIndex, kind: 'field', id });
@@ -1017,6 +1018,20 @@ function recordSemanticBlock(
     kind: 'timeline-group',
     id: block.timelineGroupId,
   });
+  if (block.componentId) {
+    summary.generatedIds.push({ operationIndex, kind: 'component', id: block.componentId });
+  }
+  if (block.componentId && block.instanceId) {
+    summary.componentInstances.push({
+      operationIndex,
+      componentId: block.componentId,
+      instanceId: block.instanceId,
+      groupId: block.groupId,
+      linked: true,
+      layers: block.layers,
+      fields: block.fields,
+    });
+  }
   summary.semanticBlocks.push({ operationIndex, ...block });
 }
 
@@ -2091,6 +2106,9 @@ export function applyAuthoringOperations(
         break;
       case 'create_clock':
         recordSemanticBlock(summary, operationIndex, materializeClock(composition, operation));
+        break;
+      case 'create_countdown':
+        recordSemanticBlock(summary, operationIndex, materializeCountdown(composition, operation));
         break;
       case 'create_repeater': {
         const repeater = materializeRepeater(composition, operation);

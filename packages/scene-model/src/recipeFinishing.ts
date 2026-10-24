@@ -1,0 +1,127 @@
+import { buildComponentDefinition } from './components';
+import { adoptComponentSourceLayers } from './componentInheritance';
+import { addEffect } from './effectStack';
+import { createShaderPaint } from './shader';
+import { normalizeTextAnimation } from './textAnimation';
+import { layerMotionWindows } from './layerMotion';
+import type { Composition, DesignTokenTargetProperty, GradientPaint, Layer } from './types';
+
+/** A narrow highlight over the native input alpha; it never paints a solid effect rectangle. */
+const ACCENT_SHEEN = `void mainImage(out vec4 color, in vec2 pixel) {
+  vec2 uv = pixel / iResolution.xy;
+  vec4 source = texture(iChannel0, uv);
+  float phase = fract(iTime / 7.0);
+  float distance = abs(uv.y * 0.18 + uv.x - mix(-0.35, 1.35, phase));
+  float sheen = pow(max(0.0, 1.0 - distance / 0.24), 3.0) * 0.30;
+  color = vec4(mix(source.rgb, vec3(1.0), sheen), source.a);
+}`;
+
+function gradientBindings(layer: Layer, property: 'fill' | 'color', stops: number[]) {
+  const bindings = layer.designTokenBindings.filter(
+    (binding) => binding.targetProperty === property,
+  );
+  layer.designTokenBindings = layer.designTokenBindings.filter(
+    (binding) => binding.targetProperty !== property,
+  );
+  for (const binding of bindings)
+    for (const index of stops)
+      layer.designTokenBindings.push({
+        ...binding,
+        targetProperty: `fill.stops[${index}].color` as DesignTokenTargetProperty,
+      });
+}
+
+/** Rich but restrained defaults. Everything remains ordinary editable paints/effects. */
+export function finishRecipeMaterials(
+  composition: Composition,
+  layers: Record<string, Layer>,
+): void {
+  const scale = Math.max(0.25, composition.height / 1080);
+  const entranceFrames = layerMotionWindows(composition)?.inFrames ?? 12;
+  const panel = layers.panel ?? layers.window;
+  if (panel?.element.type === 'rectangle') {
+    if (typeof panel.element.fill === 'string') {
+      const base = panel.element.fill;
+      panel.element.fill = {
+        type: 'linear',
+        angle: 100,
+        stops: [
+          { offset: 0, color: base, opacity: 0.97 },
+          { offset: 1, color: base, opacity: 0.78 },
+        ],
+      };
+      gradientBindings(panel, 'fill', [0, 1]);
+    }
+    panel.element.strokeColor = '#ffffff26';
+    panel.element.strokeWidth = Math.max(0.5, scale);
+    addEffect(panel, 'drop-shadow', {
+      name: 'Panel separation',
+      enabled: true,
+      blendMode: 'normal',
+      params: {
+        offsetX: 0,
+        offsetY: 5 * scale,
+        radius: 12 * scale,
+        color: '#000000',
+        opacity: 0.28,
+      },
+    });
+  }
+  const accent = layers.accent ?? layers.labelPlate ?? layers.divider;
+  if (accent?.element.type === 'rectangle') {
+    addEffect(accent, 'shader', {
+      name: 'Soft travelling sheen',
+      enabled: true,
+      blendMode: 'normal',
+      shader: createShaderPaint({ name: 'Recipe accent sheen', fragmentSource: ACCENT_SHEEN }),
+    });
+    addEffect(accent, 'glow', {
+      name: 'Accent edge light',
+      enabled: true,
+      blendMode: 'normal',
+      params: { radius: 4 * scale, color: '#ffffff', opacity: 0.14 },
+    });
+  }
+  for (const [key, layer] of Object.entries(layers)) {
+    if (layer.element.type !== 'text') continue;
+    const text = layer.element;
+    const base = typeof text.fill === 'string' ? text.fill : text.color;
+    if (!text.fill || typeof text.fill === 'string') {
+      const paint: GradientPaint = {
+        type: 'linear',
+        angle: 180,
+        stops: [
+          { offset: 0, color: base, opacity: 1 },
+          { offset: 1, color: base, opacity: 0.86 },
+        ],
+      };
+      text.fill = paint;
+      gradientBindings(layer, 'color', [0, 1]);
+      gradientBindings(layer, 'fill', [0, 1]);
+    }
+    if (!text.textAnimation || text.textAnimation.type === 'none')
+      text.textAnimation = normalizeTextAnimation({
+        type: /score/i.test(key) ? 'roll-up' : key === 'headline' ? 'word-reveal' : 'fade',
+        split: /score/i.test(key) ? 'grapheme' : 'word',
+        durationFrames: Math.max(
+          1,
+          Math.min(entranceFrames, Math.round(composition.frameRate * 0.22)),
+        ),
+        replayOnUpdate: true,
+      });
+  }
+}
+
+/** Keep source and first scene instance linked without changing returned layer/field IDs. */
+export function finishRecipeComponent(
+  composition: Composition,
+  layerIds: string[],
+  name: string,
+  enabled = true,
+): { componentId: string; instanceId: string } | undefined {
+  if (!enabled) return undefined;
+  const definition = buildComponentDefinition(composition, layerIds, name);
+  composition.components.push(definition);
+  const instanceId = adoptComponentSourceLayers(composition, definition, layerIds);
+  return { componentId: definition.id, instanceId };
+}

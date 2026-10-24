@@ -1319,9 +1319,11 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       .get(sessionId)
       .snapshot()
       .project.compositions[0]!.layers.find((layer) => layer.semantics.role === 'ticker');
-    expect(ticker?.element.type === 'text' && ticker.element.crawl).toMatchObject({
-      direction: 'left',
-      gap: 72,
+    expect(ticker?.element).toMatchObject({
+      type: 'ticker',
+      direction: 'right',
+      gap: 48,
+      updatePolicy: 'next-appearance',
     });
   });
 

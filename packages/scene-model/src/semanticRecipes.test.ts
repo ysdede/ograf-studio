@@ -15,7 +15,7 @@ describe('semantic authoring recipes', () => {
       fieldKeys: { headline: 'story_headline', subheadline: 'story_location' },
     });
 
-    expect(composition.layers).toHaveLength(4);
+    expect(composition.layers).toHaveLength(5);
     expect(composition.dataFields.map((field) => field.key)).toEqual([
       'story_headline',
       'story_location',
@@ -27,11 +27,19 @@ describe('semantic authoring recipes', () => {
     });
     expect(composition.layers.map((layer) => layer.semantics.role)).toEqual([
       'container',
+      'decorative',
       'accent',
       'headline',
       'subheadline',
     ]);
-    expect(composition.layers.every((layer) => layer.groupId === result.groupId)).toBe(true);
+    expect(
+      composition.layers.every(
+        (layer) =>
+          layer.groupId === result.groupId &&
+          layer.componentLink?.componentId === result.componentId &&
+          layer.componentLink?.instanceId === result.instanceId,
+      ),
+    ).toBe(true);
 
     const frames = computeKeyframeFrames(composition);
     const frameForRole = (role: 'start' | 'step' | 'end') => {
@@ -73,8 +81,12 @@ describe('semantic authoring recipes', () => {
       composition.width,
     );
     expect(getLayerTransformAtFrame(panel, frameForRole('end')).y).toBeLessThan(0);
-    expect(panel.clipChildren).toBe(false);
-    expect(composition.layers.every((layer) => layer.parentId === null)).toBe(true);
+    expect(panel.clipChildren).toBe(true);
+    expect(
+      composition.layers.every((layer) =>
+        layer.id === result.layers.texture ? layer.parentId === panel.id : layer.parentId === null,
+      ),
+    ).toBe(true);
   });
 
   it('consumes editable style-pack palette, type, and motion conventions', () => {
@@ -99,7 +111,8 @@ describe('semantic authoring recipes', () => {
     const composition = createProject().compositions[0]!;
     materializeLowerThird(composition, {
       placement: { x: 140, y: 760, width: 1120, height: 170 },
-      motion: { style: 'stagger', staggerFrames: 3 },
+      // Keep the original four-part cascade; the News pack otherwise uses a shorter entrance.
+      motion: { style: 'stagger', staggerFrames: 3, entranceDurationFrames: 12 },
     });
     const arrivals = composition.layers.map((layer) => {
       const onAirX = getLayerTransformAtFrame(layer, 12).x;
@@ -107,7 +120,7 @@ describe('semantic authoring recipes', () => {
         (key) => key.frame > 0 && key.frame <= 12 && key.value === onAirX,
       )!.frame;
     });
-    expect(arrivals).toEqual([3, 6, 9, 12]);
+    expect(arrivals).toEqual([3, 3, 6, 9, 12]);
     expect(
       composition.layers.every((layer) => layer.keyframes.every((key) => key.frame <= 24)),
     ).toBe(true);

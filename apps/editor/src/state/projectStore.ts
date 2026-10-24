@@ -149,6 +149,7 @@ import {
   materializeLowerThird,
   materializeBug,
   materializeClock,
+  materializeCountdown,
   materializeScoreboard,
   materializeTicker,
   materializeRepeater,
@@ -380,6 +381,7 @@ interface ProjectActions {
   addTicker: () => MaterializedBroadcastRecipe;
   addScoreboard: () => MaterializedBroadcastRecipe;
   addClock: () => MaterializedBroadcastRecipe;
+  addCountdown: () => MaterializedBroadcastRecipe;
   addRepeater: (
     layerIds: string[],
     count?: number,
@@ -2196,6 +2198,16 @@ export const useProjectStore = create<ProjectStore>()(
         let result!: MaterializedBroadcastRecipe;
         set((state) => {
           result = materializeClock(getActiveComposition(state.project, state.activeCompositionId));
+        });
+        return result;
+      },
+
+      addCountdown: () => {
+        let result!: MaterializedBroadcastRecipe;
+        set((state) => {
+          result = materializeCountdown(
+            getActiveComposition(state.project, state.activeCompositionId),
+          );
         });
         return result;
       },

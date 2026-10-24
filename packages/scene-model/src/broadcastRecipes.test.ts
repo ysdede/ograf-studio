@@ -26,7 +26,7 @@ describe('materialized broadcast recipes', () => {
     expect(composition.layout.timelineFolders[0]!.id).toBe(result.timelineGroupId);
   });
 
-  it('creates a clipped ticker with measured, frame-clock-driven continuous text', () => {
+  it('creates a clipped native ticker with frame-clock scrolling and safe item updates', () => {
     const composition = createComposition();
     const result = materializeTicker(composition, { speedPixelsPerSecond: 240 });
     const window = composition.layers.find((layer) => layer.id === result.layers.window)!;
@@ -35,16 +35,20 @@ describe('materialized broadcast recipes', () => {
     expect(window.clipChildren).toBe(true);
     expect(crawl.parentId).toBe(window.id);
     expect(crawl.loop).toBeNull();
-    expect(crawl.element.type === 'text' && crawl.element.crawl).toEqual({
+    expect(crawl.element).toMatchObject({
+      type: 'ticker',
       speedPixelsPerSecond: 240,
-      gap: 72,
+      gap: 48,
       direction: 'right',
+      updatePolicy: 'next-appearance',
+      entryFade: 40,
+      exitFade: 40,
     });
     expect(new Set(getResolvedLayerAnimationTracks(crawl).x?.map((key) => key.value))).toHaveLength(
       1,
     );
     expect(crawl.semantics.tags).toEqual(
-      expect.arrayContaining(['qa:allow-loop-seam', 'qa:allow-offcanvas']),
+      expect.arrayContaining(['qa:allow-loop-seam', 'native-ticker']),
     );
     expect(Object.keys(result.fields)).toEqual(['label', 'text']);
   });
@@ -65,9 +69,16 @@ describe('materialized broadcast recipes', () => {
     expect(result.stylePack).toBe('sports');
     expect(Object.keys(result.fields)).toEqual(['homeName', 'homeScore', 'awayScore', 'awayName']);
     expect(scores).toHaveLength(2);
-    expect(
-      scores.every((layer) => layer.element.type === 'text' && layer.element.strokeWidth === 4),
-    ).toBe(true);
+    expect(scores.map((layer) => layer.element)).toEqual(
+      Array.from({ length: 2 }, () =>
+        expect.objectContaining({
+          type: 'text',
+          strokeWidth: 4,
+          fill: expect.objectContaining({ type: 'linear' }),
+          textAnimation: expect.objectContaining({ type: 'roll-up', replayOnUpdate: true }),
+        }),
+      ),
+    );
     expect(composition.dataFields.filter((field) => field.type === 'integer')).toHaveLength(2);
   });
 
@@ -75,25 +86,37 @@ describe('materialized broadcast recipes', () => {
     const composition = createComposition();
     const bug = materializeBug(composition, { stylePack: 'news' });
     const bugPanel = composition.layers.find((layer) => layer.id === bug.layers.panel)!;
-    expect(bugPanel.element).toMatchObject({ type: 'rectangle', fill: '#123A63' });
+    expect(bugPanel.element).toMatchObject({
+      type: 'rectangle',
+      fill: { type: 'linear', stops: [{ color: '#123A63' }, { color: '#123A63' }] },
+    });
 
     materializeScoreboard(composition, { stylePack: 'sports' });
 
-    expect(bugPanel.element).toMatchObject({ type: 'rectangle', fill: '#13232A' });
+    expect(bugPanel.element).toMatchObject({
+      type: 'rectangle',
+      fill: { type: 'linear', stops: [{ color: '#13232A' }, { color: '#13232A' }] },
+    });
   });
 
-  it('creates a clock with two constrained fields and static punctuation', () => {
+  it('creates an automatic native clock with rolling digits in its own clipping window', () => {
     const composition = createComposition();
     const result = materializeClock(composition, { stylePack: 'documentary' });
-    const separator = composition.layers.find((layer) => layer.id === result.layers.separator)!;
+    const value = composition.layers.find((layer) => layer.id === result.layers.value)!;
+    const valueWindow = composition.layers.find((layer) => layer.id === result.layers.valueWindow)!;
 
-    expect(Object.keys(result.fields)).toEqual(['hours', 'minutes']);
-    expect(composition.dataFields.map((field) => field.constraints.pattern)).toEqual([
-      '^([01][0-9]|2[0-3])$',
-      '^[0-5][0-9]$',
-    ]);
-    expect(separator.bindings).toEqual([]);
-    expect(separator.semantics.tags).toContain('qa:static-text');
+    expect(Object.keys(result.fields)).toEqual([]);
+    expect(value.element).toMatchObject({
+      type: 'text',
+      clock: { mode: 'clock', source: 'automatic', format: 'hh:mm:ss', hourCycle: '24' },
+      textAnimation: { type: 'roll-up', replayOnUpdate: true },
+    });
+    expect(value).toMatchObject({ parentId: valueWindow.id, bindings: [] });
+    expect(valueWindow).toMatchObject({
+      parentId: result.layers.panel,
+      clipChildren: true,
+      element: { type: 'rectangle', fill: 'transparent', strokeWidth: 0 },
+    });
   });
 
   it('keeps every default recipe above the deterministic quality threshold', () => {

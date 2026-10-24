@@ -2,8 +2,9 @@
 
 Use the native `ticker` element for a continuous feed containing text, images, image sequences,
 Lottie, shapes, patterns or shaders. Discover `elementSchemas.ticker` in the running server's
-`elements` capability section before authoring. `add_layer` with `kind:"ticker"` creates this element; the older
-`create_ticker` recipe still creates a text crawl and remains compatible with existing projects.
+`elements` capability section before authoring. `add_layer` with `kind:"ticker"` and the
+`create_ticker` recipe create this native element. Existing saved text crawls remain unchanged;
+see [broadcast recipes](./broadcast-recipes.md) for compatible field names and native recipe options.
 
 ## Authoring
 

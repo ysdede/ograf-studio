@@ -57,9 +57,12 @@ the [modifier data and lifecycle cases](../skills/ograf-authoring/references/mod
 
 Continuous ticker text uses `update_element.patch.crawl:{speedPixelsPerSecond,gap,direction}`;
 `crawl:null` removes it. The runtime repeats measured bound text, with a composition-pixel gap and
-graphic-clock motion, so updates do not retain a fixed empty travel distance. `create_ticker`
-selects this behavior automatically. See [ticker controls](../skills/ograf-authoring/references/loop-controls.md#continuous-tickers)
-for limits and migration from an authored single-copy x-loop.
+graphic-clock motion, so updates do not retain a fixed empty travel distance. Existing crawls retain
+this behavior. New `create_ticker` recipes use the native mixed-content ticker, with safe Next
+appearance updates, transparent edge fades, RTL text, images, animations and shaders. See
+[broadcast recipes](../skills/ograf-authoring/references/broadcast-recipes.md) for all six updated
+starters and linked asset behavior, and [ticker controls](../skills/ograf-authoring/references/loop-controls.md#continuous-tickers)
+for legacy limits and migration from an authored single-copy x-loop.
 
 ## Component source updates
 

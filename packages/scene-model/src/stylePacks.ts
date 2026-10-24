@@ -608,6 +608,7 @@ function materializeLayerStyle(
   let affected = false;
   if (layer.isMaskOnly || layer.semantics.role === 'mask' || layer.lighting) return false;
   if (
+    layer.element.type !== 'text' &&
     'fill' in layer.element &&
     layer.element.fill !== undefined &&
     typeof layer.element.fill !== 'string'
