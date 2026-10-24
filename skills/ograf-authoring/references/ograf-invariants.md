@@ -182,6 +182,21 @@ continuous frame timing or a performance trace while the output is visible. At 2
 frame is 40 ms; a delayed command response alone does not prove dropped animation frames. Report
 the measured package, host and cold/warm cases rather than promising a universal latency bound.
 
+For skipped first Play, reproduce the Devtool check's detached-element sequence: await Load,
+unchanged full `updateAction`, empty `updateAction`, then time and await
+`playAction({skipAnimation:true})`. Also measure a visibly mounted complete export and capture
+ready pixels after the timed interval. Keep fresh-instance first Play and warm replay separate;
+background-tab throttling and simultaneous output instances can distort both. Do not change
+the checker threshold or bypass font/resource/GPU readiness to turn a warning into a pass.
+
+Shrink-to-fit can avoid repeated DOM layout probes when the authored font size already fits.
+Preserve the minimum-size/degenerate check first, then reproduce the original 16 binary-search
+arithmetic steps without those layout probes. Returning the exact authored size instead changes
+the previous quantized result and may shift glyph coverage. Overflowing text retains its search;
+fit-to-width is a separate algorithm. Keep font-ready invalidation and shader text masks correct
+after fitting, data changes and backward seeks. This optimization must not change Rules order,
+transition durations, dependency barriers or action completion readiness.
+
 Prepared-instance reuse is a realtime optimization for unused dormant template objects and shared
 resource probes, together bounded to four entries and an estimated 64 MiB. Verify data changes between preparation and Take, repeated state
 changes, Out/retake, Clear, superseding commands and reload. Prewarming must produce no Rules or

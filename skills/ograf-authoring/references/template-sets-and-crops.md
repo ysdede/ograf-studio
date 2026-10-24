@@ -307,6 +307,10 @@ still take finite time. In OGraf Devtool, use the complete exported multilane sc
 successful Load, then time and await the first Play from Off. Check the response and capture ready output after
 completion; measure warm replay separately. Recheck state/data changes and report the actual
 template and host timings rather than a universal latency bound.
+Check both Devtool's detached-element sequence and visibly mounted playback. The shrink-to-fit
+fast path avoids redundant layout measurements for text that already fits while preserving the
+previous fitted size, minimum-size behavior, font readiness and shader glyph coverage. Its
+performance gain must not come from skipping Rules, transition timing or final-frame readiness.
 
 Normal shader animation submits GPU work asynchronously. Exact-frame readiness, `goToTime` and
 capture wait for GPU completion with asynchronous fences instead of a blocking wait on every draw.

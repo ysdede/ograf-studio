@@ -1306,6 +1306,10 @@ time. In OGraf Devtool, use the complete exported multilane scene: await success
 await the first Play from Off, then check the response and capture ready output. Keep cold first-Play
 measurements separate from warm replay and recheck after state/data changes. Latency depends on
 the template and host; no single timing bound applies to every graphic and GPU.
+The Devtool's detached-element latency check and visibly mounted playback should both be checked;
+a slow command response alone does not establish dropped display frames. Text that already fits
+its box avoids repeated layout measurements while retaining the same fitted size and minimum-size
+behavior. Font loading, shader rendering and final-frame readiness still complete before success.
 
 For real-time batch Play with `skipAnimation:true`, prepared independent lanes in the same
 dependency stage share a final coherent frame and readiness pass outside nested Rules dispatch.
