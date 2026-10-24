@@ -4,6 +4,7 @@ import { addEffect } from './effectStack';
 import { createShaderPaint } from './shader';
 import { normalizeTextAnimation } from './textAnimation';
 import { layerMotionWindows } from './layerMotion';
+import { ensureRecipeFonts } from './recipeFonts';
 import type { Composition, DesignTokenTargetProperty, GradientPaint, Layer } from './types';
 
 /** A narrow highlight over the native input alpha; it never paints a solid effect rectangle. */
@@ -85,6 +86,22 @@ export function finishRecipeMaterials(
   for (const [key, layer] of Object.entries(layers)) {
     if (layer.element.type !== 'text') continue;
     const text = layer.element;
+    const primaryFamily = text.fontFamily
+      .split(',')[0]
+      ?.trim()
+      .replace(/^['"]|['"]$/g, '');
+    if (primaryFamily === 'Roboto Condensed') {
+      text.lineHeight = layer.semantics.role === 'subheadline' ? 1.05 : 1;
+      if (text.letterSpacing === 0) {
+        if (layer.semantics.role === 'subheadline') text.letterSpacing = 0.3;
+        else if (
+          layer.semantics.role === 'label' &&
+          text.content.length <= 24 &&
+          text.content === text.content.toUpperCase()
+        )
+          text.letterSpacing = 0.7;
+      }
+    }
     const base = typeof text.fill === 'string' ? text.fill : text.color;
     if (!text.fill || typeof text.fill === 'string') {
       const paint: GradientPaint = {
@@ -110,6 +127,7 @@ export function finishRecipeMaterials(
         replayOnUpdate: true,
       });
   }
+  ensureRecipeFonts(composition, Object.values(layers));
 }
 
 /** Keep source and first scene instance linked without changing returned layer/field IDs. */

@@ -2631,6 +2631,8 @@ export function createOGrafToolRecords(
             'create_repeater',
           ],
           recipes: {
+            typography:
+              'News/Sports defaults embed Roboto Condensed variable 100–900 with its license before component creation: 900 headline/display, 600 body/ticker. Existing custom Brand Kit families and same-family project fonts are preserved. No online font dependency; component sources and exports carry the font.',
             lowerThird:
               'Creates an editable lower third with semantic roles, Brand Kit paints, dynamic text, a clipped lifecycle reveal and coordinated motion. Recipes become linked reusable component assets by default; asComponent:false retains independent layers. Entrance/exit keys and component source remain editable.',
             repeater:

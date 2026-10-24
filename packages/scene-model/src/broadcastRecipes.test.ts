@@ -59,7 +59,7 @@ describe('materialized broadcast recipes', () => {
     expect(composition.dataFields.map((field) => field.key)).toEqual(['ticker', 'ticker_2']);
   });
 
-  it('creates an outlined four-field scoreboard using the sports pack', () => {
+  it('creates a clean four-field scoreboard using the sports pack', () => {
     const composition = createComposition();
     const result = materializeScoreboard(composition, {
       content: { homeName: 'ANK', homeScore: 2, awayScore: 1, awayName: 'IZM' },
@@ -73,7 +73,7 @@ describe('materialized broadcast recipes', () => {
       Array.from({ length: 2 }, () =>
         expect.objectContaining({
           type: 'text',
-          strokeWidth: 4,
+          strokeWidth: 0,
           fill: expect.objectContaining({ type: 'linear' }),
           textAnimation: expect.objectContaining({ type: 'roll-up', replayOnUpdate: true }),
         }),

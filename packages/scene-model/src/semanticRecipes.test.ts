@@ -100,7 +100,7 @@ describe('semantic authoring recipes', () => {
     expect(headline.element).toMatchObject({
       type: 'text',
       fontSize: 68,
-      fontWeight: 800,
+      fontWeight: 900,
       color: '#FFFFFF',
     });
     expect(panel.animationTracks.width?.find((key) => key.frame === 4)?.value).toBe(1);

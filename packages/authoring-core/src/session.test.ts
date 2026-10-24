@@ -475,7 +475,7 @@ describe('AuthoringSession', () => {
     ).toHaveLength(0); // The starter already installed Brand Kit tokens; changing packs reuses IDs.
     expect(
       composition.layers.find((layer) => layer.semantics.role === 'headline')?.element,
-    ).toMatchObject({ type: 'text', fontSize: 68, fontWeight: 800 });
+    ).toMatchObject({ type: 'text', fontSize: 68, fontWeight: 900 });
     expect(styled.validation.valid).toBe(true);
   });
 

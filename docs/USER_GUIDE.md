@@ -18,6 +18,11 @@ stacks and entrance/exit tracks remain editable.
 | Clock / Timer | Live system clock, formats, time zones, 12/24-hour display and automatic/manual input |
 | Countdown     | Native timer with editable five-second and zero alarm Rules                           |
 
+News and Sports starters use the **Roboto Condensed** font seen in Signal Blue, with heavier
+headlines and cleaner numbers. The variable font and its license are embedded in the project,
+so the same typography travels with component assets and exported graphics. Existing custom
+Brand Kit fonts remain authoritative; change the family and weights in the Brand Kit to restyle them.
+
 **Ticker** travels left to right by default. Text layout and travel direction can be changed
 independently. Edit native items in Properties to use images, animations or shaders. **Next
 appearance** preserves each visible item's content and width until it leaves the window; pending

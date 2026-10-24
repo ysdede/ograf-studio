@@ -221,11 +221,15 @@ export function materializeTicker(
     'BREAKING NEWS  •  World leaders meet for global summit  •  Markets open higher as technology advances';
   const fontSize = Math.max(20, Math.round(height * 0.43));
   const fontFamily = ctx.color(STYLE_TOKEN_KEYS.fontFamily, 'Arial');
+  const condensed = /^['"]?Roboto Condensed['"]?(?:,|$)/i.test(fontFamily.trim());
+  const letterSpacing = condensed ? 0.2 : 0;
   const text = createTextElement({
     content,
     fontFamily,
     fontSize,
     fontWeight: 600,
+    lineHeight: condensed ? 1.05 : 1.2,
+    letterSpacing,
     color: ctx.color(STYLE_TOKEN_KEYS.primaryText, '#ffffff'),
     fill: ctx.color(STYLE_TOKEN_KEYS.primaryText, '#ffffff'),
     autoFit: 'shrink-to-fit',
@@ -252,7 +256,12 @@ export function materializeTicker(
           {
             id: 'headline',
             name: 'Headline',
-            width: Math.max(crawlWidth, Math.ceil([...content].length * fontSize * 0.65)),
+            width: Math.max(
+              crawlWidth,
+              Math.ceil(
+                [...content].length * (fontSize * (condensed ? 0.55 : 0.65) + letterSpacing),
+              ),
+            ),
             element: text,
           },
           {

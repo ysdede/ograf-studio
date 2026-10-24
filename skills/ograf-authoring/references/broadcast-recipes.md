@@ -20,6 +20,16 @@ no downloaded shader/animation pack or executable renderer plugin is needed to c
 
 ## Linked assets and safe editing
 
+News and Sports starters use **Roboto Condensed**, the embedded headline family from Signal Blue.
+Headlines and display values use weight 900; secondary text and ticker copy use weight 600,
+with compact line height and restrained tracking. The variable font (100–900) is an ordinary
+licensed project asset, included before the component source is created. Repeated recipes reuse
+one family resource; compact sets pool identical bytes and independent exports carry their font
+and license. No installed system font or online font service is required for these defaults.
+Existing custom Brand Kit families and user-provided normal Roboto Condensed faces remain in use.
+Entertainment and Documentary retain their chosen typography. Check the resolved font when reviewing
+captures so a fallback is not mistaken for the bundled face.
+
 Recipes become linked component assets with a placed instance by default. Returned semantic blocks
 include `componentId` and `instanceId` when linked, plus stable `layers`, `fields`, `groupId` and
 `timelineGroupId` mappings. Edit the component source to update all its instances; instance edits
