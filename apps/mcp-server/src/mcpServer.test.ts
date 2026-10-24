@@ -1321,7 +1321,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       .project.compositions[0]!.layers.find((layer) => layer.semantics.role === 'ticker');
     expect(ticker?.element).toMatchObject({
       type: 'ticker',
-      direction: 'right',
+      direction: 'left',
       gap: 48,
       updatePolicy: 'next-appearance',
     });

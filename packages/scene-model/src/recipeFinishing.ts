@@ -2,20 +2,45 @@ import { buildComponentDefinition } from './components';
 import { adoptComponentSourceLayers } from './componentInheritance';
 import { addEffect } from './effectStack';
 import { createShaderPaint } from './shader';
+import { readColor } from './stylePackColorLinks';
 import { normalizeTextAnimation } from './textAnimation';
 import { layerMotionWindows } from './layerMotion';
 import { ensureRecipeFonts } from './recipeFonts';
-import type { Composition, DesignTokenTargetProperty, GradientPaint, Layer } from './types';
+import type {
+  Composition,
+  DesignTokenTargetProperty,
+  GradientPaint,
+  Layer,
+  ShaderPaint,
+} from './types';
 
-/** A narrow highlight over the native input alpha; it never paints a solid effect rectangle. */
-const ACCENT_SHEEN = `void mainImage(out vec4 color, in vec2 pixel) {
+/** Native paint avoids rasterizing and uploading the whole effect input on every frame. */
+const ACCENT_SHEEN = `#pragma ograf ink color
+vec4 ink = vec4(1.0);
+
+void mainImage(out vec4 color, in vec2 pixel) {
   vec2 uv = pixel / iResolution.xy;
-  vec4 source = texture(iChannel0, uv);
   float phase = fract(iTime / 7.0);
   float distance = abs(uv.y * 0.18 + uv.x - mix(-0.35, 1.35, phase));
   float sheen = pow(max(0.0, 1.0 - distance / 0.24), 3.0) * 0.30;
-  color = vec4(mix(source.rgb, vec3(1.0), sheen), source.a);
+  color = vec4(mix(ink.rgb, vec3(1.0), sheen), ink.a);
 }`;
+
+/** Built-in solid accents only; arbitrary custom paints and unrecognized CSS colors stay intact. */
+export function createRecipeAccentSheen(base: string): ShaderPaint | undefined {
+  const color = readColor(base);
+  if (!color) return undefined;
+  return createShaderPaint({
+    name: 'Recipe accent sheen',
+    fragmentSource: ACCENT_SHEEN,
+    parameters: {
+      ink: [
+        ...color.rgb.map((channel) => Math.max(0, Math.min(1, channel / 255))),
+        Math.max(0, Math.min(1, color.alpha)),
+      ],
+    },
+  });
+}
 
 function gradientBindings(layer: Layer, property: 'fill' | 'color', stops: number[]) {
   const bindings = layer.designTokenBindings.filter(
@@ -70,12 +95,14 @@ export function finishRecipeMaterials(
   }
   const accent = layers.accent ?? layers.labelPlate ?? layers.divider;
   if (accent?.element.type === 'rectangle') {
-    addEffect(accent, 'shader', {
-      name: 'Soft travelling sheen',
-      enabled: true,
-      blendMode: 'normal',
-      shader: createShaderPaint({ name: 'Recipe accent sheen', fragmentSource: ACCENT_SHEEN }),
-    });
+    if (typeof accent.element.fill === 'string') {
+      const sheen = createRecipeAccentSheen(accent.element.fill);
+      if (sheen) {
+        accent.element.fill = sheen;
+        for (const binding of accent.designTokenBindings)
+          if (binding.targetProperty === 'fill') binding.targetProperty = 'fill.parameters.ink';
+      }
+    }
     addEffect(accent, 'glow', {
       name: 'Accent edge light',
       enabled: true,

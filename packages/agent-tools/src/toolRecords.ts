@@ -2147,7 +2147,7 @@ export function createOGrafToolRecords(
             speedPixelsPerSecond:
               '0..2000; absolute elapsed-time movement, independent of composition FPS; fractional positions preserved.',
             direction:
-              'left | right; defaults to right (left-to-right travel). Scroll direction is independent of Unicode text direction.',
+              'left | right; defaults to left (right-to-left travel). Scroll direction is independent of Unicode text direction; explicitly saved directions are retained.',
             textDirection:
               'auto | ltr | rtl; native browser bidi shaping preserves Arabic/Hebrew and mixed-script text.',
             updatePolicy:
@@ -2631,6 +2631,8 @@ export function createOGrafToolRecords(
             'create_repeater',
           ],
           recipes: {
+            materials:
+              'Plain-color accent sheens use a native shader fill with a Brand Kit color parameter and normal glow effect. Post-process shader effects remain available for input-image processing. Preserve ticker compositor travel through delayed forward samples; inspect continuous motion alongside materials, not just still captures.',
             typography:
               'News/Sports defaults embed Roboto Condensed variable 100–900 with its license before component creation: 900 headline/display, 600 body/ticker. Existing custom Brand Kit families and same-family project fonts are preserved. No online font dependency; component sources and exports carry the font.',
             lowerThird:
@@ -2639,7 +2641,7 @@ export function createOGrafToolRecords(
               'Materializes a horizontal or vertical data collection as grouped ordinary layers with independent field mappings and semantic item/index tags.',
             bug: 'Creates a linked reusable bug/DOG with an editable identity field, Brand Kit material styling and lifecycle motion.',
             ticker:
-              'Creates a native mixed-content ticker with editable label/headline fields. Defaults to left-to-right travel, Next appearance updates and transparent edge fades; visible copies retain their payload/geometry until exit. Supports items, RTL text, images, animations and shaders through the native ticker fields. result.layers.crawl is retained as the ticker layer ID alias; the headline binding targets items.headline.content, not legacy text crawl.',
+              'Creates a native mixed-content ticker with editable label/headline fields. Defaults to right-to-left travel, Next appearance updates and transparent edge fades; visible copies retain their payload/geometry until exit. Supports items, RTL text, images, animations and shaders through the native ticker fields. result.layers.crawl is retained as the ticker layer ID alias; the headline binding targets items.headline.content, not legacy text crawl.',
             scoreboard:
               'Creates a linked two-team scoreboard with constrained score fields, rolling update text effects, Brand Kit paints and editable lifecycle motion.',
             clock:

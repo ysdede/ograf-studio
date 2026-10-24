@@ -39,7 +39,7 @@ describe('materialized broadcast recipes', () => {
       type: 'ticker',
       speedPixelsPerSecond: 240,
       gap: 48,
-      direction: 'right',
+      direction: 'left',
       updatePolicy: 'next-appearance',
       entryFade: 40,
       exitFade: 40,

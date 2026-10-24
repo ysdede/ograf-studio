@@ -18,6 +18,12 @@ Recipes require a pausable OGraf Step. Shared `motion` overrides use `wipe`, `st
 styling, source components, fields, effect stacks and tracks remain ordinary editable Studio data;
 no downloaded shader/animation pack or executable renderer plugin is needed to create these starters.
 
+Plain-color accent sheens use a native shader fill with a Brand Kit color parameter and a normal
+glow effect. This keeps their appearance editable without repeatedly flattening a shader effect
+stack through Canvas 2D. Reserve post-process shaders for artwork that actually needs an input
+image. Review continuous ticker movement alongside the materials; a still PNG cannot reveal
+rendering stalls. Do not reduce scrolling speed or authored transition durations to hide them.
+
 ## Linked assets and safe editing
 
 News and Sports starters use **Roboto Condensed**, the embedded headline family from Signal Blue.
@@ -46,8 +52,9 @@ packages do not reconstruct component sources.
 `items.headline.content`; it is no longer a `text.crawl` binding.
 
 Configure native `items`, `speedPixelsPerSecond`, `gap`, `direction`, `textDirection`,
-`updatePolicy`, `entryFade`, `exitFade` and `fadeSoftness`. `direction:"right"` means left-to-right
-travel and is the default; RTL text layout is separate. **Next appearance** is the default: existing
+`updatePolicy`, `entryFade`, `exitFade` and `fadeSoftness`. `direction:"left"` means right-to-left
+travel and is the default; RTL text layout is separate. Explicitly saved directions are retained.
+**Next appearance** is the default: existing
 visible passes finish with their original content and dimensions, while edits and inserted/removed
 items are admitted safely offscreen. Pending indicators reflect this queue. Choose `immediate`
 explicitly for immediate feed replacement. See [native ticker](./native-ticker.md) for item paints,

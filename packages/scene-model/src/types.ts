@@ -1152,6 +1152,7 @@ export type DesignTokenType = 'color' | 'number' | 'text' | 'font-family' | 'fon
 export type DesignTokenValue = string | number;
 export type DesignTokenTargetProperty =
   | EffectParameterProperty
+  | ShaderAnimationProperty
   | 'fill'
   | `fill.stops[${number}].color`
   | 'dropShadowColor'

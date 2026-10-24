@@ -273,7 +273,7 @@ export function materializeTicker(
           },
         ],
     speedPixelsPerSecond: Math.min(2000, Math.max(0, options.speedPixelsPerSecond ?? 150 * scale)),
-    direction: options.direction ?? 'right',
+    direction: options.direction ?? 'left',
     textDirection: options.textDirection ?? 'auto',
     updatePolicy: options.updatePolicy ?? 'next-appearance',
     gap: options.gap ?? 48 * scale,

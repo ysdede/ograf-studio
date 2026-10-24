@@ -411,7 +411,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
       type: 'ticker',
       speedPixelsPerSecond: 150 * (composition.height / 1080),
       gap: 48 * (composition.height / 1080),
-      direction: 'right',
+      direction: 'left',
       updatePolicy: 'next-appearance',
     });
   });

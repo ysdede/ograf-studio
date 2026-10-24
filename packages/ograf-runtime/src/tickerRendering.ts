@@ -982,8 +982,9 @@ export function renderTickerAtTime(
   if (!state) return;
   const time = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
   const playing = options.playing === true;
-  if (!playing || time < state.elapsed || Math.abs(time - state.elapsed) > 500)
-    stopTransport(state);
+  // Live compositor travel survives a delayed main-thread sample. Explicit paused/backward
+  // samples are seeks; a forward RAF gap must not restart an otherwise continuous animation.
+  if (!playing || time < state.elapsed) stopTransport(state);
   // A changed stopped timestamp is an explicit scrub/offline seek. A pause at the current
   // timestamp retains the live data/speed anchor, so resuming cannot jump to a new phase.
   if (!playing && Math.abs(time - state.elapsed) > 0.001) {

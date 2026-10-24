@@ -769,7 +769,7 @@
                     "layerName": { "type": "string" },
                     "tokenId": { "$ref": "#/$defs/3" },
                     "tokenKey": { "$ref": "#/$defs/3" },
-                    "targetProperty": { "$ref": "#/$defs/1r" }
+                    "targetProperty": { "$ref": "#/$defs/1s" }
                   },
                   "required": ["targetProperty"]
                 },
@@ -779,7 +779,7 @@
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "targetProperty": { "$ref": "#/$defs/1r" }
+                    "targetProperty": { "$ref": "#/$defs/1s" }
                   },
                   "required": ["targetProperty"]
                 },
@@ -2389,7 +2389,7 @@
               "fit": { "enum": ["cover", "contain", "fill"] },
               "positionX": { "$ref": "#/$defs/9" },
               "positionY": { "$ref": "#/$defs/9" },
-              "crop": { "$ref": "#/$defs/1s" }
+              "crop": { "$ref": "#/$defs/1r" }
             },
             "required": ["targetLayerId", "fit", "positionX", "positionY"],
             "additionalProperties": false
@@ -2608,10 +2608,6 @@
           },
           "1q": { "minItems": 2, "type": "array", "items": { "$ref": "#/$defs/1m" } },
           "1r": {
-            "type": "string",
-            "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|offsetX|offsetY|opacity|amount|angle)|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
-          },
-          "1s": {
             "type": "object",
             "properties": {
               "x": { "type": "number" },
@@ -2622,6 +2618,10 @@
             },
             "required": ["x", "y", "width", "height"],
             "additionalProperties": false
+          },
+          "1s": {
+            "type": "string",
+            "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|offsetX|offsetY|opacity|amount|angle)|(fill|strokePaint)\\.parameters\\.[A-Za-z_][A-Za-z_0-9]*|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
           },
           "1t": {
             "type": "object",

@@ -295,7 +295,7 @@ export const designTokenTypeSchema = z.enum([
 export const designTokenTargetPropertySchema = z
   .string()
   .regex(
-    /^(effects\.[a-zA-Z0-9_-]+\.(color|radius|offsetX|offsetY|opacity|amount|angle)|fill|fill\.stops\[(0|[1-9]\d*)\]\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$/,
+    /^(effects\.[a-zA-Z0-9_-]+\.(color|radius|offsetX|offsetY|opacity|amount|angle)|(fill|strokePaint)\.parameters\.[A-Za-z_][A-Za-z_0-9]*|fill|fill\.stops\[(0|[1-9]\d*)\]\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$/,
   ) as z.ZodType<DesignTokenTargetProperty>;
 
 const paintSchema = z.union([z.string().min(1), gradientPaintSchema]);
