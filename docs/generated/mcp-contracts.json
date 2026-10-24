@@ -3758,7 +3758,7 @@
     {
       "name": "ograf_control_playout",
       "title": "Control Studio live playout",
-      "description": "Use matching-target revision + unique requestId; poll completion and retry uncertain results with the same requestId. target:preview accepts Update only for graphics already taken in Studio controls, preserving runtime/timing and saved source. Omitted/live: Take uses prepared state when stateId omitted; Update guards active state; parent Out/Clear cascades without restore; template-action runs on-air actions including clocks.",
+      "description": "Use matching-target revision + unique requestId; poll completion and retry uncertain results with the same requestId. Update mode:in-place patches on-air data without a lane transition; omitted/transition mode keeps authored update transitions. target:preview accepts Update only for graphics already taken in Studio controls. Omitted/live target: Take uses prepared state when stateId omitted; Update guards active state; parent Out/Clear cascades without restore; template-action runs on-air actions including clocks.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3795,6 +3795,7 @@
                   "type": { "const": "update" },
                   "slotId": { "$ref": "#/$defs/1" },
                   "stateId": { "$ref": "#/$defs/1" },
+                  "mode": { "enum": ["in-place", "transition"] },
                   "data": { "$ref": "#/$defs/0" }
                 },
                 "required": ["slotId", "data"],

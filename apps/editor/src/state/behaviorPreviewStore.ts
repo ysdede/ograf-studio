@@ -685,11 +685,13 @@ export async function updateBehaviorPreviewSlot(
   slotId: string,
   data: Record<string, unknown>,
   stateId?: string,
+  mode: 'in-place' | 'transition' = 'in-place',
 ): Promise<void> {
   const session = requireSession();
   await runCoordinatedPreviewCommand(session.runtime, {
     type: 'update',
     slotId,
+    mode,
     ...(stateId === undefined ? {} : { stateId }),
     data,
   });

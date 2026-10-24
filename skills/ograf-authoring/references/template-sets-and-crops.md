@@ -262,7 +262,12 @@ templates cannot be removed until their transition states are removed from the d
 The exported graphic receives `{slots:{[slotId]:{stateId,data}}}`, with `stateId:""` selecting Off.
 It starts Off; standard play/stop
 take the selected states or take all slots Out. Slot custom actions are `transition.take`
-(`{slotId,stateId,data?}`), `transition.out` (`{slotId}`), and `transition.clear` (`{slotId?}`).
+(`{slotId,stateId,data?}`), `transition.patch` (`{slotId,stateId?,data}`), `transition.out`
+(`{slotId}`), and `transition.clear` (`{slotId?}`). Use `transition.patch` for incoming feed values
+on an existing graphic: it merges data without restarting lane transitions, retaining data Rules,
+leaf text effects and continuous animation. Its optional state guard rejects a different active
+state; Off/leaving targets reject. Standard `updateAction` and `transition.take` keep authored
+update transitions. Scheduled patches replay at their recorded times during non-real-time seeks.
 Generated startup selections form a compatible baseline in stable lane order: required-parent
 children start Off and conflicting states are not selected together. These selections are separate from the custom
 Take form's valid state suggestion. If a batch Play explicitly selects parents and children, the
@@ -444,16 +449,16 @@ session is independent of the selected-template preview.
    uncertain response, reuse the original ID/operation; do not automatically generate a fresh take.
    Detailed receipts retain 256 commands; older IDs are rejected rather than executed again.
 
-| Operation         | Additional fields                                                                                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `load`            | none; explicitly snapshots the currently open applied set                                                                                                             |
-| `prepare`         | `slotId`, `stateId`, optional `data`                                                                                                                                  |
-| `take`            | `slotId`; optional `stateId` and `data` for a direct take, or omit them to use prepared data; optional `preparedRequestId` guards that exact preparation              |
-| `update`          | `slotId`, `data`; optional `stateId` rejects a stale update to a different active state                                                                               |
-| `template-action` | `slotId`, `actionId`, optional `data`; runs an authored action or generated timer command on that lane's active template; discover IDs in `templates[].customActions` |
-| `out`             | `slotId`                                                                                                                                                              |
-| `clear`           | optional `slotId`; omission clears all slots immediately                                                                                                              |
-| `unload`          | none                                                                                                                                                                  |
+| Operation         | Additional fields                                                                                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load`            | none; explicitly snapshots the currently open applied set                                                                                                                  |
+| `prepare`         | `slotId`, `stateId`, optional `data`                                                                                                                                       |
+| `take`            | `slotId`; optional `stateId` and `data` for a direct take, or omit them to use prepared data; optional `preparedRequestId` guards that exact preparation                   |
+| `update`          | `slotId`, `data`; optional `stateId` guards the active state; `mode:"in-place"` patches without a lane transition; omitted mode or `"transition"` retains authored updates |
+| `template-action` | `slotId`, `actionId`, optional `data`; runs an authored action or generated timer command on that lane's active template; discover IDs in `templates[].customActions`      |
+| `out`             | `slotId`                                                                                                                                                                   |
+| `clear`           | optional `slotId`; omission clears all slots immediately                                                                                                                   |
+| `unload`          | none                                                                                                                                                                       |
 
 Preparation does not change on-air data. Take prepared consumes its exact resource/data snapshot.
 Clear and Unload bypass running transitions. Commands use JSON-safe data bounded to 64 KiB/4096

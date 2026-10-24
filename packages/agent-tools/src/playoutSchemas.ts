@@ -68,6 +68,8 @@ export const livePlayoutOperationSchema = z.discriminatedUnion('type', [
       type: z.literal('update'),
       slotId: id,
       stateId: id.optional(),
+      // Omission preserves authored transition updates for existing integrations.
+      mode: z.enum(['in-place', 'transition']).optional(),
       data: playoutDataSchema,
     })
     .strict(),

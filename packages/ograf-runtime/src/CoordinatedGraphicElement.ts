@@ -21,6 +21,7 @@ import type {
 } from '@ograf-editor/ograf-types';
 import { filterExposedData } from './dataExposure';
 import { getTickerUpdateStatuses, setTickerOutputActive } from './tickerRendering';
+import { resolveBoundElement } from './renderElement';
 import {
   clockTimerActionId,
   parseClockTimerActionId,
@@ -179,6 +180,47 @@ function jsonCopy<T>(value: T, ancestors = new Set<object>()): T {
 function dataRecord(value: unknown): Record<string, unknown> {
   if (!object(value)) throw new TypeError('Transition data must be an object.');
   return jsonCopy(value);
+}
+
+/** Feed patches are bounded before recursive cloning, including cross-document controller data. */
+function boundedPatchData(value: unknown): Record<string, unknown> {
+  if (!object(value)) throw new TypeError('transition.patch requires a data object.');
+  let values = 0;
+  const ancestors = new Set<object>();
+  const visit = (entry: unknown, depth: number): boolean => {
+    if (++values > 4096 || depth > 16) return false;
+    if (entry === null || typeof entry === 'string' || typeof entry === 'boolean') return true;
+    if (typeof entry === 'number') return Number.isFinite(entry);
+    if (!entry || typeof entry !== 'object' || ancestors.has(entry)) return false;
+    if (
+      !Array.isArray(entry) &&
+      Object.getPrototypeOf(entry) !== null &&
+      Object.getPrototypeOf(Object.getPrototypeOf(entry)) !== null
+    )
+      return false;
+    if (Reflect.ownKeys(entry).length > 4097 || Object.getOwnPropertySymbols(entry).length)
+      return false;
+    if (
+      Object.values(Object.getOwnPropertyDescriptors(entry)).some(
+        (descriptor) => !('value' in descriptor),
+      )
+    )
+      return false;
+    ancestors.add(entry);
+    if (Array.isArray(entry) && entry.length > 4096) return false;
+    const valid = Array.isArray(entry)
+      ? Array.from(entry).every((child) => visit(child, depth + 1))
+      : Object.values(entry).every((child) => visit(child, depth + 1));
+    ancestors.delete(entry);
+    return valid;
+  };
+  if (!visit(value, 0))
+    throw new TypeError(
+      'Patch data must contain finite, acyclic JSON with at most 4096 values and 16 nested levels.',
+    );
+  if (new TextEncoder().encode(JSON.stringify(value)).byteLength > 64 * 1024)
+    throw new TypeError('Patch data must not exceed 64 KiB.');
+  return dataRecord(value);
 }
 
 function errorPayload(cause: unknown): ReturnPayload {
@@ -1543,6 +1585,22 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         throw new Error('Use either goto or delta.');
     }
     if (type === 'customAction') {
+      if (value.id === 'transition.patch') {
+        const payload = value.payload;
+        if (
+          !object(payload) ||
+          Object.keys(payload).some((key) => !['slotId', 'stateId', 'data'].includes(key)) ||
+          typeof payload.slotId !== 'string'
+        )
+          throw new TypeError('Data patch requires slotId, optional stateId guard and data.');
+        this.#validateState(payload.slotId, null);
+        if (payload.stateId !== undefined && typeof payload.stateId !== 'string')
+          throw new TypeError('The optional patch stateId guard must be a string.');
+        if (payload.stateId !== undefined && payload.stateId !== '')
+          this.#validateState(payload.slotId, payload.stateId);
+        boundedPatchData(payload.data);
+        return controls;
+      }
       if (value.id === 'template.action') {
         if (
           !object(value.payload) ||
@@ -1952,6 +2010,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     key: string,
     patch: Record<string, unknown>,
     frame = this.#frame,
+    skipAnimation = false,
   ): void {
     const slot = this.#session!.slots[slotId]!;
     const current = slot.pending?.selection ?? slot.transition?.to ?? slot.settled;
@@ -1987,7 +2046,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       next.transition?.from,
       next.pending?.selection,
     ].find((selection) => selection && snapshotKey(selection) === key);
-    if (synchronized) this.#mounts.get(key)?.setData(synchronized.data, frame);
+    if (synchronized) this.#mounts.get(key)?.setData(synchronized.data, frame, skipAnimation);
     if (current && snapshotKey(current) === key) {
       const selected = replace(current)!;
       this.#controls.slots[slotId] = { stateId: selected.stateId, data: jsonCopy(selected.data) };
@@ -2574,7 +2633,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       for (const key of cache.keys()) if (!retained.has(key)) cache.delete(key);
   }
 
-  #render(frame: number, skipAnimation = false): void {
+  #render(frame: number, skipAnimation = false, skipDataAnimationKey?: string): void {
     const sample = sampleTransitionLogic(this.#definition!, this.#session!, frame);
     for (const [instanceId, mount] of this.#shared) {
       const instance = this.#definition!.sharedInstances.find((entry) => entry.id === instanceId)!;
@@ -2594,12 +2653,21 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
         continue;
       }
       let data: Record<string, unknown> | null = null;
+      let dataSelectionKey: string | undefined;
       for (const candidate of candidates) {
         data = this.#sharedData(instanceId, candidate);
-        if (data) break;
+        if (data) {
+          dataSelectionKey = snapshotKey(candidate);
+          break;
+        }
       }
       if (data && (this.#sharedDataIdentity.get(mount) !== data || skipAnimation)) {
-        mount.setData(data, frame, skipAnimation);
+        mount.setData(
+          data,
+          frame,
+          skipAnimation ||
+            (skipDataAnimationKey !== undefined && dataSelectionKey === skipDataAnimationKey),
+        );
         this.#sharedDataIdentity.set(mount, data);
       }
       if (!this.#activeShared.has(mount)) {
@@ -3201,6 +3269,78 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
     external = false,
   ): Promise<ReturnPayload> {
     this.#validateAction('customAction', params, this.#controls, external);
+    if (params.id === 'transition.patch') {
+      const payload = params.payload as {
+        slotId: string;
+        stateId?: string;
+        data: Record<string, unknown>;
+      };
+      const slot = this.#session!.slots[payload.slotId]!;
+      const selection = slot.transition ? slot.transition.to : slot.settled;
+      if (!selection)
+        throw new Error(
+          `Cannot patch lane ${payload.slotId} while it is Off, preparing without visible output, or leaving.`,
+        );
+      if (payload.stateId && payload.stateId !== selection.stateId)
+        throw new Error(
+          'The on-air state changed. Patch the current state or omit the state guard.',
+        );
+      const patch = external
+        ? this.#externalStateData(selection.stateId, payload.data, selection.data)
+        : boundedPatchData(payload.data);
+      const data = dataRecord(
+        this.resolveTemplateData(selection.templateId, { ...selection.data, ...patch }),
+      );
+      if (JSON.stringify(data) === JSON.stringify(selection.data)) return { statusCode: 200 };
+      const validateBindings = (
+        descriptor: CompiledGraphicDescriptor,
+        values: Record<string, unknown>,
+      ) => {
+        for (const layer of [
+          ...descriptor.layers,
+          ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+        ])
+          resolveBoundElement(layer, values);
+      };
+      validateBindings(this.#template(selection.templateId).descriptor, data);
+      for (const instance of this.#definition!.sharedInstances) {
+        const mount = this.#shared.get(instance.id);
+        if (
+          !mount ||
+          !this.#activeShared.has(mount) ||
+          (instance.slotId && instance.slotId !== payload.slotId)
+        )
+          continue;
+        const values = this.#sharedData(instance.id, { ...selection, data }, false);
+        if (!values) continue;
+        const source = this.#descriptor!.sharedInstances.find((entry) => entry.id === instance.id)!;
+        validateBindings(source.descriptor, values);
+      }
+      const generation = this.#generation;
+      this.#rulePreparationCount++;
+      try {
+        this.#patchSelectionData(
+          payload.slotId,
+          snapshotKey(selection),
+          data,
+          this.#frame,
+          Boolean(params.skipAnimation),
+        );
+        this.#retainedData.set(selection.stateId, jsonCopy(data));
+        this.#record({ type: 'customAction', params }, this.#frame);
+        // Render selects the actual owner of global shared sources. Never transiently write
+        // a losing lane's data and fire Rules before replacing it with the winning lane again.
+        this.#render(this.#frame, false, params.skipAnimation ? snapshotKey(selection) : undefined);
+        await this.#readyVisible();
+      } finally {
+        if (generation === this.#generation) {
+          --this.#rulePreparationCount;
+          this.#kickRules();
+        }
+      }
+      this.#publish(true);
+      return { statusCode: 200 };
+    }
     if (params.id === 'template.action') {
       const payload = params.payload as {
         slotId: string;

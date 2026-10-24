@@ -304,6 +304,180 @@ beforeEach(() => {
   mock.readiness.clear();
 });
 
+describe('in-place coordinated live data patches', () => {
+  const patch = (
+    graphic: CoordinatedGraphicElement,
+    data: Record<string, unknown>,
+    stateId?: string,
+    skipAnimation = false,
+  ) =>
+    graphic.customAction({
+      id: 'transition.patch',
+      payload: { slotId: 'main', ...(stateId === undefined ? {} : { stateId }), data },
+      skipAnimation,
+    });
+
+  it('retains mounts, request identities, opacity and clocks while applying normal data and shared bindings', async () => {
+    const graphic = await create();
+    await take(graphic, 'headline', { headline: 'Before', keep: 42 }, true);
+    await tick(17);
+    const before = graphic.getPlayoutSnapshot();
+    const local = visible()[0]!;
+    const count = mock.mounts.length;
+    const starts = mock.mounts.map((mount) => mount.startFrame);
+    const onAirCalls = local.setOnAir.mock.calls.length;
+    const inherited = local.inheritRules.mock.calls.length;
+    expect(await patch(graphic, { headline: 'After' }, 'headline')).toEqual({ statusCode: 200 });
+    const after = graphic.getPlayoutSnapshot();
+    expect(after.frame).toBe(before.frame);
+    expect(after.slots.main!.transition).toBeNull();
+    expect(after.slots.main!.current).toMatchObject({
+      requestId: before.slots.main!.current!.requestId,
+      instanceId: before.slots.main!.current!.instanceId,
+      data: { headline: 'After', keep: 42 },
+    });
+    expect(mock.mounts).toHaveLength(count);
+    expect(mock.mounts.map((mount) => mount.startFrame)).toEqual(starts);
+    expect(local.host.style.opacity).toBe('1');
+    expect(local.setOnAir).toHaveBeenCalledTimes(onAirCalls);
+    expect(local.inheritRules).toHaveBeenCalledTimes(inherited);
+    expect(shared().data.panelHeadline).toBe('After');
+    graphic.pausePlayout();
+    expect(await patch(graphic, { headline: 'Paused patch' }, '', true)).toEqual({
+      statusCode: 200,
+    });
+    expect(graphic.getPlayoutSnapshot().paused).toBe(true);
+    expect(local.setData).toHaveBeenLastCalledWith(
+      expect.objectContaining({ headline: 'Paused patch' }),
+      17,
+      true,
+    );
+  });
+
+  it('preserves an entering transition deadline and rejects Off, leaving or mismatched states without changes', async () => {
+    const graphic = await create();
+    expect((await patch(graphic, { headline: 'Off' })).statusCode).toBe(550);
+    const entering = take(graphic, 'headline', { headline: 'Before' });
+    await flush();
+    await tick(5);
+    const transition = graphic.getPlayoutSnapshot().slots.main!.transition;
+    expect(await patch(graphic, { headline: 'During entry' }, 'headline')).toEqual({
+      statusCode: 200,
+    });
+    expect(graphic.getPlayoutSnapshot().slots.main!.transition).toEqual(transition);
+    expect((await patch(graphic, { headline: 'Wrong state' }, 'breaking')).statusCode).toBe(550);
+    await tick(20);
+    expect(await entering).toEqual({ statusCode: 200 });
+    const leaving = outMain(graphic);
+    await flush();
+    const before = graphic.getPlayoutSnapshot();
+    expect((await patch(graphic, { headline: 'During exit' })).statusCode).toBe(550);
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+    await tick(40);
+    await leaving;
+  });
+
+  it('validates patch shape and bounded JSON before touching output', async () => {
+    const graphic = await create();
+    await take(graphic, 'headline', { headline: 'Valid' }, true);
+    const before = graphic.getPlayoutSnapshot();
+    const cycle: Record<string, unknown> = {};
+    cycle.self = cycle;
+    const invalid: unknown[] = [
+      undefined,
+      [],
+      { price: NaN },
+      cycle,
+      { headline: 'x'.repeat(65537) },
+      { values: Array.from({ length: 4097 }, () => 1) },
+    ];
+    for (const data of invalid)
+      expect(
+        (await graphic.customAction({ id: 'transition.patch', payload: { slotId: 'main', data } }))
+          .statusCode,
+      ).toBe(550);
+    expect(
+      (
+        await graphic.customAction({
+          id: 'transition.patch',
+          payload: { slotId: 'main', stateId: null, data: {} },
+        })
+      ).statusCode,
+    ).toBe(550);
+    expect(
+      (
+        await graphic.customAction({
+          id: 'transition.patch',
+          payload: { slotId: 'main', data: {}, unexpected: true },
+        })
+      ).statusCode,
+    ).toBe(550);
+    expect(graphic.getPlayoutSnapshot()).toEqual(before);
+  });
+
+  it('runs ordinary data-change rule work on the retained mount at the patch frame', async () => {
+    const graphic = await create();
+    await take(graphic, 'headline', { headline: 'Before' }, true);
+    await tick(5);
+    const local = visible()[0]!;
+    const run = vi.fn(() => []);
+    local.setData.mockImplementationOnce((data: Record<string, unknown>) => {
+      local.data = structuredClone(data);
+      local.scheduleRule!({ id: 'live-data-change', frame: 5, data, run });
+    });
+    expect(await patch(graphic, { headline: 'Rule input' })).toEqual({ statusCode: 200 });
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(graphic.getPlayoutSnapshot().slots.main!.current!.data.headline).toBe('Rule input');
+    expect(local.disposed).toBe(false);
+  });
+
+  it('records sparse patches and replays them identically across backward seeks', async () => {
+    const graphic = await create();
+    await take(graphic, 'headline', { headline: 'Before', keep: 42 }, true);
+    await tick(10);
+    await patch(graphic, { headline: 'After' }, 'headline');
+    const schedule = graphic.getRecordedActions();
+    expect(schedule.at(-1)).toMatchObject({
+      timestamp: 200,
+      action: {
+        type: 'customAction',
+        params: { id: 'transition.patch', payload: { data: { headline: 'After' } } },
+      },
+    });
+    const offline = await create('non-realtime');
+    expect(await offline.setActionsSchedule({ schedule })).toEqual({ statusCode: 200 });
+    expect(await offline.goToTime({ timestamp: 500 })).toEqual({ statusCode: 200 });
+    const final = offline.getPlayoutSnapshot().slots.main!.current;
+    expect(final!.data).toMatchObject({ headline: 'After', keep: 42 });
+    expect(await offline.goToTime({ timestamp: 100 })).toEqual({ statusCode: 200 });
+    expect(offline.getPlayoutSnapshot().slots.main!.current!.data.headline).toBe('Before');
+    expect(await offline.goToTime({ timestamp: 500 })).toEqual({ statusCode: 200 });
+    expect(offline.getPlayoutSnapshot().slots.main!.current).toEqual(final);
+  });
+
+  it('does not transiently write losing lane data into a global shared source', async () => {
+    const source = descriptor();
+    delete source.definition.sharedInstances[0]!.slotId;
+    source.templates.find((template) => template.id === 'ticker')!.sharedDataBindings = [
+      { instanceId: 'panel', fields: { panelHeadline: 'headline' } },
+    ];
+    const graphic = await create('realtime', source);
+    await take(graphic, 'headline', { headline: 'Main' }, true);
+    await tick(10);
+    await take(graphic, 'ticker', { headline: 'Winning ticker' }, true);
+    const panel = shared();
+    panel.setData.mockClear();
+    expect(await patch(graphic, { headline: 'Losing main' }, 'headline')).toEqual({
+      statusCode: 200,
+    });
+    expect(panel.data.panelHeadline).toBe('Winning ticker');
+    expect(panel.setData.mock.calls.some(([data]) => data.panelHeadline === 'Losing main')).toBe(
+      false,
+    );
+  });
+});
+
 describe('coordinated ticker update commit timing', () => {
   it('inherits queued same-instance data at actual commit rather than its earlier preparation frame', async () => {
     const graphic = await create();
@@ -722,6 +896,16 @@ describe('exported coordinated field exposure', () => {
     expect(local.data).toMatchObject({ gain: 0.4, headline: 'Public update' });
     local.ruleDataChanged!({ gain: 1.6 }, 2);
     expect(graphic.getPlayoutSnapshot().slots.main!.current?.data.gain).toBe(1.6);
+    expect(
+      await graphic.customAction({
+        id: 'transition.patch',
+        payload: { slotId: 'main', data: { gain: 99, headline: 'Patched public' } },
+      }),
+    ).toEqual({ statusCode: 200 });
+    expect(graphic.getPlayoutSnapshot().slots.main!.current?.data).toMatchObject({
+      gain: 1.6,
+      headline: 'Patched public',
+    });
     expect(
       await graphic.customAction({
         id: 'template.action',

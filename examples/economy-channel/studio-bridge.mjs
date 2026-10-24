@@ -106,7 +106,13 @@ export function chooseUpdates(playout, feed, expectedSetId) {
         data[key] = feed[key];
     }
     if (Object.keys(data).length)
-      operations.push({ type: 'update', slotId, stateId: slot.current.stateId, data });
+      operations.push({
+        type: 'update',
+        mode: 'in-place',
+        slotId,
+        stateId: slot.current.stateId,
+        data,
+      });
   }
   return operations;
 }

@@ -354,8 +354,9 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Rules `playout` actions send Take/Update/Out/Clear to set lane/state IDs using coordinated timing
   and dependencies; active commands require coordinated set output. Read
   [playout rules](./references/visual-rules.md#coordinated-playout-actions) for targets, data and limits.
-- Data Connections are UI-authored preview adapters for JSON/CSV URLs or imported text. They map
-  into Test Data only and never add a proprietary connector dependency to exported OGraf output.
+- Native Data Connections map URL/embedded JSON/CSV or public market feeds into editor and on-air
+  preview data. Feed patches preserve lane transitions; explicit Update commands retain authored
+  timing. Exports receive controller data. See [data connections](./references/data-connections.md).
 - Author designed data changes with `set_composition.updateTransitionFrames/updateInterruption` and
   `set_layer_layout.updateTransition`. Layers support inherit, none, crossfade, and four slide styles
   with duration/distance overrides; unbound backgrounds remain stationary.

@@ -308,7 +308,8 @@ export function initializeDataConnectionRuntime(): () => void {
                         JSON.stringify(configured) === JSON.stringify(connection)
                       );
                     },
-                    update: (patch) => updateBehaviorPreviewSlot(slot.slotId, patch, stateId),
+                    update: (patch) =>
+                      updateBehaviorPreviewSlot(slot.slotId, patch, stateId, 'in-place'),
                   });
                 }),
               );

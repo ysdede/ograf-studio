@@ -74,7 +74,12 @@ describe('MCP visible preview data bridge', () => {
     const first = await handlePreviewPlayoutRequest(input);
     expect(first.accepted).toBe(true);
     expect(first.request).toMatchObject({ status: 'running' });
-    expect(preview.update).toHaveBeenCalledWith('ticker', { quotes: ['New'] }, 'ticker-on');
+    expect(preview.update).toHaveBeenCalledWith(
+      'ticker',
+      { quotes: ['New'] },
+      'ticker-on',
+      'transition',
+    );
     expect(state.snapshot.slots.headline.current.data).toEqual({ text: 'Keep me' });
     await handlePreviewPlayoutRequest(input);
     expect(preview.update).toHaveBeenCalledTimes(1);
@@ -87,6 +92,26 @@ describe('MCP visible preview data bridge', () => {
       handlePreviewPlayoutRequest({
         ...input,
         operation: { ...input.operation, data: { quotes: ['Different'] } },
+      }),
+    ).rejects.toThrow('different preview update');
+  });
+
+  it('forwards an explicit in-place mode and keeps its idempotent receipt separate from transition mode', async () => {
+    const base = await request();
+    const input = { ...base, operation: { ...base.operation, mode: 'in-place' } };
+    await handlePreviewPlayoutRequest(input);
+    expect(preview.update).toHaveBeenCalledExactlyOnceWith(
+      'ticker',
+      { quotes: ['New'] },
+      'ticker-on',
+      'in-place',
+    );
+    await handlePreviewPlayoutRequest(input);
+    expect(preview.update).toHaveBeenCalledTimes(1);
+    await expect(
+      handlePreviewPlayoutRequest({
+        ...input,
+        operation: { ...input.operation, mode: 'transition' },
       }),
     ).rejects.toThrow('different preview update');
   });

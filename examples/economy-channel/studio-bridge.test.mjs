@@ -53,11 +53,17 @@ const active = () => ({
   recentCommands: [],
 });
 
-test('only expected set, active settled lanes and real declared fields receive ordinary update operations', () => {
+test('only expected set, active settled lanes and real declared fields receive in-place updates', () => {
   const state = active();
   const feed = { cryptoStatus: 'LIVE', cryptoItems: [], unknown: 'not exposed', fxStatus: 'REF' };
   assert.deepEqual(chooseUpdates(state, feed, 'set-economy'), [
-    { type: 'update', slotId: 'crypto', stateId: 'crypto-on', data: { cryptoStatus: 'LIVE' } },
+    {
+      type: 'update',
+      mode: 'in-place',
+      slotId: 'crypto',
+      stateId: 'crypto-on',
+      data: { cryptoStatus: 'LIVE' },
+    },
   ]);
   assert.deepEqual(chooseUpdates(state, feed, 'other-set'), []);
   state.openSetId = 'other-set';
@@ -90,6 +96,7 @@ test('settled coordinator lanes can retain incoming/outgoing snapshots without b
   assert.deepEqual(chooseUpdates(state, { cryptoStatus: 'LIVE' }, 'set-economy'), [
     {
       type: 'update',
+      mode: 'in-place',
       slotId: 'crypto',
       stateId: 'crypto-on',
       data: { cryptoStatus: 'LIVE' },

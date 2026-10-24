@@ -78,11 +78,17 @@ independent lanes enter and leave.
 Studio connections can target the editor, on-air templates, or both. Their settings persist in
 editable `.ogs` files, but exported `.ograf.zip` packages receive controller-fed GDD values;
 they do not automatically fetch Studio's configured providers. An external OGraf controller
-should fetch normalized market data and pass exposed fields through standard OGraf `updateAction`;
-coordinated sets target the appropriate lane/template using their exported actions. Keep
-transition control separate from feed refreshes.
+should fetch normalized market data and use the coordinated package's **Update on-air data in place**
+action (`transition.patch`) with the lane, optional current-state guard and changed data fields.
+It patches the existing on-air instance without a dissolve or a new ticker mount. Native Studio
+connections use this same path. Explicit `transition.take` and standard `updateAction` retain
+authored transition behavior for deliberate editorial updates.
 Do not send `playAction` for a quote update. A controller should compare relevant data fields and
 send only changed values; `generatedAt` alone is not a reason to restart animation.
+
+For MCP use `ograf_control_playout` with `operation:{type:"update",mode:"in-place",slotId,
+stateId,data}` and the current session revision. An omitted mode keeps the earlier animated
+Update behavior. The optional bridge below selects `in-place` explicitly.
 
 ## Optional repository integrations
 

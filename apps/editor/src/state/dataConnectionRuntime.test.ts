@@ -181,6 +181,13 @@ describe('native connection routing to Studio', () => {
       volume: 200,
     });
     expect(mocks.update.mock.calls.filter(([slot]) => slot === 'lane-0')).toHaveLength(2);
+    expect(mocks.update.mock.calls.every(([, , , mode]) => mode === 'in-place')).toBe(true);
+    expect(useBehaviorPreviewStore.getState().requestId).toBe('visible-preview');
+    expect(useBehaviorPreviewStore.getState().snapshot!.slots['lane-0']!.current).toMatchObject({
+      instanceId: 'on-air-0',
+      requestId: 'take-0',
+      stateId: 'state-0',
+    });
   });
   it('does not rebuild source mappings during ordinary animation frames or same-state data acknowledgements', async () => {
     const { snapshot } = fixture();
@@ -219,8 +226,8 @@ describe('native connection routing to Studio', () => {
     expect(mocks.factory).toHaveBeenCalledTimes(1);
     expect(mocks.read).toHaveBeenCalledTimes(1);
     expect(useTestDataStore.getState().values['price-0']).toBe(100);
-    expect(mocks.update).toHaveBeenCalledWith('lane-0', { price: 100 }, 'state-0');
-    expect(mocks.update).toHaveBeenCalledWith('lane-1', { price: 100 }, 'state-1');
+    expect(mocks.update).toHaveBeenCalledWith('lane-0', { price: 100 }, 'state-0', 'in-place');
+    expect(mocks.update).toHaveBeenCalledWith('lane-1', { price: 100 }, 'state-1', 'in-place');
     expect(useProjectStore.getState().project).toEqual(before);
     const comp = projects[0]!.compositions[0]!;
     expect(
@@ -254,11 +261,16 @@ describe('native connection routing to Studio', () => {
     useBehaviorPreviewStore.setState({ snapshot: entering });
     stop = initializeDataConnectionRuntime();
     await flush();
-    expect(mocks.update).toHaveBeenCalledExactlyOnceWith('lane-1', { price: 100 }, 'state-1');
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
+      'lane-1',
+      { price: 100 },
+      'state-1',
+      'in-place',
+    );
     useBehaviorPreviewStore.setState({ snapshot });
     await flush();
     expect(mocks.update).toHaveBeenCalledTimes(2);
-    expect(mocks.update).toHaveBeenLastCalledWith('lane-0', { price: 100 }, 'state-0');
+    expect(mocks.update).toHaveBeenLastCalledWith('lane-0', { price: 100 }, 'state-0', 'in-place');
   });
   it('releases sources and prevents old preview updates after opening a different document', async () => {
     fixture();
@@ -284,7 +296,7 @@ describe('native connection routing to Studio', () => {
     await flush();
     const comp = projects[0]!.compositions[0]!;
     const key = connectionRuntimeKey(projects[0]!.id, comp.id, 'feed-0');
-    expect(mocks.update).toHaveBeenCalledWith('lane-0', { price: 90 }, 'state-0');
+    expect(mocks.update).toHaveBeenCalledWith('lane-0', { price: 90 }, 'state-0', 'in-place');
     expect(useDataConnectionRuntimeStore.getState().statuses[key]).toMatchObject({
       phase: 'error',
       message: expect.stringContaining('HTTP 429'),

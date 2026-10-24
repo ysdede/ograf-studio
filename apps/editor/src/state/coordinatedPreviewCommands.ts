@@ -67,11 +67,14 @@ export async function runCoordinatedPreviewCommand(
           'The on-air state changed. Select the current state before updating its data.',
         );
       result = await graphic.customAction({
-        id: 'transition.take',
+        id: operation.mode === 'in-place' ? 'transition.patch' : 'transition.take',
         payload: {
           slotId: operation.slotId,
           stateId: active.stateId,
-          data: { ...active.data, ...operation.data },
+          // In-place feeds merge against current runtime data at commit. Sending an earlier
+          // complete snapshot here would overwrite values from another concurrent source.
+          data:
+            operation.mode === 'in-place' ? operation.data : { ...active.data, ...operation.data },
         },
       });
       break;

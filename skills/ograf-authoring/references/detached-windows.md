@@ -14,9 +14,11 @@ lane selections and runtime state, so opening or closing Playout Controls does n
 restart graphics. If the output pane is closed, Playout Controls offers **Open Preview & Export**.
 External feeds can inspect this visible combined output with `ograf_get_playout {target:"preview"}`
 and send revision-checked `ograf_control_playout {target:"preview",expectedRevision,requestId,
-operation:{type:"update",slotId,stateId,data}}`. Preview accepts Update only; take graphics using
-Studio's lane controls first. These updates preserve the same runtime, scrolling phase, authored
-transition timing and paused state, and never edit saved template defaults. Omitting `target`
+operation:{type:"update",slotId,stateId,data,mode:"in-place"}}`. Preview accepts Update only; take
+graphics using Studio's lane controls first. These feed patches preserve the same runtime,
+scrolling phase, transition timing and paused state, and never edit saved template defaults.
+Data Rules and configured leaf text effects still respond. Omitted `mode` or `mode:"transition"`
+retains authored update transitions for deliberate operator changes. Omitting `target`
 addresses the separate live/MCP session; it does not update the visible Preview & Export output.
 For ordinary Studio feeds, prefer native **Data → Connections** with its editor/on-air/both
 destinations. The application owns polling while panes are closed or detached fullscreen is active;

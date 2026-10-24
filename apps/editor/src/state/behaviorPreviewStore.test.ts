@@ -328,6 +328,7 @@ describe('transactional coordinated behavior preview', () => {
     expect(runtimeMocks.command).toHaveBeenCalledExactlyOnceWith(runtime, {
       type: 'update',
       slotId: state.slotId,
+      mode: 'in-place',
       stateId: state.id,
       data: { headline: 'Fresh feed' },
     });
@@ -335,6 +336,25 @@ describe('transactional coordinated behavior preview', () => {
     expect(runtimeMocks.create).toHaveBeenCalledTimes(builds);
     expect(useProjectStore.getState().project).toEqual(source);
     expect(preview.useBehaviorPreviewStore.getState().data.headline).toBe('Fresh feed');
+  });
+
+  it('allows explicit operator or MCP updates to request their authored transition', async () => {
+    const { runtime, request } = await workingPreview();
+    runtimeMocks.command.mockClear();
+    const state = request.definition.states[0]!;
+    await preview.updateBehaviorPreviewSlot(
+      state.slotId,
+      { headline: 'Editorial replacement' },
+      state.id,
+      'transition',
+    );
+    expect(runtimeMocks.command).toHaveBeenCalledExactlyOnceWith(runtime, {
+      type: 'update',
+      slotId: state.slotId,
+      stateId: state.id,
+      mode: 'transition',
+      data: { headline: 'Editorial replacement' },
+    });
   });
 
   it('updates the selected template data form after actions while ignoring other lane or template data', async () => {

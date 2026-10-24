@@ -223,6 +223,7 @@ describe('coordinated news export', () => {
       descriptor.templates.find((item) => item.id === 'news-template-ticker')?.sharedLayers,
     ).toEqual([]);
     expect(result.manifest.customActions?.map((action) => action.id)).toEqual([
+      'transition.patch',
       'transition.take',
       'transition.out',
       'transition.clear',
@@ -241,6 +242,73 @@ describe('coordinated news export', () => {
     expect(buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub)).toEqual(
       buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub),
     );
+  });
+
+  it('publishes sparse in-place data patches with valid lane defaults and no field-default overwrite', () => {
+    const input = newsInput();
+    const field = firstComposition(input).dataFields[0]!;
+    field.required = true;
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid, result.errors.join('\n')).toBe(true);
+    expect(
+      validateOfficialManifest(result.manifest),
+      JSON.stringify(validateOfficialManifest.errors),
+    ).toBe(true);
+    const action = result.manifest.customActions!.find((item) => item.id === 'transition.patch')!;
+    const schema = action.schema as {
+      properties: { slotId: { default: string }; stateId: { default: string } };
+      allOf: Array<{
+        if: { properties: { slotId: { const: string } } };
+        then: {
+          allOf: Array<{
+            if: { properties: { stateId: { const: string } } };
+            then: {
+              properties: {
+                data: {
+                  required?: string[];
+                  default: unknown;
+                  properties: Record<string, { default?: unknown }>;
+                };
+              };
+            };
+          }>;
+        };
+      }>;
+    };
+    const check = ajv.compile(action.schema!);
+    expect(
+      check({
+        slotId: schema.properties.slotId.default,
+        stateId: schema.properties.stateId.default,
+        data: {},
+      }),
+    ).toBe(true);
+    const state = input.definition.states.find(
+      (state) => state.templateId === input.templates[0]!.id,
+    )!;
+    expect(check({ slotId: state.slotId, stateId: state.id, data: {} })).toBe(true);
+    expect(
+      check({ slotId: state.slotId, stateId: state.id, data: { [field.key]: 'Patched only' } }),
+    ).toBe(true);
+    expect(check({ slotId: state.slotId, stateId: state.id, data: { [field.key]: 123 } })).toBe(
+      false,
+    );
+    const otherLaneState = input.definition.states.find((other) => other.slotId !== state.slotId)!;
+    expect(check({ slotId: state.slotId, stateId: otherLaneState.id, data: {} })).toBe(false);
+    const branch = schema.allOf
+      .find((entry) => entry.if.properties.slotId.const === state.slotId)!
+      .then.allOf.find((entry) => entry.if.properties.stateId.const === state.id)!.then.properties
+      .data;
+    expect(branch.required).toBeUndefined();
+    expect(branch.default).toEqual({});
+    expect(
+      Object.values(branch.properties).every((property) => !Object.hasOwn(property, 'default')),
+    ).toBe(true);
+    expect(result.manifest.actionDurations).toContainEqual({
+      type: 'customAction',
+      customActionId: 'transition.patch',
+      duration: 0,
+    });
   });
 
   it('keeps placement binding overrides in one retained source without leaking profiles', () => {

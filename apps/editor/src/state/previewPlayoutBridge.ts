@@ -104,7 +104,12 @@ export async function handlePreviewPlayoutRequest(
   revision += 1;
   // Dispatch synchronously to bind to the session admitted above. Completion is polled just
   // like live playout; a resource fetch or authored update must not block operator Out/Clear.
-  void updateBehaviorPreviewSlot(operation.slotId, operation.data, operation.stateId).then(
+  void updateBehaviorPreviewSlot(
+    operation.slotId,
+    operation.data,
+    operation.stateId,
+    operation.mode ?? 'transition',
+  ).then(
     () => {
       receipt.status = 'completed';
     },

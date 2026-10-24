@@ -40,12 +40,35 @@ the designer closes that pane.
 
 One application service shares identical sources across consumers. It cancels unused requests,
 avoids overlapping polls and does not rebuild mappings on every animation frame. Updates use editor
-test values or the existing combined-preview coordinator, never source defaults or repeated Takes.
+test values or an in-place patch to the existing combined-preview coordinator, never source defaults
+or repeated Takes. A feed patch must not start the lane's authored update transition or rebuild its
+mount. Ordinary data/change Rules and configured leaf text effects still run. Explicit authored
+Update commands, standard OGraf `updateAction`, and `transition.take` retain transition semantics.
 Paused/transitioning lanes retain the newest payload until safe to deliver. A settled coordinator
 may retain its `incoming` selection: determine eligibility from current state, transition and
 pending state, not from the mere presence of historical incoming/outgoing selections.
 Multiple sources updating one lane must serialize and coalesce their field patches so an
 asynchronous update cannot replace another source's newly received values.
+
+For an external feed using MCP, inspect `ograf_get_playout` for the intended target and send
+`ograf_control_playout` with `operation:{type:"update",slotId,stateId,data,mode:"in-place"}`.
+The optional `stateId` guards the active state. Keep the same request ID when retrying an uncertain
+response. Omitting `mode`, or sending `mode:"transition"`, preserves authored update transitions
+for existing integrations. `target:"preview"` accepts Update only; graphics must already be taken
+through Studio controls. Omitting `target` addresses the separate live/MCP session.
+
+For coordinated OGraf exports, send standard `customAction` with `id:"transition.patch"` and
+`payload:{slotId,stateId?,data:<field-patch>}`. It merges fields on an existing On or entering graphic;
+Off or leaving targets reject. It does not change transition deadlines, activate a state, cancel a
+prepared replacement, or restart a paused graphic. Scheduled patches retain their event times for
+non-real-time replay. Continue using `transition.take` or ordinary `updateAction` when a designed
+update transition is intended. A native ticker's Immediately/Next appearance policy still decides
+when its item pixels change; in-place delivery does not override that choice.
+
+Keep patch defaults empty. Never populate a live patch form with saved field defaults: submitting
+one edited value must not overwrite unrelated live values. The maintained Devtool form integration
+offers Include controls for absent optional fields and omits them from submission until selected.
+Do not weaken exported field schemas or invent nullable values to silence host form errors.
 
 The built-in public provider fetches Coinbase spot quotes and rolling 24-hour opening statistics,
 plus daily ECB reference FX via Frankfurter. It uses browser CORS without keys or local services.

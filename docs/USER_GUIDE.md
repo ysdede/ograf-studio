@@ -864,8 +864,10 @@ editor-only destination. Configuration and mappings are saved with the template 
 
 Enabled connections continue while the pane is closed and during fullscreen preview. Matching
 sources share requests. Status, last refresh and errors remain visible when you reopen the panel;
-**Refresh now** requests an update. On-air updates use the running graphics and retain their
-scrolling and transition timing. Paused or transitioning lanes receive the latest data when ready.
+**Refresh now** requests an update. Native feed values update the running graphics in place,
+without replaying a lane's update transition. Scrolling and transition timing continue; data Rules
+and configured text-update effects still respond. Paused or transitioning lanes receive the latest
+data when ready. Explicit Update commands retain their authored transition behavior.
 
 The public-market source needs no API key or companion process. It supplies Coinbase USD spot
 quotes and signed 24-hour changes, plus dated daily ECB FX references. Quote observations refresh
@@ -1223,6 +1225,10 @@ revisions are separate from authoring and template-set revisions.
 
 `load` snapshots the applied definition and current template edits, initially Off. Prepare stages
 resources and data; Take uses the selected state or prepared snapshot; Update changes on-air data.
+An Update with `mode:"in-place"` patches the current graphic without starting a lane transition.
+Omit `mode`, or use `mode:"transition"`, to retain the authored update transition. An optional
+`stateId` guards against updating a different state. This works for the separate live session and
+`target:"preview"`; the preview target accepts Update only, after taking graphics through Studio.
 Out follows the authored route, while Clear removes output immediately. Editing or switching the
 authoring template does not replace this session. Load again to apply changes, or Unload to stop it.
 The session remains alive while Studio is open and is separate from the selected-template preview.
@@ -1312,12 +1318,20 @@ Playout integrations can address individual slots through these OGraf custom act
 | Action                                     | Payload                     | Result                                                                   |
 | ------------------------------------------ | --------------------------- | ------------------------------------------------------------------------ |
 | `transition.take`                          | `{slotId, stateId, data?}`  | Prepare and take a state, or update the active state                     |
+| `transition.patch`                         | `{slotId, stateId?, data}`  | Patch an on-air graphic in place, with an optional active-state guard    |
 | `transition.out`                           | `{slotId}`                  | Animate a slot to Off                                                    |
 | `transition.clear`                         | `{slotId?}`                 | Immediately clear one slot, or all slots if omitted                      |
 | `template.action`                          | `{slotId, actionId, data?}` | Run an authored action or generated timer command on the active template |
 | `loop.pause` / `loop.resume` / `loop.next` | `{slotId, groupId}`         | Control one timed loop group while other graphics continue               |
 
 The package includes an operator guide with the actual slot/state IDs and example payloads.
+External quote feeds should use `transition.patch` to merge changed values into the existing
+graphic. It keeps lane transitions, paused state and continuous animation intact; ordinary data
+Rules and configured text-update effects still run. It rejects Off or leaving graphics. An entering
+graphic can receive a patch without changing its transition deadline. A prepared replacement is
+not retargeted by a patch to the current graphic. Standard `updateAction` and `transition.take`
+continue to use authored update transitions. Scheduled `transition.patch` actions replay during
+non-real-time rendering and backward seeks.
 Shared instances remain mounted between takes. Incoming resources must be ready before they
 replace the current output; newer pending requests replace older pending requests. The current
 transition finishes first. The coordinator plays each layer's authored Start-to-first-Step IN
