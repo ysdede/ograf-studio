@@ -26,6 +26,9 @@ import { colorPickerValue } from '../canvas/compositionBackground';
 import { WorkspacePreferences } from './WorkspaceDialogs';
 import { useCropToolStore } from '../state/cropToolStore';
 import { useMovableDialog } from './useMovableDialog';
+import { ConfigurationDialog } from './ConfigurationDialog';
+import { PluginRequirementsSettings } from './PluginRequirementsSettings';
+import { useConfigurationRequestStore } from '../state/configurationRequestStore';
 import './TemplateSetSettingsDialog.css';
 
 const SETTINGS_PAGES = {
@@ -34,6 +37,12 @@ const SETTINGS_PAGES = {
       id: 'workspace',
       label: 'Workspace & windows',
       keywords: 'startup layout dock detached presets application preview sync editor scrub frame',
+    },
+    {
+      id: 'plugins',
+      label: 'Plugins',
+      keywords:
+        'install trust enable disable charts shaders animation packs bundled default provider',
     },
   ],
   'template-set': [
@@ -52,6 +61,11 @@ const SETTINGS_PAGES = {
       id: 'inheritance',
       label: 'Template inheritance',
       keywords: 'defaults overrides shared reset',
+    },
+    {
+      id: 'plugins',
+      label: 'Plugins',
+      keywords: 'required versions dependencies pinned shared charts shaders animation',
     },
   ],
   template: [
@@ -72,6 +86,11 @@ const SETTINGS_PAGES = {
         'rulers safe center grid threshold bounds overflow presentation webcam camera image video snapping',
     },
     { id: 'guides', label: 'Guides', keywords: 'horizontal vertical positions' },
+    {
+      id: 'plugins',
+      label: 'Plugins',
+      keywords: 'required versions dependencies pinned options charts shaders animation',
+    },
   ],
 } as const;
 
@@ -91,6 +110,7 @@ function TemplateSetSettingsDialog() {
   const scope = useTemplateSetSettingsStore((state) => state.scope);
   const requestedSection = useTemplateSetSettingsStore((state) => state.section);
   const section = settingsSectionForScope(scope, requestedSection);
+  const pluginRequest = useConfigurationRequestStore();
   const templateName =
     projectSet?.templates.find((template) => template.id === activeTemplateId)?.name ??
     project.name;
@@ -337,10 +357,30 @@ function TemplateSetSettingsDialog() {
           </nav>
           <fieldset
             disabled={scope === 'template-set' && !projectSet}
-            className={`template-settings-content${scope === 'template' ? ' template-settings-content--template' : ''}`}
+            className={`template-settings-content${scope === 'template' ? ' template-settings-content--template' : ''}${section === 'plugins' ? ' template-settings-content--plugins' : ''}`}
           >
-            {scope === 'studio' ? <WorkspacePreferences /> : null}
-            {scope === 'template' ? (
+            {scope === 'studio' && section === 'workspace' ? <WorkspacePreferences /> : null}
+            {scope === 'studio' && section === 'plugins' ? (
+              <ConfigurationDialog
+                key={pluginRequest.settingsRequestId}
+                embedded
+                showAll
+                selectedPlugin={
+                  pluginRequest.settingsSelection?.kind
+                    ? {
+                        id: pluginRequest.settingsSelection.id,
+                        kind: pluginRequest.settingsSelection.kind,
+                      }
+                    : undefined
+                }
+                selectedVersionKey={pluginRequest.settingsVersionKey}
+                addRequestId={pluginRequest.settingsAddRequestId}
+              />
+            ) : null}
+            {scope !== 'studio' && section === 'plugins' ? (
+              <PluginRequirementsSettings scope={scope} />
+            ) : null}
+            {scope === 'template' && section !== 'plugins' ? (
               <CompositionSettings
                 filter=""
                 onFilterChange={() => {}}
@@ -348,7 +388,7 @@ function TemplateSetSettingsDialog() {
                 section={section as 'output' | 'background' | 'canvas' | 'guides'}
               />
             ) : null}
-            {scope === 'template-set' && projectSet && (
+            {scope === 'template-set' && projectSet && section !== 'plugins' && (
               <p className="template-settings-impact" role="status">
                 Shared defaults apply to {inheritingTemplates.length}{' '}
                 {inheritingTemplates.length === 1 ? 'template' : 'templates'}.
@@ -625,16 +665,20 @@ function TemplateSetSettingsDialog() {
         ) : null}
         <footer>
           <span>
-            {scope === 'studio'
-              ? 'Workspace preferences are saved automatically.'
-              : scope === 'template'
-                ? 'Changes apply immediately. Save the template or set to keep them.'
-                : 'Apply updates the open set. Save the .ogs file to keep changes.'}
+            {scope !== 'studio' && section === 'plugins'
+              ? 'Plugin versions and object options are saved in this document. Studio manages installation and execution preferences.'
+              : scope === 'studio'
+                ? section === 'plugins'
+                  ? 'Plugin preferences apply to this Studio user and are saved automatically.'
+                  : 'Workspace preferences are saved automatically.'
+                : scope === 'template'
+                  ? 'Changes apply immediately. Save the template or set to keep them.'
+                  : 'Apply updates the open set. Save the .ogs file to keep changes.'}
             {scope !== 'template-set' && pendingSetChanges ? (
               <small>Template Set changes are pending until Apply.</small>
             ) : null}
           </span>
-          {scope !== 'template-set' ? (
+          {scope !== 'template-set' || section === 'plugins' ? (
             <>
               {pendingSetChanges && projectSet ? (
                 <button type="button" onClick={() => apply(false)}>

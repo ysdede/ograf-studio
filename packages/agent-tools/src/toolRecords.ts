@@ -2661,13 +2661,23 @@ export function createOGrafToolRecords(
           kinds: ['chart'],
           packageFiles: ['manifest.json', 'renderer.js', 'LICENSE.txt'],
           installation:
-            'The Plugins pane manages .ogsplugin.zip bundles with Add plugin and reviewed Update. For a saved chart bundle, select Charts, the provider and exact version, then its settings gear > Review saved bundle > Trust & Install. Installation and trust are explicit human actions, not MCP operations.',
+            'File > Preferences > OGraf Studio > Plugins manages installation, review, enabled state, removal and new-chart defaults. The Plugins pane browses templates; Add, gear and Manage plugin route to the same preferences page. Imported or unfamiliar saved code requires human Review saved bundle > Trust & Install. MCP cannot install or grant trust.',
+          includedWithStudio: {
+            ids: [
+              'ograf.zd-news-shaders',
+              'ograf.zd-news-shaders-2',
+              'ograf.broadcast-motion',
+              'ograf.chartjs',
+            ],
+            behavior:
+              'The four offline bundles are installed and enabled on fresh profiles; Chart.js is the initial new-chart default. Only exact bundle and snapshot hashes compiled into the application grant included trust. Names or version labels never grant trust. Included versions cannot be removed; disabling and explicit defaults persist. Older installed versions and document pins remain intact. Template Set/Template > Plugins lists exact requirements and usage without automatic migration. Retry loading plugins recovers failed archives while verified packs remain available.',
+          },
           components:
             'Top-level author/version/license describe the Studio adapter; optional library metadata describes the upstream engine separately. Declarations are not legal or identity verification. Bundled code contains both; independent vendor-file updates/BYOL are unsupported.',
           updates:
             'Same adapter ID/API/kind required. Review compares adapter/library versions and bytes, warns about downgrades and preset changes, then installs alongside old pins. Use for new charts changes only the default when explicitly chosen; existing templates never auto-upgrade.',
           toolbar:
-            'The Plugins toolbar opens the dockable Plugins pane. Select Charts, a provider and exact version to pin a gallery chart independently of the global new-chart default. The provider settings gear or Manage plugin opens its installation controls.',
+            'The Plugins toolbar opens the dockable template browser. Select Charts, a provider and exact version to pin a gallery chart independently of the global new-chart default. Its gear or Manage plugin opens Studio Plugins in Settings & Preferences.',
           icons:
             'Optional manifest.icon is an embedded PNG/WebP data URL with matching signature and at most 32 KiB decoded bytes. Remote URLs and executable toolbar UI are unsupported; absent icons use a standard chart glyph.',
           selection:
@@ -2701,7 +2711,7 @@ export function createOGrafToolRecords(
           packageFiles: ['manifest.json', 'shaders.json', 'LICENSE.txt'],
           targets: ['fill', 'outline', 'effect'],
           installation:
-            'Configuration > Plugins installs reviewed shader packs. GLSL is GPU code, not JavaScript; parsing and review never compile or preview it. Installation and trust remain human actions, not MCP operations.',
+            'File > Preferences > OGraf Studio > Plugins manages shader packs. Both ZD News packs ship enabled with exact build-pinned trust; unfamiliar packs still require human review. GLSL is GPU code, not JavaScript; parsing and review never compile or preview it. MCP cannot install or grant trust.',
           application:
             'The Plugins toolbar gallery applies independent editable ShaderPaint copies or imports a compatible fill preset into Resources > Shaders. Shader controls retain normal #pragma ograf fields, bindings and tracks. Effects reserve iChannel0 for the incoming layer; effect-only presets cannot become fill resources without an image.',
           portability:

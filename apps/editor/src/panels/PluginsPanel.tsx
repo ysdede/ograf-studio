@@ -5,7 +5,6 @@ import {
   studioPluginReference,
   type ChartPreset,
 } from '@ograf-editor/scene-model';
-import { ConfigurationDialog } from '../components/ConfigurationDialog';
 import { PluginCard } from '../components/PluginCard';
 import { PluginTemplateWorkspace } from '../components/PluginTemplateGallery';
 import { requiredProjectStudioPlugins } from '../components/configurationPlugins';
@@ -45,9 +44,7 @@ export function PluginsPanel() {
   const [selectedKey, setSelectedKey] = useState('');
   const [category, setCategory] = useState(request.category);
   const [versions, setVersions] = useState<Record<string, string>>(request.versionKeys);
-  const [view, setView] = useState<'templates' | 'settings'>(request.view);
   const [templateQuery, setTemplateQuery] = useState('');
-  const [addRequestId, setAddRequestId] = useState(0);
   const [error, setError] = useState('');
   const handledRequest = useRef(0);
   const categoryGroups = pluginGroupsForCategory(groups, category);
@@ -72,33 +69,23 @@ export function PluginsPanel() {
     const chosen = requestedPluginGroup(groups, request.selection);
     setCategory(chosen?.kind ?? request.category);
     if (chosen) setSelectedKey(chosen.key);
-    setView(request.view);
+    if (request.view === 'settings') {
+      useConfigurationRequestStore.getState().openSettings(chosen?.id, chosen?.kind);
+    }
     setTemplateQuery('');
     setError('');
   }, [groups, request.requestId, request.selection, request.view, request.category]);
 
   const chooseCategory = (kind: typeof category) => {
     const first = pluginGroupsForCategory(groups, kind)[0];
-    const chosen = first ? pluginPanelVersion(first, versions[first.key]) : undefined;
-    const nextView = chosen && (!chosen.enabled || !chosen.trusted) ? 'settings' : 'templates';
     setCategory(kind);
     setSelectedKey(first?.key ?? '');
-    setView(nextView);
     setTemplateQuery('');
     setError('');
     useConfigurationRequestStore.setState({
       category: kind,
       selection: first ? { id: first.id, kind: first.kind } : null,
-      view: nextView,
-    });
-  };
-
-  const chooseView = (next: 'templates' | 'settings') => {
-    setView(next);
-    useConfigurationRequestStore.setState({
-      view: next,
-      category,
-      ...(selected ? { selection: { id: selected.id, kind: selected.kind } } : {}),
+      view: 'templates',
     });
   };
 
@@ -155,25 +142,34 @@ export function PluginsPanel() {
             onSelectVersion={chooseVersion}
             onManage={() => {
               setSelectedKey(group.key);
-              setView('settings');
               setTemplateQuery('');
-              useConfigurationRequestStore.setState({
-                selection: { id: group.id, kind: group.kind },
-                category: group.kind,
-                view: 'settings',
-              });
+              const chosen = pluginPanelVersion(group, versions[group.key]);
+              useConfigurationRequestStore
+                .getState()
+                .openSettings(
+                  group.id,
+                  group.kind,
+                  rendererPluginKey(studioPluginReference(chosen.snapshot)),
+                );
             }}
             onSelect={() => {
               setSelectedKey(group.key);
               setTemplateQuery('');
               const chosen = pluginPanelVersion(group, versions[group.key]);
-              const nextView = chosen.enabled && chosen.trusted ? 'templates' : 'settings';
-              setView(nextView);
               useConfigurationRequestStore.setState({
                 selection: { id: group.id, kind: group.kind },
                 category: group.kind,
-                view: nextView,
+                view: 'templates',
               });
+              if (!chosen.enabled || !chosen.trusted) {
+                useConfigurationRequestStore
+                  .getState()
+                  .openSettings(
+                    group.id,
+                    group.kind,
+                    rendererPluginKey(studioPluginReference(chosen.snapshot)),
+                  );
+              }
               setError('');
             }}
           />
@@ -226,41 +222,31 @@ export function PluginsPanel() {
         <button
           type="button"
           className="plugins-panel-add"
-          onClick={() => {
-            chooseView('settings');
-            setAddRequestId((current) => current + 1);
-          }}
+          onClick={() =>
+            useConfigurationRequestStore
+              .getState()
+              .openSettings(undefined, undefined, undefined, true)
+          }
         >
           Add plugin…
         </button>
+        <button
+          type="button"
+          onClick={() => useConfigurationRequestStore.getState().openSettings()}
+        >
+          Plugin settings…
+        </button>
       </aside>
       <div className="plugins-panel-main">
-        {view !== 'templates' || !templatesAvailable ? pluginHeader : null}
+        {!templatesAvailable ? pluginHeader : null}
         <div className="plugins-panel-detail" aria-label="Current plugin view">
           <div
             className="plugins-panel-scroll"
-            hidden={view !== 'settings'}
-            role="region"
-            id="plugin-settings-content"
-            aria-label="Plugin management"
-          >
-            <ConfigurationDialog
-              embedded
-              onClose={keepPaneOpen}
-              selectedPlugin={selected ? { id: selected.id, kind: selected.kind } : undefined}
-              selectedVersionKey={versionKey || undefined}
-              onSelectVersion={chooseVersion}
-              addRequestId={addRequestId}
-            />
-          </div>
-          <div
-            className="plugins-panel-scroll"
-            hidden={view !== 'templates'}
             role="region"
             id="plugin-templates-content"
             aria-label="Plugin templates"
           >
-            {visible && view === 'templates' && selected && snapshot && reference && allowed ? (
+            {visible && selected && snapshot && reference && allowed ? (
               snapshot.manifest.kind === 'chart' && isRendererPluginSnapshot(snapshot) ? (
                 <PluginTemplateWorkspace
                   browserHeader={browserHeader}
@@ -303,11 +289,21 @@ export function PluginsPanel() {
                   onClose={keepPaneOpen}
                 />
               )
-            ) : visible && view === 'templates' ? (
+            ) : visible ? (
               <p className="plugins-panel-hint">
                 {selected
-                  ? 'Review and enable this version in Settings to use its templates.'
+                  ? 'Review and enable this version in Studio preferences to use its templates.'
                   : 'Install a plugin to browse its templates.'}
+                <button
+                  type="button"
+                  onClick={() =>
+                    useConfigurationRequestStore
+                      .getState()
+                      .openSettings(selected?.id, selected?.kind, versionKey || undefined)
+                  }
+                >
+                  Open plugin settings…
+                </button>
               </p>
             ) : null}
             {error ? (

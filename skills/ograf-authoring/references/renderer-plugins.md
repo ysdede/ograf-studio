@@ -6,11 +6,23 @@ are chart providers, data-only layer animation presets and GLSL shader packs; re
 New layer kinds, property schemas, runtime animation engines and per-letter text
 animation plugins are unsupported. Charts are plugin-only; native text animation remains available.
 
-Plugin installation, review, trust, enable/disable, removal, and new-chart defaults are human
-actions in the dockable **Plugins** pane. For a saved chart bundle, choose **Charts**, its provider
-and exact version, then the **settings gear → Review saved bundle → Trust & Install**. New code
+Plugin installation, review, trust, enable/disable, removal, and new-chart defaults live in
+**File → Preferences → OGraf Studio → Plugins**. The dockable **Plugins** pane browses templates;
+its gear, **Manage plugin…** and **Add plugin…** open this same preferences page. For a saved chart
+bundle, choose **Review saved bundle → Trust & Install** there. Imported code
 requires explicit user approval. MCP has no installation or trust mutation. Do not
 fabricate plugin snapshots or treat embedded JavaScript as automatically trusted.
+
+Studio includes **ZD News Shaders 1**, **ZD News Shaders 2**, **Broadcast Motion** and **Chart.js**
+as offline bundles, installed and enabled on a fresh profile. Only bundle and snapshot hashes
+compiled into that Studio build grant included-plugin trust. A matching name, ID or version is
+insufficient. Included entries stay installed and can be disabled; explicit enable/default choices
+survive reload. Chart.js is the initial new-chart default unless a user already selected another
+provider or explicitly chose none. Older installed versions and authored pins remain intact.
+**Template Set → Plugins** and **Template → Plugins** show exact document requirements and usage;
+they do not grant execution permission or automatically migrate versions. Existing object options
+continue to be edited in Properties. A load failure keeps successfully verified packs available;
+use **Retry loading plugins** in Studio preferences to recover missing bundles.
 
 Plugin settings group Applications & adapters by adapter ID and distinguish upstream library
 version/publisher/license from the Studio integration code's version/publisher/license. Metadata
@@ -42,7 +54,8 @@ template source only, not machine installation, trust, or previously exported pa
 
 An `.ogs` carries the exact renderer source/license, and exported OGraf graphics carry that
 pinned code without a local catalog or CDN dependency. A receiver opening editable source must
-approve unfamiliar code; exported playout executes packaged code under its host's trust policy.
+approve unfamiliar code unless its exact bytes already match a verified included or trusted
+installed bundle; exported playout executes packaged code under its host's trust policy.
 
 For a provider change, capture a held nonzero frame, seek backward, and certify the actual
 compiled package under the requested realtime/non-realtime profile. Provider initialization may

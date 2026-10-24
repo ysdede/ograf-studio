@@ -214,6 +214,13 @@ those immediate changes; use Undo for template authoring edits. Unapplied Templa
 remain a draft while switching scopes and are discarded when the window is closed. Opening
 Preferences does not create a template set.
 
+**OGraf Studio → Plugins** manages installed versions, enabled state, trust and the default chart
+provider. Shader Packs 1 and 2, Broadcast Motion and Chart.js are included offline and enabled on
+fresh installations. Included versions can be disabled and remain installed. The **Plugins** pane
+browses their templates; its Add and management buttons open this same preferences page.
+**Template Set → Plugins** and **Template → Plugins** list exact saved requirements and usage.
+Installing a new version never automatically changes existing template pins or object options.
+
 Starting a canvas or source crop temporarily hides Settings so you can adjust the crop on the
 canvas. **Apply** or **Cancel** restores the window and retains any pending Template Set draft.
 

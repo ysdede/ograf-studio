@@ -2,12 +2,14 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { dirname, extname, parse, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packageAuthoringSkill } from './packageAuthoringSkill.mjs';
+import { verifyBundledStudioPluginDistribution } from './buildBundledStudioPlugins.mjs';
 
 await packageAuthoringSkill();
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const standaloneEntrypoint = resolve(repositoryRoot, 'apps/mcp-server/src/standalone.ts');
 const editorRoot = resolve(repositoryRoot, 'apps/editor/dist');
+await verifyBundledStudioPluginDistribution(editorRoot);
 const runtimeFile = resolve(repositoryRoot, 'packages/ograf-runtime/dist/graphic-runtime.js');
 const windowsIcon = resolve(repositoryRoot, 'assets/ograf-studio.ico');
 const target = process.env.OGRAF_STANDALONE_TARGET ?? 'bun-windows-x64-baseline';

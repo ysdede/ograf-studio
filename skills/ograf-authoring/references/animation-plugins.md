@@ -10,7 +10,8 @@ with `mark-animation-v1`; these choices remain independent of whole-layer animat
 
 Discover `sections:["plugins","editor"]` before use. `animationPresetPlugins` describes bounded,
 data-only `kind:"animation-presets"` bundles: `manifest.json`, `presets.json`, `LICENSE.txt` in an
-`.ogsplugin.zip`. Configuration manages them alongside chart plugins. Human install/update/enable
+`.ogsplugin.zip`. **File → Preferences → OGraf Studio → Plugins** manages them alongside chart
+plugins. Broadcast Motion is included and enabled on a fresh Studio installation. Human install/update/enable
 actions are separate from project authoring; MCP cannot install or grant trust. Do not manufacture
 catalog snapshots to bypass that workflow.
 

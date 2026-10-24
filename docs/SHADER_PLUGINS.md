@@ -5,7 +5,9 @@ its existing WebGL 2 single-Image-pass renderer and ordinary editable shader pai
 
 ## Install and apply
 
-1. Open **Plugins → Add plugin…** and choose an `.ogsplugin.zip`.
+Both ZD News Shader packs are included offline and enabled on fresh installations. To add another:
+
+1. Open **File → Preferences → OGraf Studio → Plugins → Add plugin…** and choose an `.ogsplugin.zip`.
 2. Review its publisher, version, declared license, targets and GPU warning, then **Trust & Install**.
 3. Select objects, open **Plugins**, choose **Shader** and select the pack's card and version.
 4. Choose a compatible shader and destination: **Fill**, text **Outline**, or **Effect**.

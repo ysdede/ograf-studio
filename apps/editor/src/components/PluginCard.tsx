@@ -65,6 +65,11 @@ export function PluginCard({
         </button>
         {selected ? (
           <>
+            {entry.bundled ? (
+              <span className="plugins-panel-status" title="Included with Studio">
+                Included
+              </span>
+            ) : null}
             {!entry.trusted || !entry.enabled ? (
               <span className="plugins-panel-status">
                 {!entry.trusted ? 'Needs review' : 'Disabled'}

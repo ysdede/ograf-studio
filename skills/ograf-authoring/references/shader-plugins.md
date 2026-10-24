@@ -2,7 +2,9 @@
 
 Discover `sections:["plugins","shaders","editor"]`. `shaderPacks` describes reviewed
 `kind:"shader-pack"` `.ogsplugin.zip` bundles with `manifest.json`, `shaders.json`, `LICENSE.txt`.
-Installation, trust, enable and updates are human Configuration actions, not MCP mutations.
+Installation, trust, enable and updates are human actions in
+**File → Preferences → OGraf Studio → Plugins**, not MCP mutations. Both ZD News Shader packs
+are included offline and enabled on fresh installations, with exact build-pinned identities.
 GLSL is GPU code; do not call a pack safe merely because its wrapper is JSON or has a digest.
 Parsing/review do not compile it; previews are explicit, selected-only and disposable.
 

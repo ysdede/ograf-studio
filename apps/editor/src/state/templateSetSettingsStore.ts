@@ -11,12 +11,19 @@ import { type TemplateSetSettings } from './templateSetSettings';
 
 export type SettingsScope = 'studio' | 'template-set' | 'template';
 export type SettingsSection =
-  'workspace' | 'output' | 'timing' | 'canvas' | 'inheritance' | 'background' | 'guides';
+  | 'workspace'
+  | 'plugins'
+  | 'output'
+  | 'timing'
+  | 'canvas'
+  | 'inheritance'
+  | 'background'
+  | 'guides';
 
 export const SETTINGS_SCOPE_SECTIONS: Record<SettingsScope, readonly SettingsSection[]> = {
-  studio: ['workspace'],
-  'template-set': ['output', 'timing', 'canvas', 'inheritance'],
-  template: ['output', 'background', 'canvas', 'guides'],
+  studio: ['workspace', 'plugins'],
+  'template-set': ['output', 'timing', 'canvas', 'inheritance', 'plugins'],
+  template: ['output', 'background', 'canvas', 'guides', 'plugins'],
 };
 
 export function settingsSectionForScope(scope: SettingsScope, section?: string): SettingsSection {

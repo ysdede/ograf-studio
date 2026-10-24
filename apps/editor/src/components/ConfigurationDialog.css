@@ -69,7 +69,8 @@
   min-width: 70px;
 }
 .application-status,
-.application-default-badge {
+.application-default-badge,
+.application-included-badge {
   font-size: 10px;
   padding: 2px 5px;
   border-radius: 3px;
@@ -84,6 +85,15 @@
 .application-default-badge {
   color: #9eddfa;
   background: #27414f;
+}
+.application-included-badge {
+  color: #b4dfc3;
+  background: #294036;
+}
+.configuration-default-provider {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
 }
 .application-components {
   display: grid;
@@ -192,8 +202,8 @@
 .configuration-subdialog-backdrop {
   position: fixed;
   inset: 0;
-  /* Body-portal modal must sit above the legacy Configuration overlay and workspace chrome. */
-  z-index: 1010;
+  /* Reviews are body portals above Settings & Preferences and workspace chrome. */
+  z-index: 1200;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -391,6 +401,7 @@
   align-items: center;
   gap: 8px;
   flex: none;
+  flex-wrap: wrap;
 }
 .configuration-plugin-actions label {
   display: flex;
