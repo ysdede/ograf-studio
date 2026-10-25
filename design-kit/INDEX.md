@@ -35,6 +35,7 @@ Read the guide for each feature the task uses. Read only those guides.
 | `UPSTREAM_EFFECTS_GUIDE.md`      | glass panels and shader overlays.                                         |
 | `RUNTIME_CASES.md`               | declared runtime update cases for a live graphic.                         |
 | `MOCKUP_AUTHORING_PROTOCOL.md`   | turning a generated mockup into a native graphic.                         |
+| `FFRAMES_PORTING_GUIDE.md`       | porting an approved fframes prototype to native, with verified recipes.   |
 
 ## Verify and deliver
 

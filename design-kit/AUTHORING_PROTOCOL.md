@@ -12,8 +12,10 @@ schemas remain the authority for property names, operation arguments and support
 1. Read source lock, capabilities, feature index, MCP schemas and relevant source types.
 2. Confirm the intended workspace/server when using live MCP. Read the target session and revision.
 3. Identify reference images, motion references, written design artifacts and their authority.
-4. Resolve geometry from exact design specifications/native values when available. Record any
+   Resolve geometry from exact design specifications/native values when available. Record any
    deliberate interpretation when only an image exists. Visual inspection still decides likeness.
+   When the reference is a user-approved fframes prototype, apply the verified recipes in
+   [FFRAMES_PORTING_GUIDE.md](FFRAMES_PORTING_GUIDE.md) before authoring native operations.
 5. Define output profile and renderer. Media Cues currently require the real-time profile.
 6. Record missing assets, unsupported behavior and evidence still needed before building.
 
