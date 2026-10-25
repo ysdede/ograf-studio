@@ -919,7 +919,7 @@ export class EditorBridge {
     const health = this.health;
     const latency = health.latencyMs === null ? 'unavailable' : `${health.latencyMs} ms`;
     const remedy = health.connected
-      ? 'The editor tab is likely backgrounded or minimised, which can throttle its main thread and requestAnimationFrame. Bring the editor tab to the foreground and retry.'
+      ? 'The editor may be busy or its rendering callbacks throttled. For a visible browser, bring the editor tab to the foreground and retry. For a headless runner, inspect renderer load and retry when it is idle.'
       : 'Open OGraf Studio and keep it connected to this MCP server, then retry.';
     return new Error(
       `Browser OGraf ${operation} timed out after ${timeoutMs} ms. Bridge heartbeat latency ${latency}. ${remedy} (connected: ${health.connected}, responsive: ${health.responsive})`,
@@ -941,7 +941,8 @@ export class EditorBridge {
     const health = this.health;
     if (
       !this.#readinessProbeRequired &&
-      (health.responsive ||
+      (operation !== 'live playout' ||
+        health.responsive ||
         health.latencyMs === null ||
         health.latencyMs <= HEARTBEAT_RESPONSIVE_MS)
     )

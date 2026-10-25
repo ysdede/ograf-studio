@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { join } from 'node:path';
 import * as z from 'zod/v4';
 import { AuthoringSession } from '@ograf-editor/authoring-core';
 import {
@@ -89,6 +90,14 @@ function fixture() {
     delete: vi.fn(),
     open: async () => session,
     resolveAllowedPath: (path) => path,
+    bootstrapDesignWorkspace: async (name) => ({
+      directory: `C:/ograf-tool-tests/design-workspaces/${name}`,
+      designFile: `C:/ograf-tool-tests/design-workspaces/${name}/graphic.design.json`,
+      sourceRoot: 'C:/ograf-source',
+      toolkitRoot: 'C:/ograf-toolkit',
+      projectsRoot: 'C:/ograf-tool-tests',
+      status: 'UNREVIEWED_STARTER' as const,
+    }),
   };
   const bridge: EditorBridgePort = {
     health: {
@@ -121,6 +130,27 @@ function projectedPlugins(payload: Record<string, unknown>): Array<Record<string
 }
 
 describe('renderer plugin MCP discovery and projections', () => {
+  it('registers the workspace bootstrap tool with explicit caller cwd guidance', async () => {
+    const { call, records } = fixture();
+    expect(records.map((record) => record.name)).toContain('ograf_bootstrap_workspace');
+    const result = await call('ograf_bootstrap_workspace', { name: 'scorebug' });
+    expect(result).toMatchObject({
+      directory: 'C:/ograf-tool-tests/design-workspaces/scorebug',
+      recommendedCwd: 'C:/ograf-tool-tests/design-workspaces/scorebug',
+      sourceEntrypoints: {
+        skill: join('C:/ograf-source', 'skills/ograf-authoring/SKILL.md'),
+      },
+      nextCommands: {
+        validateFromSource: {
+          cwd: 'C:/ograf-toolkit',
+          environment: { OGRAF_PROJECTS_ROOT: 'C:/ograf-tool-tests' },
+          argv: expect.arrayContaining(['tools/run-kit.mjs', 'validate']),
+        },
+      },
+    });
+    expect(result.cwdNote).toContain('cannot change the agent or caller working directory');
+  });
+
   it('discovers chart paint frame consistency without dropping standard fill capabilities', async () => {
     const { call } = fixture();
     const capabilities = await call('ograf_get_capabilities', { sections: ['elements'] });

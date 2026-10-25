@@ -12,6 +12,7 @@ import { installStudioWorkspacePreferences } from './studioWorkspacePreferences'
 
 export interface OGrafAuthoringHostOptions {
   workspaceRoot?: string;
+  sourceRoot?: string;
   editorRoot?: string;
   embeddedEditorAssets?: Readonly<Record<string, string>>;
 }
@@ -30,7 +31,7 @@ export function createOGrafAuthoringHost(options: OGrafAuthoringHostOptions = {}
   );
   bridge.setChatController(chat);
 
-  app.post('/mcp', async (request: Request, response: Response) => {
+  app.post(['/mcp', '/authoring'], async (request: Request, response: Response) => {
     const releaseExternal = chat.beginExternalRequest();
     if (!releaseExternal) {
       return response.status(423).json({
@@ -63,18 +64,19 @@ export function createOGrafAuthoringHost(options: OGrafAuthoringHostOptions = {}
       }
     }
   });
-  app.get('/mcp', (_request: Request, response: Response) =>
+  app.get(['/mcp', '/authoring'], (_request: Request, response: Response) =>
     response.status(405).json({ error: 'Method not allowed.' }),
   );
-  app.delete('/mcp', (_request: Request, response: Response) =>
+  app.delete(['/mcp', '/authoring'], (_request: Request, response: Response) =>
     response.status(405).json({ error: 'Method not allowed.' }),
   );
   app.get('/health', (_request: Request, response: Response) =>
     response.json({
       ok: true,
       editorConnected: bridge.connected,
-      editor: bridge.health,
       workspaceRoot: workspace.root,
+      ...(options.sourceRoot ? { sourceRoot: options.sourceRoot } : {}),
+      editor: bridge.health,
     }),
   );
   app.get('/captures/:token', (request: Request, response: Response) => {

@@ -14,7 +14,7 @@ import { parseEditablePath, pathConversionError } from '@ograf-editor/scene-mode
 import { access, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import {
   applyAuthoringOperations,
   RevisionConflictError,
@@ -75,11 +75,13 @@ import {
   STYLE_PACKS,
   polygonBounds,
   reviewCompositionDesign,
+  finalizeDesignQaReport,
   transformBoundsPolygon,
   TRANSFORM_ANIMATION_PROPERTIES,
   TRANSITION_LOGIC_VERSION,
   valueAtSourcePath,
   type Composition,
+  type DesignQaFinding,
   type Project,
 } from '@ograf-editor/scene-model';
 import JSZip from 'jszip';
@@ -99,7 +101,7 @@ import {
   propertySchema,
   semanticLayerRoleSchema,
 } from './schemas';
-import type { AuthoringWorkspacePort, EditorBridgePort } from './ports';
+import type { AuthoringWorkspacePort, EditorBridgePort, PublishedStrip } from './ports';
 
 export interface AgentToolAnnotations {
   readOnlyHint?: boolean;
@@ -540,6 +542,76 @@ const textResult = (value: Record<string, unknown>, summary?: string) => ({
   content: [{ type: 'text' as const, text: summary ?? JSON.stringify(value, null, 2) }],
   structuredContent: value,
 });
+
+const sha256Hex = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
+const DELIVERY_SCENE_SCOPE =
+  'SHA-256 over the delivery-relevant project document with delivery-only thumbnailFrame metadata excluded. Identifies the exact scene certified/saved/exported in one editor session; it is not a source digest, build identity, or signature.';
+
+/** Shared scene identity for one delivery pair; delivery-only metadata must not change it. */
+export function deliverySceneIdentity(project: Project): {
+  algorithm: 'sha256';
+  sha256: string;
+  scope: string;
+} {
+  const scene: Partial<Project> = { ...project };
+  delete scene.thumbnailFrame;
+  return {
+    algorithm: 'sha256',
+    sha256: sha256Hex(JSON.stringify(scene)),
+    scope: DELIVERY_SCENE_SCOPE,
+  };
+}
+
+export type DeliveryArtifactKind = 'editable-master' | 'Studio-exported-package' | 'thumbnail';
+
+export interface DeliveryArtifactReceipt {
+  path: string;
+  kind: DeliveryArtifactKind;
+  sha256: string;
+  bytes: number;
+}
+
+export interface DeliveryReceipt {
+  sessionId: string;
+  revision: number;
+  sceneIdentity: { algorithm: 'sha256'; sha256: string; scope: string };
+  profile?: string;
+  artifacts: DeliveryArtifactReceipt[];
+  scope: string;
+}
+
+/** Stable-scene guard: refuse to certify/save/export a different revision than the caller verified. */
+function assertExpectedRevision(
+  workspace: AuthoringWorkspacePort,
+  sessionId: string,
+  expectedRevision: number | undefined,
+): void {
+  if (expectedRevision === undefined) return;
+  const current = workspace.get(sessionId).revision;
+  if (current !== expectedRevision)
+    throw new Error(
+      `Revision conflict: expected ${expectedRevision}, current revision is ${current}. Refusing to certify, save, or export a different scene.`,
+    );
+}
+
+function deliveryReceipt(
+  sessionId: string,
+  revision: number,
+  project: Project,
+  artifacts: DeliveryArtifactReceipt[],
+  profile?: string,
+): DeliveryReceipt {
+  return {
+    sessionId,
+    revision,
+    sceneIdentity: deliverySceneIdentity(project),
+    ...(profile ? { profile } : {}),
+    artifacts,
+    scope:
+      'Exact-bytes receipt for one verified scene revision. artifact sha256 values are computed from the bytes written by this call; no signature or freshness claim.',
+  };
+}
 
 const IMPORT_MIME_BY_EXTENSION: Record<string, string> = {
   '.png': 'image/png',
@@ -1945,6 +2017,66 @@ export function createOGrafToolRecords(
     },
   };
 
+  if (workspace.bootstrapDesignWorkspace) {
+    server.registerTool(
+      'ograf_bootstrap_workspace',
+      {
+        title: 'Bootstrap OGraf design workspace',
+        description:
+          'Create a source-locked, editable design workspace under a separate configured OGraf projects root. Requires a separately configured OGraf toolkit. Refuses existing folders. This MCP call cannot change the caller process working directory; use the returned recommendedCwd explicitly.',
+        inputSchema: {
+          name: z
+            .string()
+            .regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)
+            .refine((value) => !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(value), {
+              message: 'Workspace name cannot be a reserved Windows device name.',
+            }),
+        },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      async ({ name }) => {
+        const created = await workspace.bootstrapDesignWorkspace!(String(name));
+        const recommendedCwd = created.directory;
+        return textResult(
+          {
+            ...created,
+            recommendedCwd,
+            sourceEntrypoints: {
+              skill: join(created.sourceRoot, 'skills/ograf-authoring/SKILL.md'),
+              authoringProtocol: join(created.toolkitRoot, 'design-kit/AUTHORING_PROTOCOL.md'),
+              creativeAgentPrompt: join(created.toolkitRoot, 'design-kit/CREATIVE_AGENT_PROMPT.md'),
+              designReviewChecklist: join(
+                created.toolkitRoot,
+                'design-kit/DESIGN_REVIEW_CHECKLIST.md',
+              ),
+            },
+            nextCommands: {
+              openWorkspace: `Set-Location -LiteralPath '${recommendedCwd.replaceAll("'", "''")}'`,
+              inspectBrief: `Get-Content -LiteralPath '${join(recommendedCwd, 'BRIEF.md').replaceAll("'", "''")}'`,
+              validateFromSource: {
+                cwd: created.toolkitRoot,
+                environment: {
+                  OGRAF_PROJECTS_ROOT: created.projectsRoot,
+                  OGRAF_STUDIO_SOURCE: created.sourceRoot,
+                  OGRAF_TOOLKIT_ROOT: created.toolkitRoot,
+                },
+                argv: ['node', 'tools/run-kit.mjs', 'validate', created.designFile],
+              },
+            },
+            cwdNote:
+              'The MCP server cannot change the agent or caller working directory. The caller should switch to recommendedCwd explicitly; validation commands run from the toolkit with explicit Studio and projects bindings.',
+          },
+          `Created an unreviewed OGraf design workspace at ${created.directory}. Switch the caller to recommendedCwd before authoring.`,
+        );
+      },
+    );
+  }
+
   server.registerTool(
     'ograf_get_capabilities',
     {
@@ -2401,6 +2533,11 @@ export function createOGrafToolRecords(
             fontFamily: { type: 'string', default: 'system-ui, sans-serif' },
             fontSize: { type: 'number', default: 48, exclusiveMinimum: 0 },
             fontWeight: { type: 'number', default: 600 },
+            fontVariantNumeric: {
+              type: 'enum',
+              values: ['normal', 'tabular-nums', 'proportional-nums'],
+              default: 'normal',
+            },
             textAlign: {
               type: 'enum',
               values: ['left', 'center', 'right'],
@@ -2420,6 +2557,13 @@ export function createOGrafToolRecords(
             },
             baselineShift: { type: 'number', default: 0 },
             minFontSize: { type: 'number', minimum: 1, default: 24 },
+            overflowWrap: {
+              type: 'enum',
+              values: ['normal', 'anywhere'],
+              default: 'normal',
+              description:
+                'Emergency breaks inside long tokens when the text sizing/overflow mode permits wrapping. Does not enable wrapping for nowrap, fit-to-width, auto-size or squeeze.',
+            },
             overflowPolicy: {
               type: 'enum',
               values: ['visible', 'clip', 'ellipsis'],
@@ -4532,11 +4676,13 @@ export function createOGrafToolRecords(
     'ograf_review_design',
     {
       title: 'Review OGraf design and motion',
-      description: 'Advisory QA with IDs; includeStrip adds frames. Not certification.',
+      description:
+        'Advisory layout/type/color/motion QA with layer IDs, including the EBU R 95 broadcast preflight (title-safe, font floor, contrast, packaged fonts). stressText measures long Latin/Turkish/Arabic samples in the browser. includeStrip captures browser frames. Does not certify export.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         compositionId: z.string().optional(),
         includeStrip: z.boolean().default(false),
+        stressText: z.boolean().default(false),
         columns: z.number().int().min(1).max(12).default(3),
         maxDimension: z.number().int().min(64).max(1024).default(320),
         matte: captureMatteSchema,
@@ -4548,6 +4694,7 @@ export function createOGrafToolRecords(
       sessionId,
       compositionId,
       includeStrip,
+      stressText,
       columns,
       maxDimension,
       matte,
@@ -4558,8 +4705,69 @@ export function createOGrafToolRecords(
         (item) => item.id === (compositionId ?? snapshot.project.mainCompositionId),
       );
       if (!composition) throw new Error('Composition not found.');
-      const report = reviewCompositionDesign(composition);
-      let publishedStrip: Awaited<ReturnType<EditorBridgePort['renderStrip']>> | null = null;
+      let report = reviewCompositionDesign(composition, { project: snapshot.project });
+      let stressTextStatus: 'ran' | 'failed' | 'skipped-editor-disconnected' | null = null;
+      if (stressText) {
+        if (!bridge.health.connected) stressTextStatus = 'skipped-editor-disconnected';
+        else {
+          try {
+            const frame = firstStepFrame(composition);
+            const extra: DesignQaFinding[] = [];
+            for (const layer of composition.layers.filter(
+              (candidate) => candidate.isVisible && candidate.element.type === 'text',
+            )) {
+              for (const text of [
+                'BREAKING NEWS — REPRESENTATIVE LONG REPLACEMENT TEXT 00:00',
+                'İstanbul İzmir Şampiyonluk gündemi — العربية 1234567890',
+              ]) {
+                const measurement = await bridge.measureText({
+                  project: snapshot.project,
+                  compositionId: composition.id,
+                  layerId: layer.id,
+                  text,
+                  frame,
+                });
+                if (measurement.overflowsParent || measurement.degenerate)
+                  extra.push({
+                    id: `broadcast.stress-text.${layer.id}.${extra.length}`,
+                    severity: 'warning',
+                    category: 'typography',
+                    message: `${layer.name} ${measurement.degenerate ? 'hits its minimum font-size floor' : 'overflows its authored box'} with stress value “${text}”.`,
+                    layerIds: [layer.id],
+                    frames: [frame],
+                  });
+                if (
+                  measurement.resolvedFont.requestedFamily !==
+                  measurement.resolvedFont.resolvedFamily
+                )
+                  extra.push({
+                    id: `broadcast.stress-font.${layer.id}.${extra.length}`,
+                    severity: 'warning',
+                    category: 'typography',
+                    message: `${layer.name} requested ${measurement.resolvedFont.requestedFamily} but resolved to ${measurement.resolvedFont.resolvedFamily}.`,
+                    layerIds: [layer.id],
+                    frames: [frame],
+                  });
+              }
+            }
+            report = finalizeDesignQaReport(report, extra);
+            stressTextStatus = 'ran';
+          } catch (error) {
+            report = finalizeDesignQaReport(report, [
+              {
+                id: 'broadcast.stress-text.failed',
+                severity: 'warning',
+                category: 'typography',
+                message: `Browser text stress test failed: ${error instanceof Error ? error.message : String(error)}`,
+                layerIds: [],
+                frames: [],
+              },
+            ]);
+            stressTextStatus = 'failed';
+          }
+        }
+      }
+      let publishedStrip: PublishedStrip | null = null;
       if (includeStrip) {
         publishedStrip = await bridge.renderStrip({
           project: snapshot.project,
@@ -4582,6 +4790,7 @@ export function createOGrafToolRecords(
         revision: snapshot.revision,
         compositionId: composition.id,
         ...report,
+        ...(stressText ? { stressText: stressTextStatus } : {}),
         strip: stripMetadata,
       };
       const content: Array<
@@ -5078,13 +5287,27 @@ export function createOGrafToolRecords(
       description: 'Certify project/manifest/package/module/lifecycle in the editor.',
       inputSchema: {
         sessionId: z.string().default('editor'),
+        expectedRevision: z.number().int().nonnegative().optional(),
         profile: z.enum(['realtime', 'non-realtime', 'dual']).optional(),
       },
       annotations: readOnly,
     },
-    async ({ sessionId, profile }) => {
+    async ({ sessionId, expectedRevision, profile }) => {
+      assertExpectedRevision(workspace, sessionId, expectedRevision);
+      const snapshot = workspace.get(sessionId).snapshot();
       const { certification } = await certifiedArtifacts(workspace, bridge, sessionId, profile);
-      return textResult({ sessionId, profile: profile ?? 'project-declared', certification });
+      return textResult({
+        sessionId,
+        profile: profile ?? 'project-declared',
+        certification,
+        deliveryReceipt: deliveryReceipt(
+          sessionId,
+          snapshot.revision,
+          snapshot.project,
+          [],
+          profile,
+        ),
+      });
     },
   );
 
@@ -5099,12 +5322,14 @@ export function createOGrafToolRecords(
         confirm: z.literal(true),
         overwrite: z.boolean().default(false),
         thumbnailFrame: z.number().int().nonnegative().nullable().optional(),
+        expectedRevision: z.number().int().nonnegative().optional(),
       },
       annotations: mutation,
     },
-    async ({ sessionId, path, overwrite, thumbnailFrame }) => {
+    async ({ sessionId, path, overwrite, thumbnailFrame, expectedRevision }) => {
       if (extname(path).toLowerCase() !== PROJECT_SOURCE_EXTENSION)
         throw new Error(`Project path must end in ${PROJECT_SOURCE_EXTENSION}.`);
+      assertExpectedRevision(workspace, sessionId, expectedRevision);
       const target = workspace.resolveAllowedPath(path);
       const snapshot = workspace.get(sessionId).snapshot();
       const project = snapshot.project;
@@ -5135,10 +5360,12 @@ export function createOGrafToolRecords(
         maxDimension: THUMBNAIL_MAX_DIMENSION,
         matte: 'transparent',
       });
+      const sourceJson = `${JSON.stringify(project, null, 2)}\n`;
+      const thumbnailBytes = Buffer.from(thumbnail.data, 'base64');
       await writeTemplateFiles(
         [
-          { path: target, data: `${JSON.stringify(project, null, 2)}\n` },
-          { path: thumbnailPath, data: Buffer.from(thumbnail.data, 'base64') },
+          { path: target, data: sourceJson },
+          { path: thumbnailPath, data: thumbnailBytes },
         ],
         overwrite,
       );
@@ -5150,6 +5377,26 @@ export function createOGrafToolRecords(
           thumbnailFrame: frame,
           revision: snapshot.revision,
           certification,
+          deliveryReceipt: deliveryReceipt(
+            sessionId,
+            snapshot.revision,
+            project,
+            [
+              {
+                path: target,
+                kind: 'editable-master',
+                sha256: sha256Hex(sourceJson),
+                bytes: Buffer.byteLength(sourceJson),
+              },
+              {
+                path: thumbnailPath,
+                kind: 'thumbnail',
+                sha256: sha256Hex(thumbnailBytes),
+                bytes: thumbnailBytes.length,
+              },
+            ],
+            undefined,
+          ),
         },
         `Certified and saved ${target} with ${thumbnailPath} (frame ${frame})`,
       );
@@ -5168,12 +5415,15 @@ export function createOGrafToolRecords(
         overwrite: z.boolean().default(false),
         profile: z.enum(['realtime', 'non-realtime', 'dual']).default('dual'),
         thumbnailFrame: z.number().int().nonnegative().nullable().optional(),
+        expectedRevision: z.number().int().nonnegative().optional(),
       },
       annotations: mutation,
     },
-    async ({ sessionId, path, overwrite, profile, thumbnailFrame }) => {
+    async ({ sessionId, path, overwrite, profile, thumbnailFrame, expectedRevision }) => {
       if (!path.toLowerCase().endsWith('.ograf.zip'))
         throw new Error('Package path must end in .ograf.zip.');
+      assertExpectedRevision(workspace, sessionId, expectedRevision);
+      const snapshot = workspace.get(sessionId).snapshot();
       const {
         artifacts,
         certification,
@@ -5189,7 +5439,27 @@ export function createOGrafToolRecords(
       const target = workspace.resolveAllowedPath(path);
       await atomicWrite(target, output, overwrite);
       return textResult(
-        { sessionId, path: target, profile, certification, thumbnailFrame: renderedFrame },
+        {
+          sessionId,
+          path: target,
+          profile,
+          certification,
+          thumbnailFrame: renderedFrame,
+          deliveryReceipt: deliveryReceipt(
+            sessionId,
+            snapshot.revision,
+            snapshot.project,
+            [
+              {
+                path: target,
+                kind: 'Studio-exported-package',
+                sha256: sha256Hex(output),
+                bytes: output.length,
+              },
+            ],
+            profile,
+          ),
+        },
         `Certified and exported ${target}`,
       );
     },

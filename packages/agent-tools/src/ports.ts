@@ -192,4 +192,12 @@ export interface AuthoringWorkspacePort {
   delete(sessionId: string): void;
   open(sessionId: string, inputPath: string): Promise<AuthoringSession>;
   resolveAllowedPath(input: string): string;
+  bootstrapDesignWorkspace?(name: string): Promise<{
+    directory: string;
+    designFile: string;
+    sourceRoot: string;
+    toolkitRoot: string;
+    projectsRoot: string;
+    status: 'UNREVIEWED_STARTER';
+  }>;
 }
