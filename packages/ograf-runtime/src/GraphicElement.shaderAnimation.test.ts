@@ -1,3 +1,4 @@
+import { MediaCueRuntime } from './mediaCueRuntime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompiledGraphicDescriptor, ScheduledAction } from '@ograf-editor/ograf-types';
 import {
@@ -7,6 +8,7 @@ import {
   createLayerEffects,
   createLayerLoopClip,
   createMediaPaint,
+  createMediaCue,
   createRectangleLayer,
   createShaderPaint,
   createTextElement,
@@ -955,6 +957,73 @@ describe('realtime Media paint playback', () => {
 });
 
 describe('custom-action clips', () => {
+  it('routes a data rule take-media source override and ignores a missing cue', async () => {
+    const take = vi.spyOn(MediaCueRuntime.prototype, 'take').mockResolvedValue(undefined);
+    try {
+      class Graphic extends GraphicElement {
+        static descriptor = (() => {
+          const result = descriptor();
+          result.mediaCues = [
+            createMediaCue({
+              id: 'rule-cue',
+              activeSourceId: 'default-source',
+              trigger: { type: 'manual' },
+              sources: [
+                {
+                  id: 'default-source',
+                  name: 'Default',
+                  kind: 'clip',
+                  mediaType: 'audio',
+                  src: 'data:audio/wav;base64,AA==',
+                },
+                {
+                  id: 'alternate-source',
+                  name: 'Alternate',
+                  kind: 'clip',
+                  mediaType: 'audio',
+                  src: 'data:audio/wav;base64,AQ==',
+                },
+              ],
+            }),
+          ];
+          result.layers[0]!.visualRules = [
+            {
+              id: 'take-rule',
+              name: 'Take alternate',
+              enabled: true,
+              dataKey: 'gain',
+              sourcePath: [],
+              operator: 'changed',
+              actions: [
+                { type: 'take-media', cueId: 'rule-cue', sourceId: 'alternate-source' },
+                { type: 'take-media', cueId: 'missing-cue', sourceId: 'alternate-source' },
+              ],
+            },
+          ];
+          return result;
+        })();
+      }
+      const graphic = new Graphic();
+      graphic.connectedCallback();
+      expect(
+        await graphic.load({
+          renderType: 'realtime',
+          renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+          data: { gain: 0.5, count: 3 },
+        }),
+      ).toMatchObject({ statusCode: 200 });
+      take.mockClear();
+      expect(await graphic.updateAction({ data: { gain: 1 }, skipAnimation: true })).toMatchObject({
+        statusCode: 200,
+      });
+      expect(take).toHaveBeenCalledTimes(1);
+      expect(take).toHaveBeenCalledWith('rule-cue', 'alternate-source', expect.any(Number));
+      await graphic.dispose();
+    } finally {
+      take.mockRestore();
+    }
+  });
+
   it('applies payload data, plays the authored clip, and settles automatically', async () => {
     vi.useFakeTimers();
     try {
@@ -967,7 +1036,7 @@ describe('custom-action clips', () => {
         await graphic.load({
           renderType: 'realtime',
           renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
-          data: { gain: 0.5, count: 3 },
+          data: { gain: 0.5, count: 7 },
         }),
       ).toMatchObject({ statusCode: 200 });
 
@@ -985,7 +1054,8 @@ describe('custom-action clips', () => {
           ([, element]) =>
             element.type === 'rectangle' &&
             element.fill.type === 'shader' &&
-            element.fill.parameters.gain === 1.25,
+            element.fill.parameters.gain === 1.25 &&
+            element.fill.parameters.count === 7,
         ),
       ).toBe(true);
 

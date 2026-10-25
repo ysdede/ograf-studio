@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { textLayoutFitsBox } from './textLayout';
 import {
   applyTextStrokeStyle,
   calculateTextSqueezeScale,
@@ -42,80 +43,45 @@ describe('text stroke rendering', () => {
 });
 
 describe('text fitting', () => {
-  it('uses two browser measurements when live text already fits at its authored size', () => {
-    const fits = vi.fn((fontSize: number) => fontSize <= 80);
-    expect(
-      findFittedFontSize({ mode: 'shrink-to-fit', authoredFontSize: 80, minFontSize: 40, fits }),
-    ).toEqual({ fontSize: 79.9, ratio: 79.9 / 80, degenerate: false });
-    expect(fits.mock.calls).toEqual([[40], [80]]);
-  });
-
-  it('keeps the one-decimal font-size contract on the authored-size fast path', () => {
+  it('keeps an already fitting authored size with one layout probe', () => {
     const fits = vi.fn(() => true);
-    const result = findFittedFontSize({
-      mode: 'shrink-to-fit',
-      authoredFontSize: 32.37,
-      minFontSize: 12,
-      fits,
-    });
-    expect(result).toEqual({ fontSize: 32.3, ratio: 32.3 / 32.37, degenerate: false });
-    expect(fits.mock.calls).toEqual([[12], [32.37]]);
-  });
-
-  it('retains the binary-search result when authored text overflows', () => {
-    const fits = vi.fn((fontSize: number) => fontSize <= 52.35);
-    const result = findFittedFontSize({
-      mode: 'shrink-to-fit',
-      authoredFontSize: 80,
-      minFontSize: 40,
-      fits,
-    });
-    expect(result).toEqual({ fontSize: 52.3, ratio: 52.3 / 80, degenerate: false });
-    expect(fits.mock.calls[0]).toEqual([40]);
-    expect(fits.mock.calls[1]).toEqual([80]);
-    expect(fits).toHaveBeenCalledTimes(18);
-  });
-
-  it('keeps overflow at the legibility floor visible to validation', () => {
-    const fits = vi.fn(() => false);
     expect(
-      findFittedFontSize({ mode: 'shrink-to-fit', authoredFontSize: 40, minFontSize: 20, fits }),
-    ).toEqual({ fontSize: 20, ratio: 0.5, degenerate: true });
-    expect(fits.mock.calls).toEqual([[20]]);
+      findFittedFontSize({
+        mode: 'shrink-to-fit',
+        authoredFontSize: 32.37,
+        minFontSize: 12,
+        fits,
+      }),
+    ).toEqual({ fontSize: 32.37, ratio: 1, degenerate: false });
+    expect(fits).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    [28, 12, 28],
-    [80, 40, 100],
-    [32.37, 12.15, 100],
-    [80, 100, 100],
-    [0.5, 12, 1],
-    [80, 40, 52.35],
-    [40, 20, 0],
-  ])(
-    'preserves legacy quantized pixels for authored %s, floor %s and limit %s',
-    (authoredFontSize, minFontSize, limit) => {
-      const fits = (size: number) => size <= limit;
-      const authored = Math.max(0.1, authoredFontSize);
-      const floor = Math.min(authored, Math.max(1, minFontSize));
-      let lower = floor;
-      if (fits(floor) && lower !== authored) {
-        // Keep the complete legacy search for both fitting and genuinely overflowing input.
-        let upper = authored;
-        lower = floor;
-        for (let step = 0; step < 16; step++) {
-          const candidate = (lower + upper) / 2;
-          if (fits(candidate)) lower = candidate;
-          else upper = candidate;
-        }
-      }
-      const fontSize = Math.max(0.1, Math.floor(lower * 10) / 10);
-      const expected = { fontSize, ratio: fontSize / authored, degenerate: !fits(floor) };
-      expect(
-        findFittedFontSize({ mode: 'shrink-to-fit', authoredFontSize, minFontSize, fits }),
-      ).toEqual(expected);
-    },
-  );
+  it('returns a strictly contained fit after font-size quantization', () => {
+    // Model a browser layout quantum at the last fitting font size.
+    const fits = (size: number) =>
+      textLayoutFitsBox(
+        {
+          left: 0,
+          top: 0,
+          right: Math.ceil(size * 2 * 64) / 64,
+          bottom: 30,
+          width: Math.ceil(size * 2 * 64) / 64,
+          height: 30,
+          lines: 1,
+        },
+        100,
+        30,
+      );
+    const result = findFittedFontSize({
+      mode: 'fit-to-width',
+      authoredFontSize: 48,
+      minFontSize: 24,
+      fits,
+    });
+    expect(result.degenerate).toBe(false);
+    expect(result.fontSize).toBeLessThanOrEqual(50);
+    expect(fits(result.fontSize)).toBe(true);
+  });
 
   it('keeps shrink-to-fit below the authored size and above its legibility floor', () => {
     const result = findFittedFontSize({
@@ -130,6 +96,27 @@ describe('text fitting', () => {
     expect(result.degenerate).toBe(false);
   });
 
+  it('preserves the authored shrink-to-fit ceiling exactly when it fits', () => {
+    const result = findFittedFontSize({
+      mode: 'shrink-to-fit',
+      authoredFontSize: 52,
+      minFontSize: 30,
+      fits: (fontSize) => fontSize <= 52,
+    });
+
+    expect(result).toEqual({ fontSize: 52, ratio: 1, degenerate: false });
+  });
+
+  it('preserves a fractional authored shrink-to-fit size when it fits', () => {
+    const result = findFittedFontSize({
+      mode: 'shrink-to-fit',
+      authoredFontSize: 52.05,
+      minFontSize: 30,
+      fits: (fontSize) => fontSize <= 52.05,
+    });
+
+    expect(result).toEqual({ fontSize: 52.05, ratio: 1, degenerate: false });
+  });
   it('allows fit-to-width to grow beyond the authored size and fill the limiting axis', () => {
     const result = findFittedFontSize({
       mode: 'fit-to-width',
@@ -152,6 +139,43 @@ describe('text fitting', () => {
         fits: () => false,
       }),
     ).toEqual({ fontSize: 0.1, ratio: 0.1 / 48, degenerate: true });
+  });
+});
+
+describe('fit-to-width measurable search boundary', () => {
+  it('finds a real fit when the fractional search floor has no glyph geometry', () => {
+    const result = findFittedFontSize({
+      mode: 'fit-to-width',
+      authoredFontSize: 48,
+      minFontSize: 18,
+      fits: (size) => size >= 1 && size <= 37.65,
+      measurable: (size) => size >= 1,
+    });
+    expect(result).toEqual({ fontSize: 37.6, ratio: 37.6 / 48, degenerate: false });
+  });
+  it('does not skip a narrow feasible interval above the measurable threshold', () => {
+    const fits = (size: number) => size >= 0.5 && size <= 0.6;
+    const result = findFittedFontSize({
+      mode: 'fit-to-width',
+      authoredFontSize: 48,
+      minFontSize: 18,
+      fits,
+      measurable: (size) => size >= 0.5,
+    });
+    expect(fits(result.fontSize)).toBe(true);
+    expect(result.degenerate).toBe(false);
+  });
+  it('keeps the validated subpixel boundary when decimal rounding loses glyph geometry', () => {
+    const result = findFittedFontSize({
+      mode: 'fit-to-width',
+      authoredFontSize: 1.55,
+      minFontSize: 1,
+      fits: (size) => size >= 1.51 && size <= 1.55,
+      measurable: (size) => size >= 1.51,
+    });
+    expect(result.fontSize).toBe(1.55);
+    expect(result.degenerate).toBe(false);
+    expect(result.fontSize >= 1.51 && result.fontSize <= 1.55).toBe(true);
   });
 });
 

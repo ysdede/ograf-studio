@@ -1,4 +1,10 @@
 import {
+  createFullTextLayoutProbe,
+  textLayoutFitsBox,
+  type FullTextLayoutProbe,
+} from './textLayout';
+import { fontFamilyToCss } from './fontFamily';
+import {
   editablePathBounds,
   getPaintAtFrame,
   pathStretchSlices,
@@ -71,11 +77,12 @@ import {
   type RuntimeRendererPluginSnapshot,
 } from './chartRendering';
 import {
+  mountTextAnimationContent,
+  mountStaticTextRuns,
+  renderTextAnimationAtFrame,
   applyTextAnimationGradient,
   measureTextAnimationLayout,
-  mountTextAnimationContent,
   refreshTextAnimationGradient,
-  renderTextAnimationAtFrame,
   setTextAnimationPrevious,
 } from './textAnimationRendering';
 import { normalizeTextAnimation } from '@ograf-editor/scene-model';
@@ -107,7 +114,7 @@ interface MountedTextFit {
   observer?: ResizeObserver;
   fontSet?: FontFaceSet;
   onFontsLoaded?: () => void;
-  probe?: HTMLElement;
+  probe?: FullTextLayoutProbe;
   inputs?: {
     width: number;
     height: number;
@@ -451,26 +458,41 @@ export function findFittedFontSize(options: {
   authoredFontSize: number;
   minFontSize: number;
   fits: (fontSize: number) => boolean;
+  measurable?: (fontSize: number) => boolean;
 }): FittedFontSizeResult {
   const authored = Math.max(0.1, options.authoredFontSize);
   const floor =
     options.mode === 'shrink-to-fit' ? Math.min(authored, Math.max(1, options.minFontSize)) : 0.1;
   const rounded = (value: number) => Math.max(0.1, Math.floor(value * 10) / 10);
-  if (!options.fits(floor)) {
-    const fontSize = rounded(floor);
-    return { fontSize, ratio: fontSize / authored, degenerate: true };
-  }
-  // Most live labels and prices already fit at their designed size. Each probe can force
-  // browser layout. Preserve the original 16-step quantization with arithmetic alone when
-  // both bounds fit, including its just-below-authored result at exact decimal boundaries.
-  if (options.mode === 'shrink-to-fit' && authored > floor && options.fits(authored)) {
-    let fitted = floor;
-    for (let iteration = 0; iteration < 16; iteration++) fitted = (fitted + authored) / 2;
-    const fontSize = rounded(fitted);
-    return { fontSize, ratio: fontSize / authored, degenerate: false };
+  // Shrink-to-fit cannot grow past the authored size. Preserve that exact ceiling when it already fits;
+  // binary-searching it needlessly steps down by the output quantization unit (0.1 px).
+  if (options.mode === 'shrink-to-fit' && options.fits(authored))
+    return { fontSize: authored, ratio: 1, degenerate: false };
+  let lower = floor;
+  if (!options.fits(lower)) {
+    // Fractional CSS font sizes can have no Range geometry. Find a measurable
+    // lower search bound before assuming that no larger fit can exist.
+    if (
+      options.mode === 'fit-to-width' &&
+      options.measurable &&
+      !options.measurable(floor) &&
+      options.measurable(authored)
+    ) {
+      let absent = floor;
+      let present = authored;
+      for (let iteration = 0; iteration < 16; iteration++) {
+        const candidate = (absent + present) / 2;
+        if (options.measurable(candidate)) present = candidate;
+        else absent = candidate;
+      }
+      if (options.fits(present)) lower = present;
+    }
+    if (lower === floor) {
+      const fontSize = rounded(floor);
+      return { fontSize, ratio: fontSize / authored, degenerate: true };
+    }
   }
 
-  let lower = floor;
   let upper = Math.max(floor, authored);
   if (options.mode === 'fit-to-width' && options.fits(upper)) {
     lower = upper;
@@ -494,8 +516,10 @@ export function findFittedFontSize(options: {
       else upper = candidate;
     }
   }
-  const fontSize = rounded(lower);
-  return { fontSize, ratio: fontSize / authored, degenerate: false };
+  const roundedSize = rounded(lower);
+  // Keep the validated subpixel boundary if quantizing down loses its glyph geometry.
+  const fontSize = options.fits(roundedSize) ? roundedSize : lower;
+  return { fontSize, ratio: fontSize / authored, degenerate: !options.fits(fontSize) };
 }
 
 /** Disconnects text-fitting observation before a renderer discards a content host. */
@@ -746,9 +770,10 @@ export function renderElementContent(
           rememberPaint(container, fill);
         }
         applyTextStrokeStyle(content.style, element.strokeColor, element.strokeWidth);
-        content.style.fontFamily = element.fontFamily;
+        content.style.fontFamily = fontFamilyToCss(element.fontFamily);
         content.style.fontSize = `${element.fontSize}px`;
         content.style.fontWeight = String(element.fontWeight);
+        content.style.fontVariantNumeric = element.fontVariantNumeric ?? 'normal';
         content.style.textAlign = element.textAlign;
         content.style.letterSpacing = `${element.letterSpacing}px`;
         content.style.textTransform = element.textTransform;
@@ -765,6 +790,7 @@ export function renderElementContent(
               ? 'flex-end'
               : 'flex-start';
         content.style.transform = squeeze ? 'none' : `translateY(${element.baselineShift}px)`;
+        content.style.overflowWrap = element.overflowWrap ?? 'normal';
         content.style.whiteSpace =
           element.autoFit === 'auto-size' ||
           element.autoFit === 'fit-to-width' ||
@@ -805,25 +831,8 @@ export function renderElementContent(
         }
         if (normalizeTextAnimation(element.textAnimation).type !== 'none') {
           mountTextAnimationContent(content, element);
-        } else if (element.runs.length > 0) {
-          // The outer column flexbox owns vertical alignment. Keep all styled runs in one
-          // inline formatting context so a color/font boundary does not become a new row.
-          const flow = document.createElement('span');
-          flow.dataset.ografRichTextFlow = 'true';
-          flow.style.display = 'block';
-          flow.style.width = '100%';
-          flow.style.flexShrink = '0';
-          for (const run of element.runs) {
-            const span = document.createElement('span');
-            span.textContent = run.text;
-            span.style.fontSize = 'inherit';
-            if (run.color) span.style.color = run.color;
-            if (run.fontWeight !== undefined) span.style.fontWeight = String(run.fontWeight);
-            if (run.fontStyle) span.style.fontStyle = run.fontStyle;
-            if (run.fontFamily) span.style.fontFamily = run.fontFamily;
-            flow.appendChild(span);
-          }
-          content.appendChild(flow);
+        } else if (element.runs.length > 0 || (!squeeze && element.overflowPolicy === 'ellipsis')) {
+          mountStaticTextRuns(content, element);
         } else content.textContent = element.content;
         container.appendChild(content);
         if (isGradientPaint(fill)) applyTextAnimationGradient(content, paintToCss(fill));
@@ -840,27 +849,12 @@ export function renderElementContent(
         ) {
           const fitMode = element.autoFit;
           const mounted: MountedTextFit = {};
-          if (fitMode === 'fit-to-width') {
-            const probe = content.cloneNode(true) as HTMLElement;
-            // Font fitting uses the completed layout, independent of the sampled entrance frame.
-            for (const glyph of probe.querySelectorAll<HTMLElement>(
-              '[data-ograf-text-segment], [data-ograf-text-segment-inner]',
-            )) {
-              glyph.style.transform = 'none';
-              glyph.style.filter = 'none';
-            }
-            Object.assign(probe.style, {
-              position: 'fixed',
-              left: '-100000px',
-              top: '0',
-              visibility: 'hidden',
-              pointerEvents: 'none',
-              transform: 'none',
-              zIndex: '-1',
-            });
-            (document.body ?? document.documentElement).appendChild(probe);
-            mounted.probe = probe;
-          }
+          mounted.probe = createFullTextLayoutProbe(
+            content,
+            container.clientWidth,
+            container.clientHeight,
+            fitMode === 'squeeze',
+          );
           const fit = () => {
             if (textFitCallbacks.get(container) !== fit) return;
             const boxWidth = container.clientWidth,
@@ -901,17 +895,18 @@ export function renderElementContent(
               mounted.inputs = inputs;
               return;
             }
+            const probe = mounted.probe!;
+            probe.resize(container.clientWidth, container.clientHeight);
+            probe.content.style.webkitTextStrokeWidth = content.style.webkitTextStrokeWidth;
             if (fitMode === 'squeeze') {
-              content.style.transform = 'none';
-              const result = measureTextAnimationLayout(content, () =>
-                calculateTextSqueezeScale({
-                  boxWidth,
-                  boxHeight,
-                  naturalWidth: content.scrollWidth + strokeExpansion,
-                  naturalHeight: content.scrollHeight + strokeExpansion,
-                }),
-              );
-              content.style.transform = `scale(${result.scaleX}, ${result.scaleY}) translateY(${element.baselineShift}px)`;
+              const bounds = measureTextAnimationLayout(probe.content, () => probe.measure());
+              const result = calculateTextSqueezeScale({
+                boxWidth: container.clientWidth,
+                boxHeight: container.clientHeight,
+                naturalWidth: bounds.width + strokeExpansion,
+                naturalHeight: bounds.height + strokeExpansion,
+              });
+              content.style.transform = `scale(${result.scaleX}, ${result.scaleY}) translate(${-bounds.left + strokeExpansion / 2}px, ${-bounds.top + strokeExpansion / 2 + element.baselineShift}px)`;
               content.dataset.ografAppliedFontSize = String(element.fontSize);
               content.dataset.ografFitRatio = String(Math.min(result.scaleX, result.scaleY));
               content.dataset.ografFitDegenerate = String(result.degenerate);
@@ -921,47 +916,68 @@ export function renderElementContent(
               refreshTextAnimationGradient(content);
               return;
             }
-            const fits = (fontSize: number) => {
-              if (fitMode === 'shrink-to-fit') {
-                content.style.fontSize = `${fontSize}px`;
-                return (
-                  content.scrollWidth + strokeExpansion <= boxWidth + 0.5 &&
-                  content.scrollHeight + strokeExpansion <= boxHeight + 0.5
-                );
+            // Stroke is centered on glyph edges. Reserve its inset instead of clipping it at x=0.
+            content.style.padding = `${strokeExpansion / 2}px`;
+            probe.content.style.padding = content.style.padding;
+            const boundsAtSize = (fontSize: number) => {
+              probe.content.style.fontSize = `${fontSize}px`;
+              probe.content.style.padding = `${strokeExpansion / 2}px`;
+              let bounds = measureTextAnimationLayout(probe.content, () => probe.measure());
+              if (fitMode === 'fit-to-width' && bounds.height > 0) {
+                // A proportional line box can be shorter than the font's ascent/descent.
+                // Reserve that overhang inside the clipping box, preserving baselineShift.
+                if (element.verticalAlign === 'top') {
+                  const overhang = Math.max(
+                    0,
+                    strokeExpansion / 2 - (bounds.top - element.baselineShift),
+                  );
+                  probe.content.style.paddingTop = `${strokeExpansion / 2 + overhang}px`;
+                } else if (element.verticalAlign === 'bottom') {
+                  const overhang = Math.max(
+                    0,
+                    bounds.bottom -
+                      element.baselineShift -
+                      (container.clientHeight - strokeExpansion / 2),
+                  );
+                  probe.content.style.paddingBottom = `${strokeExpansion / 2 + overhang}px`;
+                }
+                bounds = measureTextAnimationLayout(probe.content, () => probe.measure());
               }
-              const probe = mounted.probe;
-              if (!probe) return false;
-              probe.style.width = `${boxWidth}px`;
-              probe.style.height = `${boxHeight}px`;
-              probe.style.fontSize = `${fontSize}px`;
-              probe.style.webkitTextStrokeWidth = content.style.webkitTextStrokeWidth;
-              const range = document.createRange();
-              const bounds = measureTextAnimationLayout(probe, () => {
-                range.selectNodeContents(probe);
-                return range.getBoundingClientRect();
-              });
-              range.detach();
-              const availableHeight = Math.max(0, boxHeight - Math.abs(element.baselineShift));
+              return bounds;
+            };
+            const measurable = (fontSize: number) => {
+              const bounds = boundsAtSize(fontSize);
+              return bounds.width > 0 && bounds.height > 0;
+            };
+            const fits = (fontSize: number) => {
+              const bounds = boundsAtSize(fontSize);
               return (
-                bounds.width + strokeExpansion <= boxWidth + 0.5 &&
-                bounds.height + strokeExpansion <= availableHeight + 0.5
+                bounds.width > 0 &&
+                bounds.height > 0 &&
+                textLayoutFitsBox(
+                  bounds,
+                  container.clientWidth,
+                  container.clientHeight,
+                  strokeExpansion,
+                )
               );
             };
-            const result = measureTextAnimationLayout(content, () =>
-              findFittedFontSize({
-                mode: fitMode,
-                authoredFontSize: element.fontSize,
-                minFontSize: element.minFontSize,
-                fits,
-              }),
-            );
+            const result = findFittedFontSize({
+              mode: fitMode,
+              authoredFontSize: element.fontSize,
+              minFontSize: element.minFontSize,
+              fits,
+              measurable,
+            });
+            const finalFits = fits(result.fontSize);
+            content.style.padding = probe.content.style.padding;
             content.style.fontSize = `${result.fontSize}px`;
             content.dataset.ografAppliedFontSize = String(result.fontSize);
             content.dataset.ografFitRatio = String(result.ratio);
-            content.dataset.ografFitDegenerate = String(result.degenerate);
+            content.dataset.ografFitDegenerate = String(result.degenerate || !finalFits);
             if (fitMode === 'shrink-to-fit') {
               content.dataset.ografShrinkRatio = String(result.ratio);
-              content.dataset.ografShrinkDegenerate = String(result.degenerate);
+              content.dataset.ografShrinkDegenerate = String(result.degenerate || !finalFits);
             }
             mounted.inputs = inputs;
             refreshTextAnimationGradient(content);

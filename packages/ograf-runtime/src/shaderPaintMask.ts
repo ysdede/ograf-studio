@@ -6,6 +6,9 @@ import {
   sourceCropPixels,
   type Element,
   type TextElement,
+  getElementShaderPaints,
+  getElementMediaPaint,
+  normalizeTextAnimation,
 } from '@ograf-editor/scene-model';
 
 export interface ShaderPaintMask {
@@ -171,6 +174,7 @@ const TEXT_LAYOUT_PROPERTIES = [
   'font-kerning',
   'letter-spacing',
   'word-spacing',
+  'overflow-wrap',
   'line-height',
   'text-transform',
   'direction',
@@ -478,6 +482,26 @@ export function createShaderPaintMask(
   size: Size,
   options: ShaderPaintMaskOptions = {},
 ): ShaderPaintMask {
+  if (
+    element.type === 'text' &&
+    element.overflowWrap === 'anywhere' &&
+    (element.runs.length > 0 || normalizeTextAnimation(element.textAnimation).type !== 'none') &&
+    (getElementShaderPaints(element).length > 0 || getElementMediaPaint(element))
+  ) {
+    throw new Error(
+      'Cannot use emergency wrapping with nested Canvas text (rich runs or animation); use plain static text or normal wrapping.',
+    );
+  }
+  if (
+    element.type === 'text' &&
+    element.fontVariantNumeric !== undefined &&
+    element.fontVariantNumeric !== 'normal' &&
+    (getElementShaderPaints(element).length > 0 || getElementMediaPaint(element))
+  ) {
+    throw new Error(
+      `Canvas text masks for shader/media paint cannot preserve fontVariantNumeric "${element.fontVariantNumeric}"; use normal or omit fontVariantNumeric.`,
+    );
+  }
   if (options.slot === 'stroke' && element.type !== 'text') {
     throw new Error('Shader stroke alpha is currently supported only for native text.');
   }

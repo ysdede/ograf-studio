@@ -1,3 +1,9 @@
+export {
+  createFullTextLayoutProbe,
+  measureTextLayout,
+  textLayoutFitsBox,
+  type TextLayoutBounds,
+} from './textLayout';
 import type { CompiledGraphicDescriptor } from '@ograf-editor/ograf-types';
 import { GraphicElement } from './GraphicElement';
 

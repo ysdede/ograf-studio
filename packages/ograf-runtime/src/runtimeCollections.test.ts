@@ -13,7 +13,7 @@ import {
   isRuntimeCollectionLayerActive,
   runtimeCollectionItemSelection,
 } from './runtimeCollections';
-import { resolveBoundElement } from './renderElement';
+import { resolveBoundElement, resolveBoundEffects } from './renderElement';
 
 describe('runtime collection expansion', () => {
   it('creates bounded item-major layers with remapped clipping, paths, and offsets', () => {
@@ -117,50 +117,68 @@ describe('runtime collection expansion', () => {
     );
   });
 
-  it('sorts, paginates, and retains stable item keys while resolving bindings', () => {
-    const project = createProject();
-    const composition = project.compositions[0]!;
-    const field = createFieldDefinition('array', {
-      key: 'leaderboard',
-      items: createFieldDefinition('object', {
-        key: 'item',
-        properties: [
-          createFieldDefinition('text', { key: 'id' }),
-          createFieldDefinition('text', { key: 'name' }),
-          createFieldDefinition('integer', { key: 'score' }),
+  it.each([
+    { page: 1, pageSize: 1, slotIndex: 0, index: 2, id: 'c', name: 'Cy', color: '#0000ff' },
+    { page: 0, pageSize: 2, slotIndex: 0, index: 1, id: 'b', name: 'Bea', color: '#00ff00' },
+    { page: 0, pageSize: 2, slotIndex: 1, index: 2, id: 'c', name: 'Cy', color: '#0000ff' },
+  ])(
+    'keeps text and effect bindings on the same sorted row (page $page, slot $slotIndex)',
+    (sample) => {
+      const project = createProject();
+      const composition = project.compositions[0]!;
+      const field = createFieldDefinition('array', {
+        key: 'leaderboard',
+        items: createFieldDefinition('object', {
+          key: 'item',
+          properties: [
+            createFieldDefinition('text', { key: 'id' }),
+            createFieldDefinition('text', { key: 'name' }),
+            createFieldDefinition('integer', { key: 'score' }),
+            createFieldDefinition('color', { key: 'shadow' }),
+          ],
+        }),
+      });
+      const label = createLayerOfKind('text');
+      label.groupId = 'item';
+      label.bindings = [
+        { fieldId: field.id, targetProperty: 'content', sourcePath: ['name'] },
+        { fieldId: field.id, targetProperty: 'dropShadowColor', sourcePath: ['shadow'] },
+      ];
+      label.effects.dropShadowEnabled = true;
+      composition.layers = [label];
+      composition.dataFields = [field];
+      composition.runtimeCollections = [
+        {
+          id: 'ranking',
+          name: 'Ranking',
+          fieldId: field.id,
+          prototypeLayerIds: [label.id],
+          offsetPerItem: { x: 0, y: 40 },
+          capacity: 2,
+          overflow: 'truncate',
+          itemKeyPath: ['id'],
+          sortPath: ['score'],
+          sortDirection: 'descending',
+          pageSize: sample.pageSize,
+          page: sample.page,
+        },
+      ];
+      const slot = expandRuntimeCollections(compileDescriptor(composition)).layers[
+        sample.slotIndex
+      ]!;
+      const data = {
+        leaderboard: [
+          { id: 'a', name: 'Ada', score: 5, shadow: '#ff0000' },
+          { id: 'b', name: 'Bea', score: 9, shadow: '#00ff00' },
+          { id: 'c', name: 'Cy', score: 7, shadow: '#0000ff' },
         ],
-      }),
-    });
-    const label = createLayerOfKind('text');
-    label.groupId = 'item';
-    label.bindings = [{ fieldId: field.id, targetProperty: 'content', sourcePath: ['name'] }];
-    composition.layers = [label];
-    composition.dataFields = [field];
-    composition.runtimeCollections = [
-      {
-        id: 'ranking',
-        name: 'Ranking',
-        fieldId: field.id,
-        prototypeLayerIds: [label.id],
-        offsetPerItem: { x: 0, y: 40 },
-        capacity: 2,
-        overflow: 'truncate',
-        itemKeyPath: ['id'],
-        sortPath: ['score'],
-        sortDirection: 'descending',
-        pageSize: 1,
-        page: 1,
-      },
-    ];
-    const [slot] = expandRuntimeCollections(compileDescriptor(composition)).layers;
-    const data = {
-      leaderboard: [
-        { id: 'a', name: 'Ada', score: 5 },
-        { id: 'b', name: 'Bea', score: 9 },
-        { id: 'c', name: 'Cy', score: 7 },
-      ],
-    };
-    expect(runtimeCollectionItemSelection(slot!, data)).toEqual({ index: 2, key: 'c' });
-    expect(resolveBoundElement(slot!, data)).toMatchObject({ content: 'Cy' });
-  });
+      };
+      expect(runtimeCollectionItemSelection(slot, data)).toEqual({
+        index: sample.index,
+        key: sample.id,
+      });
+      expect(resolveBoundElement(slot, data)).toMatchObject({ content: sample.name });
+      expect(resolveBoundEffects(slot, data)).toMatchObject({ dropShadowColor: sample.color });
+    },
+  );
 });
