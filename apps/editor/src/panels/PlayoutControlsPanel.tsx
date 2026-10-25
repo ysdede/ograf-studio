@@ -5,6 +5,7 @@ import { usePlayoutControlsStore } from '../state/playoutControlsStore';
 import { installPreviewShortcuts } from '../state/previewPresentation';
 import { Panel } from './Panel';
 import { PreviewPlayoutControls } from './PreviewPlayoutControls';
+import { PreviewBackgroundControls } from './PreviewBackgroundControls';
 import './PlayoutControlsPanel.css';
 
 export function PlayoutControlsPanel() {
@@ -38,6 +39,7 @@ export function PlayoutControlsPanel() {
             <button type="button" onClick={() => usePaneRequestStore.getState().reveal('export')}>
               Open Preview &amp; Export
             </button>
+            <PreviewBackgroundControls />
           </div>
         )}
       </div>

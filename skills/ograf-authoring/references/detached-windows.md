@@ -41,6 +41,36 @@ returning to independent operation. This checkbox defaults off and persists in t
 profile/browser recovery, outside `.ogs` files and workspace preset snapshots. Operator controls
 remain Studio UI; the preference does not alter exported OGraf playback.
 
+## Presentation backgrounds
+
+**Playout Controls → Background** and the shared preview popup offer four modes: **None**,
+**Big Buck Bunny** looping sample video, **Still image** and **Webcam**. Still image accepts a URL
+or a local image up to 10 MB. Canvas Layout provides **Open Playout Controls** instead of duplicate
+background controls. There are no additional custom-video or color modes.
+
+One presentation background is shared by the editor and independent single-template or combined
+previews, beneath the entire output in embedded, fullscreen and detached windows. With
+**Sync editor and preview** enabled, use the editor mirror without a second background layer.
+Changes apply immediately without rebuilding the runtime or requiring **Replay**. Authored opaque
+backgrounds and full-frame objects cover it; choose transparent composition output where the
+presentation background should show.
+
+Preferences initialize once per set/project from the active composition's legacy layout settings,
+then persist locally in IndexedDB, including the selected still image. Current background edits
+do not enter project source, `.ogs`, exports or workspace presets. Legacy layout settings remain
+readable as initial defaults; this requires no file-format migration.
+
+**Background → Webcam** includes **Start webcam** and **Camera Settings**, using the same camera
+controls as Live tags. Selecting or restoring Webcam mode, opening settings or opening a preview
+never starts capture or requests permission; **Start webcam** is explicit. MCP does not activate
+or configure the camera. Same-set template navigation and Take, Update, Out or Clear retain the
+presentation stream. **Stop background webcam** or switching away from Webcam releases the
+presentation consumer; an active Live tag may retain the shared track. Opening an unrelated
+document/set or the capture owner's `pagehide` stops all camera capture. Camera selection, capture settings and footage
+remain session-only and are never exported; exported live tags require the renderer's source hook.
+
+## Fullscreen controls
+
 Templates and Transitions PNG thumbnail generation pauses while that preview is fullscreen and resumes with the
 latest pending project after exit, so hidden thumbnails do not compete with the animation.
 

@@ -3,6 +3,7 @@ import { PropertyRow } from '../components/PropertyRow';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { OgrafLogo } from '../components/OgrafLogo';
 import { TemplateSaveDialog } from '../components/TemplateSaveDialog';
+import { PresentationBackground } from '../components/PresentationBackground';
 import { getCompositionOutputRect } from '@ograf-editor/scene-model';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -1139,7 +1140,6 @@ export function SingleTemplatePreviewExportPanel() {
             >
               <div
                 className="preview-stage"
-                ref={containerRef}
                 style={{
                   width: output.width,
                   height: output.height,
@@ -1148,7 +1148,10 @@ export function SingleTemplatePreviewExportPanel() {
                     ? transparencyCheckerboardStyle(zoom)
                     : undefined),
                 }}
-              />
+              >
+                {!syncEditorPreview && <PresentationBackground />}
+                <div className="preview-graphic-content" ref={containerRef} />
+              </div>
               {!syncEditorPreview && !behaviorActive && comparisonAsset && (
                 <img
                   className="preview-source-overlay"

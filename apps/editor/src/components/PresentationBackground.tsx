@@ -1,0 +1,72 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  usePresentationBackgroundStore,
+  type PresentationBackgroundSettings,
+} from '../state/presentationBackgroundStore';
+import { WebcamPresentationBackground } from './WebcamPresentationBackground';
+import './PresentationBackground.css';
+
+const BIG_BUCK_BUNNY_VIDEO_URL =
+  'https://cdn.jsdelivr.net/gh/bower-media-samples/big-buck-bunny-1080p-60fps-30s@master/video.mp4';
+
+/** A local presentation bed, separate from the authored graphic and its playback runtime. */
+export function PresentationBackground({
+  settings: suppliedSettings,
+  className,
+}: {
+  settings?: PresentationBackgroundSettings;
+  className?: string;
+}) {
+  const sharedSettings = usePresentationBackgroundStore((state) => state.settings);
+  const settings = suppliedSettings ?? sharedSettings;
+  const video = useRef<HTMLVideoElement>(null);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const source = settings.imageSource.trim();
+  const videoEnabled = settings.mode === 'big-buck-bunny';
+  const classes = ['presentation-background', className].filter(Boolean).join(' ');
+
+  useEffect(() => {
+    if (!videoEnabled) return;
+    const player = video.current;
+    if (!player) return;
+    void player.play().catch(() => undefined);
+    return () => player.pause();
+  }, [videoEnabled]);
+
+  if (settings.mode === 'webcam') return <WebcamPresentationBackground className={classes} />;
+  if (settings.mode === 'still-image') {
+    if (!source) return null;
+    return (
+      <div className={classes} aria-hidden="true">
+        <img
+          key={source}
+          src={source}
+          alt=""
+          draggable={false}
+          onLoad={() => setFailedSource(null)}
+          onError={() => setFailedSource(source)}
+        />
+        {failedSource === source ? (
+          <span className="presentation-background-error">Image could not be loaded</span>
+        ) : null}
+      </div>
+    );
+  }
+  if (!videoEnabled) return null;
+  return (
+    <div className={classes} aria-hidden="true">
+      <video
+        ref={video}
+        src={BIG_BUCK_BUNNY_VIDEO_URL}
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        crossOrigin="anonymous"
+        disablePictureInPicture
+        tabIndex={-1}
+      />
+    </div>
+  );
+}

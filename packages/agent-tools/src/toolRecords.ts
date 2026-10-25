@@ -228,7 +228,7 @@ const SHADER_PAINT_CAPABILITIES = {
 };
 
 const WEBCAM_PREVIEW_CAPABILITIES = {
-  ui: 'Camera Settings beside Start webcam in Live tag controls and Canvas Layout > Presentation background > Webcam.',
+  ui: 'Camera Settings beside Start webcam in Live tag controls and Playout Controls > Background > Webcam, including the shared preview popup. Canvas Layout links to Open Playout Controls.',
   activation:
     'Opening settings does not start capture or request camera permission. Start webcam is the explicit permission and capture action; MCP does not activate or configure the local camera.',
   capture:
@@ -238,13 +238,17 @@ const WEBCAM_PREVIEW_CAPABILITIES = {
   imageControls:
     'Show only image controls advertised by this browser and camera, using their supported ranges and modes. Exposure time, focus distance and color temperature require the matching manual mode when that mode control is advertised. Missing capabilities do not imply support; basic resolution/FPS preferences remain available.',
   sharedStream:
-    'Live tags and the editor-only Webcam presentation background share one local camera stream. Applying settings affects both consumers. Stopping either consumer leaves the other running.',
+    'Live tags and the Webcam presentation background share one local camera stream. The editor and independent Studio previews share the presentation capture session; settings affect all active consumers. Stopping one consumer leaves other active consumers running.',
+  previewOutput:
+    'Single-template and combined previews render the webcam once beneath the graphic output, including embedded, fullscreen and detached windows. Sync editor and preview uses the editor mirror and must not add a second webcam layer. Authored opaque composition backgrounds or full-frame objects cover the camera; use transparent output where it should show.',
+  lifecycle:
+    'Presentation capture persists across template switches within the same set and Take, Update, Out or Clear. Explicit Stop background webcam or switching away from Webcam releases the presentation consumer while an active Live tag may retain the track. Opening an unrelated document/set or the capture owner pagehide stops all camera capture. Opening settings, restoring Webcam mode or opening a preview never requests permission or starts capture.',
   failure:
     'Rejected constraints keep the active stream and last accepted preferences; show the error and current actual values. Stop and camera switches invalidate stale settings results.',
   reset:
     'Reset clears requested resolution/FPS and restores readable image-control values captured when the current stream started. It is not a camera factory reset. Switching cameras keeps resolution/FPS preferences and clears camera-specific image preferences.',
   persistence:
-    'Camera selection, settings and footage are session-only. They never enter saved .ogs source or exported packages. Exported live tags still require the target renderer source hook.',
+    'Presentation mode and still-image preferences persist locally in IndexedDB, outside projects, .ogs, exports and workspace presets. Camera selection, capture settings and footage remain session-only; restoring Webcam mode never starts capture. Exported live tags still require the target renderer source hook.',
 };
 
 const MEDIA_PAINT_CAPABILITIES = {
@@ -3350,14 +3354,24 @@ export function createOGrafToolRecords(
           },
           presentationBackgrounds: {
             values: ['none', 'big-buck-bunny', 'still-image', 'webcam'],
+            ui: 'Playout Controls > Background, also shared by preview controls. Choose None, looping Big Buck Bunny video, Still image or Webcam. Canvas Layout provides Open Playout Controls instead of duplicate background controls.',
             property: 'presentationBackground',
+            propertyScope:
+              'Legacy composition.layout initial default only. Current presentation preferences belong to the local presentation background store.',
             stillImage: {
               urlProperty: 'presentationBackgroundImageSource',
-              localFileSelection: 'Available in the visible Studio Canvas Layout settings.',
-              localFilesAreEmbeddedInProject: true,
+              localFileSelection:
+                'Background > Still image accepts an image URL or a local image up to 10 MB.',
+              localFilesAreEmbeddedInProject: false,
+              storage:
+                'The selected image and background preferences are stored locally in IndexedDB.',
             },
+            output:
+              'One background is shared across the editor and independent single/combined preview output, including embedded, fullscreen and detached windows. Sync mode mirrors the editor once. Changes apply without rebuilding the graphic or requiring Replay; opaque authored output can cover the presentation background.',
+            persistence:
+              'Preferences initialize once per set/project from the active composition legacy layout, then persist locally in IndexedDB. Current edits do not change project source, .ogs, exported packages or workspace presets. Existing legacy layout settings remain readable as initial defaults; no file-format migration is required.',
             webcam:
-              'Studio Canvas Layout can preview the local webcam with explicit camera permission. Camera selection, settings and footage are session-only; the exported graphic does not contain them.',
+              'Background > Webcam exposes Start webcam and Camera Settings. Selecting or restoring Webcam never starts capture; Start is explicit. Same-set template changes and Take/Update/Out/Clear retain capture. Stop or selecting another background releases only the presentation consumer. Opaque authored artwork occludes the camera; use transparent output. Camera capture settings and footage are session-only and never exported.',
             webcamSettings: WEBCAM_PREVIEW_CAPABILITIES,
             authoringOnly: true,
             exported: false,

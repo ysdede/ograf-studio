@@ -2,7 +2,6 @@ import { CANVAS_LAYOUT_HELP } from './propertyHelp';
 import { WithWarning } from '../components/WarningBadge';
 import { PropertyRow } from '../components/PropertyRow';
 import { CollapsibleSection } from '../components/CollapsibleSection';
-import { WebcamPreviewControls } from '../components/WebcamPreviewControls';
 import { TemplateSettingOrigin, TemplateSettingValue } from '../components/TemplateSettingOrigin';
 import { InheritanceIcon, ResetInheritanceIcon } from '../components/InheritanceIcons';
 import { useRef, useState } from 'react';
@@ -18,13 +17,11 @@ import {
   resetCompositionBackground,
   getBackgroundOrigin,
 } from '../state/brandKitStyles';
-import {
-  getPlayoutCompatibilityWarnings,
-  type CanvasPresentationBackground,
-} from '@ograf-editor/scene-model';
+import { getPlayoutCompatibilityWarnings } from '@ograf-editor/scene-model';
 import { PropertiesFilter } from './PropertiesFilter';
 import { usePropertiesFilter } from './propertiesFilterLogic';
 import { useProjectSetStore } from '../state/projectSetStore';
+import { usePaneRequestStore } from '../state/paneRequestStore';
 import {
   setTemplateSettingsInheritance,
   useTemplateSetSettingsStore,
@@ -34,17 +31,6 @@ import {
   TEMPLATE_SET_SETTING_KEYS,
   type TemplateSetSettingKey,
 } from '../state/templateSetSettings';
-
-const MAX_PRESENTATION_IMAGE_BYTES = 10 * 1024 * 1024;
-
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error('Failed to read the selected image.'));
-    reader.readAsDataURL(file);
-  });
-}
 
 export function CompositionSettings({
   filter,
@@ -59,8 +45,6 @@ export function CompositionSettings({
 }) {
   const inspectorRef = useRef<HTMLDivElement>(null);
   usePropertiesFilter(inspectorRef, filter);
-  const presentationImageInputRef = useRef<HTMLInputElement>(null);
-  const [presentationImageError, setPresentationImageError] = useState('');
   const [backgroundError, setBackgroundError] = useState('');
   const composition = useActiveComposition();
   const project = useProjectStore((s) => s.project);
@@ -117,8 +101,6 @@ export function CompositionSettings({
       );
     }
   };
-  const presentationImageSource = composition.layout.presentationBackgroundImageSource;
-  const presentationImageIsEmbedded = presentationImageSource.startsWith('data:image/');
   const playoutWarnings = getPlayoutCompatibilityWarnings(project, composition);
   const nonRealtimeWarning = playoutWarnings.find(
     (warning) => warning.id === 'davinci-resolve-non-realtime',
@@ -126,30 +108,6 @@ export function CompositionSettings({
   const backgroundWarning = playoutWarnings.find(
     (warning) => warning.id === 'opaque-composition-background',
   );
-
-  const importPresentationImage = async (file: File | undefined) => {
-    if (!file) return;
-    setPresentationImageError('');
-    if (!file.type.startsWith('image/')) {
-      setPresentationImageError('Choose a supported image file.');
-      return;
-    }
-    if (file.size > MAX_PRESENTATION_IMAGE_BYTES) {
-      setPresentationImageError('The presentation image must be 10 MB or smaller.');
-      return;
-    }
-    try {
-      updateInheritedLayout({
-        presentationBackground: 'still-image',
-        presentationBackgroundImageSource: await readFileAsDataUrl(file),
-        presentationBackgroundImageName: file.name,
-      });
-    } catch (error) {
-      setPresentationImageError(
-        error instanceof Error ? error.message : 'Failed to read the selected image.',
-      );
-    }
-  };
 
   return (
     <div
@@ -511,8 +469,8 @@ export function CompositionSettings({
           )}
           {richBackground && (
             <p className="inspector-hint">
-              This is the exported canvas background. Presentation backgrounds below remain
-              editor-only.
+              This is the exported canvas background. Preview backgrounds are controlled in Playout
+              Controls and are not exported.
             </p>
           )}
         </CollapsibleSection>
@@ -548,111 +506,18 @@ export function CompositionSettings({
               </TemplateSettingValue>
             </PropertyRow>
           ))}
-          <PropertyRow
-            help={
-              'Choose a video, still image, or local webcam behind the graphic. Presentation backgrounds are editor-only and are not exported.'
-            }
-            className="inspector-row"
-          >
-            <span>Presentation background</span>
-            <select
-              value={composition.layout.presentationBackground}
-              onChange={(event) =>
-                updateInheritedLayout({
-                  presentationBackground: event.target.value as CanvasPresentationBackground,
-                })
-              }
-            >
-              <option value="none">None</option>
-              <option value="big-buck-bunny">Big Buck Bunny · looping video</option>
-              <option value="still-image">Still image</option>
-              <option value="webcam">Webcam · local preview</option>
-            </select>
-          </PropertyRow>
-          {composition.layout.presentationBackground === 'webcam' ? (
-            <div className="inspector-presentation-background-controls">
-              <WebcamPreviewControls presentation />
-              <p className="inspector-hint">
-                Start the camera to preview your transparent graphic over live video. Only the
-                background choice is saved; camera selection and frames are never exported.
-              </p>
-            </div>
-          ) : null}
-          {composition.layout.presentationBackground === 'big-buck-bunny' ? (
+          <div className="inspector-presentation-background-controls">
             <p className="inspector-hint">
-              Editor-only video bed; use Transparent output to see it through the composition. Big
-              Buck Bunny © 2008 Blender Foundation,{' '}
-              <a href="https://peach.blender.org/about/" target="_blank" rel="noreferrer">
-                CC BY 3.0
-              </a>
-              .
+              The preview background is shared by the whole output. Choose its image, video or
+              webcam in Playout Controls.
             </p>
-          ) : null}
-          {composition.layout.presentationBackground === 'still-image' ? (
-            <div className="inspector-presentation-background-controls">
-              <PropertyRow
-                help={
-                  'URL of the still image used behind the canvas for preview. It is an editor-only presentation background, not a graphic layer.'
-                }
-                className="inspector-row inspector-row-stacked"
-              >
-                <span>Image URL</span>
-                <input
-                  type="url"
-                  value={presentationImageIsEmbedded ? '' : presentationImageSource}
-                  placeholder="https://example.com/background.jpg"
-                  onChange={(event) => {
-                    setPresentationImageError('');
-                    updateInheritedLayout({
-                      presentationBackgroundImageSource: event.target.value,
-                      presentationBackgroundImageName: '',
-                    });
-                  }}
-                />
-              </PropertyRow>
-              <div className="inspector-button-row">
-                <button type="button" onClick={() => presentationImageInputRef.current?.click()}>
-                  Choose local image…
-                </button>
-                {presentationImageSource ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPresentationImageError('');
-                      updateInheritedLayout({
-                        presentationBackgroundImageSource: '',
-                        presentationBackgroundImageName: '',
-                      });
-                    }}
-                  >
-                    Clear
-                  </button>
-                ) : null}
-                <input
-                  ref={presentationImageInputRef}
-                  className="inspector-file-input"
-                  type="file"
-                  accept="image/*"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    void importPresentationImage(file);
-                  }}
-                />
-              </div>
-              <p className="inspector-hint">
-                {presentationImageIsEmbedded
-                  ? `${composition.layout.presentationBackgroundImageName || 'Local image'} is embedded in this .ogs project.`
-                  : presentationImageSource
-                    ? 'Using the image URL above.'
-                    : 'Enter an image URL or choose a local image up to 10 MB.'}{' '}
-                This background is editor-only and is not exported.
-              </p>
-              {presentationImageError ? (
-                <p className="inspector-error">{presentationImageError}</p>
-              ) : null}
-            </div>
-          ) : null}
+            <button
+              type="button"
+              onClick={() => usePaneRequestStore.getState().reveal('playout-controls')}
+            >
+              Open Playout Controls
+            </button>
+          </div>
           <div className="inspector-grid">
             <PropertyRow
               help={

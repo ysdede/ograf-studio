@@ -5,6 +5,7 @@ import { PreviewTransitionLogicControls } from './PreviewTransitionLogicControls
 import { PreviewError } from './PreviewError';
 import { EditorPreviewControls } from './EditorPreviewControls';
 import { TickerPendingUpdates } from './TickerPendingUpdates';
+import { PreviewBackgroundControls } from './PreviewBackgroundControls';
 
 /** The fullscreen popup and dockable controls operate the same registered preview. */
 export function PreviewPlayoutControls({
@@ -111,6 +112,7 @@ export function PreviewPlayoutControls({
           data={session.data}
         />
       )}
+      <PreviewBackgroundControls />
       {session.behaviorActive && session.fields.length > 0 && (
         <h4 className="preview-controls-data-heading">Data · {session.dataTemplateName}</h4>
       )}

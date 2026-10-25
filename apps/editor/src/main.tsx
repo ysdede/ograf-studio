@@ -11,8 +11,9 @@ import App from './App.tsx';
 import { initializeEditorSession } from './state/editorStartup';
 import { initializeStandaloneWorkspacePreferences } from './state/standaloneWorkspacePreferences';
 import { initializeDataConnectionRuntime } from './state/dataConnectionRuntime';
-import { useProjectStore } from './state/projectStore';
-import { registerWebcamPreviewAdapter, stopWebcamPreview } from './state/webcamPreview';
+import { registerWebcamPreviewAdapter } from './state/webcamPreview';
+import { initializeWebcamPreviewSession } from './state/webcamPreviewSession';
+import { initializePresentationBackgroundSession } from './state/presentationBackgroundStore';
 import {
   registerRendererPluginPolicy,
   useRendererPluginSettingsStore,
@@ -21,12 +22,11 @@ import {
 registerRendererPluginPolicy();
 const pluginsReady = useRendererPluginSettingsStore.getState().initialize();
 registerWebcamPreviewAdapter();
-useProjectStore.subscribe((next, previous) => {
-  if (next.project.id !== previous.project.id) stopWebcamPreview();
-});
+initializeWebcamPreviewSession();
 const root = createRoot(document.getElementById('root')!);
 const renderApp = () => {
   initializeDataConnectionRuntime();
+  initializePresentationBackgroundSession();
   root.render(
     <StrictMode>
       <App />

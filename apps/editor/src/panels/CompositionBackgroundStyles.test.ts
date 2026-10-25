@@ -123,10 +123,12 @@ describe('Canvas Brand Kit backgrounds', () => {
     expect(html).not.toContain('Presentation background');
   });
 
-  it('keeps canvas display, snapping and local presentation settings together', () => {
+  it('keeps canvas display and snapping while routing preview backgrounds to Playout Controls', () => {
     const html = render('canvas');
     expect(html).toContain('Snap to grid');
-    expect(html).toContain('Presentation background');
+    expect(html).toContain('Open Playout Controls');
+    expect(html).not.toContain('Presentation background');
+    expect(html).not.toContain('Start webcam');
     expect(html).not.toContain('Transparent output');
     expect(html).not.toContain('Frame rate');
   });

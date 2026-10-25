@@ -1508,7 +1508,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   height: composition.height,
                 }}
               >
-                <CanvasPresentationBackground composition={composition} />
+                <CanvasPresentationBackground />
                 <div
                   className="canvas-stage-frame"
                   data-ograf-backdrop-root={
