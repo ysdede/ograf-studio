@@ -1,0 +1,37 @@
+{
+  "format": "ograf-fork-integration/v2",
+  "upstreamRepository": "https://github.com/savasalkim/ograf-studio",
+  "upstreamBranch": "dev",
+  "upstreamCommit": "f56a14ba926f644e927ce3bbbc352653669c4531",
+  "forkRepository": "https://github.com/yd-zd/ograf-studio",
+  "preservedReconciliation": "a2e994844dd4d930ec0733247acaebadae898de6",
+  "strategy": "Focused Studio changes on the latest fetched upstream dev; toolkit and personal projects live in separate repositories.",
+  "toolkitRepository": "ograf-toolkit",
+  "projectsRepository": "ograf-projects",
+  "verification": {
+    "formatLintTypecheck": "passed; lint has existing warnings",
+    "fullSuite": {
+      "passed": 3977,
+      "failed": 12,
+      "total": 3989,
+      "testFiles": 460
+    },
+    "failureAttribution": {
+      "upstreamF56a14b": 9,
+      "localHttpTransportEnvironment": 3,
+      "unexplainedIntegrationRegressions": 0
+    },
+    "upstreamBaseline": "Nine deterministic failures reproduced in a separate f56a14b checkout with its own npm ci dependencies.",
+    "tickerRichTextRegression": "Fixed retained data-ograf-rich-text-flow marker; all 32 ticker tests pass.",
+    "build": "passed",
+    "nativeSmoke": "PASS: standard MCP SDK InMemoryTransport, real Chromium editor WebSocket, native authoring, capture, dual certification, .ogs save and .ograf.zip export. HTTP MCP transport was not used in this smoke.",
+    "bootstrapBoundary": "19 focused workspace/tool-registry tests passed; optional bootstrap is absent without toolkit binding.",
+    "inAppPrompt": "2 tests passed; external toolkit shell instructions excluded; estimated 9408 tokens."
+  },
+  "integrationBranch": "feature/production-authoring-toolkit-20261025",
+  "knownLimitations": [
+    "Full npm run verify is not green: nine upstream-head assertions and three HTTP transport timeouts remain.",
+    "This Windows execution environment changes valid HTTP framing for MCP traffic after the server writes it; no protocol-header stripping or timeout weakening was added.",
+    "A passing native smoke does not certify all personal designs or visual fidelity."
+  ]
+}

@@ -9,3 +9,8 @@
 *.woff binary
 *.woff2 binary
 *.zip binary
+
+# Preserve source fixture/license bytes and packaged font resources.
+*.ttf binary
+
+fixtures/ograf-schema/** -text -eol

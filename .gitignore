@@ -42,6 +42,23 @@ npm-debug.log*
 # Local browser profiles created by compatibility smoke tests.
 .tmp-*-ograf/
 
+# Personal projects, media, raw run evidence and machine bindings stay outside Studio.
+/design-workspaces/
+/mydesigns/
+/design-kit/reports/
+/migration-records/
+/docs/audits/
+/.logs/
+/.ograf/
+/ograf-projects.local.json
+/out/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+!.env.sample
+
 # Temporary local verification scripts, browser caches and fixtures.
 /.task-temp/
 /.tmp/

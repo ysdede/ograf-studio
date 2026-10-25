@@ -1,0 +1,52 @@
+{
+  "standard": "EBU OGraf Graphics v1",
+  "sourceRepo": "https://github.com/ebu/ograf.git",
+  "sourceCommit": "8a74757bc4919fd898db1f562b14ad18fe22bc77",
+  "accessedOn": "2026-10-01",
+  "rootSchemaId": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "canonicalClosureSha256": "73b1b3fa5dcad789f8b51a9e8013d64719e5b7b25207afe2bdc464e114fc855d",
+  "files": [
+    {
+      "id": "https://ograf.ebu.io/v1/specification/json-schemas/lib/action.json",
+      "localPath": "action.json",
+      "canonicalSha256": "4cd28c4655cf5fc80c3684667da8ea0ad6349f213e5b9c40c52834a2c3bc881e",
+      "rawSha256": "de584407b40ca0ce4b040d8ab7c9bfa4e72476fab3c00e0323be13857a7b9125"
+    },
+    {
+      "id": "https://ograf.ebu.io/v1/specification/json-schemas/lib/constraints/boolean.json",
+      "localPath": "boolean.json",
+      "canonicalSha256": "2f3adce7af8ccecc4b1a78f4e56430919d385a33fe12d7c10095ba299b2eca91",
+      "rawSha256": "8bc62e2dd405e473da39b726235330aea71232a4fe49b202de2c771fe0aa29fc"
+    },
+    {
+      "id": "https://ograf.ebu.io/v1/specification/json-schemas/gdd/basic-types.json",
+      "localPath": "gdd-basic-types.json",
+      "canonicalSha256": "44cece995785042700300fe168b9b11f3ecb6eac580e2066bdcfd39691c4a71d",
+      "rawSha256": "676f7acf7dfaaf6d1f63f124dee23c64f5f38051154d5a5740fe9f0224d47b03"
+    },
+    {
+      "id": "https://ograf.ebu.io/v1/specification/json-schemas/gdd/object.json",
+      "localPath": "gdd-object.json",
+      "canonicalSha256": "98a7ce995afeab0ff532b57b879ae64a00013ddead00224d969faeb9136fec05",
+      "rawSha256": "f839710108843b71c446ddc73587a2ea0b10623c6a3bb2339456c37e22df2078"
+    },
+    {
+      "id": "https://ograf.ebu.io/v1/specification/json-schemas/gdd/gdd-types.json",
+      "localPath": "gdd-types.json",
+      "canonicalSha256": "c140a6bb872a1f32976dfb8ab6d1ddff47522e94217061ef1abe1b2d7777ac4b",
+      "rawSha256": "a8efad17c0a05b6443d229242cbe642b40aa3ab89b56b52d1c9352546e1978c6"
+    },
+    {
+      "id": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+      "localPath": "graphics-schema.json",
+      "canonicalSha256": "527784bc886fe0a2dc58108862fcd657f68c53f0a93e892dbb07feae1f77a757",
+      "rawSha256": "2a26408fe36c1e6d77f9fd0b059401260ae442b769da2ea99023c29bdbf3a98f"
+    },
+    {
+      "id": "https://ograf.ebu.io/v1/specification/json-schemas/lib/constraints/number.json",
+      "localPath": "number.json",
+      "canonicalSha256": "90e198bcfb07d0bfa886406c0aa42bdc59b9a33ee7f64873553d104823b18bad",
+      "rawSha256": "0afc5ac3cc861112b0e43a6df77372bea974623dcf274f11f430a02dc262467f"
+    }
+  ]
+}

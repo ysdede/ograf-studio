@@ -48,7 +48,8 @@
     "prebuild": "node scripts/packageAuthoringSkill.mjs",
     "skill:package": "node scripts/packageAuthoringSkill.mjs",
     "skill:check": "node scripts/packageAuthoringSkill.mjs --check",
-    "hooks:install": "node scripts/installGitHooks.mjs"
+    "hooks:install": "node scripts/installGitHooks.mjs",
+    "fork:check": "node scripts/checkForkContents.mjs"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

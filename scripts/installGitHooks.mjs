@@ -10,7 +10,8 @@ export function installSkillHook() {
   } catch {
     return;
   }
-  const desired = resolve(root, '.githooks').replaceAll('\\', '/');
+  // Relative hook paths survive checkout relocation and shared Git worktrees.
+  const desired = '.githooks';
   let current = '';
   try {
     current = execFileSync('git', ['config', '--get', 'core.hooksPath'], { cwd: root })
