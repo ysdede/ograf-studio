@@ -16,6 +16,17 @@ replace the tools with raw file editing.
 For numbered canvas references, match each annotation to its rectangle or freehand outline. See
 [area references and operator review](./references/tool-workflows.md#canvas-area-references).
 
+## Optional project toolkit
+
+When using a bound projects workspace, run its `node tools/ograf.mjs info` entrypoint to locate
+the separately installed toolkit's design guides and creative workflow skills. Native tool
+semantics remain defined by this Studio skill and the actual MCP schemas.
+
+If the server advertises `ograf_bootstrap_workspace`, it delegates starter creation to the
+configured external toolkit. Open the returned instructions and use `recommendedCwd` as the
+calling agent's working directory. Starter creation does not certify a design or switch the
+live editor's project.
+
 ## Required workflow
 
 1. Call `ograf_get_capabilities` with only the `sections` needed for the task. Include `editor` to
@@ -23,15 +34,21 @@ For numbered canvas references, match each annotation to its rectangle or freeha
    `designSystem`, `loops`, or `bindings` only when that domain is relevant. Use `shaders` or
    `tiling` for compact shader/pattern discovery; both are also included in `elements`. Omit `sections` only
    when the complete compatibility payload is genuinely required.
-   Read `editor.connected`, `editor.responsive`, and `editor.latencyMs` separately. Do not call a
-   browser-dependent tool while the socket is open but the editor is unresponsive; bring the editor
-   tab to the foreground first. Require `editor.certificationReady` before certification or file
-   output; follow `certificationLikelyCause` recovery guidance. `liveEditorConnected` is deprecated.
+   Read `editor.connected`, `editor.responsive`, and `editor.latencyMs` separately. Require a
+   connected editor for browser-dependent tools. Heartbeat responsiveness and latency are advisory:
+   a slow heartbeat alone does not predict whether a capture or certification will complete within
+   its actual operation deadline. When connected, attempt one bounded operation; upon an actual
+   timeout, inspect renderer load (headless) or foreground the visible editor before retrying.
+   Inspect `certificationReady` and `certificationLikelyCause`; resolve disconnection, editor sync
+   conflicts or an unhealthy custom-element registry before output. An advisory responsiveness
+   failure alone is not a blanket prohibition. `liveEditorConnected` is deprecated.
 2. Call `ograf_query_scene`, `ograf_get_project`, or `ograf_inspect_scene` before editing. Prefer
    the semantic query when roles, tags, names, bindings, element kinds, or animation status can
    identify the intended layers compactly. Preserve returned stable IDs and `revision`. For routine
    project reads, prefer explicit `include` sections with
    `tracks: "animated-only"`; omit filters when a complete compatibility snapshot is required.
+   Prefer one full project read, then targeted queries, operation results and revisions.
+   Re-read when conflicts or recovery require fresh state; avoid redundant full snapshots.
 3. Build one coherent `ograf_apply_operations` batch. Use `mode: "preview"` when geometry, paint,
    hierarchy, or motion needs a rendered projected frame/strip. Use `mode: "propose"` when a human
    should explicitly Accept or Reject a visually consequential batch in the editor. Use
@@ -39,6 +56,8 @@ For numbered canvas references, match each annotation to its rectangle or freeha
    reorder, transition-duration changes, and `duplicate_group` with cloned fields. Use the default
    `mode: "apply"` for the committed batch. Commit purely additive layer/field/key/asset batches
    directly unless their projected layout is genuinely uncertain.
+   Target layers by returned stable IDs. Use `layerName` only where its schema accepts it;
+   ambiguous names fail. Never pass a name in an ID field.
    Set `includeReview: true` on `apply` or `dry-run` when the same turn should also return
    deterministic design QA and, when the editor is responsive, a short-lived capture URL. Capture
    failure never rolls back or invalidates the mutation/review; inspect `captureOmitted` when no URL
@@ -88,8 +107,17 @@ For whole-set source saves use `ograf_save_template_set` with the opaque set rev
 Compact storage shares dependencies once; compatible mode targets older set readers. Standalone saves
 must embed resolved fonts/resources/components. See the [set storage contract](./references/template-sets-and-crops.md#portable-set-storage).
 
-The live browser editor must be open for visual operation previews/proposals, PNG capture/strips,
-certification, save, and export.
+Visual operation previews/proposals, PNG capture/strips, certification, save, and export need a
+connected editor. The editor does **not** have to be visible: the owned headless browser probe
+starts its own editor, MCP and browser, and a creative agent may run it without asking. See
+the separately bound toolkit's `design-kit/BROWSER_PROBE.md`; from a provisioned projects root:
+
+```text
+node tools/ograf.mjs probe --design <design.json> --certify
+```
+
+Playwright and Chromium are provisioned automatically for that runtime. Never ask the operator to
+open a browser, and never report "no visible browser" as a blocker.
 Capture and strips are read-only and never substitute for certified save/export. Certification
 tools certify the exact compiled artifacts and fail closed when the editor is unavailable.
 
@@ -190,6 +218,14 @@ pixels, so use browser capture/certification. Shader layers cannot be alpha-mask
 
 A complete persistent-group selection exposes a synchronized Group effects stack. Studio
 materializes shared entries onto ordinary member layers, preserving standard OGraf export.
+
+A native `box-shadow` paints the element box. Insert it at `index:0`, enable it explicitly, and use `offsetX/Y`, `blur`, `spread`, `color`, `opacity`. One enabled box shadow is allowed; its effect blend must be Normal and it cannot coexist with an enabled shader effect. Numeric parameters use returned track/binding paths. Inset shadows are unsupported. Chromium component checks cover rectangle paint and alpha/inverse masks; inspect the actual target renderer and certify each final artifact.
+
+## Numeric figure styles
+
+Native text exposes static `fontVariantNumeric`: `normal` (font default), `tabular-nums`, or `proportional-nums`. Set it through `add_layer.element` or `update_element.patch`; omission remains compatible with older documents. It is not an animation track or data-binding target. Use exact packaged fonts and browser glyph measurements; a requested variant does not prove the font supplies distinct figures.
+
+Non-normal figure styles are supported on ordinary DOM text, including solid/gradient paint. Shader-filled, shader-stroked and Media-filled text use Canvas glyph masks and cannot preserve these styles. Native operation guards, project validation and the runtime mask reject that combination; Inspector disables it. Choose `normal` or remove the Canvas paint. Keep the actual fit floor and remeasure after changing figure style.
 
 ## Shader paints and animation
 
@@ -334,6 +370,14 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
   defaults valid. A runtime collection requires array `items.fieldType: "object"`, and its capacity
   is emitted as `maxItems`. Use `itemKeyPath`, sorting, and page/pageSize for ranking tables whose
   stable items must animate between ordered slots.
+  For production design-kit submissions, supply a complete schema-valid payload with an exact
+  `maxLength` case for every string leaf bound to editable text content, including nested object
+  fields and explicitly mapped collection item paths. Invalid overlong cases do not cover that
+  boundary. The compiled-schema audit reports numeric/boolean/select content separately. An array
+  item maximum case proves data coverage only; separately verify sorting, paging, source index
+  and displayed slot with the native collection and browser probes. Collection prototypes use
+  their explicit layer ID list; a group root does not imply unlisted descendants. Measure actual
+  fitted glyphs at the required readable floor and apply the agreed overflow policy.
 - Use `duplicate_group` for independent repeated cells. Animate the source before duplication if
   its animation must be copied. A positive `frameOffset` shifts non-lifecycle authored keys only;
   Start/Step/End compatibility keys remain anchored. Ensure headroom for the shifted authored keys;
@@ -448,8 +492,11 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Use `ograf_reset_project` with explicit confirmation for a genuinely fresh visible session; the
   reset is an undoable agent transaction. Do not manually tear down every layer and field.
 - Never write project JSON or construct a package outside the MCP save/export tools; doing so bypasses certification.
-- If the editor is disconnected and you have browser control, open the configured Studio URL:
-  the MCP origin for a standalone server, or localhost:5173 for the separate Vite development setup.
+- If the editor is disconnected, run the owned probe
+  (`node tools/ograf.mjs probe --design <design.json> --certify`): it starts and
+  supervises its own editor, MCP and headless browser. With browser control you may instead open the
+  configured Studio URL: the MCP origin for a standalone server, or localhost:5173 for the separate
+  Vite development setup.
 
 ## References
 

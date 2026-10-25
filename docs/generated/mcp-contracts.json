@@ -251,7 +251,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
+              "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
             }
           },
           "loopElapsedFrame": { "type": "number", "minimum": 0 }
@@ -507,6 +507,7 @@
                         "blur",
                         "backdrop-blur",
                         "drop-shadow",
+                        "box-shadow",
                         "glow",
                         "brightness",
                         "contrast",
@@ -770,7 +771,7 @@
                     "layerName": { "type": "string" },
                     "tokenId": { "$ref": "#/$defs/3" },
                     "tokenKey": { "$ref": "#/$defs/3" },
-                    "targetProperty": { "$ref": "#/$defs/1w" }
+                    "targetProperty": { "$ref": "#/$defs/1y" }
                   },
                   "required": ["targetProperty"]
                 },
@@ -780,7 +781,7 @@
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "targetProperty": { "$ref": "#/$defs/1w" }
+                    "targetProperty": { "$ref": "#/$defs/1y" }
                   },
                   "required": ["targetProperty"]
                 },
@@ -1115,7 +1116,7 @@
                         "volume": { "$ref": "#/$defs/9" },
                         "muted": { "type": "boolean" },
                         "retrigger": { "enum": ["restart", "resume", "ignore"] },
-                        "transition": { "$ref": "#/$defs/1x" },
+                        "transition": { "$ref": "#/$defs/1w" },
                         "visual": { "$ref": "#/$defs/29" }
                       },
                       "required": [
@@ -1163,7 +1164,7 @@
                         "volume": { "$ref": "#/$defs/9" },
                         "muted": { "type": "boolean" },
                         "retrigger": { "enum": ["restart", "resume", "ignore"] },
-                        "transition": { "$ref": "#/$defs/1x" },
+                        "transition": { "$ref": "#/$defs/1w" },
                         "visual": { "$ref": "#/$defs/29" }
                       },
                       "additionalProperties": false
@@ -1200,7 +1201,7 @@
                       ]
                     },
                     "name": { "type": "string" },
-                    "transform": { "$ref": "#/$defs/1y" },
+                    "transform": { "$ref": "#/$defs/1x" },
                     "element": { "$ref": "#/$defs/2l" },
                     "effects": { "$ref": "#/$defs/1z" },
                     "index": { "$ref": "#/$defs/u" }
@@ -1855,7 +1856,7 @@
                     "layerName": { "type": "string" },
                     "scope": { "$ref": "#/$defs/n" },
                     "frame": { "$ref": "#/$defs/u" },
-                    "patch": { "$ref": "#/$defs/1y" }
+                    "patch": { "$ref": "#/$defs/1x" }
                   },
                   "required": ["patch"]
                 },
@@ -2359,7 +2360,7 @@
           },
           "20": {
             "type": "string",
-            "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
+            "pattern": "^(x|y|width|height|rotation|opacity|transformOrigin[XY]|motionPathProgress|strokeWidth|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
           },
           "21": {
             "enum": [
@@ -2693,10 +2694,6 @@
             "additionalProperties": false
           },
           "1w": {
-            "type": "string",
-            "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|offsetX|offsetY|opacity|amount|angle)|(fill|strokePaint)\\.parameters\\.[A-Za-z_][A-Za-z_0-9]*|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
-          },
-          "1x": {
             "type": "object",
             "properties": {
               "type": { "enum": ["cut", "crossfade"] },
@@ -2707,7 +2704,7 @@
             "required": ["type", "durationFrames", "audio", "onFailure"],
             "additionalProperties": false
           },
-          "1y": {
+          "1x": {
             "type": "object",
             "properties": {
               "x": { "type": "number" },
@@ -2720,6 +2717,10 @@
               "transformOriginY": { "type": "number" }
             },
             "additionalProperties": false
+          },
+          "1y": {
+            "type": "string",
+            "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|blur|spread|offsetX|offsetY|opacity|amount|angle)|(fill|strokePaint)\\.parameters\\.[A-Za-z_][A-Za-z_0-9]*|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
           },
           "1z": {
             "type": "object",
@@ -2860,7 +2861,7 @@
               "items": { "$ref": "#/$defs/2g" },
               "speedPixelsPerSecond": { "$ref": "#/$defs/d" },
               "gap": { "$ref": "#/$defs/j" },
-              "direction": { "enum": ["left", "right"] },
+              "direction": { "enum": ["auto", "ltr", "rtl", "left", "right"] },
               "textDirection": { "enum": ["auto", "ltr", "rtl"] },
               "updatePolicy": { "enum": ["next-appearance", "immediate"] },
               "entryFade": { "$ref": "#/$defs/j" },
@@ -2925,13 +2926,14 @@
     {
       "name": "ograf_review_design",
       "title": "Review OGraf design and motion",
-      "description": "Advisory QA with IDs; includeStrip adds frames. Not certification.",
+      "description": "Advisory layout/type/color/motion QA with layer IDs, including the EBU R 95 broadcast preflight (title-safe, font floor, contrast, packaged fonts). stressText measures long Latin/Turkish/Arabic samples in the browser. includeStrip captures browser frames. Does not certify export.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "sessionId": { "default": "editor", "type": "string" },
           "compositionId": { "type": "string" },
           "includeStrip": { "default": false, "type": "boolean" },
+          "stressText": { "default": false, "type": "boolean" },
           "columns": { "default": 3, "type": "integer", "minimum": 1, "maximum": 12 },
           "maxDimension": { "default": 320, "type": "integer", "minimum": 64, "maximum": 1024 },
           "matte": { "default": "checker", "type": "string" },
@@ -3180,6 +3182,7 @@
         "type": "object",
         "properties": {
           "sessionId": { "default": "editor", "type": "string" },
+          "expectedRevision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
           "profile": { "enum": ["realtime", "non-realtime", "dual"] }
         },
         "$schema": "http://json-schema.org/draft-07/schema#"
@@ -3208,7 +3211,8 @@
               { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
               { "type": "null" }
             ]
-          }
+          },
+          "expectedRevision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
         },
         "required": ["path", "confirm"],
         "$schema": "http://json-schema.org/draft-07/schema#"
@@ -3238,7 +3242,8 @@
               { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
               { "type": "null" }
             ]
-          }
+          },
+          "expectedRevision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
         },
         "required": ["path", "confirm"],
         "$schema": "http://json-schema.org/draft-07/schema#"
