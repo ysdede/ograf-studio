@@ -405,7 +405,15 @@ export function packageDescriptorResources(
     );
   }
   for (const font of packaged.fonts ?? []) {
+    const sourceAssetId = font.source.startsWith('asset:')
+      ? font.source.slice('asset:'.length)
+      : undefined;
     font.source = packageUri(font.source);
+    const asset = composition.assets.find((candidate) => candidate.id === sourceAssetId);
+    if (asset?.kind === 'font' && asset.licenseText?.trim()) {
+      font.licenseSource = `licenses/${asset.id}-LICENSE.txt`;
+      if (asset.licenseName) font.licenseName = asset.licenseName;
+    }
   }
   const packageFieldValue = (
     field: Composition['dataFields'][number],

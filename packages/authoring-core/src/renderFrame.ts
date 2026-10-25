@@ -2,6 +2,8 @@ import { getElementFill, hasElementShaderPaint, svgPaint } from '@ograf-editor/s
 import {
   layerCropPolygon,
   effectStackToSvg,
+  effectStackBoxShadowSvg,
+  getEffectStack,
   effectStackPadding,
   parseEffectProperty,
   withEffectParameter,
@@ -172,7 +174,7 @@ function elementSvg(
         );
         const scaleX = width / naturalWidth;
         const scaleY = height / Math.max(1, blockHeight + element.strokeWidth);
-        return `${paintDefs}<g transform="scale(${scaleX} ${scaleY})"><text x="0" y="${element.fontSize + element.baselineShift}" fill="${paint.fill}" stroke="${element.strokeWidth > 0 ? escapeXml(element.strokeColor) : 'none'}" stroke-width="${element.strokeWidth}" paint-order="stroke fill" font-family="${escapeXml(element.fontFamily)}" font-size="${element.fontSize}" font-weight="${element.fontWeight}" letter-spacing="${element.letterSpacing}" text-anchor="start">${lines.map((line, index) => `<tspan x="0" dy="${index === 0 ? 0 : element.fontSize * element.lineHeight}">${escapeXml(line)}</tspan>`).join('')}</text></g>`;
+        return `${paintDefs}<g transform="scale(${scaleX} ${scaleY})"><text x="0" y="${element.fontSize + element.baselineShift}" fill="${paint.fill}" stroke="${element.strokeWidth > 0 ? escapeXml(element.strokeColor) : 'none'}" stroke-width="${element.strokeWidth}" paint-order="stroke fill" font-family="${escapeXml(element.fontFamily)}" font-size="${element.fontSize}" font-weight="${element.fontWeight}" font-variant-numeric="${escapeXml(element.fontVariantNumeric ?? 'normal')}" letter-spacing="${element.letterSpacing}" text-anchor="start">${lines.map((line, index) => `<tspan x="0" dy="${index === 0 ? 0 : element.fontSize * element.lineHeight}">${escapeXml(line)}</tspan>`).join('')}</text></g>`;
       }
       const verticalOffset =
         element.verticalAlign === 'middle'
@@ -180,7 +182,7 @@ function elementSvg(
           : element.verticalAlign === 'bottom'
             ? Math.max(0, height - blockHeight)
             : 0;
-      return `${paintDefs}<text x="${x}" y="${verticalOffset + element.baselineShift + element.fontSize}" fill="${paint.fill}" stroke="${element.strokeWidth > 0 ? escapeXml(element.strokeColor) : 'none'}" stroke-width="${element.strokeWidth}" paint-order="stroke fill" font-family="${escapeXml(element.fontFamily)}" font-size="${element.fontSize}" font-weight="${element.fontWeight}" letter-spacing="${element.letterSpacing}" text-anchor="${anchor}">${lines.map((line, index) => `<tspan x="${x}" dy="${index === 0 ? 0 : element.fontSize * element.lineHeight}">${escapeXml(line)}</tspan>`).join('')}</text>`;
+      return `${paintDefs}<text x="${x}" y="${verticalOffset + element.baselineShift + element.fontSize}" fill="${paint.fill}" stroke="${element.strokeWidth > 0 ? escapeXml(element.strokeColor) : 'none'}" stroke-width="${element.strokeWidth}" paint-order="stroke fill" font-family="${escapeXml(element.fontFamily)}" font-size="${element.fontSize}" font-weight="${element.fontWeight}" font-variant-numeric="${escapeXml(element.fontVariantNumeric ?? 'normal')}" letter-spacing="${element.letterSpacing}" text-anchor="${anchor}">${lines.map((line, index) => `<tspan x="${x}" dy="${index === 0 ? 0 : element.fontSize * element.lineHeight}">${escapeXml(line)}</tspan>`).join('')}</text>`;
     }
     case 'image':
       return element.src
@@ -346,12 +348,47 @@ function layerSvg(
   const content = reveal
     ? `<g clip-path="url(#${revealId})">${elementContent}</g>`
     : elementContent;
+  const boxShadowPadding = effectStackPadding(effects);
+  let shadowedContent = content;
+  const hasBoxShadowStage = getEffectStack(effects).some((effect) => effect.type === 'box-shadow');
+  if (hasBoxShadowStage && (element.type === 'rectangle' || element.type === 'ellipse')) {
+    const radius = element.type === 'ellipse' ? '50%' : cornerRadiiToCss(element.borderRadius);
+    const fill = paintToCss(element.fill);
+    const stroke =
+      element.strokeWidth > 0
+        ? `border:${element.strokeWidth}px solid ${escapeXml(element.strokeColor)};`
+        : '';
+    shadowedContent = effectStackBoxShadowSvg(
+      effects,
+      transform.width,
+      transform.height,
+      radius,
+      boxShadowPadding,
+      fill,
+      stroke,
+      true,
+    );
+  } else if (hasBoxShadowStage) {
+    const radius = element.type === 'ellipse' ? '50%' : '0px';
+    shadowedContent = `${effectStackBoxShadowSvg(
+      effects,
+      transform.width,
+      transform.height,
+      radius,
+      boxShadowPadding,
+      'transparent',
+      '',
+      true,
+    )}${content}`;
+  }
   const layerCropId = `layer-crop-${escapeXml(layer.id)}${escapeXml(options.idSuffix ?? '')}`;
   const cropPoints = layer.crop ? layerCropPolygon(layer.crop) : undefined;
   const cropClip = cropPoints
     ? `<clipPath id="${layerCropId}"><polygon points="${cropPoints.map((point) => `${point.x * transform.width},${point.y * transform.height}`).join(' ')}"/></clipPath>`
     : '';
-  const croppedContent = cropClip ? `<g clip-path="url(#${layerCropId})">${content}</g>` : content;
+  const croppedContent = cropClip
+    ? `<g clip-path="url(#${layerCropId})">${shadowedContent}</g>`
+    : shadowedContent;
   const maskId = 'mask-' + escapeXml(layer.id) + escapeXml(options.idSuffix ?? '');
   const mask = layer.mask
     ? layerMaskSvg(

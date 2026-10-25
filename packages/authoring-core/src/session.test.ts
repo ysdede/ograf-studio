@@ -7,6 +7,8 @@ import {
   defaultTransformForRole,
   createProject,
   createMediaCue,
+  createMediaPaint,
+  createShaderElement,
   getEffectStack,
   getLayerTransformAtFrame,
   buildComponentDefinition,
@@ -594,6 +596,46 @@ describe('AuthoringSession', () => {
     expect(getLayerTransformAtFrame(layer, 7).x).toBe(720);
   });
 
+  it('rejects incompatible Canvas-masked text variants without committing the operation', () => {
+    const session = new AuthoringSession(createProject(), 'numeric-mask-guard');
+    const created = session.apply({
+      expectedRevision: 0,
+      operations: [{ type: 'add_layer', kind: 'text', name: 'Score' }],
+    });
+    const layerId = created.summary.generatedIds[0]!.id;
+    const before = session.snapshot();
+
+    for (const patch of [
+      { fontVariantNumeric: 'tabular-nums', fill: createShaderElement() },
+      { fontVariantNumeric: 'proportional-nums', fill: createMediaPaint() },
+      { fontVariantNumeric: 'tabular-nums', strokePaint: createShaderElement() },
+    ]) {
+      expect(() =>
+        session.apply({
+          expectedRevision: before.revision,
+          operations: [{ type: 'update_element', layerId, patch }],
+        }),
+      ).toThrow(/Canvas-masked text paint/);
+      expect(session.revision).toBe(before.revision);
+      expect(session.snapshot().project).toEqual(before.project);
+    }
+
+    expect(() =>
+      session.apply({
+        expectedRevision: before.revision,
+        operations: [
+          {
+            type: 'add_layer',
+            kind: 'text',
+            element: { fontVariantNumeric: 'tabular-nums', fill: createShaderElement() },
+          },
+        ],
+      }),
+    ).toThrow(/Canvas-masked text paint/);
+    expect(session.revision).toBe(before.revision);
+    expect(session.snapshot().project).toEqual(before.project);
+  });
+
   it('authors text stroke fields and an independent non-negative width track', () => {
     const session = new AuthoringSession(createProject(), 'text-stroke-session');
     const created = session.apply({
@@ -614,13 +656,29 @@ describe('AuthoringSession', () => {
         {
           type: 'update_element',
           layerId: textId!,
-          patch: { strokeColor: '#001122', strokeWidth: 2 },
+          patch: {
+            strokeColor: '#001122',
+            strokeWidth: 2,
+            fontVariantNumeric: 'tabular-nums',
+          },
         },
       ],
     });
     expect(styled.project.compositions[0]!.layers[0]!.animationTracks.strokeWidth?.[0]?.value).toBe(
       2,
     );
+    expect(styled.project.compositions[0]!.layers[0]!.element).toMatchObject({
+      type: 'text',
+      fontVariantNumeric: 'tabular-nums',
+    });
+    for (const fontVariantNumeric of ['tabular', 700, null, [], {}]) {
+      expect(() =>
+        session.apply({
+          expectedRevision: 2,
+          operations: [{ type: 'update_element', layerId: textId!, patch: { fontVariantNumeric } }],
+        }),
+      ).toThrow(/fontVariantNumeric/);
+    }
     const keyed = session.apply({
       expectedRevision: 2,
       operations: [

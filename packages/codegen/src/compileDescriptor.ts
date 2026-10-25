@@ -184,7 +184,7 @@ export function compileDescriptor(
         : undefined;
     return {
       id: layer.id,
-      ...(element.type === 'ticker' ? { name: layer.name } : {}),
+      name: layer.name,
       ...(chartMarkAnimations ? { chartMarkAnimations } : {}),
       ...(layer.groupId && modifierGroups.has(layer.groupId) ? { groupId: layer.groupId } : {}),
       ...(layer.modifiers?.length ? { modifiers: structuredClone(layer.modifiers) } : {}),
@@ -429,6 +429,12 @@ export function compileDescriptor(
         mimeType: asset.mimeType,
         weight: asset.fontWeight || '100 900',
         style: asset.fontStyle || 'normal',
+        ...(asset.licenseText?.trim()
+          ? {
+              licenseSource: `licenses/${asset.id}-LICENSE.txt`,
+              ...(asset.licenseName ? { licenseName: asset.licenseName } : {}),
+            }
+          : {}),
       })),
     mediaCues: composition.mediaCues.map((cue) => ({
       ...structuredClone(cue),
