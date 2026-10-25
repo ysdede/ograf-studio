@@ -3077,7 +3077,7 @@ export function createOGrafToolRecords(
           fullscreenPreview: {
             surfaces: ['single-template', 'coordinated-set'],
             contextMenu:
-              'Suppress the browser context menu inside Studio fullscreen output and open or reposition the preview controls at the right-clicked location, clamped within the viewport. Native operating-system picker/popover menus are outside this DOM boundary.',
+              'Suppress the default browser context menu throughout Studio, including inputs, blank areas, detached panes and fullscreen output. Studio context menus and fullscreen right-click preview controls still work; controls open at the pointer and stay clamped to the viewport. Native operating-system picker/popover menus and browser chrome are outside this DOM boundary.',
             controls: {
               normalBackgroundTransparency: 0.6,
               defaultRowTransparency: 0.6,

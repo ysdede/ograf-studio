@@ -91,8 +91,9 @@ transparent while its value is being changed, while retaining focus and editabil
 controls and the pane background are 100% transparent during editing. Color swatch, hex and
 alpha inputs share one row. Focus leave, edit commit or cancel restores the normal appearance.
 Panel hide or fullscreen exit also clears the interaction state.
-Studio's controls replace the browser context menu inside fullscreen output; native system picker
-menus remain outside that boundary.
+Studio suppresses the default browser context menu throughout its main and detached windows,
+including inputs, blank areas and fullscreen output. Studio's own menus and fullscreen right-click
+controls remain available. Native system picker menus and browser chrome remain outside this boundary.
 
 For a multi-monitor verification, enter fullscreen from the detached preview's own **Preview**
 button, then right-click while controls are hidden. **D** working by itself does not verify the

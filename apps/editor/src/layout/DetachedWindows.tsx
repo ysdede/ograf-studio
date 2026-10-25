@@ -6,6 +6,7 @@ import { DOCK_PANE_IDS, DOCK_PANE_LABELS, type DockPaneId } from './dockModel';
 import { EditorWindowContext, type EditorWindow } from './EditorWindow';
 import { NumericScrubController } from '../components/NumericScrubController';
 import { installEditorShortcuts } from '../state/editorShortcuts';
+import { suppressBrowserContextMenu } from '../state/browserContextMenu';
 import { registerWebcamPreviewAdapter } from '../state/webcamPreview';
 import { useWorkspaceStore } from '../state/workspaceStore';
 import { requestPreviewPresentation } from '../state/previewPresentationStore';
@@ -174,6 +175,7 @@ export function DetachedWindowsProvider({ children }: { children: ReactNode }) {
           else recordPlacement(pane);
         }, 500);
         let uninstallShortcuts: (() => void) | undefined;
+        let restoreBrowserContextMenu: (() => void) | undefined;
         let pulse = 0;
         cleanups.current.set(pane, () => {
           observer.disconnect();
@@ -183,7 +185,9 @@ export function DetachedWindowsProvider({ children }: { children: ReactNode }) {
           popup.removeEventListener('resize', resized);
           popup.cancelAnimationFrame(pulse);
           uninstallShortcuts?.();
+          restoreBrowserContextMenu?.();
         });
+        restoreBrowserContextMenu = suppressBrowserContextMenu(doc);
         uninstallShortcuts = installEditorShortcuts(popup);
         const tick = () => {
           if (

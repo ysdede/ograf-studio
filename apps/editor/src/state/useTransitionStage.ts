@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { suppressBrowserContextMenu } from './browserContextMenu';
 import {
   createCoordinatedPreviewRuntime,
   type CoordinatedPreviewRuntime,
@@ -379,6 +380,7 @@ export function useTransitionStage(request: TransitionStageRequest | null): Tran
       viewport.replaceChildren(frame);
     }
     const inner = frame.contentDocument!;
+    const restoreBrowserContextMenu = suppressBrowserContextMenu(inner);
     inner.documentElement.style.background = 'transparent';
     inner.body.style.cssText = 'margin:0;overflow:hidden;background:transparent';
     const host = inner.createElement('div');
@@ -395,6 +397,7 @@ export function useTransitionStage(request: TransitionStageRequest | null): Tran
     observer.observe(viewport);
     return () => {
       observer.disconnect();
+      restoreBrowserContextMenu();
       shown.park();
       host.remove();
     };
