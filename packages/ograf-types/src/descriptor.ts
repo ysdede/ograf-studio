@@ -65,11 +65,15 @@ export interface CompiledFontResource {
   mimeType: string;
   weight?: string;
   style?: 'normal' | 'italic' | 'oblique';
+  /** Local package path for this font's exact license resource. */
+  licenseSource?: string;
+  /** License label retained with the font when available. */
+  licenseName?: string;
 }
 
 export interface CompiledLayer {
   id: string;
-  /** Optional operator-facing label for runtime ticker queue feedback. */
+  /** Optional authoring label retained for editable import and runtime ticker queue feedback; older descriptors may omit it. */
   name?: string;
   /** Persistent membership retained only for deterministic modifier references. */
   groupId?: string | null;

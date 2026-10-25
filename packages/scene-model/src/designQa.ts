@@ -1,3 +1,4 @@
+import { runBroadcastQa, type BroadcastQaCategory } from './broadcastQa';
 import { computeKeyframeFrames } from './keyframeTiming';
 import {
   getLayerPropertyValueAtFrame,
@@ -6,11 +7,19 @@ import {
 } from './layerAnimation';
 import { intersectConvexPolygons, polygonBounds, transformBoundsPolygon } from './clipping';
 import { fieldDefinitionAtPath } from './fieldSchema';
-import type { Composition, Layer, LayerTransform } from './types';
+import type { Composition, Layer, LayerTransform, Project } from './types';
 
 export type DesignQaSeverity = 'error' | 'warning' | 'info';
 export type DesignQaCategory =
   'semantics' | 'layout' | 'typography' | 'colour' | 'motion' | 'loop' | 'data';
+
+const CATEGORY_FOR_BROADCAST: Record<BroadcastQaCategory, DesignQaCategory> = {
+  'safe-area': 'layout',
+  typography: 'typography',
+  contrast: 'colour',
+  interlace: 'layout',
+  resources: 'typography',
+};
 
 export interface DesignQaFinding {
   id: string;
@@ -185,7 +194,10 @@ function relatedGroups(layers: Layer[]): Map<string, Layer[]> {
   return groups;
 }
 
-export function reviewCompositionDesign(composition: Composition): DesignQaReport {
+export function reviewCompositionDesign(
+  composition: Composition,
+  context: { project?: Project; interlacedOutput?: boolean } = {},
+): DesignQaReport {
   const lifecycle = computeKeyframeFrames(composition);
   const frameById = new Map(lifecycle.map((item) => [item.keyframeId, item.frame]));
   const startFrame =
@@ -606,6 +618,22 @@ export function reviewCompositionDesign(composition: Composition): DesignQaRepor
     }
   }
 
+  if (context.project) {
+    for (const issue of runBroadcastQa(context.project, {
+      interlacedOutput: context.interlacedOutput ?? false,
+    })) {
+      if (issue.compositionId !== composition.id) continue;
+      add(
+        `broadcast.${issue.category}.${issue.layerId ?? composition.id}${issue.frame === undefined ? '' : `.${issue.frame}`}`,
+        issue.severity,
+        CATEGORY_FOR_BROADCAST[issue.category],
+        issue.message,
+        issue.layerId ? [issue.layerId] : [],
+        issue.frame === undefined ? [] : [issue.frame],
+      );
+    }
+  }
+
   const semanticCoverage =
     visibleLayers.length === 0
       ? 1
@@ -615,15 +643,9 @@ export function reviewCompositionDesign(composition: Composition): DesignQaRepor
     visibleText.length === 0
       ? 1
       : visibleText.filter((layer) => layer.bindings.length > 0).length / visibleText.length;
-  const summary = {
-    error: findings.filter((finding) => finding.severity === 'error').length,
-    warning: findings.filter((finding) => finding.severity === 'warning').length,
-    info: findings.filter((finding) => finding.severity === 'info').length,
-  };
-  const score = Math.max(0, 100 - summary.error * 20 - summary.warning * 5 - summary.info);
-  return {
-    score,
-    summary,
+  return finalizeDesignQaReport({
+    score: 0,
+    summary: { error: 0, warning: 0, info: 0 },
     findings,
     previewFrames: [...new Set([startFrame, ...stepFrames, endFrame])],
     metrics: {
@@ -639,5 +661,24 @@ export function reviewCompositionDesign(composition: Composition): DesignQaRepor
         ),
       ].sort(),
     },
+  });
+}
+
+/** Recompute summary and score after callers append browser-measured findings. */
+export function finalizeDesignQaReport(
+  report: DesignQaReport,
+  extra: DesignQaFinding[] = [],
+): DesignQaReport {
+  const findings = [...report.findings, ...extra];
+  const summary = {
+    error: findings.filter((finding) => finding.severity === 'error').length,
+    warning: findings.filter((finding) => finding.severity === 'warning').length,
+    info: findings.filter((finding) => finding.severity === 'info').length,
+  };
+  return {
+    ...report,
+    findings,
+    summary,
+    score: Math.max(0, 100 - summary.error * 20 - summary.warning * 5 - summary.info),
   };
 }

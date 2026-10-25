@@ -14,6 +14,7 @@ import {
   type Layer,
   type LayerTransform,
   type NewLayerKind,
+  type Project,
 } from './index';
 
 function authoredLayer(
@@ -84,6 +85,30 @@ describe('design and motion QA', () => {
           Object.values(lowerThird.layers).some((layerId) => finding.layerIds.includes(layerId)),
       ),
     ).toBe(false);
+  });
+
+  it('merges the EBU R 95 broadcast preflight when a project context is supplied', () => {
+    const composition = createComposition();
+    const edge = createLayerOfKind('text');
+    edge.name = 'Edge note';
+    edge.semantics.role = 'label';
+    const edgeTransform = staticTransform({ x: 10, y: 10, width: 200, height: 40, opacity: 1 });
+    edge.keyframes = [0, 12, 24].map((frame) => createLayerKeyframe(frame, edgeTransform));
+    edge.animationTracks = createAnimationTracksFromLegacyLayer(edge);
+    composition.layers.push(edge);
+    const project = { compositions: [composition] } as unknown as Project;
+
+    const withoutContext = reviewCompositionDesign(composition);
+    const withContext = reviewCompositionDesign(composition, { project });
+    expect(withoutContext.findings.some((finding) => finding.id.startsWith('broadcast.'))).toBe(
+      false,
+    );
+    const broadcast = withContext.findings.filter((finding) => finding.id.startsWith('broadcast.'));
+    expect(
+      broadcast.some((finding) => finding.category === 'layout' && finding.severity === 'warning'),
+    ).toBe(true);
+    expect(withContext.summary.warning).toBeGreaterThan(withoutContext.summary.warning);
+    expect(withContext.score).toBeLessThan(withoutContext.score);
   });
 
   it('detects lockstep timing, missing stagger, and entrance easing in the wrong direction', () => {

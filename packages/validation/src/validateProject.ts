@@ -10,6 +10,7 @@ import {
   getElementFill,
   getElementShaderPaint,
   getElementShaderPaints,
+  getElementMediaPaint,
   migrateShaderBindingTarget,
   parseShaderAnimationProperty,
   shaderAnimationPropertySpec,
@@ -469,8 +470,61 @@ function validateFieldDefaultValue(
   );
 }
 
+/**
+ * A malformed document must produce a DIAGNOSTIC, never a crash.
+ *
+ * The rest of this file walks a composition assuming its collections are arrays, which is what a
+ * well-formed document looks like. When one is absent -- a hand-authored .ogs whose composition has
+ * no `patterns` -- the walk threw `TypeError: composition.patterns is not iterable`. The caller then
+ * got neither diagnostics nor a reason, and an authoring agent that hand-writes a project had no way
+ * to learn what was wrong: it saw a crash where it needed a requirement.
+ *
+ * So the collections the walk depends on are named individually and checked first. This cannot
+ * reject a document that used to be accepted: a missing collection is precisely the input that used
+ * to throw, so these checks only fire where the previous code would have crashed. `rendererPlugins`,
+ * `animationPresetPlugins` and `project.shaders` are optional and already guarded by their own
+ * `Array.isArray` branches; they are deliberately not listed here.
+ */
+function describeValue(value: unknown): string {
+  if (value === null) return 'null';
+  if (value === undefined) return 'undefined (missing)';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
+
+/** The composition collections validateComposition walks. Returns false when any is malformed. */
+function compositionCollectionsIntact(
+  composition: Composition,
+  prefix: string,
+  errors: string[],
+): boolean {
+  const required: ReadonlyArray<readonly [string, unknown]> = [
+    ['patterns', composition.patterns],
+    ['layers', composition.layers],
+    ['components', composition.components],
+    ['keyframes', composition.keyframes],
+    ['dataFields', composition.dataFields],
+    ['customActions', composition.customActions],
+    ['assets', composition.assets],
+    ['mediaCues', composition.mediaCues],
+    ['transitions', composition.transitions],
+    ['runtimeCollections', composition.runtimeCollections],
+  ];
+  let intact = true;
+  for (const [field, value] of required) {
+    if (!Array.isArray(value)) {
+      errors.push(`${prefix}: "${field}" must be an array (received ${describeValue(value)}).`);
+      intact = false;
+    }
+  }
+  return intact;
+}
+
 function validateComposition(composition: Composition, errors: string[], warnings: string[]): void {
   const prefix = `Composition "${composition.name}"`;
+  // Report the shape and stop here when a collection is missing: naming the field is the useful
+  // answer, and walking the internals of a malformed composition would only add noise on top of it.
+  if (!compositionCollectionsIntact(composition, prefix, errors)) return;
   const connections = composition.dataConnections ?? [];
   if (!Array.isArray(connections) || connections.length > MAX_DATA_CONNECTIONS)
     errors.push(
@@ -889,6 +943,39 @@ function validateComposition(composition: Composition, errors: string[], warning
       if (sourcePatternId && !canonicalPatterns.some((pattern) => pattern.id === sourcePatternId))
         errors.push(`${owner} references a missing source pattern.`);
       if (layer.element.type === 'text') {
+        if (
+          layer.element.overflowWrap !== undefined &&
+          !['normal', 'anywhere'].includes(layer.element.overflowWrap)
+        ) {
+          errors.push(`${owner} has an invalid text overflow wrap mode.`);
+        }
+        if (
+          layer.element.overflowWrap === 'anywhere' &&
+          (layer.element.runs.length > 0 ||
+            normalizeTextAnimation(layer.element.textAnimation).type !== 'none') &&
+          (getElementShaderPaints(layer.element).length > 0 || getElementMediaPaint(layer.element))
+        ) {
+          errors.push(
+            `${owner} cannot use emergency wrapping with nested Canvas text (rich runs or animation); use plain static text or normal wrapping.`,
+          );
+        }
+        if (
+          layer.element.fontVariantNumeric !== undefined &&
+          !new Set(['normal', 'tabular-nums', 'proportional-nums']).has(
+            layer.element.fontVariantNumeric,
+          )
+        ) {
+          errors.push(`${owner} has an invalid numeric font variant.`);
+        }
+        if (
+          layer.element.fontVariantNumeric !== undefined &&
+          layer.element.fontVariantNumeric !== 'normal' &&
+          (getElementShaderPaints(layer.element).length > 0 || getElementMediaPaint(layer.element))
+        ) {
+          errors.push(
+            `${owner} cannot use a non-normal numeric font variant with Canvas-masked text paint (shader or media); use normal or omit fontVariantNumeric.`,
+          );
+        }
         if (!Number.isFinite(layer.element.strokeWidth) || layer.element.strokeWidth < 0) {
           errors.push(`${owner} text stroke width must be finite and non-negative.`);
         }
@@ -2339,6 +2426,41 @@ function validateComposition(composition: Composition, errors: string[], warning
         }
       }
       if (
+        layer.element.overflowWrap === 'anywhere' &&
+        (layer.element.runs.length > 0 || textAnimation.type !== 'none') &&
+        (getElementShaderPaints(layer.element).length > 0 || getElementMediaPaint(layer.element))
+      ) {
+        errors.push(
+          `${prefix}: text layer "${layer.name}" cannot use emergency wrapping with nested Canvas text (rich runs or animation); use plain static text or normal wrapping.`,
+        );
+      }
+
+      if (
+        layer.element.overflowWrap !== undefined &&
+        !['normal', 'anywhere'].includes(layer.element.overflowWrap)
+      ) {
+        errors.push(
+          `${prefix}: text layer "${layer.name}" has an invalid text overflow wrap mode.`,
+        );
+      }
+      if (
+        layer.element.fontVariantNumeric !== undefined &&
+        !new Set(['normal', 'tabular-nums', 'proportional-nums']).has(
+          layer.element.fontVariantNumeric,
+        )
+      ) {
+        errors.push(`${prefix}: text layer "${layer.name}" has an invalid numeric font variant.`);
+      }
+      if (
+        layer.element.fontVariantNumeric !== undefined &&
+        layer.element.fontVariantNumeric !== 'normal' &&
+        (getElementShaderPaints(layer.element).length > 0 || getElementMediaPaint(layer.element))
+      ) {
+        errors.push(
+          `${prefix}: text layer "${layer.name}" cannot use a non-normal numeric font variant with Canvas-masked text paint (shader or media); use normal or omit fontVariantNumeric.`,
+        );
+      }
+      if (
         !(['auto-size', 'shrink-to-fit', 'fit-to-width', 'squeeze', 'fixed'] as const).includes(
           layer.element.autoFit,
         )
@@ -2433,10 +2555,38 @@ function validateComposition(composition: Composition, errors: string[], warning
   }
 }
 
-/** Structural validation for the editor document, before compiling the OGraf manifest/runtime. */
+/**
+ * Crash-proof entry point. A validator that throws tells its caller nothing; this one always returns
+ * a result, so every caller -- the MCP tools an authoring agent uses, the editor's live checks, the
+ * bench oracle -- receives a diagnostic it can act on instead of an exception. The shape guards
+ * inside handle the malformed documents we know about and name the field; this catches the ones we
+ * have not met yet, so an unforeseen document degrades into a reported error rather than a crash.
+ */
 export function validateProject(project: Project): ProjectValidationResult {
+  try {
+    return validateProjectContent(project);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      valid: false,
+      warnings: [],
+      errors: [
+        `Project validation stopped on an unexpected document shape: ${message}. ` +
+          `The document was reported instead of rejected so the caller can act on it.`,
+      ],
+    };
+  }
+}
+
+function validateProjectContent(project: Project): ProjectValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
+  if (!Array.isArray(project.compositions)) {
+    errors.push(
+      `Project "compositions" must be an array (received ${describeValue(project.compositions)}).`,
+    );
+    return { valid: false, errors, warnings };
+  }
   if (!Array.isArray(project.shaders)) {
     errors.push('Project shader library must be an array.');
   } else {
@@ -2478,10 +2628,21 @@ export function validateProject(project: Project): ProjectValidationResult {
   for (const duplicate of duplicates(project.compositions.map((composition) => composition.id))) {
     errors.push(`Duplicate composition id "${duplicate}".`);
   }
-  for (const composition of project.compositions)
-    validateComposition(composition, errors, warnings);
+  // Name every malformed collection BEFORE any walk touches it, and walk only the intact
+  // compositions. A composition missing `layers` cannot be meaningfully validated further, and
+  // continuing to walk it is exactly how this function used to throw: validateComposition would
+  // report the shape and return, and then the non-real-time block below would iterate
+  // `composition.layers` anyway and raise `layers is not iterable`. Reporting the field by name and
+  // skipping the rest is the useful answer; the alternative was a generic crash message.
+  const intactCompositions: Composition[] = [];
+  for (const composition of project.compositions) {
+    const prefix = `Composition "${composition?.name ?? '(unnamed)'}"`;
+    if (compositionCollectionsIntact(composition, prefix, errors))
+      intactCompositions.push(composition);
+  }
+  for (const composition of intactCompositions) validateComposition(composition, errors, warnings);
   if (project.supportsNonRealTime) {
-    for (const composition of project.compositions) {
+    for (const composition of intactCompositions) {
       if (isMediaPaint(composition.backgroundPaint))
         errors.push(
           `Composition "${composition.name}" uses a media background, which is real-time-only.`,

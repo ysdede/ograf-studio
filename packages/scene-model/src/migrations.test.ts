@@ -295,6 +295,7 @@ describe('migrateProject', () => {
     layer.element.fontSize = 40;
     const legacyText = layer.element as unknown as Record<string, unknown>;
     for (const key of [
+      'fontVariantNumeric',
       'lineHeight',
       'letterSpacing',
       'textTransform',
@@ -314,6 +315,7 @@ describe('migrateProject', () => {
     expect(element).toMatchObject({
       type: 'text',
       fontSize: 40,
+      fontVariantNumeric: 'normal',
       lineHeight: 1.2,
       letterSpacing: 0,
       textTransform: 'none',
@@ -324,6 +326,23 @@ describe('migrateProject', () => {
     });
     expect(migrated.documentVersion).toBe(37);
   });
+
+  it.each([null, ['tabular-nums'], {}])(
+    'preserves malformed present numeric font variant %j for validation',
+    (fontVariantNumeric) => {
+      const project = createProject();
+      const layer = createLayerOfKind('text');
+      if (layer.element.type !== 'text') throw new Error('Expected text layer.');
+      (layer.element as unknown as Record<string, unknown>).fontVariantNumeric = fontVariantNumeric;
+      project.compositions[0]!.layers = [layer];
+
+      const migrated = migrateProject(project);
+      expect(
+        (migrated.compositions[0]!.layers[0]!.element as unknown as Record<string, unknown>)
+          .fontVariantNumeric,
+      ).toEqual(fontVariantNumeric);
+    },
+  );
 
   it('backfills timeline folders and removes stale or duplicate members', () => {
     const project = createProject();

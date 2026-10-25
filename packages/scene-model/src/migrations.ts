@@ -239,6 +239,8 @@ function normalizeElement(element: Element): Element {
     ...element,
     strokeColor: element.strokeColor ?? 'transparent',
     strokeWidth: element.strokeWidth ?? 0,
+    fontVariantNumeric:
+      element.fontVariantNumeric === undefined ? 'normal' : element.fontVariantNumeric,
     lineHeight: element.lineHeight ?? 1.2,
     letterSpacing: element.letterSpacing ?? 0,
     textTransform: element.textTransform ?? 'none',
@@ -246,6 +248,7 @@ function normalizeElement(element: Element): Element {
     baselineShift: element.baselineShift ?? 0,
     minFontSize: element.minFontSize ?? Math.max(1, element.fontSize * 0.5),
     overflowPolicy: element.overflowPolicy ?? 'visible',
+    overflowWrap: element.overflowWrap === undefined ? 'normal' : element.overflowWrap,
     autoFit: element.autoFit ?? 'auto-size',
     runs: element.runs ?? [],
     direction: element.direction ?? 'auto',

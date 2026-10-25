@@ -10,7 +10,7 @@ import type {
   VisualRuleOperator,
   VisualRuleTrigger,
 } from './types';
-import { createId } from './id';
+import { createId, createUuid } from './id';
 import { clockTimerActionId, MAX_TIMER_VALUE_MS, remapClockTimerActionId } from './clockTimer';
 import { canonicalLayerRuleProperty } from './layerRuleProperties';
 
@@ -961,7 +961,7 @@ export function createVisualRuleCondition(
 
 export function createLayerVisualRule(overrides: Partial<LayerVisualRule> = {}): LayerVisualRule {
   return {
-    id: overrides.id ?? crypto.randomUUID(),
+    id: overrides.id ?? createUuid(),
     name: overrides.name ?? 'Rule #1',
     enabled: overrides.enabled ?? true,
     ...(overrides.hostGroupId ? { hostGroupId: overrides.hostGroupId } : {}),
