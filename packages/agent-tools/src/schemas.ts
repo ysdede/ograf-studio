@@ -1857,6 +1857,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
               id: z.string().min(1).max(128),
               name: z.string().min(1).max(128),
               enabled: z.boolean(),
+              pointer: z.boolean().optional(),
               source: z
                 .string()
                 .min(1)

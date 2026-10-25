@@ -29,6 +29,7 @@ export * from './layout';
 export * from './autoLayout';
 export * from './visualRules';
 export * from './layerRuleProperties';
+export * from './transformBindings';
 export * from './paint';
 export * from './mediaPaint';
 export * from './mediaCue';

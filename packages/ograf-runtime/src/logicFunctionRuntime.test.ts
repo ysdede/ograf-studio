@@ -14,6 +14,11 @@ import {
 class FakeDocument extends EventTarget {
   hidden = false;
   defaultView = new EventTarget();
+  activeElement: Host | null = null;
+  focused = true;
+  hasFocus() {
+    return this.focused;
+  }
 }
 class Host extends EventTarget {
   nodeType = 1;
@@ -22,6 +27,7 @@ class Host extends EventTarget {
   ownerDocument = new FakeDocument();
   keyboardScope: Host | null = null;
   children: Host[] = [];
+  shadowRoot: { activeElement: Host | null } | null = null;
   closest() {
     return this.keyboardScope;
   }
@@ -173,9 +179,394 @@ function fire(target: EventTarget, type: string, properties: Record<string, unkn
     Object.defineProperty(event, key, { value });
   target.dispatchEvent(event);
 }
+function paintDriver(f: ReturnType<typeof fixture>) {
+  let id = 0;
+  const frames = new Map<number, FrameRequestCallback>();
+  Object.assign(f.host.ownerDocument.defaultView, {
+    requestAnimationFrame: (callback: FrameRequestCallback) => {
+      frames.set(++id, callback);
+      return id;
+    },
+    cancelAnimationFrame: (key: number) => {
+      frames.delete(key);
+    },
+  });
+  return async (delay = 16) => {
+    await vi.advanceTimersByTimeAsync(delay);
+    const callbacks = [...frames.values()];
+    frames.clear();
+    for (const callback of callbacks) callback(Date.now());
+    await flush();
+  };
+}
+
+describe('interactive function paint lifecycle', () => {
+  it('paces mouse ticks on paint, suspends only pointer entries, and recovers state/latest data after healthy frames', async () => {
+    const f = fixture([
+      definition({ pointer: true }),
+      definition({ id: 'legacy', name: 'Legacy', outputs: {}, media: { music: 'legacy-cue' } }),
+    ]);
+    const paint = paintDriver(f);
+    f.setHandler((ctx, index) => {
+      if (index === 1)
+        return ['play', 'tick'].includes(ctx.event.type) ? { wakeAt: ctx.nowMs + 16 } : {};
+      if (ctx.event.type === 'play')
+        return { state: { mode: 'playing', score: 7 }, wakeAt: ctx.nowMs + 16 };
+      if (ctx.event.type === 'tick')
+        return { state: { ...(ctx.state as object), score: 8 }, wakeAt: ctx.nowMs + 16 };
+      if (ctx.event.type === 'blur')
+        return { state: { ...(ctx.state as object), mode: 'paused' }, wakeAt: null };
+      if (ctx.event.type === 'focus') return { wakeAt: ctx.nowMs + 16 };
+      return {};
+    });
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    await paint();
+    const first = f.sandboxes[0]!;
+    expect(first.invoke.mock.calls.filter(([ctx]) => ctx.event.type === 'tick')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(first.dispose).toHaveBeenCalledOnce();
+    expect(first.invoke.mock.calls.filter(([ctx]) => ctx.event.type === 'tick')).toHaveLength(1);
+    expect(f.sandboxes[1]!.dispose).not.toHaveBeenCalled();
+    expect(f.sandboxes[1]!.invoke.mock.calls.some(([ctx]) => ctx.event.type === 'tick')).toBe(true);
+    expect(f.media.pause).not.toHaveBeenCalledWith('legacy-cue');
+    f.setData({ config: { value: 2 } });
+    f.setData({ config: { value: 3 } });
+    await flush();
+    await paint();
+    await paint();
+    await paint();
+    await paint();
+    const restored = f.sandboxes[2]!;
+    expect(restored.invoke.mock.calls.map(([ctx]) => ctx.event.type)).toEqual([
+      'blur',
+      'data',
+      'focus',
+    ]);
+    expect(restored.invoke.mock.calls[0]![0].state).toEqual({ mode: 'playing', score: 8 });
+    expect(restored.invoke.mock.calls[1]![0].event.changed).toEqual({ settings: { value: 3 } });
+    expect(restored.invoke.mock.lastCall![0].state).toEqual({ mode: 'paused', score: 8 });
+    expect(f.media.resume).not.toHaveBeenCalled();
+    expect(f.errors).not.toHaveBeenCalled();
+  });
+
+  it('replays deferred Out before Play so retaking can restart a stopped music cue', async () => {
+    const f = fixture([definition({ pointer: true, initialState: { music: 'playing' } })]);
+    const paint = paintDriver(f);
+    f.setHandler((ctx) =>
+      ctx.event.type === 'out'
+        ? { state: { music: 'stopped' }, data: { result: 'out' } }
+        : ctx.event.type === 'custom-action'
+          ? {
+              media: [
+                {
+                  name: 'music',
+                  command: (ctx.state as { music: string }).music === 'stopped' ? 'play' : 'resume',
+                },
+              ],
+            }
+          : {},
+    );
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    await vi.advanceTimersByTimeAsync(200);
+    await runtime.setOnAir(false);
+    await runtime.setOnAir(true);
+    await paint();
+    await paint();
+    await paint();
+    expect(f.sandboxes[1]!.invoke.mock.calls.map(([ctx]) => ctx.event.type)).toEqual([
+      'blur',
+      'out',
+      'play',
+      'focus',
+    ]);
+    expect(f.commit).toHaveBeenCalledWith({ output: 'out' }, 0, {
+      event: { type: 'out' },
+      onAir: false,
+    });
+    await runtime.customAction('go');
+    expect(f.media.play).toHaveBeenCalledWith('music-cue');
+    expect(f.media.resume).not.toHaveBeenCalled();
+  });
+
+  it('treats a trusted timeout during stale paint as killed/suspended, while healthy-paint timeout remains fatal', async () => {
+    const f = fixture([definition({ pointer: true })]);
+    paintDriver(f);
+    const pending = deferred<LogicFunctionResult>();
+    f.setHandler((ctx) => (ctx.event.type === 'custom-action' ? pending.promise : {}));
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    const action = runtime.customAction('go');
+    await flush();
+    vi.setSystemTime(Date.now() + 300); // The direct worker response arrives before a throttled main-window watchdog.
+    pending.reject(Object.assign(new Error('Timed out'), { code: 'execution-timeout' }));
+    await action;
+    expect(f.sandboxes[0]!.dispose).toHaveBeenCalledOnce();
+    expect(f.errors).not.toHaveBeenCalled();
+    const g = fixture([definition({ pointer: true })]);
+    const paint = paintDriver(g);
+    const rejected = deferred<LogicFunctionResult>();
+    g.setHandler((ctx) => (ctx.event.type === 'custom-action' ? rejected.promise : {}));
+    const other = g.create();
+    await other.ready;
+    await other.setOnAir(true);
+    const bad = other.customAction('go');
+    await flush();
+    await paint();
+    const failure = expect(bad).rejects.toThrow('Timed out');
+    rejected.reject(Object.assign(new Error('Timed out'), { code: 'execution-timeout' }));
+    await failure;
+    expect(g.errors).toHaveBeenCalledOnce();
+  });
+
+  it('suppresses remaining async effects from a suspended sandbox', async () => {
+    const f = fixture([definition({ pointer: true })]);
+    paintDriver(f);
+    const playing = deferred<boolean>();
+    f.media.play.mockImplementationOnce(() => playing.promise);
+    f.setHandler((ctx) =>
+      ctx.event.type === 'custom-action'
+        ? {
+            media: [
+              { name: 'music', command: 'play' },
+              { name: 'effect', command: 'restart' },
+            ],
+            actions: [{ name: 'notify' }],
+          }
+        : {},
+    );
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    const action = runtime.customAction('go');
+    await flush();
+    await vi.advanceTimersByTimeAsync(200);
+    playing.resolve(true);
+    await action;
+    expect(f.media.restart).not.toHaveBeenCalled();
+    expect(f.invokeAction).not.toHaveBeenCalled();
+    expect(f.errors).not.toHaveBeenCalled();
+  });
+});
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(1000);
+});
+
+describe('opt-in function pointer snapshots', () => {
+  it('notifies focus once after blur for Mouse input only, allowing Ready ticks without unpausing state', async () => {
+    const f = fixture([
+      definition({ pointer: true }),
+      definition({ id: 'legacy', name: 'Legacy', outputs: { result: 'legacy' } }),
+    ]);
+    f.setHandler((ctx, index) => {
+      if (index === 1)
+        return ctx.event.type === 'play' || ctx.event.type === 'tick'
+          ? { wakeAt: ctx.nowMs + 50 }
+          : {};
+      if (ctx.event.type === 'play')
+        return { state: { paused: true, focused: true }, wakeAt: ctx.nowMs + 50 };
+      if (ctx.event.type === 'blur')
+        return { state: { paused: true, focused: false }, wakeAt: null };
+      if (ctx.event.type === 'focus')
+        return { state: { ...(ctx.state as object), focused: true }, wakeAt: ctx.nowMs + 50 };
+      return ctx.event.type === 'tick' ? { wakeAt: ctx.nowMs + 50 } : {};
+    });
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    fire(f.host.ownerDocument.defaultView, 'blur');
+    await flush();
+    const pointerTicks = () =>
+      f.sandboxes[0]!.invoke.mock.calls.filter(([ctx]) => ctx.event.type === 'tick').length;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(pointerTicks()).toBe(0);
+    expect(f.sandboxes[1]!.invoke.mock.calls.some(([ctx]) => ctx.event.type === 'tick')).toBe(true);
+    fire(f.host.ownerDocument.defaultView, 'focus');
+    fire(f.scope, 'focusin');
+    fire(f.host.ownerDocument, 'visibilitychange');
+    await flush();
+    expect(
+      f.sandboxes[0]!.invoke.mock.calls.filter(([ctx]) => ctx.event.type === 'focus'),
+    ).toHaveLength(1);
+    expect(f.sandboxes[1]!.invoke.mock.calls.some(([ctx]) => ctx.event.type === 'focus')).toBe(
+      false,
+    );
+    await vi.advanceTimersByTimeAsync(50);
+    expect(pointerTicks()).toBe(1);
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].state).toMatchObject({
+      paused: true,
+      focused: true,
+    });
+    expect(f.media.resume).not.toHaveBeenCalled();
+    expect(f.media.play).not.toHaveBeenCalled();
+  });
+
+  it('keeps typing/shadow inputs blurred and ignores focus while hidden, unfocused or off air', async () => {
+    const f = fixture([definition({ pointer: true })]);
+    const runtime = f.create();
+    await runtime.ready;
+    fire(f.host.ownerDocument.defaultView, 'focus');
+    await flush();
+    expect(f.sandboxes[0]!.invoke.mock.calls.some(([ctx]) => ctx.event.type === 'focus')).toBe(
+      false,
+    );
+    await runtime.setOnAir(true);
+    const input = new Host();
+    input.tagName = 'INPUT';
+    const shadow = new Host();
+    shadow.shadowRoot = { activeElement: input };
+    f.host.ownerDocument.activeElement = shadow;
+    fire(f.scope, 'focusin', { target: shadow, composedPath: () => [input, shadow, f.scope] });
+    await flush();
+    fire(f.host.ownerDocument.defaultView, 'focus');
+    fire(f.host.ownerDocument, 'visibilitychange');
+    await flush();
+    expect(f.sandboxes[0]!.invoke.mock.calls.some(([ctx]) => ctx.event.type === 'focus')).toBe(
+      false,
+    );
+    f.host.ownerDocument.activeElement = f.host;
+    f.host.ownerDocument.hidden = true;
+    fire(f.host.ownerDocument.defaultView, 'focus');
+    await flush();
+    f.host.ownerDocument.hidden = false;
+    f.host.ownerDocument.focused = false;
+    fire(f.host.ownerDocument, 'visibilitychange');
+    await flush();
+    expect(f.sandboxes[0]!.invoke.mock.calls.some(([ctx]) => ctx.event.type === 'focus')).toBe(
+      false,
+    );
+    f.host.ownerDocument.focused = true;
+    fire(f.scope, 'focusin', { target: f.host });
+    await flush();
+    expect(
+      f.sandboxes[0]!.invoke.mock.calls.filter(([ctx]) => ctx.event.type === 'focus'),
+    ).toHaveLength(1);
+    await runtime.setOnAir(false);
+    fire(f.host.ownerDocument.defaultView, 'focus');
+    await flush();
+    expect(
+      f.sandboxes[0]!.invoke.mock.calls.filter(([ctx]) => ctx.event.type === 'focus'),
+    ).toHaveLength(1);
+  });
+
+  it('cancels a pending focus gain when another blur occurs and can focus on a later Take', async () => {
+    const f = fixture([definition({ pointer: true })]);
+    const blur = deferred<LogicFunctionResult>();
+    f.setHandler((ctx) => (ctx.event.type === 'blur' ? blur.promise : {}));
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    fire(f.host.ownerDocument.defaultView, 'blur');
+    await flush();
+    fire(f.host.ownerDocument.defaultView, 'focus');
+    fire(f.host.ownerDocument.defaultView, 'blur');
+    blur.resolve({ wakeAt: null });
+    await flush();
+    expect(f.sandboxes[0]!.invoke.mock.calls.some(([ctx]) => ctx.event.type === 'focus')).toBe(
+      false,
+    );
+    fire(f.host.ownerDocument.defaultView, 'focus');
+    await flush();
+    expect(
+      f.sandboxes[0]!.invoke.mock.calls.filter(([ctx]) => ctx.event.type === 'focus'),
+    ).toHaveLength(1);
+    await runtime.setOnAir(false);
+    await runtime.setOnAir(true);
+    expect(
+      f.sandboxes[0]!.invoke.mock.calls.filter(([ctx]) => ctx.event.type === 'focus'),
+    ).toHaveLength(2);
+  });
+  it('samples only opted-in functions and coalesces movement without enqueuing invocations', async () => {
+    const f = fixture([
+      definition({ pointer: true }),
+      definition({ id: 'other', name: 'Other', outputs: { result: 'otherOutput' } }),
+    ]);
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    const counts = f.sandboxes.map((sandbox) => sandbox.invoke.mock.calls.length);
+    for (let index = 0; index < 1000; index++) runtime.pointerChanged({ x: index, y: index / 2 });
+    await flush();
+    expect(f.sandboxes.map((sandbox) => sandbox.invoke.mock.calls.length)).toEqual(counts);
+    await runtime.customAction('go');
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].pointer).toEqual({ x: 999, y: 499.5 });
+    expect(f.sandboxes[1]!.invoke.mock.lastCall![0]).not.toHaveProperty('pointer');
+    const position = { x: 24, y: 48 };
+    runtime.pointerChanged(position);
+    position.x = 999;
+    await runtime.customAction('go');
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].pointer).toEqual({ x: 24, y: 48 });
+    runtime.pointerChanged(null);
+    await runtime.customAction('go');
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].pointer).toBeNull();
+  });
+
+  it('samples the newest position when queued work actually starts rather than when it was requested', async () => {
+    const f = fixture([definition({ pointer: true })]);
+    const first = deferred<LogicFunctionResult>();
+    let actionCount = 0;
+    f.setHandler((ctx) =>
+      ctx.event.type === 'custom-action' && ++actionCount === 1 ? first.promise : {},
+    );
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    runtime.pointerChanged({ x: 1, y: 2 });
+    const a = runtime.customAction('go');
+    await flush();
+    const b = runtime.customAction('go');
+    await flush();
+    runtime.pointerChanged({ x: 30, y: 40 });
+    first.resolve({});
+    await Promise.all([a, b]);
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].pointer).toEqual({ x: 30, y: 40 });
+  });
+
+  it('clears the snapshot on blur, Out, owner adoption and disposal, and rejects nonfinite positions', async () => {
+    const f = fixture([definition({ pointer: true })]);
+    const runtime = f.create();
+    runtime.pointerChanged({ x: 1, y: 2 });
+    await runtime.ready;
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].pointer).toBeNull();
+    await runtime.setOnAir(true);
+    runtime.pointerChanged({ x: 10, y: 20 });
+    fire(f.host.ownerDocument.defaultView, 'blur');
+    await flush();
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0]).toMatchObject({
+      event: { type: 'blur' },
+      pointer: null,
+    });
+    await runtime.customAction('go');
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].pointer).toBeNull();
+    runtime.pointerChanged({ x: 10, y: 20 });
+    await runtime.setOnAir(false);
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0]).toMatchObject({
+      event: { type: 'out' },
+      pointer: null,
+    });
+    runtime.pointerChanged({ x: 10, y: 20 });
+    await runtime.setOnAir(true);
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].pointer).toBeNull();
+    runtime.pointerChanged({ x: NaN, y: 20 });
+    await runtime.customAction('go');
+    expect(f.sandboxes[0]!.invoke.mock.lastCall![0].pointer).toBeNull();
+    runtime.pointerChanged({ x: 10, y: 20 });
+    f.host.ownerDocument = new FakeDocument();
+    runtime.rebindOwnerDocument();
+    await runtime.ready;
+    expect(f.sandboxes.at(-1)!.invoke.mock.lastCall![0]).toMatchObject({
+      event: { type: 'blur' },
+      pointer: null,
+    });
+    runtime.dispose();
+    runtime.pointerChanged({ x: 10, y: 20 });
+    expect(await runtime.customAction('go')).toBe(false);
+  });
 });
 afterEach(() => {
   for (const runtime of runtimes.splice(0)) runtime.dispose();
@@ -330,6 +721,45 @@ describe('generic function runtime state and capability boundaries', () => {
 });
 
 describe('function wake, lifecycle and document ownership', () => {
+  it('counts execution time toward the tick interval instead of adding it to every frame', async () => {
+    const f = fixture();
+    const starts: number[] = [];
+    f.setHandler(async (ctx) => {
+      if (ctx.event.type === 'load') return {};
+      starts.push(ctx.nowMs);
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
+      return { wakeAt: ctx.nowMs + 16 };
+    });
+    const runtime = f.create();
+    await runtime.ready;
+    const play = runtime.setOnAir(true);
+    await flush();
+    await vi.advanceTimersByTimeAsync(5);
+    await play;
+    await vi.advanceTimersByTimeAsync(43);
+    expect(starts).toEqual([0, 16, 32, 48]);
+    expect(f.errors).not.toHaveBeenCalled();
+  });
+
+  it('rounds fractional deadlines up once instead of waking early and adding another minimum wait', async () => {
+    const f = fixture();
+    const starts: number[] = [];
+    f.setHandler(async (ctx) => {
+      if (ctx.event.type === 'load') return {};
+      starts.push(ctx.nowMs);
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
+      return { wakeAt: ctx.nowMs + 1000 / 60 };
+    });
+    const runtime = f.create();
+    await runtime.ready;
+    const play = runtime.setOnAir(true);
+    await flush();
+    await vi.advanceTimersByTimeAsync(5);
+    await play;
+    await vi.advanceTimersByTimeAsync(46);
+    expect(starts).toEqual([0, 17, 34, 51]);
+  });
+
   it('honors minimum wake delay, retained omitted deadlines and consumed tick omission', async () => {
     const f = fixture();
     f.setHandler((ctx) =>

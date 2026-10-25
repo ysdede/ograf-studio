@@ -2821,7 +2821,19 @@ export function createOGrafToolRecords(
           designerEdits:
             'Properties, inline text, update_element and effect edits synchronize the bound default or active mapping while preserving the binding. Nested edits preserve sibling values. Runtime data still overrides authored defaults.',
           semantics:
-            'A layer may bind multiple independent element properties. Bindings are applied in order and a target property may appear only once. sourcePath is a segment array for nested object leaves; array paths are item-relative inside a registered runtime collection prototype.',
+            'A layer may bind multiple independent content, effect and transform properties. Bindings are applied in order and a target property may appear only once. sourcePath is a segment array for nested object leaves; array paths are item-relative inside a registered runtime collection prototype.',
+          transformBindings: {
+            targets: [
+              'layer.x',
+              'layer.y',
+              'layer.width',
+              'layer.height',
+              'layer.rotation',
+              'layer.opacity',
+            ],
+            semantics:
+              'Numeric geometry bindings replace sampled animation/loop channels before Rules, layout, modifiers and clipping. layer.opacity is a0..1 multiplier on authored animated opacity, preserving Take/Out fades. Width/height allow zero and reject negatives; all channels require finite numbers. Nested numeric field paths and runtime collection item paths work. Invalid live values fall back to authored sampling rather than poisoning geometry. Transforms remain actual layer poses, not a CSS-only visual adjustment.',
+          },
           visualRules: {
             operation: 'set_layer_visual_rules',
             triggers: [
@@ -2946,11 +2958,19 @@ export function createOGrafToolRecords(
             operation: 'set_logic_functions',
             version: 1,
             configuration:
-              '{type:"javascript",version:1,id,name,enabled,source,inputs:{alias:fieldId},outputs:{alias:fieldId},actions:[customActionId],emits?:{alias:customActionId},media?:{alias:mediaCueId},initialState?,timeoutMs?}',
+              '{type:"javascript",version:1,id,name,enabled,pointer?:boolean,source,inputs:{alias:fieldId},outputs:{alias:fieldId},actions:[customActionId],emits?:{alias:customActionId},media?:{alias:mediaCueId},initialState?,timeoutMs?}',
             source:
-              'A synchronous JavaScript function expression (context)=>result, or an IIFE returning it. Context has state,data mapped input aliases,event,nowMs. Events:load,play,out,data,blur,tick,custom-action. No source is evaluated on Studio or renderer main threads; execution is isolated from DOM, project access and network.',
+              'A synchronous JavaScript function expression (context)=>result, or an IIFE returning it. Context has state,data mapped input aliases,event,nowMs. Events:load,play,out,data,blur,tick,custom-action; pointer-enabled Functions additionally receive focus when interaction returns. No source is evaluated on Studio or renderer main threads; execution is isolated from DOM, project access and network.',
             result:
               '{state?,data?:{outputAlias:value},actions?:[{name:emitAlias,payload?}],media?:[{name:mediaAlias,command:"play"|"restart"|"pause"|"resume"|"stop"|"controls",gain?,muted?}],wakeAt?:number|null}. Omitted state preserves prior state. wakeAt is absolute nowMs time; null cancels; omission preserves a scheduled wake except when tick consumes it. Actions/media require declared aliases; ordinary data bindings and Rules consume output patches.',
+            performance:
+              'One active invocation and at most one unused prepared Worker per function; executed realms are never reused. Native parsing never evaluates user source and has a separate2s startup limit; background preparation wall-time is not charged to the later authored execution deadline. Stale unused workers are discarded without a retry loop; a consumed stale preparation can be replaced once before user code, within the original request startup deadline. The user expression, function call and result serialization retain the16..1000ms execution limit. Immutable script bytes may be reused; origin/CSP isolation and JSON caps remain unchanged. The16ms wake floor starts at the invocation that explicitly requested the deadline, not after its completion; unrelated events omitting wakeAt keep the existing deadline. Emit only changed output aliases, with complete values for emitted object/array aliases. Keep state and change signatures compact; do not echo static geometry every tick. Measure execution elapsed time, transport latency and visible foreground rendering separately.',
+            transport:
+              'An opaque-origin trusted supervisor owns the fresh user workers and communicates with the parent over a private MessagePort; the iframe is bootstrap-only. The user worker never receives that port. The supervisor terminates each child before forwarding a completion, including any queued async work. A delayed parent deadline check can retrieve the retained verified completion without executing source again, or terminates an unfinished invocation; it does not increase the user-code budget. Disposal terminates active and idle children before acknowledgment. Startup and completion-delivery checks are separately bounded.',
+            pointer:
+              'Opt in with pointer:true or Functions > Bindings > Mouse input. ctx.pointer is the latest {x,y} in authored composition pixels, accounting for crop and preview scaling, or null outside/on blur/off-air. Only opted-in Functions receive deduplicated on-air focus events after window/surface focus returns; typing remains blurred and focus never automatically resumes gameplay or music. Legacy Functions keep their existing events/tick behavior. Only the graphic surface is tracked; moving the mouse updates a snapshot and never enqueues a function call. Sample it in scheduled ticks/actions; capture-phase click coordinates are available to click-triggered Rules.',
+            rendering:
+              'Mouse-enabled ticks follow actual output-document frames. Rendering stalls suspend their sandboxes and pause owned media; unfinished output/effects are discarded. After healthy visible frames, recovery uses committed state and delivers blur, deferred Out/Play, latest coalesced data changes and focus. Rebase source time on blur/Out before simulation and require explicit gameplay resume. Nonpointer Functions keep their existing timer scheduling; real execution deadlines remain enforced.',
             references:
               'Create referenced fields/custom actions/media cues first. Each output field has one writer. Inputs and outputs may use the same field. Keep private state/output fields internal to OGraf. Remove or reconfigure functions before deleting their references. All visible objects remain native editable layers.',
             limits:

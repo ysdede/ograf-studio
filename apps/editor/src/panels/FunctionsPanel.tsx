@@ -357,6 +357,21 @@ export function FunctionsEditor({
                 Read input aliases in ctx.data; return output aliases in data. Inputs and outputs
                 refer to existing Data fields.
               </p>
+              <label className="functions-pointer-input">
+                <input
+                  type="checkbox"
+                  aria-label="Function mouse input"
+                  checked={selected.pointer === true}
+                  onChange={(event) => updateSelected({ pointer: event.target.checked })}
+                />
+                Mouse input
+              </label>
+              <p className="functions-note">
+                Adds ctx.pointer: the latest mouse position in composition pixels, or null outside
+                the preview. Read it during an action or scheduled tick; moving the mouse does not
+                run the function by itself. Also receives focus when interaction returns, without
+                automatically resuming paused state.
+              </p>
               <MappingEditor
                 label="Input"
                 prefix="input"
@@ -378,7 +393,7 @@ export function FunctionsEditor({
               </summary>
               <p className="functions-note">
                 Keyboard or button Rules can trigger these custom actions. Also receives load, play,
-                out, data, blur and scheduled tick events.
+                out, data, blur and scheduled tick events; Mouse input also enables focus events.
               </p>
               <div className="functions-action-list">
                 {[
@@ -461,9 +476,9 @@ export function FunctionsEditor({
             <details className="functions-section">
               <summary>Function API</summary>
               <p className="functions-note">
-                The function receives ctx.state, ctx.data, ctx.event and ctx.nowMs. State is
-                temporary playback state. Return state, an output data patch, mapped actions/media,
-                or wakeAt (a future time in milliseconds, null to stop ticks).
+                The function receives ctx.state, ctx.data, ctx.event and ctx.nowMs; Mouse input adds
+                ctx.pointer. State is temporary playback state. Return state, an output data patch,
+                mapped actions/media, or wakeAt (a future time in milliseconds, null to stop ticks).
               </p>
               <pre className="functions-api">
                 {

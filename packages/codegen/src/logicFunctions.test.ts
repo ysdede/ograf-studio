@@ -48,6 +48,7 @@ function fixture() {
     id: 'counter',
     name: 'Counter',
     enabled: true,
+    pointer: true,
     source: '({data,state})=>({data:{score:data.score+1},state})',
     inputs: { score: 'score-source' },
     outputs: { score: 'score-source' },
@@ -68,6 +69,7 @@ describe('portable function compilation', () => {
     expect(descriptor.functions).toEqual([
       { ...definition, inputs: { score: 'gameScore' }, outputs: { score: 'gameScore' } },
     ]);
+    expect(descriptor.functions![0]!.pointer).toBe(true);
     expect(descriptor.functions![0]!.initialState).not.toBe(definition.initialState);
     expect(descriptor.dataDefaults).toHaveProperty('gameScore');
     expect(descriptor.dataExposure?.gameScore?.exposed).toBe(false);

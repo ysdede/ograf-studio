@@ -223,6 +223,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   adoptedCallback(): void {
+    this.#logicFunctions?.pointerChanged(null);
     this.#documentFontsReady = registerDocumentFonts(
       this.ownerDocument,
       this.descriptor.fonts ?? [],
@@ -1344,6 +1345,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       descriptor,
       enabled: () => this.#renderType === 'realtime',
       changed: (pointer) => {
+        this.#logicFunctions?.pointerChanged(this.#renderType === 'realtime' ? pointer : null);
         if (this.#renderType !== 'realtime' || !this.#rules) return;
         const fired = this.#rules.pointerChanged(pointer, this.#lastData);
         if (!pointer || this.#rules.hasMouseConditions) this.#runRules(fired);

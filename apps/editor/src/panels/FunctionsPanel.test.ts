@@ -71,6 +71,20 @@ beforeEach(() => {
 });
 
 describe('Functions pane explicit authoring flow', () => {
+  it('keeps Mouse input off by default and persists the explicit opt-in on Apply', () => {
+    click('Add function');
+    const checkbox = () =>
+      nodes(render()).find((node) => node.props['aria-label'] === 'Function mouse input')!;
+    expect(checkbox().props.checked).toBe(false);
+    (checkbox().props.onChange as (event: unknown) => void)({ target: { checked: true } });
+    expect(fixture.setLogicFunctions).not.toHaveBeenCalled();
+    expect(checkbox().props.checked).toBe(true);
+    click('Apply changes');
+    expect(fixture.project.compositions[0]!.functions![0]!.pointer).toBe(true);
+    (checkbox().props.onChange as (event: unknown) => void)({ target: { checked: false } });
+    click('Apply changes');
+    expect(fixture.project.compositions[0]!.functions![0]!.pointer).toBe(false);
+  });
   it('keeps edits local until Apply and never evaluates source text', () => {
     click('Add function');
     const source = '(() => { throw new Error("not editor code"); })()';

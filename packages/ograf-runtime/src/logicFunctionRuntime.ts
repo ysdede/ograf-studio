@@ -9,7 +9,10 @@ import {
 } from '@ograf-editor/scene-model';
 import type { CompiledLogicFunctionDefinition } from '@ograf-editor/ograf-types';
 import type { MediaCueRuntime } from './mediaCueRuntime';
-import { createLogicFunctionSandbox } from './logicFunctionSandbox';
+import {
+  createLogicFunctionSandbox,
+  isLogicFunctionExecutionTimeout,
+} from './logicFunctionSandbox';
 
 export interface LogicFunctionSandboxHandle {
   ready: Promise<void>;
@@ -49,7 +52,13 @@ interface Entry {
   failed: boolean;
   wakeAt: number | null;
   wakeVersion: number;
+  wakeInvocationStartMs: number;
   cancelTimer: (() => void) | undefined;
+  suspended: boolean;
+  recovering: Promise<void> | null;
+  pendingPlay: boolean;
+  pendingOut: boolean;
+  deferredData: { changed: Record<string, LogicJsonValue>; depth: number } | null;
 }
 interface Effects {
   entry: Entry;
@@ -57,6 +66,7 @@ interface Effects {
   event: LogicFunctionEvent;
   generation: number;
   depth: number;
+  sandbox: LogicFunctionSandboxHandle;
 }
 const MAX_DEPTH = 16,
   MAX_PENDING = 64,
@@ -88,12 +98,15 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
   let disposed = false,
     onAir = false,
     generation = 0;
+  let pointer: LogicFunctionContext['pointer'] = null;
   let requestedOnAir = false,
     airRequest = 0;
   let lifecycle = Promise.resolve();
   let queue = Promise.resolve();
   let currentDepth: number | null = null;
   let blurPending: Promise<void> | null = null;
+  let focused = true,
+    focusVersion = 0;
   const pending = new Set<symbol>();
   const pendingData = new Map<
     Entry,
@@ -108,9 +121,16 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       failed: false,
       wakeAt: null,
       wakeVersion: 0,
+      wakeInvocationStartMs: 0,
       cancelTimer: undefined,
+      suspended: false,
+      recovering: null,
+      pendingPlay: false,
+      pendingOut: false,
+      deferredData: null,
     }));
   const factory = options.sandboxFactory ?? createLogicFunctionSandbox;
+  const hasPointerFunctions = entries.some((entry) => entry.definition.pointer === true);
   const cancelTimer = (entry: Entry) => {
     entry.cancelTimer?.();
     entry.cancelTimer = undefined;
@@ -218,11 +238,25 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     return clone(raw as unknown as LogicFunctionResult);
   }
   function schedule(entry: Entry) {
-    if (disposed || !onAir || entry.failed || entry.cancelTimer || entry.wakeAt === null) return;
-    const at = entry.wakeAt,
+    if (
+      disposed ||
+      !onAir ||
+      entry.failed ||
+      entry.suspended ||
+      entry.recovering ||
+      entry.cancelTimer ||
+      entry.wakeAt === null
+    )
+      return;
+    if (entry.definition.pointer && frameOwner) return; // Paint-paced pointer ticks are consumed below.
+    // Count the 16 ms floor from the call that requested this deadline, not its completion.
+    // Events omitting wakeAt retain the existing deadline without pushing it back.
+    const at = Math.max(entry.wakeAt, entry.wakeInvocationStartMs + 16),
       version = entry.wakeVersion,
       scheduledGeneration = generation;
-    const delay = Math.max(16, Math.min(2_147_483_647, at - now()));
+    // Browser timers truncate fractional milliseconds; round up to avoid an early callback
+    // followed by a nested 4 ms timer just to wait for the remainder of the same deadline.
+    const delay = Math.max(0, Math.min(2_147_483_647, Math.ceil(at - now())));
     const callback = () => {
       entry.cancelTimer = undefined;
       if (
@@ -254,7 +288,12 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
   }
   async function applyEffects(effects: Effects) {
     const { entry, result, event, generation: requestGeneration, depth } = effects;
-    const active = () => !disposed && !entry.failed && generation === requestGeneration;
+    const active = () =>
+      !disposed &&
+      !entry.failed &&
+      !entry.suspended &&
+      entry.sandbox === effects.sandbox &&
+      generation === requestGeneration;
     if (!active() || event.type === 'load') return;
     const restricted = event.type === 'blur' || event.type === 'out';
     if (!onAir && !restricted) return;
@@ -288,6 +327,15 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     wakeVersion?: number,
   ): Promise<boolean> {
     if (disposed || entry.failed) return Promise.resolve(false);
+    if (entry.suspended) {
+      retainDataEvent(entry, event, depth);
+      return Promise.resolve(false);
+    }
+    if (entry.definition.pointer && frameOwner && onAir && event.type !== 'load' && paintStale()) {
+      retainDataEvent(entry, event, depth);
+      suspendPointerFunctions();
+      return Promise.resolve(false);
+    }
     if (depth > MAX_DEPTH || pending.size >= MAX_PENDING) {
       const error = new Error(
         depth > MAX_DEPTH
@@ -309,24 +357,64 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
         sandbox !== entry.sandbox ||
         !sandbox ||
         (wakeVersion !== undefined && entry.wakeVersion !== wakeVersion)
-      )
+      ) {
+        if (entry.suspended) retainDataEvent(entry, event, depth);
         return null;
+      }
       if (
-        (event.type === 'tick' || event.type === 'custom-action' || event.type === 'play') &&
+        (event.type === 'tick' ||
+          event.type === 'custom-action' ||
+          event.type === 'play' ||
+          event.type === 'focus') &&
         !onAir
       )
         return null;
       await sandbox.ready;
-      if (disposed || requestGeneration !== generation || sandbox !== entry.sandbox) return null;
+      if (disposed || requestGeneration !== generation || sandbox !== entry.sandbox) {
+        if (entry.suspended) retainDataEvent(entry, event, depth);
+        return null;
+      }
+      if (
+        entry.definition.pointer &&
+        frameOwner &&
+        onAir &&
+        event.type !== 'load' &&
+        paintStale()
+      ) {
+        retainDataEvent(entry, event, depth);
+        suspendPointerFunctions();
+        return null;
+      }
+      const invocationStart = now();
       const context: LogicFunctionContext = {
         state: clone(entry.state),
         data: inputData(entry),
         event: clone(event),
-        nowMs: event.type === 'load' ? 0 : now(),
+        nowMs: event.type === 'load' ? 0 : invocationStart,
+        ...(entry.definition.pointer === true
+          ? {
+              pointer:
+                onAir &&
+                focused &&
+                event.type !== 'blur' &&
+                event.type !== 'out' &&
+                event.type !== 'load' &&
+                pointer
+                  ? { ...pointer }
+                  : null,
+            }
+          : {}),
       };
       const raw = await sandbox.invoke(context);
-      if (disposed || entry.failed || requestGeneration !== generation || sandbox !== entry.sandbox)
+      if (
+        disposed ||
+        entry.failed ||
+        requestGeneration !== generation ||
+        sandbox !== entry.sandbox
+      ) {
+        if (entry.suspended) retainDataEvent(entry, event, depth);
         return null;
+      }
       const result = validate(entry, raw);
       const current = options.readData();
       const patch = Object.fromEntries(
@@ -339,7 +427,11 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       currentDepth = depth;
       let commit: void | Promise<void> = undefined;
       try {
-        if (Object.keys(patch).length) commit = options.commitData(patch, depth, { event, onAir });
+        if (Object.keys(patch).length)
+          commit = options.commitData(patch, depth, {
+            event,
+            onAir: event.type === 'out' ? false : onAir,
+          });
       } finally {
         currentDepth = previousDepth;
       }
@@ -350,10 +442,11 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       if (Object.hasOwn(result, 'wakeAt')) {
         cancelTimer(entry);
         entry.wakeAt = result.wakeAt!;
+        entry.wakeInvocationStartMs = invocationStart;
         entry.wakeVersion++;
       }
       schedule(entry);
-      return { entry, result, event, generation: requestGeneration, depth };
+      return { entry, result, event, generation: requestGeneration, depth, sandbox };
     });
     queue = invocation.then(
       () => undefined,
@@ -367,6 +460,16 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       })
       .catch((cause: unknown) => {
         if (!disposed && requestGeneration === generation && sandbox === entry.sandbox) {
+          if (
+            entry.definition.pointer &&
+            frameOwner &&
+            paintStale() &&
+            isLogicFunctionExecutionTimeout(cause)
+          ) {
+            retainDataEvent(entry, event, depth);
+            suspendPointerFunctions();
+            return false;
+          }
           fail(entry, cause);
           throw cause;
         }
@@ -378,6 +481,7 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
   }
   const invalidate = () => {
     generation++;
+    pointer = null;
     for (const entry of entries) {
       cancelTimer(entry);
       entry.wakeVersion++;
@@ -386,6 +490,195 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     pending.clear();
   };
   let unbindFocus = () => {};
+  let focusAvailable = () => false;
+  let frameOwner: Window | null = null;
+  let frameRequest: number | null = null;
+  let cancelPaintWatch: (() => void) | null = null;
+  let lastPaint = 0,
+    healthyFrames = 0,
+    paintSuspended = false;
+  const paintStale = () => owner.hidden || now() - lastPaint > 150;
+  function holdData(entry: Entry, changed: Record<string, LogicJsonValue>, depth: number) {
+    if (entry.deferredData) {
+      Object.assign(entry.deferredData.changed, changed);
+      entry.deferredData.depth = Math.max(entry.deferredData.depth, depth);
+    } else entry.deferredData = { changed: { ...changed }, depth };
+  }
+  function retainDataEvent(entry: Entry, event: LogicFunctionEvent, depth: number) {
+    if (disposed || event.type !== 'data' || !event.changed) return;
+    const data = options.readData();
+    holdData(
+      entry,
+      Object.fromEntries(
+        Object.keys(event.changed).map((alias) => {
+          const value = data[entry.definition.inputs[alias]!];
+          return [alias, value === undefined ? null : clone(value)];
+        }),
+      ) as Record<string, LogicJsonValue>,
+      depth,
+    );
+  }
+  function suspendPointerFunctions() {
+    if (!onAir || disposed) return;
+    paintSuspended = true;
+    healthyFrames = 0;
+    pointer = null;
+    focused = false;
+    focusVersion++;
+    for (const entry of entries) {
+      if (!entry.definition.pointer || entry.failed) continue;
+      entry.suspended = true;
+      cancelTimer(entry);
+      entry.wakeVersion++;
+      const data = pendingData.get(entry);
+      if (data) holdData(entry, data.changed, data.depth);
+      pendingData.delete(entry);
+      const previous = entry.sandbox;
+      entry.sandbox = null; // A disposed invocation is obsolete, not a source failure.
+      previous?.dispose();
+      pauseMedia(entry);
+    }
+  }
+  function recoverPointer(entry: Entry): Promise<void> {
+    if (
+      !entry.suspended ||
+      entry.recovering ||
+      entry.failed ||
+      disposed ||
+      !onAir ||
+      paintSuspended ||
+      paintStale() ||
+      !focusAvailable()
+    )
+      return entry.recovering ?? Promise.resolve();
+    let replacement: LogicFunctionSandboxHandle | null = null;
+    const recovery = (async () => {
+      replacement = factory(owner, {
+        source: entry.definition.source,
+        name: entry.definition.name,
+        timeoutMs: entry.definition.timeoutMs ?? DEFAULT_LOGIC_FUNCTION_TIMEOUT_MS,
+      });
+      entry.sandbox = replacement;
+      await replacement.ready;
+      if (disposed || !onAir || entry.sandbox !== replacement || paintSuspended || paintStale()) {
+        if (entry.sandbox === replacement) {
+          entry.sandbox = null;
+          replacement.dispose();
+        }
+        return;
+      }
+      entry.suspended = false;
+      const current = () =>
+        !disposed &&
+        onAir &&
+        !entry.suspended &&
+        entry.sandbox === replacement &&
+        !paintSuspended &&
+        !paintStale();
+      if (!(await dispatch(entry, { type: 'blur' })) || !current()) return;
+      if (entry.pendingOut) {
+        if (!(await dispatch(entry, { type: 'out' })) || !current()) return;
+        entry.pendingOut = false;
+      }
+      if (entry.pendingPlay) {
+        if (!(await dispatch(entry, { type: 'play' })) || !current()) return;
+        entry.pendingPlay = false;
+      }
+      const deferred = entry.deferredData;
+      entry.deferredData = null;
+      if (deferred) {
+        if (!(await dispatch(entry, { type: 'data', changed: deferred.changed }, deferred.depth))) {
+          retainDataEvent(entry, { type: 'data', changed: deferred.changed }, deferred.depth);
+          return;
+        }
+        if (!current()) return;
+      }
+      if (
+        disposed ||
+        !onAir ||
+        entry.sandbox !== replacement ||
+        paintSuspended ||
+        paintStale() ||
+        !focusAvailable()
+      )
+        return;
+      focused = true;
+      await dispatch(entry, { type: 'focus' });
+    })()
+      .catch((cause: unknown) => {
+        if (!disposed && entry.sandbox === replacement && !paintSuspended && !paintStale())
+          fail(entry, cause);
+      })
+      .finally(() => {
+        if (entry.recovering !== recovery) return;
+        entry.recovering = null;
+        if (!entry.suspended && !entry.failed && !disposed) {
+          const deferred = entry.deferredData;
+          entry.deferredData = null;
+          if (deferred)
+            void dispatch(entry, { type: 'data', changed: deferred.changed }, deferred.depth).catch(
+              () => undefined,
+            );
+          schedule(entry);
+        }
+      });
+    entry.recovering = recovery;
+    return recovery;
+  }
+  function stopPaintObserver() {
+    if (frameRequest !== null) frameOwner?.cancelAnimationFrame(frameRequest);
+    frameRequest = null;
+    cancelPaintWatch?.();
+    cancelPaintWatch = null;
+    frameOwner = null;
+  }
+  function startPaintObserver() {
+    stopPaintObserver();
+    const window = owner.defaultView;
+    if (!hasPointerFunctions || !onAir || typeof window?.requestAnimationFrame !== 'function')
+      return;
+    frameOwner = window;
+    lastPaint = now();
+    healthyFrames = 0;
+    paintSuspended = entries.some((entry) => entry.definition.pointer && entry.suspended);
+    const paint = () => {
+      frameRequest = null;
+      if (disposed || !onAir || frameOwner !== window) return;
+      const current = now(),
+        gap = current - lastPaint;
+      lastPaint = current;
+      if (owner.hidden || gap > 150) suspendPointerFunctions();
+      if (!owner.hidden && gap <= 75 && focusAvailable()) healthyFrames++;
+      else healthyFrames = 0;
+      if (paintSuspended && healthyFrames >= 3) paintSuspended = false;
+      if (!paintSuspended)
+        for (const entry of entries) {
+          if (!entry.definition.pointer || entry.failed) continue;
+          if (entry.suspended) {
+            void recoverPointer(entry);
+            continue;
+          }
+          if (entry.recovering || entry.wakeAt === null) continue;
+          if (current + 0.001 < Math.max(entry.wakeAt, entry.wakeInvocationStartMs + 16)) continue;
+          const version = entry.wakeVersion;
+          entry.wakeAt = null;
+          void dispatch(entry, { type: 'tick' }, 0, version).catch(() => undefined);
+        }
+      frameRequest = window.requestAnimationFrame(paint);
+    };
+    const watch = () => {
+      cancelPaintWatch = null;
+      if (disposed || !onAir || frameOwner !== window) return;
+      if (!paintSuspended && paintStale()) suspendPointerFunctions();
+      const timer = options.clock
+        ? options.clock.setTimeout(watch, 50)
+        : window.setTimeout(watch, 50);
+      cancelPaintWatch = () =>
+        options.clock ? options.clock.clearTimeout(timer) : window.clearTimeout(timer as number);
+    };
+    frameRequest = window.requestAnimationFrame(paint);
+    watch();
+  }
   let scope: HTMLElement | null = null;
   function bindFocus() {
     unbindFocus();
@@ -405,6 +698,19 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
         ['textbox', 'combobox', 'spinbutton'].includes(element.getAttribute('role') ?? '')
       );
     };
+    const editing = () => {
+      let element = document.activeElement;
+      while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+      return editable(element);
+    };
+    focusAvailable = () =>
+      active &&
+      !document.hidden &&
+      (typeof document.hasFocus !== 'function' || document.hasFocus()) &&
+      !editing();
+    const focus = () => {
+      if (focusAvailable()) void requestFocus().catch(() => undefined);
+    };
     const blur = () => {
       if (active) void requestBlur().catch(() => undefined);
     };
@@ -413,25 +719,31 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       if (!next || !activeScope.contains(next as Node) || editable(next)) blur();
     };
     const focusin = (event: Event) => {
-      if (editable(event.target)) blur();
+      if (editable(event.target) || event.composedPath?.().some(editable)) blur();
+      else focus();
     };
     const visibility = () => {
       if (document.hidden) blur();
+      else focus();
     };
     activeScope.addEventListener('focusout', focusout);
     activeScope.addEventListener('focusin', focusin);
     window?.addEventListener('blur', blur);
+    window?.addEventListener('focus', focus);
     owner.addEventListener('visibilitychange', visibility);
     unbindFocus = () => {
       active = false;
       activeScope.removeEventListener('focusout', focusout);
       activeScope.removeEventListener('focusin', focusin);
       window?.removeEventListener('blur', blur);
+      window?.removeEventListener('focus', focus);
       document.removeEventListener('visibilitychange', visibility);
     };
   }
   function requestBlur(): Promise<void> {
     if (disposed || !onAir) return Promise.resolve();
+    focused = false;
+    focusVersion++;
     if (blurPending) return blurPending;
     invalidate();
     pauseMedia();
@@ -446,10 +758,38 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       .catch(() => undefined);
     return work;
   }
-  function pauseMedia() {
+  function requestFocus(): Promise<void> {
+    if (disposed || !onAir || focused || !hasPointerFunctions) return Promise.resolve();
+    focused = true;
+    const version = ++focusVersion,
+      requestGeneration = generation;
+    // Do not race a still-running blur cleanup or deliver a gain superseded by another blur/Out.
+    return Promise.resolve(blurPending)
+      .catch(() => undefined)
+      .then(async () => {
+        if (
+          disposed ||
+          !onAir ||
+          !focused ||
+          focusVersion !== version ||
+          generation !== requestGeneration
+        )
+          return;
+        if (!focusAvailable()) {
+          focused = false;
+          return;
+        }
+        await Promise.all(
+          entries
+            .filter((entry) => entry.definition.pointer === true && !entry.failed)
+            .map((entry) => dispatch(entry, { type: 'focus' })),
+        );
+      });
+  }
+  function pauseMedia(selected?: Entry) {
     const media = options.media();
     if (!media) return;
-    for (const entry of entries)
+    for (const entry of selected ? [selected] : entries)
       for (const cue of new Set(Object.values(entry.definition.media ?? {}))) {
         try {
           media.pause(cue);
@@ -490,6 +830,18 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     get ready() {
       return ready;
     },
+    /** Capture-phase input updates only the latest snapshot, never the function work queue. */
+    pointerChanged(position: { x: number; y: number } | null): void {
+      pointer =
+        !disposed &&
+        onAir &&
+        hasPointerFunctions &&
+        position &&
+        Number.isFinite(position.x) &&
+        Number.isFinite(position.y)
+          ? { x: position.x, y: position.y }
+          : null;
+    },
     async customAction(actionId: string, payload?: unknown, depth = 0): Promise<boolean> {
       if (disposed || !onAir) return false;
       const listeners = entries.filter(
@@ -502,7 +854,10 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
         if (errors.length) throw new Error(errors.join(' '));
       }
       await ready;
-      for (const entry of listeners)
+      for (const entry of listeners) {
+        if (entry.suspended) await recoverPointer(entry);
+        if (entry.recovering) await entry.recovering;
+        if (entry.suspended) continue;
         await dispatch(
           entry,
           {
@@ -512,15 +867,20 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
           },
           depth,
         );
+      }
       return true;
     },
     setOnAir(next: boolean): Promise<void> {
       if (disposed || next === requestedOnAir) return lifecycle;
+      pointer = null;
       requestedOnAir = next;
       const request = ++airRequest;
       if (!next) {
+        focused = false;
+        focusVersion++;
         const wasOnAir = onAir;
         onAir = false;
+        stopPaintObserver();
         if (wasOnAir) invalidate();
         stopMedia();
       }
@@ -530,8 +890,17 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
         if (next) {
           if (!requestedOnAir || request !== airRequest) return;
           onAir = true;
-          for (const entry of entries) await dispatch(entry, { type: 'play' });
-        } else for (const entry of entries) await dispatch(entry, { type: 'out' });
+          startPaintObserver();
+          for (const entry of entries) {
+            if (entry.suspended) entry.pendingPlay = true;
+            else await dispatch(entry, { type: 'play' });
+          }
+          if (focusAvailable()) await requestFocus();
+        } else
+          for (const entry of entries) {
+            if (entry.suspended || !entry.sandbox) entry.pendingOut = true;
+            else await dispatch(entry, { type: 'out' });
+          }
       });
       lifecycle = operation.catch(() => undefined);
       return operation;
@@ -550,6 +919,10 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
         if (!Object.keys(changed).length) continue;
         const existing = pendingData.get(entry);
         const depth = currentDepth === null ? 0 : currentDepth + 1;
+        if (entry.suspended || entry.recovering) {
+          holdData(entry, changed, depth);
+          continue;
+        }
         if (existing && existing.generation === generation) {
           Object.assign(existing.changed, changed);
           existing.depth = Math.max(existing.depth, depth);
@@ -576,23 +949,37 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       const nextScope =
         options.host.closest?.<HTMLElement>('[data-ograf-keyboard-scope]') ?? options.host;
       if (next === owner && nextScope === scope) return;
+      focused = false;
+      focusVersion++;
       invalidate();
+      stopPaintObserver();
       unbindFocus();
       pauseMedia();
       for (const entry of entries) {
+        entry.recovering = null;
         entry.sandbox?.dispose();
         entry.sandbox = null;
+        entry.suspended = false;
       }
       // Old sandboxes have been terminated. Their queued work need not block the new owner;
       // ordinary blur/Out retain the tail so a one-shot worker is never invoked concurrently.
       queue = Promise.resolve();
       owner = next;
       bindFocus();
-      ready = initialize('blur');
+      ready = initialize('blur').then(async () => {
+        for (const entry of entries) {
+          const deferred = entry.deferredData;
+          entry.deferredData = null;
+          if (deferred)
+            await dispatch(entry, { type: 'data', changed: deferred.changed }, deferred.depth);
+        }
+      });
+      if (onAir) startPaintObserver();
     },
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      stopPaintObserver();
       invalidate();
       unbindFocus();
       stopMedia();

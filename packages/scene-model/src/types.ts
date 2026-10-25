@@ -1745,7 +1745,7 @@ export type LogicJsonValue =
   null | boolean | number | string | LogicJsonValue[] | { [key: string]: LogicJsonValue };
 
 export interface LogicFunctionEvent {
-  type: 'load' | 'play' | 'out' | 'data' | 'blur' | 'tick' | 'custom-action';
+  type: 'load' | 'play' | 'out' | 'data' | 'blur' | 'focus' | 'tick' | 'custom-action';
   actionId?: string;
   payload?: LogicJsonValue;
   changed?: Record<string, LogicJsonValue>;
@@ -1755,6 +1755,8 @@ export interface LogicFunctionContext {
   data: Record<string, LogicJsonValue>;
   event: LogicFunctionEvent;
   nowMs: number;
+  /** Latest authored composition pixels, present only when the function opts into mouse input. */
+  pointer?: { x: number; y: number } | null;
 }
 export interface LogicFunctionResult {
   state?: LogicJsonValue;
@@ -1777,6 +1779,8 @@ export interface LogicFunctionDefinition {
   id: string;
   name: string;
   enabled: boolean;
+  /** Opt into a sampled mouse snapshot and focus-gain events; movement alone never invokes it. */
+  pointer?: boolean;
   /** A function expression (or an expression returning one), never privileged main-thread code. */
   source: string;
   /** Safe aliases mapped to authored field IDs. */

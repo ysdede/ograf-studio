@@ -16,6 +16,8 @@ const parse = (functions: unknown) =>
 describe('generic function operation schema', () => {
   it('accepts explicit mappings, state and bounded deadlines without a game-specific contract', () => {
     expect(parse([definition]).success).toBe(true);
+    expect(parse([{ ...definition, pointer: true }]).success).toBe(true);
+    expect(parse([{ ...definition, pointer: false }]).success).toBe(true);
     expect(
       parse([
         {
@@ -35,6 +37,7 @@ describe('generic function operation schema', () => {
   it('rejects unknown types/properties, unsafe aliases, non-JSON state, excessive UTF8 source and time limits', () => {
     for (const patch of [
       { type: 'falling-blocks' },
+      { pointer: 'true' },
       { version: 2 },
       { scriptUrl: 'https://example.com' },
       { timeoutMs: 1001 },

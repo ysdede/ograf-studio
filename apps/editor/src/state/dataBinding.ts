@@ -12,6 +12,10 @@ import {
   getEffectStack,
   EFFECT_CATALOG,
   LAYER_RULE_PROPERTIES,
+  LAYER_TRANSFORM_BINDING_PROPERTIES,
+  layerTransformBindingChannel,
+  applyLayerTransformBindings,
+  type LayerTransform,
   visualRuleGroupMembers,
   effectProperty,
   numericModifierProperties,
@@ -226,6 +230,23 @@ export function resolveDesignerElement(
   }, layer.element);
 }
 
+/** Preview pose bindings from field defaults/test values before Rules/layout are applied. */
+export function resolveDesignerTransform(
+  layer: Layer,
+  pose: LayerTransform,
+  testValues: Record<string, TestValue>,
+  dataFields: readonly FieldDefinition[],
+): LayerTransform {
+  return applyLayerTransformBindings(pose, layer.bindings, (binding) => {
+    const field = dataFields.find((candidate) => candidate.id === binding.fieldId);
+    const root = resolvePreviewFieldValue(field, testValues[binding.fieldId]);
+    return valueAtSourcePath(
+      field?.type === 'array' && Array.isArray(root) ? root[0] : root,
+      binding.sourcePath,
+    );
+  });
+}
+
 /** Render data bindings plus visual-rule output while keeping the authored element untouched. */
 export function resolveEffectiveElement(
   layer: Layer,
@@ -278,10 +299,12 @@ export function bindableProperties(
       result.push(
         { value: `items.${item.id}.width`, label: `${item.name ?? item.id} · Width` },
         { value: `items.${item.id}.height`, label: `${item.name ?? item.id} · Height` },
-        ...bindableProperties(item.element, item.effects).map((property) => ({
-          value: `items.${item.id}.${property.value}`,
-          label: `${item.name ?? item.id} · ${property.label}`,
-        })),
+        ...bindableProperties(item.element, item.effects)
+          .filter((property) => !layerTransformBindingChannel(property.value))
+          .map((property) => ({
+            value: `items.${item.id}.${property.value}`,
+            label: `${item.name ?? item.id} · ${property.label}`,
+          })),
       );
   if (effects)
     for (const effect of getEffectStack(effects).filter((e) => !e.legacy))
@@ -307,7 +330,10 @@ export function bindableProperties(
     if (modifier && spec)
       result.push({ value: property, label: `${modifier.name} · ${spec.label}` });
   }
-  return result;
+  return [
+    ...result,
+    ...LAYER_TRANSFORM_BINDING_PROPERTIES.map(({ value, label }) => ({ value, label })),
+  ];
 }
 
 /**
@@ -326,7 +352,12 @@ export function ruleProperties(
         label: `${property.label} (${property.unit})`,
       })),
     },
-    { label: 'Content', options: bindableProperties(element, effects) },
+    {
+      label: 'Content',
+      options: bindableProperties(element, effects).filter(
+        (property) => !layerTransformBindingChannel(property.value),
+      ),
+    },
   ];
 }
 

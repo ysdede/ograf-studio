@@ -11,6 +11,7 @@ import {
   transformMatrix,
   normalizeLayerVisualRule,
   validateLogicFunctionDefinitions,
+  layerTransformBindingErrors,
   assertLogicFunctionReferenceRemovable,
   isVisualRuleKeyboardTrigger,
   visualRuleKeyboardErrors,
@@ -128,6 +129,7 @@ import {
   inspectShaderElement,
   syncShaderParameterFields,
   syncDesignerBindingDefaults,
+  syncDesignerTransformBindingDefaults,
   validateRendererPluginReference,
   validateRendererPluginSnapshot,
   rendererPluginKey,
@@ -2767,7 +2769,9 @@ export function applyAuthoringOperations(
       case 'update_transform': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
-        const patch = normalizeAuthoredTransformPatch(operation.patch);
+        const bound = syncDesignerTransformBindingDefaults(composition, layer, operation.patch);
+        const patch = normalizeAuthoredTransformPatch(bound.patch);
+        if (!Object.keys(patch).length) break;
         const frames = operationFrames(composition, operation.scope, operation.frame);
         for (const frame of frames) {
           const before = getLayerTransformAtFrame(layer, frame);
@@ -3392,6 +3396,13 @@ export function applyAuthoringOperations(
       case 'set_layer_binding': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
+        if (operation.binding) {
+          const errors = layerTransformBindingErrors(
+            operation.binding,
+            composition.dataFields.find((field) => field.id === operation.binding!.fieldId),
+          );
+          if (errors.length) throw new Error(errors.join(' '));
+        }
         if (
           operation.binding?.targetProperty === 'clock.manualValue' &&
           (layer.element.type !== 'text' || !layer.element.clock)
@@ -3432,6 +3443,13 @@ export function applyAuthoringOperations(
       case 'set_layer_bindings': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
+        for (const binding of operation.bindings) {
+          const errors = layerTransformBindingErrors(
+            binding,
+            composition.dataFields.find((field) => field.id === binding.fieldId),
+          );
+          if (errors.length) throw new Error(errors.join(' '));
+        }
         if (
           operation.bindings.some((binding) => binding.targetProperty === 'clock.manualValue') &&
           (layer.element.type !== 'text' || !layer.element.clock)

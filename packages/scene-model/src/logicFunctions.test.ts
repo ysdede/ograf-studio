@@ -52,6 +52,7 @@ describe('reusable function contracts', () => {
   it('preserves all function settings through factory, JSON save and migration without evaluating source', () => {
     const { composition, definition } = fixture();
     definition.source = '(()=>{throw new Error("must not execute during authoring")})()';
+    definition.pointer = true;
     const configured = createComposition({ ...composition, functions: [definition] });
     const project = createProject({
       compositions: [configured],
@@ -87,6 +88,7 @@ describe('reusable function contracts', () => {
       { timeoutMs: 1001 },
       { inputs: JSON.parse('{"__proto__":"in"}') },
       { enabled: 'yes' },
+      { pointer: 'yes' },
       { type: 'external-plugin' },
       { source: '' },
     ])

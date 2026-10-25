@@ -52,6 +52,7 @@ import {
   resolveCaptureElement,
   settleCaptureContent,
   resolveCaptureFrameLayout,
+  compileTextMeasurement,
 } from './agentCapture';
 import { inferResolvedFamily, rasterize } from './agentCapture';
 import { getFontEmbedCSS, toCanvas } from 'html-to-image';
@@ -98,6 +99,77 @@ describe('static authoring capture Functions boundary', () => {
     expect(exported.dataDefaults?.score).toBe(42);
     expect(composition).toEqual(before);
     expect(compileDescriptor(composition).functions).toEqual(exported.functions);
+  });
+});
+
+describe('text measurement source-to-runtime identity', () => {
+  it('resolves collection prototype text to its first clone with bound geometry and remapped clipping', () => {
+    const parent = createLayerOfKind('rectangle'),
+      label = createLayerOfKind('text');
+    parent.groupId = 'brick';
+    label.groupId = 'brick';
+    parent.clipChildren = true;
+    label.parentId = parent.id;
+    parent.keyframes = [
+      createLayerKeyframe(0, createDefaultTransform({ x: 100, width: 200, height: 40 })),
+    ];
+    label.keyframes = [
+      createLayerKeyframe(0, createDefaultTransform({ x: 100, width: 180, height: 30 })),
+    ];
+    const rows = createFieldDefinition('array', {
+      key: 'bricks',
+      constraints: { maxItems: 72 },
+      items: createFieldDefinition('object', {
+        properties: [
+          createFieldDefinition('number', { key: 'width' }),
+          createFieldDefinition('text', { key: 'armor' }),
+        ],
+      }),
+      defaultValue: [{ width: 90, armor: '2' }],
+    });
+    label.bindings = [
+      { fieldId: rows.id, targetProperty: 'content', sourcePath: ['armor'] },
+      { fieldId: rows.id, targetProperty: 'layer.width', sourcePath: ['width'] },
+    ];
+    const composition = createComposition({
+      layers: [parent, label],
+      dataFields: [rows],
+      runtimeCollections: [
+        {
+          id: 'bricks',
+          name: 'Bricks',
+          fieldId: rows.id,
+          prototypeLayerIds: [parent.id, label.id],
+          offsetPerItem: { x: 0, y: 40 },
+          capacity: 72,
+          overflow: 'truncate',
+        },
+      ],
+    });
+    const before = structuredClone(composition);
+    const { descriptor, layer } = compileTextMeasurement(composition, label.id);
+    expect(layer.id).not.toBe(label.id);
+    expect(layer.collectionItem).toMatchObject({ prototypeLayerId: label.id, slot: 0 });
+    expect(descriptor.layers.some((candidate) => candidate.id === layer.clipParentId)).toBe(true);
+    const data = { bricks: rows.defaultValue };
+    expect(resolveCaptureElement(layer, data, composition)).toMatchObject({
+      type: 'text',
+      content: '2',
+    });
+    const states = resolveCaptureFrameLayout(descriptor, 0, data);
+    expect(states.get(layer.id)!.transform.width).toBe(90);
+    expect(states.get(layer.clipParentId!)!.transform.width).toBe(200);
+    expect(composition).toEqual(before);
+  });
+  it('keeps explicit guide text measurable and reports missing authored targets clearly', () => {
+    const label = createLayerOfKind('text');
+    label.isGuide = true;
+    label.keyframes = [createLayerKeyframe(0, createDefaultTransform())];
+    const composition = createComposition({ layers: [label] });
+    expect(compileTextMeasurement(composition, label.id).layer.id).toBe(label.id);
+    expect(() => compileTextMeasurement(composition, 'missing')).toThrow(
+      'could not be compiled for measurement',
+    );
   });
 });
 

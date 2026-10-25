@@ -723,6 +723,20 @@ export async function renderAgentStripPng(request: AgentStripRequest): Promise<A
   };
 }
 
+/** Text diagnostics accept authored IDs, including collection prototypes and editor-only guides. */
+export function compileTextMeasurement(composition: Composition, sourceLayerId: string) {
+  const descriptor = expandRuntimeCollections(
+    compileDescriptor(composition, { includeGuides: true }),
+  );
+  const layer =
+    descriptor.layers.find((candidate) => candidate.id === sourceLayerId) ??
+    descriptor.layers.find(
+      (candidate) => candidate.collectionItem?.prototypeLayerId === sourceLayerId,
+    );
+  if (!layer) throw new Error(`Text layer could not be compiled for measurement: ${sourceLayerId}`);
+  return { descriptor, layer };
+}
+
 /** Measures text with the real browser font and runtime text renderer without touching project state. */
 async function measureTextWithRegisteredFonts(
   request: AgentMeasureTextRequest,
@@ -733,7 +747,6 @@ async function measureTextWithRegisteredFonts(
   if (layer.element.type !== 'text')
     throw new Error(`Layer ${request.layerId} is not a text layer.`);
   const frame = Math.max(0, Math.min(getTotalFrames(composition), Math.round(request.frame)));
-  const transform = getLayerTransformAtFrame(layer, frame);
   const contentBinding = layer.bindings.find((binding) => binding.targetProperty === 'content');
   const boundField = contentBinding
     ? composition.dataFields.find((field) => field.id === contentBinding.fieldId)
@@ -761,11 +774,16 @@ async function measureTextWithRegisteredFonts(
         : candidate,
     ),
   };
-  const descriptor = compileDescriptor(measuredComposition);
+  const { descriptor, layer: compiled } = compileTextMeasurement(measuredComposition, layer.id);
   const data = Object.fromEntries(
     composition.dataFields.map((field) => [field.key, field.defaultValue]),
   );
-  const compiled = descriptor.layers.find((candidate) => candidate.id === layer.id)!;
+  const transform = sampleCompiledLayerVisualState(
+    compiled,
+    frame,
+    compiledLoopElapsedFrames(descriptor, compiled, frame),
+    data,
+  ).transform;
   const renderedElement = resolveCaptureElement(compiled, data, measuredComposition);
   const host = document.createElement('div');
   Object.assign(host.style, {
@@ -782,8 +800,13 @@ async function measureTextWithRegisteredFonts(
   try {
     await waitForElementContentReady(host);
     await waitForRenderableDom(host);
-    const states = resolveCaptureFrameLayout(descriptor, frame, data, new Map([[layer.id, host]]));
-    const resolvedState = states.get(layer.id)!;
+    const states = resolveCaptureFrameLayout(
+      descriptor,
+      frame,
+      data,
+      new Map([[compiled.id, host]]),
+    );
+    const resolvedState = states.get(compiled.id)!;
     renderCaptureElementFrame(
       host,
       renderedElement,
@@ -791,6 +814,8 @@ async function measureTextWithRegisteredFonts(
       (frame / descriptor.frameRate) * 1000,
     );
     await waitForElementContentReady(host);
+    // Data/layout can resize the box; let native text fitting settle at its final dimensions.
+    await waitForRenderableDom(host);
     const nativeHost = host.querySelector<HTMLElement>('[data-ograf-shader-base]') ?? host;
     const content = nativeHost.firstElementChild as HTMLElement | null;
     if (!content) throw new Error('Browser text renderer produced no measurable content.');
@@ -821,7 +846,7 @@ async function measureTextWithRegisteredFonts(
     const clippedByParent = clippingParent
       ? isTransformClippedBy(
           resolvedState.transform,
-          states.get(clippingParent.id)?.transform ??
+          states.get(compiled.clipParentId ?? clippingParent.id)?.transform ??
             getLayerTransformAtFrame(clippingParent, frame),
         )
       : false;

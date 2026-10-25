@@ -2165,6 +2165,7 @@
                           "id": { "$ref": "#/$defs/l" },
                           "name": { "$ref": "#/$defs/l" },
                           "enabled": { "type": "boolean" },
+                          "pointer": { "type": "boolean" },
                           "source": { "$ref": "#/$defs/3" },
                           "inputs": {},
                           "outputs": {},

@@ -12,6 +12,7 @@ export const LOGIC_FUNCTION_EVENT_TYPES = [
   'out',
   'data',
   'blur',
+  'focus',
 ] as const;
 const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const utf8Bytes = (value: string) => new TextEncoder().encode(value).byteLength;
@@ -158,6 +159,7 @@ export function validateLogicFunctionDefinitions(
             'id',
             'name',
             'enabled',
+            'pointer',
             'source',
             'inputs',
             'outputs',
@@ -191,6 +193,8 @@ export function validateLogicFunctionDefinitions(
       }
     }
     if (typeof definition.enabled !== 'boolean') errors.push(`${label} enabled must be a boolean.`);
+    if (definition.pointer !== undefined && typeof definition.pointer !== 'boolean')
+      errors.push(`${label} pointer must be a boolean.`);
     if (
       typeof definition.source !== 'string' ||
       !definition.source.trim() ||

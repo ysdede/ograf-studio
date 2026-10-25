@@ -40,6 +40,7 @@ import {
   isVisualRuleKeyboardTrigger,
   visualRuleKeyboardErrors,
   validateLogicFunctionDefinitions,
+  layerTransformBindingErrors,
   type VisualRuleOperator,
   type VisualRuleTrigger,
 } from '@ograf-editor/scene-model';
@@ -1748,6 +1749,8 @@ function validateComposition(composition: Composition, errors: string[], warning
       )
         errors.push(`${prefix}: layer "${layer.name}" binds a missing gradient color stop.`);
       const field = fieldById.get(binding.fieldId)!;
+      for (const error of layerTransformBindingErrors(binding, field))
+        errors.push(`${prefix}: layer "${layer.name}": ${error}`);
       const collection = collectionByPrototypeLayerId.get(layer.id);
       const tickerFeed = layer.element.type === 'ticker' && binding.targetProperty === 'items';
       const fromArrayItem = field.type === 'array' && !tickerFeed;

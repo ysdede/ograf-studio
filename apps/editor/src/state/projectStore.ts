@@ -140,6 +140,7 @@ import {
   syncShaderParameterFields,
   syncCompositionShaderParameterFields,
   syncDesignerBindingDefaults,
+  syncDesignerTransformBindingDefaults,
   createTransition,
   defaultTransformForRole,
   findLayerKeyframeAtFrame,
@@ -2313,13 +2314,26 @@ export const useProjectStore = create<ProjectStore>()(
           pruneVisualRuleReferences(composition);
         }),
 
-      updateLayerTransform: (layerId, frame, patch) =>
+      updateLayerTransform: (layerId, frame, patch) => {
+        const values = useTestDataStore.getState().values;
+        const resets: Array<{ fieldId: string; sourcePath: string[] }> = [];
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((l) => l.id === layerId);
           if (!layer || layer.isLocked) return;
-          writeUiLayerTransform(composition, layer, frame, patch);
-        }),
+          const preview = Object.fromEntries(
+            composition.dataFields.flatMap((field) => {
+              const value = resolvePreviewFieldValue(field, values[field.id]);
+              return value === undefined ? [] : [[field.id, value]];
+            }),
+          );
+          const bound = syncDesignerTransformBindingDefaults(composition, layer, patch, preview);
+          resets.push(...bound.resets);
+          if (Object.keys(bound.patch).length)
+            writeUiLayerTransform(composition, layer, frame, bound.patch);
+        });
+        useTestDataStore.getState().clearOverrides(resets);
+      },
 
       addLayerKeyframe: (layerId, frame) => {
         let created!: LayerKeyframe;
@@ -5168,7 +5182,11 @@ export const useProjectStore = create<ProjectStore>()(
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((candidate) => candidate.id === layerId);
           if (!layer || layer.isLocked) return;
-          const created = createNextBinding(layer, composition.dataFields);
+          const created = createNextBinding(
+            layer,
+            composition.dataFields,
+            useTimelineStore.getState().currentFrame,
+          );
           if (!created) return;
           composition.dataFields.push(created.field);
           layer.bindings.push(created.binding);

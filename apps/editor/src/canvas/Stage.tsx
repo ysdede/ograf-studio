@@ -1,5 +1,9 @@
 import { registerEditorPreviewSource } from '../state/editorPreviewSourceStore';
-import { editorVisualRuleEffects, resolveDesignerElement } from '../state/dataBinding';
+import {
+  editorVisualRuleEffects,
+  resolveDesignerElement,
+  resolveDesignerTransform,
+} from '../state/dataBinding';
 import {
   copyLayers as copyLayerSelection,
   deleteLayers as deleteLayerSelection,
@@ -38,6 +42,7 @@ import {
   normalizeAuthoredTransformPatch,
   applyLayerRuleGeometry,
   layerRuleModifiers,
+  layerTransformBindingChannel,
   type Layer,
   type LayerTransform,
   type TextElement,
@@ -1142,6 +1147,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     const descriptor = compiledDescriptor;
     const loopLayers = descriptor.layers.filter(
       (layer) =>
+        layer.bindings.some((binding) => layerTransformBindingChannel(binding.targetProperty)) ||
         layer.loop ||
         layer.lighting ||
         layer.visualRules?.length ||
@@ -1583,7 +1589,12 @@ export function Stage({ style }: { style?: CSSProperties }) {
                     );
                     const rulePose = (candidate: Layer) =>
                       applyLayerRuleGeometry(
-                        getLayerTransformAtFrame(candidate, frame),
+                        resolveDesignerTransform(
+                          candidate,
+                          getLayerTransformAtFrame(candidate, frame),
+                          maskTestValues,
+                          composition.dataFields,
+                        ),
                         layerRuleModifiers(ruleEffects.get(candidate.id)?.properties),
                       );
                     const authoredPose = rulePose(layer);

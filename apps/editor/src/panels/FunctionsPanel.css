@@ -161,6 +161,12 @@
   gap: 4px;
   font-size: 11px;
 }
+.functions-pointer-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
 .functions-error {
   color: var(--danger, #ff9da7);
   margin: 6px 10px;
