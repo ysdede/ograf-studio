@@ -10,6 +10,8 @@ import {
   normalizeCanvasCrop,
   transformMatrix,
   normalizeLayerVisualRule,
+  validateLogicFunctionDefinitions,
+  assertLogicFunctionReferenceRemovable,
   isVisualRuleKeyboardTrigger,
   visualRuleKeyboardErrors,
   clockTimerActionId,
@@ -219,12 +221,14 @@ function applyComponentChildOperations(
   definition: Composition['components'][number],
   operations: AuthoringOperation[],
 ): void {
+  // Component children own their fields/rules; parent composition Functions are not copied.
+  const { functions: _functions, ...sourceComposition } = composition;
   const temporary: Project = {
     ...project,
     mainCompositionId: composition.id,
     compositions: [
       {
-        ...composition,
+        ...sourceComposition,
         layers: definition.layers.map((layer) => ({ ...layer, componentLink: null })),
         dataFields: definition.dataFields,
         components: [],
@@ -1084,6 +1088,16 @@ export function applyAuthoringOperations(
     const composition = compositionFor(project, operation.compositionId);
     summary.affectedCompositionIds.push(composition.id);
     switch (operation.type) {
+      case 'set_logic_functions': {
+        const errors = validateLogicFunctionDefinitions(operation.functions, composition);
+        if (errors.length) throw new Error(errors.join('\n'));
+        if (operation.functions.length) {
+          composition.functions = structuredClone(operation.functions);
+          project.supportsRealTime = true;
+          project.supportsNonRealTime = false;
+        } else delete composition.functions;
+        break;
+      }
       case 'remove_renderer_plugin': {
         const referenceErrors = validateRendererPluginReference(operation.reference);
         if (referenceErrors.length) throw new Error(referenceErrors.join(' '));
@@ -2004,6 +2018,7 @@ export function applyAuthoringOperations(
         break;
       }
       case 'remove_media_cue': {
+        assertLogicFunctionReferenceRemovable(composition, 'cue', operation.cueId);
         if (!composition.mediaCues.some((cue) => cue.id === operation.cueId)) {
           throw new Error(`Media cue not found: ${operation.cueId}`);
         }
@@ -3289,6 +3304,7 @@ export function applyAuthoringOperations(
         break;
       }
       case 'remove_data_field': {
+        assertLogicFunctionReferenceRemovable(composition, 'field', operation.fieldId);
         const field = composition.dataFields.find(
           (candidate) => candidate.id === operation.fieldId,
         );
@@ -3608,6 +3624,8 @@ export function applyAuthoringOperations(
         if (operation.nextActionId !== undefined) {
           const previousActionId = action.actionId;
           const nextActionId = operation.nextActionId.trim();
+          if (nextActionId !== previousActionId)
+            assertLogicFunctionReferenceRemovable(composition, 'action', previousActionId);
           if (!nextActionId) throw new Error('Custom action id cannot be empty.');
           if (
             composition.customActions.some(
@@ -3639,6 +3657,7 @@ export function applyAuthoringOperations(
         break;
       }
       case 'remove_custom_action': {
+        assertLogicFunctionReferenceRemovable(composition, 'action', operation.actionId);
         const action = composition.customActions.find(
           (candidate) => candidate.actionId === operation.actionId,
         );
@@ -3715,6 +3734,8 @@ export function applyAuthoringOperations(
 
   for (const composition of project.compositions) {
     syncCompositionShaderParameterFields(composition);
+    const functionErrors = validateLogicFunctionDefinitions(composition.functions, composition);
+    if (functionErrors.length) throw new Error(functionErrors.join('\n'));
     const modifierErrors = layerModifiersErrors(composition.layers, composition.dataFields);
     if (modifierErrors.length) throw new Error(modifierErrors.join('\n'));
   }

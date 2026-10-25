@@ -36,6 +36,7 @@ import type {
   RendererPluginReference,
   FieldDefinition,
   DataConnectionPatch,
+  LogicFunctionDefinition,
 } from '@ograf-editor/scene-model';
 import type { ProjectValidationResult } from '@ograf-editor/validation';
 
@@ -756,6 +757,11 @@ export type AuthoringOperation =
       sortDirection?: 'none' | 'ascending' | 'descending';
       pageSize?: number;
       page?: number;
+    }
+  | {
+      type: 'set_logic_functions';
+      compositionId?: string;
+      functions: LogicFunctionDefinition[];
     }
   | {
       type: 'update_runtime_collection';

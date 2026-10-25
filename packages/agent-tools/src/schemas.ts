@@ -12,6 +12,10 @@ import {
   visualRulePlayoutActionErrors,
   visualRulePlayoutDataErrors,
   MAX_TIMER_VALUE_MS,
+  isLogicFunctionAlias,
+  logicFunctionJsonErrors,
+  MAX_LOGIC_FUNCTION_SOURCE_BYTES,
+  type LogicJsonValue,
   TEXT_ANIMATION_TYPES,
   isClockTimeZoneValid,
   isClockTimerFormatValid,
@@ -21,6 +25,34 @@ import {
   type LayerMotionDirection,
   type LayerMotionStyle,
 } from '@ograf-editor/scene-model';
+
+const logicFunctionMappingSchema = (maximum: number) =>
+  z
+    .unknown()
+    .superRefine((value, context) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Function mappings must be alias-to-ID objects.',
+        });
+        return;
+      }
+      const aliases = Object.keys(value);
+      if (aliases.length > maximum)
+        context.addIssue({
+          code: 'custom',
+          message: `Function mappings support at most ${maximum} aliases.`,
+        });
+      // Inspect the raw object before z.record drops prototype-sensitive keys.
+      for (const alias of aliases)
+        if (!isLogicFunctionAlias(alias))
+          context.addIssue({
+            code: 'custom',
+            path: [alias],
+            message: 'Function aliases must be safe identifiers.',
+          });
+    })
+    .pipe(z.record(z.string().refine(isLogicFunctionAlias), z.string().min(1).max(256)));
 
 export const EASING_PRESETS = [
   'linear',
@@ -1812,6 +1844,48 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     layerName,
     bindings: z.array(layerBindingSchema),
   }),
+  z
+    .object({
+      type: z.literal('set_logic_functions'),
+      compositionId,
+      functions: z
+        .array(
+          z
+            .object({
+              type: z.literal('javascript'),
+              version: z.literal(1),
+              id: z.string().min(1).max(128),
+              name: z.string().min(1).max(128),
+              enabled: z.boolean(),
+              source: z
+                .string()
+                .min(1)
+                .refine(
+                  (source) =>
+                    source.trim().length > 0 &&
+                    new TextEncoder().encode(source).byteLength <= MAX_LOGIC_FUNCTION_SOURCE_BYTES,
+                  'Function source must be a nonempty expression of at most128KiB UTF-8.',
+                ),
+              inputs: logicFunctionMappingSchema(128),
+              outputs: logicFunctionMappingSchema(128),
+              actions: z.array(z.string().min(1).max(256)).max(128),
+              emits: logicFunctionMappingSchema(64).optional(),
+              media: logicFunctionMappingSchema(64).optional(),
+              initialState: z
+                .unknown()
+                .superRefine((value, context) => {
+                  for (const message of logicFunctionJsonErrors(value))
+                    context.addIssue({ code: 'custom', message });
+                })
+                .transform((value) => value as LogicJsonValue)
+                .optional(),
+              timeoutMs: z.number().int().min(16).max(1000).optional(),
+            })
+            .strict(),
+        )
+        .max(8),
+    })
+    .strict(),
   z.object({
     type: z.literal('create_runtime_collection'),
     compositionId,

@@ -1741,6 +1741,57 @@ export interface CustomActionDefinition {
   description: string;
 }
 
+export type LogicJsonValue =
+  null | boolean | number | string | LogicJsonValue[] | { [key: string]: LogicJsonValue };
+
+export interface LogicFunctionEvent {
+  type: 'load' | 'play' | 'out' | 'data' | 'blur' | 'tick' | 'custom-action';
+  actionId?: string;
+  payload?: LogicJsonValue;
+  changed?: Record<string, LogicJsonValue>;
+}
+export interface LogicFunctionContext {
+  state: LogicJsonValue;
+  data: Record<string, LogicJsonValue>;
+  event: LogicFunctionEvent;
+  nowMs: number;
+}
+export interface LogicFunctionResult {
+  state?: LogicJsonValue;
+  data?: Record<string, LogicJsonValue>;
+  actions?: Array<{ name: string; payload?: LogicJsonValue }>;
+  media?: Array<{
+    name: string;
+    command: 'play' | 'restart' | 'pause' | 'resume' | 'stop' | 'controls';
+    gain?: number;
+    muted?: boolean;
+  }>;
+  /** Absolute function clock milliseconds; null cancels, omission preserves the current timer. */
+  wakeAt?: number | null;
+}
+
+/** Versioned logic runs in an isolated Worker; visible output stays ordinary bound layers. */
+export interface LogicFunctionDefinition {
+  type: 'javascript';
+  version: 1;
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** A function expression (or an expression returning one), never privileged main-thread code. */
+  source: string;
+  /** Safe aliases mapped to authored field IDs. */
+  inputs: Record<string, string>;
+  outputs: Record<string, string>;
+  /** Public custom-action IDs delivered to this function. */
+  actions: string[];
+  /** Only these registered actions and media cues may be requested by result alias. */
+  emits?: Record<string, string>;
+  media?: Record<string, string>;
+  initialState?: LogicJsonValue;
+  /** Worker execution deadline, 16..1000 ms; defaults to 250. */
+  timeoutMs?: number;
+}
+
 /**
  * An imported binary image stored once as a data URI. Elements and image-url field defaults may
  * refer to it as `asset:<id>`; editor rendering resolves that reference and package export writes
@@ -1871,6 +1922,8 @@ export interface Composition {
   animationPresetPlugins?: AnimationPresetPluginSnapshot[];
   customActions: CustomActionDefinition[];
   assets: Asset[];
+  /** Portable, bounded functions/state logic with explicit data and action mappings. */
+  functions?: LogicFunctionDefinition[];
   /** Brand kit and reusable style decisions; omitted from compiled OGraf output. */
   designSystem: DesignSystem;
   /** Reusable authoring snapshots; omitted from compiled OGraf output. */

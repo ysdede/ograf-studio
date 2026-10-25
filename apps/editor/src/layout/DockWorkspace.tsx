@@ -20,6 +20,7 @@ import { InspectorPanel } from '../panels/InspectorPanel';
 import { ModifiersPanel } from '../panels/ModifiersPanel';
 import { DataPanel } from '../panels/DataPanel';
 import { RulesPanel } from '../panels/RulesPanel';
+import { FunctionsPanel } from '../panels/FunctionsPanel';
 import { PreviewExportPanel } from '../panels/PreviewExportPanel';
 import { PlayoutControlsPanel } from '../panels/PlayoutControlsPanel';
 import { TimelinePanel } from '../panels/TimelinePanel';
@@ -98,6 +99,8 @@ function PaneBody({ pane }: { pane: DockPaneId }) {
       return <DataPanel />;
     case 'rules':
       return <RulesPanel />;
+    case 'functions':
+      return <FunctionsPanel />;
     case 'export':
       return <PreviewExportPanel />;
     case 'playout-controls':
@@ -766,7 +769,7 @@ export function DockWorkspace({
             ? { width: DEFAULT_PLUGINS_UNDOCKED_WIDTH, height: 520 }
             : paneCommand.pane === 'transitions'
               ? { width: DEFAULT_TRANSITION_LOGIC_FLOATING_WIDTH, height: 520 }
-              : paneCommand.pane === 'rules'
+              : paneCommand.pane === 'rules' || paneCommand.pane === 'functions'
                 ? { width: DEFAULT_RULES_UNDOCKED_WIDTH, height: 460 }
                 : paneCommand.pane === 'chat' || paneCommand.pane === 'export'
                   ? { width: 460, height: 520 }

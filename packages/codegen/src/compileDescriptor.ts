@@ -396,6 +396,25 @@ export function compileDescriptor(
     backgroundColor:
       composition.backgroundPaint === undefined ? composition.backgroundColor : 'transparent',
     frameRate: composition.frameRate,
+    ...(composition.functions?.length
+      ? {
+          functions: composition.functions.map((definition) => ({
+            ...structuredClone(definition),
+            inputs: Object.fromEntries(
+              Object.entries(definition.inputs).map(([alias, fieldId]) => [
+                alias,
+                fieldKeyById.get(fieldId) ?? '',
+              ]),
+            ),
+            outputs: Object.fromEntries(
+              Object.entries(definition.outputs).map(([alias, fieldId]) => [
+                alias,
+                fieldKeyById.get(fieldId) ?? '',
+              ]),
+            ),
+          })),
+        }
+      : {}),
     updateTransitionFrames: composition.updateTransitionFrames,
     updateInterruption: composition.updateInterruption ?? 'queue',
     ...(dataExposure

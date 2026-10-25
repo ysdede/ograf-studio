@@ -462,5 +462,7 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
   realtime limits, fallbacks, and renderer requirements.
 - Read [references/visual-rules.md](./references/visual-rules.md) before authoring rules: triggers,
   keyboard shortcuts, conditions, cross-layer targets, delays, and transitions.
+- Read [references/functions.md](./references/functions.md) for reusable calculations, state logic,
+  games, explicit data/action mappings, isolated execution, and standalone realtime limits.
 - Read [references/layer-motion.md](./references/layer-motion.md) for Animate In/Out presets and
   their ordinary-keyframe MCP operation.

@@ -51,9 +51,10 @@
     "hooks:install": "node scripts/installGitHooks.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jszip": "^3.10.1",
     "prettier": "^3.4.2",
     "typescript": "~6.0.2",
-    "vitest": "^4.1.10",
-    "jszip": "^3.10.1"
+    "vitest": "^4.1.10"
   }
 }

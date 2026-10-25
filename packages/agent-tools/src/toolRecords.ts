@@ -705,6 +705,7 @@ function inspectComposition(composition: Composition) {
       })),
     })),
     mediaCues: structuredClone(composition.mediaCues ?? []),
+    functions: structuredClone(composition.functions ?? []),
     layers: composition.layers.map((layer, index) => ({
       index,
       id: layer.id,
@@ -985,6 +986,7 @@ function projectSnapshotProjection(
         });
       }
       if (sections.has('dataFields')) {
+        projectedComposition.functions = composition.functions ?? [];
         projectedComposition.dataFields = composition.dataFields;
         projectedComposition.runtimeCollections = composition.runtimeCollections;
       }
@@ -2939,6 +2941,22 @@ export function createOGrafToolRecords(
             capacity: '1..100; default 12; emitted as maxItems',
             overflow: ['truncate'],
             identity: 'stable array index; no inferred keyed move animation',
+          },
+          functions: {
+            operation: 'set_logic_functions',
+            version: 1,
+            configuration:
+              '{type:"javascript",version:1,id,name,enabled,source,inputs:{alias:fieldId},outputs:{alias:fieldId},actions:[customActionId],emits?:{alias:customActionId},media?:{alias:mediaCueId},initialState?,timeoutMs?}',
+            source:
+              'A synchronous JavaScript function expression (context)=>result, or an IIFE returning it. Context has state,data mapped input aliases,event,nowMs. Events:load,play,out,data,blur,tick,custom-action. No source is evaluated on Studio or renderer main threads; execution is isolated from DOM, project access and network.',
+            result:
+              '{state?,data?:{outputAlias:value},actions?:[{name:emitAlias,payload?}],media?:[{name:mediaAlias,command:"play"|"restart"|"pause"|"resume"|"stop"|"controls",gain?,muted?}],wakeAt?:number|null}. Omitted state preserves prior state. wakeAt is absolute nowMs time; null cancels; omission preserves a scheduled wake except when tick consumes it. Actions/media require declared aliases; ordinary data bindings and Rules consume output patches.',
+            references:
+              'Create referenced fields/custom actions/media cues first. Each output field has one writer. Inputs and outputs may use the same field. Keep private state/output fields internal to OGraf. Remove or reconfigure functions before deleting their references. All visible objects remain native editable layers.',
+            limits:
+              'At most8 functions; unique IDs/names; source128KiB UTF8; initialState256KiB finite JSON; safe identifier aliases exclude __proto__/constructor/prototype; timeout16..1000ms (default250). Configuration validation never executes source; runtime reports parse/execution/time-limit errors.',
+            export:
+              'Version1 supports standalone realtime only. set_logic_functions sets supportsRealTime:true/supportsNonRealTime:false. Coordinated and non-realtime export reject Functions explicitly instead of omitting behavior.',
           },
           gradient:
             'Gradient fields bind the complete rectangle/ellipse/path/pattern fill. Color fields bind fill.stops[N].color for existing zero-based stops, preserving transparency and offsets. strokeColor and dropShadowColor accept colors. Runtime updateAction recolors without restarting motion.',

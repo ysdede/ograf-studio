@@ -1,11 +1,12 @@
 import type { Project } from './types';
 
 export interface DataFieldReference {
-  kind: 'binding' | 'rule' | 'modifier' | 'collection' | 'loop-timing' | 'connection';
+  kind: 'binding' | 'rule' | 'modifier' | 'collection' | 'loop-timing' | 'connection' | 'function';
   ownerId: string;
   layerId?: string;
   targetProperty?: string;
   enabled?: boolean;
+  access?: 'read' | 'write';
   /** Authored flags, not proof that a transition, mask or runtime rule cannot use this layer. */
   isVisible?: boolean;
   isGuide?: boolean;
@@ -84,6 +85,25 @@ export function inspectDataFieldUsage(project: Project): {
           ownerId: connection.id,
           enabled: connection.enabled,
         });
+    for (const definition of Array.isArray(composition.functions) ? composition.functions : []) {
+      if (!definition) continue;
+      for (const [alias, fieldId] of Object.entries(definition.inputs ?? {}))
+        add(fieldId, {
+          kind: 'function',
+          ownerId: definition.id,
+          targetProperty: alias,
+          access: 'read',
+          enabled: definition.enabled,
+        });
+      for (const [alias, fieldId] of Object.entries(definition.outputs ?? {}))
+        add(fieldId, {
+          kind: 'function',
+          ownerId: definition.id,
+          targetProperty: alias,
+          access: 'write',
+          enabled: definition.enabled,
+        });
+    }
     for (const field of composition.dataFields) {
       const uses = references.get(field.id) ?? [];
       const bindingOnly = uses.length > 0 && uses.every((use) => use.kind === 'binding');

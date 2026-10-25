@@ -52,6 +52,7 @@ export * from './stylePacks';
 export * from './repeaterRecipes';
 export * from './designQa';
 export * from './dataFieldUsage';
+export * from './logicFunctions';
 export * from './dataConnections';
 export * from './motionPresets';
 export * from './layerMotion';

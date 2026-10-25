@@ -112,6 +112,7 @@ export function CoordinatedPreviewSurface({
     <>
       <div
         className="preview-stage-wrap playout-presentation"
+        data-ograf-keyboard-scope
         ref={viewportRef}
         tabIndex={0}
         aria-label="Coordinated output preview. In fullscreen, right-click for controls at the pointer. D toggles controls; Escape exits."

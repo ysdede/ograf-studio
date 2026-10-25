@@ -2152,6 +2152,52 @@
                 },
                 {
                   "properties": {
+                    "type": { "const": "set_logic_functions" },
+                    "compositionId": { "type": "string" },
+                    "functions": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": { "const": "javascript" },
+                          "version": { "type": "number", "const": 1 },
+                          "id": { "$ref": "#/$defs/l" },
+                          "name": { "$ref": "#/$defs/l" },
+                          "enabled": { "type": "boolean" },
+                          "source": { "$ref": "#/$defs/3" },
+                          "inputs": {},
+                          "outputs": {},
+                          "actions": {
+                            "maxItems": 128,
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/k" }
+                          },
+                          "emits": {},
+                          "media": {},
+                          "initialState": {},
+                          "timeoutMs": { "type": "integer", "minimum": 16, "maximum": 1000 }
+                        },
+                        "required": [
+                          "type",
+                          "version",
+                          "id",
+                          "name",
+                          "enabled",
+                          "source",
+                          "inputs",
+                          "outputs",
+                          "actions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["functions"],
+                  "additionalProperties": false
+                },
+                {
+                  "properties": {
                     "type": { "const": "create_runtime_collection" },
                     "compositionId": { "type": "string" },
                     "name": { "$ref": "#/$defs/3" },

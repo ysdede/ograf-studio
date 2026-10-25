@@ -161,7 +161,17 @@ export function SingleTemplatePreviewExportPanel() {
         ? { width: behavior.width, height: behavior.height }
         : getCompositionOutputRect(composition);
   const testValues = useTestDataStore((s) => s.values);
-  const previewFields = behaviorActive ? behavior.dataFields : composition.dataFields;
+  const functionOutputs = useMemo(
+    () => new Set((composition.functions ?? []).flatMap((fn) => Object.values(fn.outputs))),
+    [composition.functions],
+  );
+  const previewFields = useMemo(
+    () =>
+      behaviorActive
+        ? behavior.dataFields
+        : composition.dataFields.filter((field) => !functionOutputs.has(field.id)),
+    [behaviorActive, behavior.dataFields, composition.dataFields, functionOutputs],
+  );
   const previewDefaults = useMemo(
     () =>
       behaviorActive
@@ -468,6 +478,17 @@ export function SingleTemplatePreviewExportPanel() {
     if (behaviorActive && containerRef.current)
       return attachBehaviorPreviewViewport(containerRef.current);
   }, [behaviorActive, ownerDocument]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const failed = (event: Event) => {
+      const message = (event as CustomEvent<{ message?: string }>).detail?.message;
+      if (message) setFullscreenError(message);
+    };
+    container.addEventListener('ograf-function-error', failed);
+    return () => container.removeEventListener('ograf-function-error', failed);
+  }, [ownerDocument]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -1129,6 +1150,7 @@ export function SingleTemplatePreviewExportPanel() {
         >
           <div
             className="preview-stage-wrap"
+            data-ograf-keyboard-scope
             ref={viewportRef}
             tabIndex={0}
             aria-label={

@@ -247,6 +247,8 @@ export function coordinatedVisualRuleIssues(rule: LayerVisualRule): string[] {
 /** Coordinated lifecycle playback uses the first on-air Step; reject unsupported later-step actions. */
 function coordinatedCompositionErrors(composition: Composition): string[] {
   const errors: string[] = [];
+  if (composition.functions?.length)
+    errors.push('Functions require standalone real-time export and cannot be coordinated yet.');
   const hold = composition.keyframes.find((key) => key.role === 'step')?.id;
   if (composition.mediaCues.length)
     errors.push('Media cues require standalone template playout and cannot be coordinated yet.');

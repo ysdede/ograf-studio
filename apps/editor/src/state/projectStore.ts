@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import { current, isDraft, produce } from 'immer';
 import {
   normalizeCanvasCrop,
+  validateLogicFunctionDefinitions,
+  assertLogicFunctionReferenceRemovable,
+  type LogicFunctionDefinition,
   normalizeDataConnection,
   MAX_DATA_CONNECTIONS,
   layerCropErrors,
@@ -626,6 +629,7 @@ interface ProjectActions {
   ) => AnimationRetimeResult;
 
   addDataField: (type: FieldType) => string;
+  setLogicFunctions: (functions: LogicFunctionDefinition[], compositionId?: string) => void;
   removeDataField: (fieldId: string) => void;
   updateDataField: (
     fieldId: string,
@@ -1547,7 +1551,11 @@ function projectUsesMediaPaint(project: Project): boolean {
 }
 
 function enforceMediaRuntimeProfile(project: Project): void {
-  if (!projectUsesMediaPaint(project)) return;
+  if (
+    !projectUsesMediaPaint(project) &&
+    !project.compositions.some((composition) => composition.functions?.length)
+  )
+    return;
   project.supportsRealTime = true;
   project.supportsNonRealTime = false;
 }
@@ -2021,6 +2029,7 @@ export const useProjectStore = create<ProjectStore>()(
       removeMediaCue: (cueId) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
+          assertLogicFunctionReferenceRemovable(composition, 'cue', cueId);
           composition.mediaCues = (composition.mediaCues ?? []).filter((cue) => cue.id !== cueId);
           pruneVisualRuleReferences(composition);
         }),
@@ -5010,9 +5019,23 @@ export const useProjectStore = create<ProjectStore>()(
         return newField.id;
       },
 
+      setLogicFunctions: (functions, compositionId) =>
+        set((state) => {
+          const composition = compositionId
+            ? state.project.compositions.find((candidate) => candidate.id === compositionId)
+            : getActiveComposition(state.project, state.activeCompositionId);
+          if (!composition) throw new Error('Composition not found.');
+          const errors = validateLogicFunctionDefinitions(functions, composition);
+          if (errors.length) throw new Error(errors.join('\n'));
+          if (functions.length) composition.functions = structuredClone(functions);
+          else delete composition.functions;
+          enforceMediaRuntimeProfile(state.project);
+        }),
+
       removeDataField: (fieldId) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
+          assertLogicFunctionReferenceRemovable(composition, 'field', fieldId);
           if (composition.layers.some((layer) => layer.loop?.timing?.holdFieldId === fieldId))
             throw new Error('Unlink loop hold timing before deleting its data field.');
           if (
@@ -5232,6 +5255,8 @@ export const useProjectStore = create<ProjectStore>()(
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const removed = composition.customActions.find((action) => action.id === actionDefId);
+          if (removed)
+            assertLogicFunctionReferenceRemovable(composition, 'action', removed.actionId);
           composition.customActions = composition.customActions.filter((a) => a.id !== actionDefId);
           if (removed) {
             for (const layer of composition.layers) {
@@ -5261,6 +5286,8 @@ export const useProjectStore = create<ProjectStore>()(
           if (nextPatch.actionId !== undefined) {
             const previousActionId = action.actionId;
             const trimmed = nextPatch.actionId.trim();
+            if (trimmed !== previousActionId)
+              assertLogicFunctionReferenceRemovable(composition, 'action', previousActionId);
             const isDuplicate =
               trimmed.length === 0 ||
               composition.customActions.some((a) => a.id !== actionDefId && a.actionId === trimmed);

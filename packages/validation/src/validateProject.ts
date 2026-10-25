@@ -39,6 +39,7 @@ import {
   VISUAL_RULE_TRIGGER_VALUES,
   isVisualRuleKeyboardTrigger,
   visualRuleKeyboardErrors,
+  validateLogicFunctionDefinitions,
   type VisualRuleOperator,
   type VisualRuleTrigger,
 } from '@ograf-editor/scene-model';
@@ -472,6 +473,8 @@ function validateFieldDefaultValue(
 }
 
 function validateComposition(composition: Composition, errors: string[], warnings: string[]): void {
+  for (const error of validateLogicFunctionDefinitions(composition.functions, composition))
+    errors.push(`Composition "${composition.name}": ${error}`);
   const prefix = `Composition "${composition.name}"`;
   const connections = composition.dataConnections ?? [];
   if (!Array.isArray(connections) || connections.length > MAX_DATA_CONNECTIONS)
@@ -820,6 +823,7 @@ function validateComposition(composition: Composition, errors: string[], warning
         backgroundPaint: _paint,
         backgroundStyleId: _style,
         backgroundPaintOverridden: _overridden,
+        functions: _functions,
         ...sourceComposition
       } = composition;
       const canonical: Composition = {
@@ -2487,6 +2491,10 @@ export function validateProject(project: Project): ProjectValidationResult {
     validateComposition(composition, errors, warnings);
   if (project.supportsNonRealTime) {
     for (const composition of project.compositions) {
+      if (composition.functions?.length)
+        errors.push(
+          `Composition "${composition.name}" uses Functions, which require standalone real-time playback and cannot declare non-real-time support.`,
+        );
       if (isMediaPaint(composition.backgroundPaint))
         errors.push(
           `Composition "${composition.name}" uses a media background, which is real-time-only.`,

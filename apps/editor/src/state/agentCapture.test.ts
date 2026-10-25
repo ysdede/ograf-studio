@@ -60,6 +60,47 @@ import { acquireProjectFonts } from './projectFonts';
 vi.mock('html-to-image', () => ({ getFontEmbedCSS: vi.fn(), toCanvas: vi.fn() }));
 vi.mock('./maskedCapture', () => ({ captureMaskedCanvas: vi.fn() }));
 
+describe('static authoring capture Functions boundary', () => {
+  it('resolves static capture bindings from authored defaults without executing Functions or changing export metadata', () => {
+    const field = createFieldDefinition('number', {
+      key: 'score',
+      defaultValue: 42,
+      exposeToOgraf: false,
+    });
+    const label = createLayerOfKind('text');
+    label.bindings = [{ fieldId: field.id, targetProperty: 'content' }];
+    const composition = createComposition({
+      layers: [label],
+      dataFields: [field],
+      functions: [
+        {
+          type: 'javascript',
+          version: 1,
+          id: 'logic',
+          name: 'Logic',
+          enabled: true,
+          source: '(()=>{ throw new Error("Authoring capture must not execute this source"); })()',
+          inputs: { score: field.id },
+          outputs: { score: field.id },
+          actions: [],
+          initialState: { started: false },
+        },
+      ],
+    });
+    const before = structuredClone(composition);
+    const exported = compileDescriptor(composition);
+    const defaults = Object.fromEntries(
+      composition.dataFields.map((field) => [field.key, field.defaultValue]),
+    );
+    const rendered = resolveCaptureElement(exported.layers[0]!, defaults, composition);
+    expect(rendered).toMatchObject({ type: 'text', content: '42' });
+    expect(exported.functions).toHaveLength(1);
+    expect(exported.dataDefaults?.score).toBe(42);
+    expect(composition).toEqual(before);
+    expect(compileDescriptor(composition).functions).toEqual(exported.functions);
+  });
+});
+
 describe('capture frame geometry', () => {
   const pose = (
     layer: ReturnType<typeof createLayerOfKind>,
