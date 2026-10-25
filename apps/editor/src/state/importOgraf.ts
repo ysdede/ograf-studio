@@ -15,20 +15,28 @@ import {
   migrateProject,
   validateRendererPluginSnapshot,
   PROJECT_DOCUMENT_VERSION,
+  type Asset,
   type Element,
   type FieldDefinition,
   type FieldType,
   type FieldValue,
   type GradientPaint,
   type Layer,
+  type LayerVisualRule,
   type Project,
+  type VisualRuleCondition,
 } from '@ograf-editor/scene-model';
-import type { CompiledGraphicDescriptor, OGrafManifest } from '@ograf-editor/ograf-types';
+import type {
+  CompiledGraphicDescriptor,
+  CompiledLayerVisualRule,
+  OGrafManifest,
+} from '@ograf-editor/ograf-types';
 import { validateManifest, validateProject } from '@ograf-editor/validation';
 import { restoreFieldExposureDefinition } from './fieldExposure';
 
 const MAX_PACKAGE_BYTES = 128 * 1024 * 1024;
 const UTF8 = new TextDecoder();
+const UTF8_PRESERVE_BOM = new TextDecoder('utf-8', { ignoreBOM: true });
 const SUPPORTED_ELEMENTS = new Set<Element['type']>([
   'rectangle',
   'ellipse',
@@ -103,6 +111,10 @@ function decodeText(bytes: Uint8Array): string {
   return UTF8.decode(bytes);
 }
 
+function decodeLicenseText(bytes: Uint8Array): string {
+  return UTF8_PRESERVE_BOM.decode(bytes);
+}
+
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunkSize = 0x8000;
@@ -130,6 +142,14 @@ function mimeTypeForPath(path: string): string {
       return 'video/mp4';
     case 'webm':
       return 'video/webm';
+    case 'ttf':
+      return 'font/ttf';
+    case 'otf':
+      return 'font/otf';
+    case 'woff':
+      return 'font/woff';
+    case 'woff2':
+      return 'font/woff2';
     default:
       return 'application/octet-stream';
   }
@@ -738,6 +758,237 @@ function makeAssetResolver(
   };
 }
 
+function familyFromFontLicense(licenseText: string): string | undefined {
+  return /^Copyright\s+\d{4}\s+The\s+(.+?)\s+Project Authors\b/im
+    .exec(licenseText.replace(/^\uFEFF/, ''))?.[1]
+    ?.trim()
+    .replace(/\s+/g, ' ');
+}
+
+function licenseNameFromText(licenseText: string): string | undefined {
+  const match = /licensed under the\s+(.+?),\s+Version\s+([\d.]+)/i.exec(licenseText);
+  return match ? `${match[1]!.trim()} ${match[2]}` : undefined;
+}
+
+function restorePackagedFontAssets(
+  fonts: CompiledGraphicDescriptor['fonts'],
+  entries: Map<string, Uint8Array>,
+  mainDirectory: string,
+  warnings: string[],
+): Asset[] {
+  const licenseFiles = [...entries]
+    .filter(([path]) => /^licenses\/[^/]+-LICENSE\.txt$/i.test(path))
+    .map(([path, bytes]) => {
+      const text = decodeLicenseText(bytes);
+      return { path, bytes, text, family: familyFromFontLicense(text) };
+    });
+  const usedLicensePaths = new Set<string>();
+  const assets: Asset[] = [];
+  const restoredFontKeys = new Set<string>();
+
+  for (const font of fonts ?? []) {
+    if (
+      !font ||
+      typeof font.family !== 'string' ||
+      !font.family.trim() ||
+      typeof font.source !== 'string'
+    ) {
+      warnings.push('A compiled font declaration was incomplete and was skipped.');
+      continue;
+    }
+    let path: string | null;
+    try {
+      path = resolvePackagePath(mainDirectory, font.source);
+    } catch {
+      warnings.push(`Font resource path "${font.source}" was unsafe and the font was skipped.`);
+      continue;
+    }
+    if (!path) {
+      warnings.push(`Font resource "${font.source}" is not a local package path and was skipped.`);
+      continue;
+    }
+    const bytes = entries.get(path);
+    if (!bytes) {
+      warnings.push(
+        `Packaged font resource "${path}" was not present; no placeholder font was created.`,
+      );
+      continue;
+    }
+    const mimeType =
+      typeof font.mimeType === 'string' && font.mimeType.startsWith('font/')
+        ? font.mimeType
+        : mimeTypeForPath(path);
+    if (!/^font\/(?:ttf|otf|woff|woff2)$/i.test(mimeType)) {
+      warnings.push(
+        `Packaged font resource "${path}" has unsupported MIME type "${mimeType}" and was skipped.`,
+      );
+      continue;
+    }
+    const key = `${path}\u0000${font.family}\u0000${font.weight ?? ''}\u0000${font.style ?? ''}`;
+    if (restoredFontKeys.has(key)) continue;
+    restoredFontKeys.add(key);
+    const hasExplicitLicenseSource = Object.prototype.hasOwnProperty.call(font, 'licenseSource');
+    let licenseMatches = licenseFiles.filter(
+      (candidate) =>
+        candidate.family?.toLocaleLowerCase() ===
+        font.family.trim().replace(/\s+/g, ' ').toLocaleLowerCase(),
+    );
+    if (hasExplicitLicenseSource) {
+      licenseMatches = [];
+      if (typeof font.licenseSource === 'string') {
+        let explicitPath: string | null = null;
+        try {
+          explicitPath = resolvePackagePath(mainDirectory, font.licenseSource);
+        } catch {
+          // The warning below keeps the unassociated license resource available as a source asset.
+        }
+        const match = explicitPath?.startsWith('licenses/')
+          ? licenseFiles.find((candidate) => candidate.path === explicitPath)
+          : undefined;
+        if (match) licenseMatches = [match];
+        else
+          warnings.push(
+            `Font "${font.family}" referenced an unsafe or missing packaged license "${font.licenseSource}"; license bytes were retained separately.`,
+          );
+      } else {
+        warnings.push(
+          `Font "${font.family}" had an invalid packaged license reference; license bytes were retained separately.`,
+        );
+      }
+    }
+    let licenseText: string | undefined;
+    let licenseName: string | undefined;
+    const licensesAreByteIdentical = licenseMatches.every(
+      (candidate) =>
+        candidate.bytes.byteLength === licenseMatches[0]?.bytes.byteLength &&
+        candidate.bytes.every((byte, index) => byte === licenseMatches[0]?.bytes[index]),
+    );
+    if (licenseMatches.length === 1 || (licenseMatches.length > 1 && licensesAreByteIdentical)) {
+      const match = licenseMatches[0]!;
+      licenseText = match.text;
+      licenseName =
+        typeof font.licenseName === 'string' && font.licenseName
+          ? font.licenseName
+          : licenseNameFromText(match.text);
+      for (const license of licenseMatches) usedLicensePaths.add(license.path);
+    } else if (licenseMatches.length > 1) {
+      warnings.push(
+        `Font "${font.family}" matched multiple packaged licenses; all license files were retained separately.`,
+      );
+    }
+    assets.push(
+      createAsset({
+        name: font.family,
+        originalFileName: fileNameFromPath(path),
+        packagePath: path,
+        dataUri: `data:${mimeType};base64,${bytesToBase64(bytes)}`,
+        mimeType,
+        kind: 'font',
+        byteSize: bytes.byteLength,
+        fontFamily: font.family,
+        ...(font.weight ? { fontWeight: font.weight } : {}),
+        ...(font.style ? { fontStyle: font.style } : {}),
+        ...(licenseName ? { licenseName } : {}),
+        ...(licenseText ? { licenseText } : {}),
+      }),
+    );
+  }
+
+  for (const license of licenseFiles) {
+    if (usedLicensePaths.has(license.path)) continue;
+    warnings.push(
+      `Packaged license "${license.path}" could not be matched to one font and was retained as a source asset.`,
+    );
+    assets.push(
+      createAsset({
+        name: fileNameFromPath(license.path),
+        originalFileName: fileNameFromPath(license.path),
+        packagePath: license.path,
+        dataUri: `data:text/plain;base64,${bytesToBase64(license.bytes)}`,
+        mimeType: 'text/plain',
+        kind: 'source',
+        byteSize: license.bytes.byteLength,
+      }),
+    );
+  }
+  return assets;
+}
+
+function restoreVisualRules(
+  compiledRules: readonly CompiledLayerVisualRule[] | undefined,
+  fieldByKey: Map<string, FieldDefinition>,
+  layerName: string,
+  warnings: string[],
+): LayerVisualRule[] {
+  return (compiledRules ?? []).flatMap((rule) => {
+    const trigger = rule.trigger ?? 'data';
+    const condition = (compiled: {
+      dataKey: string;
+      sourcePath: string[];
+      operator: VisualRuleCondition['operator'];
+      value?: unknown;
+      compareDataKey?: string;
+      compareSourcePath?: string[];
+      ignoreCase?: boolean;
+    }): VisualRuleCondition | null => {
+      const field = compiled.dataKey ? fieldByKey.get(compiled.dataKey) : undefined;
+      const compareField = compiled.compareDataKey
+        ? fieldByKey.get(compiled.compareDataKey)
+        : undefined;
+      if (!field || (compiled.compareDataKey && !compareField)) return null;
+      return {
+        fieldId: field.id,
+        sourcePath: [...compiled.sourcePath],
+        operator: compiled.operator,
+        ...(compiled.value !== undefined ? { value: clone(compiled.value) } : {}),
+        ...(compareField
+          ? {
+              compareFieldId: compareField.id,
+              compareSourcePath: [...(compiled.compareSourcePath ?? [])],
+            }
+          : {}),
+        ...(compiled.ignoreCase ? { ignoreCase: true } : {}),
+      };
+    };
+
+    const primary =
+      trigger === 'data'
+        ? condition(rule)
+        : {
+            fieldId: '',
+            sourcePath: [],
+            operator: rule.operator,
+          };
+    if (!primary) {
+      warnings.push(
+        `Layer "${layerName}" visual rule "${rule.name}" referenced an unavailable condition or comparison field; the entire rule was skipped.`,
+      );
+      return [];
+    }
+    const conditions = (rule.conditions ?? []).map(condition);
+    if (conditions.some((item) => item === null)) {
+      warnings.push(
+        `Layer "${layerName}" visual rule "${rule.name}" referenced an unavailable condition or comparison field; the entire rule was skipped.`,
+      );
+      return [];
+    }
+    return [
+      {
+        id: rule.id,
+        name: rule.name,
+        enabled: rule.enabled,
+        ...primary,
+        ...(rule.trigger ? { trigger: rule.trigger } : {}),
+        ...(conditions.length ? { conditions: conditions as VisualRuleCondition[] } : {}),
+        ...(rule.match ? { match: rule.match } : {}),
+        ...(rule.eventId ? { eventId: rule.eventId } : {}),
+        ...(rule.delayFrames ? { delayFrames: rule.delayFrames } : {}),
+        actions: clone(rule.actions),
+      },
+    ];
+  });
+}
+
 function projectFromDescriptor(
   manifest: OGrafManifest,
   descriptor: CompiledGraphicDescriptor,
@@ -774,6 +1025,8 @@ function projectFromDescriptor(
     return clone(snapshot);
   });
   const manifestDirectory = dirname(manifestPath);
+  assets.push(...restorePackagedFontAssets(descriptor.fonts, entries, mainDirectory, warnings));
+  const clipParentByLayerId = new Map<string, string>();
   const ordinaryById = new Map(descriptor.layers.map((layer) => [layer.id, layer]));
   const collectionsById = new Map(
     (descriptor.collections ?? []).map((collection) => [collection.id, collection]),
@@ -851,6 +1104,16 @@ function projectFromDescriptor(
     layer.isMaskOnly = compiled.isMaskOnly ?? false;
     layer.mask = compiled.mask ? { ...compiled.mask } : null;
     layer.blendMode = compiled.blendMode ?? 'normal';
+    if (compiled.autoLayout) layer.autoLayout = clone(compiled.autoLayout);
+    if (compiled.updateTransition) layer.updateTransition = clone(compiled.updateTransition);
+    if (compiled.visualRules) {
+      layer.visualRules = restoreVisualRules(
+        compiled.visualRules,
+        fieldByKey,
+        layer.name,
+        warnings,
+      );
+    }
     if (entry.collectionId) {
       layer.groupId = entry.prototypeGroupId ?? `${entry.collectionId}-prototype`;
     }
@@ -890,17 +1153,32 @@ function projectFromDescriptor(
         ...(binding.valueMap ? { valueMap: clone(binding.valueMap) } : {}),
       });
     }
-    if (compiled.clipParentId) layer.parentId = compiled.clipParentId;
+    const clipParentId = compiled.clipParentId || null;
+    const layoutParentId = compiled.layoutParentId || null;
+    if (clipParentId && layoutParentId && clipParentId !== layoutParentId) {
+      warnings.push(
+        `Layer "${layer.name}" has different layout and clipping parents; the layout parent was preserved, but this editor cannot represent the independent clipping parent.`,
+      );
+    }
+    // The native model has one parentId. Prefer the layout parent because it
+    // carries the child ordering/auto-layout relationship. A clipping parent
+    // is representable only when it is the same parent; choosing an unrelated
+    // clip parent would silently discard the layout hierarchy on recompile.
+    const parentId = layoutParentId ?? clipParentId;
+    if (parentId) layer.parentId = parentId;
+    if (clipParentId) clipParentByLayerId.set(layer.id, clipParentId);
     layers.push(layer);
   }
 
   for (const layer of layers) {
     if (!layer.parentId) continue;
     const parent = layers.find((candidate) => candidate.id === layer.parentId);
-    if (parent) parent.clipChildren = true;
-    else {
+    if (parent) {
+      if (clipParentByLayerId.get(layer.id) === parent.id) parent.clipChildren = true;
+    } else {
+      const relation = layer.parentId === clipParentByLayerId.get(layer.id) ? 'clip' : 'layout';
       warnings.push(
-        `Layer "${layer.name}" referenced missing clip parent "${layer.parentId}"; clipping was removed.`,
+        `Layer "${layer.name}" referenced missing ${relation} parent "${layer.parentId}"; that relation was removed.`,
       );
       layer.parentId = null;
     }
@@ -945,6 +1223,10 @@ function projectFromDescriptor(
     layers,
     keyframes: lifecycle.keyframes,
     transitions: lifecycle.transitions,
+    ...(Number.isFinite(descriptor.updateTransitionFrames)
+      ? { updateTransitionFrames: descriptor.updateTransitionFrames }
+      : {}),
+    ...(descriptor.updateInterruption ? { updateInterruption: descriptor.updateInterruption } : {}),
     dataFields,
     runtimeCollections,
     rendererPlugins,
@@ -1067,8 +1349,17 @@ async function importEntries(entries: Map<string, Uint8Array>): Promise<OgrafImp
       dataFields,
       warnings,
     );
+    const importedLayers = [
+      ...descriptor.layers,
+      ...(descriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+    ];
+    if (importedLayers.some((layer) => typeof layer.name !== 'string' || !layer.name.trim())) {
+      warnings.push(
+        'Some layer names were absent from compiled OGraf output and were reconstructed with defaults.',
+      );
+    }
     warnings.push(
-      'Layer names and authoring-only groups, guides, constraints, and unlocked state are not present in compiled OGraf output and were reconstructed with defaults.',
+      'Authoring-only groups, guides, constraints, and unlocked state are not present in compiled OGraf output and were reconstructed with defaults.',
     );
     return finalizeImport({
       project,

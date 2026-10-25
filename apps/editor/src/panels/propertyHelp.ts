@@ -103,6 +103,17 @@ const EFFECT_HELP: Record<EffectType, Record<string, string>> = {
       'Color of this shadow. Opacity is controlled separately, so you can change its tint without changing its strength.',
     opacity: 'Opacity of this shadow, from 0 for invisible to 1 for full strength.',
   },
+  'box-shadow': {
+    offsetX:
+      'Horizontal offset in layer pixels. Positive values move the CSS border-box shadow right; negative values move it left.',
+    offsetY:
+      'Vertical offset in layer pixels. Positive values move the CSS border-box shadow down; negative values move it up.',
+    blur: 'CSS box-shadow blur radius in layer pixels. This is the browser CSS radius, not a Gaussian sigma.',
+    spread:
+      'Expand or contract the shadow shape in layer pixels before blur. Positive values expand it; negative values contract it.',
+    color: 'Shadow color. Set opacity separately to control strength.',
+    opacity: 'Opacity of the CSS box shadow, from 0 for invisible to 1 for full strength.',
+  },
   glow: {
     radius: 'Glow spread in pixels around the layer. Larger values create a wider, softer halo.',
     color: 'Color of this glow. Its intensity and spread are controlled separately.',

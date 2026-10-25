@@ -70,6 +70,7 @@ import {
   getLayerPropertyValueAtFrame,
   getElementFill,
   getElementShaderPaint,
+  isMediaPaint,
   sampleShaderAnimationTracks,
   parseShaderAnimationProperty,
   shaderAnimationPropertySpec,
@@ -808,6 +809,11 @@ export function InspectorPanel() {
   const playoutField = composition.dataFields.find((field) => field.id === playoutFieldId) ?? null;
   const pathStretchInsets = layer.element.type === 'path' ? layer.element.stretchInsets : undefined;
   const selectedTextElement = layer.element.type === 'text' ? layer.element : null;
+  const selectedTextUsesCanvasPaintMask =
+    selectedTextElement !== null &&
+    (getElementShaderPaint(layer.element) !== undefined ||
+      getElementShaderPaint(layer.element, 'stroke') !== undefined ||
+      isMediaPaint(getElementFill(layer.element)));
   const selectedTextAnimation = selectedTextElement
     ? normalizeTextAnimation(selectedTextElement.textAnimation)
     : null;
@@ -1655,6 +1661,32 @@ export function InspectorPanel() {
                 />
               </PropertyRow>
               <PropertyRow
+                help={
+                  selectedTextUsesCanvasPaintMask
+                    ? 'Shader and media text masks use Canvas glyph rasterization, which cannot preserve tabular or proportional figures. Use Font default while this paint is applied.'
+                    : 'Controls whether numeric glyphs use the font default, equal-width figures, or proportional figures.'
+                }
+                className="inspector-row"
+              >
+                <span>Number style</span>
+                <select
+                  value={layer.element.fontVariantNumeric ?? 'normal'}
+                  onChange={(e) =>
+                    setTextElement({
+                      fontVariantNumeric: e.target.value as TextElement['fontVariantNumeric'],
+                    })
+                  }
+                >
+                  <option value="normal">Font default</option>
+                  <option value="tabular-nums" disabled={selectedTextUsesCanvasPaintMask}>
+                    Tabular figures
+                  </option>
+                  <option value="proportional-nums" disabled={selectedTextUsesCanvasPaintMask}>
+                    Proportional figures
+                  </option>
+                </select>
+              </PropertyRow>
+              <PropertyRow
                 help={'Horizontal alignment of the text within its box: left, centered or right.'}
                 className="inspector-row"
               >
@@ -1857,6 +1889,23 @@ export function InspectorPanel() {
                   <option value="visible">Visible</option>
                   <option value="clip">Clip</option>
                   <option value="ellipsis">Ellipsis</option>
+                </select>
+              </PropertyRow>
+              <PropertyRow
+                className="inspector-row"
+                help="Emergency breaks inside long words when wrapping is enabled. Does not change ellipsis or natural-size text modes."
+              >
+                <span>Word wrapping</span>
+                <select
+                  value={layer.element.overflowWrap ?? 'normal'}
+                  onChange={(event) =>
+                    setTextElement({
+                      overflowWrap: event.target.value as TextElement['overflowWrap'],
+                    })
+                  }
+                >
+                  <option value="normal">Normal breaks</option>
+                  <option value="anywhere">Break long words</option>
                 </select>
               </PropertyRow>
               <p className="inspector-hint">

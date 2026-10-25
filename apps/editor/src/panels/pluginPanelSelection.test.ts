@@ -11,6 +11,7 @@ import {
 import { useConfigurationRequestStore } from '../state/configurationRequestStore';
 import { usePaneRequestStore } from '../state/paneRequestStore';
 import { useProjectStore } from '../state/projectStore';
+import { useTemplateSetSettingsStore } from '../state/templateSetSettingsStore';
 import { useRendererPluginSettingsStore } from '../state/pluginSettingsStore';
 import {
   PLUGIN_CATEGORIES,
@@ -212,7 +213,12 @@ afterEach(() => {
     view: 'templates',
     category: 'animation-presets',
     versionKeys: {},
+    settingsRequestId: 0,
+    settingsSelection: null,
+    settingsVersionKey: undefined,
+    settingsAddRequestId: 0,
   });
+  useTemplateSetSettingsStore.getState().close();
   usePaneRequestStore.setState({ request: null, resetRequest: 0 });
 });
 describe('plugin shortcuts reveal one shared pane', () => {
@@ -225,26 +231,36 @@ describe('plugin shortcuts reveal one shared pane', () => {
     });
     expect(usePaneRequestStore.getState().request?.pane).toBe('plugins');
   });
-  it('management requests keep targeting the same pane, including repeated clicks', () => {
+  it('management requests open the Studio plugin settings, including repeated clicks', () => {
     useConfigurationRequestStore.getState().open();
-    const first = usePaneRequestStore.getState().request!.id;
+    const first = useConfigurationRequestStore.getState().settingsRequestId;
+    expect(useTemplateSetSettingsStore.getState()).toMatchObject({
+      open: true,
+      scope: 'studio',
+      section: 'plugins',
+    });
+    expect(usePaneRequestStore.getState().request).toBeNull();
     useConfigurationRequestStore.getState().open();
-    expect(usePaneRequestStore.getState().request).toEqual({ id: first + 1, pane: 'plugins' });
     expect(useConfigurationRequestStore.getState()).toMatchObject({
-      selection: null,
-      view: 'settings',
+      settingsRequestId: first + 1,
+      settingsSelection: null,
     });
   });
   it('keeps the chosen plugin and version when revealing its settings again', () => {
-    useConfigurationRequestStore.setState({
-      selection: { id: 'example.shaders', kind: 'shader-pack' },
-      versionKeys: { 'example.shaders:shader-pack': 'exact-version-key' },
-    });
+    useConfigurationRequestStore
+      .getState()
+      .openSettings('example.shaders', 'shader-pack', 'exact-version-key');
     useConfigurationRequestStore.getState().open();
     expect(useConfigurationRequestStore.getState()).toMatchObject({
-      selection: { id: 'example.shaders', kind: 'shader-pack' },
-      view: 'settings',
-      versionKeys: { 'example.shaders:shader-pack': 'exact-version-key' },
+      settingsSelection: null,
+      settingsVersionKey: undefined,
+    });
+    useConfigurationRequestStore
+      .getState()
+      .openSettings('example.shaders', 'shader-pack', 'exact-version-key');
+    expect(useConfigurationRequestStore.getState()).toMatchObject({
+      settingsSelection: { id: 'example.shaders', kind: 'shader-pack' },
+      settingsVersionKey: 'exact-version-key',
     });
   });
 });

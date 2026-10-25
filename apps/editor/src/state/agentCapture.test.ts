@@ -1,6 +1,7 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createComposition,
+  createDefaultTransform,
   createFieldDefinition,
   createImageLayer,
   createImageSequenceElement,
@@ -14,7 +15,7 @@ import {
   applyShaderAnimationValues,
   sampleShaderAnimationValues,
   createTextElement,
-  createDefaultTransform,
+  createLayerVisualRule,
   createLayerModifier,
   type Asset,
   type FieldValue,
@@ -45,9 +46,17 @@ afterAll(() => vi.unstubAllGlobals());
 import {
   sampleCompiledLayerVisualState,
   compiledLoopElapsedFrames,
+  visualRuleLayerVisible,
   expandRuntimeCollections,
 } from '@ograf-editor/ograf-runtime';
 import {
+  resolveTextMeasurementElement,
+  applyCaptureAutoLayout,
+  captureMeasurementLayerIds,
+  captureContentLayerIds,
+  frameTextForMeasurement,
+  measuredTextStrokeWidth,
+  settleCaptureVisualRules,
   renderCaptureElementFrame,
   resolveCaptureElement,
   settleCaptureContent,
@@ -549,5 +558,276 @@ void mainImage(out vec4 c, in vec2 p) { c = vec4(tint, 1.0); }`,
     finishRedraw();
     await capture;
     expect(settled).toBe(true);
+  });
+});
+
+describe('measurement content resolution', () => {
+  function fixture() {
+    const composition = createComposition();
+    const layer = createLayerOfKind('text');
+    layer.element = createTextElement({
+      content: 'Gold Medal',
+      runs: [
+        { text: 'Gold ', fontWeight: 400 },
+        { text: 'Medal', fontWeight: 800 },
+      ],
+    });
+    composition.layers = [layer];
+    return { composition, layer };
+  }
+  it('preserves authored styled runs when no content value replaces them', () => {
+    const { composition, layer } = fixture();
+    expect(resolveTextMeasurementElement(composition, layer.id, 0)).toMatchObject({
+      content: 'Gold Medal',
+      runs: layer.element.type === 'text' ? layer.element.runs : [],
+    });
+  });
+  it.each(['A much longer replacement', ''])(
+    'measures explicit operator text %j rather than stale runs',
+    (text) => {
+      const { composition, layer } = fixture();
+      expect(resolveTextMeasurementElement(composition, layer.id, 0, text)).toMatchObject({
+        content: text,
+        runs: [],
+      });
+      expect(layer.element).toHaveProperty('content', 'Gold Medal');
+      expect(layer.element).toHaveProperty('runs.1.text', 'Medal');
+    },
+  );
+  it('uses native default binding value maps and clears rich runs', () => {
+    const { composition, layer } = fixture();
+    const field = createFieldDefinition('text', { key: 'headline', defaultValue: 'raw' });
+    composition.dataFields = [field];
+    layer.bindings = [
+      {
+        fieldId: field.id,
+        targetProperty: 'content',
+        valueMap: { raw: 'Mapped operator headline' },
+      },
+    ];
+    expect(resolveTextMeasurementElement(composition, layer.id, 0)).toMatchObject({
+      content: 'Mapped operator headline',
+      runs: [],
+    });
+    expect(layer.element).toHaveProperty('content', 'Gold Medal');
+  });
+  it('keeps the requested frame stroke width for text measurement', () => {
+    const { composition, layer } = fixture();
+    layer.animationTracks.strokeWidth = [
+      createLayerPropertyKeyframe(0, 1),
+      createLayerPropertyKeyframe(24, 5),
+    ];
+    const resolved = resolveTextMeasurementElement(composition, layer.id, 12);
+    expect(frameTextForMeasurement(layer, resolved, 12).strokeWidth).toBe(3);
+  });
+  it('uses the rendered inline stroke width when an animation changed the text DOM', () => {
+    const content = { style: { webkitTextStrokeWidth: '5px' } } as HTMLElement;
+    expect(measuredTextStrokeWidth(content, 1)).toBe(5);
+    expect(
+      measuredTextStrokeWidth({ style: { webkitTextStrokeWidth: '0px' } } as HTMLElement, 3),
+    ).toBe(0);
+    expect(measuredTextStrokeWidth({ style: {} } as HTMLElement, 2)).toBe(2);
+  });
+  it('limits rendered measurement dependencies to layout ancestors and siblings', () => {
+    const panel = createLayerOfKind('rectangle');
+    const target = createLayerOfKind('text');
+    const sibling = createLayerOfKind('text');
+    const unrelated = createImageLayer();
+    panel.autoLayout = { ...panel.autoLayout, direction: 'horizontal', hugWidth: true };
+    target.parentId = panel.id;
+    sibling.parentId = panel.id;
+    const descriptor = compileDescriptor(
+      createComposition({ layers: [panel, target, sibling, unrelated] }),
+    );
+    expect([...captureMeasurementLayerIds(descriptor.layers, target.id)].sort()).toEqual(
+      [panel.id, target.id, sibling.id].sort(),
+    );
+  });
+  it('skips hidden media/shader content but mounts hidden auto-size text needed by non-collapsing layout', () => {
+    const parent = createLayerOfKind('rectangle');
+    const hiddenShader = createLayerOfKind('rectangle');
+    const hiddenImage = createImageLayer();
+    const authoredHiddenShownByRule = createLayerOfKind('rectangle');
+    const visibilityHost = createLayerOfKind('text');
+    const hiddenAutoText = createLayerOfKind('text');
+    const collapsedAutoText = createLayerOfKind('text');
+    if (hiddenShader.element.type !== 'rectangle') throw Error('Expected rectangle');
+    if (hiddenAutoText.element.type !== 'text' || collapsedAutoText.element.type !== 'text')
+      throw Error('Expected text');
+    hiddenShader.element.fill = createShaderPaint({
+      fragmentSource: 'void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }',
+    });
+    hiddenImage.isVisible = false;
+    authoredHiddenShownByRule.isVisible = false;
+    hiddenAutoText.isVisible = false;
+    collapsedAutoText.isVisible = false;
+    hiddenAutoText.element.autoFit = 'auto-size';
+    collapsedAutoText.element.autoFit = 'auto-size';
+    parent.autoLayout = { ...parent.autoLayout, direction: 'horizontal', collapseHidden: false };
+    hiddenAutoText.parentId = parent.id;
+    collapsedAutoText.parentId = parent.id;
+    const collapsedParent = createLayerOfKind('rectangle');
+    collapsedParent.autoLayout = {
+      ...collapsedParent.autoLayout,
+      direction: 'horizontal',
+      collapseHidden: true,
+    };
+    collapsedAutoText.parentId = collapsedParent.id;
+    const emptyField = createFieldDefinition('text', { key: 'status', defaultValue: '' });
+    visibilityHost.visualRules = [
+      createLayerVisualRule({
+        id: 'hide-shader',
+        fieldId: emptyField.id,
+        operator: 'empty',
+        actions: [{ type: 'visibility', visible: false, targetLayerId: hiddenShader.id }],
+      }),
+      createLayerVisualRule({
+        id: 'show-authored-hidden-layer',
+        fieldId: emptyField.id,
+        operator: 'empty',
+        actions: [
+          { type: 'visibility', visible: true, targetLayerId: authoredHiddenShownByRule.id },
+        ],
+      }),
+    ];
+    const descriptor = compileDescriptor(
+      createComposition({
+        layers: [
+          parent,
+          hiddenShader,
+          hiddenImage,
+          authoredHiddenShownByRule,
+          visibilityHost,
+          hiddenAutoText,
+          collapsedParent,
+          collapsedAutoText,
+        ],
+        dataFields: [emptyField],
+      }),
+    );
+    settleCaptureVisualRules(descriptor.layers, 30, { status: '' });
+    const content = captureContentLayerIds(descriptor.layers, {});
+    expect(content.has(hiddenShader.id)).toBe(false);
+    expect(content.has(hiddenImage.id)).toBe(false);
+    expect(content.has(authoredHiddenShownByRule.id)).toBe(true);
+    expect(content.has(hiddenAutoText.id)).toBe(true);
+    expect(content.has(collapsedAutoText.id)).toBe(false);
+    expect(content.has(parent.id)).toBe(true);
+  });
+});
+
+describe('settled capture rule state', () => {
+  it('publishes data-rule visibility for a different layer at the requested data snapshot', () => {
+    const composition = createComposition();
+    const field = createFieldDefinition('text', { key: 'label', defaultValue: '' });
+    const label = createLayerOfKind('text');
+    const plate = createLayerOfKind('rectangle');
+    label.visualRules = [
+      createLayerVisualRule({
+        id: 'hide-empty-status',
+        fieldId: field.id,
+        operator: 'empty',
+        actions: [{ type: 'visibility', visible: false, targetLayerId: plate.id }],
+      }),
+    ];
+    composition.layers = [label, plate];
+    composition.dataFields = [field];
+    const compiled = compileDescriptor(composition).layers;
+    const [compiledLabel, compiledPlate] = compiled;
+
+    settleCaptureVisualRules(compiled, composition.frameRate, { label: '' });
+    expect(visualRuleLayerVisible(compiledLabel!, { label: '' })).toBe(true);
+    expect(visualRuleLayerVisible(compiledPlate!, { label: '' })).toBe(false);
+
+    settleCaptureVisualRules(compiled, composition.frameRate, { label: 'CANLI' });
+    expect(visualRuleLayerVisible(compiledPlate!, { label: 'CANLI' })).toBe(true);
+    expect(composition.layers[0]!.visualRules).toHaveLength(1);
+  });
+});
+
+describe('capture auto-layout integration', () => {
+  function layoutForTextWidth(textWidth: number) {
+    const composition = createComposition();
+    const anchor = createLayerOfKind('rectangle');
+    const plate = createLayerOfKind('rectangle');
+    const status = createLayerOfKind('text');
+    plate.parentId = anchor.id;
+    status.parentId = plate.id;
+    anchor.autoLayout = {
+      ...anchor.autoLayout,
+      direction: 'vertical',
+      align: 'end',
+    };
+    plate.autoLayout = {
+      ...plate.autoLayout,
+      direction: 'horizontal',
+      hugWidth: true,
+      paddingLeft: 14,
+      paddingRight: 14,
+    };
+    if (status.element.type !== 'text') throw Error('Expected text layer');
+    status.element.autoFit = 'auto-size';
+    composition.layers = [anchor, plate, status];
+    const requested = new Map([
+      [anchor.id, { x: 918, y: 844, width: 200, height: 36 }],
+      [plate.id, { x: 0, y: 0, width: 61, height: 36 }],
+      [status.id, { x: 0, y: 0, width: 33, height: 18 }],
+    ]);
+    for (const layer of composition.layers) {
+      const size = requested.get(layer.id)!;
+      layer.keyframes = composition.keyframes.map((keyframe, index) =>
+        createLayerKeyframe(
+          index * 12,
+          createDefaultTransform({
+            ...defaultTransformForRole(layer.element.type, keyframe.role),
+            ...size,
+          }),
+        ),
+      );
+    }
+    const descriptor = compileDescriptor(composition);
+    const states = new Map(
+      descriptor.layers.map((layer) => [layer.id, sampleCompiledLayerVisualState(layer, 0)]),
+    );
+    const ownerDocument = {
+      body: { appendChild: vi.fn(), removeChild: vi.fn() },
+    };
+    const textContent = {
+      ownerDocument,
+      getAttribute: () => null,
+      cloneNode: () => ({
+        style: {},
+        getBoundingClientRect: () => ({ width: textWidth, height: 18 }),
+        remove: vi.fn(),
+      }),
+    };
+    const textHost = { children: [textContent] };
+    const rendered = new Map<string, HTMLElement>(
+      descriptor.layers.map((layer) => [
+        layer.id,
+        {
+          style: {},
+          querySelector: (selector: string) =>
+            selector === '.layer-content-host' && layer.id === status.id ? textHost : null,
+        } as unknown as HTMLElement,
+      ]),
+    );
+    applyCaptureAutoLayout(descriptor, states, {}, rendered);
+    return {
+      anchor: states.get(anchor.id)!.transform,
+      plate: states.get(plate.id)!.transform,
+      status: states.get(status.id)!.transform,
+      plateStyle: (rendered.get(plate.id) as unknown as { style: { width: string } }).style,
+    };
+  }
+
+  it('hugs measured text width and keeps the plate on its anchor right edge', () => {
+    for (const textWidth of [33, 45]) {
+      const { anchor, plate, status, plateStyle } = layoutForTextWidth(textWidth);
+      expect(plate.width).toBe(textWidth + 28);
+      expect(plateStyle.width).toBe(`${textWidth + 28}px`);
+      expect(plate.x + plate.width).toBe(anchor.x + anchor.width);
+      expect(status.x).toBe(plate.x + 14);
+    }
   });
 });

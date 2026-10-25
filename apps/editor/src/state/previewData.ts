@@ -152,6 +152,15 @@ export function resolvePreviewDataRecord(
   );
 }
 
+/** A form belongs to one project/composition; never resolve previous-project asset IDs
+ * while React effects are still resetting form state after loadProject. */
+export function previewDataFormForScope(
+  currentScope: string,
+  form: { scope: string; values: Record<string, FieldValue> },
+): Record<string, FieldValue> {
+  return form.scope === currentScope ? form.values : {};
+}
+
 /** Narrow JSON received from the runtime before it enters the typed operator form. */
 export function resolveRuntimePreviewDataRecord(
   composition: Composition,

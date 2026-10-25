@@ -58,6 +58,7 @@ describe('dock layout model', () => {
       'data',
       'rules',
       'export',
+      'playout-controls',
     ]);
     expect(layout.zones.right[0]?.panes).toEqual(['scene-tree']);
     expect(DOCK_PANE_LABELS.templates).toBe('Templates');
@@ -113,6 +114,7 @@ describe('dock layout model', () => {
       'data',
       'rules',
       'export',
+      'playout-controls',
       'timeline',
     ]);
     expect(moved.zones.right[1]?.activePane).toBe('timeline');
@@ -135,6 +137,7 @@ describe('dock layout model', () => {
       'brand-kit',
       'data',
       'rules',
+      'playout-controls',
     ]);
     expect(before.zones.right[1]?.activePane).toBe('export');
 
@@ -146,6 +149,7 @@ describe('dock layout model', () => {
       'data',
       'export',
       'rules',
+      'playout-controls',
     ]);
   });
 
@@ -165,6 +169,7 @@ describe('dock layout model', () => {
       'data',
       'rules',
       'export',
+      'playout-controls',
     ]);
     expect(moved.zones.bottom.map((group) => group.panes)).toEqual([['plugins', 'transitions']]);
   });
@@ -233,6 +238,7 @@ describe('dock layout model', () => {
     const panes = [
       ...Object.values(restored.zones).flatMap((groups) => groups.flatMap((group) => group.panes)),
       ...restored.floating.map((pane) => pane.pane),
+      ...restored.closed,
     ];
     expect(new Set(panes).size).toBe(DOCK_PANE_IDS.length);
     expect(panes).toHaveLength(DOCK_PANE_IDS.length);
@@ -317,6 +323,7 @@ describe('Plugins dock pane placement', () => {
         'data',
         'rules',
         'export',
+        'playout-controls',
       ],
     });
     expect(restored.zones.left).toEqual(before.zones.left);
@@ -357,6 +364,7 @@ describe('Plugins dock pane placement', () => {
         'data',
         'rules',
         'export',
+        'playout-controls',
       ]);
       expect(restored.zones.right[1]?.activePane).toBe('plugins');
       expect(restored.closed).not.toContain('plugins');

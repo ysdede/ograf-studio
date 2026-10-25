@@ -75,6 +75,14 @@ function keepExportRuntimeFresh(): Plugin {
   return {
     name: 'keep-export-runtime-fresh',
     configureServer(server) {
+      server.middlewares.use('/.ograf-health', (_request, response) => {
+        response.setHeader('Content-Type', 'application/json');
+        response.end(
+          JSON.stringify({
+            sourceRoot: fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, ''),
+          }),
+        );
+      });
       reportError = (message) => server.config.logger.error(message);
       server.watcher.add([runtimeSource, modelSource]);
       server.watcher.on('change', (file) => {

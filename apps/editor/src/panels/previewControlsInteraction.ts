@@ -230,6 +230,9 @@ export function installPreviewControlsInteraction(
     activate(value);
   };
   const pointerEnter = (event: PointerEvent) => {
+    // Re-entering the pane proves the native popup boundary has returned to our document.
+    // Keep emphasis during the first leave to open the popup, but allow the next leave to clear.
+    if (!pointerInside && popup) popup = null;
     pointerInside = true;
     // Returning from native UI ends an unfocused popup interaction. A focused
     // editor or captured slider still owns its row until commit or release.

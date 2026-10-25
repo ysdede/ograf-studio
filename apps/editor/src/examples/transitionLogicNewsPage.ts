@@ -37,6 +37,7 @@ let failNext = false;
 let sequence: Array<{ frame: number; stateId: string | null; slotId: string }> = [];
 const instanceMounts = new Map<string, MountedInstance>();
 const sharedMounts = new Map<string, TransitionLogicMount>();
+const preparedSharedMounts = new Set<string>();
 const selectionStarts = new Map<string, number>();
 const slotPresentation = new Map<string, string>();
 const app = document.getElementById('app')!;
@@ -120,7 +121,7 @@ for (const instance of definition.sharedInstances) {
     deterministic: true,
   });
   mounted.render(0, definition.initialSharedValues, false);
-  void mounted.ready.catch(() => undefined);
+  void mounted.ready.then(() => preparedSharedMounts.add(instance.id)).catch(() => undefined);
   sharedMounts.set(instance.id, mounted);
 }
 
@@ -357,10 +358,17 @@ function renderSession(current: typeof session, frame: number): void {
     const slot = sample.slots.find((candidate) => candidate.slotId === owner);
     mount.setOnAir(owner ? Boolean(slot?.outgoing || slot?.incoming) : true, frame);
     mount.render(frame, sample.sharedValues, playing && !reviewing);
+    mount.host.style.visibility =
+      !preparedSharedMounts.has(instanceId) || (owner && !slot?.outgoing && !slot?.incoming)
+        ? 'hidden'
+        : '';
   }
   for (const [key, mount] of instanceMounts) {
     mount.setOnAir(active.has(key), frame);
-    if (active.has(key)) mount.render(frame, sample.sharedValues, playing && !reviewing);
+    if (active.has(key)) {
+      mount.render(frame, sample.sharedValues, playing && !reviewing);
+      mount.host.style.visibility = '';
+    } else mount.host.style.visibility = 'hidden';
   }
   const seconds = Math.floor(frame / NEWS_FRAME_RATE);
   element('program-time').textContent =
