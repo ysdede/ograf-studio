@@ -526,6 +526,7 @@ export class RuntimeVisualRules {
       relatedHostLayerId?: string;
       eventId?: string;
       timerAlarmOwnerLayerId?: string;
+      keyboard?: import('@ograf-editor/scene-model').VisualRuleKeyboardInput;
     } = {},
   ): FiredRuntimeVisualRule[] {
     return firedVisualRuleEventRules(this.engine, trigger, this.#withPointer(data), scope);

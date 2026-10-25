@@ -1657,12 +1657,27 @@
                               "pointer-leave",
                               "pointer-down",
                               "pointer-up",
+                              "key-down",
+                              "key-up",
                               "play",
                               "step",
                               "stop",
                               "custom-action",
                               "timer-alarm"
                             ]
+                          },
+                          "keyboard": {
+                            "type": "object",
+                            "properties": {
+                              "key": { "$ref": "#/$defs/l" },
+                              "ctrl": { "type": "boolean" },
+                              "alt": { "type": "boolean" },
+                              "shift": { "type": "boolean" },
+                              "meta": { "type": "boolean" },
+                              "repeat": { "type": "boolean" }
+                            },
+                            "required": ["key"],
+                            "additionalProperties": false
                           },
                           "timerAlarm": {
                             "type": "object",

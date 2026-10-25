@@ -441,7 +441,7 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Omitted easing on newly authored generic keys and transitions is linear. Recipes must specify any
   intentional non-linear entrance, exit, update, or loop motion explicitly.
 - Preserve Start and End lifecycle states. Only Step states are pausable OGraf steps.
-- Do not encode editor-only automation or cross-timeline triggers into output. Pointer rules are
+- Do not encode editor-only automation or cross-timeline triggers into output. Pointer and keyboard rules are
   real-time HTML interactions, not deterministic non-real-time scheduled actions.
 - Use `ograf_undo` to reverse the last agent transaction. Direct browser edits retain their own browser history.
 - Use `ograf_get_changes` after a revision conflict to distinguish browser edits from agent edits.
@@ -461,6 +461,6 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Read [references/media-paints.md](./references/media-paints.md) for packaged clips, live tags,
   realtime limits, fallbacks, and renderer requirements.
 - Read [references/visual-rules.md](./references/visual-rules.md) before authoring rules: triggers,
-  conditions, cross-layer targets, delays, and transitions.
+  keyboard shortcuts, conditions, cross-layer targets, delays, and transitions.
 - Read [references/layer-motion.md](./references/layer-motion.md) for Animate In/Out presets and
   their ordinary-keyframe MCP operation.

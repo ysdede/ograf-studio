@@ -10,11 +10,42 @@ import {
   createTransition,
 } from './factory';
 import { migrateProject } from './migrations';
+import { createLayerVisualRule } from './visualRules';
 import { createShaderPaint } from './shader';
 import { getShaderAnimatableProperties } from './shaderAnimation';
 import type { LayerTransform, Project } from './types';
 
 describe('migrateProject', () => {
+  it('round-trips keyboard rules on layers and component sources without changing older rules', () => {
+    const project = createProject();
+    const layer = createLayerOfKind('rectangle');
+    layer.visualRules = [
+      createLayerVisualRule({
+        trigger: 'key-down',
+        keyboard: { key: 'A', ctrl: true, repeat: true },
+        delayFrames: 4,
+      }),
+      createLayerVisualRule({ trigger: 'key-up', keyboard: { key: 'Spacebar' } }),
+      createLayerVisualRule({ trigger: 'click' }),
+    ];
+    project.compositions[0]!.layers = [layer];
+    project.compositions[0]!.components = [
+      {
+        id: 'component',
+        name: 'Keyboard controls',
+        layers: [structuredClone(layer)],
+        dataFields: [],
+      },
+    ];
+    const migrated = migrateProject(JSON.parse(JSON.stringify(project)));
+    expect(migrated.compositions[0]!.layers[0]!.visualRules).toEqual(layer.visualRules);
+    expect(migrated.compositions[0]!.components[0]!.layers[0]!.visualRules).toEqual(
+      layer.visualRules,
+    );
+    expect(layer.visualRules[0]!.keyboard?.key).toBe('a');
+    expect(layer.visualRules[1]!.keyboard?.key).toBe(' ');
+    expect(layer.visualRules[2]!.keyboard).toBeUndefined();
+  });
   it('never materializes unkeyed shader tracks during reload and preserves explicitly authored constant keys', () => {
     const project = createProject();
     const layer = createLayerOfKind('text');

@@ -786,6 +786,10 @@ export type VisualRuleTrigger =
   | 'pointer-down'
   /** It was released after pressing on the layer, even if the pointer moved off it. */
   | 'pointer-up'
+  /** A semantic keyboard key was pressed in interactive realtime playback. */
+  | 'key-down'
+  /** A semantic keyboard key was released in interactive realtime playback. */
+  | 'key-up'
   /** The graphic reached its first step from the Start state. */
   | 'play'
   /** A step was reached; `eventId` names the step keyframe, empty means any step. */
@@ -803,6 +807,26 @@ export interface TimerAlarmTrigger {
   /** Threshold in milliseconds, inclusive from zero through MAX_TIMER_VALUE_MS. */
   thresholdMs: number;
   direction: 'up' | 'down';
+}
+
+/** DOM event.key semantics, with exact modifier matching and opt-in key-down repeats. */
+export interface VisualRuleKeyboardTrigger {
+  key: string;
+  ctrl?: boolean;
+  alt?: boolean;
+  shift?: boolean;
+  meta?: boolean;
+  repeat?: boolean;
+}
+
+export interface VisualRuleKeyboardInput {
+  key: string;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+  metaKey?: boolean;
+  repeat?: boolean;
+  isComposing?: boolean;
 }
 
 export type VisualRuleMatch = 'all' | 'any';
@@ -901,6 +925,8 @@ export interface LayerVisualRule extends VisualRuleCondition {
   trigger?: VisualRuleTrigger;
   /** Required for timer-alarm; its source remains stable when the rule owner changes. */
   timerAlarm?: TimerAlarmTrigger;
+  /** Required for key-down/key-up. Browser input is realtime only. */
+  keyboard?: VisualRuleKeyboardTrigger;
   conditions?: VisualRuleCondition[];
   /** How the conditions combine; absent means `all`. */
   match?: VisualRuleMatch;

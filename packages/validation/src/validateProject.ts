@@ -37,6 +37,8 @@ import {
   VISUAL_RULE_EVENT_OPERATORS,
   VISUAL_RULE_OPERATOR_VALUES,
   VISUAL_RULE_TRIGGER_VALUES,
+  isVisualRuleKeyboardTrigger,
+  visualRuleKeyboardErrors,
   type VisualRuleOperator,
   type VisualRuleTrigger,
 } from '@ograf-editor/scene-model';
@@ -1929,6 +1931,9 @@ function validateComposition(composition: Composition, errors: string[], warning
           `${ruleLabel} must be stored on a member of its owning group "${rule.hostGroupId}".`,
         );
       const trigger = rule.trigger ?? 'data';
+      if (isVisualRuleKeyboardTrigger(trigger) || rule.keyboard !== undefined)
+        for (const message of visualRuleKeyboardErrors(rule.keyboard))
+          errors.push(`${ruleLabel}: ${message}`);
       if (trigger === 'timer-alarm')
         for (const message of validateTimerAlarmTrigger(rule.timerAlarm, composition.layers))
           errors.push(`${ruleLabel}: ${message}`);

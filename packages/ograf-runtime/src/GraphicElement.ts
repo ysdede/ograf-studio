@@ -81,6 +81,13 @@ import {
 } from './runtimeCollections';
 import { registerDocumentFonts } from './documentFonts';
 import { bindRuntimePointerPosition, runtimeRelatedLayerId } from './runtimePointer';
+import {
+  bindRuntimeKeyboard,
+  claimsRuntimeKeyboardInput,
+  hasRuntimeKeyboardRules,
+  type RuntimeKeyboardTrigger,
+} from './runtimeKeyboard';
+import type { VisualRuleKeyboardInput } from '@ograf-editor/scene-model';
 import { applyCompiledAutoLayout } from './autoLayoutRendering';
 import { applyCompiledMotionPaths } from './motionPathRendering';
 import { applyCompiledModifiers } from './modifierRendering';
@@ -254,6 +261,9 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   /** Layers pressed with the primary button, so only their own release fires `pointer-up`. */
   #pressedLayers = new Set<string>();
   #disposeRulePointer: (() => void) | null = null;
+  #disposeKeyboard: (() => void) | null = null;
+  #keyboardOnAir = false;
+  #keyboardLoaded = false;
   #schedule: ScheduledAction[] = [];
   #externalSchedule = new WeakSet<ScheduledAction>();
   /** Snapshot of `#lastData` taken when `setActionsSchedule` is called — the baseline `goToTime`
@@ -442,9 +452,30 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#buildDom();
   }
 
+  handleKeyboardInput(trigger: RuntimeKeyboardTrigger, input: VisualRuleKeyboardInput): boolean {
+    if (
+      this.#renderType !== 'realtime' ||
+      !this.#keyboardOnAir ||
+      !this.#keyboardLoaded ||
+      this.style.visibility === 'hidden' ||
+      this.style.opacity === '0' ||
+      !this.#rules ||
+      !this.#timeline ||
+      !claimsRuntimeKeyboardInput(this.activeDescriptor.layers, trigger, input)
+    )
+      return false;
+    const fired = this.#rules.eventFired(trigger, this.#lastData, { keyboard: input });
+    if (fired.length) this.#runRules(fired);
+    return true;
+  }
+
   disconnectedCallback(): void {
     queueMicrotask(() => {
       if (this.isConnected) return;
+      this.#keyboardOnAir = false;
+      this.#keyboardLoaded = false;
+      this.#disposeKeyboard?.();
+      this.#disposeKeyboard = null;
       this.#activeTransition?.cancel();
       this.#timeline?.dispose();
       this.#clearContentAnimationFrames();
@@ -1940,6 +1971,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   async #loadUnlocked(params: LoadParams): Promise<ReturnPayload | undefined> {
+    this.#keyboardOnAir = false;
+    this.#keyboardLoaded = false;
+    this.#disposeKeyboard?.();
+    this.#disposeKeyboard = null;
     try {
       if (
         [
@@ -1989,7 +2024,13 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (this.#renderType === 'realtime') {
         this.#startRealtimeContentAnimations();
         for (const clock of this.#clocks.values()) clock.startRealtime();
+        this.#disposeKeyboard = bindRuntimeKeyboard(
+          this,
+          hasRuntimeKeyboardRules(this.activeDescriptor.layers),
+          (trigger, input) => this.handleKeyboardInput(trigger, input),
+        );
       }
+      this.#keyboardLoaded = true;
       return { statusCode: 200 };
     } catch (err) {
       return errorPayload(err);
@@ -2001,6 +2042,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   async #disposeUnlocked(): Promise<ReturnPayload | undefined> {
+    this.#keyboardOnAir = false;
+    this.#keyboardLoaded = false;
+    this.#disposeKeyboard?.();
+    this.#disposeKeyboard = null;
     try {
       this.#loopPlayback.clear();
       this.#timeline?.dispose();
@@ -2122,6 +2167,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         this.#mediaCueRuntime?.reset();
       }
       const target = this.#resolvePlayTarget(this.#currentStep, params);
+      this.#keyboardOnAir = target.currentStep !== undefined;
       for (const clock of this.#clocks.values()) clock.setOnAir(target.currentStep !== undefined);
       const targetFrame =
         this.descriptor.keyframes.find((keyframe) => keyframe.id === target.keyframeId)?.frame ?? 0;
@@ -2177,6 +2223,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   async #stopActionUnlocked(params: StopActionParams): Promise<ReturnPayload | undefined> {
+    this.#keyboardOnAir = false;
     try {
       await this.#awaitContentReady();
       for (const clock of this.#clocks.values()) clock.setOnAir(false);

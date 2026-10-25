@@ -6,43 +6,49 @@ function target(kind = 'DIV', editable = false, control = false) {
     nodeType: 1,
     tagName: kind,
     isContentEditable: editable,
-    closest: (selector: string) =>
-      selector.startsWith('[data-preview-controls]')
-        ? kind === 'BUTTON' || control
-          ? {}
-          : null
-        : ['INPUT', 'SELECT', 'TEXTAREA'].includes(kind) || editable
-          ? {}
-          : null,
+    closest: (selector: string) => {
+      if (editable) return {};
+      if (control && selector.includes('[data-preview-controls]')) return {};
+      if (kind === 'BUTTON' && /(^|[,\s])button([,\s]|$)|\[role="button"\]/.test(selector))
+        return {};
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(kind)) return {};
+      return null;
+    },
   } as unknown as HTMLElement;
 }
 
 function fixture() {
-  const listeners = new Set<(event: KeyboardEvent) => void>();
+  const listeners = new Map<string, Set<(event: KeyboardEvent) => void>>();
   const viewport = target(),
     inside = target(),
     outside = target();
   const members = new Set([inside, viewport]);
+  Object.assign(viewport, { contains: (node: HTMLElement) => members.has(node) });
   const panel = { contains: (node: HTMLElement) => members.has(node) } as HTMLElement;
   const owner = {
     fullscreenElement: null,
     exitFullscreen: vi.fn().mockResolvedValue(undefined),
-    addEventListener: vi.fn((_name: string, handler: (e: KeyboardEvent) => void) =>
-      listeners.add(handler),
-    ),
-    removeEventListener: vi.fn((_name: string, handler: (e: KeyboardEvent) => void) =>
-      listeners.delete(handler),
+    addEventListener: vi.fn((name: string, handler: (e: KeyboardEvent) => void) => {
+      const handlers = listeners.get(name) ?? new Set();
+      handlers.add(handler);
+      listeners.set(name, handlers);
+    }),
+    removeEventListener: vi.fn((name: string, handler: (e: KeyboardEvent) => void) =>
+      listeners.get(name)?.delete(handler),
     ),
   } as unknown as Document;
   const step = vi.fn();
   const toggleControls = vi.fn();
+  const keyboard = vi.fn((_event: KeyboardEvent) => false);
   let ready = true;
   const uninstall = installPreviewShortcuts(owner, panel, viewport, step, () => ready, {
     toggleControls,
+    onKeyboard: keyboard,
   });
   const emit = (patch: Partial<KeyboardEvent> = {}) => {
     const event = {
       key: ' ',
+      type: 'keydown',
       code: 'Space',
       target: inside,
       ctrlKey: false,
@@ -55,7 +61,7 @@ function fixture() {
       stopPropagation: vi.fn(),
       ...patch,
     } as unknown as KeyboardEvent;
-    for (const listener of listeners) listener(event);
+    for (const listener of listeners.get(event.type) ?? []) listener(event);
     return event;
   };
   return {
@@ -66,6 +72,7 @@ function fixture() {
     members,
     step,
     toggleControls,
+    keyboard,
     emit,
     uninstall,
     setReady: (value: boolean) => {
@@ -75,6 +82,67 @@ function fixture() {
 }
 
 describe('preview presentation controls', () => {
+  it('routes authored press/release combinations before navigation, including claimed repeats', () => {
+    const f = fixture();
+    f.keyboard.mockReturnValue(true);
+    const pressed = f.emit({ key: 'ArrowRight', code: 'ArrowRight' });
+    expect(f.keyboard).toHaveBeenLastCalledWith(pressed);
+    expect(pressed.preventDefault).toHaveBeenCalledOnce();
+    f.emit({ key: 'ArrowRight', code: 'ArrowRight', repeat: true });
+    const released = f.emit({ type: 'keyup', key: 'Enter', ctrlKey: true });
+    expect(f.keyboard).toHaveBeenLastCalledWith(released);
+    expect(released.preventDefault).toHaveBeenCalledOnce();
+    expect(f.step).not.toHaveBeenCalled();
+  });
+
+  it('keeps unassigned navigation but never routes fields, controls, IME or other panes to Rules', () => {
+    const f = fixture();
+    f.emit({ key: 'ArrowRight', code: 'ArrowRight' });
+    expect(f.step).toHaveBeenCalledWith(1);
+    f.keyboard.mockClear();
+    f.keyboard.mockReturnValue(true);
+    for (const node of [target('INPUT'), target('BUTTON'), target('DIV', false, true), f.outside]) {
+      f.emit({ key: 'k', target: node });
+      f.emit({ type: 'keyup', key: 'k', target: node });
+    }
+    f.emit({ key: 'k', isComposing: true });
+    f.emit({ type: 'keyup', key: 'k', isComposing: true });
+    f.emit({ key: 'k', composedPath: () => [target('INPUT'), f.viewport] });
+    expect(f.keyboard).not.toHaveBeenCalled();
+  });
+
+  it('reserves both Escape edges for Studio and removes both document listeners', () => {
+    const f = fixture();
+    f.keyboard.mockReturnValue(true);
+    Object.defineProperty(f.owner, 'fullscreenElement', { value: f.viewport, writable: true });
+    f.emit({ key: 'Escape' });
+    f.emit({ type: 'keyup', key: 'Escape' });
+    expect(f.owner.exitFullscreen).toHaveBeenCalledOnce();
+    expect(f.keyboard).not.toHaveBeenCalled();
+    f.uninstall();
+    f.emit({ key: 'k' });
+    f.emit({ type: 'keyup', key: 'k' });
+    expect(f.keyboard).not.toHaveBeenCalled();
+    expect(f.owner.removeEventListener).toHaveBeenCalledWith('keyup', expect.any(Function), true);
+  });
+
+  it('keeps shadow inputs and an active recorder out of navigation and fullscreen shortcuts', () => {
+    const f = fixture();
+    Object.defineProperty(f.owner, 'fullscreenElement', { value: f.viewport, writable: true });
+    f.emit({ composedPath: () => [target('INPUT'), f.viewport] });
+    expect(f.step).not.toHaveBeenCalled();
+    const recorder = {
+      closest: (selector: string) => (selector.includes('data-rule-key-recording') ? {} : null),
+    } as unknown as HTMLElement;
+    for (const key of ['Escape', 'd', ' ']) {
+      f.emit({ key, composedPath: () => [recorder, f.viewport] });
+      f.emit({ type: 'keyup', key, composedPath: () => [recorder, f.viewport] });
+    }
+    expect(f.owner.exitFullscreen).not.toHaveBeenCalled();
+    expect(f.toggleControls).not.toHaveBeenCalled();
+    expect(f.keyboard).not.toHaveBeenCalled();
+  });
+
   it('exits only its own fullscreen preview on Escape, including embedded browser hosts', () => {
     const f = fixture();
     f.emit({ key: 'Escape', code: 'Escape' });

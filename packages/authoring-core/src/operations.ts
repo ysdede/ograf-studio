@@ -10,6 +10,8 @@ import {
   normalizeCanvasCrop,
   transformMatrix,
   normalizeLayerVisualRule,
+  isVisualRuleKeyboardTrigger,
+  visualRuleKeyboardErrors,
   clockTimerActionId,
   pruneVisualRuleReferences,
   rehomeVisualRuleGroupOwners,
@@ -2349,6 +2351,12 @@ export function applyAuthoringOperations(
       case 'set_layer_visual_rules': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
+        for (const rule of operation.rules) {
+          if (isVisualRuleKeyboardTrigger(rule.trigger) || rule.keyboard !== undefined) {
+            const errors = visualRuleKeyboardErrors(rule.keyboard);
+            if (errors.length) throw new Error(errors.join(' '));
+          }
+        }
         const rules = operation.rules.map(normalizeLayerVisualRule);
         const fieldIds = new Set(composition.dataFields.map((field) => field.id));
         const actionIds = new Set(composition.customActions.map((action) => action.actionId));

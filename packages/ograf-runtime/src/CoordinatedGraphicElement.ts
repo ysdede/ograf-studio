@@ -23,6 +23,12 @@ import { filterExposedData } from './dataExposure';
 import { getTickerUpdateStatuses, setTickerOutputActive } from './tickerRendering';
 import { resolveBoundElement } from './renderElement';
 import {
+  bindRuntimeKeyboard,
+  hasRuntimeKeyboardRules,
+  type RuntimeKeyboardTrigger,
+} from './runtimeKeyboard';
+import type { VisualRuleKeyboardInput } from '@ograf-editor/scene-model';
+import {
   clockTimerActionId,
   parseClockTimerActionId,
   remapClockTimerActionId,
@@ -276,6 +282,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   #schedule: ScheduledAction[] = [];
   #externalSchedule = new WeakSet<ScheduledAction>();
   #currentStep: number | undefined;
+  #disposeKeyboard: (() => void) | null = null;
   #renderType: 'realtime' | 'non-realtime' = 'realtime';
   #epoch = 0;
   #useClockEpoch = false;
@@ -319,6 +326,44 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
 
   get transitionDescriptor(): CompiledTransitionLogicDescriptor {
     return (this.constructor as typeof CoordinatedGraphicElement).transitionDescriptor;
+  }
+
+  handleKeyboardInput(trigger: RuntimeKeyboardTrigger, input: VisualRuleKeyboardInput): boolean {
+    if (
+      !this.#loaded ||
+      this.#renderType !== 'realtime' ||
+      !this.#session ||
+      !this.#definition ||
+      input.isComposing
+    )
+      return false;
+    const recipients = new Set<TransitionLogicMount>();
+    const slots = [...this.#definition.slots].sort(
+      (a, b) => a.order - b.order || a.id.localeCompare(b.id),
+    );
+    for (const definition of slots) {
+      const slot = this.#session.slots[definition.id];
+      // Pending/prepared replacements and outgoing snapshots do not own keyboard input.
+      const selection = slot?.transition ? slot.transition.to : slot?.settled;
+      if (!selection) continue;
+      const mount = this.#mounts.get(snapshotKey(selection));
+      if (mount) recipients.add(mount);
+      const template = this.#template(selection.templateId);
+      for (const shared of this.#definition.sharedInstances) {
+        if (shared.slotId && shared.slotId !== definition.id) continue;
+        if (
+          !template.sharedLayers.some((layer) => layer.instanceId === shared.id) &&
+          !template.sharedDataBindings.some((binding) => binding.instanceId === shared.id)
+        )
+          continue;
+        const source = this.#shared.get(shared.id);
+        if (source && this.#activeShared.has(source)) recipients.add(source);
+      }
+    }
+    let claimed = false;
+    for (const mount of recipients)
+      claimed = mount.handleKeyboardInput?.(trigger, input, this.#frame) || claimed;
+    return claimed;
   }
 
   /** Package subclasses resolve only resource-bearing data paths after state selection. */
@@ -585,6 +630,8 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
   }
 
   #reset(): void {
+    this.#disposeKeyboard?.();
+    this.#disposeKeyboard = null;
     this.#cancelWarmup();
     this.#cancelPlayBatch('Graphic was disposed or reloaded.');
     ++this.#generation;
@@ -3114,6 +3161,17 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       }
       this.#publish(true);
       this.#scheduleWarmup();
+      if (this.#renderType === 'realtime') {
+        const layers = [
+          ...this.#descriptor.templates.flatMap((template) => template.descriptor.layers),
+          ...this.#descriptor.sharedInstances.flatMap((instance) => instance.descriptor.layers),
+        ];
+        this.#disposeKeyboard = bindRuntimeKeyboard(
+          this,
+          hasRuntimeKeyboardRules(layers),
+          (trigger, input) => this.handleKeyboardInput(trigger, input),
+        );
+      }
       return { statusCode: 200 };
     } catch (cause) {
       if (generation === this.#generation) this.#reset();

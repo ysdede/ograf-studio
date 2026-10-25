@@ -63,6 +63,7 @@ import {
   resolvePreviewArrowNavigation,
 } from '../state/previewPresentation';
 import { registerPreviewPresentation } from '../state/previewPresentationStore';
+import { dispatchPreviewKeyboardInput } from '../state/previewKeyboardInput';
 import {
   attachBehaviorPreviewViewport,
   clearBehaviorPreview,
@@ -877,7 +878,15 @@ export function SingleTemplatePreviewExportPanel() {
         canControlPreview &&
         !arrowLandingRef.current &&
         !transportCallsRef.current.has(graphicRef.current!),
-      { toggleControls: toggleFullscreenData, onArrow: handleArrowNavigation },
+      {
+        toggleControls: toggleFullscreenData,
+        onArrow: handleArrowNavigation,
+        onKeyboard: (event) =>
+          !syncEditorPreview &&
+          dispatchPreviewKeyboardInput(containerRef.current, event, (cause) =>
+            setFullscreenError(cause instanceof Error ? cause.message : String(cause)),
+          ),
+      },
     );
   }, [
     ownerDocument,
@@ -885,6 +894,7 @@ export function SingleTemplatePreviewExportPanel() {
     handleArrowNavigation,
     canControlPreview,
     toggleFullscreenData,
+    syncEditorPreview,
   ]);
 
   const handleStop = () => {

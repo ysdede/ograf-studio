@@ -169,6 +169,94 @@ function mount(
 }
 beforeEach(() => vi.clearAllMocks());
 
+describe('coordinated mount keyboard Rules', () => {
+  function keyboardLayer() {
+    const host = layer();
+    host.visualRules = [
+      {
+        id: 'keyboard',
+        name: 'Keyboard',
+        enabled: true,
+        trigger: 'key-down',
+        keyboard: { key: 'F8', shift: true, repeat: false },
+        dataKey: 'allowed',
+        conditions: [{ dataKey: 'allowed', sourcePath: [], operator: 'equals', value: true }],
+        sourcePath: [],
+        operator: 'equals',
+        value: true,
+        delayFrames: 5,
+        actions: [
+          { type: 'set-data', fieldId: 'count', dataKey: 'count', mode: 'increase', value: 1 },
+        ],
+      },
+    ];
+    return host;
+  }
+  it('retains existing conditions, delayed scheduling and data actions while claiming ignored repeats', async () => {
+    const work: TransitionLogicRuleWork[] = [],
+      changed = vi.fn();
+    const rendered = mount([keyboardLayer()], {
+      data: { allowed: true, count: 0 },
+      scheduleRule: (entry) => work.push(entry),
+      ruleDataChanged: changed,
+    });
+    await rendered.ready;
+    expect(rendered.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 20)).toBe(
+      false,
+    );
+    rendered.setOnAir(true, 20);
+    expect(rendered.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 20)).toBe(
+      false,
+    );
+    rendered.host.style.visibility = '';
+    rendered.host.style.opacity = '0';
+    expect(rendered.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 20)).toBe(
+      false,
+    );
+    rendered.host.style.opacity = '1';
+    expect(rendered.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 20)).toBe(true);
+    expect(work).toHaveLength(1);
+    expect(work[0]!.frame).toBe(25);
+    expect(changed).not.toHaveBeenCalled();
+    work.shift()!.run();
+    expect(changed).toHaveBeenLastCalledWith({ count: 1 }, 25);
+    expect(
+      rendered.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true, repeat: true }, 26),
+    ).toBe(true);
+    expect(work).toHaveLength(0);
+    rendered.setData({ allowed: false, count: 1 }, 27);
+    expect(rendered.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 27)).toBe(true);
+    expect(work).toHaveLength(0);
+    rendered.setOnAir(false, 28);
+    expect(rendered.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 28)).toBe(
+      false,
+    );
+    rendered.dispose();
+    expect(rendered.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 30)).toBe(
+      false,
+    );
+  });
+  it('excludes deterministic mounts, shared proxies and IME input', async () => {
+    const scheduleRule = vi.fn();
+    const offline = mount([keyboardLayer()], { deterministic: true, scheduleRule });
+    offline.setOnAir(true, 0);
+    expect(offline.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 1)).toBe(false);
+    const proxy = mount([keyboardLayer()], { hiddenLayers: new Set(['text']), scheduleRule });
+    proxy.setOnAir(true, 0);
+    expect(proxy.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true }, 1)).toBe(false);
+    const active = mount([keyboardLayer()], { scheduleRule });
+    active.setOnAir(true, 0);
+    active.host.style.visibility = '';
+    expect(
+      active.handleKeyboardInput!('key-down', { key: 'F8', shiftKey: true, isComposing: true }, 1),
+    ).toBe(false);
+    expect(scheduleRule).not.toHaveBeenCalled();
+    offline.dispose();
+    proxy.dispose();
+    active.dispose();
+  });
+});
+
 describe('coordinated composition rendering', () => {
   const liveChart = () => {
     const source = layer(

@@ -1376,6 +1376,24 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
           enabled: z.boolean(),
           hostGroupId: z.string().min(1).optional(),
           trigger: z.enum(VISUAL_RULE_TRIGGER_VALUES).optional(),
+          keyboard: z
+            .object({
+              key: z
+                .string()
+                .min(1)
+                .max(128)
+                .refine(
+                  (key) => key === ' ' || key.trim().length > 0,
+                  'A keyboard key is required.',
+                ),
+              ctrl: z.boolean().optional(),
+              alt: z.boolean().optional(),
+              shift: z.boolean().optional(),
+              meta: z.boolean().optional(),
+              repeat: z.boolean().optional(),
+            })
+            .strict()
+            .optional(),
           timerAlarm: z
             .object({
               sourceLayerId: z.string().min(1),
@@ -1449,6 +1467,12 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         .strict()
         .superRefine((rule, context) => {
           const trigger = rule.trigger ?? 'data';
+          if ((trigger === 'key-down' || trigger === 'key-up') && !rule.keyboard)
+            context.addIssue({
+              code: 'custom',
+              path: ['keyboard'],
+              message: 'Keyboard rules require keyboard:{key,...modifiers}.',
+            });
           if (trigger === 'timer-alarm' && !rule.timerAlarm) {
             context.addIssue({
               code: 'custom',

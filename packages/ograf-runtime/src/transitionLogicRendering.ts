@@ -8,6 +8,7 @@ import { compositionHasBackdropBlur, setCompositionBackdropRoot } from './backdr
 import { waitForLayerEffectsReady } from './effectCompositing';
 import { expandRuntimeCollections, isRuntimeCollectionLayerActive } from './runtimeCollections';
 import { bindRuntimePointerPosition, runtimeRelatedLayerId } from './runtimePointer';
+import { claimsRuntimeKeyboardInput } from './runtimeKeyboard';
 import {
   RuntimeVisualRules,
   pointerVisualRuleTriggers,
@@ -170,6 +171,11 @@ export interface TransitionLogicMount {
   prepareForTake?(frame: number, previousData?: Record<string, unknown>): void;
   setData(data: Record<string, unknown>, frame: number, skipAnimation?: boolean): void;
   setOnAir(onAir: boolean, frame: number): void;
+  handleKeyboardInput?(
+    trigger: import('./runtimeKeyboard').RuntimeKeyboardTrigger,
+    input: import('@ograf-editor/scene-model').VisualRuleKeyboardInput,
+    frame: number,
+  ): boolean;
   inheritRules(
     previous: TransitionLogicMount,
     previousData: Record<string, unknown>,
@@ -997,6 +1003,24 @@ export function mountTransitionLogicComposition(options: {
         );
         previousRuleData = undefined;
       }
+    },
+    handleKeyboardInput(trigger, input, frame) {
+      if (
+        disposed ||
+        !onAir ||
+        host.style.visibility === 'hidden' ||
+        host.style.opacity === '0' ||
+        options.deterministic ||
+        !options.scheduleRule ||
+        !claimsRuntimeKeyboardInput(descriptor.layers, trigger, input)
+      )
+        return false;
+      currentFrame = frame;
+      const fired = rules.eventFired(trigger, data, { keyboard: input });
+      // Like a pointer event, each physical key is a fresh external cause rather than a
+      // continuation of the Rule that originally took this template on air.
+      if (fired.length) scheduleRules(fired, frame, true);
+      return true;
     },
     fireLifecycle(trigger, frame, eventId) {
       if (disposed || !options.scheduleRule || !onAir) return;

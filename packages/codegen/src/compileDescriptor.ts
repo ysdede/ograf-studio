@@ -301,6 +301,7 @@ export function compileDescriptor(
             ...(scopeLayerIds ? { scopeLayerIds } : {}),
             ...(rule.trigger ? { trigger: rule.trigger } : {}),
             ...(rule.timerAlarm ? { timerAlarm: structuredClone(rule.timerAlarm) } : {}),
+            ...(rule.keyboard ? { keyboard: structuredClone(rule.keyboard) } : {}),
             ...(primary && isData
               ? primary
               : { dataKey: '', sourcePath: [], operator: rule.operator }),

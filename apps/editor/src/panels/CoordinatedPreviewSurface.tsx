@@ -3,7 +3,8 @@ import { useEditorWindow } from '../layout/EditorWindow';
 import { useFitZoom } from '../canvas/useFitZoom';
 import { PresentationBackground } from '../components/PresentationBackground';
 import { transparencyCheckerboardStyle } from '../canvas/compositionBackground';
-import { enterPreviewFullscreen } from '../state/previewPresentation';
+import { enterPreviewFullscreen, installPreviewShortcuts } from '../state/previewPresentation';
+import { dispatchPreviewKeyboardInput } from '../state/previewKeyboardInput';
 import { registerPreviewPresentation } from '../state/previewPresentationStore';
 import { PreviewControlsHeading } from './PreviewControlsHeading';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
@@ -82,36 +83,27 @@ export function CoordinatedPreviewSurface({
   useEffect(() => {
     const viewport = viewportRef.current;
     const changed = () => setFullscreen(ownerDocument.fullscreenElement === viewport);
-    const keydown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.shiftKey ||
-        ownerDocument.fullscreenElement !== viewport
-      )
-        return;
-      const target = event.target as HTMLElement | null;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        void ownerDocument.exitFullscreen().catch(() => undefined);
-        return;
-      }
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (event.key.toLowerCase() === 'd') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!event.repeat) toggle();
-      }
-    };
+    const releaseShortcuts = viewport
+      ? installPreviewShortcuts(
+          ownerDocument,
+          viewport,
+          viewport,
+          () => {},
+          () => false,
+          {
+            toggleControls: toggle,
+            onKeyboard: (event) =>
+              dispatchPreviewKeyboardInput(stageRef.current, event, (cause) =>
+                setError(cause instanceof Error ? cause.message : String(cause)),
+              ),
+          },
+        )
+      : () => {};
     changed();
     ownerDocument.addEventListener('fullscreenchange', changed);
-    ownerDocument.addEventListener('keydown', keydown, true);
     return () => {
       ownerDocument.removeEventListener('fullscreenchange', changed);
-      ownerDocument.removeEventListener('keydown', keydown, true);
+      releaseShortcuts();
       if (ownerDocument.fullscreenElement === viewport)
         void ownerDocument.exitFullscreen().catch(() => undefined);
     };

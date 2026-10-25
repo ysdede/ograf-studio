@@ -9,6 +9,7 @@ import {
   createLayerKeyframe,
   createLayerLoopClip,
   createLayerOfKind,
+  createLayerVisualRule,
   createMediaCue,
   applyElementDataValue,
   compositionWithShaderParameterFields,
@@ -140,6 +141,34 @@ function evaluateResourceWrapper(mainJs: string, moduleUrl: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('coordinated news export', () => {
+  it('exports realtime keyboard Rules without rejecting their trigger or losing its configuration', () => {
+    const input = newsInput();
+    const composition = input.templates[0]!.project.compositions[0]!;
+    const owner = createLayerOfKind('rectangle');
+    owner.name = 'Keyboard commands';
+    owner.keyframes = [createLayerKeyframe(0, defaultTransformFor('rectangle'))];
+    owner.visualRules = [
+      createLayerVisualRule({
+        trigger: 'key-up',
+        keyboard: { key: 'Escape', shift: true },
+        delayFrames: 5,
+        actions: [{ type: 'toggle-visibility', targetLayerId: owner.id, transitionFrames: 4 }],
+      }),
+    ];
+    composition.layers.push(owner);
+    const result = buildCoordinatedExportArtifactsWithRuntime(input, runtimeStub);
+    expect(result.valid, result.errors.join('\n')).toBe(true);
+    expect(
+      result.transitionDescriptor!.templates[0]!.descriptor.layers.find(
+        (layer) => layer.id === owner.id,
+      )?.visualRules?.[0],
+    ).toMatchObject({
+      trigger: 'key-up',
+      keyboard: { key: 'Escape', shift: true },
+      delayFrames: 5,
+      actions: [{ type: 'toggle-visibility', targetLayerId: owner.id, transitionFrames: 4 }],
+    });
+  });
   it('preserves a cross-lane takeover policy in compiled output and rejects missing lanes', () => {
     const input = newsInput();
     const incoming = input.definition.states.find((state) => state.id === 'breaking')!;

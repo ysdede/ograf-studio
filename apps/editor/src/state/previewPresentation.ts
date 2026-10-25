@@ -1,3 +1,9 @@
+import {
+  canTriggerPreviewKeyboardRule,
+  isPreviewKeyboardRecording,
+  isPreviewKeyboardTyping,
+} from './previewKeyboardInput';
+
 export type PreviewArrowNavigation =
   { type: 'step'; step: number } | { type: 'template'; delta: -1 | 1 };
 
@@ -40,27 +46,36 @@ export function installPreviewShortcuts(
   viewport: HTMLElement,
   onStep: (delta: -1 | 1) => void,
   isReady: () => boolean,
-  options: { toggleControls?: () => void; onArrow?: (delta: -1 | 1) => void } = {},
+  options: {
+    toggleControls?: () => void;
+    onArrow?: (delta: -1 | 1) => void;
+    onKeyboard?: (event: KeyboardEvent) => boolean;
+  } = {},
 ): () => void {
   const keydown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
-      return;
-    if (event.key === 'Escape' && owner.fullscreenElement === viewport) {
-      event.preventDefault();
-      event.stopPropagation();
-      void owner.exitFullscreen().catch(() => undefined);
-      return;
-    }
+    if (event.defaultPrevented || event.isComposing || isPreviewKeyboardRecording(event)) return;
+    const modified = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
     const target = event.target as HTMLElement | null;
     const fullscreen = owner.fullscreenElement === viewport;
-    if (!fullscreen && (!target || !('nodeType' in target) || !panel.contains(target))) return;
-    if (
-      target?.isContentEditable ||
-      target?.closest?.(
-        'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="slider"], [role="spinbutton"], [role="separator"]',
-      )
-    )
+    const insideViewport = target === viewport || Boolean(target && viewport.contains?.(target));
+    if (event.key === 'Escape' && (fullscreen || insideViewport)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (fullscreen && !modified) void owner.exitFullscreen().catch(() => undefined);
       return;
+    }
+    if (!fullscreen && (!target || !('nodeType' in target) || !panel.contains(target))) return;
+    if (isPreviewKeyboardTyping(event)) return;
+    if (
+      (fullscreen || insideViewport) &&
+      canTriggerPreviewKeyboardRule(event) &&
+      options.onKeyboard?.(event)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (modified) return;
     if (fullscreen && event.key.toLowerCase() === 'd' && options.toggleControls) {
       event.preventDefault();
       event.stopPropagation();
@@ -85,8 +100,27 @@ export function installPreviewShortcuts(
       navigate(delta);
     }
   };
+  const keyup = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || isPreviewKeyboardRecording(event)) return;
+    const target = event.target as HTMLElement | null;
+    const fullscreen = owner.fullscreenElement === viewport;
+    if (!fullscreen && target !== viewport && !(target && viewport.contains?.(target))) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (canTriggerPreviewKeyboardRule(event) && options.onKeyboard?.(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
   owner.addEventListener('keydown', keydown, true);
-  return () => owner.removeEventListener('keydown', keydown, true);
+  owner.addEventListener('keyup', keyup, true);
+  return () => {
+    owner.removeEventListener('keydown', keydown, true);
+    owner.removeEventListener('keyup', keyup, true);
+  };
 }
 
 export async function enterPreviewFullscreen(viewport: HTMLElement): Promise<void> {

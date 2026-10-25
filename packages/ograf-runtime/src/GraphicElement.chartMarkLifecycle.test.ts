@@ -5,6 +5,7 @@ import {
   createDefaultTransform,
   createLayerEffects,
   createShaderPaint,
+  createTextElement,
   sampleChartMarkAnimations,
   type Element,
 } from '@ograf-editor/scene-model';
@@ -17,6 +18,21 @@ const fixture = vi.hoisted(() => {
     shadowRoot: Host | null = null;
     firstElementChild: Host | null = null;
     ownerDocument = {};
+    attributes = new Map<string, string>();
+    hasAttribute(name: string) {
+      return this.attributes.has(name);
+    }
+    getAttribute(name: string) {
+      return this.attributes.get(name) ?? null;
+    }
+    removeAttribute(name: string) {
+      this.attributes.delete(name);
+    }
+    set tabIndex(value: number) {
+      this.attributes.set('tabindex', String(value));
+    }
+    focus() {}
+    removeEventListener() {}
     querySelectorAll() {
       return [];
     }
@@ -191,6 +207,165 @@ beforeEach(() => {
   vi.clearAllMocks();
   fixture.frames.length = 0;
   fixture.control.pending = null;
+});
+
+describe('standalone keyboard Rules transport', () => {
+  const keyboardDescriptor = () => {
+    const source = descriptor();
+    source.dataDefaults = { count: 0, allowed: true };
+    delete source.layers[0]!.chartMarkAnimations;
+    source.layers[0] = {
+      ...source.layers[0]!,
+      element: createTextElement({ content: '0' }),
+      bindings: [{ dataKey: 'count', targetProperty: 'content' }],
+      visualRules: ['key-down', 'key-up'].map((trigger) => ({
+        id: trigger,
+        name: trigger,
+        enabled: true,
+        trigger: trigger as 'key-down' | 'key-up',
+        keyboard: { key: 'a', ctrl: true, repeat: false },
+        dataKey: 'allowed',
+        conditions: [
+          { dataKey: 'allowed', sourcePath: [], operator: 'equals' as const, value: true },
+        ],
+        sourcePath: [],
+        operator: 'equals' as const,
+        value: true,
+        actions: [
+          {
+            type: 'set-data' as const,
+            fieldId: 'count',
+            dataKey: 'count',
+            mode: 'increase' as const,
+            value: 1,
+          },
+        ],
+      })),
+    };
+    return source;
+  };
+  const count = (graphic: GraphicElement) => {
+    const find = (node: InstanceType<typeof fixture.Host>): string | undefined => {
+      const rendered = node.dataset.ografRenderedElement;
+      if (rendered) {
+        const element = JSON.parse(rendered);
+        if (element.type === 'text') return element.content;
+      }
+      for (const child of node.children) {
+        const value = find(child);
+        if (value !== undefined) return value;
+      }
+    };
+    return find(graphic.shadowRoot as unknown as InstanceType<typeof fixture.Host>);
+  };
+  const load = (graphic: GraphicElement, renderType: 'realtime' | 'non-realtime' = 'realtime') =>
+    graphic.load({
+      renderType,
+      renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+      data: {},
+    });
+  it('fires down/up actions only on air, claims suppressed repeats/conditions, and removes eligibility on reload/dispose', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = keyboardDescriptor();
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    expect(await load(graphic)).toMatchObject({ statusCode: 200 });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'a', ctrlKey: true })).toBe(false);
+    await graphic.playAction({ skipAnimation: true });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'A', ctrlKey: true })).toBe(true);
+    expect(count(graphic)).toBe('1');
+    expect(graphic.handleKeyboardInput('key-down', { key: 'a', ctrlKey: true, repeat: true })).toBe(
+      true,
+    );
+    expect(count(graphic)).toBe('1');
+    expect(graphic.handleKeyboardInput('key-up', { key: 'a', ctrlKey: true, repeat: true })).toBe(
+      true,
+    );
+    expect(count(graphic)).toBe('2');
+    expect(
+      graphic.handleKeyboardInput('key-down', { key: 'a', ctrlKey: true, shiftKey: true }),
+    ).toBe(false);
+    await graphic.updateAction({ data: { allowed: false }, skipAnimation: true });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'a', ctrlKey: true })).toBe(true);
+    expect(count(graphic)).toBe('2');
+    await load(graphic, 'non-realtime');
+    await graphic.playAction({ skipAnimation: true });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'a', ctrlKey: true })).toBe(false);
+    await load(graphic);
+    await graphic.playAction({ skipAnimation: true });
+    await graphic.dispose();
+    expect(graphic.handleKeyboardInput('key-down', { key: 'a', ctrlKey: true })).toBe(false);
+  });
+  it('does not respond while its Out animation is running', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = keyboardDescriptor();
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    await load(graphic);
+    await graphic.playAction({ skipAnimation: true });
+    const stopping = graphic.stopAction({});
+    for (let index = 0; index < 20; index++) await Promise.resolve();
+    expect(graphic.handleKeyboardInput('key-down', { key: 'a', ctrlKey: true })).toBe(false);
+    fixture.advance(1);
+    await stopping;
+    await graphic.dispose();
+  });
+});
+
+describe('standalone release-only keyboard priority', () => {
+  it('reserves key-down for a release-only Space rule without firing until key-up', async () => {
+    const source = descriptor();
+    source.dataDefaults = { count: 0 };
+    delete source.layers[0]!.chartMarkAnimations;
+    source.layers[0] = {
+      ...source.layers[0]!,
+      element: createTextElement({ content: '0' }),
+      bindings: [{ dataKey: 'count', targetProperty: 'content' }],
+      visualRules: [
+        {
+          id: 'release',
+          name: 'Release',
+          enabled: true,
+          trigger: 'key-up',
+          keyboard: { key: 'Space', repeat: false },
+          dataKey: '',
+          sourcePath: [],
+          operator: 'equals',
+          actions: [
+            { type: 'set-data', fieldId: 'count', dataKey: 'count', mode: 'increase', value: 1 },
+          ],
+        },
+      ],
+    };
+    class Graphic extends GraphicElement {
+      static descriptor = source;
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    await graphic.load({
+      renderType: 'realtime',
+      renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+      data: {},
+    });
+    await graphic.playAction({ skipAnimation: true });
+    const values = () => {
+      const scan = (node: InstanceType<typeof fixture.Host>): string[] => [
+        ...(node.dataset.ografRenderedElement
+          ? [JSON.parse(node.dataset.ografRenderedElement).content as string]
+          : []),
+        ...node.children.flatMap(scan),
+      ];
+      return scan(graphic.shadowRoot as unknown as InstanceType<typeof fixture.Host>);
+    };
+    expect(graphic.handleKeyboardInput('key-down', { key: ' ' })).toBe(true);
+    expect(graphic.handleKeyboardInput('key-down', { key: ' ', repeat: true })).toBe(true);
+    expect(values()).toContain('0');
+    expect(graphic.handleKeyboardInput('key-up', { key: ' ' })).toBe(true);
+    expect(values()).toContain('1');
+    await graphic.dispose();
+  });
 });
 
 function latestMarkFrame(): number {

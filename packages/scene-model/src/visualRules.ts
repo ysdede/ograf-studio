@@ -9,6 +9,8 @@ import type {
   VisualRuleMatch,
   VisualRuleOperator,
   VisualRuleTrigger,
+  VisualRuleKeyboardTrigger,
+  VisualRuleKeyboardInput,
 } from './types';
 import { createId } from './id';
 import { clockTimerActionId, MAX_TIMER_VALUE_MS, remapClockTimerActionId } from './clockTimer';
@@ -67,6 +69,8 @@ export const VISUAL_RULE_TRIGGER_VALUES = [
   'pointer-leave',
   'pointer-down',
   'pointer-up',
+  'key-down',
+  'key-up',
   'play',
   'step',
   'stop',
@@ -283,6 +287,55 @@ export const VISUAL_RULE_LIFECYCLE_TRIGGERS: ReadonlySet<VisualRuleTrigger> = ne
   'custom-action',
 ]);
 
+export function isVisualRuleKeyboardTrigger(trigger: unknown): trigger is 'key-down' | 'key-up' {
+  return trigger === 'key-down' || trigger === 'key-up';
+}
+
+/** Keep named DOM keys readable while canonicalizing historic aliases and letter case. */
+export function normalizeVisualRuleKeyboardKey(key: string): string {
+  // Imported documents are inspectable before full validation; malformed keys must not crash
+  // a Rules label or an input handler. Validation still reports the invalid source value.
+  if (typeof key !== 'string') return '';
+  if (key === ' ' || /^(space|spacebar)$/i.test(key.trim())) return ' ';
+  const trimmed = key.trim();
+  if (/^(esc|escape)$/i.test(trimmed)) return 'Escape';
+  return [...trimmed].length === 1 ? trimmed.toLowerCase() : trimmed;
+}
+
+export function visualRuleKeyboardErrors(config: unknown): string[] {
+  if (!config || typeof config !== 'object' || Array.isArray(config))
+    return ['Keyboard rules require a keyboard key.'];
+  const value = config as Record<string, unknown>;
+  const errors: string[] = [];
+  if (
+    typeof value.key !== 'string' ||
+    value.key.length > 128 ||
+    !normalizeVisualRuleKeyboardKey(value.key)
+  )
+    errors.push('Keyboard key must be a nonempty DOM key name (at most 128 characters).');
+  for (const modifier of ['ctrl', 'alt', 'shift', 'meta', 'repeat'])
+    if (value[modifier] !== undefined && typeof value[modifier] !== 'boolean')
+      errors.push(`Keyboard ${modifier} must be a boolean.`);
+  return errors;
+}
+
+export function visualRuleKeyboardMatches(
+  config: VisualRuleKeyboardTrigger | undefined,
+  input: VisualRuleKeyboardInput | undefined,
+): boolean {
+  if (!config || !input || input.isComposing || visualRuleKeyboardErrors(config).length)
+    return false;
+  if (input.repeat && !config.repeat) return false;
+  return (
+    normalizeVisualRuleKeyboardKey(config.key).toLowerCase() ===
+      normalizeVisualRuleKeyboardKey(input.key).toLowerCase() &&
+    Boolean(config.ctrl) === Boolean(input.ctrlKey) &&
+    Boolean(config.alt) === Boolean(input.altKey) &&
+    Boolean(config.shift) === Boolean(input.shiftKey) &&
+    Boolean(config.meta) === Boolean(input.metaKey)
+  );
+}
+
 export type VisualRuleStateAction = Extract<
   VisualRuleAction,
   { type: 'visibility' } | { type: 'toggle-visibility' } | { type: 'property' }
@@ -432,6 +485,7 @@ export interface VisualRuleLike<
   scopeLayerIds?: string[];
   trigger?: VisualRuleTrigger;
   timerAlarm?: TimerAlarmTrigger;
+  keyboard?: VisualRuleKeyboardTrigger;
   conditions?: C[];
   match?: VisualRuleMatch;
   eventId?: string;
@@ -840,12 +894,23 @@ export function firedVisualRuleEventRules<
     eventId?: string;
     /** Timer alarm rule IDs are local to their owner; this disambiguates equal IDs on two hosts. */
     timerAlarmOwnerLayerId?: string;
+    keyboard?: VisualRuleKeyboardInput;
   } = {},
 ): FiredVisualRule<R>[] {
   const fired: FiredVisualRule<R>[] = [];
   for (const host of engine.hosts) {
     for (const rule of host.rules) {
       if (!rule.enabled || visualRuleTrigger(rule) !== trigger) continue;
+      if (
+        isVisualRuleKeyboardTrigger(trigger) &&
+        !visualRuleKeyboardMatches(
+          rule.keyboard,
+          trigger === 'key-up' && scope.keyboard
+            ? { ...scope.keyboard, repeat: false }
+            : scope.keyboard,
+        )
+      )
+        continue;
       if (
         trigger === 'timer-alarm' &&
         (!rule.timerAlarm ||
@@ -967,6 +1032,14 @@ export function createLayerVisualRule(overrides: Partial<LayerVisualRule> = {}):
     ...(overrides.hostGroupId ? { hostGroupId: overrides.hostGroupId } : {}),
     trigger: overrides.trigger ?? 'data',
     ...(overrides.timerAlarm ? { timerAlarm: { ...overrides.timerAlarm } } : {}),
+    ...(overrides.keyboard
+      ? {
+          keyboard: {
+            ...overrides.keyboard,
+            key: normalizeVisualRuleKeyboardKey(overrides.keyboard.key),
+          },
+        }
+      : {}),
     fieldId: overrides.fieldId ?? '',
     sourcePath: overrides.sourcePath ?? [],
     operator: overrides.operator ?? 'equals',
@@ -1002,6 +1075,14 @@ export function normalizeLayerVisualRule(
   });
   return {
     ...condition(rule),
+    ...(rule.keyboard
+      ? {
+          keyboard: {
+            ...rule.keyboard,
+            key: normalizeVisualRuleKeyboardKey(rule.keyboard.key),
+          },
+        }
+      : {}),
     ...(rule.conditions ? { conditions: rule.conditions.map(condition) } : {}),
   } as LayerVisualRule;
 }

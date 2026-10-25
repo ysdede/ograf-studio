@@ -21,6 +21,20 @@ const mock = vi.hoisted(() => {
     parent: Host | null = null;
     shadowRoot: Host | null = null;
     textContent = '';
+    attributes = new Map<string, string>();
+    hasAttribute(name: string) {
+      return this.attributes.has(name);
+    }
+    getAttribute(name: string) {
+      return this.attributes.get(name) ?? null;
+    }
+    removeAttribute(name: string) {
+      this.attributes.delete(name);
+    }
+    set tabIndex(value: number) {
+      this.attributes.set('tabindex', String(value));
+    }
+    focus() {}
     ownerDocument = {
       createElement: () => new Host(),
       defaultView: null,
@@ -290,6 +304,120 @@ afterEach(async () => {
 });
 
 describe('retained shared binding profiles', () => {
+  it('routes keys to on-air templates and one retained shared source, excluding prepared/outgoing/deterministic output', async () => {
+    const source = descriptor();
+    source.definition.slots.push({ id: 'side', name: 'Side', order: 1 });
+    source.definition.states.push({ id: 'side', name: 'Side', slotId: 'side', templateId: 'side' });
+    const rule = (id: string) => ({
+      id,
+      name: id,
+      enabled: true,
+      trigger: 'key-down' as const,
+      keyboard: { key: 'F9', repeat: false },
+      dataKey: '',
+      sourcePath: [],
+      operator: 'equals' as const,
+      actions: [
+        {
+          type: 'set-data' as const,
+          fieldId: 'count',
+          dataKey: 'count',
+          mode: 'increase' as const,
+          value: 1,
+        },
+      ],
+    });
+    const sharedLayer = source.sharedInstances[0]!.descriptor.layers[0]!;
+    sharedLayer.visualRules = [rule('shared-key')];
+    source.sharedInstances[0]!.dataDefaults = { count: 0 };
+    const proxy = layer('proxy');
+    proxy.visualRules = [rule('duplicate-proxy')];
+    const local = layer('local');
+    local.visualRules = [rule('local-key')];
+    source.templates[0]!.descriptor = composition([proxy, local]);
+    source.templates[0]!.dataDefaults = { count: 0, sharedCount: 0 };
+    // A shared source has one mapping per template; combine the test counter into the existing profile.
+    source.templates[0]!.sharedDataBindings[0]!.fields.count = 'sharedCount';
+    const side = layer('side-rule');
+    side.visualRules = [rule('side-key')];
+    source.templates.push({
+      id: 'side',
+      name: 'Side',
+      descriptor: composition([side]),
+      dataDefaults: { count: 0 },
+      sharedLayers: [],
+      sharedDataBindings: [],
+    });
+    Object.assign(source.definition.transitions[0]!, {
+      durationFrames: 20,
+      outgoingFrames: 20,
+      incomingFrames: 20,
+      sharedFrames: 20,
+    });
+    class Graphic extends CoordinatedGraphicElement {
+      static transitionDescriptor = source;
+    }
+    const graphic = new Graphic();
+    instances.push(graphic);
+    const load = (renderType: 'realtime' | 'non-realtime') =>
+      graphic.load({
+        renderType,
+        renderCharacteristics: { resolution: { width: 1920, height: 1080 }, frameRate: 50 },
+        data: {},
+      });
+    expect(await load('realtime')).toEqual({ statusCode: 200 });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9' })).toBe(false);
+    await graphic.prepareSlot({ slotId: 'main', stateId: 'A' });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9' })).toBe(false);
+    await graphic.customAction({
+      id: 'transition.take',
+      payload: { slotId: 'main', stateId: 'A' },
+      skipAnimation: true,
+    });
+    await graphic.customAction({
+      id: 'transition.take',
+      payload: { slotId: 'side', stateId: 'side' },
+      skipAnimation: true,
+    });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9' })).toBe(true);
+    for (let i = 0; i < 30; i++) await Promise.resolve();
+    const snapshot = graphic.getPlayoutSnapshot();
+    expect(snapshot.slots.main!.current!.data).toMatchObject({ count: 1, sharedCount: 1 });
+    expect(snapshot.slots.side!.current!.data.count).toBe(1);
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9', repeat: true })).toBe(true);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(graphic.getPlayoutSnapshot().slots.main!.current!.data).toMatchObject({
+      count: 1,
+      sharedCount: 1,
+    });
+    const leaving = graphic.customAction({ id: 'transition.out', payload: { slotId: 'main' } });
+    for (let i = 0; i < 30; i++) await Promise.resolve();
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9' })).toBe(true);
+    for (let i = 0; i < 30; i++) await Promise.resolve();
+    expect(graphic.getPlayoutSnapshot().slots.main!.outgoing!.data).toMatchObject({
+      count: 1,
+      sharedCount: 1,
+    });
+    expect(graphic.getPlayoutSnapshot().slots.side!.current!.data.count).toBe(2);
+    for (const player of mock.players) if (!player.disposed) player.renderFrame(25);
+    for (let i = 0; i < 50; i++) await Promise.resolve();
+    await leaving;
+    graphic.pausePlayout();
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9' })).toBe(true);
+    for (let i = 0; i < 30; i++) await Promise.resolve();
+    expect(graphic.getPlayoutSnapshot().paused).toBe(true);
+    await graphic.customAction({ id: 'transition.clear', payload: {} });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9' })).toBe(false);
+    await load('non-realtime');
+    await graphic.customAction({
+      id: 'transition.take',
+      payload: { slotId: 'main', stateId: 'A' },
+      skipAnimation: true,
+    });
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9' })).toBe(false);
+    await graphic.dispose();
+    expect(graphic.handleKeyboardInput('key-down', { key: 'F9' })).toBe(false);
+  });
   it('switches A → B → unbound on the same live DOM, clearing private keys without resetting clock or loop', async () => {
     class Graphic extends CoordinatedGraphicElement {
       static transitionDescriptor = descriptor();

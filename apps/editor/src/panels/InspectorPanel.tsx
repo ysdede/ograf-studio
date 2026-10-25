@@ -573,6 +573,8 @@ const VISUAL_RULE_TRIGGER_LABELS: Record<VisualRuleTrigger, string> = {
   'pointer-leave': 'Mouse leaves',
   'pointer-down': 'Mouse pressed',
   'pointer-up': 'Mouse released',
+  'key-down': 'Key pressed',
+  'key-up': 'Key released',
   play: 'Played in',
   step: 'Step reached',
   stop: 'Taken out',

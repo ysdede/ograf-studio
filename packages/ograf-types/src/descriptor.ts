@@ -51,6 +51,7 @@ export interface CompiledLayerVisualRule extends CompiledVisualRuleCondition {
   scopeLayerIds?: string[];
   trigger?: import('@ograf-editor/scene-model').VisualRuleTrigger;
   timerAlarm?: import('@ograf-editor/scene-model').TimerAlarmTrigger;
+  keyboard?: import('@ograf-editor/scene-model').VisualRuleKeyboardTrigger;
   conditions?: CompiledVisualRuleCondition[];
   match?: import('@ograf-editor/scene-model').VisualRuleMatch;
   eventId?: string;
