@@ -46,12 +46,25 @@ export function publicMarketFieldKeys(
     ...Array.from({ length: Math.max(6, products.length) }, (_, index) =>
       ['Symbol', 'Price', 'Change', 'Color'].map((suffix) => `mover${index + 1}${suffix}`),
     ).flat(),
+    'changeChartData',
+    ...products.flatMap((product) =>
+      [
+        'PriceValue',
+        'ChangeValue',
+        'HighValue',
+        'LowValue',
+        'OpenValue',
+        'Available',
+        'RangeChartData',
+      ].map((suffix) => `${product.replace(/-USD$/, '').toLowerCase()}${suffix}`),
+    ),
   ];
 }
 
 interface CryptoQuote {
   symbol: string;
   price: number;
+  open: number;
   change: number;
   high: number;
   low: number;
@@ -104,19 +117,30 @@ export function normalizePublicCrypto(
     stats = record(rawStats);
   const price = numeric(ticker.price),
     open = numeric(stats.open);
+  const change = ((price - open) / open) * 100;
   const tradeAt = Date.parse(String(ticker.time));
   const high = numeric(stats.high),
     low = numeric(stats.low);
   if (
     price <= 0 ||
     open <= 0 ||
+    !Number.isFinite(change) ||
     high <= 0 ||
     low <= 0 ||
     !Number.isFinite(tradeAt) ||
     tradeAt > fetchedAt + 60_000
   )
     throw new Error(`Invalid ${symbol} quote or source time`);
-  return { symbol, price, change: ((price - open) / open) * 100, high, low, tradeAt, fetchedAt };
+  return {
+    symbol,
+    price,
+    open,
+    change,
+    high,
+    low,
+    tradeAt,
+    fetchedAt,
+  };
 }
 export function normalizePublicFx(payload: unknown, fetchedAt: number): FxQuote[] {
   if (!Array.isArray(payload)) throw new Error('FX provider did not return an array');
@@ -454,6 +478,47 @@ export function createPublicMarketsProvider(options: ProviderOptions = {}): Publ
         [`mover${index + 1}Price`]: quote?.price ?? '—',
         [`mover${index + 1}Change`]: quote?.change ?? 'WAITING',
         [`mover${index + 1}Color`]: quote?.color ?? COLORS.stale,
+      });
+    }
+    // Keep numeric values separate from formatted operator text. Missing observations never
+    // become zero-valued bars or alert inputs; Keep last and Available express that state.
+    for (const [index, product] of products.entries()) {
+      const quote = crypto.get(product);
+      const prefix = product.slice(0, -4).toLowerCase();
+      data[`${prefix}Available`] = !!quote;
+      if (!quote) continue;
+      Object.assign(data, {
+        [`${prefix}PriceValue`]: quote.price,
+        [`${prefix}ChangeValue`]: quote.change,
+        [`${prefix}HighValue`]: quote.high,
+        [`${prefix}LowValue`]: quote.low,
+        [`${prefix}OpenValue`]: quote.open,
+        [`${prefix}RangeChartData`]: JSON.stringify({
+          labels: ['24H low', 'Latest', '24H high'],
+          datasets: [
+            {
+              label: `${quote.symbol} / USD`,
+              data: [quote.low, quote.price, quote.high],
+              backgroundColor: quotes[index]!.stale
+                ? [COLORS.stale, COLORS.stale, COLORS.stale]
+                : [COLORS.down, '#74c7ef', COLORS.up],
+              borderColor: '#74c7ef',
+            },
+          ],
+        }),
+      });
+    }
+    if (quotes.every((quote) => quote.available)) {
+      data.changeChartData = JSON.stringify({
+        labels: quotes.map((quote) => quote.symbol),
+        datasets: [
+          {
+            label: '24-hour change (%)',
+            data: quotes.map((quote) => quote.change),
+            backgroundColor: quotes.map((quote) => quote.color),
+            borderColor: '#74c7ef',
+          },
+        ],
       });
     }
     return data;

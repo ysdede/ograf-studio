@@ -50,7 +50,7 @@ import {
   registerClockTimerPreview,
   publishClockTimerPreviewState,
 } from '../state/clockTimerPreviewStore';
-import { useTestDataStore } from '../state/testDataStore';
+import { useTestDataStore, type TestValue } from '../state/testDataStore';
 import { useTimelineStore } from '../state/timelineStore';
 import type { ShaderPreviewClock } from './shaderPreviewClock';
 import { useShaderParameterPreviewStore } from '../state/shaderParameterPreviewStore';
@@ -62,8 +62,14 @@ import {
   type InlineTextCaretPoint,
 } from './inlineTextEditing';
 import './LayerNode.css';
+import {
+  EMPTY_LAYER_RULE_EFFECT,
+  stableLayerBindingValues,
+  stableLayerRuleEffect,
+} from './layerDataSnapshot';
 
 interface LayerNodeProps {
+  renderActive?: boolean;
   layer: Layer;
   pose: LayerTransform;
   isSelected: boolean;
@@ -103,6 +109,7 @@ function emptyContentLabel(element: Element): string | null {
 }
 
 export function LayerNode({
+  renderActive = true,
   layer,
   pose: authoredTransform,
   isSelected,
@@ -122,7 +129,7 @@ export function LayerNode({
   onPreviewInlineText,
   onClockDisplay,
 }: LayerNodeProps) {
-  const testValues = useTestDataStore((s) => s.values);
+  const allTestValues = useTestDataStore((s) => s.values);
   const ruleOverrides = useTestDataStore((s) => s.visualRuleStateOverrides);
   const composition = useActiveComposition();
   const projectId = useProjectStore((state) => state.project.id);
@@ -133,12 +140,22 @@ export function LayerNode({
   );
   const pluginPolicyRevision = useRendererPluginSettingsStore((state) => state.revision);
   // Rules on any layer may drive this one; one shared evaluation serves every canvas node.
-  const ruleEffect = editorVisualRuleEffects(
+  const currentRuleEffect = editorVisualRuleEffects(
     compositionLayers,
     dataFields,
-    testValues,
+    allTestValues,
     ruleOverrides,
   ).get(layer.id);
+  const bindingValuesRef = useRef<Record<string, TestValue>>({});
+  bindingValuesRef.current = stableLayerBindingValues(
+    bindingValuesRef.current,
+    layer.bindings,
+    allTestValues,
+  );
+  const testValues = bindingValuesRef.current;
+  const ruleEffectRef = useRef(EMPTY_LAYER_RULE_EFFECT);
+  ruleEffectRef.current = stableLayerRuleEffect(ruleEffectRef.current, currentRuleEffect);
+  const ruleEffect = ruleEffectRef.current;
   const ruleModifiers = layerRuleModifiers(ruleEffect?.properties);
   const transform = applyLayerRuleGeometry(authoredTransform, ruleModifiers);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -336,6 +353,7 @@ export function LayerNode({
   // null when hidden and the effect simply no-ops.
   useLayoutEffect(() => {
     if (editingInlineText) return;
+    if (!renderActive && !isClock) return;
     const host = contentRef.current;
     if (!isClock && clockRuntimeRef.current) {
       clockRuntimeRef.current.dispose();
@@ -477,6 +495,7 @@ export function LayerNode({
     projectId,
     composition.id,
     layer.id,
+    renderActive,
   ]);
 
   useLayoutEffect(() => {
@@ -541,6 +560,7 @@ export function LayerNode({
   }, [effectiveVisible, pluginPolicyRevision]);
 
   useLayoutEffect(() => {
+    if (!renderActive) return;
     if (
       hasShaderPaint ||
       hasMediaPaint ||
@@ -624,10 +644,12 @@ export function LayerNode({
     watchContentReadiness,
     rendererPlugins,
     pluginPolicyRevision,
+    renderActive,
     isClock,
   ]);
 
   useLayoutEffect(() => {
+    if (!renderActive) return;
     const host = contentRef.current?.parentElement;
     if (!host) return;
     const effects = resolveEffectiveEffects(
@@ -672,6 +694,7 @@ export function LayerNode({
     transform.height,
     shaderPreviewClock,
     hasMediaPaint,
+    renderActive,
   ]);
 
   if (!effectiveVisible) return null;

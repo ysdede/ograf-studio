@@ -290,6 +290,38 @@ async function workingPreview() {
 }
 
 describe('transactional coordinated behavior preview', () => {
+  it('clears the stale-source indicator after Replay loads the edited source', async () => {
+    vi.useFakeTimers();
+    const { set, view } = await workingPreview();
+    useProjectStore.getState().updateDataField('preview-headline', { label: 'Edited field' });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(true);
+    const replacement = fakeRuntime(set, 'replayed');
+    replacement.useViewport(view);
+    runtimeMocks.create.mockResolvedValueOnce(asRuntime(replacement));
+    await preview.replayBehaviorPreview();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(false);
+    expect(view.child).toBe('replayed');
+  });
+
+  it('keeps edits made during Replay preparation marked as newer than the loaded snapshot', async () => {
+    vi.useFakeTimers();
+    const { set, view } = await workingPreview();
+    const loading = deferred<CoordinatedPreviewRuntime>();
+    runtimeMocks.create.mockReturnValueOnce(loading.promise);
+    const replay = preview.replayBehaviorPreview();
+    useProjectStore
+      .getState()
+      .updateDataField('preview-headline', { label: 'Edited during preparation' });
+    const replacement = fakeRuntime(set, 'replayed');
+    replacement.useViewport(view);
+    loading.resolve(asRuntime(replacement));
+    await replay;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(true);
+  });
+
   it('applies connection-only edits live without flagging artwork stale, while field edits still require replay', async () => {
     vi.useFakeTimers();
     const { runtime } = await workingPreview();

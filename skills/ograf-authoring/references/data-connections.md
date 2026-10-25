@@ -50,6 +50,13 @@ pending state, not from the mere presence of historical incoming/outgoing select
 Multiple sources updating one lane must serialize and coalesce their field patches so an
 asynchronous update cannot replace another source's newly received values.
 
+The public-market reader uses one persistent module Worker per shared source when supported;
+fetching and normalization preserve the provider's cache and freshness timing there. Unsupported
+or blocked startup falls back to the same provider. A running Worker failure stays visible and
+retains last received output; it does not silently replace its cache. Disable/re-enable can retry.
+For periodic UI stalls, follow the [live UI performance guidance](./ograf-invariants.md#live-data-and-application-ui-performance):
+Workers do not eliminate redundant editor compilation, hidden drawing or growing chart replay.
+
 For an external feed using MCP, inspect `ograf_get_playout` for the intended target and send
 `ograf_control_playout` with `operation:{type:"update",slotId,stateId,data,mode:"in-place"}`.
 The optional `stateId` guards the active state. Keep the same request ID when retrying an uncertain
@@ -80,6 +87,26 @@ Quote fields include `btcPrice`, `btcChange`, `btcColor` and corresponding confi
 `cryptoItems` and `fxItems` contain complete native ticker items. `mover1Symbol/Price/Change/Color`
 through mover6 provide the ranked board, and `cryptoStatus`, `fxStatus`, `asOf` identify freshness.
 Direction triangles derive from the signed 24-hour comparison, not the previous polling sample.
+For numeric Rules or charts, use the separate stable symbol fields `btcPriceValue`,
+`btcChangeValue`, `btcHighValue`, `btcLowValue` and `btcOpenValue` (and the same suffixes for each
+configured symbol). These are finite numbers; `ChangeValue` is a signed percentage such as
+`1.25`, and `OpenValue` is the provider's rolling 24-hour comparison open. `btcAvailable` reports
+whether a genuine observation has been received. Numeric values are omitted until then, rather
+than filled with zero. Last real values remain available when stale; use `btcStale` and source
+status to distinguish that state. Never coerce formatted price or triangle/percentage text into
+numeric chart data. Ranked `movers` positions can change, so detail views should use symbol keys.
+
+`changeChartData` is validated-shape JSON text for a chart's whole `data` binding: legacy
+`{labels,datasets}` with one signed 24-hour return per configured symbol in configuration order,
+plus the matching direction/stale colors. It is emitted only when every configured symbol has a
+real quote. `btcRangeChartData` (and equivalent symbol keys) contains three categorical values,
+`[24H low, Latest, 24H high]`, in that same chart format; it is omitted until that symbol is
+available. These values describe the latest observations and are not historical price samples.
+Bind these strings through `textarea` fields to chart target `data`; use morph updates for live
+comparisons. Do not use canonical `counts` or `percentages` mode for signed market returns: those
+modes describe non-negative distributions and impose different numeric constraints. A current
+quote and its periodically refreshed 24-hour statistics can have different observation times.
+
 Use **Immediately** when the operator requires visible quotes to change on receipt; price,
 percentage, direction and color belong to one atomic ticker item. Keep scrolling phase and fixed
 item widths. **Next appearance** remains available for deliberate deferred editorial changes.

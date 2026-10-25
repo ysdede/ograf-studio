@@ -54,6 +54,7 @@ const mock = vi.hoisted(() => {
   return {
     Host,
     render: vi.fn(),
+    resolve: vi.fn(),
     animated: vi.fn(),
     state: vi.fn(),
     text: vi.fn(),
@@ -94,17 +95,21 @@ vi.mock('./chartRendering', async (importOriginal) => ({
   renderChartAnimationAtFrame: mock.chart,
   renderChartAnimationHistoryAtFrame: mock.chartHistory,
 }));
-vi.mock('./renderElement', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./renderElement')>()),
-  renderElementContent: (host: HTMLElement, element: Element, frame: number) => {
-    host.dataset.ografRenderedElement = JSON.stringify(element);
-    mock.render(host, element, frame);
-  },
-  renderAnimatedElementAtTime: mock.animated,
-  disposeElementContent: mock.dispose,
-  setLottieDeterministicRendering() {},
-  waitForElementContentReady: mock.ready,
-}));
+vi.mock('./renderElement', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./renderElement')>();
+  return {
+    ...original,
+    resolveBoundElement: mock.resolve.mockImplementation(original.resolveBoundElement),
+    renderElementContent: (host: HTMLElement, element: Element, frame: number) => {
+      host.dataset.ografRenderedElement = JSON.stringify(element);
+      mock.render(host, element, frame);
+    },
+    renderAnimatedElementAtTime: mock.animated,
+    disposeElementContent: mock.dispose,
+    setLottieDeterministicRendering() {},
+    waitForElementContentReady: mock.ready,
+  };
+});
 
 import {
   mountTransitionLogicComposition,
@@ -165,6 +170,280 @@ function mount(
 beforeEach(() => vi.clearAllMocks());
 
 describe('coordinated composition rendering', () => {
+  const liveChart = () => {
+    const source = layer(
+      createChartElement({
+        animation: {
+          type: 'grow',
+          durationFrames: 20,
+          delayFrames: 0,
+          staggerFrames: 0,
+          easing: 'linear',
+          replayOnUpdate: true,
+          updateMode: 'morph',
+        },
+      }),
+    );
+    source.id = 'chart';
+    source.bindings = [{ dataKey: 'chartData', targetProperty: 'data' }];
+    return source;
+  };
+  const quoteData = (value: number) =>
+    JSON.stringify({
+      labels: ['A'],
+      datasets: [
+        { label: 'Quote', data: [value], backgroundColor: '#44e6ad', borderColor: '#102637' },
+      ],
+    });
+  const hiddenChart = () => {
+    const source = liveChart();
+    source.isVisible = false;
+    source.visualRules = [
+      {
+        id: 'show-chart-view',
+        name: 'Show chart view',
+        enabled: true,
+        trigger: 'data',
+        dataKey: 'uiView',
+        sourcePath: [],
+        operator: 'equals',
+        value: 'chart',
+        actions: [{ type: 'visibility', visible: true }],
+      },
+    ];
+    return source;
+  };
+
+  it('prepares hidden chart resources at authored size, defers quote redraws and flushes only latest data before reveal', async () => {
+    const source = hiddenChart();
+    const rendered = mount([source], { data: { chartData: quoteData(10), uiView: 'other' } });
+    await rendered.ready;
+    expect(mock.render).toHaveBeenCalledTimes(1);
+    const host = mock.render.mock.calls[0]![0];
+    expect(host.style).toMatchObject({ width: '400px', height: '80px' });
+    expect(mock.ready).toHaveBeenCalledTimes(1);
+    mock.render.mockClear();
+    mock.chart.mockClear();
+    mock.chartHistory.mockClear();
+    mock.state.mockClear();
+    rendered.setData({ chartData: quoteData(20), uiView: 'other' }, 50);
+    rendered.setData({ chartData: quoteData(30), uiView: 'other' }, 100);
+    rendered.render(125, [], true);
+    expect(mock.render).not.toHaveBeenCalled();
+    expect(mock.chart).not.toHaveBeenCalled();
+    expect(mock.chartHistory).not.toHaveBeenCalled();
+    expect(mock.state).not.toHaveBeenCalled();
+    rendered.setData({ chartData: quoteData(30), uiView: 'chart' }, 130);
+    expect(mock.render).toHaveBeenCalledExactlyOnceWith(
+      host,
+      expect.objectContaining({
+        data: expect.objectContaining({ datasets: [expect.objectContaining({ data: [30] })] }),
+      }),
+      0,
+    );
+    rendered.render(130, [], true);
+    await rendered.waitReady();
+    expect(host.style.display).toBe('');
+    expect(mock.chartHistory).toHaveBeenCalledTimes(1);
+    const history = (
+      mock.chartHistory.mock.calls[0] as unknown as [unknown, Array<{ frame: number }>]
+    )[1];
+    expect(history.map((entry) => entry.frame)).toEqual([50, 100]);
+    expect(mock.ready).toHaveBeenCalledTimes(2);
+    rendered.dispose();
+  });
+
+  it('prepares hidden paint/configuration changes immediately instead of deferring their resources', async () => {
+    const source = hiddenChart();
+    source.bindings.push({ dataKey: 'fill', targetProperty: 'fill' });
+    const rendered = mount([source], {
+      data: { chartData: quoteData(10), uiView: 'other', fill: '#000000' },
+    });
+    await rendered.ready;
+    mock.render.mockClear();
+    rendered.setData({ chartData: quoteData(20), uiView: 'other', fill: '#ffffff' }, 50);
+    expect(mock.render).toHaveBeenCalledTimes(1);
+    expect(mock.render.mock.lastCall?.[1]).toMatchObject({
+      fill: '#ffffff',
+      data: { datasets: [{ data: [20] }] },
+    });
+    await rendered.waitReady();
+    expect(mock.ready).toHaveBeenCalledTimes(2);
+    rendered.dispose();
+  });
+
+  it('reveals deferred chart data with the latest paint while retaining its data-event clock', async () => {
+    const source = hiddenChart();
+    source.bindings.push({ dataKey: 'fill', targetProperty: 'fill' });
+    const rendered = mount([source], {
+      data: { chartData: quoteData(10), uiView: 'other', fill: '#000000' },
+    });
+    await rendered.ready;
+    rendered.setData({ chartData: quoteData(20), uiView: 'other', fill: '#000000' }, 50);
+    rendered.setData({ chartData: quoteData(20), uiView: 'other', fill: '#ffffff' }, 55);
+    expect(mock.render.mock.lastCall?.[1]).toMatchObject({ fill: '#ffffff' });
+    rendered.setData({ chartData: quoteData(20), uiView: 'chart', fill: '#ffffff' }, 60);
+    rendered.render(60, [], true);
+    const [, history, frame] = mock.chartHistory.mock.lastCall as unknown as [
+      unknown,
+      Array<{ frame: number; element: Element }>,
+      number,
+    ];
+    expect(frame).toBe(60);
+    expect(history.at(-1)).toMatchObject({
+      frame: 50,
+      element: { fill: '#ffffff', data: { datasets: [{ data: [20] }] } },
+    });
+    rendered.dispose();
+  });
+
+  it('starts a new preset reconstruction boundary without restarting the latest data-event clock', async () => {
+    const source = hiddenChart();
+    source.bindings.push({ dataKey: 'preset', targetProperty: 'preset' });
+    const rendered = mount([source], {
+      data: { chartData: quoteData(10), uiView: 'other', preset: 'bar' },
+    });
+    await rendered.ready;
+    rendered.setData({ chartData: quoteData(20), uiView: 'other', preset: 'bar' }, 50);
+    rendered.setData({ chartData: quoteData(20), uiView: 'other', preset: 'horizontal-bar' }, 55);
+    rendered.setData({ chartData: quoteData(20), uiView: 'chart', preset: 'horizontal-bar' }, 60);
+    rendered.render(60, [], true);
+    const [, history, frame] = mock.chartHistory.mock.lastCall as unknown as [
+      unknown,
+      Array<{ frame: number; element: Element; reset?: boolean }>,
+      number,
+    ];
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      frame: 50,
+      reset: true,
+      element: { preset: 'horizontal-bar', data: { datasets: [{ data: [20] }] } },
+    });
+    expect(frame).toBe(60);
+    rendered.dispose();
+  });
+
+  it('keeps private UI state bindings current without resolving them for unrelated quote updates', async () => {
+    const ui = layer(createTextElement({ content: 'overview' }));
+    ui.bindings = [{ dataKey: 'uiView', targetProperty: 'content' }];
+    const rendered = mount([ui], { data: { uiView: 'overview', price: 10 } });
+    await rendered.ready;
+    mock.resolve.mockClear();
+    mock.render.mockClear();
+    rendered.setData({ uiView: 'overview', price: 20 }, 50);
+    expect(mock.resolve).not.toHaveBeenCalled();
+    expect(mock.render).not.toHaveBeenCalled();
+    rendered.setData({ uiView: 'alerts', price: 20 }, 55);
+    expect(mock.resolve).toHaveBeenCalledTimes(1);
+    expect(mock.render.mock.lastCall?.[1]).toMatchObject({ content: 'alerts' });
+    rendered.dispose();
+  });
+
+  it('invalidates collection row bindings even when a caller retains the same array object', async () => {
+    const text = layer();
+    text.bindings = [{ dataKey: 'items', sourcePath: ['label'], targetProperty: 'content' }];
+    const compiled = descriptor([]);
+    compiled.collections = [
+      {
+        id: 'rows',
+        name: 'Rows',
+        dataKey: 'items',
+        prototypeLayers: [text],
+        capacity: 2,
+        overflow: 'truncate',
+        offsetPerItem: { x: 0, y: 40 },
+        itemKeyPath: ['id'],
+        sortPath: ['rank'],
+        sortDirection: 'ascending',
+        pageSize: 0,
+        page: 0,
+      },
+    ];
+    const items = [
+      { id: 'A', label: 'Alpha', rank: 1 },
+      { id: 'B', label: 'Beta', rank: 2 },
+    ];
+    const rendered = mount([], { descriptor: compiled, data: { items } });
+    await rendered.ready;
+    mock.render.mockClear();
+    items[0]!.rank = 3;
+    items[1]!.label = 'Updated Beta';
+    rendered.setData({ items }, 50);
+    expect(
+      mock.render.mock.calls.map(([host, element]) => [
+        host.dataset.transitionLayerId,
+        element.content,
+      ]),
+    ).toEqual([
+      ['rows::0::text', 'Updated Beta'],
+      ['rows::1::text', 'Alpha'],
+    ]);
+    rendered.dispose();
+  });
+
+  it.each([false, true])(
+    'keeps %s deterministic chart history semantics over 100 feed updates',
+    async (deterministic) => {
+      const rendered = mount([liveChart()], { data: { chartData: quoteData(0) }, deterministic });
+      await rendered.ready;
+      for (let index = 1; index <= 100; index++) {
+        rendered.setData({ chartData: quoteData(index) }, index * 750);
+        rendered.render(index * 750 + 25, [], !deterministic);
+      }
+      const history = (
+        mock.chartHistory.mock.lastCall as unknown as [unknown, Array<{ frame: number }>]
+      )[1];
+      expect(history).toHaveLength(deterministic ? 101 : 2);
+      expect(history.at(-1)?.frame).toBe(75000);
+      if (deterministic) expect(history[0]!.frame).toBe(0);
+      else expect(history[0]!.frame).toBe(74250);
+      rendered.dispose();
+    },
+  );
+
+  it('keeps alarms on a hidden clock active while visual-only hidden layers are culled', async () => {
+    const timer = layer(
+      createTextElement({
+        clock: normalizeClockTimerSettings({
+          mode: 'count-down',
+          initialValueMs: 2000,
+          autoStart: true,
+          endBehavior: 'stop',
+        }),
+      }),
+    );
+    timer.id = 'hidden-timer';
+    timer.isVisible = false;
+    timer.visualRules = [
+      {
+        id: 'one-second',
+        name: 'One second left',
+        enabled: true,
+        trigger: 'timer-alarm',
+        timerAlarm: { sourceLayerId: timer.id, thresholdMs: 1000, direction: 'down' },
+        dataKey: '',
+        sourcePath: [],
+        operator: 'equals',
+        actions: [
+          { type: 'set-data', fieldId: 'warning', dataKey: 'warning', mode: 'set', value: true },
+        ],
+      },
+    ];
+    const work: TransitionLogicRuleWork[] = [];
+    const changed = vi.fn();
+    const rendered = mount([timer], {
+      scheduleRule: (entry) => work.push(entry),
+      ruleDataChanged: changed,
+    });
+    await rendered.ready;
+    rendered.setOnAir(true, 0);
+    rendered.render(51, [], true);
+    expect(work).toHaveLength(1);
+    work[0]!.run();
+    expect(changed).toHaveBeenCalledWith({ warning: true }, 50);
+    rendered.dispose();
+  });
+
   it('schedules two timer alarms once per run and retains latches across data snapshots', async () => {
     const timer = layer(
       createTextElement({
@@ -840,60 +1119,72 @@ describe('coordinated composition rendering', () => {
     rendered.dispose();
   });
 
-  it('applies cross-layer rule properties, effects and visibility after data bindings', async () => {
-    const target = layer();
-    target.bindings = [{ dataKey: 'headline', targetProperty: 'content' }];
-    const controller = {
-      ...layer(),
-      id: 'controller',
-      visualRules: [
-        {
-          id: 'breaking',
-          name: 'Breaking',
-          enabled: true,
-          dataKey: 'breaking',
-          sourcePath: [],
-          operator: 'equals' as const,
-          value: true,
-          actions: [
-            {
-              type: 'property' as const,
-              targetLayerId: 'text',
-              targetProperty: 'content',
-              value: 'BREAKING',
-            },
-            {
-              type: 'property' as const,
-              targetLayerId: 'text',
-              targetProperty: 'dropShadowColor',
-              value: '#ff0000',
-            },
-            { type: 'visibility' as const, targetLayerId: 'text', visible: false },
-          ],
-        },
-      ],
-    };
-    const rendered = mount([target, controller], { data: { headline: 'Bound', breaking: true } });
-    await rendered.ready;
-    const content = mock.render.mock.calls.filter(
-      ([host]) => host.dataset.transitionLayerId === 'text',
-    );
-    expect(content.at(-1)?.[1].content).toBe('BREAKING');
-    const targetState = mock.state.mock.calls
-      .filter(([host]) => host.dataset.transitionLayerId === 'text')
-      .at(-1)!;
-    expect(targetState[0].style.display).toBe('none');
-    expect(targetState[1].effects.dropShadowColor).toBe('#ff0000');
-    rendered.setData({ headline: 'Updated', breaking: false }, 10);
-    rendered.render(10, [], false);
-    expect(
-      mock.render.mock.calls
+  it.each([false, true])(
+    'applies cross-layer rule properties, effects and visibility after data bindings (deterministic=%s)',
+    async (deterministic) => {
+      const target = layer();
+      target.bindings = [{ dataKey: 'headline', targetProperty: 'content' }];
+      const controller = {
+        ...layer(),
+        id: 'controller',
+        visualRules: [
+          {
+            id: 'breaking',
+            name: 'Breaking',
+            enabled: true,
+            dataKey: 'breaking',
+            sourcePath: [],
+            operator: 'equals' as const,
+            value: true,
+            actions: [
+              {
+                type: 'property' as const,
+                targetLayerId: 'text',
+                targetProperty: 'content',
+                value: 'BREAKING',
+              },
+              {
+                type: 'property' as const,
+                targetLayerId: 'text',
+                targetProperty: 'dropShadowColor',
+                value: '#ff0000',
+              },
+              { type: 'visibility' as const, targetLayerId: 'text', visible: false },
+            ],
+          },
+        ],
+      };
+      const rendered = mount([target, controller], {
+        data: { headline: 'Bound', breaking: true },
+        deterministic,
+      });
+      await rendered.ready;
+      const content = mock.render.mock.calls.filter(
+        ([host]) => host.dataset.transitionLayerId === 'text',
+      );
+      expect(content.at(-1)?.[1].content).toBe('BREAKING');
+      const targetHost = content.at(-1)![0];
+      const targetState = mock.state.mock.calls
         .filter(([host]) => host.dataset.transitionLayerId === 'text')
-        .at(-1)?.[1].content,
-    ).toBe('Updated');
-    expect(targetState[0].style.display).toBe('');
-    rendered.dispose();
-  });
+        .at(-1);
+      expect(targetHost.style.display).toBe('none');
+      if (deterministic) expect(targetState![1].effects.dropShadowColor).toBe('#ff0000');
+      else expect(targetState).toBeUndefined();
+      rendered.setData({ headline: 'Updated', breaking: false }, 10);
+      rendered.render(10, [], false);
+      expect(
+        mock.render.mock.calls
+          .filter(([host]) => host.dataset.transitionLayerId === 'text')
+          .at(-1)?.[1].content,
+      ).toBe('Updated');
+      expect(targetHost.style.display).toBe('');
+      expect(
+        mock.state.mock.calls.filter(([host]) => host === targetHost).at(-1)![1].effects
+          .dropShadowColor,
+      ).toBe(target.effects.dropShadowColor);
+      rendered.dispose();
+    },
+  );
 
   it('keeps required mask proxies hidden and applies their coordinator geometry', async () => {
     const visible = {

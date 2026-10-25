@@ -218,6 +218,42 @@ with a fixed delay or remove them to improve a benchmark. Check shader, fill, ou
 pixels after repeated/backward seeks. Context loss, disposal, failed fences and timeout must settle
 pending operations with an error rather than resolving a blank or unfinished frame as ready.
 
+### Live-data and application UI performance
+
+When a UI stalls at its feed interval, measure the complete path: fetching/normalization, field
+mapping, Rules, editor rendering, on-air rendering and chart updates. A small JSON payload can
+trigger expensive downstream work. Record main-thread long tasks around several actual refreshes,
+plus navigation during updates and a longer-running session; a good first update is insufficient.
+Keep command latency, frame gaps and background-tab throttling distinct.
+
+- Compile editor descriptors when the authored composition changes, not when live values change.
+  Reuse that descriptor for mask, loop and timeline sampling. Data changes resample current state;
+  they must not repeatedly rebuild the descriptor or restart the loop epoch. Resolve a layer's
+  complete track set once per sampled pose, rather than repeating migration and key sorting for
+  every transform channel; verify exact curve and legacy-track parity.
+- Invalidate a layer from its own binding dependencies and effective Rule result. Preserve stable
+  results for unrelated buttons and static labels. Include collection-row dependencies, state
+  changes and clock origins; a blanket object-identity shortcut can hide real updates.
+- Yield painting of an obscured editor in its own document. Do not use window blur or one global
+  fullscreen flag: a visible editor on another monitor must keep updating. Sync editor/preview
+  mode still needs the editor as its output source. Resume with the latest values and clock pose.
+- Keep logical data, Rules, timers and alarms active in hidden views. Defer visual work only where
+  mask, clip, layout, motion, media and shared-source dependencies permit it. Flush current content
+  when revealed and retain real font/resource/GPU readiness; do not show stale or unfinished pixels.
+- Do not replay an ever-growing realtime chart history on every quote. A checkpoint may replace
+  only fully settled history; account for morph duration and per-point stagger, including Fade or
+  Reveal morph updates. Preserve interrupted animation chains and complete non-realtime schedules
+  for backward/repeated seeking. Do not replace this with an arbitrary history-length cap.
+- Persistent Workers can own feed fetching, parsing and normalization while preserving source
+  sharing, cache/refresh timing, freshness, aborts and last-consumer cleanup. They do not move React,
+  DOM layout, Rules or Chart.js canvas work off the main thread. Remove redundant UI work as well.
+
+Preserve the user's requested update cadence and Immediately/Next appearance policy. Keep UI state
+out of feed mappings and send sparse in-place patches. Verify repeated refreshes, hidden-view
+reveal, selection/alert persistence, fullscreen exit, detached monitors and Worker fallback or
+failure. Profile the finished output again; never claim that introducing a Worker alone establishes
+smooth playback or a universal latency bound.
+
 ### Internal fields and shader exposure
 
 **Data → Expose** shows the current template's controls in a searchable tree with nested fields

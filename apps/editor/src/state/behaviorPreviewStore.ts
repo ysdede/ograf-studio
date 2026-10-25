@@ -555,6 +555,9 @@ export async function requestBehaviorPreview(request: BehaviorPreviewRequest): P
       loading: false,
       busy: session.pendingCommands > 0,
     });
+    // Replaying replaces the snapshot behind the stale-source indicator. Recompare after
+    // commit rather than inheriting the old flag or ignoring edits made during preparation.
+    sourceChanged();
     if (request.autoplay === false) return;
     await command(
       session as Session & { runtime: CoordinatedPreviewRuntime },

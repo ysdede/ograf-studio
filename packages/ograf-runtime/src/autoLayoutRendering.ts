@@ -47,7 +47,8 @@ export function applyCompiledAutoLayout(
 ): void {
   prepareCompiledModifierVisibility(descriptor, states, data, context);
   prepareCompiledModifierTextFits(descriptor, states, data, elements, context);
-  if (!descriptor.layers.some((layer) => layer.autoLayout?.direction !== 'none')) return;
+  if (!descriptor.layers.some((layer) => layer.autoLayout && layer.autoLayout.direction !== 'none'))
+    return;
   const measured = new Map<string, { width: number; height: number }>();
   for (const [id, state] of states) {
     if (state.textFit)

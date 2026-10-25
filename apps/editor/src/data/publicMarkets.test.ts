@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTickerElement, tickerErrors, type TickerItem } from '@ograf-editor/scene-model';
+import {
+  createTickerElement,
+  tickerErrors,
+  parseChartData,
+  type TickerItem,
+} from '@ograf-editor/scene-model';
 import {
   createPublicMarketsProvider,
   normalizePublicCrypto,
@@ -136,6 +141,11 @@ describe('native public market data provider', () => {
     expect(stale.btcStale).toBe(true);
     expect(stale.cryptoStatus).toBe('STALE · LAST QUOTES');
     expect(stale.btcColor).toBe('#e6be67');
+    expect(stale.btcAvailable).toBe(true);
+    expect(stale.btcPriceValue).toBe(105);
+    expect(parseChartData(stale.changeChartData).datasets[0]!.data).toEqual([5]);
+    expect(parseChartData(stale.changeChartData).datasets[0]!.backgroundColor).toEqual(['#e6be67']);
+    expect(parseChartData(stale.btcRangeChartData).datasets[0]!.data).toEqual([90, 105, 110]);
     const requests = feed.fetcher.mock.calls.length;
     await settle(provider.fetchSnapshot());
     expect(feed.fetcher).toHaveBeenCalledTimes(requests);
@@ -158,6 +168,17 @@ describe('native public market data provider', () => {
     expect(data.btcChange).toBe('WAITING');
     expect(data.cryptoFresh).toBe(false);
     expect(data.movers).toEqual([]);
+    expect(data.btcAvailable).toBe(false);
+    for (const suffix of [
+      'PriceValue',
+      'ChangeValue',
+      'LowValue',
+      'HighValue',
+      'OpenValue',
+      'RangeChartData',
+    ])
+      expect(Object.hasOwn(data, `btc${suffix}`)).toBe(false);
+    expect(Object.hasOwn(data, 'changeChartData')).toBe(false);
     expect(() =>
       normalizePublicCrypto(
         'BTC',
@@ -190,6 +211,83 @@ describe('native public market data provider', () => {
     expect(() => createPublicMarketsProvider({ symbols: [] })).toThrow();
     expect(() => createPublicMarketsProvider({ symbols: ['BTC-USD', 'BTC-USD'] })).toThrow();
     expect(() => createPublicMarketsProvider({ symbols: ['../../private'] })).toThrow();
+  });
+
+  it('publishes full-precision numeric observations and signed chart data in configured symbol order', async () => {
+    const feed = mockFeed();
+    const fetcher = vi.fn<typeof fetch>(async (url, options) => {
+      if (String(url).endsWith('/ticker'))
+        return new Response(
+          JSON.stringify({
+            price: String(url).includes('/ETH-USD/') ? '95.125' : '105',
+            time: new Date(INITIAL).toISOString(),
+          }),
+        );
+      return feed.fetcher(url, options);
+    });
+    const provider = createPublicMarketsProvider({
+      symbols: ['ETH-USD', 'BTC-USD'],
+      fetcher,
+      now: feed.now,
+    });
+    const data = await settle(provider.fetchSnapshot());
+    expect(data.ethPriceValue).toBe(95.125);
+    expect(data.ethChangeValue).toBeCloseTo(-4.875);
+    expect(data.ethOpenValue).toBe(100);
+    expect(data.ethLowValue).toBe(90);
+    expect(data.ethHighValue).toBe(110);
+    expect(data.ethAvailable).toBe(true);
+    const comparison = parseChartData(data.changeChartData);
+    expect(comparison.labels).toEqual(['ETH', 'BTC']);
+    expect(comparison.datasets[0]!.data).toEqual([-4.875, 5]);
+    expect(comparison.datasets[0]!.backgroundColor).toEqual(['#ff667d', '#44e6ad']);
+    expect(comparison.mode).toBeUndefined();
+    const range = parseChartData(data.ethRangeChartData);
+    expect(range.labels).toEqual(['24H low', 'Latest', '24H high']);
+    expect(range.datasets[0]!.data).toEqual([90, 95.125, 110]);
+    expect(data.ethPrice).toBe('95.13');
+    expect(data.ethChange).toBe('▼ -4.88%');
+    expect(publicMarketFieldKeys(['ETH-USD', 'BTC-USD']).sort()).toEqual(Object.keys(data).sort());
+    provider.dispose();
+  });
+
+  it('omits incomplete comparisons and missing numeric observations rather than filling them with zero', async () => {
+    const feed = mockFeed();
+    const provider = createPublicMarketsProvider({
+      symbols: ['BTC-USD', 'ETH-USD'],
+      now: feed.now,
+      fetcher: async (url, options) =>
+        String(url).includes('/ETH-USD/')
+          ? new Response('unavailable', { status: 503 })
+          : feed.fetcher(url, options),
+    });
+    const data = await settle(provider.fetchSnapshot());
+    expect(data.btcAvailable).toBe(true);
+    expect(data.btcPriceValue).toBe(105);
+    expect(parseChartData(data.btcRangeChartData).datasets[0]!.data).toEqual([90, 105, 110]);
+    expect(data.ethAvailable).toBe(false);
+    for (const suffix of [
+      'PriceValue',
+      'ChangeValue',
+      'LowValue',
+      'HighValue',
+      'OpenValue',
+      'RangeChartData',
+    ])
+      expect(Object.hasOwn(data, `eth${suffix}`)).toBe(false);
+    expect(Object.hasOwn(data, 'changeChartData')).toBe(false);
+    provider.dispose();
+  });
+
+  it('rejects non-finite derived changes instead of serializing invalid chart points to null', () => {
+    expect(() =>
+      normalizePublicCrypto(
+        'BTC',
+        { price: Number.MAX_VALUE, time: new Date(INITIAL).toISOString() },
+        { open: Number.MIN_VALUE, high: Number.MAX_VALUE, low: Number.MIN_VALUE },
+        INITIAL,
+      ),
+    ).toThrow();
   });
 
   it('paces sixteen products below the public request limit while allowing overlapping responses', async () => {

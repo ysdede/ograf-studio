@@ -534,9 +534,18 @@ export function findLayerKeyframeAtFrame(layer: Layer, frame: number): LayerKeyf
 
 /** Sample a layer's independent transform track at any frame. */
 export function getLayerTransformAtFrame(layer: Layer, frame: number): LayerTransform {
+  // All pose channels share one resolved track set. Resolving every animatable property again
+  // for each axis needlessly repeats legacy migration, shader inspection and key sorting.
+  const tracks = getResolvedLayerAnimationTracks(layer);
+  const first = sortLayerKeyframes(layer.keyframes)[0];
+  if (!first) throw new Error(`Layer "${layer.name}" has no animation keyframes.`);
   const result = {} as LayerTransform;
   for (const property of TRANSFORM_ANIMATION_PROPERTIES) {
-    result[property] = getLayerPropertyValueAtFrame(layer, property, frame);
+    result[property] = getTrackValueAtFrame(
+      tracks[property] ?? [],
+      frame,
+      first.transform[property],
+    );
   }
   return result;
 }

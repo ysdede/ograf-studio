@@ -158,6 +158,9 @@ Native tickers: [guide](./references/native-ticker.md).
 
 Native live data connections: [guide](./references/data-connections.md).
 
+For interactive applications or stalls at feed refreshes, read the
+[live UI performance guidance](./references/ograf-invariants.md#live-data-and-application-ui-performance).
+
 ## Chart.js layers
 
 See [charts.md](./references/charts.md) for chart authoring and verification.

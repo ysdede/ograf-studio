@@ -1,7 +1,7 @@
 import type { Composition, TextElement } from '@ograf-editor/scene-model';
 import { compileDescriptor } from '@ograf-editor/codegen';
 import { buildRuntimeTimeline, publishRuntimeVisualRuleEffect } from '@ograf-editor/ograf-runtime';
-import type { CompiledLayer } from '@ograf-editor/ograf-types';
+import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
 import { editorVisualRuleEffects, previewBindingData } from '../state/dataBinding';
 import { useTestDataStore } from '../state/testDataStore';
 
@@ -26,10 +26,11 @@ export function buildMasterTimeline(
   composition: Composition,
   layerRefs: Map<string, HTMLElement>,
   clockTextProvider?: () => ReadonlyMap<string, TextElement>,
+  compiledDescriptor?: CompiledGraphicDescriptor,
 ): ReturnType<typeof buildRuntimeTimeline> {
   // One compiler and one timeline interpreter now power both authoring and the exported graphic.
   // Guides are retained only for the editor canvas; export uses compileDescriptor's default.
-  const descriptor = compileDescriptor(composition, { includeGuides: true });
+  const descriptor = compiledDescriptor ?? compileDescriptor(composition, { includeGuides: true });
   return buildRuntimeTimeline(
     descriptor,
     layerRefs,

@@ -5,7 +5,7 @@ import type {
   FieldValue,
   Project,
 } from '@ograf-editor/scene-model';
-import { createPublicMarketsProvider } from '../data/publicMarkets';
+import { createPublicMarketsReader } from '../data/publicMarketsReader';
 import { readDataConnection } from './dataConnections';
 import { createDataConnectionUpdateQueue } from './dataConnectionUpdateQueue';
 import {
@@ -103,7 +103,7 @@ export function initializeDataConnectionRuntime(): () => void {
   runtime = createDataConnectionRuntime({
     createReader(connection) {
       if (connection.source === 'public-markets') {
-        const provider = createPublicMarketsProvider({
+        const provider = createPublicMarketsReader({
           symbols: connection.publicMarkets?.symbols,
         });
         return {

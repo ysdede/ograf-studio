@@ -531,6 +531,41 @@ export interface ChartAnimationHistoryEntry {
   skip?: boolean;
 }
 
+/** Native resources/paint/configuration must still prepare while hidden; only quote data may wait. */
+export function chartUpdateChangesDataOnly(previous: ChartElement, next: ChartElement): boolean {
+  const { data: _previousData, ...previousConfiguration } = previous;
+  const { data: _nextData, ...nextConfiguration } = next;
+  return JSON.stringify(previousConfiguration) === JSON.stringify(nextConfiguration);
+}
+
+/** Realtime only: once a data pose fully settled before the next update, earlier interrupted
+ * morphs cannot affect later pixels. Keep that checkpoint and every following event intact. */
+export function compactSettledChartAnimationHistory(history: ChartAnimationHistoryEntry[]): void {
+  for (let index = history.length - 2; index > 0; index--) {
+    const previous = history[index]!;
+    const next = history[index + 1]!;
+    const animation = normalizeChartAnimation(previous.element.animation);
+    // Morph updates stagger each point for fade/reveal as well as grow. A nominal duration
+    // alone does not prove that the final point has reached its new value.
+    const settledFrame =
+      animation.type !== 'none' && animation.updateMode === 'morph'
+        ? animation.delayFrames +
+          animation.durationFrames +
+          animation.staggerFrames * Math.max(0, previous.element.data.labels.length - 1)
+        : chartAnimationEndFrame(previous.element);
+    // Use the frame the history renderer really samples for skip entries. Conservatively retain
+    // origins if a legacy non-grow skip endpoint precedes the last staggered morph point.
+    const sampledFrame = previous.skip
+      ? chartAnimationEndFrame(previous.element)
+      : next.frame - previous.frame;
+    if (sampledFrame >= settledFrame) {
+      history.splice(0, index);
+      history[0] = { ...history[0]!, reset: true };
+      return;
+    }
+  }
+}
+
 /** Reconstruct interrupted morph origins from scheduled events, independent of the last seek. */
 export function renderChartAnimationHistoryAtFrame(
   container: HTMLElement,
