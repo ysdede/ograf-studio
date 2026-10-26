@@ -636,6 +636,7 @@ interface ProjectActions {
         | 'fileExtensions'
         | 'properties'
         | 'items'
+        | 'nodosType'
       >
     >,
   ) => void;
@@ -4926,6 +4927,8 @@ export const useProjectStore = create<ProjectStore>()(
             else nextPatch.key = trimmed;
           }
           Object.assign(field, nextPatch);
+          // A field whose type is set again takes its Nodos type from it.
+          if ('nodosType' in nextPatch && nextPatch.nodosType === undefined) delete field.nodosType;
           if (nextPatch.defaultTokenId !== undefined)
             bindFieldDefaultToken(composition, field, nextPatch.defaultTokenId);
           else if (nextPatch.defaultValue !== undefined || nextPatch.type !== undefined)

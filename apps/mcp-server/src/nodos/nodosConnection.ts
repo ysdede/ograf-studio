@@ -1,137 +1,165 @@
-import { randomUUID } from 'node:crypto';
-import * as grpc from '@grpc/grpc-js';
 import {
-  decodeFromEngine,
-  encodeConnectionRequest,
-  encodeSetNodePresetsRequest,
-  FROM_ENGINE_CLIENT_CONNECTED,
-  FROM_ENGINE_RESPONSE,
-  type NodosPresetDefinition,
-} from './editorApi';
+  BaseType,
+  EditorConnection,
+  nos,
+  type RequestResult,
+  type TypeSchema,
+} from '@nodos/editor-sdk';
 
-const EDITOR_SERVICE_METHOD = '/nos.editor.EditorService/Connect';
-const CONNECT_TIMEOUT_MS = 10_000;
-const REQUEST_TIMEOUT_MS = 15_000;
+export type NodosResult = RequestResult;
 
-export interface NodosResult {
-  ok: boolean;
-  message: string;
+export type NodosShowAs = 'PROPERTY' | 'OUTPUT_PIN' | 'INPUT_PIN';
+export type NodosCanShowAs =
+  | 'PROPERTY_ONLY'
+  | 'OUTPUT_PIN_ONLY'
+  | 'OUTPUT_PIN_OR_PROPERTY'
+  | 'INPUT_PIN_ONLY'
+  | 'INPUT_PIN_OR_PROPERTY'
+  | 'INPUT_OUTPUT'
+  | 'INPUT_OUTPUT_PROPERTY';
+
+export interface NodosPresetPin {
+  name: string;
+  /** Any Nodos type: a scalar, string, nos.Dict, an engine struct, table or enum, or an array [T] of one. */
+  type_name: string;
+  display_name?: string;
+  description?: string;
+  show_as?: NodosShowAs;
+  can_show_as?: NodosCanShowAs;
+  /** The value as JSON data, written as the pin's type. */
+  data?: unknown;
 }
 
-type Stream = grpc.ClientDuplexStream<Uint8Array, Uint8Array>;
-
-/** One Editor API stream to a Nodos engine, as an editor client named OGraf Studio. */
-class NodosStream {
-  readonly #client: grpc.Client;
-  readonly #stream: Stream;
-  readonly #waiting = new Map<string, (result: NodosResult) => void>();
-  readonly connected: Promise<void>;
-  closed = false;
-
-  constructor(readonly address: string) {
-    // The engine state sent on connect holds every node class, so it is far larger than gRPC's default limit.
-    this.#client = new grpc.Client(address, grpc.credentials.createInsecure(), {
-      'grpc.max_receive_message_length': -1,
-      'grpc.max_send_message_length': -1,
-    });
-    this.#stream = this.#client.makeBidiStreamRequest(
-      EDITOR_SERVICE_METHOD,
-      (message: Uint8Array) => Buffer.from(message),
-      (message: Buffer) => new Uint8Array(message),
-    );
-    this.connected = new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(
-        () =>
-          reject(
-            new Error(`Nodos at ${address} did not answer within ${CONNECT_TIMEOUT_MS / 1000} s.`),
-          ),
-        CONNECT_TIMEOUT_MS,
-      );
-      this.#stream.on('data', (bytes: Uint8Array) => {
-        const message = decodeFromEngine(bytes);
-        if (message.eventType === FROM_ENGINE_CLIENT_CONNECTED) {
-          clearTimeout(timeout);
-          resolve();
-          return;
-        }
-        if (
-          message.eventType !== FROM_ENGINE_RESPONSE ||
-          !message.instigatorId ||
-          !message.response
-        )
-          return;
-        const answer = this.#waiting.get(message.instigatorId);
-        if (!answer || message.response.status === 'STARTED') return;
-        this.#waiting.delete(message.instigatorId);
-        answer({
-          ok: message.response.status !== 'FAILED',
-          message: message.response.message,
-        });
-      });
-      const end = (reason: string) => {
-        clearTimeout(timeout);
-        this.close();
-        reject(new Error(reason));
-        for (const answer of this.#waiting.values()) answer({ ok: false, message: reason });
-        this.#waiting.clear();
-      };
-      this.#stream.on('error', (error: Error) =>
-        end(`The connection to Nodos at ${address} failed: ${error.message}`),
-      );
-      this.#stream.on('end', () => end(`Nodos at ${address} closed the connection.`));
-    });
-    // A failed connection is reported to the request that waits for it.
-    this.connected.catch(() => undefined);
-    this.#stream.write(encodeConnectionRequest('OGraf Studio', randomUUID()));
-  }
-
-  request(encode: (requestId: string) => Uint8Array): Promise<NodosResult> {
-    const requestId = randomUUID();
-    return new Promise<NodosResult>((resolve) => {
-      const timeout = setTimeout(() => {
-        this.#waiting.delete(requestId);
-        resolve({ ok: false, message: 'Nodos did not answer the request.' });
-      }, REQUEST_TIMEOUT_MS);
-      this.#waiting.set(requestId, (result) => {
-        clearTimeout(timeout);
-        resolve(result);
-      });
-      this.#stream.write(encode(requestId));
-    });
-  }
-
-  close(): void {
-    if (this.closed) return;
-    this.closed = true;
-    this.#stream.cancel();
-    this.#client.close();
-  }
+/** A NodePresetDefinition as the editor sends it: the preset's name, its node menu entry, and its class's node. */
+export interface NodosPresetDefinition {
+  name: string;
+  menu_info: { display_name: string; category: string };
+  node: { class_name: string; display_name?: string; pins: NodosPresetPin[] };
 }
 
-/** Keeps one stream to the Nodos engine last used, and opens a new one when the address changes or the stream ends. */
+/** A field's type as the editor gets it, with kinds by name. */
+export interface NodosTypeDescription {
+  base: string;
+  element: string;
+  object?: string;
+  enum?: string;
+  fixedLength: number;
+}
+
+/** The engine's structs, tables and enums, as the editor gets them to offer as field types. */
+export interface NodosTypeList {
+  objects: {
+    name: string;
+    isStruct: boolean;
+    attributes: Record<string, string>;
+    fields: { name: string; type: NodosTypeDescription; deprecated: boolean; dynamic: boolean }[];
+  }[];
+  enums: { name: string; isUnion: boolean; values: string[] }[];
+}
+
+/** The preset as the Editor API's object, with each pin's value written as its type. Throws when a value does not fit. */
+export function nodosPresetObject(
+  preset: NodosPresetDefinition,
+  types: TypeSchema,
+): nos.fb.NodePresetDefinitionT {
+  const pins = preset.node.pins.map((pin) => {
+    const object = new nos.fb.PinT();
+    object.name = pin.name;
+    object.typeName = pin.type_name;
+    if (pin.display_name) object.displayName = pin.display_name;
+    if (pin.description) object.description = pin.description;
+    if (pin.show_as) object.showAs = nos.fb.ShowAs[pin.show_as];
+    if (pin.can_show_as) object.canShowAs = nos.fb.CanShowAs[pin.can_show_as];
+    if (pin.data !== undefined)
+      object.data = [...types.write(pin.type_name, pin.data as Parameters<TypeSchema['write']>[1])];
+    return object;
+  });
+  const node = new nos.fb.NodeT();
+  node.className = preset.node.class_name;
+  if (preset.node.display_name) node.displayName = preset.node.display_name;
+  node.pins = pins;
+  return new nos.fb.NodePresetDefinitionT(
+    preset.name,
+    new nos.fb.NodeMenuInfoT(preset.menu_info.display_name, preset.menu_info.category),
+    node,
+  );
+}
+
+function typeList(types: TypeSchema): NodosTypeList {
+  const describe = (type: {
+    base: BaseType;
+    element: BaseType;
+    object?: string;
+    enum?: string;
+    fixedLength: number;
+  }) => ({
+    ...type,
+    base: BaseType[type.base],
+    element: BaseType[type.element],
+  });
+  return {
+    objects: [...types.objects.values()].map((object) => ({
+      name: object.name,
+      isStruct: object.isStruct,
+      attributes: object.attributes,
+      fields: object.fields.map((field) => ({
+        name: field.name,
+        type: describe(field.type),
+        deprecated: field.deprecated,
+        dynamic: field.dynamicTypeField !== undefined,
+      })),
+    })),
+    enums: [...types.enums.values()].map((enumeration) => ({
+      name: enumeration.name,
+      isUnion: enumeration.isUnion,
+      values: enumeration.values.map((value) => value.name),
+    })),
+  };
+}
+
+/** Keeps one connection to the Nodos engine last used, and opens a new one when the address changes or it ends. */
 export class NodosConnection {
-  #stream: NodosStream | null = null;
+  #connection: EditorConnection | null = null;
+  /** Called with the engine's types each time the engine sends them: on connecting, and when its modules change them. */
+  onTypes: ((address: string, types: NodosTypeList) => void) | null = null;
 
-  get address(): string | null {
-    return this.#stream && !this.#stream.closed ? this.#stream.address : null;
-  }
-
-  async setPresets(address: string, presets: NodosPresetDefinition[]): Promise<NodosResult> {
-    if (this.#stream?.closed || this.#stream?.address !== address) {
-      this.#stream?.close();
-      this.#stream = new NodosStream(address);
+  /** The connection to Nodos at this address once it is made, or why it could not be. */
+  async #connect(address: string): Promise<EditorConnection | NodosResult> {
+    if (this.#connection?.closed || this.#connection?.address !== address) {
+      this.#connection?.close();
+      this.#connection = new EditorConnection(address, 'OGraf Studio');
+      this.#connection.onTypes((types) => this.onTypes?.(address, typeList(types)));
     }
-    const stream = this.#stream;
+    const connection = this.#connection;
     try {
-      await stream.connected;
+      await connection.connected;
+      return connection;
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) };
     }
-    return stream.request((requestId) => encodeSetNodePresetsRequest(presets, requestId));
+  }
+
+  async setPresets(address: string, presets: NodosPresetDefinition[]): Promise<NodosResult> {
+    const connection = await this.#connect(address);
+    if (!(connection instanceof EditorConnection)) return connection;
+    try {
+      return await connection.setNodePresets(
+        presets.map((preset) => nodosPresetObject(preset, connection.types)),
+      );
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  /** The structs, tables and enums of the Nodos engine at this address. */
+  async types(address: string): Promise<({ ok: true } & NodosTypeList) | NodosResult> {
+    const connection = await this.#connect(address);
+    if (!(connection instanceof EditorConnection)) return connection;
+    return { ok: true, ...typeList(connection.types) };
   }
 
   close(): void {
-    this.#stream?.close();
-    this.#stream = null;
+    this.#connection?.close();
+    this.#connection = null;
   }
 }

@@ -3,15 +3,19 @@ import type { Server as HttpServer } from 'node:http';
 import { extname } from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
-import type { NodosPresetDefinition } from './editorApi';
-import { NodosConnection, type NodosResult } from './nodosConnection';
+import {
+  NodosConnection,
+  type NodosPresetDefinition,
+  type NodosResult,
+  type NodosTypeList,
+} from './nodosConnection';
 
 /** The page in a template's files that the preset's ElectroNode loads. Its URL pin names it relative to the files. */
 const URL_PIN = 'URL';
 
 const pinSchema = z.object({
   name: z.string().min(1),
-  type_name: z.enum(['string', 'double', 'int', 'uint', 'bool']),
+  type_name: z.string().min(1),
   display_name: z.string().optional(),
   description: z.string().optional(),
   show_as: z.enum(['PROPERTY', 'OUTPUT_PIN', 'INPUT_PIN']).optional(),
@@ -26,7 +30,7 @@ const pinSchema = z.object({
       'INPUT_OUTPUT_PROPERTY',
     ])
     .optional(),
-  data: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  data: z.unknown().optional(),
 });
 
 const presetSchema = z.object({
@@ -72,7 +76,10 @@ export class NodosPresetHost {
 
   constructor(
     readonly httpServer: HttpServer,
-    readonly connection: Pick<NodosConnection, 'setPresets' | 'close'> = new NodosConnection(),
+    readonly connection: Pick<
+      NodosConnection,
+      'setPresets' | 'types' | 'onTypes' | 'close'
+    > = new NodosConnection(),
   ) {}
 
   install(app: Express): void {
@@ -102,6 +109,16 @@ export class NodosPresetHost {
     this.#packages.set(preset.name, files);
     urlPin.data = `${this.#baseUrl()}/nodos/${encodeURIComponent(preset.name)}/${urlPin.data}`;
     return this.connection.setPresets(message.address, [preset]);
+  }
+
+  /** Calls `listener` with the engine's types each time the engine sends them. */
+  onTypes(listener: (address: string, types: NodosTypeList) => void): void {
+    this.connection.onTypes = listener;
+  }
+
+  /** The structs, tables and enums of the Nodos engine at this address, for fields to take as their types. */
+  types(address: string): Promise<({ ok: true } & NodosTypeList) | NodosResult> {
+    return this.connection.types(address);
   }
 
   close(): void {

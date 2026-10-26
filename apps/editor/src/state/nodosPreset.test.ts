@@ -54,6 +54,19 @@ describe('Nodos preset', () => {
       createFieldDefinition('integer', { key: 'count', defaultValue: 3 }),
       createFieldDefinition('boolean', { key: 'live', defaultValue: true }),
       createFieldDefinition('select-multiple', { key: 'tags', defaultValue: ['a', 'b'] }),
+      createFieldDefinition('object', {
+        key: 'person',
+        properties: [createFieldDefinition('text', { key: 'name' })],
+        defaultValue: { name: 'Ada' },
+      }),
+      createFieldDefinition('array', {
+        key: 'grid',
+        items: createFieldDefinition('array', {
+          key: 'row',
+          items: createFieldDefinition('number', { key: 'cell' }),
+        }),
+        defaultValue: [[1, 2], [3]],
+      }),
     ];
     const pins = buildNodosPresetDefinition(main, {
       displayName: 'News',
@@ -74,9 +87,16 @@ describe('Nodos preset', () => {
       expect.objectContaining({ name: 'live', type_name: 'bool', data: true }),
       expect.objectContaining({
         name: 'tags',
-        type_name: 'string',
-        show_as: 'INPUT_PIN',
-        data: '["a","b"]',
+        type_name: '[string]',
+        show_as: 'PROPERTY',
+        data: ['a', 'b'],
+      }),
+      expect.objectContaining({ name: 'person', type_name: 'nos.Dict', data: { name: 'Ada' } }),
+      // Nodos has no arrays of arrays: each inner array goes in a Dict.
+      expect.objectContaining({
+        name: 'grid',
+        type_name: '[nos.Dict]',
+        data: [{ items: [1, 2] }, { items: [3] }],
       }),
     ]);
   });
@@ -89,16 +109,23 @@ describe('Nodos preset', () => {
     ).toThrow(/Rename the data field "Width"/);
   });
 
-  it('passes changed data pins to the graphic and decodes JSON fields', () => {
+  it('passes changed data pins to the graphic and unwraps inner arrays', () => {
     const main = composition();
     main.dataFields = [
       createFieldDefinition('text', { key: 'headline', defaultValue: 'Breaking' }),
-      createFieldDefinition('select-multiple', { key: 'tags', defaultValue: [] }),
+      createFieldDefinition('array', {
+        key: 'grid',
+        items: createFieldDefinition('array', {
+          key: 'row',
+          items: createFieldDefinition('number', { key: 'cell' }),
+        }),
+        defaultValue: [],
+      }),
     ];
     const page = buildNodosRendererPage('News', main);
     expect(page).toContain('window.nodos?.onData(');
     expect(page).toContain('graphic.updateAction({ data })');
-    expect(page).toContain('const jsonFields = new Set(["tags"]);');
+    expect(page).toContain('const wrapped = {"grid":{"items":null,"wrapped":true}};');
   });
 
   it('plays the graphic with its default data and keeps the data from closing the script', () => {

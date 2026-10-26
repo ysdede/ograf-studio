@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Project } from '@ograf-editor/scene-model';
 import { sendNodosPreset, useAgentBridgeStatus } from './agentBridge';
 import { buildNodosPreset } from './exportPackage';
+import { loadNodosTypes } from './nodosTypes';
 import { nodosPresetName } from './nodosPreset';
 import { resolveProjectSetTemplate } from './projectSet';
 import { useProjectSetStore } from './projectSetStore';
@@ -125,7 +126,10 @@ async function send(templateId: string): Promise<void> {
   }
 }
 
+/** Sends every chosen template, and reads the engine's types for data fields to choose from. */
 function sendAll(): void {
+  const { enabled, address } = preferences();
+  if (enabled) void loadNodosTypes(address);
   for (const template of openTemplates())
     if (preferences().presets[template.id]) void send(template.id);
 }

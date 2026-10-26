@@ -3,7 +3,6 @@ import {
   getCompositionOutputRect,
   type Composition,
   type FieldDefinition,
-  type FieldType,
   type FieldValue,
 } from '@ograf-editor/scene-model';
 import { fieldExposedToOgraf, publicDataForExport } from '@ograf-editor/codegen';
@@ -35,32 +34,87 @@ export type NodosPresetOptions = {
   category: string;
 };
 
-/** How a data field travels as a Nodos pin: the pin's type, and whether its value is JSON text. */
-type NodosPinType = { typeName: 'string' | 'double' | 'int' | 'bool'; json: boolean };
-
-function nodosPinType(type: FieldType): NodosPinType {
-  switch (type) {
+/**
+ * The Nodos type of a field's pin: the Nodos type the field took its structure from, or else scalars and strings as they
+ * are, an object or a gradient as a nos.Dict, and an array as [T] of its items' type. Nodos has no arrays of arrays, so
+ * an array of arrays holds a Dict per inner array.
+ */
+function nodosTypeName(field: FieldDefinition): string {
+  if (field.nodosType) return field.nodosType;
+  switch (field.type) {
     case 'text':
     case 'textarea':
     case 'color':
     case 'image-url':
     case 'file-path':
     case 'select':
-      return { typeName: 'string', json: false };
+      return 'string';
     case 'number':
     case 'percentage':
-      return { typeName: 'double', json: false };
+      return 'double';
     case 'integer':
     case 'duration-ms':
-      return { typeName: 'int', json: false };
+      return 'int';
     case 'boolean':
-      return { typeName: 'bool', json: false };
-    case 'gradient':
+      return 'bool';
     case 'object':
-    case 'array':
+    case 'gradient':
+      return 'nos.Dict';
     case 'select-multiple':
-      return { typeName: 'string', json: true };
+      return '[string]';
+    case 'array': {
+      const items = field.items ? nodosTypeName(field.items) : 'string';
+      return items.startsWith('[') ? '[nos.Dict]' : `[${items}]`;
+    }
   }
+}
+
+/** The key an inner array takes in the Dict that holds it in place of an array of arrays. */
+const INNER_ARRAY_KEY = 'items';
+
+/** A field's value as its pin holds it: each array inside an array becomes a Dict with the array as its `items`. */
+function nodosValue(field: FieldDefinition | null, value: FieldValue): FieldValue {
+  if (!field || value === null) return value;
+  if (field.type === 'array' && Array.isArray(value)) {
+    const wrap = field.items?.type === 'array';
+    return value.map((item) => {
+      const inner = nodosValue(field.items, item);
+      return wrap ? { [INNER_ARRAY_KEY]: inner } : inner;
+    });
+  }
+  if (field.type === 'object' && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        nodosValue(
+          field.properties.find((property) => property.key === key) ?? null,
+          item as FieldValue,
+        ),
+      ]),
+    );
+  }
+  return value;
+}
+
+/** Where a field's value holds wrapped inner arrays, for the page to unwrap them; null where it holds none. */
+type WrappedArrays =
+  { items: WrappedArrays | null; wrapped: boolean } | { properties: Record<string, WrappedArrays> };
+function wrappedArrays(field: FieldDefinition | null): WrappedArrays | null {
+  if (field?.type === 'array') {
+    const items = wrappedArrays(field.items);
+    const wrapped = field.items?.type === 'array';
+    return items || wrapped ? { items, wrapped } : null;
+  }
+  if (field?.type === 'object') {
+    const properties = Object.fromEntries(
+      field.properties.flatMap((property) => {
+        const inner = wrappedArrays(property);
+        return inner ? [[property.key, inner]] : [];
+      }),
+    );
+    return Object.keys(properties).length ? { properties } : null;
+  }
+  return null;
 }
 
 /** The preset's name in Nodos: its key in the node menu, unique among presets and classes. */
@@ -82,7 +136,7 @@ function publicNodosComposition(composition: Composition): Composition {
   };
 }
 
-/** JSON pins must omit internal descendants as well as internal top-level fields. */
+/** Pins must omit internal descendants as well as internal top-level fields. */
 function publicNodosDefaults(composition: Composition): Record<string, FieldValue> {
   return publicDataForExport(composition, resolvePreviewDataRecord(composition, {})) as Record<
     string,
@@ -103,16 +157,14 @@ function checkFieldKeys(composition: Composition): void {
 }
 
 function fieldPin(field: FieldDefinition, value: FieldValue) {
-  const { typeName, json } = nodosPinType(field.type);
   return {
     name: field.key,
     display_name: field.label,
     ...(field.description.trim() ? { description: field.description.trim() } : {}),
-    type_name: typeName,
-    // JSON fields are mostly fed by a node, such as Pin2Json turning any Nodos type into JSON.
-    show_as: json ? 'INPUT_PIN' : 'PROPERTY',
+    type_name: nodosTypeName(field),
+    show_as: 'PROPERTY',
     can_show_as: 'INPUT_PIN_OR_PROPERTY',
-    ...(value === null ? {} : { data: json ? JSON.stringify(value) : value }),
+    ...(value === null ? {} : { data: nodosValue(field, value) }),
   };
 }
 
@@ -172,9 +224,12 @@ export function buildNodosRendererPage(title: string, composition: Composition):
       accessToPublicInternet: false,
     },
   };
-  const jsonFields = composition.dataFields
-    .filter((field) => nodosPinType(field.type).json)
-    .map((field) => field.key);
+  const wrapped = Object.fromEntries(
+    composition.dataFields.flatMap((field) => {
+      const inner = wrappedArrays(field);
+      return inner ? [[field.key, inner]] : [];
+    }),
+  );
   const pageTitle = title.replace(/[<&]/g, '');
   return `<!doctype html>
 <html>
@@ -196,17 +251,22 @@ export function buildNodosRendererPage(title: string, composition: Composition):
     <script type="module">
       import Graphic from './main.js';
       const loadParams = ${scriptJson(loadParams)};
-      const jsonFields = new Set(${scriptJson(jsonFields)});
+      const wrapped = ${scriptJson(wrapped)};
       const applied = structuredClone(loadParams.data);
-      // The fields whose pin values differ from what the graphic shows, decoded from their pins.
+      // Nodos has no arrays of arrays, so the pins hold each inner array in a Dict's ${INNER_ARRAY_KEY}.
+      function unwrap(shape, value) {
+        if (!shape || value === null || typeof value !== 'object') return value;
+        if (Array.isArray(value))
+          return value.map((item) => unwrap(shape.items, shape.wrapped ? item?.${INNER_ARRAY_KEY} : item));
+        if (!shape.properties) return value;
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, unwrap(shape.properties[key], item)]));
+      }
+      // The fields whose pin values differ from what the graphic shows.
       function changedData(values) {
         const data = {};
         for (const [key, pinValue] of Object.entries(values)) {
           if (!(key in applied)) continue;
-          let value = pinValue;
-          if (jsonFields.has(key)) {
-            try { value = JSON.parse(pinValue); } catch { continue; }
-          }
+          const value = unwrap(wrapped[key], pinValue);
           if (JSON.stringify(value) === JSON.stringify(applied[key])) continue;
           data[key] = value;
           applied[key] = value;
