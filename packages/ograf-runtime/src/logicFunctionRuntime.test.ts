@@ -972,4 +972,188 @@ describe('function wake, lifecycle and document ownership', () => {
     runtime.dispose();
     expect(f.sandboxes[1]!.dispose).toHaveBeenCalledTimes(1);
   });
+
+  it('preserves committed state across pagehide before adoption and pauses until an explicit action', async () => {
+    const f = fixture(),
+      delayed = deferred<LogicFunctionResult>();
+    f.setHandler((ctx, index) => {
+      if (ctx.event.type === 'load') return { state: { count: 7 }, data: { result: 'playing' } };
+      if (ctx.event.type === 'custom-action' && index === 0) return delayed.promise;
+      if (ctx.event.type === 'blur')
+        return {
+          state: { ...(ctx.state as object), paused: true },
+          data: { result: 'paused' },
+          wakeAt: null,
+          media: [{ name: 'music', command: 'resume' }], // Blur can never resume playback.
+        };
+      if (ctx.event.type === 'custom-action')
+        return {
+          state: { count: 8, paused: false },
+          data: { result: 'resumed' },
+          media: [{ name: 'music', command: 'resume' }],
+        };
+      return {};
+    });
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    const oldCall = runtime.customAction('go');
+    await flush();
+    // Native sandbox teardown rejects its pending call synchronously during pagehide.
+    f.sandboxes[0]!.dispose.mockImplementation(() =>
+      delayed.reject(new Error('Runtime disposed.')),
+    );
+    const oldDocument = f.host.ownerDocument;
+    fire(oldDocument.defaultView, 'pagehide');
+    await oldCall;
+    expect(f.errors).not.toHaveBeenCalled();
+    expect(f.data().output).toBe('playing');
+    expect(f.sandboxes[0]!.dispose).toHaveBeenCalledOnce();
+    expect(f.media.pause).toHaveBeenCalledWith('music-cue');
+    expect(await runtime.customAction('go')).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(50);
+    f.host.ownerDocument = new FakeDocument();
+    runtime.rebindOwnerDocument();
+    await runtime.ready;
+    expect(f.creation).toHaveLength(2);
+    expect(f.sandboxes[1]!.invoke.mock.calls[0]![0]).toMatchObject({
+      state: { count: 7 },
+      event: { type: 'blur' },
+      nowMs: 50,
+    });
+    expect(f.data().output).toBe('paused');
+    expect(f.media.play).not.toHaveBeenCalled();
+    expect(f.media.resume).not.toHaveBeenCalled();
+    expect(f.errors).not.toHaveBeenCalled();
+    fire(oldDocument.defaultView, 'pagehide');
+    await flush();
+    expect(f.sandboxes[1]!.dispose).not.toHaveBeenCalled();
+    await runtime.customAction('go');
+    expect(f.data().output).toBe('resumed');
+    expect(f.media.resume).toHaveBeenCalledExactlyOnceWith('music-cue');
+  });
+
+  it('retains latest data and explicit Out/Play while a closing owner awaits adoption', async () => {
+    const f = fixture();
+    f.setHandler((ctx) => (ctx.event.type === 'load' ? { state: { count: 7 } } : {}));
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    fire(f.host.ownerDocument.defaultView, 'pagehide');
+    f.setData({ config: { value: 2 } });
+    f.setData({ config: { value: 3 } });
+    await runtime.setOnAir(false);
+    await runtime.setOnAir(true);
+    f.host.ownerDocument = new FakeDocument();
+    runtime.rebindOwnerDocument();
+    await runtime.ready;
+    expect(f.sandboxes[1]!.invoke.mock.calls.map(([ctx]) => ctx.event.type)).toEqual([
+      'blur',
+      'out',
+      'play',
+      'data',
+    ]);
+    expect(f.sandboxes[1]!.invoke.mock.calls.at(-1)![0]).toMatchObject({
+      state: { count: 7 },
+      event: { type: 'data', changed: { settings: { value: 3 } } },
+    });
+    expect(f.errors).not.toHaveBeenCalled();
+  });
+
+  it('never revives a genuine source failure when its window is subsequently closed', async () => {
+    const f = fixture();
+    f.setHandler((ctx) => {
+      if (ctx.event.type === 'custom-action') throw new Error('Runtime disposed.');
+      return {};
+    });
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    await expect(runtime.customAction('go')).rejects.toThrow('Runtime disposed');
+    expect(f.errors).toHaveBeenCalledOnce();
+    fire(f.host.ownerDocument.defaultView, 'pagehide');
+    f.host.ownerDocument = new FakeDocument();
+    runtime.rebindOwnerDocument();
+    await runtime.ready;
+    expect(f.creation).toHaveLength(1);
+    expect(await runtime.customAction('go')).toBe(false);
+    expect(f.errors).toHaveBeenCalledOnce();
+  });
+
+  it('does not let a superseded adoption consume deferred lifecycle or latest data', async () => {
+    const f = fixture(),
+      delayedOut = deferred<LogicFunctionResult>();
+    f.setHandler((ctx, index) => {
+      if (ctx.event.type === 'load') return { state: { count: 7 } };
+      if (ctx.event.type === 'out' && index === 1) return delayedOut.promise;
+      return {};
+    });
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    fire(f.host.ownerDocument.defaultView, 'pagehide');
+    f.setData({ config: { value: 2 } });
+    await runtime.setOnAir(false);
+    await runtime.setOnAir(true);
+    f.host.ownerDocument = new FakeDocument();
+    runtime.rebindOwnerDocument();
+    const firstAdoption = runtime.ready;
+    await flush();
+    expect(f.sandboxes[1]!.invoke.mock.calls.at(-1)![0].event.type).toBe('out');
+    fire(f.host.ownerDocument.defaultView, 'pagehide');
+    f.setData({ config: { value: 3 } });
+    f.host.ownerDocument = new FakeDocument();
+    runtime.rebindOwnerDocument();
+    await runtime.ready;
+    expect(f.sandboxes[2]!.invoke.mock.calls.map(([ctx]) => ctx.event.type)).toEqual([
+      'blur',
+      'out',
+      'play',
+      'data',
+    ]);
+    expect(f.sandboxes[2]!.invoke.mock.calls.at(-1)![0]).toMatchObject({
+      state: { count: 7 },
+      event: { changed: { settings: { value: 3 } } },
+    });
+    delayedOut.resolve({ state: { count: 99 }, data: { result: 'obsolete' } });
+    await firstAdoption;
+    expect(f.data().output).not.toBe('obsolete');
+    expect(f.sandboxes[2]!.invoke.mock.calls.map(([ctx]) => ctx.event.type)).toEqual([
+      'blur',
+      'out',
+      'play',
+      'data',
+    ]);
+    expect(f.errors).not.toHaveBeenCalled();
+  });
+
+  it('lets the final Out cancel a deferred Play instead of replaying it on a later adoption', async () => {
+    const f = fixture();
+    const runtime = f.create();
+    await runtime.ready;
+    await runtime.setOnAir(true);
+    fire(f.host.ownerDocument.defaultView, 'pagehide');
+    await runtime.setOnAir(false);
+    await runtime.setOnAir(true);
+    await runtime.setOnAir(false);
+    f.host.ownerDocument = new FakeDocument();
+    runtime.rebindOwnerDocument();
+    await runtime.ready;
+    expect(f.sandboxes[1]!.invoke.mock.calls.map(([ctx]) => ctx.event.type)).toEqual([
+      'blur',
+      'out',
+    ]);
+    await runtime.setOnAir(true);
+    expect(f.sandboxes[1]!.invoke.mock.calls.map(([ctx]) => ctx.event.type)).toEqual([
+      'blur',
+      'out',
+      'play',
+    ]);
+    f.host.ownerDocument = new FakeDocument();
+    runtime.rebindOwnerDocument();
+    await runtime.ready;
+    expect(f.sandboxes[2]!.invoke.mock.calls.map(([ctx]) => ctx.event.type)).toEqual(['blur']);
+    expect(f.errors).not.toHaveBeenCalled();
+  });
 });

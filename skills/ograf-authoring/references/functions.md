@@ -198,6 +198,12 @@ external OGraf control interface. Test startup, input, state/data changes, pause
 fault cleanup and audio in Studio and the actual realtime exported runtime before delivery.
 Include embedded, fullscreen and detached Preview & Export: load a template while already detached,
 then detach/dock back and reopen, checking actions and retained state in the current output window.
+Also close the detached browser window while a Function is running. Owner-document shutdown must
+invalidate pending work and pause owned media before its sandbox is disposed; returning the pane
+to the editor resumes from committed state through blur, without treating disposal as a source
+failure or automatically resuming gameplay. Genuine source errors must remain failed.
+Inspect visible preview error messages as well as console logs; handled playback failures may
+appear only in the pane while the last rendered game frame remains visible.
 A supervisor connection error occurs during runtime startup, before the template function executes.
 Diagnose the window handshake; do not weaken origin checks, increase execution limits or rewrite
 the template to hide this fault.

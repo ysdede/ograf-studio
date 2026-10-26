@@ -9,6 +9,8 @@ For another monitor, move the detached Preview & Export window there and use its
 For templates using [Functions](./functions.md), verify startup while the preview is already
 detached as well as after moving it there. Test custom actions and keyboard/mouse input, then
 dock back and reopen; a working main-window preview alone does not verify this ownership path.
+Test the detached window's close button too: the returned preview must retain committed game
+state, pause audio and accept an explicit resume, without a spurious “Runtime disposed” failure.
 Check music and sound effects separately: a loaded, unmuted clip at time zero is not proof of
 playback. Verify its media clock advances, then test pause/resume, mute/gain and Out after moving
 between windows. Native media identity must survive both creation in another window and adoption

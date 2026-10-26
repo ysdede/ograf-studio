@@ -96,6 +96,7 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     return lastNow;
   };
   let disposed = false,
+    ownerClosing = false,
     onAir = false,
     generation = 0;
   let pointer: LogicFunctionContext['pointer'] = null;
@@ -635,7 +636,12 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
   function startPaintObserver() {
     stopPaintObserver();
     const window = owner.defaultView;
-    if (!hasPointerFunctions || !onAir || typeof window?.requestAnimationFrame !== 'function')
+    if (
+      !hasPointerFunctions ||
+      !onAir ||
+      ownerClosing ||
+      typeof window?.requestAnimationFrame !== 'function'
+    )
       return;
     frameOwner = window;
     lastPaint = now();
@@ -679,6 +685,31 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     frameRequest = window.requestAnimationFrame(paint);
     watch();
   }
+  function suspendClosingOwner() {
+    if (disposed || ownerClosing) return;
+    ownerClosing = true;
+    focused = false;
+    focusVersion++;
+    stopPaintObserver();
+    // A detached pane returns to Studio on the next owner-window task. Invalidate now,
+    // before its sandbox pagehide handler rejects any active invocation, so that owner
+    // destruction cannot become a permanent user-code failure during that interval.
+    for (const entry of entries) {
+      const data = pendingData.get(entry);
+      if (data) holdData(entry, data.changed, data.depth);
+      if (!entry.failed) entry.suspended = true;
+    }
+    invalidate();
+    for (const entry of entries) {
+      const previous = entry.sandbox;
+      entry.sandbox = null;
+      entry.recovering = null;
+      previous?.dispose();
+    }
+    queue = Promise.resolve();
+    blurPending = null;
+    pauseMedia();
+  }
   let scope: HTMLElement | null = null;
   function bindFocus() {
     unbindFocus();
@@ -705,6 +736,7 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     };
     focusAvailable = () =>
       active &&
+      !ownerClosing &&
       !document.hidden &&
       (typeof document.hasFocus !== 'function' || document.hasFocus()) &&
       !editing();
@@ -730,6 +762,8 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     activeScope.addEventListener('focusin', focusin);
     window?.addEventListener('blur', blur);
     window?.addEventListener('focus', focus);
+    // bindFocus runs before sandbox creation, so this listener owns the pagehide race.
+    window?.addEventListener('pagehide', suspendClosingOwner);
     owner.addEventListener('visibilitychange', visibility);
     unbindFocus = () => {
       active = false;
@@ -737,6 +771,7 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       activeScope.removeEventListener('focusin', focusin);
       window?.removeEventListener('blur', blur);
       window?.removeEventListener('focus', focus);
+      window?.removeEventListener('pagehide', suspendClosingOwner);
       document.removeEventListener('visibilitychange', visibility);
     };
   }
@@ -843,7 +878,7 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
           : null;
     },
     async customAction(actionId: string, payload?: unknown, depth = 0): Promise<boolean> {
-      if (disposed || !onAir) return false;
+      if (disposed || ownerClosing || !onAir) return false;
       const listeners = entries.filter(
         (entry) => !entry.failed && entry.definition.actions.includes(actionId),
       );
@@ -948,7 +983,7 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       const next = options.host.ownerDocument;
       const nextScope =
         options.host.closest?.<HTMLElement>('[data-ograf-keyboard-scope]') ?? options.host;
-      if (next === owner && nextScope === scope) return;
+      if (next === owner && nextScope === scope && !ownerClosing) return;
       focused = false;
       focusVersion++;
       invalidate();
@@ -965,13 +1000,39 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       // ordinary blur/Out retain the tail so a one-shot worker is never invoked concurrently.
       queue = Promise.resolve();
       owner = next;
+      ownerClosing = false;
       bindFocus();
-      ready = initialize('blur').then(async () => {
+      const adoptionGeneration = generation,
+        adoptionOwner = owner,
+        initialization = initialize('blur'),
+        adoptedSandboxes = new Map(entries.map((entry) => [entry, entry.sandbox]));
+      const current = (entry: Entry) =>
+        !disposed &&
+        !ownerClosing &&
+        generation === adoptionGeneration &&
+        owner === adoptionOwner &&
+        !entry.failed &&
+        !entry.suspended &&
+        entry.sandbox === adoptedSandboxes.get(entry);
+      ready = initialization.then(async () => {
         for (const entry of entries) {
+          if (!current(entry)) continue;
+          if (entry.pendingOut) {
+            if (!(await dispatch(entry, { type: 'out' })) || !current(entry)) continue;
+            entry.pendingOut = false;
+          }
+          if (entry.pendingPlay) {
+            if (onAir && (!(await dispatch(entry, { type: 'play' })) || !current(entry))) continue;
+            entry.pendingPlay = false;
+          }
           const deferred = entry.deferredData;
-          entry.deferredData = null;
-          if (deferred)
-            await dispatch(entry, { type: 'data', changed: deferred.changed }, deferred.depth);
+          if (
+            deferred &&
+            (await dispatch(entry, { type: 'data', changed: deferred.changed }, deferred.depth)) &&
+            current(entry) &&
+            entry.deferredData === deferred
+          )
+            entry.deferredData = null;
         }
       });
       if (onAir) startPaintObserver();
