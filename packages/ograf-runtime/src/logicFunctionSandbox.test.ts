@@ -21,18 +21,15 @@ class FakePort {
   start = vi.fn();
   close = vi.fn();
 }
-function environment(source = '(ctx) => ({ state: ctx.state })', timeoutMs = 50) {
-  const listeners = new Map<string, Set<(event: unknown) => void>>();
+function environment(
+  source = '(ctx) => ({ state: ctx.state })',
+  timeoutMs = 50,
+  listeners = new Map<string, Set<(event: unknown) => void>>(),
+) {
   const frameWindow = { postMessage: vi.fn() };
   const attributes = new Map<string, string>();
-  const channels: Array<{ port1: FakePort; port2: FakePort }> = [];
-  class FakeChannel {
-    port1 = new FakePort();
-    port2 = new FakePort();
-    constructor() {
-      channels.push(this);
-    }
-  }
+  const port = new FakePort();
+  const cleanupPort = new FakePort();
   const frame = {
     srcdoc: '',
     contentWindow: frameWindow,
@@ -44,7 +41,6 @@ function environment(source = '(ctx) => ({ state: ctx.state })', timeoutMs = 50)
     remove: vi.fn(),
   };
   const owner = {
-    MessageChannel: FakeChannel,
     addEventListener: (type: string, listener: (event: unknown) => void) => {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type)!.add(listener);
@@ -73,14 +69,18 @@ function environment(source = '(ctx) => ({ state: ctx.state })', timeoutMs = 50)
     supervisor: string;
     timeoutMs: number;
   };
-  const port = channels[0]!.port1;
   let autoAck = true;
-  const message = (packet: Record<string, unknown>, source: unknown = frameWindow) => {
-    for (const listener of listeners.get('message') ?? []) listener({ source, data: packet });
+  const message = (
+    packet: Record<string, unknown>,
+    source: unknown = frameWindow,
+    ports: FakePort[] = [],
+  ) => {
+    for (const listener of listeners.get('message') ?? [])
+      listener({ source, data: packet, ports });
   };
   const send = (kind: string, id: number, rest: Record<string, unknown> = {}) => {
     const packet = { channel, token: config.token, kind, id, ...rest };
-    if (kind === 'frame-ready') message(packet);
+    if (kind === 'frame-ready') message(packet, frameWindow, [port, cleanupPort]);
     else port.onmessage?.({ data: packet });
   };
   port.postMessage.mockImplementation((packet) => {
@@ -105,6 +105,7 @@ function environment(source = '(ctx) => ({ state: ctx.state })', timeoutMs = 50)
     prepare,
     requests: port.postMessage,
     port,
+    cleanupPort,
     setAutoAck: (value: boolean) => {
       autoAck = value;
     },
@@ -138,7 +139,7 @@ describe('isolated function host protocol', () => {
   it('ignores other windows and accepts only matching frame, token, request and lifecycle', async () => {
     const env = environment();
     env.message({ channel, token: env.config.token, kind: 'frame-ready', id: 0 }, {});
-    expect(env.frameWindow.postMessage).not.toHaveBeenCalled();
+    expect(env.port.start).not.toHaveBeenCalled();
     await env.prepare();
     const result = env.sandbox.invoke(context);
     await Promise.resolve();
@@ -149,6 +150,94 @@ describe('isolated function host protocol', () => {
     env.send('result', 2, { elapsedMs: 2, json: '{"state":{"count":2},"data":{"amount":3}}' });
     await expect(result).resolves.toEqual({ state: { count: 2 }, data: { amount: 3 } });
     env.sandbox.dispose();
+  });
+
+  it("keeps simultaneous Functions in one owner from consuming or closing each other's ports", async () => {
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    const first = environment(undefined, undefined, listeners);
+    const second = environment(undefined, undefined, listeners);
+    await first.prepare();
+    await second.prepare();
+    expect(first.port.start).toHaveBeenCalledOnce();
+    expect(second.port.start).toHaveBeenCalledOnce();
+    for (const port of [first.port, first.cleanupPort, second.port, second.cleanupPort])
+      expect(port.close).not.toHaveBeenCalled();
+    first.sandbox.dispose();
+    expect(second.port.close).not.toHaveBeenCalled();
+    expect(second.cleanupPort.close).not.toHaveBeenCalled();
+    const invocation = second.sandbox.invoke(context);
+    await Promise.resolve();
+    second.send('started', 2);
+    second.send('result', 2, { elapsedMs: 1, json: '{}' });
+    await expect(invocation).resolves.toEqual({});
+    second.sandbox.dispose();
+  });
+
+  it('rejects wrong tokens and malformed owned transfers before starting a probe', async () => {
+    for (const count of [0, 1, 3]) {
+      const env = environment();
+      const ports = Array.from({ length: count }, () => new FakePort());
+      const rejected = expect(env.sandbox.ready).rejects.toThrow(
+        'Invalid isolated supervisor connection',
+      );
+      env.message(
+        { channel, token: env.config.token, kind: 'frame-ready', id: 0 },
+        env.frameWindow,
+        ports,
+      );
+      await rejected;
+      expect(env.requests).not.toHaveBeenCalled();
+      for (const port of ports) expect(port.close).toHaveBeenCalledOnce();
+      expect(env.frame.remove).toHaveBeenCalledOnce();
+    }
+    const duplicate = environment();
+    const port = new FakePort();
+    const rejectedDuplicate = expect(duplicate.sandbox.ready).rejects.toThrow(
+      'Invalid isolated supervisor connection',
+    );
+    duplicate.message(
+      { channel, token: duplicate.config.token, kind: 'frame-ready', id: 0 },
+      duplicate.frameWindow,
+      [port, port],
+    );
+    await rejectedDuplicate;
+    expect(port.start).not.toHaveBeenCalled();
+
+    const forged = environment();
+    const ports = [new FakePort(), new FakePort()];
+    const rejectedToken = expect(forged.sandbox.ready).rejects.toThrow(
+      'Invalid sandbox bootstrap message',
+    );
+    forged.message(
+      { channel, token: 'wrong', kind: 'frame-ready', id: 0 },
+      forged.frameWindow,
+      ports,
+    );
+    await rejectedToken;
+    for (const port of ports) {
+      expect(port.start).not.toHaveBeenCalled();
+      expect(port.close).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('uses the independent bootstrap cleanup capability if the supervisor transport fails', async () => {
+    const env = environment();
+    await env.prepare();
+    env.setAutoAck(false);
+    env.requests.mockImplementation(() => {
+      throw new Error('closed supervisor channel');
+    });
+    env.sandbox.dispose();
+    expect(env.cleanupPort.postMessage).toHaveBeenCalledExactlyOnceWith({
+      channel,
+      kind: 'dispose',
+    });
+    expect(env.frameWindow.postMessage).not.toHaveBeenCalled();
+    expect(env.frame.remove).not.toHaveBeenCalled();
+    env.message({ channel, token: env.config.token, kind: 'disposed', id: 0 });
+    expect(env.frame.remove).toHaveBeenCalledOnce();
+    expect(env.port.close).toHaveBeenCalledOnce();
+    expect(env.cleanupPort.close).toHaveBeenCalledOnce();
   });
 
   it('rejects concurrent invocations without cancelling the first one', async () => {
@@ -340,6 +429,113 @@ describe('isolated function host protocol', () => {
       expect(env.requests.mock.calls.some(([packet]) => packet.kind === 'invoke')).toBe(false);
       expect(env.frame.remove).toHaveBeenCalledOnce();
     }
+  });
+});
+
+describe('frame-originated transport for detached owners', () => {
+  function bootstrap(failTransfer = false) {
+    const env = environment();
+    const channels: Array<{ port1: FakePort; port2: FakePort }> = [];
+    const handlers = new Map<string, (event: unknown) => void>();
+    class Channel {
+      port1 = new FakePort();
+      port2 = new FakePort();
+      constructor() {
+        channels.push(this);
+      }
+    }
+    const workers: Worker[] = [];
+    class Worker {
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      onerror = null;
+      onmessageerror = null;
+      postMessage = vi.fn();
+      terminate = vi.fn();
+      constructor() {
+        workers.push(this);
+      }
+    }
+    const parentPost = vi.fn(
+      (packet: Record<string, unknown>, _target: string, ports: FakePort[]) => {
+        if (failTransfer && packet.kind === 'frame-ready') throw new Error('Transfer failed');
+        // This is the frame's actual parent, distinct from the VM running the test/runtime.
+        env.message(packet, env.frameWindow, ports);
+      },
+    );
+    const revoke = vi.fn();
+    const script = env.frame.srcdoc.slice(
+      env.frame.srcdoc.indexOf('<script>') + 8,
+      env.frame.srcdoc.lastIndexOf('</script>'),
+    );
+    runInNewContext(script, {
+      parent: { postMessage: parentPost },
+      MessageChannel: Channel,
+      Worker,
+      Blob,
+      URL: { createObjectURL: () => 'blob:supervisor', revokeObjectURL: revoke },
+      addEventListener: (type: string, callback: (event: unknown) => void) =>
+        handlers.set(type, callback),
+    });
+    const send = (kind: string, id: number, rest: Record<string, unknown> = {}) =>
+      channels[0]!.port1.onmessage?.({
+        data: { channel, token: env.config.token, kind, id, ...rest },
+      });
+    return { ...env, channels, workers, parentPost, revoke, handlers, supervisorSend: send };
+  }
+
+  it('connects directly from the fixed frame and transfers authenticated capabilities to its owner', async () => {
+    const env = bootstrap();
+    const [control, cleanup] = env.channels;
+    expect(env.channels).toHaveLength(2);
+    expect(env.workers[0]!.postMessage).toHaveBeenCalledExactlyOnceWith(
+      { channel, kind: 'connect' },
+      [control!.port2],
+    );
+    expect(env.parentPost).toHaveBeenCalledExactlyOnceWith(
+      { channel, token: env.config.token, kind: 'frame-ready', id: 0 },
+      '*',
+      [control!.port1, cleanup!.port1],
+    );
+    expect(env.frameWindow.postMessage).not.toHaveBeenCalled();
+    expect(control!.port1.start).toHaveBeenCalledOnce();
+    expect(cleanup!.port2.start).toHaveBeenCalledOnce();
+    expect(control!.port1.postMessage).not.toHaveBeenCalled();
+    env.supervisorSend('supervisor-ready', 0);
+    expect(control!.port1.postMessage.mock.calls[0]![0]).toMatchObject({ kind: 'probe', id: 1 });
+    env.supervisorSend('started', 1);
+    env.supervisorSend('ready', 1, { elapsedMs: 1 });
+    await env.sandbox.ready;
+
+    env.sandbox.dispose();
+    expect(control!.port1.postMessage.mock.calls.at(-1)![0]).toMatchObject({ kind: 'dispose' });
+    expect(cleanup!.port1.postMessage).toHaveBeenCalledExactlyOnceWith({
+      channel,
+      kind: 'dispose',
+    });
+    expect(env.frame.remove).not.toHaveBeenCalled();
+    cleanup!.port2.onmessage!({ data: { channel, kind: 'dispose' } });
+    expect(env.workers[0]!.postMessage.mock.calls.at(-1)![0]).toMatchObject({ kind: 'dispose' });
+    env.workers[0]!.onmessage!({
+      data: { channel, token: env.config.token, kind: 'disposed', id: 0 },
+    });
+    expect(env.workers[0]!.terminate).toHaveBeenCalledOnce();
+    expect(env.revoke).toHaveBeenCalledExactlyOnceWith('blob:supervisor');
+    expect(env.frame.remove).toHaveBeenCalledOnce();
+    expect(env.workers[0]!.terminate.mock.invocationCallOrder[0]).toBeLessThan(
+      env.frame.remove.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('terminates the scaffold supervisor and closes both channels if its transfer fails', async () => {
+    const env = bootstrap(true);
+    await expect(env.sandbox.ready).rejects.toThrow('Could not start isolated supervisor');
+    expect(env.workers[0]!.terminate).toHaveBeenCalledOnce();
+    for (const pair of env.channels) {
+      expect(pair.port1.close).toHaveBeenCalled();
+      expect(pair.port2.close).toHaveBeenCalled();
+    }
+    expect(env.frame.remove).toHaveBeenCalledOnce();
+    expect(env.workers[0]!.postMessage.mock.calls).toHaveLength(1);
   });
 });
 

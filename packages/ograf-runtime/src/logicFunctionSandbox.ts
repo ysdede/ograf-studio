@@ -612,8 +612,9 @@ function frameBootstrap(config: {
   const host = parent;
   let worker: Worker | null = null;
   let url: string | null = null;
-  let connected = false;
-  const send = (kind: string, message?: string) =>
+  let control: MessageChannel | null = null;
+  let cleanup: MessageChannel | null = null;
+  const send = (kind: string, message?: string, ports: MessagePort[] = []) =>
     host.postMessage(
       {
         channel,
@@ -623,31 +624,29 @@ function frameBootstrap(config: {
         ...(message ? { message } : {}),
       },
       '*',
+      ports,
     );
   const release = () => {
     worker?.terminate();
     worker = null;
     if (url) URL.revokeObjectURL(url);
     url = null;
+    control?.port1.close();
+    control?.port2.close();
+    if (cleanup) {
+      cleanup.port2.onmessage = null;
+      cleanup.port2.close();
+      cleanup.port1.close();
+    }
+    control = null;
+    cleanup = null;
   };
   const dispose = () => {
     if (!worker) return;
     // The supervisor explicitly terminates its children before the acknowledgment/release.
     worker.postMessage({ channel, kind: 'dispose' });
-    if (!connected) release();
   };
   addEventListener('pagehide', dispose);
-  addEventListener('message', (event: MessageEvent) => {
-    if (event.source !== host || event.data?.channel !== channel) return;
-    if (event.data.kind === 'dispose') {
-      dispose();
-      return;
-    }
-    if (event.data.kind !== 'connect' || connected || !event.ports?.[0] || !worker) return;
-    connected = true;
-    const port = event.ports[0];
-    worker.postMessage({ channel, kind: 'connect' }, [port]);
-  });
   try {
     const source =
       '"use strict";(' +
@@ -687,7 +686,18 @@ function frameBootstrap(config: {
       send('error', 'Unreadable supervisor message.');
       dispose();
     };
-    send('frame-ready');
+    // The owner document can be a detached preview even when the runtime code was created
+    // in Studio's main window. A caller-originated Window.postMessage would then have the
+    // main window as event.source, not this frame's parent. Originate both capabilities
+    // here instead; the parent authenticates the frame/token before accepting either port.
+    control = new MessageChannel();
+    cleanup = new MessageChannel();
+    cleanup.port2.onmessage = (event) => {
+      if (event.data?.channel === channel && event.data.kind === 'dispose') dispose();
+    };
+    cleanup.port2.start();
+    worker.postMessage({ channel, kind: 'connect' }, [control.port2]);
+    send('frame-ready', undefined, [control.port1, cleanup.port1]);
   } catch (error) {
     release();
     send('error', error instanceof Error ? error.message : 'Could not start isolated supervisor.');
@@ -774,9 +784,6 @@ export function createLogicFunctionSandbox(
   };
   if (!candidateOwner) throw error('A browser document is required.');
   const owner = candidateOwner;
-  const Channel = (owner as Window & typeof globalThis).MessageChannel ?? globalThis.MessageChannel;
-  if (typeof Channel !== 'function')
-    throw error('Private Worker message channels are unavailable.');
   if (
     typeof options.source !== 'string' ||
     !options.source.trim() ||
@@ -786,7 +793,8 @@ export function createLogicFunctionSandbox(
   if (!Number.isInteger(timeoutMs) || timeoutMs < 16 || timeoutMs > 1000)
     throw error('Execution timeout must be 16–1000 ms.');
   const token = crypto.randomUUID();
-  const control = new Channel();
+  let control: MessagePort | null = null;
+  let cleanupControl: MessagePort | null = null;
   const iframe = ownerDocument.createElement('iframe');
   iframe.setAttribute('sandbox', 'allow-scripts');
   iframe.setAttribute('aria-hidden', 'true');
@@ -847,14 +855,14 @@ export function createLogicFunctionSandbox(
     owner.clearTimeout(cleanupTimer);
     owner.removeEventListener('message', receiveWindow);
     owner.removeEventListener('pagehide', dispose);
-    control.port1.onmessage = null;
-    control.port1.onmessageerror = null;
-    control.port1.close();
-    try {
-      control.port2.close();
-    } catch {
-      /* Transferred endpoint. */
+    if (control) {
+      control.onmessage = null;
+      control.onmessageerror = null;
+      control.close();
     }
+    cleanupControl?.close();
+    control = null;
+    cleanupControl = null;
     iframe.remove();
   };
   const cleanup = () => {
@@ -863,11 +871,8 @@ export function createLogicFunctionSandbox(
     owner.clearTimeout(timer);
     owner.removeEventListener('pagehide', dispose);
     if (!transferred) {
-      try {
-        iframe.contentWindow?.postMessage({ channel: CHANNEL, kind: 'dispose' }, '*');
-      } catch {
-        /* Already closed. */
-      }
+      // No probe or user invocation can start before the authenticated port transfer.
+      // Removing this fixed scaffold invokes its own pagehide cleanup.
       release();
       return;
     }
@@ -875,13 +880,13 @@ export function createLogicFunctionSandbox(
     // Document destruction is a final transport-failure fallback, never the success path.
     cleanupTimer = owner.setTimeout(release, STARTUP_MS);
     try {
-      control.port1.postMessage({ channel: CHANNEL, kind: 'dispose' });
+      control?.postMessage({ channel: CHANNEL, kind: 'dispose' });
     } catch {
       /* Try the fixed bootstrap too. */
     }
     if (!released) {
       try {
-        iframe.contentWindow?.postMessage({ channel: CHANNEL, kind: 'dispose' }, '*');
+        cleanupControl?.postMessage({ channel: CHANNEL, kind: 'dispose' });
       } catch {
         /* Already closing. */
       }
@@ -914,7 +919,7 @@ export function createLogicFunctionSandbox(
     // child now, or replays a completion that was verified AFTER terminating that child.
     arm(STARTUP_MS, () => fail(error('Supervisor completion delivery timed out.')));
     try {
-      control.port1.postMessage({ channel: CHANNEL, kind: 'check', id: task.id, message });
+      control!.postMessage({ channel: CHANNEL, kind: 'check', id: task.id, message });
     } catch {
       fail(error('Could not verify function completion.'));
     }
@@ -936,7 +941,7 @@ export function createLogicFunctionSandbox(
       pending = task;
       arm(STARTUP_MS, () => confirmDeadline(task, 'Isolated worker did not start.'));
       try {
-        control.port1.postMessage({
+        control!.postMessage({
           channel: CHANNEL,
           kind: probe ? 'probe' : 'invoke',
           id: task.id,
@@ -1062,9 +1067,15 @@ export function createLogicFunctionSandbox(
     }
   }
   function receiveWindow(event: MessageEvent) {
+    const closeTransferredPorts = () => {
+      for (const port of event.ports ?? []) port.close();
+    };
+    // Other Function frames share this owner listener. Their capabilities are not ours
+    // to close, even though every listener receives the same Window message event.
     if (event.source !== iframe.contentWindow) return;
     const packet = event.data;
     if (!packet || packet.channel !== CHANNEL || packet.token !== token) {
+      closeTransferredPorts();
       fail(error('Invalid sandbox bootstrap message.'));
       return;
     }
@@ -1073,7 +1084,10 @@ export function createLogicFunctionSandbox(
       release();
       return;
     }
-    if (failure) return;
+    if (failure) {
+      closeTransferredPorts();
+      return;
+    }
     if (packet.kind === 'error') {
       fail(
         error(
@@ -1085,25 +1099,30 @@ export function createLogicFunctionSandbox(
       return;
     }
     if (packet.kind === 'frame-ready' && packet.id === 0 && !transferred) {
+      if (event.ports?.length !== 2 || event.ports[0] === event.ports[1]) {
+        closeTransferredPorts();
+        fail(error('Invalid isolated supervisor connection.'));
+        return;
+      }
+      control = event.ports[0]!;
+      cleanupControl = event.ports[1]!;
       transferred = true;
       arm(STARTUP_MS, () => fail(error('Isolated supervisor did not connect.')));
       try {
-        iframe.contentWindow!.postMessage({ channel: CHANNEL, kind: 'connect' }, '*', [
-          control.port2,
-        ]);
+        control.onmessage = (message) => packetFromSupervisor(message.data);
+        control.onmessageerror = () => fail(error('Unreadable supervisor message.'));
+        control.start();
       } catch {
         fail(error('Could not connect the isolated supervisor.'));
       }
       return;
     }
+    closeTransferredPorts();
     fail(error('Unexpected sandbox bootstrap message.'));
   }
   function dispose() {
     fail(error('Runtime disposed.'));
   }
-  control.port1.onmessage = (event) => packetFromSupervisor(event.data);
-  control.port1.onmessageerror = () => fail(error('Unreadable supervisor message.'));
-  control.port1.start();
   owner.addEventListener('message', receiveWindow);
   owner.addEventListener('pagehide', dispose);
   arm(STARTUP_MS, () => fail(error('Isolated frame did not start.')));

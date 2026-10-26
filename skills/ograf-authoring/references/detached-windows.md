@@ -6,6 +6,9 @@ user gesture. Closing or Dock back restores the original dock location. The Wind
 an already-detached pane. The main menu's **Preview** command opens fullscreen preview.
 For another monitor, move the detached Preview & Export window there and use its header's
 **Preview** button. Fullscreen preserves the current graphic instance and playback position.
+For templates using [Functions](./functions.md), verify startup while the preview is already
+detached as well as after moving it there. Test custom actions and keyboard/mouse input, then
+dock back and reopen; a working main-window preview alone does not verify this ownership path.
 Open **Window → Playout Controls** to operate that same preview from a separate dockable pane.
 It includes template navigation, lifecycle transport, transition lanes, custom actions and typed
 data controls. It can remain docked on the operator monitor or detach through its own pane header;

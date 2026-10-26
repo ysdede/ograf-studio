@@ -167,6 +167,9 @@ JSON bounds or user-code execution watchdogs for speed.
 
 A trusted worker supervisor owns the user workers and talks to the parent through a private
 MessagePort. The hidden frame only bootstraps it; user workers never receive the parent port.
+The frame transfers its private ports to its actual owner window, authenticated by frame identity
+and token. This works when Studio code manages a preview in another document; it must not depend
+on a message being sent from the same JavaScript realm as the preview's window.
 The supervisor terminates a child before forwarding its result, so queued Promise jobs and timers
 cannot survive an accepted invocation. If the parent's event loop is delayed, a completion check
 retrieves the already-terminated worker's verified result or aborts unfinished execution; it never
@@ -193,3 +196,8 @@ project profile. Non-realtime and coordinated exports reject Functions explicitl
 them from exported packages to obtain a misleading pass. Standard custom actions remain the
 external OGraf control interface. Test startup, input, state/data changes, pause/restart, blur, Out,
 fault cleanup and audio in Studio and the actual realtime exported runtime before delivery.
+Include embedded, fullscreen and detached Preview & Export: load a template while already detached,
+then detach/dock back and reopen, checking actions and retained state in the current output window.
+A supervisor connection error occurs during runtime startup, before the template function executes.
+Diagnose the window handshake; do not weaken origin checks, increase execution limits or rewrite
+the template to hide this fault.
