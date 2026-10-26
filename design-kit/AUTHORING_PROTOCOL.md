@@ -16,8 +16,8 @@ schemas remain the authority for property names, operation arguments and support
    deliberate interpretation when only an image exists. Visual inspection still decides likeness.
    When the reference is a user-approved fframes prototype, apply the verified recipes in
    [FFRAMES_PORTING_GUIDE.md](FFRAMES_PORTING_GUIDE.md) before authoring native operations.
-5. Define output profile and renderer. Media Cues currently require the real-time profile.
-6. Record missing assets, unsupported behavior and evidence still needed before building.
+4. Define output profile and renderer. Media Cues currently require the real-time profile.
+5. Record missing assets, unsupported behavior and evidence still needed before building.
 
 ## 2. Complete design decisions
 
