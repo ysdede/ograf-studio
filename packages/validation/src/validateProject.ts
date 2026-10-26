@@ -1,4 +1,5 @@
 import {
+  isNodosTypeName,
   isGradientPaint,
   dataConnectionErrors,
   MAX_DATA_CONNECTIONS,
@@ -258,6 +259,10 @@ function duplicates(values: string[]): string[] {
 }
 
 function validateFieldDefinition(field: FieldDefinition, owner: string, errors: string[]): void {
+  if (field.nodosType !== undefined && !isNodosTypeName(field.nodosType))
+    errors.push(
+      `${owner}: nodosType must be a nonempty Nodos type name of at most 256 characters.`,
+    );
   if (isVisualRuleMouseFieldId(field.id) || isVisualRuleMouseFieldId(field.key))
     errors.push(`${owner}: Mouse X and Mouse Y are reserved Rules operands, not data fields.`);
   for (const duplicate of duplicates(field.properties.map((property) => property.key))) {

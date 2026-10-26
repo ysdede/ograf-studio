@@ -3193,6 +3193,7 @@ export function applyAuthoringOperations(
           ...(operation.exposeToOgraf !== undefined
             ? { exposeToOgraf: operation.exposeToOgraf }
             : {}),
+          ...(operation.nodosType !== undefined ? { nodosType: operation.nodosType } : {}),
           ...(operation.options ? { options: operation.options } : {}),
           ...(operation.constraints ? { constraints: operation.constraints } : {}),
           ...(operation.fileExtensions ? { fileExtensions: operation.fileExtensions } : {}),
@@ -3227,6 +3228,7 @@ export function applyAuthoringOperations(
           field.generatedShaderParameter &&
           [
             operation.fieldType,
+            operation.nodosType,
             operation.constraints,
             operation.properties,
             operation.items,
@@ -3256,6 +3258,7 @@ export function applyAuthoringOperations(
         if (operation.label !== undefined) field.label = operation.label;
         if (operation.description !== undefined) field.description = operation.description;
         if (operation.fieldType !== undefined) {
+          delete field.nodosType;
           const defaults = createFieldDefinition(operation.fieldType);
           field.type = operation.fieldType;
           field.options = operation.options ?? defaultOptionsForFieldType(operation.fieldType);
@@ -3288,6 +3291,8 @@ export function applyAuthoringOperations(
           }
         }
         if (operation.required !== undefined) field.required = operation.required;
+        if (operation.nodosType === null) delete field.nodosType;
+        else if (operation.nodosType !== undefined) field.nodosType = operation.nodosType;
         if (operation.exposeToOgraf !== undefined) field.exposeToOgraf = operation.exposeToOgraf;
         if (operation.defaultTokenId !== undefined)
           bindFieldDefaultToken(composition, field, operation.defaultTokenId);

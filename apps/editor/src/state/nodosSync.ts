@@ -3,6 +3,7 @@ import type { Project } from '@ograf-editor/scene-model';
 import { sendNodosPreset, useAgentBridgeStatus } from './agentBridge';
 import { buildNodosPreset } from './exportPackage';
 import { nodosTemplatePresetName } from './nodosPreset';
+import { clearNodosTypes, loadNodosTypes } from './nodosTypes';
 import { resolveProjectSetTemplate } from './projectSet';
 import { useProjectSetStore } from './projectSetStore';
 import { useProjectStore } from './projectStore';
@@ -252,7 +253,10 @@ async function send(templateId: string, job: SendJob): Promise<void> {
 function sendAll(): void {
   observed = inputs();
   for (const id of jobs.keys()) cancel(id);
-  if (!preferences().enabled) return;
+  const { enabled, address } = preferences();
+  if (enabled && useAgentBridgeStatus.getState().connected) void loadNodosTypes(address);
+  else clearNodosTypes();
+  if (!enabled) return;
   for (const template of observed.values())
     if (preferences().presets[template.id]) requestSend(template.id);
 }
@@ -314,6 +318,7 @@ const unsubscribers = [
     if (state.connected === previous.connected) return;
     if (state.connected) sendAll();
     else {
+      clearNodosTypes();
       for (const id of jobs.keys()) cancel(id);
       for (const template of observed.values())
         if (preferences().enabled && preferences().presets[template.id])
@@ -325,6 +330,7 @@ if (useAgentBridgeStatus.getState().connected) queueMicrotask(sendAll);
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
     disposed = true;
+    clearNodosTypes();
     unsubscribers.forEach((unsubscribe) => unsubscribe());
     for (const id of jobs.keys()) cancel(id);
   });

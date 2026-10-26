@@ -232,6 +232,7 @@ type EditorInbound =
     }
   | { type: 'proposal.decision'; proposalId: string; decision: 'accept' | 'reject' }
   | { type: 'nodos.send'; requestId?: unknown }
+  | { type: 'nodos.types'; requestId?: unknown; address?: unknown }
   | ChatClientMessage;
 
 interface PendingCertification {
@@ -378,6 +379,10 @@ export class EditorBridge {
 
   setNodosPresetHost(host: NodosPresetHost): void {
     this.#nodosPresets = host;
+    // The editor offers the engine's types for data fields, so it gets them whenever they change.
+    host.onTypes((address, types) =>
+      this.#send({ type: 'nodos.types.changed', address, ...types }),
+    );
   }
 
   sendChatEvent(event: ChatServerEvent): void {
@@ -701,6 +706,10 @@ export class EditorBridge {
       void this.#sendNodosPreset(message);
       return;
     }
+    if (message.type === 'nodos.types') {
+      void this.#sendNodosTypes(message.requestId, message.address);
+      return;
+    }
     if (
       message.type === 'chat.send' ||
       message.type === 'chat.cancel' ||
@@ -735,6 +744,17 @@ export class EditorBridge {
         ? await this.#nodosPresets.send(parsed.data)
         : { ok: false, message: 'This server cannot send presets to Nodos.' };
     this.#send({ type: 'nodos.result', requestId, ...result });
+  }
+
+  /** The structs, tables and enums of the Nodos engine at the address, for fields to take as their types. */
+  async #sendNodosTypes(requestId: unknown, address: unknown): Promise<void> {
+    const result =
+      typeof address !== 'string' || !address
+        ? { ok: false, message: 'The Nodos types request names no engine address.' }
+        : this.#nodosPresets
+          ? await this.#nodosPresets.types(address)
+          : { ok: false, message: 'This server cannot reach Nodos.' };
+    this.#send({ type: 'nodos.types.result', requestId, ...result });
   }
 
   async #handleProposalDecision(proposalId: string, decision: 'accept' | 'reject'): Promise<void> {

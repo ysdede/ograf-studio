@@ -416,23 +416,42 @@ and page's initial public data. Object and array defaults also omit internal des
 Changing a pin's value in Nodos updates the graphic through `updateAction`, with the data change
 transition the composition defines.
 
-| Data field                                           | Nodos pin type                     |
-| ---------------------------------------------------- | ---------------------------------- |
-| Text, text area, color, image URL, file path, select | `string`                           |
-| Number, percentage                                   | `double`                           |
-| Integer, duration                                    | `int`                              |
-| Boolean                                              | `bool`                             |
-| Gradient, object, array, select multiple             | `string` holding the value as JSON |
+| Data field                                           | Nodos pin type                   |
+| ---------------------------------------------------- | -------------------------------- |
+| Text, text area, color, image URL, file path, select | `string`                         |
+| Number, percentage                                   | `double`                         |
+| Integer, duration                                    | `int`                            |
+| Boolean                                              | `bool`                           |
+| Object, gradient                                     | `nos.Dict`                       |
+| Select multiple                                      | `[string]`                       |
+| Array                                                | `[T]` of its items' pin type     |
+| A field of a Nodos type                              | that type, such as `nos.fb.vec4` |
 
-JSON fields start as input pins, so another node can feed them. To drive a template with any Nodos
-type, such as a vector or a tracking value, give the template an object field whose properties match
-the type's JSON, and connect a **Pin2Json** node (`nos.str.Pin2Json`) to that field's pin. Other
-fields start as properties; any pin can be switched between the two in Nodos.
+Nodos has no arrays of arrays, so an array of arrays becomes `[nos.Dict]`, each Dict holding one
+inner array as `items`; the page unwraps them before the graphic sees them.
+
+While Studio is connected to Nodos, a field's **Type** list also offers the engine's own types under
+**Nodos types**: its structs, tables and enums whose values a template can hold. Choosing one gives
+the field that type's structure, an object of the type's fields or a select of the enum's values, and
+gives its pin that type, so it connects to other Nodos pins of the type. The structure stays as the
+type has it; choose another type to edit the field again. All pins start as properties; any pin can
+be switched to an input in Nodos.
+
+Saved fields keep their chosen structure even while the engine is disconnected. If the engine's
+definition changes, choose the type again to update that structure. Switching engines or disabling
+the connection clears the discovered type list without changing saved fields. Unsupported resources,
+recursive shapes and oversized arrays are excluded. Integer defaults must fit their native range;
+64-bit integers are limited to JavaScript's safe range. Invalid values are rejected instead of
+being rounded or wrapped.
+
+Studio uses the Nodos Editor SDK's generated protocol and type serializers, with its own request
+timeouts and cancellation handling. This preserves connection recovery and the distinction between
+an explicit engine rejection and an update whose outcome is unknown.
 
 An exposed data field cannot be named `URL`, `Width`, `Height`, `FrameRate`, `ShowPreview` or
 `Output`: every ElectroNode already has pins with those names, and the export asks you to rename
-such a field. Nodos 1.4 needs an ElectroNode build that forwards data pins through the
-`window.nodos.onData` page bridge; a build without that bridge cannot deliver live pin changes.
+such a field. Nodos 1.4 needs an ElectroNode build that passes data pins of any Nodos type to the page through
+the `window.nodos.onData` page bridge (Process SDK 21.5).
 
 Sending a preset needs a Nodos engine whose Editor API takes node presets (Editor API 5.1).
 Verify both initial playback and pin changes in your installed Nodos version; OGraf certification

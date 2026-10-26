@@ -4,15 +4,19 @@ import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
-import type { NodosPresetDefinition } from './editorApi';
-import { NodosConnection, type NodosResult } from './nodosConnection';
+import {
+  NodosConnection,
+  type NodosPresetDefinition,
+  type NodosResult,
+  type NodosTypeList,
+} from './nodosConnection';
 
 /** The page in a template's files that the preset's ElectroNode loads. Its URL pin names it relative to the files. */
 const URL_PIN = 'URL';
 
 const pinSchema = z.object({
   name: z.string().min(1),
-  type_name: z.enum(['string', 'double', 'int', 'uint', 'bool']),
+  type_name: z.string().min(1),
   display_name: z.string().optional(),
   description: z.string().optional(),
   show_as: z.enum(['PROPERTY', 'OUTPUT_PIN', 'INPUT_PIN']).optional(),
@@ -27,7 +31,7 @@ const pinSchema = z.object({
       'INPUT_OUTPUT_PROPERTY',
     ])
     .optional(),
-  data: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  data: z.unknown().optional(),
 });
 
 const presetSchema = z.object({
@@ -101,7 +105,10 @@ export class NodosPresetHost {
 
   constructor(
     readonly httpServer: HttpServer,
-    readonly connection: Pick<NodosConnection, 'setPresets' | 'close'> = new NodosConnection(),
+    readonly connection: Pick<
+      NodosConnection,
+      'setPresets' | 'types' | 'onTypes' | 'close'
+    > = new NodosConnection(),
     options: NodosPresetHostOptions = {},
   ) {
     this.#limits = {
@@ -270,9 +277,28 @@ export class NodosPresetHost {
     }
   }
 
+  /** Calls `listener` with the engine's types each time the engine sends them. */
+  onTypes(listener: (address: string, types: NodosTypeList) => void): void {
+    this.connection.onTypes = (address, types) => {
+      if (!this.#closed) listener(address, types);
+    };
+  }
+
+  /** The structs, tables and enums of the Nodos engine at this address, for fields to take as their types. */
+  types(address: string): Promise<({ ok: true } & NodosTypeList) | NodosResult> {
+    if (this.#closed)
+      return Promise.resolve({
+        ok: false,
+        message: 'The Nodos preset host is closed.',
+        outcome: 'not-sent',
+      });
+    return this.connection.types(address);
+  }
+
   close(): void {
     if (this.#closed) return;
     this.#closed = true;
+    this.connection.onTypes = null;
     this.connection.close();
     this.#packages.clear();
     this.#accepted.clear();

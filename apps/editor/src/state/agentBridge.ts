@@ -2,6 +2,7 @@ import { useAgentReviewStore, type AgentAuthoringProposal } from './agentReviewS
 export { useAgentReviewStore, type AgentAuthoringProposal } from './agentReviewStore';
 import { useEffect } from 'react';
 import type { NodosPackageFile } from './nodosPreset';
+import { setNodosTypes, type NodosTypeList, type NodosTypesResult } from './nodosTypes';
 import type { AgentAreaReference } from '@ograf-editor/agent-tools/chat-references';
 import type { LivePlayoutRequest } from '@ograf-editor/agent-tools/playout';
 import { resolveAgentBridgeUrl } from './agentBridgeUrl';
@@ -166,6 +167,7 @@ let sendProposalDecision: ((payload: unknown) => void) | null = null;
 let sendChatPayload: ((payload: unknown) => void) | null = null;
 let sendNodosPayload: ((payload: unknown) => boolean) | null = null;
 const pendingNodosSends = new Map<string, (result: NodosSendResult) => void>();
+const pendingNodosTypes = new Map<string, (result: NodosTypesResult) => void>();
 
 export interface NodosSendResult {
   ok: boolean;
@@ -191,9 +193,26 @@ export function sendNodosPreset(request: {
   });
 }
 
+/** Asks Studio's server for the structs, tables and enums of the Nodos engine at `address`. */
+export function requestNodosTypes(address: string): Promise<NodosTypesResult> {
+  const requestId = crypto.randomUUID();
+  return new Promise((resolve) => {
+    pendingNodosTypes.set(requestId, resolve);
+    if (!sendNodosPayload?.({ type: 'nodos.types', requestId, address })) {
+      pendingNodosTypes.delete(requestId);
+      resolve({
+        ok: false,
+        message: "OGraf Studio's server is not connected; start it to reach Nodos.",
+      });
+    }
+  });
+}
+
 function settleNodosSends(result: NodosSendResult): void {
   for (const settle of pendingNodosSends.values()) settle(result);
   pendingNodosSends.clear();
+  for (const settle of pendingNodosTypes.values()) settle({ ok: false, message: result.message });
+  pendingNodosTypes.clear();
 }
 type ProposalCapture = (
   request: AgentCaptureRequest,
@@ -376,6 +395,8 @@ export function finishAgentChatTurn(
 
 type BridgeMessage =
   | { type: 'nodos.result'; requestId: string; ok: boolean; message: string }
+  | ({ type: 'nodos.types.result'; requestId: string } & NodosTypesResult)
+  | ({ type: 'nodos.types.changed'; address: string } & NodosTypeList)
   | {
       type: 'playout.request';
       requestId: string;
@@ -552,6 +573,17 @@ export function useAgentBridge(): void {
         if (message.type === 'nodos.result') {
           pendingNodosSends.get(message.requestId)?.({ ok: message.ok, message: message.message });
           pendingNodosSends.delete(message.requestId);
+          return;
+        }
+        if (message.type === 'nodos.types.changed') {
+          const { type: _type, address, ...types } = message;
+          setNodosTypes(types, address);
+          return;
+        }
+        if (message.type === 'nodos.types.result') {
+          const { type: _type, requestId, ...result } = message;
+          pendingNodosTypes.get(requestId)?.(result as NodosTypesResult);
+          pendingNodosTypes.delete(requestId);
           return;
         }
         if (message.type === 'editor.ack') {

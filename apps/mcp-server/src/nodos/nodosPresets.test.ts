@@ -1,16 +1,10 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import * as flatbuffers from 'flatbuffers';
+import { TypeSchema } from '@nodos/editor-sdk';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  decodeFromEngine,
-  encodeSetNodePresetsRequest,
-  FROM_ENGINE_RESPONSE,
-  pinValueBytes,
-  type NodosPresetDefinition,
-} from './editorApi';
-import type { NodosResult } from './nodosConnection';
+import { nodosPresetObject, type NodosPresetDefinition, type NodosResult } from './nodosConnection';
 import {
   NodosPresetHost,
   type NodosSendMessage,
@@ -66,6 +60,8 @@ async function startHost(
         ? behavior(presets, sent.length)
         : { ok: true, message: 'Set 1 node presets.' };
     },
+    types: async () => ({ ok: true as const, objects: [], enums: [] }),
+    onTypes: null,
     close: () => undefined,
   };
   const app = express();
@@ -325,62 +321,130 @@ describe('Nodos presets', () => {
   });
 });
 
-describe('Nodos Editor API messages', () => {
-  it('stores pin values as Nodos does', () => {
-    expect([...pinValueBytes('string', 'Hi')]).toEqual([72, 105, 0]);
-    expect([...pinValueBytes('uint', 1920)]).toEqual([0x80, 0x07, 0, 0]);
-    expect([...pinValueBytes('bool', true)]).toEqual([1]);
-    expect(pinValueBytes('double', 1.5)).toHaveLength(8);
-  });
-
-  it('sends the presets as a SetNodePresetsRequest with the request id', () => {
-    const bytes = encodeSetNodePresetsRequest([preset], '00112233-4455-6677-8899-aabbccddeeff');
-    const bb = new flatbuffers.ByteBuffer(bytes);
-    const root = bb.readInt32(0);
-    const field = (table: number, slot: number) => {
-      const offset = bb.__offset(table, 4 + slot * 2);
-      return offset ? table + offset : 0;
-    };
-    expect(bb.readUint8(field(root, 0))).toBe(67);
-    const idStart = field(root, 2);
-    expect(Buffer.from(bb.bytes().subarray(idStart, idStart + 16)).toString('hex')).toBe(
-      '00112233445566778899aabbccddeeff',
+describe('Nodos preset objects', () => {
+  it.each([
+    ['uint', -1, 'Pin "value"'],
+    ['int', 1.9, 'Pin "value"'],
+    ['byte', 128, 'Pin "value"'],
+    ['ushort', 65536, 'Pin "value"'],
+    ['float', 1e40, 'Pin "value"'],
+    ['double', Infinity, 'Pin "value"'],
+    ['long', Number.MAX_SAFE_INTEGER + 1, 'Pin "value"'],
+    ['ulong', -1, 'Pin "value"'],
+    ['demo.Trend', 128, 'Pin "value"'],
+    ['demo.LargeCode', 'TooLarge', 'Pin "value"'],
+    ['demo.Quote', { trend: 128 }, 'Pin "value".trend'],
+    ['demo.Counter', { value: 1.2 }, 'Pin "value".value'],
+    ['demo.Counter', { values: [1, -1] }, 'Pin "value".values[1]'],
+    ['[demo.Vec2]', [{ x: 1, y: 1e40 }], 'Pin "value"[0].y'],
+    ['nos.Dict', { quotes: [{ price: NaN }] }, 'Pin "value".quotes[0].price'],
+  ] as const)('rejects lossy %s values before the SDK writer runs', (typeName, value, path) => {
+    const types = new TypeSchema(
+      new Uint8Array(readFileSync(new URL('./fixtures/types.bfbs', import.meta.url))),
     );
-    const request = bb.__indirect(field(root, 1));
-    const presets = bb.__vector(request + bb.__offset(request, 4));
-    const definition = bb.__indirect(presets);
-    expect(bb.__string(field(definition, 0))).toBe('ograf.Lower_Third');
-    const node = bb.__indirect(field(definition, 2));
-    expect(bb.__string(field(node, 2))).toBe('nos.app.electronode.ElectroNode');
+    const write = vi.spyOn(types, 'write');
+    expect(() =>
+      nodosPresetObject(
+        {
+          ...preset,
+          node: { ...preset.node, pins: [{ name: 'value', type_name: typeName, data: value }] },
+        },
+        types,
+      ),
+    ).toThrow(path);
+    expect(write).not.toHaveBeenCalled();
   });
 
-  it('reads the status and message of an engine response to a request', () => {
-    const builder = new flatbuffers.Builder(256);
-    const text = builder.createString('Node preset Lower is named like a node class.');
-    builder.startObject(3);
-    builder.addFieldOffset(1, text, 0);
-    const log = builder.endObject();
-    builder.startObject(2);
-    builder.addFieldOffset(0, log, 0);
-    const received = builder.endObject();
-    builder.startObject(3);
-    builder.addFieldOffset(1, received, 0);
-    builder.addFieldInt8(2, 1, 0);
-    const response = builder.endObject();
-    builder.startObject(3);
-    builder.addFieldInt8(0, FROM_ENGINE_RESPONSE, 0);
-    builder.addFieldOffset(1, response, 0);
-    builder.prep(1, 16);
-    for (let i = 15; i >= 0; i--) builder.writeInt8(i);
-    builder.addFieldStruct(2, builder.offset(), 0);
-    builder.finish(builder.endObject());
+  it.each([
+    ['byte', -128],
+    ['byte', 127],
+    ['uint', 4294967295],
+    ['int', -2147483648],
+    ['long', Number.MIN_SAFE_INTEGER],
+    ['long', Number.MAX_SAFE_INTEGER],
+    ['ulong', Number.MAX_SAFE_INTEGER],
+    ['demo.LargeCode', 'SafeMax'],
+    ['[uint]', [0, 4294967295]],
+    ['demo.Counter', { value: 2147483647, values: [0, 255] }],
+    [
+      'demo.Quote',
+      { label: 'market', position: { x: 1.5, y: -2 }, trend: 'Up', values: [1.25, 2.5] },
+    ],
+  ] as const)('keeps valid %s data unchanged through the SDK codec', (typeName, value) => {
+    const types = new TypeSchema(
+      new Uint8Array(readFileSync(new URL('./fixtures/types.bfbs', import.meta.url))),
+    );
+    const object = nodosPresetObject(
+      {
+        ...preset,
+        node: { ...preset.node, pins: [{ name: 'value', type_name: typeName, data: value }] },
+      },
+      types,
+    );
+    expect(types.read(typeName, new Uint8Array(object.node!.pins[0]!.data))).toEqual(value);
+  });
 
-    const message = decodeFromEngine(builder.asUint8Array());
-    expect(message.eventType).toBe(FROM_ENGINE_RESPONSE);
-    expect(message.instigatorId).toBe('00010203-0405-0607-0809-0a0b0c0d0e0f');
-    expect(message.response).toEqual({
-      status: 'FAILED',
-      message: 'Node preset Lower is named like a node class.',
+  it('bounds deeply nested values and reports the offending path', () => {
+    let value: Record<string, unknown> = { last: 1 };
+    for (let i = 0; i < 70; i++) value = { next: value };
+    const types = new TypeSchema();
+    expect(() =>
+      nodosPresetObject(
+        {
+          ...preset,
+          node: { ...preset.node, pins: [{ name: 'nested', type_name: 'nos.Dict', data: value }] },
+        },
+        types,
+      ),
+    ).toThrow(/Pin "nested"\.next.*nesting/);
+    const cyclic: Record<string, unknown> = {};
+    cyclic.next = cyclic;
+    expect(() =>
+      nodosPresetObject(
+        {
+          ...preset,
+          node: { ...preset.node, pins: [{ name: 'cycle', type_name: 'nos.Dict', data: cyclic }] },
+        },
+        types,
+      ),
+    ).toThrow('Pin "cycle".next: native values cannot contain cycles.');
+  });
+
+  it('writes each pin value as its Nodos type', () => {
+    const types = new TypeSchema();
+    const object = nodosPresetObject(
+      {
+        ...preset,
+        node: {
+          ...preset.node,
+          pins: [
+            ...preset.node.pins,
+            { name: 'person', type_name: 'nos.Dict', data: { name: 'Ada', tags: ['a', 'b'] } },
+          ],
+        },
+      },
+      types,
+    );
+    expect(object.name).toBe('ograf.Lower_Third');
+    expect(object.menuInfo?.category).toBe('OGraf');
+    const pins = object.node!.pins;
+    expect(pins.map((pin) => pin.typeName)).toEqual(['string', 'uint', 'string', 'nos.Dict']);
+    expect(pins[1]!.data).toEqual([0x80, 0x07, 0, 0]);
+    expect(types.read('nos.Dict', new Uint8Array(pins[3]!.data))).toEqual({
+      name: 'Ada',
+      tags: ['a', 'b'],
     });
+  });
+
+  it('refuses a value that does not fit its pin type', () => {
+    expect(() =>
+      nodosPresetObject(
+        {
+          ...preset,
+          node: { ...preset.node, pins: [{ name: 'n', type_name: 'uint', data: 'x' }] },
+        },
+        new TypeSchema(),
+      ),
+    ).toThrow(/needs a number/);
   });
 });

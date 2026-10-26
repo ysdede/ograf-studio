@@ -435,6 +435,13 @@ const fieldSchemaInputSchema: z.ZodType = z.lazy(() =>
       label: z.string().optional(),
       description: z.string().optional(),
       fieldType: fieldTypeSchema,
+      nodosType: z
+        .string()
+        .trim()
+        .min(1)
+        .max(256)
+        .regex(/^[A-Za-z_][A-Za-z0-9_.]*$/)
+        .optional(),
       defaultValue: fieldValueSchema.optional(),
       required: z.boolean().optional(),
       exposeToOgraf: z.boolean().optional(),
@@ -1790,6 +1797,13 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('add_data_field'),
+    nodosType: z
+      .string()
+      .trim()
+      .min(1)
+      .max(256)
+      .regex(/^[A-Za-z_][A-Za-z0-9_.]*$/)
+      .optional(),
     defaultTokenId: z.string().nullable().optional(),
     compositionId,
     fieldType: fieldTypeSchema,
@@ -1807,6 +1821,14 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('update_data_field'),
+    nodosType: z
+      .string()
+      .trim()
+      .min(1)
+      .max(256)
+      .regex(/^[A-Za-z_][A-Za-z0-9_.]*$/)
+      .nullable()
+      .optional(),
     defaultTokenId: z.string().nullable().optional(),
     compositionId,
     fieldId: z.string().optional(),

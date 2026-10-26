@@ -1599,6 +1599,11 @@ export interface FieldDefinition {
   required: boolean;
   /** False keeps this field internal to Studio/Rules; omitted means exposed for older sources. */
   exposeToOgraf?: boolean;
+  /**
+   * A Nodos engine type, such as nos.fb.vec4, that this field's Nodos pin has and that set the field's structure;
+   * omitted means the pin's type follows the field's.
+   */
+  nodosType?: string;
   /** Ordered values/labels for select and select-multiple controls. */
   options: FieldOption[];
   /** JSON Schema validation communicated to playout/operator form builders. */
@@ -1622,6 +1627,8 @@ export interface FieldSchemaInput {
   required?: boolean;
   /** Final playout exposure switch; omitted retains the backwards-compatible exposed behavior. */
   exposeToOgraf?: boolean;
+  /** Saved Nodos struct/enum name; its explicit field structure remains portable OGraf data. */
+  nodosType?: string;
   options?: FieldOption[];
   constraints?: FieldConstraints;
   fileExtensions?: string[];

@@ -136,8 +136,26 @@ Only fields exposed through **Data → Expose** become Nodos pins. Omit internal
 and recursively remove internal descendants from object/array public defaults and JSON pin data;
 retain internal descriptor defaults, bindings, animations and Rules inside the OGraf graphic.
 Pin names must not collide with ElectroNode's reserved `URL`, `Width`, `Height`, `FrameRate`,
-`ShowPreview` and `Output` pins. Complex values travel as JSON strings; scalar values use the
-declared scalar pin type. Generated shader fields follow the same exposure choices.
+`ShowPreview` and `Output` pins. Objects and gradients use `nos.Dict`; arrays use `[T]` and
+multi-select fields use `[string]`. Nested arrays use Dict entries named `items`, unwrapped by the
+page. The page receives plain values, not JSON text. Generated shader fields follow the same
+exposure choices. Filter hidden descendants again when incoming native structs supply defaults
+for members that were omitted; those defaults must not replace internal graphic values.
+
+Data's type menu discovers eligible engine structs, tables and enums while Nodos is enabled and
+connected. A choice snapshots its ordinary field schema and stores `nodosType`; the schema remains
+usable offline. Re-select the type to adopt later engine schema changes. Exclude resources, unions,
+dynamic/recursive or oversized shapes. Integer values must be integral and within the native range;
+64-bit integers are limited to JavaScript's safe integer range rather than silently rounded.
+Changing engine, disabling Nodos or disconnecting clears the live catalog; late replies from an
+old engine must not restore it. Existing saved type metadata remains intact.
+
+MCP `add_data_field` and nested field inputs accept a known `nodosType` together with its explicit
+ordinary field schema. `update_data_field` takes these values at the operation's top level;
+`nodosType: null` clears the native assignment, and selecting a plain `fieldType` also clears it
+unless a replacement is supplied. These authoring operations do not fetch engine types or connect
+to Nodos. Preserve metadata through components, sets and standalone `.ogs`; it is not an OGraf
+manifest schema extension or an extra playout field.
 
 Preset identity follows the stable template ID, not its display name. Preserve existing unique
 assignments through rename, untick/reselect and reload; verify duplicate names stay distinct.
@@ -146,8 +164,11 @@ outdated preparation when configuration, selection, document or connection chang
 a completed old build merely because it began while enabled. Already dispatched registrations may finish.
 
 Studio's server makes the preset's `nodos.html` URL absolute, at an immutable version below `/nodos/<preset name>/`
-address, so Nodos must run on the same machine while Studio keeps running. For Nodos 1.4, verify an
-ElectroNode build that forwards data pins through `window.nodos.onData`. OGraf certification
+address, so Nodos must run on the same machine while Studio keeps running. Protocol objects and
+pin serialization come from the vendored Nodos Editor SDK 5.1; Studio owns bounded request IDs,
+timeouts and cancellation so SDK connection failures cannot revive stale work. For Nodos 1.4,
+verify an ElectroNode build that forwards native typed pins through `window.nodos.onData`
+(Process SDK 21.5). OGraf certification
 validates the packaged OGraf graphic; it does not establish Nodos engine or live pin bridge
 compatibility. Report those target checks as unverified
 until exercised in the requested installed versions, including initial playback and pin updates.

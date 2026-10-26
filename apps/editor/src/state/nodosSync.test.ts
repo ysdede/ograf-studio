@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => {
     bridge: store({ connected: true }),
     build: vi.fn(),
     send: vi.fn(),
+    types: vi.fn(),
   };
 });
 vi.mock('./projectStore', () => ({ useProjectStore: mocks.project }));
@@ -52,6 +53,7 @@ vi.mock('./projectSetStore', () => ({ useProjectSetStore: mocks.set }));
 vi.mock('./agentBridge', () => ({
   sendNodosPreset: mocks.send,
   useAgentBridgeStatus: mocks.bridge,
+  requestNodosTypes: mocks.types,
 }));
 vi.mock('./exportPackage', () => ({ buildNodosPreset: mocks.build }));
 
@@ -118,6 +120,7 @@ beforeEach(() => {
   mocks.bridge.reset({ connected: true });
   mocks.build.mockReset().mockResolvedValue(built());
   mocks.send.mockReset().mockResolvedValue({ ok: true, message: 'ok' });
+  mocks.types.mockReset().mockResolvedValue({ ok: true, objects: [], enums: [] });
 });
 afterEach(() => {
   vi.clearAllTimers();

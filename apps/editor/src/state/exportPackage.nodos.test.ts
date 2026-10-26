@@ -187,9 +187,9 @@ describe('Nodos packaging on the current Studio export contract', () => {
     expect(built.preset.node.pins.find((pin) => pin.name === 'Width')?.data).toBe(1280);
     expect(built.preset.node.pins.find((pin) => pin.name === 'Height')?.data).toBe(720);
     expect(built.preset.node.pins.find((pin) => pin.name === 'engineSecret')).toBeUndefined();
-    expect(
-      JSON.parse(String(built.preset.node.pins.find((pin) => pin.name === 'quote')?.data)),
-    ).toEqual({ label: 'Original' });
+    expect(built.preset.node.pins.find((pin) => pin.name === 'quote')?.data).toEqual({
+      label: 'Original',
+    });
     expect(text(built.files.find((file) => file.path === 'nodos.html')!.base64)).not.toContain(
       'engineSecret',
     );
@@ -235,9 +235,9 @@ describe('Nodos packaging on the current Studio export contract', () => {
     finish(thumbnail());
     const result = await building;
     expect(result.preset.node.pins.find((pin) => pin.name === 'Width')?.data).toBe(1280);
-    expect(
-      JSON.parse(String(result.preset.node.pins.find((pin) => pin.name === 'quote')?.data)),
-    ).toEqual({ label: 'Original' });
+    expect(result.preset.node.pins.find((pin) => pin.name === 'quote')?.data).toEqual({
+      label: 'Original',
+    });
     const certified = gates.certify.mock.calls[0]![0] as ExportArtifacts;
     expect(certified.descriptor!.functions![0]!.source).toBe('({state})=>({state})');
     expect(quote.defaultValue).toEqual({ label: 'Edited while exporting', secret: 99 });
@@ -259,9 +259,9 @@ describe('Nodos packaging on the current Studio export contract', () => {
     const main = resolved.compositions.find((item) => item.id === resolved.mainCompositionId)!;
     const result = await buildNodosPreset(resolved, main, options);
     expect(result.preset.node.pins.find((pin) => pin.name === 'FrameRate')?.data).toBe(60);
-    expect(
-      JSON.parse(String(result.preset.node.pins.find((pin) => pin.name === 'quote')?.data)),
-    ).toEqual({ label: 'Shared current value' });
+    expect(result.preset.node.pins.find((pin) => pin.name === 'quote')?.data).toEqual({
+      label: 'Shared current value',
+    });
     expect(result.files.filter((file) => file.path === 'fonts/market.woff2')).toHaveLength(1);
     expect(result.files.filter((file) => file.path === 'assets/logo.png')).toHaveLength(1);
   });
