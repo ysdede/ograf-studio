@@ -59,9 +59,6 @@ __pycache__/
 !.env.example
 !.env.sample
 
-# Ship the reusable agent adapter despite machine-global .agents ignores.
-!/design-kit/templates/project-workspace/.agents/
-!/design-kit/templates/project-workspace/.agents/**
 # Temporary local verification scripts, browser caches and fixtures.
 /.task-temp/
 /.tmp/
