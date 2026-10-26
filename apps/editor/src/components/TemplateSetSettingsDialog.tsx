@@ -24,6 +24,7 @@ import { COMPOSITION_PRESETS, matchesCompositionPreset } from '../panels/composi
 import { CompositionSettings } from '../panels/CompositionSettings';
 import { colorPickerValue } from '../canvas/compositionBackground';
 import { WorkspacePreferences } from './WorkspaceDialogs';
+import { NodosPreferences } from './NodosPreferences';
 import { useCropToolStore } from '../state/cropToolStore';
 import { useMovableDialog } from './useMovableDialog';
 import { ConfigurationDialog } from './ConfigurationDialog';
@@ -43,6 +44,11 @@ const SETTINGS_PAGES = {
       label: 'Plugins',
       keywords:
         'install trust enable disable charts shaders animation packs bundled default provider',
+    },
+    {
+      id: 'nodos',
+      label: 'Nodos',
+      keywords: 'nodos electronode preset node menu engine address',
     },
   ],
   'template-set': [
@@ -360,6 +366,7 @@ function TemplateSetSettingsDialog() {
             className={`template-settings-content${scope === 'template' ? ' template-settings-content--template' : ''}${section === 'plugins' ? ' template-settings-content--plugins' : ''}`}
           >
             {scope === 'studio' && section === 'workspace' ? <WorkspacePreferences /> : null}
+            {scope === 'studio' && section === 'nodos' ? <NodosPreferences /> : null}
             {scope === 'studio' && section === 'plugins' ? (
               <ConfigurationDialog
                 key={pluginRequest.settingsRequestId}
@@ -670,7 +677,9 @@ function TemplateSetSettingsDialog() {
               : scope === 'studio'
                 ? section === 'plugins'
                   ? 'Plugin preferences apply to this Studio user and are saved automatically.'
-                  : 'Workspace preferences are saved automatically.'
+                  : section === 'nodos'
+                    ? 'Nodos preferences apply to this browser and are saved automatically.'
+                    : 'Workspace preferences are saved automatically.'
                 : scope === 'template'
                   ? 'Changes apply immediately. Save the template or set to keep them.'
                   : 'Apply updates the open set. Save the .ogs file to keep changes.'}

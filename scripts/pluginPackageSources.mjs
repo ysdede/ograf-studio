@@ -23,7 +23,10 @@ export async function buildChartPluginSnapshot(versionOverride) {
     entrypoints: [fromRoot('plugins/chartjs/src/entry.ts')],
     target: 'browser',
     format: 'esm',
-    minify: true,
+    // Bun's identifier allocator can choose different short names in fresh build processes.
+    // Exact source bytes are the plugin trust identity, so retain names while still compacting
+    // whitespace and syntax. Archive ordering/dates alone cannot make renamed code reproducible.
+    minify: { whitespace: true, syntax: true, identifiers: false },
   });
   if (!built.success) throw new Error(built.logs.join('\n'));
   const source = await built.outputs[0].text();

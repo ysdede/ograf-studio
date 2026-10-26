@@ -1620,20 +1620,27 @@ export function buildCoordinatedExportArtifactsWithRuntime(
                     },
                   },
                 },
-                allOf: states.map((state) => {
-                  const dataSchema = publicStatePatchSchema(state, packagedTemplates);
-                  return {
-                    type: 'object',
-                    properties: {},
-                    if: {
-                      type: 'object',
-                      properties: { stateId: { type: 'string', const: state.id } },
-                      required: ['stateId'],
-                    },
-                    // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
-                    then: { type: 'object', properties: { data: dataSchema } },
-                  };
-                }),
+                // An admission/dependency lane can have no template states. JSON Schema
+                // requires allOf to be nonempty; its lane selector above still permits only
+                // the current-template guard, and stateful lanes retain their exposure checks.
+                ...(states.length
+                  ? {
+                      allOf: states.map((state) => {
+                        const dataSchema = publicStatePatchSchema(state, packagedTemplates);
+                        return {
+                          type: 'object',
+                          properties: {},
+                          if: {
+                            type: 'object',
+                            properties: { stateId: { type: 'string', const: state.id } },
+                            required: ['stateId'],
+                          },
+                          // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+                          then: { type: 'object', properties: { data: dataSchema } },
+                        };
+                      }),
+                    }
+                  : {}),
               },
             };
           }),

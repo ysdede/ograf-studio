@@ -41,7 +41,7 @@ import {
   assertStudioRendererPluginsAllowed,
   useRendererPluginSettingsStore,
 } from '../state/pluginSettingsStore';
-import { exportProjectAsZip } from '../state/exportPackage';
+import { exportProjectAsZip, type ExportZipResult } from '../state/exportPackage';
 import {
   buildExportArtifacts,
   certifyExportArtifacts,
@@ -1024,14 +1024,11 @@ export function SingleTemplatePreviewExportPanel() {
     void call('goToTime', params, (g) => g.goToTime(params));
   };
 
-  const handleExport = async (snapshot: Project) => {
+  const runExport = async (exportZip: () => Promise<ExportZipResult>) => {
     setIsExporting(true);
     setExportStatus('');
     try {
-      const exportComposition = snapshot.compositions.find(
-        (item) => item.id === snapshot.mainCompositionId,
-      )!;
-      const result = await exportProjectAsZip(snapshot, exportComposition, exportProfile);
+      const result = await exportZip();
       setCompatibility(result.compatibility);
       if (result.saveResult === 'cancelled') {
         setExportStatus('Export cancelled.');
@@ -1048,6 +1045,12 @@ export function SingleTemplatePreviewExportPanel() {
       setIsExporting(false);
     }
   };
+
+  const mainCompositionOf = (snapshot: Project) =>
+    snapshot.compositions.find((item) => item.id === snapshot.mainCompositionId)!;
+
+  const handleExport = (snapshot: Project) =>
+    runExport(() => exportProjectAsZip(snapshot, mainCompositionOf(snapshot), exportProfile));
 
   const handleCompatibilityCheck = async () => {
     setIsCheckingCompatibility(true);

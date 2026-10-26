@@ -212,11 +212,27 @@ describe('timer alarm executable export contract', () => {
       expect(result.mainJs).toContain('"thresholdMs":5000');
       expect(result.mainJs).toContain('"thresholdMs":0');
       expect(result.manifest.customActions?.map((action) => action.id)).toEqual([
+        'transition.patch',
         'transition.take',
         'transition.out',
         'transition.clear',
         'template.action',
       ]);
+      const patch = result.manifest.customActions!.find(
+        (action) => action.id === 'transition.patch',
+      )!;
+      const validatePatch = ajv.compile(patch.schema!);
+      expect(
+        validatePatch({ slotId: 'game', stateId: 'question', data: { remaining: 5000 } }),
+      ).toBe(true);
+      expect(
+        validatePatch({ slotId: 'game', stateId: 'question', data: { remaining: 'bad' } }),
+      ).toBe(false);
+      expect(result.manifest.actionDurations).toContainEqual({
+        type: 'customAction',
+        customActionId: 'transition.patch',
+        duration: 0,
+      });
       const control = result.manifest.customActions!.find(
         (action) => action.id === 'template.action',
       )!;

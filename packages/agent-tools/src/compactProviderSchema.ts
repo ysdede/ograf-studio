@@ -66,6 +66,135 @@ function schemaChildren(value: Record<string, unknown>): Array<{
   return children;
 }
 
+/** Undo costly generated references, retaining annotations and every addressed fragment. */
+function compactNamedDefinitions(root: Record<string, unknown>): void {
+  // Moving an anchor or a nested resource changes reference resolution. The generated provider
+  // schemas do not need those features; leave such documents to the conservative existing pass.
+  const scoped = (node: Record<string, unknown>): boolean =>
+    [...RESOURCE_KEYS].some((key) => Object.hasOwn(node, key)) ||
+    schemaChildren(node).some((child) => scoped(child.schema));
+  if (scoped(root)) return;
+  const encoder = new TextEncoder();
+  const bytes = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
+  const walk = (
+    node: Record<string, unknown>,
+    visit: (schema: Record<string, unknown>) => void,
+  ) => {
+    visit(node);
+    for (const child of schemaChildren(node)) walk(child.schema, visit);
+  };
+  const pointer = (value: unknown): string | undefined => {
+    if (typeof value !== 'string' || !value.startsWith('#/')) return;
+    try {
+      return decodeURIComponent(value.slice(1));
+    } catch {
+      return;
+    }
+  };
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const key of ['definitions', '$defs']) {
+      const definitions = root[key];
+      if (!isRecord(definitions)) continue;
+      const prefix = `/${key}/`;
+      let addressedContainer = false;
+      walk(root, (node) => {
+        if (pointer(node.$ref) === `/${key}`) addressedContainer = true;
+      });
+      if (addressedContainer) continue;
+
+      // Zod can emit multiple names for byte-identical leaves. Sharing the shortest destination
+      // also keeps pointer suffixes valid (e.g. a reference to a definition's /properties/value).
+      const groups = new Map<string, string[]>();
+      for (const [name, definition] of Object.entries(definitions)) {
+        const signature = JSON.stringify(definition);
+        const names = groups.get(signature) ?? [];
+        names.push(name);
+        groups.set(signature, names);
+      }
+      const aliases = new Map<string, string>();
+      for (const names of groups.values()) {
+        names.sort(
+          (a, b) => bytes(`${prefix}${pointerPart(a)}`) - bytes(`${prefix}${pointerPart(b)}`),
+        );
+        for (const alias of names.slice(1)) aliases.set(pointerPart(alias), pointerPart(names[0]!));
+      }
+      if (aliases.size) {
+        changed = true;
+        walk(root, (node) => {
+          const target = pointer(node.$ref);
+          if (!target?.startsWith(prefix)) return;
+          const tail = target.slice(prefix.length),
+            slash = tail.indexOf('/');
+          const name = slash < 0 ? tail : tail.slice(0, slash);
+          const canonical = aliases.get(name);
+          if (canonical === undefined) return;
+          const rewritten = `${prefix}${canonical}${slash < 0 ? '' : tail.slice(slash)}`;
+          node.$ref =
+            `#/${key}/` +
+            rewritten.slice(prefix.length).split('/').map(encodeURIComponent).join('/');
+        });
+        for (const alias of aliases.keys())
+          delete definitions[alias.replace(/~1/g, '/').replace(/~0/g, '~')];
+      }
+
+      type Reference = ReturnType<typeof schemaChildren>[number];
+      const candidates = new Map<
+        string,
+        { definition: unknown; references: Reference[]; keep: boolean }
+      >();
+      for (const [name, definition] of Object.entries(definitions)) {
+        if (typeof definition === 'boolean' || isRecord(definition))
+          candidates.set(name, { definition, references: [], keep: false });
+      }
+      const collect = (node: Record<string, unknown>, reference?: Reference) => {
+        const target = pointer(node.$ref);
+        if (target?.startsWith(prefix)) {
+          const tail = target.slice(prefix.length),
+            slash = tail.indexOf('/');
+          const escaped = slash < 0 ? tail : tail.slice(0, slash);
+          const candidate = candidates.get(escaped.replace(/~1/g, '/').replace(/~0/g, '~'));
+          if (candidate) {
+            if (reference && slash < 0 && Object.keys(node).length === 1)
+              candidate.references.push(reference);
+            else candidate.keep = true;
+          }
+        }
+        for (const child of schemaChildren(node)) collect(child.schema, child);
+      };
+      collect(root);
+      for (const [name, candidate] of candidates) {
+        const { definition, references, keep } = candidate;
+        if (!references.length) continue;
+        // Never expand a directly recursive destination. Other aliases are reconsidered after
+        // each replacement so references newly exposed by a chain cannot become dangling.
+        let recursive = false;
+        if (isRecord(definition))
+          walk(definition, (node) => {
+            const target = pointer(node.$ref),
+              self = prefix + pointerPart(name);
+            if (target === self || target?.startsWith(self + '/')) recursive = true;
+          });
+        if (recursive) continue;
+        // Count UTF-8 bytes, including the named definition when it can be pruned. A constraint
+        // larger than a $ref can still be cheaper inline when it has only one or two consumers.
+        const before =
+          references.reduce((sum, reference) => sum + bytes(reference.schema), 0) +
+          (keep ? 0 : bytes({ [name]: definition }) - 1);
+        if (before <= references.length * bytes(definition)) continue;
+        for (const reference of references)
+          (reference.holder as Record<string | number, unknown>)[reference.key] =
+            structuredClone(definition);
+        if (!keep) delete definitions[name];
+        changed = true;
+        break;
+      }
+      if (!Object.keys(definitions).length) delete root[key];
+    }
+  }
+}
+
 /**
  * Move repeated, byte-identical schemas to the SAME root resource. References retain their base
  * URI; nested ID/anchor/dynamic scopes are deliberately opaque. Never replace a node addressed by
@@ -73,6 +202,8 @@ function schemaChildren(value: Record<string, unknown>): Array<{
  * than merely follow a replacement $ref. Small nodes stay inline when reference overhead costs more.
  */
 function deduplicateSchemas(root: Record<string, unknown>): void {
+  const encoder = new TextEncoder();
+  const wireBytes = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
   const protectedPaths = new Set<string>();
   const findPointers = (node: Record<string, unknown>, path = '') => {
     if (path && [...RESOURCE_KEYS].some((key) => Object.hasOwn(node, key))) return;
@@ -147,6 +278,64 @@ function deduplicateSchemas(root: Record<string, unknown>): void {
             if (required.length) branch.required = required;
             else delete branch.required;
           }
+        }
+      }
+      // Strict object variants can share a property's constraint even if only some variants
+      // declare it: all others reject that key. Keep an empty schema at each original allowed
+      // property so additionalProperties:false keeps exactly the same allowed-key contract.
+      if (
+        schemas.every(
+          (branch) =>
+            branch.additionalProperties === false && !Object.hasOwn(branch, 'patternProperties'),
+        ) &&
+        (node.properties === undefined || isRecord(node.properties))
+      ) {
+        const properties = new Map<
+          string,
+          Array<{ holder: Record<string, unknown>; schema: unknown }>
+        >();
+        for (const branch of schemas) {
+          if (!isRecord(branch.properties)) continue;
+          for (const [name, schema] of Object.entries(branch.properties)) {
+            const entries = properties.get(name) ?? [];
+            entries.push({ holder: branch.properties, schema });
+            properties.set(name, entries);
+          }
+        }
+        const movable = (schema: unknown): boolean =>
+          !isRecord(schema) ||
+          (![...RESOURCE_KEYS].some((key) => Object.hasOwn(schema, key)) &&
+            schemaChildren(schema).every((child) => movable(child.schema)));
+        const saving = ([name, entries]: [
+          string,
+          Array<{ holder: Record<string, unknown>; schema: unknown }>,
+        ]) =>
+          entries.length * (wireBytes(entries[0]!.schema) - 2) -
+          wireBytes({ [name]: entries[0]!.schema });
+        // Pay the shared properties-container overhead with the largest saving first. Later
+        // fields then see its actual marginal cost, making one pass stable on repeated calls.
+        for (const [name, entries] of [...properties].sort((a, b) => saving(b) - saving(a))) {
+          const common = entries[0]!.schema,
+            signature = JSON.stringify(common);
+          const previous = node.properties as Record<string, unknown> | undefined;
+          if (
+            entries.length < 2 ||
+            !movable(common) ||
+            entries.some((entry) => JSON.stringify(entry.schema) !== signature) ||
+            (previous &&
+              Object.hasOwn(previous, name) &&
+              JSON.stringify(previous[name]) !== signature)
+          )
+            continue;
+          const addition =
+            previous === undefined
+              ? wireBytes({ properties: { [name]: common } }) - 1
+              : Object.hasOwn(previous, name)
+                ? 0
+                : wireBytes({ [name]: common }) - (Object.keys(previous).length ? 1 : 2);
+          if (entries.length * (wireBytes(common) - 2) <= addition) continue;
+          node.properties = { ...previous, [name]: common };
+          for (const entry of entries) entry.holder[name] = {};
         }
       }
     }
@@ -320,6 +509,9 @@ export function compactProviderSchema(schema: Record<string, unknown>): Record<s
     compact.$defs = compact.definitions;
     delete compact.definitions;
   }
+  compactNamedDefinitions(compact);
   deduplicateSchemas(compact);
+  // Factoring a repeated parent can turn its child definition into a single-use schema.
+  compactNamedDefinitions(compact);
   return compact;
 }

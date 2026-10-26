@@ -114,8 +114,10 @@ function expectTypedFormSchemas(schema: unknown): void {
     expectTypedFormSchemas(child);
   if (node.items) expectTypedFormSchemas(node.items);
   for (const key of ['if', 'then', 'else']) if (node[key]) expectTypedFormSchemas(node[key]);
-  for (const key of ['allOf', 'anyOf', 'oneOf'])
+  for (const key of ['allOf', 'anyOf', 'oneOf']) {
+    if (node[key]) expect((node[key] as unknown[]).length).toBeGreaterThan(0);
     for (const child of (node[key] ?? []) as unknown[]) expectTypedFormSchemas(child);
+  }
 }
 
 describe('public OGraf field exposure compilation', () => {
@@ -248,6 +250,17 @@ describe('public OGraf field exposure compilation', () => {
     );
     expect(result.projectErrors).toEqual([]);
     expect(result.manifestErrors).toEqual([]);
+    expect(result.valid).toBe(true);
+    expectTypedFormSchemas(result.manifest.schema);
+    for (const action of result.manifest.customActions ?? []) expectTypedFormSchemas(action.schema);
+    const patch = result.manifest.customActions!.find(
+      (action) => action.id === 'transition.patch',
+    )!;
+    const validatePatch = new Ajv2020({ strict: false, allErrors: true }).compile(patch.schema!);
+    expect(validatePatch({ slotId: 'parent', stateId: '', data: {} })).toBe(true);
+    expect(validatePatch({ slotId: 'parent', stateId: 'hidden', data: {} })).toBe(false);
+    expect(validatePatch({ slotId: 'main', stateId: 'hidden', data: {} })).toBe(true);
+    expect(validatePatch({ slotId: 'main', stateId: 'hidden', data: { gain: 7 } })).toBe(false);
     expect(result.transitionDescriptor!.dataDefaults!.slots.main).toMatchObject({
       stateId: null,
       data: { gain: 7 },

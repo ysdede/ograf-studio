@@ -16,10 +16,27 @@ describe('semantic authoring recipes', () => {
     });
 
     expect(composition.layers).toHaveLength(5);
-    expect(composition.dataFields.map((field) => field.key)).toEqual([
-      'story_headline',
-      'story_location',
+    expect(
+      composition.dataFields
+        .filter((field) => !field.generatedShaderParameter)
+        .map((field) => field.key),
+    ).toEqual(['story_headline', 'story_location']);
+    const shaderControls = composition.dataFields.filter((field) => field.generatedShaderParameter);
+    expect(shaderControls.map((field) => field.generatedShaderParameter!.name)).toEqual([
+      'ink',
+      'accent',
+      'strength',
+      'speed',
     ]);
+    for (const field of shaderControls) {
+      expect(field.generatedShaderParameter!.layerId).toBe(result.layers.panel);
+      expect(
+        composition.layers.find((layer) => layer.id === result.layers.panel)!.bindings,
+      ).toContainEqual({
+        fieldId: field.id,
+        targetProperty: `fill.parameters.${field.generatedShaderParameter!.name}`,
+      });
+    }
     expect(composition.layout.timelineFolders[0]).toMatchObject({
       id: result.timelineGroupId,
       name: 'News',
@@ -52,7 +69,9 @@ describe('semantic authoring recipes', () => {
     const panel = composition.layers.find((layer) => layer.id === result.layers.panel)!;
     expect(getLayerTransformAtFrame(panel, start)).toMatchObject({ x: 140, width: 1 });
     expect(getLayerTransformAtFrame(panel, step)).toMatchObject({ x: 140, y: 760 });
-    expect(getLayerTransformAtFrame(panel, end).y).toBeGreaterThan(composition.height);
+    const exitPose = getLayerTransformAtFrame(panel, end);
+    expect(exitPose.x + exitPose.width).toBeLessThan(0);
+    expect(exitPose.y).toBe(760);
     expect(panel.clipChildren).toBe(true);
     expect(
       composition.layers
@@ -62,7 +81,7 @@ describe('semantic authoring recipes', () => {
     expect(panel.animationTracks.width?.find((key) => key.frame === step)?.easing).toBe(
       'cubic-out',
     );
-    expect(panel.animationTracks.y?.find((key) => key.frame === end)?.easing).toBe('cubic-in');
+    expect(panel.animationTracks.x?.find((key) => key.frame === end)?.easing).toBe('cubic-in');
   });
 
   it('preserves directional lockstep translation as the explicit slide style', () => {
@@ -151,11 +170,21 @@ describe('semantic authoring recipes', () => {
     const composition = createProject().compositions[0]!;
     materializeLowerThird(composition);
     materializeLowerThird(composition);
-    expect(composition.dataFields.map((field) => field.key)).toEqual([
-      'headline',
-      'subheadline',
-      'headline_2',
-      'subheadline_2',
-    ]);
+    expect(
+      composition.dataFields
+        .filter((field) => !field.generatedShaderParameter)
+        .map((field) => field.key),
+    ).toEqual(['headline', 'subheadline', 'headline_2', 'subheadline_2']);
+    const shaderControls = composition.dataFields.filter((field) => field.generatedShaderParameter);
+    expect(shaderControls).toHaveLength(8);
+    expect(
+      new Set(shaderControls.map((field) => field.generatedShaderParameter!.layerId)).size,
+    ).toBe(2);
+    expect(new Set(composition.dataFields.map((field) => field.key)).size).toBe(
+      composition.dataFields.length,
+    );
+    expect(new Set(composition.dataFields.map((field) => field.id)).size).toBe(
+      composition.dataFields.length,
+    );
   });
 });

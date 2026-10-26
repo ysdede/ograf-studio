@@ -124,6 +124,43 @@ reproducible when `goToTime()` seeks backward.
 
 ## Export playback review
 
+### Nodos presets
+
+Studio's **Preferences → OGraf Studio → Nodos** keeps ticked templates set as ElectroNode presets
+in a Nodos engine through its Editor API, updating them as edits pause. Studio's server serves each
+template's exact certified OGraf package with `nodos.html`. Each preset wraps one template, not coordinated-set export or a separate MCP export tool. Existing `.ogs` saving, certification and multi-template preview keep their own contracts.
+The page requires a real-time or dual profile and loads public defaults before playing its first
+step. Use effective cropped output dimensions while preserving the authored canvas crop offset.
+
+Only fields exposed through **Data → Expose** become Nodos pins. Omit internal top-level fields
+and recursively remove internal descendants from object/array public defaults and JSON pin data;
+retain internal descriptor defaults, bindings, animations and Rules inside the OGraf graphic.
+Pin names must not collide with ElectroNode's reserved `URL`, `Width`, `Height`, `FrameRate`,
+`ShowPreview` and `Output` pins. Complex values travel as JSON strings; scalar values use the
+declared scalar pin type. Generated shader fields follow the same exposure choices.
+
+Preset identity follows the stable template ID, not its display name. Preserve existing unique
+assignments through rename, untick/reselect and reload; verify duplicate names stay distinct.
+Sync must include effective shared controls/assets of inactive selected templates. Invalidate
+outdated preparation when configuration, selection, document or connection changes; do not publish
+a completed old build merely because it began while enabled. Already dispatched registrations may finish.
+
+Studio's server makes the preset's `nodos.html` URL absolute, at an immutable version below `/nodos/<preset name>/`
+address, so Nodos must run on the same machine while Studio keeps running. For Nodos 1.4, verify an
+ElectroNode build that forwards data pins through `window.nodos.onData`. OGraf certification
+validates the packaged OGraf graphic; it does not establish Nodos engine or live pin bridge
+compatibility. Report those target checks as unverified
+until exercised in the requested installed versions, including initial playback and pin updates.
+Stage files before registration so the engine can fetch them, but keep accepted versions unchanged
+on failure. Keep uncertain registration files during a bounded grace period; a transport timeout
+does not prove the engine rejected the update. The current and previous accepted versions per engine and preset are
+protected; older/uncertain versions have 60 seconds of grace. Admission is bounded to 256 MiB total,
+64 MiB and 4,096 files per package, 128 versions and eight pending updates. Reject excess work instead of evicting
+protected bytes. Failed handshakes must release their stream so later sends can reconnect. Verify
+these cases through the HTTP file route and gRPC protocol, as well as ordinary export certification.
+
+### External renderer checks
+
 Certification checks the generated artifact contract; it cannot prove every editorial control or
 pixel sequence is correct. When asked to test an exported package, use the actual package in the
 requested external renderer. Match the viewer dimensions to the manifest before judging clipping

@@ -56,7 +56,27 @@ describe('materialized broadcast recipes', () => {
   it('keeps field keys unique when one recipe receives repeated requested keys', () => {
     const composition = createComposition();
     materializeTicker(composition, { fieldKeys: { label: 'ticker', text: 'ticker' } });
-    expect(composition.dataFields.map((field) => field.key)).toEqual(['ticker', 'ticker_2']);
+    expect(
+      composition.dataFields
+        .filter((field) => !field.generatedShaderParameter)
+        .map((field) => field.key),
+    ).toEqual(['ticker', 'ticker_2']);
+    const controls = composition.dataFields.filter((field) => field.generatedShaderParameter);
+    expect(controls.map((field) => field.generatedShaderParameter!.name)).toEqual([
+      'ink',
+      'accent',
+      'strength',
+      'speed',
+    ]);
+    for (const field of controls) {
+      const parameter = field.generatedShaderParameter!;
+      expect(
+        composition.layers.find((layer) => layer.id === parameter.layerId)?.bindings,
+      ).toContainEqual({ fieldId: field.id, targetProperty: `fill.parameters.${parameter.name}` });
+    }
+    expect(new Set(composition.dataFields.map((field) => field.key)).size).toBe(
+      composition.dataFields.length,
+    );
   });
 
   it('creates a clean four-field scoreboard using the sports pack', () => {

@@ -369,6 +369,79 @@ use previous/next-frame buttons, or select **First OGraf step**. A successful ex
 choice for the template; cancelling leaves it unchanged. The ZIP includes `<id>_thumb.png` and
 references it in the OGraf manifest's `thumbnails` list.
 
+### Nodos presets
+
+**File → Preferences → OGraf Studio → Nodos** keeps chosen templates of the open document set as presets in a
+Nodos engine. Turn on **Keep Nodos up to date**, enter the engine's address (`localhost:50052` by
+default) and the node menu category (`|` separates sub-categories), and tick the templates to send.
+Studio remembers these choices in this browser. A template must support real-time playback: the
+Nodos page plays it in real time.
+
+Studio's server connects to Nodos as an editor and sets each ticked template as a node preset. The
+preset uses a stable identifier based on the template's ID, so equally named templates remain
+distinct. Renaming a template or unticking and choosing it again keeps its node class; the menu
+entry shows the current template name. Existing unique preset names are retained. Older conflicting
+names are separated; recreate nodes whose former class was shared by multiple templates.
+Picking the preset in the Nodos node menu creates an ElectroNode that shows
+the template at the composition's width, height and frame rate, with one pin per exposed data field.
+A canvas crop sets the output dimensions; it does not change the authored composition or discard the
+crop's position.
+
+Studio sends a ticked template again whenever its edits pause, and every ticked template when it
+connects to Nodos. Nodes made from a template take the new version and restart their ElectroNodes;
+pin values set in Nodos stay. The page shows the result of each template's last update. Unticking a
+template stops its updates and keeps its preset in Nodos. Shared controls and asset-slot changes
+also update chosen inactive templates. Disabling sync, unticking a template, switching documents
+or changing the destination cancels preparation that has not been sent. A registration already
+sent to Nodos may still finish.
+
+Studio's server serves what the ElectroNode loads below its `/nodos/<preset name>/` route:
+the exact certified OGraf package and `nodos.html`, a page that loads the graphic in real time
+with its public data defaults, then plays its first step, on a transparent page background. Studio
+uses an immutable URL for each update. A rejected update leaves accepted files intact. Connection
+timeouts permit a new connection on the next update. Studio
+keeps these files in memory and sends them again when its editor reconnects, so keep it running while Nodos
+plays the template. Studio's server listens only on `127.0.0.1`, so Nodos must run on the same
+machine. In development, run `npm run start:all` so that Studio's server runs beside the editor.
+
+The server retains the current and previous accepted versions for each engine and preset. Older and uncertain registrations
+remain fetchable for a 60-second grace period. Storage is bounded to 256 MiB total, 64 MiB per
+package, 4,096 files per package and 128 versions, with at most eight pending updates. When full, it refuses a new update
+instead of removing protected graphics; wait for old staged versions to expire or reduce package size.
+
+Use **Data → Expose** to choose the fields that become Nodos pins. Each exposed field becomes a
+pin named by its key, labelled with its label and holding its public default. Internal fields
+remain available to the graphic's bindings, animations and Rules; they are omitted from the pins
+and page's initial public data. Object and array defaults also omit internal descendants.
+Changing a pin's value in Nodos updates the graphic through `updateAction`, with the data change
+transition the composition defines.
+
+| Data field                                           | Nodos pin type                     |
+| ---------------------------------------------------- | ---------------------------------- |
+| Text, text area, color, image URL, file path, select | `string`                           |
+| Number, percentage                                   | `double`                           |
+| Integer, duration                                    | `int`                              |
+| Boolean                                              | `bool`                             |
+| Gradient, object, array, select multiple             | `string` holding the value as JSON |
+
+JSON fields start as input pins, so another node can feed them. To drive a template with any Nodos
+type, such as a vector or a tracking value, give the template an object field whose properties match
+the type's JSON, and connect a **Pin2Json** node (`nos.str.Pin2Json`) to that field's pin. Other
+fields start as properties; any pin can be switched between the two in Nodos.
+
+An exposed data field cannot be named `URL`, `Width`, `Height`, `FrameRate`, `ShowPreview` or
+`Output`: every ElectroNode already has pins with those names, and the export asks you to rename
+such a field. Nodos 1.4 needs an ElectroNode build that forwards data pins through the
+`window.nodos.onData` page bridge; a build without that bridge cannot deliver live pin changes.
+
+Sending a preset needs a Nodos engine whose Editor API takes node presets (Editor API 5.1).
+Verify both initial playback and pin changes in your installed Nodos version; OGraf certification
+does not test Nodos or its data bridge.
+
+This wraps one template. Whole-set coordinated OGraf export and Studio's multi-template
+preview remain separate features. It does not replace `.ogs` saving or add a coordinated Nodos
+controller.
+
 For DaVinci Resolve, choose the **Non-real-time** or **Dual** export profile: Resolve loads OGraf
 graphics in non-real-time mode and cannot render a real-time-only package. Enable **Transparent
 output** when the graphic should overlay video; an opaque composition background covers the full

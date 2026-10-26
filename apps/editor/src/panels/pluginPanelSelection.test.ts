@@ -10,6 +10,7 @@ import {
 } from '@ograf-editor/scene-model';
 import { useConfigurationRequestStore } from '../state/configurationRequestStore';
 import { usePaneRequestStore } from '../state/paneRequestStore';
+import { useTemplateSetSettingsStore } from '../state/templateSetSettingsStore';
 import { useProjectStore } from '../state/projectStore';
 import { useRendererPluginSettingsStore } from '../state/pluginSettingsStore';
 import {
@@ -212,10 +213,15 @@ afterEach(() => {
     view: 'templates',
     category: 'animation-presets',
     versionKeys: {},
+    settingsRequestId: 0,
+    settingsSelection: null,
+    settingsVersionKey: undefined,
+    settingsAddRequestId: 0,
   });
   usePaneRequestStore.setState({ request: null, resetRequest: 0 });
+  useTemplateSetSettingsStore.setState({ open: false, scope: 'template-set', section: 'output' });
 });
-describe('plugin shortcuts reveal one shared pane', () => {
+describe('plugin shortcuts route browsing and management to their respective shared UI', () => {
   it('passes explicit plugin identity and reveals the docked templates view', () => {
     useConfigurationRequestStore.getState().open('example.shaders', 'shader-pack');
     expect(useConfigurationRequestStore.getState()).toMatchObject({
@@ -225,26 +231,53 @@ describe('plugin shortcuts reveal one shared pane', () => {
     });
     expect(usePaneRequestStore.getState().request?.pane).toBe('plugins');
   });
-  it('management requests keep targeting the same pane, including repeated clicks', () => {
+  it('management requests reopen Studio plugin preferences without revealing the browser pane', () => {
     useConfigurationRequestStore.getState().open();
-    const first = usePaneRequestStore.getState().request!.id;
+    const first = useConfigurationRequestStore.getState().settingsRequestId;
+    expect(useTemplateSetSettingsStore.getState()).toMatchObject({
+      open: true,
+      scope: 'studio',
+      section: 'plugins',
+    });
+    useTemplateSetSettingsStore.getState().close();
     useConfigurationRequestStore.getState().open();
-    expect(usePaneRequestStore.getState().request).toEqual({ id: first + 1, pane: 'plugins' });
+    expect(usePaneRequestStore.getState().request).toBeNull();
+    expect(useTemplateSetSettingsStore.getState()).toMatchObject({
+      open: true,
+      scope: 'studio',
+      section: 'plugins',
+    });
     expect(useConfigurationRequestStore.getState()).toMatchObject({
-      selection: null,
-      view: 'settings',
+      settingsRequestId: first + 1,
+      settingsSelection: null,
+      view: 'templates',
     });
   });
-  it('keeps the chosen plugin and version when revealing its settings again', () => {
+  it('targets the exact plugin version in settings while preserving the browser selection', () => {
     useConfigurationRequestStore.setState({
       selection: { id: 'example.shaders', kind: 'shader-pack' },
       versionKeys: { 'example.shaders:shader-pack': 'exact-version-key' },
     });
-    useConfigurationRequestStore.getState().open();
+    useConfigurationRequestStore
+      .getState()
+      .openSettings('example.shaders', 'shader-pack', 'exact-version-key');
+    useTemplateSetSettingsStore.getState().close();
+    useConfigurationRequestStore
+      .getState()
+      .openSettings('example.shaders', 'shader-pack', 'exact-version-key');
     expect(useConfigurationRequestStore.getState()).toMatchObject({
       selection: { id: 'example.shaders', kind: 'shader-pack' },
-      view: 'settings',
+      view: 'templates',
       versionKeys: { 'example.shaders:shader-pack': 'exact-version-key' },
+      settingsRequestId: 2,
+      settingsSelection: { id: 'example.shaders', kind: 'shader-pack' },
+      settingsVersionKey: 'exact-version-key',
+    });
+    expect(usePaneRequestStore.getState().request).toBeNull();
+    expect(useTemplateSetSettingsStore.getState()).toMatchObject({
+      open: true,
+      scope: 'studio',
+      section: 'plugins',
     });
   });
 });

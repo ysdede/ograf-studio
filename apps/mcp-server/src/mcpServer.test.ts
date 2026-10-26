@@ -1511,6 +1511,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
     ).compositions[0]!.layers;
     expect(layers.map((layer) => layer.semantics.role)).toEqual([
       'container',
+      'decorative',
       'accent',
       'headline',
       'subheadline',

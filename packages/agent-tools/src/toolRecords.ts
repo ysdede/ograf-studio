@@ -3049,6 +3049,21 @@ export function createOGrafToolRecords(
           },
         },
         editorParity: {
+          nodosPresetExport: {
+            entryPoint: 'File → Preferences → OGraf Studio → Nodos',
+            scope: 'selected-templates-of-open-document',
+            format: 'Nodos node preset set through the Nodos Editor API',
+            profiles: ['realtime', 'dual'],
+            contract:
+              'Studio UI keeps ticked templates set as ElectroNode presets in Nodos and updates them as edits pause; the Studio server serves each exact certified OGraf package with nodos.html. Uses effective cropped output dimensions, real-time playback and public data defaults. Only Data → Expose fields become pins; object/array JSON defaults omit internal descendants while internal descriptor values, bindings and Rules remain inside the graphic. Reserved ElectroNode pin names are rejected for exposed fields. No dedicated MCP Nodos export tool or coordinated Nodos controller.',
+            targetRequirements:
+              'Nodos must run on the same machine as the Studio server, which serves the files while it runs. Nodos needs Editor API 5.1 node presets and an ElectroNode build forwarding data pins through window.nodos.onData. OGraf certification does not verify Nodos engine or live pin changes; test those installed targets separately.',
+            synchronization:
+              'Stable template IDs determine new preset classes; existing unique names survive renames and re-selection. Shared controls/assets invalidate selected inactive templates too. Configuration, selection, document or connection changes cancel stale preparation before publication; already dispatched registrations may finish.',
+            publication:
+              'Files use immutable version URLs. Failed registrations preserve accepted files; uncertain outcomes retain staged files for 60 seconds. Current and previous accepted versions remain protected. Limits: 256 MiB total, 64 MiB/package, 128 versions, eight pending updates. Reject new staging at capacity rather than evict protected graphics. Handshake failures close their stream so later requests reconnect.',
+            informationalOnly: true,
+          },
           dialogWindows: {
             movement:
               'Studio-owned standalone dialogs move within the current browser window by dragging an empty header area. Header buttons and form controls remain interactive. This covers Settings & Preferences, save/export, resource, plugin details, camera, workspace, keyboard shortcuts and import dialogs.',
@@ -3074,7 +3089,7 @@ export function createOGrafToolRecords(
             scopes: {
               studio: {
                 label: 'OGraf Studio',
-                sections: ['workspace'],
+                sections: ['workspace', 'plugins', 'nodos'],
                 changes: 'immediate-user-preferences',
                 storage: 'browser-origin-profile-or-standalone-user-workspace-profile',
                 detail:
@@ -3082,7 +3097,7 @@ export function createOGrafToolRecords(
               },
               'template-set': {
                 label: 'Template Set',
-                sections: ['output', 'timing', 'canvas', 'inheritance'],
+                sections: ['output', 'timing', 'canvas', 'inheritance', 'plugins'],
                 changes: 'staged-until-apply-or-ok',
                 storage: 'template-set-.ogs',
                 detail:
@@ -3096,7 +3111,7 @@ export function createOGrafToolRecords(
               },
               template: {
                 label: 'Template',
-                sections: ['output', 'background', 'canvas', 'guides'],
+                sections: ['output', 'background', 'canvas', 'guides', 'plugins'],
                 changes: 'immediate-undoable-authoring',
                 storage: 'canonical-project-and-composition-in-.ogs',
                 detail:
