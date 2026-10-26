@@ -12,6 +12,9 @@ const SOURCE_PATHS = [
 
 export const STRIPPED_IN_APP_GUIDANCE = [
   '## Full source design-kit workflow',
+  '## Optional project toolkit',
+  'tools/ograf.mjs',
+  'Playwright and Chromium are provisioned',
   'design-kit/',
   'ograf_bootstrap_workspace',
   'For production design-kit submissions',

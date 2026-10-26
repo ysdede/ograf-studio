@@ -16,31 +16,16 @@ replace the tools with raw file editing.
 For numbered canvas references, match each annotation to its rectangle or freehand outline. See
 [area references and operator review](./references/tool-workflows.md#canvas-area-references).
 
-## Full source design-kit workflow
+## Optional project toolkit
 
-When working in the full Studio source checkout or a bound projects workspace, read the
-[source-derived design kit](../../design-kit/README.md),
-[authoring protocol](../../design-kit/AUTHORING_PROTOCOL.md),
-[creative-agent prompt](../../design-kit/CREATIVE_AGENT_PROMPT.md), and
-[output quality workflow](../../design-kit/OUTPUT_QUALITY_WORKFLOW.md) before porting a reference.
-They provide source-grounded fields, Brand Kit/data/motion requirements, operation templates,
-asset checksums, numeric/data checks and separate visual/runtime acceptance gates. Use native
-coordinates and frame values as the numeric authority; full-size visual review remains required.
-For the current backdrop blur and transparent shader-overlay behavior, also read the
-[source effects guide](../../design-kit/UPSTREAM_EFFECTS_GUIDE.md) and its executable example.
-The guide is part of the source kit and is not included in the packaged skill archive.
+When using a bound projects workspace, run its `node tools/ograf.mjs info` entrypoint to locate
+the separately installed toolkit's design guides and creative workflow skills. Native tool
+semantics remain defined by this Studio skill and the actual MCP schemas.
 
-For an external projects root, follow the
-[external projects guide](../../design-kit/EXTERNAL_PROJECTS_GUIDE.md) and
-[workspace bootstrap guide](../../design-kit/PROJECT_WORKSPACE_BOOTSTRAP.md).
-Open these files by their physical source paths printed by the workspace adapter; do not traverse
-outside a confined `skill://` URI. The packaged skill archive does not contain the source kit.
-The full source workflow requires the source checkout and its installed dependencies.
-
-If the server advertises `ograf_bootstrap_workspace`, use it to create an unreviewed starter
-under its configured projects root. Open the returned instructions and change the calling
-agent's working directory to `recommendedCwd`. MCP cannot change the caller's cwd and does not
-switch the live editor's project. Creation does not certify the design or produce native exports.
+If the server advertises `ograf_bootstrap_workspace`, it delegates starter creation to the
+configured external toolkit. Open the returned instructions and use `recommendedCwd` as the
+calling agent's working directory. Starter creation does not certify a design or switch the
+live editor's project.
 
 ## Required workflow
 
@@ -125,10 +110,10 @@ must embed resolved fonts/resources/components. See the [set storage contract](.
 Visual operation previews/proposals, PNG capture/strips, certification, save, and export need a
 connected editor. The editor does **not** have to be visible: the owned headless browser probe
 starts its own editor, MCP and browser, and a creative agent may run it without asking. See
-`design-kit/BROWSER_PROBE.md`; one command through the projects monorepo:
+the separately bound toolkit's `design-kit/BROWSER_PROBE.md`; from a provisioned projects root:
 
 ```text
-node ../ograf-projects/tools/ograf.mjs probe --design <design.json> --certify
+node tools/ograf.mjs probe --design <design.json> --certify
 ```
 
 Playwright and Chromium are provisioned automatically for that runtime. Never ask the operator to
@@ -508,7 +493,7 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
   reset is an undoable agent transaction. Do not manually tear down every layer and field.
 - Never write project JSON or construct a package outside the MCP save/export tools; doing so bypasses certification.
 - If the editor is disconnected, run the owned probe
-  (`node ../ograf-projects/tools/ograf.mjs probe --design <design.json> --certify`): it starts and
+  (`node tools/ograf.mjs probe --design <design.json> --certify`): it starts and
   supervises its own editor, MCP and headless browser. With browser control you may instead open the
   configured Studio URL: the MCP origin for a standalone server, or localhost:5173 for the separate
   Vite development setup.

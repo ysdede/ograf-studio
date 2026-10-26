@@ -226,6 +226,9 @@ function appendStyledText(
 function createTextFlow(content: HTMLElement, element: TextElement): HTMLElement {
   const flow = content.ownerDocument.createElement('span');
   flow.dataset.ografTextFlow = 'true';
+  // Keep the rich-text marker used by runtime consumers while sharing the same flow node
+  // between static runs and animated text.
+  if (element.runs.length > 0) flow.dataset.ografRichTextFlow = 'true';
   flow.style.fontSize = 'inherit';
   flow.style.display = 'block';
   flow.style.width = '100%';

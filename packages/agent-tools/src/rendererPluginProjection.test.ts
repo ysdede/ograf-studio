@@ -94,6 +94,7 @@ function fixture() {
       directory: `C:/ograf-tool-tests/design-workspaces/${name}`,
       designFile: `C:/ograf-tool-tests/design-workspaces/${name}/graphic.design.json`,
       sourceRoot: 'C:/ograf-source',
+      toolkitRoot: 'C:/ograf-toolkit',
       projectsRoot: 'C:/ograf-tool-tests',
       status: 'UNREVIEWED_STARTER' as const,
     }),
@@ -141,9 +142,9 @@ describe('renderer plugin MCP discovery and projections', () => {
       },
       nextCommands: {
         validateFromSource: {
-          cwd: 'C:/ograf-source',
+          cwd: 'C:/ograf-toolkit',
           environment: { OGRAF_PROJECTS_ROOT: 'C:/ograf-tool-tests' },
-          argv: expect.arrayContaining(['scripts/design-kit/cli.ts', 'validate']),
+          argv: expect.arrayContaining(['tools/run-kit.mjs', 'validate']),
         },
       },
     });

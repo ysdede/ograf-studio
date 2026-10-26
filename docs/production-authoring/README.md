@@ -1,21 +1,11 @@
 # Production authoring fork
 
-This integration starts at upstream `dev` commit `bb584b006b3bddd3f5433d46775970b4a34778da` (Studio 0.23.0-rc.1). Our prior 0.22 distribution had independent Git history, so reviewed application and harness changes were ported in separate commits. The original customized snapshot remains available locally; its historical commits and personal projects are not published as ancestors of this branch.
+This fork follows Savas Alkim's upstream dev. Application, native MCP, runtime and regression fixes are kept in focused commits for future upstream review.
 
-## What belongs here
+The separate ograf-toolkit repository owns design-kit contracts, workflow skills, project templates and bootstrap tools. Personal graphics, references and delivery evidence belong in ograf-projects. Native scene authoring works without toolkit installation; the optional workspace bootstrap action delegates to OGRAF_TOOLKIT_ROOT.
 
-Application, MCP and runtime code; the canonical `skills/ograf-authoring` entry point; `design-kit` contracts and guides; source generators and verification tools; bounded regression fixtures with license provenance. Creative designs, raw captures, footage, local server state and private settings belong in an external projects workspace and remain ignored here.
+Install Studio dependencies here. Bind both Studio and toolkit from a projects root using its tools/ograf.mjs bootstrap command. Review source compatibility changes explicitly; preserve historical design targets.
 
-## Work across machines
+Run npm run verify and npm run fork:check for Studio changes. Toolkit has its own test and source-lock checks. Source tests, numeric/data checks, rendered visual/motion review and native certification establish different properties.
 
-Install dependencies in this checkout. From a projects workspace, bind its bootstrap to the actual physical Studio checkout. Read the canonical skill and [external-root guide](../../design-kit/EXTERNAL_PROJECTS_GUIDE.md). Compare the expected source digest deliberately when upgrading; never rewrite historical acceptance records to match a new source.
-
-The full source design-kit workflow requires this checkout. The upstream packaged authoring skill is a separate distribution and cannot substitute for the full source kit.
-
-## Update the fork
-
-Fetch `upstream/dev`, compare the current branch, and integrate on a review branch. Preserve new upstream charts, crop, template sets and plugins when touching shared renderer/model paths. Regenerate source contracts after reviewed schema or source changes; run the affected tests and separate numeric, visual and runtime evidence.
-
-Run `npm run fork:check` before pushing. The guard checks changed committed paths, a 16 MiB per-file ceiling and known credential signatures. It is not a comprehensive security audit. Existing upstream sample assets remain unchanged. The pre-push hook also checks the upstream skill archive against its sources.
-
-See [INTEGRATION.json](INTEGRATION.json) for base identity, dispositions and bounded verification scope. Native smoke artifacts are retained externally; project certification alone does not grant visual or production approval.
+See INTEGRATION.json for the current upstream base and preservation refs. Historical integration records were preserved with the toolkit migration provenance.

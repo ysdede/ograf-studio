@@ -3,24 +3,6 @@
   "server": { "name": "ograf-editor", "version": "0.23.0-rc.1" },
   "tools": [
     {
-      "name": "ograf_bootstrap_workspace",
-      "title": "Bootstrap OGraf design workspace",
-      "description": "Create a source-locked, editable design workspace under a separate configured OGraf projects root. Requires the full source authoring kit. Refuses existing folders. This MCP call cannot change the caller process working directory; use the returned recommendedCwd explicitly.",
-      "inputSchema": {
-        "type": "object",
-        "properties": { "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" } },
-        "required": ["name"],
-        "$schema": "http://json-schema.org/draft-07/schema#"
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false
-      },
-      "execution": { "taskSupport": "forbidden" }
-    },
-    {
       "name": "ograf_get_capabilities",
       "title": "Get OGraf authoring capabilities",
       "description": "Discover section contracts and editor readiness.",
@@ -2891,7 +2873,7 @@
               "items": { "$ref": "#/$defs/2h" },
               "speedPixelsPerSecond": { "type": "number", "minimum": 0, "maximum": 2000 },
               "gap": { "$ref": "#/$defs/j" },
-              "direction": { "enum": ["left", "right"] },
+              "direction": { "enum": ["auto", "ltr", "rtl", "left", "right"] },
               "textDirection": { "enum": ["auto", "ltr", "rtl"] },
               "updatePolicy": { "enum": ["next-appearance", "immediate"] },
               "entryFade": { "$ref": "#/$defs/j" },

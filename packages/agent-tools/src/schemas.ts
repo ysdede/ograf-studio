@@ -198,6 +198,9 @@ export const tickerPatchSchema = z
 const elementPatchSchema = z
   .object({
     ...tickerPatchSchema.shape,
+    // The shared patch targets text as well as tickers. Their direction values differ;
+    // native project validation checks the selected element and reports dry-run errors.
+    direction: z.enum(['auto', 'ltr', 'rtl', 'left', 'right']).optional(),
     crawl: z
       .object({
         speedPixelsPerSecond: z.number().finite().min(0).max(2000).optional(),

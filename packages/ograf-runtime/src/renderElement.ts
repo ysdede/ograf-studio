@@ -492,15 +492,6 @@ export function findFittedFontSize(options: {
       return { fontSize, ratio: fontSize / authored, degenerate: true };
     }
   }
-  // Most live labels and prices already fit at their designed size. Each probe can force
-  // browser layout. Preserve the original 16-step quantization with arithmetic alone when
-  // both bounds fit, including its just-below-authored result at exact decimal boundaries.
-  if (options.mode === 'shrink-to-fit' && authored > floor && options.fits(authored)) {
-    let fitted = floor;
-    for (let iteration = 0; iteration < 16; iteration++) fitted = (fitted + authored) / 2;
-    const fontSize = rounded(fitted);
-    return { fontSize, ratio: fontSize / authored, degenerate: false };
-  }
 
   let upper = Math.max(floor, authored);
   if (options.mode === 'fit-to-width' && options.fits(upper)) {

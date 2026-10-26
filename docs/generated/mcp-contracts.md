@@ -4,13 +4,12 @@
 
 Contract version: 1
 
-Registered tools: 33
+Registered tools: 32
 
 The JSON Schema for every registered tool is in [mcp-contracts.json](./mcp-contracts.json). The schemas come from the registered MCP SDK definitions; redundant constraints and internal reference names are compacted without changing validation. Documentation drift fails `npm run verify`.
 
 | Tool                               | Title                                      | Access    | Inputs                                                                                                                                                                                                                                                                                  |
 | ---------------------------------- | ------------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ograf_bootstrap_workspace`        | Bootstrap OGraf design workspace           | mutation  | `name`                                                                                                                                                                                                                                                                                  |
 | `ograf_get_capabilities`           | Get OGraf authoring capabilities           | read-only | `sections`                                                                                                                                                                                                                                                                              |
 | `ograf_list_sessions`              | List OGraf authoring sessions              | read-only |                                                                                                                                                                                                                                                                                         |
 | `ograf_get_changes`                | Get OGraf revision changes                 | read-only | `sessionId`, `sinceRevision`                                                                                                                                                                                                                                                            |

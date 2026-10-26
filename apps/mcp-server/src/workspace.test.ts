@@ -2,7 +2,6 @@ import {
   mkdir,
   realpath,
   readdir,
-  lstat,
   mkdtemp,
   readFile,
   rm,
@@ -44,57 +43,64 @@ it('opens a saved project into the existing editor as an undoable replacement', 
   }
 });
 
-it('bootstraps a source-locked design workspace without overwriting existing work', async () => {
-  const projectsRoot = await realpath(await mkdtemp(join(tmpdir(), 'ograf-bootstrap-projects-')));
+it('delegates project bootstrap to the configured external toolkit with explicit roots', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'ograf-toolkit-boundary-')));
+  const projectsRoot = join(root, 'projects');
+  const toolkitRoot = join(root, 'toolkit');
+  await mkdir(projectsRoot);
+  await mkdir(join(toolkitRoot, 'tools'), { recursive: true });
   try {
-    const workspace = new AuthoringWorkspace(projectsRoot);
-    const created = await workspace.bootstrapDesignWorkspace('weather-bug');
+    await writeFile(
+      join(toolkitRoot, 'tools/run-kit.mjs'),
+      `
+      import { join } from 'node:path';
+      if (process.argv[2] !== 'init-workspace' || !process.env.OGRAF_STUDIO_SOURCE)
+        throw new Error('Missing bootstrap contract');
+      const directory = join(process.env.OGRAF_PROJECTS_ROOT, 'design-workspaces', process.argv[3]);
+      console.log(JSON.stringify({ directory, designFile: join(directory, 'graphic.design.json') }));
+    `,
+    );
+    const workspace = new AuthoringWorkspace(projectsRoot, toolkitRoot);
+    const created = await workspace.bootstrapDesignWorkspace!('weather-bug');
     expect(created.status).toBe('UNREVIEWED_STARTER');
     expect(created.directory).toBe(join(projectsRoot, 'design-workspaces', 'weather-bug'));
-    expect(created.designFile).toBe(join(created.directory, 'graphic.design.json'));
     expect(created.projectsRoot).toBe(projectsRoot);
-    const design = JSON.parse(await readFile(created.designFile, 'utf8'));
-    expect(design.stage).toBe('starter');
-    expect(design.target.sourceDigest).toMatch(/^[a-f0-9]{64}$/);
-    expect(
-      (await readFile(join(created.directory, 'AGENTS.md'), 'utf8')).replaceAll('\\', '/'),
-    ).toContain('skills/ograf-authoring/SKILL.md');
-    await writeFile(created.designFile, 'keep user changes');
-    await expect(workspace.bootstrapDesignWorkspace('weather-bug')).rejects.toThrow();
-    expect(await readFile(created.designFile, 'utf8')).toBe('keep user changes');
-    await expect(workspace.bootstrapDesignWorkspace('../escape')).rejects.toThrow(/workspace name/);
-    expect(
-      await lstat(join(projectsRoot, 'design-workspaces', 'weather-bug')).then((x) =>
-        x.isDirectory(),
-      ),
-    ).toBe(true);
+    await expect(workspace.bootstrapDesignWorkspace!('../escape')).rejects.toThrow(
+      /workspace name/,
+    );
+    await writeFile(
+      join(toolkitRoot, 'tools/run-kit.mjs'),
+      "console.error('source lock is stale'); process.exit(1);",
+    );
+    await expect(workspace.bootstrapDesignWorkspace!('weather-bug')).rejects.toThrow(
+      /source lock is stale/,
+    );
+    await writeFile(
+      join(toolkitRoot, 'tools/run-kit.mjs'),
+      "console.log(JSON.stringify({directory:'outside',designFile:'outside'}));",
+    );
+    await expect(workspace.bootstrapDesignWorkspace!('weather-bug')).rejects.toThrow(
+      /unexpected workspace location/,
+    );
+    expect(await readdir(projectsRoot)).toEqual([]);
   } finally {
-    await rm(projectsRoot, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
 });
 
-it('refuses a linked design-workspaces root before writing through it', async () => {
-  const projectsRoot = await realpath(await mkdtemp(join(tmpdir(), 'ograf-bootstrap-root-')));
-  const outsideRoot = await realpath(await mkdtemp(join(tmpdir(), 'ograf-bootstrap-outside-')));
+it('reports the optional toolkit binding when it is unavailable', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'ograf-no-toolkit-')));
   try {
-    await symlink(
-      outsideRoot,
-      join(projectsRoot, 'design-workspaces'),
-      process.platform === 'win32' ? 'junction' : 'dir',
-    );
-    const workspace = new AuthoringWorkspace(projectsRoot);
-    await expect(workspace.bootstrapDesignWorkspace('guarded')).rejects.toThrow(/linked directory/);
-    expect(await (await import('node:fs/promises')).readdir(outsideRoot)).toEqual([]);
+    expect(new AuthoringWorkspace(root, '').bootstrapDesignWorkspace).toBeUndefined();
   } finally {
-    await rm(projectsRoot, { recursive: true, force: true });
-    await rm(outsideRoot, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
 });
 
 it('requires a separate projects root instead of creating designs in the source checkout', async () => {
   const sourceRoot = fileURLToPath(new URL('../../../', import.meta.url));
-  const workspace = new AuthoringWorkspace(sourceRoot);
-  await expect(workspace.bootstrapDesignWorkspace('must-not-create')).rejects.toThrow(
+  const workspace = new AuthoringWorkspace(sourceRoot, 'unused-toolkit');
+  await expect(workspace.bootstrapDesignWorkspace!('must-not-create')).rejects.toThrow(
     /separate projects root/,
   );
 });

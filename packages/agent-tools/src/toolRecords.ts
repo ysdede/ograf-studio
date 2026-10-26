@@ -2029,7 +2029,7 @@ export function createOGrafToolRecords(
       {
         title: 'Bootstrap OGraf design workspace',
         description:
-          'Create a source-locked, editable design workspace under a separate configured OGraf projects root. Requires the full source authoring kit. Refuses existing folders. This MCP call cannot change the caller process working directory; use the returned recommendedCwd explicitly.',
+          'Create a source-locked, editable design workspace under a separate configured OGraf projects root. Requires a separately configured OGraf toolkit. Refuses existing folders. This MCP call cannot change the caller process working directory; use the returned recommendedCwd explicitly.',
         inputSchema: {
           name: z
             .string()
@@ -2054,10 +2054,10 @@ export function createOGrafToolRecords(
             recommendedCwd,
             sourceEntrypoints: {
               skill: join(created.sourceRoot, 'skills/ograf-authoring/SKILL.md'),
-              authoringProtocol: join(created.sourceRoot, 'design-kit/AUTHORING_PROTOCOL.md'),
-              creativeAgentPrompt: join(created.sourceRoot, 'design-kit/CREATIVE_AGENT_PROMPT.md'),
+              authoringProtocol: join(created.toolkitRoot, 'design-kit/AUTHORING_PROTOCOL.md'),
+              creativeAgentPrompt: join(created.toolkitRoot, 'design-kit/CREATIVE_AGENT_PROMPT.md'),
               designReviewChecklist: join(
-                created.sourceRoot,
+                created.toolkitRoot,
                 'design-kit/DESIGN_REVIEW_CHECKLIST.md',
               ),
             },
@@ -2065,20 +2065,17 @@ export function createOGrafToolRecords(
               openWorkspace: `Set-Location -LiteralPath '${recommendedCwd.replaceAll("'", "''")}'`,
               inspectBrief: `Get-Content -LiteralPath '${join(recommendedCwd, 'BRIEF.md').replaceAll("'", "''")}'`,
               validateFromSource: {
-                cwd: created.sourceRoot,
-                environment: { OGRAF_PROJECTS_ROOT: created.projectsRoot },
-                argv: [
-                  'node',
-                  '--import',
-                  'tsx',
-                  'scripts/design-kit/cli.ts',
-                  'validate',
-                  created.designFile,
-                ],
+                cwd: created.toolkitRoot,
+                environment: {
+                  OGRAF_PROJECTS_ROOT: created.projectsRoot,
+                  OGRAF_STUDIO_SOURCE: created.sourceRoot,
+                  OGRAF_TOOLKIT_ROOT: created.toolkitRoot,
+                },
+                argv: ['node', 'tools/run-kit.mjs', 'validate', created.designFile],
               },
             },
             cwdNote:
-              'The MCP server cannot change the agent or caller working directory. The caller should switch to recommendedCwd explicitly; source validation commands run from the source repository with OGRAF_PROJECTS_ROOT set to projectsRoot.',
+              'The MCP server cannot change the agent or caller working directory. The caller should switch to recommendedCwd explicitly; validation commands run from the toolkit with explicit Studio and projects bindings.',
           },
           `Created an unreviewed OGraf design workspace at ${created.directory}. Switch the caller to recommendedCwd before authoring.`,
         );

@@ -12,7 +12,6 @@ import { useConfigurationRequestStore } from '../state/configurationRequestStore
 import { usePaneRequestStore } from '../state/paneRequestStore';
 import { useTemplateSetSettingsStore } from '../state/templateSetSettingsStore';
 import { useProjectStore } from '../state/projectStore';
-import { useTemplateSetSettingsStore } from '../state/templateSetSettingsStore';
 import { useRendererPluginSettingsStore } from '../state/pluginSettingsStore';
 import {
   PLUGIN_CATEGORIES,

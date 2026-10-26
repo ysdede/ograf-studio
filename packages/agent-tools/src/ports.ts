@@ -196,6 +196,7 @@ export interface AuthoringWorkspacePort {
     directory: string;
     designFile: string;
     sourceRoot: string;
+    toolkitRoot: string;
     projectsRoot: string;
     status: 'UNREVIEWED_STARTER';
   }>;
