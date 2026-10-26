@@ -16,38 +16,54 @@ afterEach(() => {
   });
 });
 
-function audioFixture(patch: Partial<MediaCue> = {}) {
-  class FakeMedia {
-    src = '';
-    preload = '';
-    loop = false;
-    muted = false;
-    volume = 1;
-    playbackRate = 1;
-    currentTime = 0;
-    duration = 32;
-    readyState = 1;
-    paused = true;
-    dataset: Record<string, string> = {};
-    style: Record<string, string> = {};
-    play = vi.fn(async () => {
-      this.paused = false;
-    });
-    pause = vi.fn(() => {
-      this.paused = true;
-    });
-    removeAttribute = vi.fn();
-    load = vi.fn();
-    remove = vi.fn();
-  }
+function audioFixture(patch: Partial<MediaCue> = {}, foreignRealm = false) {
+  const mediaClass = () =>
+    class {
+      src = '';
+      preload = '';
+      loop = false;
+      muted = false;
+      volume = 1;
+      playbackRate = 1;
+      currentTime = 0;
+      duration = 32;
+      readyState = 1;
+      paused = true;
+      playsInline = false;
+      ownerDocument: unknown = null;
+      dataset: Record<string, string> = {};
+      style: Record<string, string> = {};
+      play = vi.fn(async () => {
+        this.paused = false;
+      });
+      pause = vi.fn(() => {
+        this.paused = true;
+      });
+      removeAttribute = vi.fn();
+      load = vi.fn();
+      remove = vi.fn();
+    };
+  const FakeMedia = mediaClass();
+  const ForeignMedia = mediaClass();
   class FakeVideo extends FakeMedia {}
   Object.defineProperty(globalThis, 'HTMLMediaElement', { configurable: true, value: FakeMedia });
   Object.defineProperty(globalThis, 'HTMLVideoElement', { configurable: true, value: FakeVideo });
-  const created: FakeMedia[] = [];
+  const created: InstanceType<typeof FakeMedia>[] = [];
+  const primaryDocument = {
+    defaultView: { HTMLMediaElement: FakeMedia, HTMLVideoElement: FakeVideo },
+    createElement: () => new FakeMedia(),
+  };
+  const secondaryDocument = {
+    defaultView: { HTMLMediaElement: ForeignMedia, HTMLVideoElement: ForeignMedia },
+    createElement: () => new ForeignMedia(),
+  };
   const host = {
     dataset: {} as Record<string, string>,
-    ownerDocument: { createElement: () => new FakeMedia() },
-    appendChild: (media: FakeMedia) => created.push(media),
+    ownerDocument: foreignRealm ? secondaryDocument : primaryDocument,
+    appendChild: (media: InstanceType<typeof FakeMedia>) => {
+      media.ownerDocument = host.ownerDocument;
+      created.push(media);
+    },
     remove: vi.fn(),
   };
   const cue = createMediaCue({
@@ -70,10 +86,128 @@ function audioFixture(patch: Partial<MediaCue> = {}) {
       mediaCues: [cue],
     } as never,
   );
-  return { runtime, cue, created, host };
+  const adopt = () => {
+    host.ownerDocument =
+      host.ownerDocument === primaryDocument ? secondaryDocument : primaryDocument;
+    for (const media of created) media.ownerDocument = host.ownerDocument;
+  };
+  return { runtime, cue, created, host, adopt };
 }
 
 describe('bounded media cue audio transport', () => {
+  it.each([false, true])(
+    'plays and controls audio across detach and redock (initial foreign realm: %s)',
+    async (foreignRealm) => {
+      const { runtime, created, host, adopt } = audioFixture({}, foreignRealm);
+      await runtime.take('music', 'main', 0);
+      const first = created[0]!;
+      expect(first.play).toHaveBeenCalledOnce();
+      expect(first.paused).toBe(false);
+      expect(first.loop).toBe(true);
+      if (foreignRealm) expect(first).not.toBeInstanceOf(globalThis.HTMLMediaElement);
+
+      // Adoption changes ownerDocument, not the node's original prototype/realm.
+      adopt();
+      expect(first).not.toBeInstanceOf(host.ownerDocument.defaultView.HTMLMediaElement);
+      runtime.setAudio('music', { gain: 0.5, muted: true });
+      expect(first.muted).toBe(true);
+      expect(first.volume).toBe(0);
+      runtime.setAudio('music', { muted: false });
+      expect(first.volume).toBe(0.2);
+      first.currentTime = 4;
+      runtime.pause('music');
+      expect(first.paused).toBe(true);
+      runtime.renderAtTime(10000);
+      runtime.resumeBlocked();
+      expect(first.currentTime).toBe(4);
+      expect(first.play).toHaveBeenCalledOnce();
+      runtime.resume('music');
+      await Promise.resolve();
+      expect(first.play).toHaveBeenCalledTimes(2);
+      expect(first.paused).toBe(false);
+      runtime.renderAtTime(15000);
+      expect(first.currentTime).toBe(5);
+
+      await runtime.restart('music');
+      const second = created[1]!;
+      expect(second.play).toHaveBeenCalledOnce();
+      expect(second.volume).toBe(0.2);
+      expect(first.removeAttribute).toHaveBeenCalledWith('src');
+      expect(first.load).toHaveBeenCalledOnce();
+      expect(first.paused).toBe(true);
+      adopt();
+      runtime.dispose();
+      expect(second.paused).toBe(true);
+      expect(second.removeAttribute).toHaveBeenCalledWith('src');
+      expect(second.load).toHaveBeenCalledOnce();
+      expect(created.every((media) => media.remove.mock.calls.length === 1)).toBe(true);
+    },
+  );
+
+  it('retries blocked foreign-window audio after adoption without resuming a paused cue', async () => {
+    const { runtime, created, host, adopt } = audioFixture({}, true);
+    const create = host.ownerDocument.createElement;
+    host.ownerDocument.createElement = () => {
+      const media = create();
+      media.play.mockRejectedValueOnce(new Error('Autoplay blocked'));
+      return media;
+    };
+    await runtime.take('music', 'main', 0);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(host.dataset.ografMediaCueError).toBe('Autoplay blocked');
+    adopt();
+    runtime.resumeBlocked();
+    await Promise.resolve();
+    expect(created[0]!.play).toHaveBeenCalledTimes(2);
+    expect(created[0]!.paused).toBe(false);
+    expect(host.dataset.ografMediaCueError).toBeUndefined();
+    runtime.pause('music');
+    runtime.resumeBlocked();
+    expect(created[0]!.play).toHaveBeenCalledTimes(2);
+    expect(created[0]!.paused).toBe(true);
+  });
+
+  it('sets inline video playback for clips created in another window', async () => {
+    const { runtime, created, adopt } = audioFixture(
+      {
+        sources: [
+          { id: 'main', name: 'Video', kind: 'clip', mediaType: 'video', src: 'asset:video' },
+        ],
+      },
+      true,
+    );
+    await runtime.take('music', 'main', 0);
+    expect(created[0]!.playsInline).toBe(true);
+    expect(created[0]!.play).toHaveBeenCalledOnce();
+    adopt();
+    runtime.pause('music');
+    expect(created[0]!.paused).toBe(true);
+    runtime.resume('music');
+    expect(created[0]!.paused).toBe(false);
+    runtime.stop('music');
+    expect(created[0]!.load).toHaveBeenCalledOnce();
+  });
+
+  it('does not treat a live-source adapter as a native media clip', async () => {
+    const { runtime, created } = audioFixture(
+      {
+        sources: [{ id: 'main', name: 'Live camera', kind: 'live', tag: 'camera' }],
+      },
+      true,
+    );
+    await runtime.take('music', 'main', 0);
+    runtime.setAudio('music', { gain: 0.5 });
+    runtime.pause('music');
+    runtime.resume('music');
+    runtime.renderAtTime(100);
+    runtime.dispose();
+    expect(created[0]!.play).not.toHaveBeenCalled();
+    expect(created[0]!.pause).not.toHaveBeenCalled();
+    expect(created[0]!.load).not.toHaveBeenCalled();
+    expect(created[0]!.remove).toHaveBeenCalledOnce();
+  });
+
   it('keeps manual music dormant until explicitly started, then loops while the Step is parked', async () => {
     const { runtime, created } = audioFixture();
     runtime.renderAtTime(0);
@@ -178,32 +312,38 @@ describe('bounded media cue audio transport', () => {
     expect(cue.muted).toBe(false);
   });
 
-  it('preserves a crossfade mix during gain changes and releases both players on Stop', async () => {
-    const { runtime, created } = audioFixture({
-      retrigger: 'restart',
-      transition: {
-        type: 'crossfade',
-        durationFrames: 25,
-        audio: 'crossfade',
-        onFailure: 'keep-current',
-      },
-    });
-    await runtime.take('music', 'main', 0);
-    await runtime.take('music', 'main', 1000);
-    runtime.renderAtTime(1250);
-    runtime.setAudio('music', { gain: 0.5 });
-    expect(created[0]!.volume).toBeCloseTo(0.15);
-    expect(created[1]!.volume).toBeCloseTo(0.05);
-    runtime.pause('music');
-    runtime.renderAtTime(6000);
-    runtime.setAudio('music', { muted: true });
-    expect(created.every((media) => media.muted && media.paused)).toBe(true);
-    runtime.setAudio('music', { muted: false });
-    expect(created[0]!.volume).toBeCloseTo(0.15);
-    expect(created[1]!.volume).toBeCloseTo(0.05);
-    runtime.stop('music');
-    expect(created.every((media) => media.remove.mock.calls.length === 1)).toBe(true);
-  });
+  it.each([false, true])(
+    'preserves crossfade mix and Stop cleanup (foreign realm: %s)',
+    async (foreignRealm) => {
+      const { runtime, created } = audioFixture(
+        {
+          retrigger: 'restart',
+          transition: {
+            type: 'crossfade',
+            durationFrames: 25,
+            audio: 'crossfade',
+            onFailure: 'keep-current',
+          },
+        },
+        foreignRealm,
+      );
+      await runtime.take('music', 'main', 0);
+      await runtime.take('music', 'main', 1000);
+      runtime.renderAtTime(1250);
+      runtime.setAudio('music', { gain: 0.5 });
+      expect(created[0]!.volume).toBeCloseTo(0.15);
+      expect(created[1]!.volume).toBeCloseTo(0.05);
+      runtime.pause('music');
+      runtime.renderAtTime(6000);
+      runtime.setAudio('music', { muted: true });
+      expect(created.every((media) => media.muted && media.paused)).toBe(true);
+      runtime.setAudio('music', { muted: false });
+      expect(created[0]!.volume).toBeCloseTo(0.15);
+      expect(created[1]!.volume).toBeCloseTo(0.05);
+      runtime.stop('music');
+      expect(created.every((media) => media.remove.mock.calls.length === 1)).toBe(true);
+    },
+  );
 
   it('restarts sound effects without seeking one-shots on later graphic transitions', async () => {
     const { runtime, created } = audioFixture({ loop: false, retrigger: 'restart' });

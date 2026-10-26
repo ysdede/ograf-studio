@@ -62,6 +62,7 @@ export class MediaCueRuntime {
   readonly #descriptor: CompiledGraphicDescriptor;
   readonly #visualSwitch: MediaCueVisualSwitch | undefined;
   readonly #mounted = new Map<string, MountedCue>();
+  readonly #clipMedia = new WeakSet<HTMLElement>();
   #timestampMs = 0;
 
   constructor(
@@ -118,7 +119,7 @@ export class MediaCueRuntime {
     mounted.pausedAtMs = this.#timestampMs;
     mounted.playRevision++;
     mounted.playPending = false;
-    if (mounted.media instanceof HTMLMediaElement) mounted.media.pause();
+    if (this.#isClipMedia(mounted.media)) mounted.media.pause();
     mounted.outgoing?.pause();
     return true;
   }
@@ -134,7 +135,7 @@ export class MediaCueRuntime {
       mounted.pausedAtMs = null;
     }
     mounted.playbackBlocked = false;
-    if (mounted.media instanceof HTMLMediaElement) this.#attemptPlay(mounted, mounted.media);
+    if (this.#isClipMedia(mounted.media)) this.#attemptPlay(mounted, mounted.media);
     if (mounted.outgoing) {
       const outgoing = mounted.outgoing;
       void outgoing
@@ -205,7 +206,7 @@ export class MediaCueRuntime {
           )
         : 1;
     for (const media of [mounted.media, mounted.outgoing]) {
-      if (!(media instanceof HTMLMediaElement)) continue;
+      if (!this.#isClipMedia(media)) continue;
       media.muted = mounted.cue.muted || mounted.muted;
       media.volume =
         this.#volume(mounted) * (media === mounted.outgoing ? 1 - incomingGain : incomingGain);
@@ -224,7 +225,7 @@ export class MediaCueRuntime {
         !mounted.playbackBlocked ||
         mounted.stopped ||
         mounted.pausedAtMs !== null ||
-        !(mounted.media instanceof HTMLMediaElement)
+        !this.#isClipMedia(mounted.media)
       )
         continue;
       mounted.playbackBlocked = false;
@@ -273,7 +274,7 @@ export class MediaCueRuntime {
     }
 
     const incoming = this.#createMedia(mounted.cue, source);
-    const previous = mounted.media instanceof HTMLMediaElement ? mounted.media : null;
+    const previous = this.#isClipMedia(mounted.media) ? mounted.media : null;
     mounted.activeSourceId = source.id;
     mounted.media = incoming;
     mounted.activationMs = timestampMs;
@@ -287,7 +288,7 @@ export class MediaCueRuntime {
     this.#disposeMedia(mounted.outgoing);
     mounted.outgoing = mounted.transitionStartMs === null ? null : previous;
     if (!mounted.outgoing) this.#disposeMedia(previous);
-    if (incoming instanceof HTMLMediaElement) {
+    if (this.#isClipMedia(incoming)) {
       incoming.muted = mounted.cue.muted || mounted.muted;
       incoming.volume = this.#volume(mounted);
       incoming.playbackRate = mounted.cue.speed;
@@ -338,7 +339,7 @@ export class MediaCueRuntime {
           mounted.transitionStartMs = null;
         }
       }
-      if (!(media instanceof HTMLMediaElement)) continue;
+      if (!this.#isClipMedia(media)) continue;
       if (isOneShotAudio(mounted.cue, authoredSource)) {
         media.volume = Math.min(1, Math.max(0, baseVolume));
         media.playbackRate = mounted.cue.speed;
@@ -426,6 +427,7 @@ export class MediaCueRuntime {
       return live;
     }
     const media = this.#host.ownerDocument.createElement(source.mediaType);
+    this.#clipMedia.add(media);
     media.src = source.src;
     media.preload = 'auto';
     // The media clock keeps whole-clip music looping while the graphic holds on a Step.
@@ -434,7 +436,7 @@ export class MediaCueRuntime {
     media.muted = cue.muted;
     media.volume = cue.muted ? 0 : cue.volume;
     media.playbackRate = cue.speed;
-    if (media instanceof HTMLVideoElement) media.playsInline = true;
+    if (source.mediaType === 'video') (media as HTMLVideoElement).playsInline = true;
     media.dataset.ografMediaCueId = cue.id;
     media.dataset.ografMediaSourceId = source.id;
     media.style.display = 'none';
@@ -442,9 +444,14 @@ export class MediaCueRuntime {
     return media;
   }
 
+  /** Created clip identity survives cross-window adoption; realm constructors do not. */
+  #isClipMedia(media: HTMLElement | null): media is HTMLMediaElement {
+    return media !== null && this.#clipMedia.has(media);
+  }
+
   #disposeMedia(media: HTMLMediaElement | HTMLElement | null): void {
     if (!media) return;
-    if (media instanceof HTMLMediaElement) {
+    if (this.#isClipMedia(media)) {
       media.pause();
       media.removeAttribute('src');
       media.load();
