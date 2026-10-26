@@ -2,6 +2,51 @@
 
 [Back to overview](../README.md) · [AI authoring](AI_AUTHORING.md) · [Development](DEVELOPMENT.md)
 
+## Broadcast recipes
+
+Choose **+ Recipe…** above the canvas for a ready-to-edit graphic. Each starter creates a reusable
+component asset and a linked scene instance. Edit the asset to update its instances, or keep an
+instance change as an override. Colors and materials use the template's Brand Kit; text, effect
+stacks and entrance/exit tracks remain editable.
+
+| Recipe        | What it includes                                                                      |
+| ------------- | ------------------------------------------------------------------------------------- |
+| Lower Third   | Headline and subheadline controls, clipped reveal and coordinated lifecycle motion    |
+| Bug / DOG     | Channel identity control, material panel and compact entrance/exit                    |
+| Ticker        | Native mixed-content ticker, transparent edge fades and safe Next appearance updates  |
+| Scoreboard    | Team names and constrained score controls with rolling text updates                   |
+| Clock / Timer | Live system clock, formats, time zones, 12/24-hour display and automatic/manual input |
+| Countdown     | Native timer with editable five-second and zero alarm Rules                           |
+
+News and Sports starters use the **Roboto Condensed** font seen in Signal Blue, with heavier
+headlines and cleaner numbers. The variable font and its license are embedded in the project,
+so the same typography travels with component assets and exported graphics. Existing custom
+Brand Kit fonts remain authoritative; change the family and weights in the Brand Kit to restyle them.
+
+Default recipes occupy separate areas: scoreboard at the top left, bug and clocks down the right,
+lower third above the bottom ticker. Labels and scores stay aligned inside their full text boxes,
+and text, accents and digit windows travel with their panels. Placement and motion overrides remain
+available for your own layouts.
+
+Each built-in Brand Kit supplies its own animated panel shader: News uses a signal grid, Sports
+uses velocity diagonals, Entertainment uses studio ribbons, and Documentary uses contour lines.
+The surface and accent follow the kit's colors; strength and speed remain editable. New starters
+combine one native background shader with gradient/glow accents. Explicit custom paints and
+edited shader sources remain yours when switching kits.
+
+**Ticker** travels right to left by default. Text layout and travel direction can be changed
+independently. Edit native items in Properties to use images, animations or shaders. **Next
+appearance** preserves each visible item's content and width until it leaves the window; pending
+indicators show queued edits, insertions and removals.
+
+**Clock / Timer** uses the system clock by default. Switch its mode/source in Properties for a timer
+or an external data feed. **Countdown** includes normal Rules for five seconds and zero; edit their
+actions in Rules. Start, Pause, Reset and Restart use the same timer controls as other clock layers.
+
+Recipes require a pausable Step. They create content in the current template. Use **Transitions**
+to add template-set lanes, conflicts or make-room behavior; playback stays in **Preview & Export**
+and **Playout Controls**. Use **Data → Expose** to choose the controls sent to OGraf playout.
+
 ## Plugins
 
 Open **Plugins** from the menu. Its dockable pane starts immediately to the right of the **Timeline** tab. Choose
@@ -323,6 +368,98 @@ Extract the ZIP before opening the `.ogs` source.
 use previous/next-frame buttons, or select **First OGraf step**. A successful export remembers the
 choice for the template; cancelling leaves it unchanged. The ZIP includes `<id>_thumb.png` and
 references it in the OGraf manifest's `thumbnails` list.
+
+### Nodos presets
+
+**File → Preferences → OGraf Studio → Nodos** keeps chosen templates of the open document set as presets in a
+Nodos engine. Turn on **Keep Nodos up to date**, enter the engine's address (`localhost:50052` by
+default) and the node menu category (`|` separates sub-categories), and tick the templates to send.
+Studio remembers these choices in this browser. A template must support real-time playback: the
+Nodos page plays it in real time.
+
+Studio's server connects to Nodos as an editor and sets each ticked template as a node preset. The
+preset uses a stable identifier based on the template's ID, so equally named templates remain
+distinct. Renaming a template or unticking and choosing it again keeps its node class; the menu
+entry shows the current template name. Existing unique preset names are retained. Older conflicting
+names are separated; recreate nodes whose former class was shared by multiple templates.
+Picking the preset in the Nodos node menu creates an ElectroNode that shows
+the template at the composition's width, height and frame rate, with one pin per exposed data field.
+A canvas crop sets the output dimensions; it does not change the authored composition or discard the
+crop's position.
+
+Studio sends a ticked template again whenever its edits pause, and every ticked template when it
+connects to Nodos. Nodes made from a template take the new version and restart their ElectroNodes;
+pin values set in Nodos stay. The page shows the result of each template's last update. Unticking a
+template stops its updates and keeps its preset in Nodos. Shared controls and asset-slot changes
+also update chosen inactive templates. Disabling sync, unticking a template, switching documents
+or changing the destination cancels preparation that has not been sent. A registration already
+sent to Nodos may still finish.
+
+Studio's server serves what the ElectroNode loads below its `/nodos/<preset name>/` route:
+the exact certified OGraf package and `nodos.html`, a page that loads the graphic in real time
+with its public data defaults, then plays its first step, on a transparent page background. Studio
+uses an immutable URL for each update. A rejected update leaves accepted files intact. Connection
+timeouts permit a new connection on the next update. Studio
+keeps these files in memory and sends them again when its editor reconnects, so keep it running while Nodos
+plays the template. Studio's server listens only on `127.0.0.1`, so Nodos must run on the same
+machine. In development, run `npm run start:all` so that Studio's server runs beside the editor.
+
+The server retains the current and previous accepted versions for each engine and preset. Older and uncertain registrations
+remain fetchable for a 60-second grace period. Storage is bounded to 256 MiB total, 64 MiB per
+package, 4,096 files per package and 128 versions, with at most eight pending updates. When full, it refuses a new update
+instead of removing protected graphics; wait for old staged versions to expire or reduce package size.
+
+Use **Data → Expose** to choose the fields that become Nodos pins. Each exposed field becomes a
+pin named by its key, labelled with its label and holding its public default. Internal fields
+remain available to the graphic's bindings, animations and Rules; they are omitted from the pins
+and page's initial public data. Object and array defaults also omit internal descendants.
+Changing a pin's value in Nodos updates the graphic through `updateAction`, with the data change
+transition the composition defines.
+
+| Data field                                           | Nodos pin type                   |
+| ---------------------------------------------------- | -------------------------------- |
+| Text, text area, color, image URL, file path, select | `string`                         |
+| Number, percentage                                   | `double`                         |
+| Integer, duration                                    | `int`                            |
+| Boolean                                              | `bool`                           |
+| Object, gradient                                     | `nos.Dict`                       |
+| Select multiple                                      | `[string]`                       |
+| Array                                                | `[T]` of its items' pin type     |
+| A field of a Nodos type                              | that type, such as `nos.fb.vec4` |
+
+Nodos has no arrays of arrays, so an array of arrays becomes `[nos.Dict]`, each Dict holding one
+inner array as `items`; the page unwraps them before the graphic sees them.
+
+While Studio is connected to Nodos, a field's **Type** list also offers the engine's own types under
+**Nodos types**: its structs, tables and enums whose values a template can hold. Choosing one gives
+the field that type's structure, an object of the type's fields or a select of the enum's values, and
+gives its pin that type, so it connects to other Nodos pins of the type. The structure stays as the
+type has it; choose another type to edit the field again. All pins start as properties; any pin can
+be switched to an input in Nodos.
+
+Saved fields keep their chosen structure even while the engine is disconnected. If the engine's
+definition changes, choose the type again to update that structure. Switching engines or disabling
+the connection clears the discovered type list without changing saved fields. Unsupported resources,
+recursive shapes and oversized arrays are excluded. Integer defaults must fit their native range;
+64-bit integers are limited to JavaScript's safe range. Invalid values are rejected instead of
+being rounded or wrapped.
+
+Studio uses the Nodos Editor SDK's generated protocol and type serializers, with its own request
+timeouts and cancellation handling. This preserves connection recovery and the distinction between
+an explicit engine rejection and an update whose outcome is unknown.
+
+An exposed data field cannot be named `URL`, `Width`, `Height`, `FrameRate`, `ShowPreview` or
+`Output`: every ElectroNode already has pins with those names, and the export asks you to rename
+such a field. Nodos 1.4 needs an ElectroNode build that passes data pins of any Nodos type to the page through
+the `window.nodos.onData` page bridge (Process SDK 21.5).
+
+Sending a preset needs a Nodos engine whose Editor API takes node presets (Editor API 5.1).
+Verify both initial playback and pin changes in your installed Nodos version; OGraf certification
+does not test Nodos or its data bridge.
+
+This wraps one template. Whole-set coordinated OGraf export and Studio's multi-template
+preview remain separate features. It does not replace `.ogs` saving or add a coordinated Nodos
+controller.
 
 For DaVinci Resolve, choose the **Non-real-time** or **Dual** export profile: Resolve loads OGraf
 graphics in non-real-time mode and cannot render a real-time-only package. Enable **Transparent
@@ -811,12 +948,24 @@ the graphic retains internal defaults for its own Rules and animation after load
 
 ### Data connections
 
-Use **Data → Connections** to preview a template from JSON or CSV without changing its OGraf
-field contract. A connection can fetch an HTTP/HTTPS URL with optional polling or use pasted/imported
-JSON/CSV. Map each Studio field to a dot-separated JSON path or CSV column, choose default, empty, or
-keep-last handling for missing values, then select **Refresh now**. Status and failures stay visible
-in the panel. Connections are editor-side preview configuration; exported packages continue to
-receive ordinary GDD data from the playout system.
+Use **Data → Connections** for HTTP/HTTPS JSON or CSV, pasted/imported data, or the built-in
+**Public markets · Coinbase + ECB** source. Map fields to JSON paths or CSV columns, choose how
+missing values are handled, and enable the connection. **Update** selects the editor preview,
+on-air templates in the combined preview, or both. Existing saved connections retain their
+editor-only destination. Configuration and mappings are saved with the template or set.
+
+Enabled connections continue while the pane is closed and during fullscreen preview. Matching
+sources share requests. Status, last refresh and errors remain visible when you reopen the panel;
+**Refresh now** requests an update. Native feed values update the running graphics in place,
+without replaying a lane's update transition. Scrolling and transition timing continue; data Rules
+and configured text-update effects still respond. Paused or transitioning lanes receive the latest
+data when ready. Explicit Update commands retain their authored transition behavior.
+
+The public-market source needs no API key or companion process. It supplies Coinbase USD spot
+quotes and signed 24-hour changes, plus dated daily ECB FX references. Quote observations refresh
+at most every 15 seconds. **Map matching field keys** connects recognized outputs automatically.
+Exports remain standard OGraf: the playout controller supplies GDD updates; Studio's polling is
+not embedded into the exported graphic.
 
 ### Rankings and paged collections
 
@@ -912,7 +1061,7 @@ Lottie animations, image sequences, shapes or shaders. Each item has an explicit
 optional height. Set widths to fit representative content so live updates retain a stable layout.
 
 **Speed px/s** uses pixels per second at every output FPS, including fractional rates.
-**Scroll** defaults to left-to-right travel; **Text direction** separately controls automatic, LTR or
+**Scroll** defaults to right-to-left travel; **Text direction** separately controls automatic, LTR or
 RTL shaping for Arabic, Hebrew and mixed languages. **Entry fade px** and **Exit fade px** make
 content dissolve transparently over the graphics underneath. Their sides follow scrolling
 direction. **Fade softness** adjusts the curve, and **Background** is independent of those fades.
@@ -1168,6 +1317,10 @@ revisions are separate from authoring and template-set revisions.
 
 `load` snapshots the applied definition and current template edits, initially Off. Prepare stages
 resources and data; Take uses the selected state or prepared snapshot; Update changes on-air data.
+An Update with `mode:"in-place"` patches the current graphic without starting a lane transition.
+Omit `mode`, or use `mode:"transition"`, to retain the authored update transition. An optional
+`stateId` guards against updating a different state. This works for the separate live session and
+`target:"preview"`; the preview target accepts Update only, after taking graphics through Studio.
 Out follows the authored route, while Clear removes output immediately. Editing or switching the
 authoring template does not replace this session. Load again to apply changes, or Unload to stop it.
 The session remains alive while Studio is open and is separate from the selected-template preview.
@@ -1245,6 +1398,10 @@ time. In OGraf Devtool, use the complete exported multilane scene: await success
 await the first Play from Off, then check the response and capture ready output. Keep cold first-Play
 measurements separate from warm replay and recheck after state/data changes. Latency depends on
 the template and host; no single timing bound applies to every graphic and GPU.
+The Devtool's detached-element latency check and visibly mounted playback should both be checked;
+a slow command response alone does not establish dropped display frames. Text that already fits
+its box avoids repeated layout measurements while retaining the same fitted size and minimum-size
+behavior. Font loading, shader rendering and final-frame readiness still complete before success.
 
 For real-time batch Play with `skipAnimation:true`, prepared independent lanes in the same
 dependency stage share a final coherent frame and readiness pass outside nested Rules dispatch.
@@ -1257,12 +1414,20 @@ Playout integrations can address individual slots through these OGraf custom act
 | Action                                     | Payload                     | Result                                                                   |
 | ------------------------------------------ | --------------------------- | ------------------------------------------------------------------------ |
 | `transition.take`                          | `{slotId, stateId, data?}`  | Prepare and take a state, or update the active state                     |
+| `transition.patch`                         | `{slotId, stateId?, data}`  | Patch an on-air graphic in place, with an optional active-state guard    |
 | `transition.out`                           | `{slotId}`                  | Animate a slot to Off                                                    |
 | `transition.clear`                         | `{slotId?}`                 | Immediately clear one slot, or all slots if omitted                      |
 | `template.action`                          | `{slotId, actionId, data?}` | Run an authored action or generated timer command on the active template |
 | `loop.pause` / `loop.resume` / `loop.next` | `{slotId, groupId}`         | Control one timed loop group while other graphics continue               |
 
 The package includes an operator guide with the actual slot/state IDs and example payloads.
+External quote feeds should use `transition.patch` to merge changed values into the existing
+graphic. It keeps lane transitions, paused state and continuous animation intact; ordinary data
+Rules and configured text-update effects still run. It rejects Off or leaving graphics. An entering
+graphic can receive a patch without changing its transition deadline. A prepared replacement is
+not retargeted by a patch to the current graphic. Standard `updateAction` and `transition.take`
+continue to use authored update transitions. Scheduled `transition.patch` actions replay during
+non-real-time rendering and backward seeks.
 Shared instances remain mounted between takes. Incoming resources must be ready before they
 replace the current output; newer pending requests replace older pending requests. The current
 transition finishes first. The coordinator plays each layer's authored Start-to-first-Step IN
@@ -1602,8 +1767,8 @@ values and the standard color picker with editable hex for color fields. They up
 preview only. Each fullscreen entry starts with the controls hidden. Right-click the fullscreen
 output to open or reposition the controls at that location; the pane stays within the screen edges.
 Drag the panel header to move it. Clicking outside the panel or pressing **D** outside an editor
-hides the controls. **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit
-Preview toolbar.
+hides the controls. **Exit fullscreen** in the popup header or **Escape** exits fullscreen without
+stopping playback. There is no separate Show/Hide Controls toolbar.
 The panel background and rows are 60% transparent by default; a hovered row is 50% transparent.
 While you change a focused value, its row becomes 80% transparent while keeping focus and
 accepting edits. Every other control and the panel background are completely transparent
@@ -1625,9 +1790,11 @@ there, then use the detached window's **Preview** button. Fullscreen preserves c
 proportions. With focus in Preview, **Left/Right Arrow** visit the template's previous/next Step.
 At a Step boundary they select the previous/next template: moving forward lands on its first Step,
 moving backward on its last Step. **Right Arrow** takes an off-air template to its first Step.
-At the ends of the template set, navigation stops. **Space** retains the native lifecycle behavior,
+At the last template's final Step, Right plays Out; at the first template's first Step, Left returns
+to Start. **Space** retains the native lifecycle behavior,
 including Take Out after the last Step, and **D** toggles the data panel. Text fields keep their
-editing keys. The previous/next template buttons switch templates directly.
+editing keys, and the popup drag handle retains its positioning arrows. Left/right buttons follow
+the same route as the keyboard and describe their next action.
 
 ### Save and export
 
@@ -1657,7 +1824,8 @@ fullscreen, with checkboxes for Boolean values and the standard color picker for
 Changes update the running preview automatically. Right-click the fullscreen output to open or
 reposition the controls at the pointer, with the pane kept within the screen edges. Drag the panel
 header to reposition it. Click outside or press **D** when you are not editing a control to hide the
-panel; **Escape** exits fullscreen. There is no separate Show/Hide Controls and Exit Preview toolbar.
+panel; **Exit fullscreen** in the header or **Escape** exits fullscreen. There is no separate
+Show/Hide Controls toolbar.
 These controls appear only in Studio; they are not included in exported graphics.
 Rows are 60% transparent by default and 50% on hover. A focused row becomes 80% transparent while
 its value is being changed, but remains focused and editable. All other controls and the panel

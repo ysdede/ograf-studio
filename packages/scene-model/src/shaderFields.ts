@@ -104,9 +104,17 @@ function uniqueIdentity(
 function removeUnusedGeneratedFields(composition: Composition): void {
   const used = new Set(composition.layers.flatMap((layer) => layer.bindings.map((b) => b.fieldId)));
   for (const collection of composition.runtimeCollections) used.add(collection.fieldId);
-  composition.dataFields = composition.dataFields.filter(
-    (field) => !field.generatedShaderParameter || used.has(field.id),
+  const removed = new Set(
+    composition.dataFields
+      .filter((field) => field.generatedShaderParameter && !used.has(field.id))
+      .map((field) => field.id),
   );
+  composition.dataFields = composition.dataFields.filter((field) => !removed.has(field.id));
+  // A removed paint/pragma also retires its generated control. Keep unrelated mappings intact,
+  // including invalid imported references that ordinary validation still needs to report.
+  if (removed.size)
+    for (const connection of composition.dataConnections ?? [])
+      connection.mappings = connection.mappings.filter((mapping) => !removed.has(mapping.fieldId));
 }
 
 /** Materialize source-marked parameters as ordinary editable fields and runtime bindings. */

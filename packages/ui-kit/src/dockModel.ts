@@ -9,6 +9,7 @@ export const DOCK_PANE_IDS = [
   'modifiers',
   'data',
   'rules',
+  'functions',
   'export',
   'playout-controls',
   'timeline',
@@ -33,7 +34,7 @@ function migratePane(pane: unknown): unknown {
 }
 
 export function detachedWindowWidth(pane: DockPaneId): number {
-  if (pane === 'rules') return DEFAULT_RULES_UNDOCKED_WIDTH;
+  if (pane === 'rules' || pane === 'functions') return DEFAULT_RULES_UNDOCKED_WIDTH;
   if (pane === 'plugins') return DEFAULT_PLUGINS_UNDOCKED_WIDTH;
   if (isTransitionPane(pane)) return DEFAULT_TRANSITION_LOGIC_UNDOCKED_WIDTH;
   if (pane === 'timeline') return 1100;
@@ -46,7 +47,7 @@ export function initialFloatingWidth(
   workspaceWidth: number,
   otherPaneWidth: number,
 ): number {
-  return pane === 'rules' || pane === 'plugins' || isTransitionPane(pane)
+  return pane === 'rules' || pane === 'functions' || pane === 'plugins' || isTransitionPane(pane)
     ? Math.max(
         240,
         Math.min(
@@ -75,6 +76,7 @@ export const DOCK_PANE_LABELS: Record<DockPaneId, string> = {
   modifiers: 'Modifiers',
   data: 'Data',
   rules: 'Rules',
+  functions: 'Functions',
   export: 'Preview & Export',
   'playout-controls': 'Playout Controls',
   timeline: 'Timeline',
@@ -162,7 +164,7 @@ export function createDefaultDockLayout(): DockLayoutState {
       ],
     },
     floating: [],
-    closed: [],
+    closed: ['functions'],
   };
 }
 
@@ -354,6 +356,7 @@ export function reopenDockPane(
   if (
     pane === 'plugins' ||
     pane === 'modifiers' ||
+    pane === 'functions' ||
     pane === 'playout-controls' ||
     isTransitionPane(pane)
   )
@@ -373,6 +376,12 @@ export function revealDockPane(layout: DockLayoutState, pane: DockPaneId): DockL
       : dockPaneToZone(layout, pane, 'right');
   }
   if (pane === 'scene-tree') return dockPaneToZone(layout, pane, 'right');
+  if (pane === 'functions') {
+    const rulesGroup = findDockGroup(layout, 'rules');
+    return rulesGroup
+      ? dockPaneAdjacentToTab(layout, pane, rulesGroup, 'rules', 'after')
+      : dockPaneToZone(layout, pane, 'right');
+  }
   if (pane === 'playout-controls') {
     const previewGroup = findDockGroup(layout, 'export');
     return previewGroup
@@ -501,7 +510,9 @@ export function parseDockLayout(value: unknown): DockLayoutState {
           ? DEFAULT_TRANSITION_LOGIC_FLOATING_WIDTH
           : rawPane.pane === 'plugins'
             ? DEFAULT_PLUGINS_UNDOCKED_WIDTH
-            : 360,
+            : rawPane.pane === 'functions'
+              ? DEFAULT_RULES_UNDOCKED_WIDTH
+              : 360,
       height: Number.isFinite(rawPane.height) ? Math.max(160, Number(rawPane.height)) : 440,
     });
   }
@@ -519,7 +530,7 @@ export function parseDockLayout(value: unknown): DockLayoutState {
   const defaults = createDefaultDockLayout();
   for (const pane of DOCK_PANE_IDS) {
     if (seen.has(pane)) continue;
-    if (pane === 'playout-controls') {
+    if (pane === 'playout-controls' || pane === 'functions') {
       // Keep existing workspace arrangements intact until the operator opens the new pane.
       closed.push(pane);
       seen.add(pane);

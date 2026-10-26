@@ -119,6 +119,7 @@ export function AddElementToolbar() {
   const addTicker = useProjectStore((s) => s.addTicker);
   const addScoreboard = useProjectStore((s) => s.addScoreboard);
   const addClock = useProjectStore((s) => s.addClock);
+  const addCountdown = useProjectStore((s) => s.addCountdown);
   const addRepeater = useProjectStore((s) => s.addRepeater);
   const alignLayers = useProjectStore((s) => s.alignLayers);
   const distributeLayers = useProjectStore((s) => s.distributeLayers);
@@ -170,8 +171,10 @@ export function AddElementToolbar() {
               ? addScoreboard()
               : recipe === 'clock'
                 ? addClock()
-                : null;
-    if (result) selectMany(Object.values(result.layers));
+                : recipe === 'countdown'
+                  ? addCountdown()
+                  : null;
+    if (result) selectMany([...new Set(Object.values(result.layers))]);
   };
 
   return (
@@ -187,9 +190,10 @@ export function AddElementToolbar() {
         </option>
         <option value="lower-third">Lower Third</option>
         <option value="bug">Bug / DOG</option>
-        <option value="ticker">Ticker / Crawl</option>
+        <option value="ticker">Ticker</option>
         <option value="scoreboard">Scoreboard</option>
-        <option value="clock">Clock</option>
+        <option value="clock">Clock / Timer</option>
+        <option value="countdown">Countdown</option>
       </select>
       {selectedLayerIds.length > 0 && (
         <button

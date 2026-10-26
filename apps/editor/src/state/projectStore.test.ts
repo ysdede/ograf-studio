@@ -408,12 +408,11 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     const crawl = composition.layers.find((layer) => layer.id === ticker.layers.crawl)!;
     expect(crawl.loop).toBeNull();
     expect(crawl.element).toMatchObject({
-      type: 'text',
-      crawl: {
-        speedPixelsPerSecond: 180 * (composition.height / 1080),
-        gap: 72 * (composition.height / 1080),
-        direction: 'right',
-      },
+      type: 'ticker',
+      speedPixelsPerSecond: 150 * (composition.height / 1080),
+      gap: 48 * (composition.height / 1080),
+      direction: 'left',
+      updatePolicy: 'next-appearance',
     });
   });
 });

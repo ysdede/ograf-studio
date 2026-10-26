@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { compileDescriptor } from '@ograf-editor/codegen';
 import {
+  createComposition,
+  createRectangleLayer,
+  createShaderElement,
   type TransitionLogicDefinition,
   transitionLogicAdmissionError,
   planTransitionLogicPlay,
@@ -8,6 +12,7 @@ import type { CoordinatedPlayoutSnapshot } from '@ograf-editor/ograf-types';
 import { createTransitionLogicSession, reduceTransitionLogic } from '@ograf-editor/scene-model';
 import {
   coordinatedCertificationCases,
+  coordinatedCertificationCanvasCounts,
   coordinatedCertificationConflicts,
   coordinatedCertificationStateErrors,
   coordinatedCertificationSuccessErrors,
@@ -15,6 +20,64 @@ import {
   coordinatedCertificationNextTransitionFrame,
   createCoordinatedStartupEvidence,
 } from './coordinatedCertification';
+
+describe('coordinated canvas expectations', () => {
+  function shaderDescriptor() {
+    const rectangle = createRectangleLayer();
+    if (rectangle.element.type !== 'rectangle') throw new Error('Expected rectangle');
+    rectangle.element.fill = createShaderElement();
+    return compileDescriptor(createComposition({ layers: [rectangle] }));
+  }
+  function fixture() {
+    const descriptor = shaderDescriptor();
+    const sharedLayers = [
+      { layerId: descriptor.layers[0]!.id, instanceId: 'headline', sourceLayerId: 'panel' },
+    ];
+    return { descriptor, sharedLayers };
+  }
+  it('counts retained shader assets once for a template containing only their proxies', () => {
+    const template = fixture();
+    const shared = [shaderDescriptor(), shaderDescriptor()];
+    expect(coordinatedCertificationCanvasCounts(template, shared)).toEqual({
+      canvases: 2,
+      shaders: 2,
+    });
+    // Removing a real retained source must still reduce the expected physical canvas count.
+    expect(coordinatedCertificationCanvasCounts(template, shared.slice(0, 1))).toEqual({
+      canvases: 1,
+      shaders: 1,
+    });
+  });
+  it('retains proxy and local shader checks for mixed templates, matching actual runtime allocation', () => {
+    const template = fixture();
+    template.descriptor.layers.push(...shaderDescriptor().layers);
+    expect(
+      coordinatedCertificationCanvasCounts(template, [shaderDescriptor(), shaderDescriptor()]),
+    ).toEqual({ canvases: 4, shaders: 4 });
+  });
+  it('does not classify a template with runtime collection artwork as shared-only', () => {
+    const template = fixture();
+    template.descriptor.collections = [
+      {
+        id: 'rows',
+        name: 'Rows',
+        dataKey: 'rows',
+        prototypeLayers: shaderDescriptor().layers,
+        offsetPerItem: { x: 0, y: 100 },
+        capacity: 3,
+        overflow: 'truncate',
+        itemKeyPath: [],
+        sortPath: [],
+        sortDirection: 'none',
+        pageSize: 3,
+        page: 0,
+      },
+    ];
+    expect(
+      coordinatedCertificationCanvasCounts(template, [shaderDescriptor(), shaderDescriptor()]),
+    ).toEqual({ canvases: 6, shaders: 6 });
+  });
+});
 
 function fixture(): TransitionLogicDefinition {
   return {

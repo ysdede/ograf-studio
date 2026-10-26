@@ -3,10 +3,13 @@ import {
   createDefaultGradient,
   createMediaPaint,
   createRectangleLayer,
+  createLayerKeyframe,
+  createDefaultTransform,
 } from '@ograf-editor/scene-model';
 import { validateProject } from '@ograf-editor/validation';
 import { createNextBinding, nextBindingProperty } from './bindingFieldCreation';
 import { resolveEffectiveElement } from './dataBinding';
+import { bindableProperties } from './dataBinding';
 import { getActiveComposition, useProjectStore } from './projectStore';
 
 function activeComposition() {
@@ -16,6 +19,26 @@ function activeComposition() {
 
 describe('Add Binding field creation', () => {
   beforeEach(() => useProjectStore.getState().newProject());
+  it('seeds geometry from the displayed frame and opacity as a neutral bounded factor', () => {
+    const layer = createRectangleLayer();
+    layer.keyframes = [
+      createLayerKeyframe(0, createDefaultTransform({ x: -100 })),
+      createLayerKeyframe(10, createDefaultTransform({ x: 300 })),
+    ];
+    const targets = bindableProperties(layer.element);
+    layer.bindings = targets
+      .filter((target) => target.value !== 'layer.x')
+      .map((target) => ({ fieldId: 'existing', targetProperty: target.value }));
+    const geometry = createNextBinding(layer, [], 10);
+    expect(geometry?.binding.targetProperty).toBe('layer.x');
+    expect(geometry?.field.defaultValue).toBe(300);
+    layer.bindings = targets
+      .filter((target) => target.value !== 'layer.opacity')
+      .map((target) => ({ fieldId: 'existing', targetProperty: target.value }));
+    const alpha = createNextBinding(layer, [], 0);
+    expect(alpha?.field.defaultValue).toBe(1);
+    expect(alpha?.field.constraints).toEqual({ minimum: 0, maximum: 1 });
+  });
 
   it('creates and binds a text field in one action when the project has no fields', () => {
     const layerId = useProjectStore.getState().addLayer('text');

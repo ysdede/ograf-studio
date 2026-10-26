@@ -64,7 +64,7 @@ describe('local webcam capability discovery', () => {
       imageControls: expect.stringContaining('only image controls advertised'),
       failure: expect.stringContaining('keep the active stream'),
       reset: expect.stringContaining('not a camera factory reset'),
-      persistence: expect.stringContaining('never enter saved .ogs'),
+      persistence: expect.stringContaining('outside projects, .ogs, exports and workspace presets'),
     });
     expect(elements).not.toHaveProperty('canvasLayout');
     expect(editor).not.toHaveProperty('elementSchemas');

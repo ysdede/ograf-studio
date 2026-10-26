@@ -1,5 +1,50 @@
-import type { TransitionLogicDefinition, TransitionLogicState } from '@ograf-editor/scene-model';
-import type { CoordinatedPlayoutSnapshot } from '@ograf-editor/ograf-types';
+import {
+  getElementShaderPaints,
+  type TransitionLogicDefinition,
+  type TransitionLogicState,
+} from '@ograf-editor/scene-model';
+import type {
+  CompiledGraphicDescriptor,
+  CompiledTransitionLogicDescriptor,
+  CoordinatedPlayoutSnapshot,
+} from '@ograf-editor/ograf-types';
+
+/** Match the runtime's shared-only template optimization: its retained sources own every pixel,
+ * so no second invisible proxy canvases are allocated. Mixed scenes still retain their proxies. */
+export function coordinatedCertificationCanvasCounts(
+  template: Pick<
+    CompiledTransitionLogicDescriptor['templates'][number],
+    'descriptor' | 'sharedLayers'
+  >,
+  sharedDescriptors: CompiledGraphicDescriptor[],
+) {
+  const proxies = new Set(template.sharedLayers.map((layer) => layer.layerId));
+  const sharedOnly =
+    !template.descriptor.collections?.length &&
+    template.descriptor.layers.length > 0 &&
+    template.descriptor.layers.every((layer) => proxies.has(layer.id));
+  const descriptors = [...(sharedOnly ? [] : [template.descriptor]), ...sharedDescriptors];
+  let canvases = 0;
+  let shaders = 0;
+  for (const descriptor of descriptors) {
+    const groups = [
+      { layers: descriptor.layers, copies: 1 },
+      ...(descriptor.collections ?? []).map((collection) => ({
+        layers: collection.prototypeLayers,
+        copies: collection.capacity,
+      })),
+    ];
+    for (const { layers, copies } of groups)
+      for (const layer of layers) {
+        const paints = getElementShaderPaints(layer.element).length;
+        shaders += paints * copies;
+        canvases +=
+          (paints + (layer.element.type === 'lottie' && layer.element.animationData ? 1 : 0)) *
+          copies;
+      }
+  }
+  return { canvases, shaders };
+}
 
 /** This Studio-specific gate checks execution success in addition to the OGraf payload validator. */
 export function coordinatedCertificationSuccessErrors(payload: unknown): string[] {

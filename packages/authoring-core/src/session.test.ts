@@ -432,8 +432,8 @@ describe('AuthoringSession', () => {
       recipe: 'lower-third',
       name: 'Election Result',
     });
-    expect(created.project.compositions[0]!.layers).toHaveLength(4);
-    expect(created.summary.generatedIds.filter((entry) => entry.kind === 'layer')).toHaveLength(4);
+    expect(created.project.compositions[0]!.layers).toHaveLength(5);
+    expect(created.summary.generatedIds.filter((entry) => entry.kind === 'layer')).toHaveLength(5);
 
     const headline = created.project.compositions[0]!.layers.find(
       (layer) => layer.semantics.role === 'headline',
@@ -474,10 +474,10 @@ describe('AuthoringSession', () => {
     expect(composition.designSystem.tokens.length).toBeGreaterThan(20);
     expect(
       styled.summary.generatedIds.filter((entry) => entry.kind === 'design-token'),
-    ).toHaveLength(composition.designSystem.tokens.length);
+    ).toHaveLength(0); // The starter already installed Brand Kit tokens; changing packs reuses IDs.
     expect(
       composition.layers.find((layer) => layer.semantics.role === 'headline')?.element,
-    ).toMatchObject({ type: 'text', fontSize: 68, fontWeight: 800 });
+    ).toMatchObject({ type: 'text', fontSize: 68, fontWeight: 900 });
     expect(styled.validation.valid).toBe(true);
   });
 
@@ -501,14 +501,16 @@ describe('AuthoringSession', () => {
     ]);
     expect(
       result.summary.semanticBlocks.every(
-        (block) => Object.keys(block.layers).length > 0 && Object.keys(block.fields).length > 0,
+        (block) =>
+          Object.keys(block.layers).length > 0 &&
+          (block.recipe === 'clock' || Object.keys(block.fields).length > 0),
       ),
     ).toBe(true);
     const ticker = result.summary.semanticBlocks.find((block) => block.recipe === 'ticker')!;
     const crawl = result.project.compositions[0]!.layers.find(
       (layer) => layer.id === ticker.layers.crawl,
     )!;
-    expect(crawl.element.type === 'text' && crawl.element.crawl?.speedPixelsPerSecond).toBe(240);
+    expect(crawl.element.type === 'ticker' && crawl.element.speedPixelsPerSecond).toBe(240);
     expect(result.validation.valid).toBe(true);
   });
 

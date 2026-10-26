@@ -15,13 +15,16 @@ const source = readFileSync(
 const ajv = new Ajv2020({ strict: false });
 const helpers = new Function(
   'validateDataSimple',
-  `${source.replace(/^import[^\n]*\n/, '').replaceAll('export function ', 'function ')}\nreturn { resolveConditionalActionSchema, normalizeConditionalActionData };`,
+  `${source.replace(/^import[^\n]*\n/, '').replaceAll('export function ', 'function ')}\nreturn { resolveConditionalActionSchema, normalizeConditionalActionData, projectOptionalFormSchema, optionalFormFields, setOptionalFormField };`,
 )((schema: object, data: unknown) => {
   const validate = ajv.compile(schema);
   return { errors: validate(data) ? [] : (validate.errors ?? ['Invalid']) };
 }) as {
   resolveConditionalActionSchema(schema: unknown, data: unknown): any;
   normalizeConditionalActionData(schema: unknown, next: any, previous?: any): any;
+  projectOptionalFormSchema(schema: unknown, data: unknown): any;
+  optionalFormFields(schema: unknown, data: unknown): any[];
+  setOptionalFormField(data: unknown, path: string[], included: boolean, schema: unknown): any;
 };
 
 const condition = (key: string, value: string) => ({
@@ -94,6 +97,134 @@ const data = (stateId: string, values: object = {}) => ({
 });
 
 describe('official Devtool conditional form integration', () => {
+  it('keeps sparse optional fields absent until explicitly included, then removes them without null', () => {
+    const schema = {
+      type: 'object',
+      required: ['slotId', 'data'],
+      properties: {
+        slotId: { type: 'string', default: 'crypto' },
+        data: {
+          type: 'object',
+          default: {},
+          properties: {
+            cryptoItems: {
+              type: 'array',
+              items: { type: 'object', properties: { id: { type: 'string' } } },
+            },
+            cryptoStatus: { type: 'string' },
+            options: { type: 'object', properties: { detail: { type: 'string' } } },
+            mode: { type: 'string', gddType: 'select', enum: ['live', 'reference'] },
+          },
+        },
+      },
+    };
+    const data = { slotId: 'crypto', data: {} };
+    const before = structuredClone(schema);
+    expect(helpers.normalizeConditionalActionData(schema, data)).toEqual(data);
+    expect(helpers.projectOptionalFormSchema(schema, data).properties.data.properties).toEqual({});
+    const fields = helpers.optionalFormFields(schema, data);
+    expect(fields.map((field) => field.path.at(-1))).toEqual([
+      'cryptoItems',
+      'cryptoStatus',
+      'options',
+      'mode',
+    ]);
+    expect(fields.every((field) => !field.included)).toBe(true);
+    const status = fields.find((field) => field.path.at(-1) === 'cryptoStatus')!;
+    const included = helpers.setOptionalFormField(data, status.path, true, status.schema);
+    expect(included).toEqual({ slotId: 'crypto', data: { cryptoStatus: '' } });
+    included.data.cryptoStatus = 'LIVE QUOTES';
+    const normalized = helpers.normalizeConditionalActionData(schema, included, data);
+    expect(normalized.data).toEqual({ cryptoStatus: 'LIVE QUOTES' });
+    expect(
+      helpers.projectOptionalFormSchema(schema, normalized).properties.data.properties,
+    ).toEqual({ cryptoStatus: { type: 'string' } });
+    expect(helpers.setOptionalFormField(normalized, status.path, false, status.schema)).toEqual(
+      data,
+    );
+    expect(schema).toEqual(before);
+    expect(ajv.compile(schema)(normalized)).toBe(true);
+  });
+
+  it('preserves required, defaulted and present fields and their strict validators', () => {
+    const schema = {
+      type: 'object',
+      required: ['required'],
+      properties: {
+        required: { type: 'string' },
+        defaulted: { type: 'number', default: 7 },
+        optional: { type: 'string' },
+        nested: {
+          type: 'object',
+          properties: { included: { type: 'string' }, absent: { type: 'boolean' } },
+        },
+        rows: {
+          type: 'array',
+          items: { type: 'object', properties: { value: { type: 'string' } } },
+        },
+      },
+    };
+    const value = {
+      required: 'Keep',
+      optional: 123,
+      nested: { included: 'Child' },
+      rows: [{ value: 'Do not replace' }],
+    };
+    const normalized = helpers.normalizeConditionalActionData(schema, value);
+    expect(normalized).toEqual({ ...value, defaulted: 7 });
+    const projection = helpers.projectOptionalFormSchema(schema, normalized);
+    expect(projection.properties.required).toEqual(schema.properties.required);
+    expect(projection.properties.defaulted).toEqual(schema.properties.defaulted);
+    expect(projection.properties.optional.type).toBe('string');
+    expect(projection.properties.nested.properties).toEqual({ included: { type: 'string' } });
+    expect(projection.properties.rows).toEqual(schema.properties.rows);
+    expect(ajv.compile(projection)(normalized)).toBe(false);
+    expect(
+      helpers
+        .optionalFormFields(schema, normalized)
+        .some((field) => field.path[0] === 'required' || field.path[0] === 'defaulted'),
+    ).toBe(false);
+    expect(
+      helpers.setOptionalFormField(normalized, ['nested', 'absent'], true, { type: 'boolean' })
+        .rows,
+    ).toEqual(value.rows);
+  });
+
+  it('does not add optional object shells or select defaults when changing a conditional guard', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        stateId: { type: 'string', gddType: 'select', enum: ['A', 'B'], default: 'A' },
+        data: { type: 'object', properties: {}, default: {} },
+      },
+      allOf: [
+        {
+          if: condition('stateId', 'B'),
+          then: {
+            properties: {
+              data: {
+                type: 'object',
+                properties: {
+                  object: { type: 'object', properties: {} },
+                  choice: { type: 'string', gddType: 'select', enum: ['first', 'second'] },
+                },
+              },
+            },
+          },
+        },
+      ],
+    };
+    const before = { stateId: 'A', data: {} },
+      after = { stateId: 'B', data: {} };
+    const normalized = helpers.normalizeConditionalActionData(schema, after, before);
+    expect(normalized).toEqual(after);
+    const resolved = helpers.resolveConditionalActionSchema(schema, normalized);
+    expect(
+      helpers.projectOptionalFormSchema(resolved, normalized).properties.data.properties,
+    ).toEqual({});
+    expect(helpers.normalizeConditionalActionData(schema, normalized)).toBe(normalized);
+  });
+
   it('projects nested main-form data at the selected state path', () => {
     const a = helpers.resolveConditionalActionSchema(mainSchema(), data('A'));
     const b = helpers.resolveConditionalActionSchema(mainSchema(), data('B'));

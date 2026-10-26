@@ -91,6 +91,12 @@ video and **Create Playback Cue** on audio create cues without Timeline rows or 
 version 1 hook; manifests declare `ZeroDensityHTML >= 1.0`. Remote URLs require public internet/CORS.
 Media Cues are real-time-only in the initial profile, so use realtime certification/export.
 
+Verify audio in embedded, fullscreen and detached previews, including clips first triggered after
+detaching and clips moved back into the editor. Check advancing `currentTime`, volume/mute,
+pause/resume, one-shot completion and resource release on Out. Keep browser autoplay restrictions
+and explicit playback gestures intact. Runtime-owned audio/video players must retain their type
+through document adoption; do not use another window's DOM constructor as the only type check.
+
 Studio can supply muted webcam video for a live tag on the canvas and in OGraf Preview. Start it
 explicitly beside the tag in Media fill or Media Cue controls; permission, device choice, settings
 and frames stay local and never enter `.ogs` or exported packages. Canvas Layout also offers an editor-only

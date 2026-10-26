@@ -7,7 +7,7 @@ import {
   createTickerElement,
   type Element,
 } from '@ograf-editor/scene-model';
-import type { ElementContentRenderOptions } from './renderElement';
+import { renderElementContent, type ElementContentRenderOptions } from './renderElement';
 import {
   disposeTicker,
   mirrorTickerTransport,
@@ -214,6 +214,49 @@ const offsetOf = (host: MockNode) => Number(datasetOf(host).ografTickerOffset);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('native ticker mounted rendering', () => {
+  it('renders colored quote runs as one atomic single-line ticker item', async () => {
+    const { host, native, options } = setup();
+    vi.stubGlobal('document', host.ownerDocument);
+    native.render.mockImplementation((target, element, itemOptions) => {
+      renderElementContent(target, element, 0, itemOptions);
+    });
+    const element = createTickerElement({
+      updatePolicy: 'immediate',
+      items: [
+        {
+          id: 'btc',
+          width: 490,
+          height: 52,
+          element: createTextElement({
+            content: 'BTC  80,000  +2.00%',
+            fontSize: 30,
+            autoFit: 'fixed',
+            verticalAlign: 'middle',
+            runs: [
+              { text: 'BTC  ', color: '#081521' },
+              { text: '80,000  ', color: '#081521' },
+              { text: '+2.00%', color: '#08734d' },
+            ],
+          }),
+        },
+      ],
+    });
+    mountTicker(html(host), element, options, native);
+    await waitForTickersReady(html(host));
+    const flows = host.querySelectorAll('[data-ograf-rich-text-flow="true"]');
+    expect(flows.length).toBeGreaterThan(0);
+    for (const flow of flows) {
+      expect(flow.parentElement!.children).toHaveLength(1);
+      expect(flow.children.map((run) => run.textContent).join('')).toBe('BTC  80,000  +2.00%');
+      expect(flow.children.map((run) => run.style.color)).toEqual([
+        '#081521',
+        '#081521',
+        '#08734d',
+      ]);
+      expect(flow.parentElement!.style.justifyContent).toBe('center');
+    }
+    disposeTicker(html(host));
+  });
   it.each([24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60])(
     'samples fractional movement and reverse seeks exactly at %s FPS',
     (frameRate) => {

@@ -1,7 +1,9 @@
 import { applyLayerEffectsFilter } from './effectCompositing';
+import { resolveLayerBindingTransform } from './runtimeBindings';
 import { refreshBackdropClip } from './backdropEffectRendering';
 import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
 import {
+  layerTransformBindingChannel,
   clipPathForParentBounds,
   cubicBezierProgress,
   EFFECT_ANIMATION_PROPERTIES,
@@ -49,6 +51,8 @@ export interface CompiledLayerVisualState {
   textFit?: ModifierTextFit;
   crop?: LayerCrop;
   transform: LayerTransform;
+  /** Unbound sampled pose retained only for live data overrides during direct lifecycle fades. */
+  bindingBaseTransform?: LayerTransform;
   effects: LayerEffects;
   paintTracks: LayerAnimationTracks;
   paintFrame: number;
@@ -118,14 +122,30 @@ export function interpolateCompiledLayerVisualState(
   data: Record<string, unknown> = {},
 ): CompiledLayerVisualState {
   const clampedProgress = Math.min(1, Math.max(0, progress));
-  const transform = { ...source.transform };
+  const liveBindings =
+    source.bindingBaseTransform !== undefined || target.bindingBaseTransform !== undefined;
+  const fromTransform = liveBindings
+    ? (source.bindingBaseTransform ?? source.transform)
+    : source.transform;
+  const toTransform = liveBindings
+    ? (target.bindingBaseTransform ?? target.transform)
+    : target.transform;
+  const transform = { ...fromTransform };
   for (const property of TRANSFORM_ANIMATION_PROPERTIES) {
     const eased = incomingProgress(layer, property, targetFrame, clampedProgress);
-    transform[property] = interpolate(
-      source.transform[property],
-      target.transform[property],
-      eased,
-    );
+    transform[property] = interpolate(fromTransform[property], toTransform[property], eased);
+  }
+  const bindingBaseTransform = liveBindings ? { ...transform } : undefined;
+  if (liveBindings) {
+    Object.assign(transform, resolveLayerBindingTransform(layer, data, transform));
+    const rules = visualRuleLayerModifiers(layer, data);
+    if (rules) {
+      Object.assign(transform, applyLayerRuleGeometry(transform, rules));
+      transform.x += rules.offsetX;
+      transform.y += rules.offsetY;
+      transform.rotation += rules.rotation;
+      transform.opacity *= rules.opacity;
+    }
   }
 
   let effects = { ...source.effects };
@@ -171,7 +191,16 @@ export function interpolateCompiledLayerVisualState(
   }
 
   return {
-    transform,
+    transform:
+      liveBindings && layer.lighting
+        ? applyPatternLighting(
+            layer.lighting.definition.lighting,
+            layer.lighting,
+            transform,
+            effects,
+          ).transform
+        : transform,
+    ...(bindingBaseTransform ? { bindingBaseTransform } : {}),
     effects,
     ...(layer.modifiers?.length
       ? {
@@ -319,7 +348,14 @@ export function sampleCompiledLayerVisualState(
     ];
   }
 
-  // Rule offsets sit on top of the animated pose, so an interactive change composes with animation.
+  const bindingBaseTransform = (layer.bindings ?? (layer.binding ? [layer.binding] : [])).some(
+    (binding) => layerTransformBindingChannel(binding.targetProperty),
+  )
+    ? { ...transform }
+    : undefined;
+  if (bindingBaseTransform)
+    Object.assign(transform, resolveLayerBindingTransform(layer, data, transform));
+  // Rule offsets sit on top of the data-bound animated pose.
   const modifiers = options.skipRulePose ? null : visualRuleLayerModifiers(layer, data);
   if (modifiers) {
     Object.assign(transform, applyLayerRuleGeometry(transform, modifiers));
@@ -342,6 +378,7 @@ export function sampleCompiledLayerVisualState(
     : { transform, effects };
   return {
     ...lit,
+    ...(bindingBaseTransform ? { bindingBaseTransform } : {}),
     ...(layer.modifiers?.length
       ? {
           modifiers: sampleLayerModifiers(layer, (property, fallback) => {

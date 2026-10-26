@@ -73,11 +73,38 @@ external data, instance isolation and export verification.
   `custom-action` when the custom action whose public `actionId` is in `eventId` runs.
 - Data rules that use `changed`, `increased`, or `decreased` are events too.
 
+### Keyboard interaction
+
+Choose **When → Keyboard → Key pressed** (`key-down`) or **Key released** (`key-up`). Enter a
+key or use **Record**, then choose Ctrl, Alt, Shift or Meta when needed. Modifiers match exactly;
+letters ignore case. Space/Spacebar/literal space and Esc/Escape are aliases. Recording handles
+only its focused button, keeps the release out of playback, and Escape cancels recording.
+
+MCP rules use `keyboard:{key:"Enter",ctrl:true}` alongside the ordinary conditions and actions.
+For example, `trigger:"key-down", keyboard:{key:"k"}` can invoke a custom action, change a data
+field or run a lane Take. A permanent on-air controller graphic can own keys for other lanes.
+Existing object/group targets, guards, `delayFrames` and transition timing still apply.
+
+Key pressed runs once per physical press by default. Set `repeat:true` (Studio's **Repeat while
+held**) for operating-system repeats. Key released ignores repeat. Every enabled matching rule
+on the active on-air output can run; avoid unintended duplicate shortcuts across templates.
+
+Focus the real-time preview to use keys. Typing, text composition, native form controls, modal
+dialogs and the shortcut recorder never trigger graphic Rules. Matching authored keys take
+priority over Studio's Space/Left/Right/D navigation, including when a guard prevents the action
+or repeat is disabled. Escape remains Studio's preview exit; use another key for an in-Studio
+pause command. Sync editor/preview keeps its editor Timeline controls.
+
+Standalone and coordinated exports listen on their focused graphic host. Click or Tab into the
+graphic first; they do not install global browser hotkeys or intercept another graphic's input.
+Only keys delivered by the browser can be used. Keyboard input is real-time interaction; for
+remote or deterministic playout, expose the same behavior through an ordinary custom action.
+
 Event results persist until a later rule replaces them. When a state rule starts matching, it takes
 back the properties and visibility an earlier event set on the same targets. `delayFrames` delays
 an event rule's actions. Playout triggers, delays and transitions replay deterministically in
 non-real-time schedules; use a custom action for a remote or deterministic trigger instead of
-pointer input.
+pointer or keyboard input.
 
 ## Actions
 

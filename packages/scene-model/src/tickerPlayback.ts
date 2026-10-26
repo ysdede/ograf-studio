@@ -494,7 +494,12 @@ export function sampleTickerPlayback(
     return {
       ...pass,
       x,
-      worldX: x - translation,
+      // Derive the invariant position directly: subtracting sampled travel again introduces
+      // floating-point drift and rewrites every cell's CSS left on otherwise unchanged frames.
+      worldX:
+        core.element.direction === 'right'
+          ? -pass.entry - pass.item.width
+          : core.width + pass.entry,
       width: pass.item.width,
       entered: pass.entry <= travel,
     };

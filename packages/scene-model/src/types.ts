@@ -792,6 +792,10 @@ export type VisualRuleTrigger =
   | 'pointer-down'
   /** It was released after pressing on the layer, even if the pointer moved off it. */
   | 'pointer-up'
+  /** A semantic keyboard key was pressed in interactive realtime playback. */
+  | 'key-down'
+  /** A semantic keyboard key was released in interactive realtime playback. */
+  | 'key-up'
   /** The graphic reached its first step from the Start state. */
   | 'play'
   /** A step was reached; `eventId` names the step keyframe, empty means any step. */
@@ -809,6 +813,26 @@ export interface TimerAlarmTrigger {
   /** Threshold in milliseconds, inclusive from zero through MAX_TIMER_VALUE_MS. */
   thresholdMs: number;
   direction: 'up' | 'down';
+}
+
+/** DOM event.key semantics, with exact modifier matching and opt-in key-down repeats. */
+export interface VisualRuleKeyboardTrigger {
+  key: string;
+  ctrl?: boolean;
+  alt?: boolean;
+  shift?: boolean;
+  meta?: boolean;
+  repeat?: boolean;
+}
+
+export interface VisualRuleKeyboardInput {
+  key: string;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+  metaKey?: boolean;
+  repeat?: boolean;
+  isComposing?: boolean;
 }
 
 export type VisualRuleMatch = 'all' | 'any';
@@ -907,6 +931,8 @@ export interface LayerVisualRule extends VisualRuleCondition {
   trigger?: VisualRuleTrigger;
   /** Required for timer-alarm; its source remains stable when the rule owner changes. */
   timerAlarm?: TimerAlarmTrigger;
+  /** Required for key-down/key-up. Browser input is realtime only. */
+  keyboard?: VisualRuleKeyboardTrigger;
   conditions?: VisualRuleCondition[];
   /** How the conditions combine; absent means `all`. */
   match?: VisualRuleMatch;
@@ -1159,6 +1185,7 @@ export type DesignTokenType = 'color' | 'number' | 'text' | 'font-family' | 'fon
 export type DesignTokenValue = string | number;
 export type DesignTokenTargetProperty =
   | EffectParameterProperty
+  | ShaderAnimationProperty
   | 'fill'
   | `fill.stops[${number}].color`
   | 'dropShadowColor'
@@ -1579,6 +1606,11 @@ export interface FieldDefinition {
   required: boolean;
   /** False keeps this field internal to Studio/Rules; omitted means exposed for older sources. */
   exposeToOgraf?: boolean;
+  /**
+   * A Nodos engine type, such as nos.fb.vec4, that this field's Nodos pin has and that set the field's structure;
+   * omitted means the pin's type follows the field's.
+   */
+  nodosType?: string;
   /** Ordered values/labels for select and select-multiple controls. */
   options: FieldOption[];
   /** JSON Schema validation communicated to playout/operator form builders. */
@@ -1602,6 +1634,8 @@ export interface FieldSchemaInput {
   required?: boolean;
   /** Final playout exposure switch; omitted retains the backwards-compatible exposed behavior. */
   exposeToOgraf?: boolean;
+  /** Saved Nodos struct/enum name; its explicit field structure remains portable OGraf data. */
+  nodosType?: string;
   options?: FieldOption[];
   constraints?: FieldConstraints;
   fileExtensions?: string[];
@@ -1636,12 +1670,15 @@ export interface DataConnectionMapping {
   sourcePath: string;
 }
 
-/** Editor-side preview connector; exported OGraf still receives ordinary GDD data. */
+/** Studio preview connector; exported OGraf still receives ordinary GDD data. */
 export interface DataConnectionDefinition {
   id: string;
   name: string;
   format: 'json' | 'csv';
-  source: 'url' | 'embedded';
+  source: 'url' | 'embedded' | 'public-markets';
+  /** Omission retains legacy editor-only routing. */
+  target?: 'editor-preview' | 'coordinated-preview' | 'both';
+  publicMarkets?: { symbols: string[] };
   url: string;
   embeddedText: string;
   refreshMs: number;
@@ -1716,6 +1753,61 @@ export interface CustomActionDefinition {
   actionId: string;
   name: string;
   description: string;
+}
+
+export type LogicJsonValue =
+  null | boolean | number | string | LogicJsonValue[] | { [key: string]: LogicJsonValue };
+
+export interface LogicFunctionEvent {
+  type: 'load' | 'play' | 'out' | 'data' | 'blur' | 'focus' | 'tick' | 'custom-action';
+  actionId?: string;
+  payload?: LogicJsonValue;
+  changed?: Record<string, LogicJsonValue>;
+}
+export interface LogicFunctionContext {
+  state: LogicJsonValue;
+  data: Record<string, LogicJsonValue>;
+  event: LogicFunctionEvent;
+  nowMs: number;
+  /** Latest authored composition pixels, present only when the function opts into mouse input. */
+  pointer?: { x: number; y: number } | null;
+}
+export interface LogicFunctionResult {
+  state?: LogicJsonValue;
+  data?: Record<string, LogicJsonValue>;
+  actions?: Array<{ name: string; payload?: LogicJsonValue }>;
+  media?: Array<{
+    name: string;
+    command: 'play' | 'restart' | 'pause' | 'resume' | 'stop' | 'controls';
+    gain?: number;
+    muted?: boolean;
+  }>;
+  /** Absolute function clock milliseconds; null cancels, omission preserves the current timer. */
+  wakeAt?: number | null;
+}
+
+/** Versioned logic runs in an isolated Worker; visible output stays ordinary bound layers. */
+export interface LogicFunctionDefinition {
+  type: 'javascript';
+  version: 1;
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** Opt into a sampled mouse snapshot and focus-gain events; movement alone never invokes it. */
+  pointer?: boolean;
+  /** A function expression (or an expression returning one), never privileged main-thread code. */
+  source: string;
+  /** Safe aliases mapped to authored field IDs. */
+  inputs: Record<string, string>;
+  outputs: Record<string, string>;
+  /** Public custom-action IDs delivered to this function. */
+  actions: string[];
+  /** Only these registered actions and media cues may be requested by result alias. */
+  emits?: Record<string, string>;
+  media?: Record<string, string>;
+  initialState?: LogicJsonValue;
+  /** Worker execution deadline, 16..1000 ms; defaults to 250. */
+  timeoutMs?: number;
 }
 
 /**
@@ -1848,6 +1940,8 @@ export interface Composition {
   animationPresetPlugins?: AnimationPresetPluginSnapshot[];
   customActions: CustomActionDefinition[];
   assets: Asset[];
+  /** Portable, bounded functions/state logic with explicit data and action mappings. */
+  functions?: LogicFunctionDefinition[];
   /** Brand kit and reusable style decisions; omitted from compiled OGraf output. */
   designSystem: DesignSystem;
   /** Reusable authoring snapshots; omitted from compiled OGraf output. */

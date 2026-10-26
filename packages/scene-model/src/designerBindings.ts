@@ -2,6 +2,7 @@ import { applyElementDataValue, readElementDataValue } from './boundPaint';
 import { effectParameterValue, parseEffectProperty, withEffectParameter } from './effectStack';
 import { modifierParameterValue, parseModifierProperty, withModifierParameter } from './modifiers';
 import { fieldDefinitionAtPath, valueAtSourcePath } from './fieldSchema';
+import { layerTransformBindingChannel, layerTransformBindingValueError } from './transformBindings';
 import { isGradientPaint, validatePaint } from './paint';
 import { getElementShaderPaint, inspectShaderSource } from './shader';
 import { shaderParameterFieldValue } from './shaderFields';
@@ -14,6 +15,7 @@ import type {
   LayerBinding,
   LayerEffects,
   ShaderParameterValue,
+  LayerTransform,
 } from './types';
 
 export interface DesignerBindingPreviewReset {
@@ -299,4 +301,48 @@ export function syncDesignerBindingDefaults(
       resets.push({ fieldId: field.id, sourcePath: absolutePath });
   }
   return resets;
+}
+
+/** Absolute data-owned geometry edits change their field/mapping, never invisible animation keys. */
+export function syncDesignerTransformBindingDefaults(
+  composition: Composition,
+  layer: Layer,
+  patch: Partial<LayerTransform>,
+  previewValues: Record<string, FieldValue> = {},
+): { patch: Partial<LayerTransform>; resets: DesignerBindingPreviewReset[] } {
+  const authoredPatch = { ...patch };
+  const resets: DesignerBindingPreviewReset[] = [];
+  for (const binding of layer.bindings) {
+    const channel = layerTransformBindingChannel(binding.targetProperty);
+    // Alpha is multiplicative: its authored animation remains independently editable.
+    if (!channel || channel === 'opacity' || patch[channel] === undefined) continue;
+    const next = patch[channel]!;
+    const error = layerTransformBindingValueError(binding.targetProperty, next);
+    if (error) throw new Error(error);
+    const field = composition.dataFields.find((candidate) => candidate.id === binding.fieldId);
+    const path = binding.sourcePath ?? [];
+    const leaf =
+      field && fieldDefinitionAtPath(field, path, { fromArrayItem: field.type === 'array' });
+    if (!field || !leaf)
+      throw new Error(`Repair the data binding for ${binding.targetProperty} before editing it.`);
+    const root = Object.hasOwn(previewValues, field.id)
+      ? previewValues[field.id]
+      : field.defaultValue;
+    const item = field.type === 'array' && Array.isArray(root) ? root[0] : root;
+    const key = String(valueAtSourcePath(item, path));
+    const converted = convertValue(leaf, next);
+    const absolutePath = field.type === 'array' ? ['0', ...path] : path;
+    const canWrite =
+      converted !== undefined &&
+      !layerTransformBindingValueError(binding.targetProperty, converted) &&
+      validValue(field, replaceAtPath(rootDefault(field), absolutePath, converted));
+    if (binding.valueMap || !canWrite) writeMapping(binding, key, next);
+    else {
+      field.defaultValue = rootDefault(field);
+      writeDefault(field, absolutePath, converted!);
+      resets.push({ fieldId: field.id, sourcePath: [...absolutePath] });
+    }
+    delete authoredPatch[channel];
+  }
+  return { patch: authoredPatch, resets };
 }

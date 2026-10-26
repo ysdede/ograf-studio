@@ -147,11 +147,22 @@ function sourceFingerprint(source: ProjectSetDocument): string {
     id: source.id,
     name: source.name,
     definition: source.transitionLogic,
-    templates: source.templates.map((template) => ({
-      id: template.id,
-      name: template.name,
-      project: resolveProjectSetTemplate(source, template.id),
-    })),
+    templates: source.templates.map((template) => {
+      const project = resolveProjectSetTemplate(source, template.id);
+      return {
+        id: template.id,
+        name: template.name,
+        project: {
+          ...project,
+          // Native connection configuration is applied live by the application service. It is
+          // not compiled artwork; fields, bindings, Rules and every other property still are.
+          compositions: project.compositions.map((composition) => ({
+            ...composition,
+            dataConnections: undefined,
+          })),
+        },
+      };
+    }),
     componentAssets: source.componentAssets,
   });
 }
@@ -544,6 +555,9 @@ export async function requestBehaviorPreview(request: BehaviorPreviewRequest): P
       loading: false,
       busy: session.pendingCommands > 0,
     });
+    // Replaying replaces the snapshot behind the stale-source indicator. Recompare after
+    // commit rather than inheriting the old flag or ignoring edits made during preparation.
+    sourceChanged();
     if (request.autoplay === false) return;
     await command(
       session as Session & { runtime: CoordinatedPreviewRuntime },
@@ -666,6 +680,66 @@ export async function runBehaviorPreviewTemplateAction(
   actionId: string,
 ): Promise<void> {
   await command(requireSession(), { type: 'template-action', slotId, actionId });
+}
+
+/** External feeds update the visible preview through its existing coordinator, without taking
+ * graphics, restarting its clock, resuming paused playback or editing the source document. */
+export async function updateBehaviorPreviewSlot(
+  slotId: string,
+  data: Record<string, unknown>,
+  stateId?: string,
+  mode: 'in-place' | 'transition' = 'in-place',
+): Promise<void> {
+  const session = requireSession();
+  await runCoordinatedPreviewCommand(session.runtime, {
+    type: 'update',
+    slotId,
+    mode,
+    ...(stateId === undefined ? {} : { stateId }),
+    data,
+  });
+}
+
+/** Snapshot of the visible coordinated preview; deliberately separate from MCP live output. */
+export function readBehaviorPreviewPlayout(): Record<string, unknown> {
+  const state = useBehaviorPreviewStore.getState();
+  const runtime = current?.runtime;
+  return {
+    available: true,
+    target: 'preview',
+    sessionId: state.requestId,
+    loading: state.loading,
+    sourceSetId: state.sourceSetId,
+    sourceChanged: state.sourceChanged,
+    error: state.error,
+    width: state.width,
+    height: state.height,
+    snapshot: runtime?.graphic.getPlayoutSnapshot() ?? state.snapshot,
+    tickerUpdates: structuredClone(runtime?.graphic.getTickerUpdates?.() ?? []),
+    states:
+      state.definition?.states.map(({ id, name, slotId, templateId }) => ({
+        id,
+        name,
+        slotId,
+        templateId,
+      })) ?? [],
+    templates:
+      runtime?.templates.map((template) => ({
+        id: template.id,
+        name: template.name,
+        fields: template.dataFields.map(({ key, type, label }) => ({ key, type, label })),
+      })) ?? [],
+  };
+}
+
+/** Frozen authoring contracts for routing native feeds; consumers must never mutate this source. */
+export function behaviorPreviewDataSource(): {
+  sessionId: string;
+  source: ProjectSetDocument;
+} | null {
+  return current?.runtime && !current.disposed && current.prepared
+    ? { sessionId: current.id, source: current.source }
+    : null;
 }
 
 /** The original compact data fields edit only the selected behavior's template. */

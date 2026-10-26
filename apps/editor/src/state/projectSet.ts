@@ -1516,7 +1516,7 @@ function templateSource(project: Project): string {
   return JSON.stringify(project, null, 2);
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
+export function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunkSize = 0x8000;
   for (let offset = 0; offset < bytes.length; offset += chunkSize) {

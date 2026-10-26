@@ -50,7 +50,7 @@ describe('fullscreen preview MCP guidance', () => {
     expect(result.editorParity).toMatchObject({
       fullscreenPreview: {
         surfaces: ['single-template', 'coordinated-set'],
-        contextMenu: expect.stringContaining('inside Studio fullscreen output'),
+        contextMenu: expect.stringContaining('throughout Studio'),
         controls: {
           normalBackgroundTransparency: 0.6,
           inactiveEditingTransparency: 1,
@@ -70,6 +70,7 @@ describe('fullscreen preview MCP guidance', () => {
     const preview = (result.editorParity as { fullscreenPreview: { contextMenu: string } })
       .fullscreenPreview;
     expect(preview.contextMenu).toContain('Native operating-system picker/popover menus');
+    expect(preview.contextMenu).toContain('detached panes and fullscreen output');
   });
 
   it('keeps the guidance in editor discovery without adding a fullscreen mutation tool', async () => {

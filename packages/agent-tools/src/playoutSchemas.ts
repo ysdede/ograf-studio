@@ -68,6 +68,8 @@ export const livePlayoutOperationSchema = z.discriminatedUnion('type', [
       type: z.literal('update'),
       slotId: id,
       stateId: id.optional(),
+      // Omission preserves authored transition updates for existing integrations.
+      mode: z.enum(['in-place', 'transition']).optional(),
       data: playoutDataSchema,
     })
     .strict(),
@@ -91,17 +93,31 @@ export const livePlayoutOperationSchema = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
-export const livePlayoutRequestSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('read') }).strict(),
-  z
-    .object({
-      action: z.literal('command'),
-      expectedRevision: id,
-      requestId: id,
-      operation: livePlayoutOperationSchema,
-    })
-    .strict(),
-]);
+export const livePlayoutRequestSchema = z
+  .discriminatedUnion('action', [
+    z
+      .object({ action: z.literal('read'), target: z.enum(['live', 'preview']).optional() })
+      .strict(),
+    z
+      .object({
+        action: z.literal('command'),
+        target: z.enum(['live', 'preview']).optional(),
+        expectedRevision: id,
+        requestId: id,
+        operation: livePlayoutOperationSchema,
+      })
+      .strict(),
+  ])
+  .refine(
+    (request) =>
+      request.target !== 'preview' ||
+      request.action === 'read' ||
+      request.operation.type === 'update',
+    {
+      message:
+        'The preview target supports data updates only. Use Studio controls to take graphics in or out.',
+    },
+  );
 
 export type LivePlayoutOperation = z.infer<typeof livePlayoutOperationSchema>;
 export type LivePlayoutRequest = z.infer<typeof livePlayoutRequestSchema>;

@@ -124,6 +124,64 @@ reproducible when `goToTime()` seeks backward.
 
 ## Export playback review
 
+### Nodos presets
+
+Studio's **Preferences → OGraf Studio → Nodos** keeps ticked templates set as ElectroNode presets
+in a Nodos engine through its Editor API, updating them as edits pause. Studio's server serves each
+template's exact certified OGraf package with `nodos.html`. Each preset wraps one template, not coordinated-set export or a separate MCP export tool. Existing `.ogs` saving, certification and multi-template preview keep their own contracts.
+The page requires a real-time or dual profile and loads public defaults before playing its first
+step. Use effective cropped output dimensions while preserving the authored canvas crop offset.
+
+Only fields exposed through **Data → Expose** become Nodos pins. Omit internal top-level fields
+and recursively remove internal descendants from object/array public defaults and JSON pin data;
+retain internal descriptor defaults, bindings, animations and Rules inside the OGraf graphic.
+Pin names must not collide with ElectroNode's reserved `URL`, `Width`, `Height`, `FrameRate`,
+`ShowPreview` and `Output` pins. Objects and gradients use `nos.Dict`; arrays use `[T]` and
+multi-select fields use `[string]`. Nested arrays use Dict entries named `items`, unwrapped by the
+page. The page receives plain values, not JSON text. Generated shader fields follow the same
+exposure choices. Filter hidden descendants again when incoming native structs supply defaults
+for members that were omitted; those defaults must not replace internal graphic values.
+
+Data's type menu discovers eligible engine structs, tables and enums while Nodos is enabled and
+connected. A choice snapshots its ordinary field schema and stores `nodosType`; the schema remains
+usable offline. Re-select the type to adopt later engine schema changes. Exclude resources, unions,
+dynamic/recursive or oversized shapes. Integer values must be integral and within the native range;
+64-bit integers are limited to JavaScript's safe integer range rather than silently rounded.
+Changing engine, disabling Nodos or disconnecting clears the live catalog; late replies from an
+old engine must not restore it. Existing saved type metadata remains intact.
+
+MCP `add_data_field` and nested field inputs accept a known `nodosType` together with its explicit
+ordinary field schema. `update_data_field` takes these values at the operation's top level;
+`nodosType: null` clears the native assignment, and selecting a plain `fieldType` also clears it
+unless a replacement is supplied. These authoring operations do not fetch engine types or connect
+to Nodos. Preserve metadata through components, sets and standalone `.ogs`; it is not an OGraf
+manifest schema extension or an extra playout field.
+
+Preset identity follows the stable template ID, not its display name. Preserve existing unique
+assignments through rename, untick/reselect and reload; verify duplicate names stay distinct.
+Sync must include effective shared controls/assets of inactive selected templates. Invalidate
+outdated preparation when configuration, selection, document or connection changes; do not publish
+a completed old build merely because it began while enabled. Already dispatched registrations may finish.
+
+Studio's server makes the preset's `nodos.html` URL absolute, at an immutable version below `/nodos/<preset name>/`
+address, so Nodos must run on the same machine while Studio keeps running. Protocol objects and
+pin serialization come from the vendored Nodos Editor SDK 5.1; Studio owns bounded request IDs,
+timeouts and cancellation so SDK connection failures cannot revive stale work. For Nodos 1.4,
+verify an ElectroNode build that forwards native typed pins through `window.nodos.onData`
+(Process SDK 21.5). OGraf certification
+validates the packaged OGraf graphic; it does not establish Nodos engine or live pin bridge
+compatibility. Report those target checks as unverified
+until exercised in the requested installed versions, including initial playback and pin updates.
+Stage files before registration so the engine can fetch them, but keep accepted versions unchanged
+on failure. Keep uncertain registration files during a bounded grace period; a transport timeout
+does not prove the engine rejected the update. The current and previous accepted versions per engine and preset are
+protected; older/uncertain versions have 60 seconds of grace. Admission is bounded to 256 MiB total,
+64 MiB and 4,096 files per package, 128 versions and eight pending updates. Reject excess work instead of evicting
+protected bytes. Failed handshakes must release their stream so later sends can reconnect. Verify
+these cases through the HTTP file route and gRPC protocol, as well as ordinary export certification.
+
+### External renderer checks
+
 Certification checks the generated artifact contract; it cannot prove every editorial control or
 pixel sequence is correct. When asked to test an exported package, use the actual package in the
 requested external renderer. Match the viewer dimensions to the manifest before judging clipping
@@ -182,6 +240,21 @@ continuous frame timing or a performance trace while the output is visible. At 2
 frame is 40 ms; a delayed command response alone does not prove dropped animation frames. Report
 the measured package, host and cold/warm cases rather than promising a universal latency bound.
 
+For skipped first Play, reproduce the Devtool check's detached-element sequence: await Load,
+unchanged full `updateAction`, empty `updateAction`, then time and await
+`playAction({skipAnimation:true})`. Also measure a visibly mounted complete export and capture
+ready pixels after the timed interval. Keep fresh-instance first Play and warm replay separate;
+background-tab throttling and simultaneous output instances can distort both. Do not change
+the checker threshold or bypass font/resource/GPU readiness to turn a warning into a pass.
+
+Shrink-to-fit can avoid repeated DOM layout probes when the authored font size already fits.
+Preserve the minimum-size/degenerate check first, then reproduce the original 16 binary-search
+arithmetic steps without those layout probes. Returning the exact authored size instead changes
+the previous quantized result and may shift glyph coverage. Overflowing text retains its search;
+fit-to-width is a separate algorithm. Keep font-ready invalidation and shader text masks correct
+after fitting, data changes and backward seeks. This optimization must not change Rules order,
+transition durations, dependency barriers or action completion readiness.
+
 Prepared-instance reuse is a realtime optimization for unused dormant template objects and shared
 resource probes, together bounded to four entries and an estimated 64 MiB. Verify data changes between preparation and Take, repeated state
 changes, Out/retake, Clear, superseding commands and reload. Prewarming must produce no Rules or
@@ -192,11 +265,52 @@ Admission, requested/ready events,
 Rules order, timer reset/restart and dependency timing must match cache misses. Scheduled backward
 and repeated `goToTime` replay must remain deterministic and independent of the realtime cache.
 
+Out/Clear can dispose an outgoing composition while a realtime frame awaits shader readiness.
+Treat cancellation as cleanup only when that exact composition is already disposed; keep genuine
+shader failures on active output visible. Review Play → Out/Clear → Update → Play so a discarded
+GPU fence cannot poison subsequent coordinated commands.
+
 Realtime shader draws avoid blocking GPU completion and per-draw error queries. Explicit content
 readiness, seeking and browser capture await completion asynchronously; do not replace these awaits
 with a fixed delay or remove them to improve a benchmark. Check shader, fill, outline and effect
 pixels after repeated/backward seeks. Context loss, disposal, failed fences and timeout must settle
 pending operations with an error rather than resolving a blank or unfinished frame as ready.
+
+### Live-data and application UI performance
+
+When a UI stalls at its feed interval, measure the complete path: fetching/normalization, field
+mapping, Rules, editor rendering, on-air rendering and chart updates. A small JSON payload can
+trigger expensive downstream work. Record main-thread long tasks around several actual refreshes,
+plus navigation during updates and a longer-running session; a good first update is insufficient.
+Keep command latency, frame gaps and background-tab throttling distinct.
+
+- Compile editor descriptors when the authored composition changes, not when live values change.
+  Reuse that descriptor for mask, loop and timeline sampling. Data changes resample current state;
+  they must not repeatedly rebuild the descriptor or restart the loop epoch. Resolve a layer's
+  complete track set once per sampled pose, rather than repeating migration and key sorting for
+  every transform channel; verify exact curve and legacy-track parity.
+- Invalidate a layer from its own binding dependencies and effective Rule result. Preserve stable
+  results for unrelated buttons and static labels. Include collection-row dependencies, state
+  changes and clock origins; a blanket object-identity shortcut can hide real updates.
+- Yield painting of an obscured editor in its own document. Do not use window blur or one global
+  fullscreen flag: a visible editor on another monitor must keep updating. Sync editor/preview
+  mode still needs the editor as its output source. Resume with the latest values and clock pose.
+- Keep logical data, Rules, timers and alarms active in hidden views. Defer visual work only where
+  mask, clip, layout, motion, media and shared-source dependencies permit it. Flush current content
+  when revealed and retain real font/resource/GPU readiness; do not show stale or unfinished pixels.
+- Do not replay an ever-growing realtime chart history on every quote. A checkpoint may replace
+  only fully settled history; account for morph duration and per-point stagger, including Fade or
+  Reveal morph updates. Preserve interrupted animation chains and complete non-realtime schedules
+  for backward/repeated seeking. Do not replace this with an arbitrary history-length cap.
+- Persistent Workers can own feed fetching, parsing and normalization while preserving source
+  sharing, cache/refresh timing, freshness, aborts and last-consumer cleanup. They do not move React,
+  DOM layout, Rules or Chart.js canvas work off the main thread. Remove redundant UI work as well.
+
+Preserve the user's requested update cadence and Immediately/Next appearance policy. Keep UI state
+out of feed mappings and send sparse in-place patches. Verify repeated refreshes, hidden-view
+reveal, selection/alert persistence, fullscreen exit, detached monitors and Worker fallback or
+failure. Profile the finished output again; never claim that introducing a Worker alone establishes
+smooth playback or a universal latency bound.
 
 ### Internal fields and shader exposure
 

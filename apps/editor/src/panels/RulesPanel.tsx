@@ -58,6 +58,8 @@ import { runDiscreteHistoryStep } from '../state/historyStore';
 import { useTimelineStore } from '../state/timelineStore';
 import { formatTimerAlarmThreshold, nextTimerAlarm } from '../state/timerAlarmRules';
 import { TimerAlarmThresholdInput } from './TimerAlarmThresholdInput';
+import { RuleKeyboardTriggerEditor } from './RuleKeyboardTriggerEditor';
+import { ruleKeyboardShortcutLabel } from './ruleKeyboardControls';
 import './RulesPanel.css';
 
 /** Menu choices: show/hide split visibility; clock commands are built-in custom actions. */
@@ -105,6 +107,13 @@ const LAYER_PROPERTY_STARTS: Partial<Record<LayerRuleProperty, number>> = {
 const TRIGGER_GROUPS: Array<{ label: string; options: Array<[VisualRuleTrigger, string]> }> = [
   { label: 'Data', options: [['data', 'Data condition']] },
   { label: 'Timers', options: [['timer-alarm', 'Timer alarm']] },
+  {
+    label: 'Keyboard',
+    options: [
+      ['key-down', 'Key pressed'],
+      ['key-up', 'Key released'],
+    ],
+  },
   // A state undoes its changes by itself; an event's changes stay until another rule changes them.
   { label: 'Mouse: while true', options: [['hover', 'While hovered']] },
   {
@@ -707,7 +716,11 @@ export function RulesPanel() {
       const ownerName = rule.hostGroupId
         ? (groupLabels.get(rule.hostGroupId) ?? 'Missing group')
         : layer.name;
-      const detail = `${ownerName} · ${event}${trigger === 'data' && field ? ` · ${field.label || field.key}` : ''} · ${rule.actions.length} ${rule.actions.length === 1 ? 'action' : 'actions'}`;
+      const shortcut =
+        trigger === 'key-down' || trigger === 'key-up'
+          ? ` · ${ruleKeyboardShortcutLabel(rule.keyboard)}`
+          : '';
+      const detail = `${ownerName} · ${event}${shortcut}${trigger === 'data' && field ? ` · ${field.label || field.key}` : ''} · ${rule.actions.length} ${rule.actions.length === 1 ? 'action' : 'actions'}`;
       return {
         id: `object:${layer.id}:${rule.id}`,
         layerId: layer.id,
@@ -1117,7 +1130,9 @@ export function RulesPanel() {
                     ? `${layerById.get(rule.timerAlarm.sourceLayerId)?.name ?? 'Missing timer'} reaches ${formatTimerAlarmThreshold(rule.timerAlarm.thresholdMs)}`
                     : isData
                       ? `${field?.label || field?.key || 'Data'} ${OPERATOR_OPTIONS.find(([value]) => value === rule.operator)?.[1]?.toLowerCase() ?? rule.operator}`
-                      : triggerLabel;
+                      : trigger === 'key-down' || trigger === 'key-up'
+                        ? `${triggerLabel} · ${ruleKeyboardShortcutLabel(rule.keyboard)}`
+                        : triggerLabel;
                 const actionSummary = rule.actions
                   .map((action) => {
                     if (action.type === 'visibility')
@@ -1268,6 +1283,10 @@ export function RulesPanel() {
                                   withoutUndefined<LayerVisualRule>({
                                     ...rule,
                                     trigger: next,
+                                    keyboard:
+                                      next === 'key-down' || next === 'key-up'
+                                        ? (rule.keyboard ?? { key: 'Enter' })
+                                        : undefined,
                                     timerAlarm:
                                       next === 'timer-alarm'
                                         ? (rule.timerAlarm ??
@@ -1310,6 +1329,14 @@ export function RulesPanel() {
                             </select>
                           </label>
                           {/* A data rule's comparison is what starts it: "When Name is not empty". */}
+                          {trigger === 'key-down' || trigger === 'key-up' ? (
+                            <RuleKeyboardTriggerEditor
+                              key={`${rule.id}:${trigger}`}
+                              trigger={trigger}
+                              value={rule.keyboard}
+                              onChange={(keyboard) => updateRule(layer.id, rule.id, { keyboard })}
+                            />
+                          ) : null}
                           {isData ? (
                             <div className="rules-condition-grid rules-when-condition">
                               <ConditionEditor

@@ -199,6 +199,11 @@ After Effects, HbbTV, or other target-renderer parity, so report those separatel
 
 Native tickers: [guide](./references/native-ticker.md).
 
+Native live data connections: [guide](./references/data-connections.md).
+
+For interactive applications or stalls at feed refreshes, read the
+[live UI performance guidance](./references/ograf-invariants.md#live-data-and-application-ui-performance).
+
 ## Chart.js layers
 
 See [charts.md](./references/charts.md) for chart authoring and verification.
@@ -300,13 +305,11 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 ## Authoring rules
 
 - Prefer `sessionId: "editor"` when collaborating in the visible application.
-- Assign meaningful `set_layer_semantics` roles, tags, and descriptions to authored layers. Use
-  `create_lower_third`, `create_bug`, `create_ticker`, `create_scoreboard`, or `create_clock` when
-  the brief matches a standard grouped semantic recipe, then use `ograf_query_scene` for compact
-  later selection. The ticker recipe uses clipped repeated text sampled from the graphic clock,
-  measuring bound content to avoid empty repeat gaps. See [continuous tickers](./references/loop-controls.md#continuous-tickers)
-  for `update_element.patch.crawl`; local property clips remain independent. Recipe output is ordinary editable OGraf layers, fields,
-  groups, and tracks; semantic metadata guides authoring and QA but never enters compiled playout.
+- Assign meaningful `set_layer_semantics` roles, tags, and descriptions. For built-in lower third,
+  bug, native ticker, scoreboard, live clock/timer or countdown starters, read
+  [broadcast recipes](./references/broadcast-recipes.md). Recipes create editable linked assets by
+  default; `asComponent:false` keeps independent layers. Query stable returned IDs for later edits.
+  Semantic metadata guides authoring and QA but never enters compiled playout.
 - Prefer `apply_style_pack` before broad styling. `news`, `sports`, `entertainment`, and
   `documentary` copy an immutable catalog definition into normal editable Brand Kit tokens, then
   materialize compatible semantic layer properties. Palette, modular type scale, radius/outline,
@@ -413,8 +416,9 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Rules `playout` actions send Take/Update/Out/Clear to set lane/state IDs using coordinated timing
   and dependencies; active commands require coordinated set output. Read
   [playout rules](./references/visual-rules.md#coordinated-playout-actions) for targets, data and limits.
-- Data Connections are UI-authored preview adapters for JSON/CSV URLs or imported text. They map
-  into Test Data only and never add a proprietary connector dependency to exported OGraf output.
+- Native Data Connections map URL/embedded JSON/CSV or public market feeds into editor and on-air
+  preview data. Feed patches preserve lane transitions; explicit Update commands retain authored
+  timing. Exports receive controller data. See [data connections](./references/data-connections.md).
 - Author designed data changes with `set_composition.updateTransitionFrames/updateInterruption` and
   `set_layer_layout.updateTransition`. Layers support inherit, none, crossfade, and four slide styles
   with duration/distance overrides; unbound backgrounds remain stationary.
@@ -496,7 +500,7 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Omitted easing on newly authored generic keys and transitions is linear. Recipes must specify any
   intentional non-linear entrance, exit, update, or loop motion explicitly.
 - Preserve Start and End lifecycle states. Only Step states are pausable OGraf steps.
-- Do not encode editor-only automation or cross-timeline triggers into output. Pointer rules are
+- Do not encode editor-only automation or cross-timeline triggers into output. Pointer and keyboard rules are
   real-time HTML interactions, not deterministic non-real-time scheduled actions.
 - Use `ograf_undo` to reverse the last agent transaction. Direct browser edits retain their own browser history.
 - Use `ograf_get_changes` after a revision conflict to distinguish browser edits from agent edits.
@@ -519,6 +523,8 @@ separate tokens for highlight/shade. Verify recoloring and backward seeking with
 - Read [references/media-paints.md](./references/media-paints.md) for packaged clips, live tags,
   realtime limits, fallbacks, and renderer requirements.
 - Read [references/visual-rules.md](./references/visual-rules.md) before authoring rules: triggers,
-  conditions, cross-layer targets, delays, and transitions.
+  keyboard shortcuts, conditions, cross-layer targets, delays, and transitions.
+- Read [references/functions.md](./references/functions.md) for reusable calculations, state logic,
+  games, explicit data/action mappings, isolated execution, and standalone realtime limits.
 - Read [references/layer-motion.md](./references/layer-motion.md) for Animate In/Out presets and
   their ordinary-keyframe MCP operation.

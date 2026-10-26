@@ -155,6 +155,29 @@ function publicStateDataSchema(
   };
 }
 
+/** A patch form must not fill omitted fields from the template's authored defaults. */
+function publicStatePatchSchema(
+  state: { templateId: string },
+  templates: Map<string, PackagedComposition>,
+): Record<string, unknown> {
+  const schema = publicStateDataSchema(state, templates);
+  const stripDefaults = (node: Record<string, unknown>) => {
+    delete node.default;
+    if (node.properties && typeof node.properties === 'object')
+      for (const child of Object.values(node.properties))
+        if (child && typeof child === 'object') stripDefaults(child as Record<string, unknown>);
+    if (node.items && typeof node.items === 'object' && !Array.isArray(node.items))
+      stripDefaults(node.items as Record<string, unknown>);
+    for (const key of ['allOf', 'anyOf', 'oneOf'])
+      if (Array.isArray(node[key]))
+        for (const child of node[key])
+          if (child && typeof child === 'object') stripDefaults(child as Record<string, unknown>);
+  };
+  stripDefaults(schema);
+  delete schema.required;
+  return { ...schema, default: {} };
+}
+
 /**
  * The template placement each shared instance drives: the one under its own instance ID, else the
  * template's first unclaimed placement of its component (editor-added elements get fresh IDs).
@@ -224,6 +247,8 @@ export function coordinatedVisualRuleIssues(rule: LayerVisualRule): string[] {
 /** Coordinated lifecycle playback uses the first on-air Step; reject unsupported later-step actions. */
 function coordinatedCompositionErrors(composition: Composition): string[] {
   const errors: string[] = [];
+  if (composition.functions?.length)
+    errors.push('Functions require standalone real-time export and cannot be coordinated yet.');
   const hold = composition.keyframes.find((key) => key.role === 'step')?.id;
   if (composition.mediaCues.length)
     errors.push('Media cues require standalone template playout and cannot be coordinated yet.');
@@ -813,6 +838,12 @@ function operatorReadme(
     '',
     '```json',
     JSON.stringify({ id: 'transition.take', payload: { slotId, stateId, data } }, null, 2),
+    '```',
+    '',
+    'Patch live data on the existing on-air instance without a template transition or ticker restart. Omit stateId (or use an empty string) to address the current state; a nonempty stateId is a guard. Off/leaving lanes reject the patch. Normal field bindings, data Rules and configured item/text update effects still apply:',
+    '',
+    '```json',
+    JSON.stringify({ id: 'transition.patch', payload: { slotId, stateId, data: {} } }, null, 2),
     '```',
     '',
     'Take one slot out through its authored route:',
@@ -1517,6 +1548,14 @@ export function buildCoordinatedExportArtifactsWithRuntime(
     },
   };
   const commands = coordinatedCommandTargets(transitionDescriptor);
+  const patchStateSelect = {
+    ...stateSelect,
+    title: 'On-air template guard',
+    description:
+      'Current on-air template accepts data without switching templates. An explicit state rejects if another template is on air.',
+    default: '',
+    gddOptions: { labels: { ...stateSelect.gddOptions.labels, '': 'Current on-air template' } },
+  };
   const manifest: OGrafManifest & { v_ografTransitionLogic: { version: 1 } } = {
     $schema: OGRAF_MANIFEST_SCHEMA_URL,
     id: project.id,
@@ -1536,6 +1575,77 @@ export function buildCoordinatedExportArtifactsWithRuntime(
       projectErrors,
     ),
     customActions: [
+      {
+        id: 'transition.patch',
+        name: 'Update on-air data in place',
+        description:
+          'Update live fields without a template transition, retake or ticker restart. Take the lane on air first; normal data Rules and configured field update effects remain active.',
+        schema: {
+          type: 'object',
+          properties: {
+            slotId: structuredClone(slotSelect),
+            stateId: patchStateSelect,
+            data: {
+              type: 'object',
+              title: 'Changed values',
+              properties: {},
+              default: {},
+              additionalProperties: true,
+            },
+          },
+          required: ['slotId', 'data'],
+          additionalProperties: false,
+          allOf: definition.slots.map((slot) => {
+            const states = definition.states.filter((state) => state.slotId === slot.id);
+            return {
+              type: 'object',
+              properties: {},
+              if: {
+                type: 'object',
+                properties: { slotId: { type: 'string', const: slot.id } },
+                required: ['slotId'],
+              },
+              // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+              then: {
+                type: 'object',
+                properties: {
+                  stateId: {
+                    ...patchStateSelect,
+                    enum: ['', ...states.map((state) => state.id)],
+                    gddOptions: {
+                      labels: Object.fromEntries([
+                        ['', 'Current on-air template'],
+                        ...states.map((state) => [state.id, `${slot.name} / ${state.name}`]),
+                      ]),
+                    },
+                  },
+                },
+                // An admission/dependency lane can have no template states. JSON Schema
+                // requires allOf to be nonempty; its lane selector above still permits only
+                // the current-template guard, and stateful lanes retain their exposure checks.
+                ...(states.length
+                  ? {
+                      allOf: states.map((state) => {
+                        const dataSchema = publicStatePatchSchema(state, packagedTemplates);
+                        return {
+                          type: 'object',
+                          properties: {},
+                          if: {
+                            type: 'object',
+                            properties: { stateId: { type: 'string', const: state.id } },
+                            required: ['stateId'],
+                          },
+                          // oxlint-disable-next-line unicorn/no-thenable -- Standard JSON Schema conditional keyword.
+                          then: { type: 'object', properties: { data: dataSchema } },
+                        };
+                      }),
+                    }
+                  : {}),
+              },
+            };
+          }),
+        },
+      },
       {
         id: 'transition.take',
         name: 'Take / update a slot',
@@ -1644,6 +1754,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
       { type: 'updateAction', duration: -1 },
       { type: 'stopAction', duration: -1 },
       { type: 'customAction', customActionId: 'transition.take', duration: -1 },
+      { type: 'customAction', customActionId: 'transition.patch', duration: 0 },
       { type: 'customAction', customActionId: 'transition.out', duration: -1 },
       { type: 'customAction', customActionId: 'transition.clear', duration: 0 },
       ...(commands.actions.length

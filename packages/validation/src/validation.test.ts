@@ -117,6 +117,25 @@ describe('canonical OGraf validation', () => {
     },
   );
 
+  it('accepts interactive keyboard rules and rejects missing or malformed keys', () => {
+    const project = createProject();
+    const layer = createLayerOfKind('rectangle');
+    layer.visualRules = [
+      createLayerVisualRule({
+        trigger: 'key-down',
+        keyboard: { key: 'Enter', ctrl: true },
+        delayFrames: 6,
+      }),
+    ];
+    project.compositions[0]!.layers.push(layer);
+    expect(
+      validateProject(project).errors.filter((error) => error.includes('visual rule')),
+    ).toEqual([]);
+    delete layer.visualRules[0]!.keyboard;
+    expect(validateProject(project).errors.join('\n')).toContain('Keyboard rules require');
+    layer.visualRules[0]!.keyboard = { key: '\t' };
+    expect(validateProject(project).errors.join('\n')).toContain('Keyboard key must be');
+  });
   it('allows pointer-triggered rules without a data field', () => {
     const project = createProject();
     const layer = createLayerOfKind('rectangle');

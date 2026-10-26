@@ -119,7 +119,7 @@ Supported operation discriminators:
   installs/uninstalls or trusts code. See [renderer-plugins.md](./renderer-plugins.md).
 - Layers: `add_layer`, `duplicate_group`, `remove_layer`, `rename_layer`, `set_layer_flags`,
   `set_layer_layout`, `set_layer_semantics`, `create_lower_third`, `create_bug`, `create_ticker`,
-  `create_scoreboard`, `create_clock`, `create_repeater`, `group_layers`, `ungroup_layers`,
+  `create_scoreboard`, `create_clock`, `create_countdown`, `create_repeater`, `group_layers`, `ungroup_layers`,
   `reorder_layers`
 - Components: `save_component`, `instantiate_component`, `update_component_from_layers`,
   `update_component_layer`, `update_component_field`, `reset_component_overrides`,
@@ -143,21 +143,12 @@ Supported operation discriminators:
 When `transform` is omitted, rectangle and ellipse layers begin at 200 × 200 as a square/circle.
 Pass explicit width and height for a panel or oval; later edits remain independent.
 
-`set_layer_semantics` assigns an authoring role, normalized tags, and an intent description without
-changing output pixels. `create_lower_third` materializes a four-layer/two-field grouped lower third
-with semantic roles. `motion.style` is `wipe` (default), `stagger`, `slide`, or `none`; entrance and
-exit directions accept left/right/up/down/none. The default wipe makes the panel a `clipChildren`
-parent and reveals its three children with a cubic-out entrance, then uses a cubic-in directional
-exit. `staggerFrames` controls the four-layer cascade and rejects atomically when the entrance
-transition is too short. Every style returns ordinary layer/field/group mappings for later edits.
-
-`create_bug`, `create_ticker`, `create_scoreboard`, and `create_clock` materialize compact grouped
-broadcast graphics with semantic tags, constrained editable fields, complete layer/field mappings,
-and one Timeline Group. Each accepts an optional `stylePack`, placement, content/field-key values,
-and shared motion overrides. The scoreboard defaults to the Sports pack and uses text outlines
-for score values. The ticker owns a `clipChildren` window and a measured continuous text crawl;
-its finite lifecycle X track remains static. `speedPixelsPerSecond` sets travel speed, while the
-repeat period follows the current text width and gap. See [continuous tickers](./loop-controls.md#continuous-tickers).
+`set_layer_semantics` assigns an authoring role, normalized tags, and intent without changing pixels.
+Built-in broadcast recipes return complete layer/field/group mappings and create linked reusable
+component assets by default; `asComponent:false` keeps independent layers. See
+[broadcast recipes](./broadcast-recipes.md) for current native ticker, clock/timer, countdown,
+material styling, motion and compatibility contracts. Legacy `text.crawl` remains available for
+older graphics; new ticker recipes use the native mixed-content element.
 
 `create_repeater` takes one or more source `layerIds`, at least two item records, direction, and gap.
 It materializes finite grouped copies and independently cloned fields, adds semantic item/index tags,

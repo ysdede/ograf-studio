@@ -2,8 +2,9 @@
 
 Use the native `ticker` element for a continuous feed containing text, images, image sequences,
 Lottie, shapes, patterns or shaders. Discover `elementSchemas.ticker` in the running server's
-`elements` capability section before authoring. `add_layer` with `kind:"ticker"` creates this element; the older
-`create_ticker` recipe still creates a text crawl and remains compatible with existing projects.
+`elements` capability section before authoring. `add_layer` with `kind:"ticker"` and the
+`create_ticker` recipe create this native element. Existing saved text crawls remain unchanged;
+see [broadcast recipes](./broadcast-recipes.md) for compatible field names and native recipe options.
 
 ## Authoring
 
@@ -17,19 +18,19 @@ element before replacing items. `update_element.patch` edits ticker fields. Reta
 child element definitions and stable item IDs when updating the feed; do not fabricate partial
 text, Lottie or shader definitions that omit required native settings.
 
-| Field                   | Meaning                                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `items`                 | Up to 128 ordered entries with unique IDs matching `[-A-Za-z0-9_]{1,100}`.                      |
-| `items[].width`         | Explicit composition-pixel width, greater than zero and at most 16384.                          |
-| `items[].height`        | Optional height; defaults to the viewport height.                                               |
-| `speedPixelsPerSecond`  | Fractional pixels per second, from 0 to 2000. Zero stops travel.                                |
-| `gap`                   | Composition pixels between items, from 0 to 16384.                                              |
-| `direction`             | Defaults to `right` (left-to-right travel); `left` means right-to-left travel.                  |
-| `textDirection`         | `auto`, `ltr` or `rtl`; independent of travel direction.                                        |
-| `updatePolicy`          | `next-appearance` (default) or `immediate`; controls when prepared item edits become visible.   |
-| `entryFade`, `exitFade` | Independent stationary alpha-fade widths in composition pixels. Zero disables that edge's fade. |
-| `fadeSoftness`          | From 0 to 1; changes the fade curve.                                                            |
-| `background`            | Optional normal Paint behind content, outside the content edge mask.                            |
+| Field                   | Meaning                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `items`                 | Up to 128 ordered entries with unique IDs matching `[-A-Za-z0-9_]{1,100}`.                                             |
+| `items[].width`         | Explicit composition-pixel width, greater than zero and at most 16384.                                                 |
+| `items[].height`        | Optional height; defaults to the viewport height.                                                                      |
+| `speedPixelsPerSecond`  | Fractional pixels per second, from 0 to 2000. Zero stops travel.                                                       |
+| `gap`                   | Composition pixels between items, from 0 to 16384.                                                                     |
+| `direction`             | Defaults to `left` (right-to-left travel); `right` means left-to-right travel. Explicit saved directions are retained. |
+| `textDirection`         | `auto`, `ltr` or `rtl`; independent of travel direction.                                                               |
+| `updatePolicy`          | `next-appearance` (default) or `immediate`; controls when prepared item edits become visible.                          |
+| `entryFade`, `exitFade` | Independent stationary alpha-fade widths in composition pixels. Zero disables that edge's fade.                        |
+| `fadeSoftness`          | From 0 to 1; changes the fade curve.                                                                                   |
+| `background`            | Optional normal Paint behind content, outside the content edge mask.                                                   |
 
 Explicit widths reserve prepared layout and prevent late font measurement or decoded image size
 from changing the scroll period. Preserve fractional widths and gaps. Choose a width that fits
@@ -37,6 +38,11 @@ representative bound text, including Arabic/Hebrew shaping and mixed English/num
 item box does not automatically grow to fit a longer headline.
 
 Child content uses the existing native renderer:
+
+For market quotes, keep symbol, price and signed change in one rich-text item so a data update
+replaces the quote atomically at its next appearance. Static rich-text runs must share one inline
+flow inside the vertical-alignment container; placing each run directly in a column flexbox
+incorrectly stacks the quote into clipped rows. Review colored quotes at full output size.
 
 - Text retains fonts, gradients, shader fill/outline, bidirectional shaping and Text FX.
 - Images and image sequences use normal `asset:<id>` references or embedded sources. Their alpha,
@@ -123,6 +129,12 @@ subpixel positions must remain precise: do not round speed or convert it into an
 of pixels per output frame. Browser compositor animation carries eligible realtime travel between
 samples. Explicit timeline sampling and non-realtime OGraf seeking use the same absolute-time
 position, independent of earlier seeks.
+
+Ordinary forward samples retain the same compositor animation even after a delayed callback.
+Explicit paused/backward seeks still resample the requested pose. Prepared cell positions derive
+from fixed pass geometry so floating-point cancellation cannot rewrite their CSS position every
+frame. A busy shader/effect stack can still stall presentation: use native shader fills for
+generative decoration and profile the complete graphic, not only an isolated ticker.
 
 Upcoming items and both repeat seam windows are prepared before they become visible. Fonts,
 images, Lottie and shader resources follow the normal readiness gate. Prepared instances are

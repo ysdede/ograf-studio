@@ -200,11 +200,11 @@ describe('dock layout model', () => {
 
   it('closes panes without repair reopening them and reopens them as floating windows', () => {
     const closed = closeDockPane(createDefaultDockLayout(), 'inspector');
-    expect(closed.closed).toEqual(['inspector']);
+    expect(closed.closed).toEqual([...createDefaultDockLayout().closed, 'inspector']);
     expect(findDockGroup(closed, 'inspector')).toBeNull();
 
     const restored = parseDockLayout(closed);
-    expect(restored.closed).toEqual(['inspector']);
+    expect(restored.closed).toEqual([...createDefaultDockLayout().closed, 'inspector']);
     expect(findDockGroup(restored, 'inspector')).toBeNull();
 
     const reopened = reopenDockPane(restored, 'inspector', {
@@ -213,7 +213,7 @@ describe('dock layout model', () => {
       width: 420,
       height: 360,
     });
-    expect(reopened.closed).toEqual([]);
+    expect(reopened.closed).toEqual(createDefaultDockLayout().closed);
     expect(findDockGroup(reopened, 'inspector')).toBeNull();
     expect(reopened.floating).toContainEqual({
       pane: 'inspector',

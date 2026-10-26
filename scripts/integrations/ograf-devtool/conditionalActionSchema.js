@@ -93,6 +93,7 @@ function normalize(current, before, known, data, previous) {
   if (current?.type !== 'object' || !record(data)) return data;
   const result = { ...data };
   const properties = current.properties ?? {};
+  const required = new Set(current.required ?? []);
   for (const key of Object.keys(result)) {
     if (
       !Object.hasOwn(properties, key) &&
@@ -102,6 +103,9 @@ function normalize(current, before, known, data, previous) {
   }
   for (const [key, property] of Object.entries(properties)) {
     if (!Object.hasOwn(result, key)) {
+      // Optional sparse fields belong to the caller. Merely rendering a form must not
+      // populate object shells or select the first enum option and send an unintended patch.
+      if (!required.has(key) && !Object.hasOwn(property, 'default')) continue;
       if (Object.hasOwn(property, 'default')) result[key] = copy(property.default);
       else if (property.type === 'object') result[key] = {};
     }
@@ -142,5 +146,91 @@ export function normalizeConditionalActionData(schema, next, previous) {
     if (same(result, normalized)) return same(next, normalized) ? next : normalized;
     result = normalized;
   }
+  return result;
+}
+
+const absent = (value, key) =>
+  !record(value) || !Object.hasOwn(value, key) || value[key] === undefined;
+const optional = (schema, key, property) =>
+  !(schema.required ?? []).includes(key) && !Object.hasOwn(property, 'default');
+
+/** The upstream form validates every rendered child, even absent optional fields. */
+export function projectOptionalFormSchema(schema, data, depth = 0) {
+  if (!record(schema) || depth > 32) return schema;
+  const result = { ...schema };
+  if (schema.type === 'object' && record(schema.properties))
+    result.properties = Object.fromEntries(
+      Object.entries(schema.properties)
+        .filter(([key, property]) => !(optional(schema, key, property) && absent(data, key)))
+        .map(([key, property]) => [
+          key,
+          projectOptionalFormSchema(property, record(data) ? data[key] : undefined, depth + 1),
+        ]),
+    );
+  // Arrays are complete field values. Keep their item schema and provided rows unchanged.
+  return result;
+}
+
+/** Checkbox choices are separate from the payload; selecting one explicitly adds its value. */
+export function optionalFormFields(schema, data, path = [], labels = [], depth = 0) {
+  if (!record(schema) || depth > 32) return [];
+  if (schema.type !== 'object' || !record(data)) return [];
+  return Object.entries(schema.properties ?? {}).flatMap(([key, property]) => {
+    if (
+      !record(property) ||
+      property.hidden ||
+      ['__proto__', 'constructor', 'prototype'].includes(key)
+    )
+      return [];
+    const nextPath = [...path, key],
+      nextLabels = [...labels, property.title || key];
+    const included = !absent(data, key);
+    return [
+      ...(optional(schema, key, property)
+        ? [{ path: nextPath, label: nextLabels.join(' / '), included, schema: property }]
+        : []),
+      ...(included ? optionalFormFields(property, data[key], nextPath, nextLabels, depth + 1) : []),
+    ];
+  });
+}
+
+function initialOptionalValue(schema, depth = 0) {
+  if (!record(schema) || depth > 32) return null;
+  if (Object.hasOwn(schema, 'default')) return copy(schema.default);
+  if (Object.hasOwn(schema, 'const')) return copy(schema.const);
+  if (Array.isArray(schema.enum) && schema.enum.length) return copy(schema.enum[0]);
+  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+  if (type === 'object')
+    return Object.fromEntries(
+      Object.entries(schema.properties ?? {})
+        .filter(
+          ([key, property]) =>
+            (schema.required ?? []).includes(key) || Object.hasOwn(property, 'default'),
+        )
+        .map(([key, property]) => [key, initialOptionalValue(property, depth + 1)]),
+    );
+  if (type === 'array') return [];
+  if (type === 'boolean') return false;
+  if (type === 'number' || type === 'integer')
+    return typeof schema.minimum === 'number' ? schema.minimum : 0;
+  if (schema.gddType === 'color-rrggbb') return '#000000';
+  if (schema.gddType === 'color-rrggbbaa') return '#000000ff';
+  return '';
+}
+
+export function setOptionalFormField(data, path, included, schema) {
+  if (!path.length || path.some((key) => ['__proto__', 'constructor', 'prototype'].includes(key)))
+    return data;
+  const result = copy(data);
+  let parent = result;
+  for (const segment of path.slice(0, -1)) {
+    if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, segment)) return data;
+    parent = parent[segment];
+  }
+  if (!record(parent)) return data;
+  const key = path[path.length - 1];
+  if (included) {
+    if (!Object.hasOwn(parent, key)) parent[key] = initialOptionalValue(schema);
+  } else delete parent[key];
   return result;
 }

@@ -46,6 +46,7 @@ import {
   bindableProperties,
   resolveDesignerElement,
   resolveDesignerEffects,
+  resolveDesignerTransform,
 } from '../state/dataBinding';
 import { useTestDataStore } from '../state/testDataStore';
 import { nextBindingProperty, playoutProperty } from '../state/bindingFieldCreation';
@@ -574,6 +575,8 @@ const VISUAL_RULE_TRIGGER_LABELS: Record<VisualRuleTrigger, string> = {
   'pointer-leave': 'Mouse leaves',
   'pointer-down': 'Mouse pressed',
   'pointer-up': 'Mouse released',
+  'key-down': 'Key pressed',
+  'key-up': 'Key released',
   play: 'Played in',
   step: 'Step reached',
   stop: 'Taken out',
@@ -861,10 +864,12 @@ export function InspectorPanel() {
   };
   const activeLayerKeyframe = findLayerKeyframeAtFrame(layer, roundedFrame);
   const authoredPose = getLayerTransformAtFrame(layer, currentFrame);
+  const boundPose = {
+    ...resolveDesignerTransform(layer, authoredPose, testValues, composition.dataFields),
+    opacity: authoredPose.opacity,
+  };
   const pose =
-    liveTransform?.layerId === layer.id
-      ? { ...authoredPose, ...liveTransform.patch }
-      : authoredPose;
+    liveTransform?.layerId === layer.id ? { ...boundPose, ...liveTransform.patch } : boundPose;
   const isLiveTransform = liveTransform?.layerId === layer.id;
   const alphaPercent = opacityToAlphaPercent(pose.opacity);
   const sampledShaderElement = sampleShaderAnimationTracks(
@@ -895,7 +900,7 @@ export function InspectorPanel() {
     return isPixelTransformKey(key) ? Math.round(value) : value;
   };
 
-  const evaluatedPixelSummary = `X ${authoredPose.x.toFixed(3)} · Y ${authoredPose.y.toFixed(3)} · Width ${authoredPose.width.toFixed(3)} · Height ${authoredPose.height.toFixed(3)}`;
+  const evaluatedPixelSummary = `X ${boundPose.x.toFixed(3)} · Y ${boundPose.y.toFixed(3)} · Width ${boundPose.width.toFixed(3)} · Height ${boundPose.height.toFixed(3)}`;
 
   const setTransform = (key: keyof LayerTransform, value: number) => {
     updateLayerTransform(layer.id, roundedFrame, { [key]: value });

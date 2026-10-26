@@ -15,10 +15,13 @@ export function WebcamPreviewControls({
   tag,
   presentation = false,
   disabled = false,
+  onBeforeStart,
 }: {
   tag?: string;
   presentation?: boolean;
   disabled?: boolean;
+  /** Commit an output selection before asynchronous capture begins. */
+  onBeforeStart?: () => boolean;
 }) {
   const { window } = useEditorWindow();
   const webcam = useSyncExternalStore(subscribeWebcamPreview, getWebcamPreviewState);
@@ -68,8 +71,10 @@ export function WebcamPreviewControls({
             if (canStop) {
               if (presentation) stopWebcamPresentation();
               else stopLiveWebcamPreview();
-            } else if (presentation) void startWebcamPresentation(deviceId, window);
-            else void startWebcamPreview(tag ?? '', deviceId, window);
+            } else if (onBeforeStart?.() !== false) {
+              if (presentation) void startWebcamPresentation(deviceId, window);
+              else void startWebcamPreview(tag ?? '', deviceId, window);
+            }
           }}
         >
           {webcam.status === 'starting'

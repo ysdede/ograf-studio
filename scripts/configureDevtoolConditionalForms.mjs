@@ -138,6 +138,52 @@ if (formUpdated.includes(originalListener))
   formUpdated = formUpdated.replace(originalListener, stableListener);
 else if (!formUpdated.includes(stableListener))
   throw new Error('Devtool form listener has changed; review cleanup before applying.');
+const optionalMarker = '// OGraf Studio optional field presence integration';
+if (!formUpdated.includes(optionalMarker)) {
+  const replacements = [
+    [
+      "import { resolveConditionalActionSchema, normalizeConditionalActionData } from './conditionalActionSchema.js'",
+      optionalMarker +
+        "\nimport { resolveConditionalActionSchema, normalizeConditionalActionData, projectOptionalFormSchema, optionalFormFields, setOptionalFormField } from './conditionalActionSchema.js'",
+    ],
+    [
+      '\tconst formSchema = resolveConditionalActionSchema(schema, normalizedData)',
+      '\tconst resolvedSchema = resolveConditionalActionSchema(schema, normalizedData)\n' +
+        '\tconst optionalFields = optionalFormFields(resolvedSchema, normalizedData)\n' +
+        '\tconst formSchema = projectOptionalFormSchema(resolvedSchema, normalizedData)',
+    ],
+    [
+      "\t\t<div className={props.className} style={{ overflow: 'auto', ...props.style }}>\n",
+      "\t\t<div className={props.className} style={{ overflow: 'auto', ...props.style }}>\n" +
+        '\t\t\t{optionalFields.length > 0 && (\n' +
+        '\t\t\t\t<fieldset className="border border-secondary rounded p-2 mb-2" aria-label="Optional fields">\n' +
+        '\t\t\t\t\t<legend className="float-none w-auto fs-7 px-1 mb-1">Include fields</legend>\n' +
+        '\t\t\t\t\t{optionalFields.map((field) => (\n' +
+        '\t\t\t\t\t\t<label key={JSON.stringify(field.path)} className="d-block small mb-1">\n' +
+        '\t\t\t\t\t\t\t<input type="checkbox" className="me-2" checked={field.included}\n' +
+        '\t\t\t\t\t\t\t\taria-label={`Include ${field.label}`}\n' +
+        '\t\t\t\t\t\t\t\tonChange={(event) => onDataChange(setOptionalFormField(normalizedData, field.path, event.target.checked, field.schema))} />\n' +
+        '\t\t\t\t\t\t\t{field.label}\n' +
+        '\t\t\t\t\t\t</label>\n' +
+        '\t\t\t\t\t))}\n' +
+        '\t\t\t\t</fieldset>\n' +
+        '\t\t\t)}\n',
+    ],
+  ];
+  for (const [from, to] of replacements) {
+    if (formUpdated.split(from).length !== 2)
+      throw new Error('Devtool optional-field integration target changed; review before applying.');
+    formUpdated = formUpdated.replace(from, to);
+  }
+} else {
+  for (const required of [
+    'projectOptionalFormSchema(resolvedSchema, normalizedData)',
+    'optionalFormFields(resolvedSchema, normalizedData)',
+    'setOptionalFormField(normalizedData, field.path, event.target.checked, field.schema)',
+  ])
+    if (!formUpdated.includes(required))
+      throw new Error('Existing optional-field integration differs; review before updating.');
+}
 const backupDirectory = join(root, '.ograf-studio-integration-backups');
 await mkdir(backupDirectory, { recursive: true });
 async function backup(name, content, extension) {

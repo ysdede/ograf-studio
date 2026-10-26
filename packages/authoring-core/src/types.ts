@@ -35,6 +35,8 @@ import type {
   MediaCue,
   RendererPluginReference,
   FieldDefinition,
+  DataConnectionPatch,
+  LogicFunctionDefinition,
 } from '@ograf-editor/scene-model';
 import type { ProjectValidationResult } from '@ograf-editor/validation';
 
@@ -451,6 +453,10 @@ export type AuthoringOperation =
       type: 'create_clock';
       compositionId?: string;
     } & ClockRecipeOptions)
+  | ({
+      type: 'create_countdown';
+      compositionId?: string;
+    } & ClockRecipeOptions)
   | {
       type: 'duplicate_group';
       compositionId?: string;
@@ -664,7 +670,26 @@ export type AuthoringOperation =
       layerIds: string[];
     }
   | {
+      type: 'add_data_connection';
+      compositionId?: string;
+      /** Internally reserved so proposal acceptance preserves generated identities. */
+      id?: string;
+      connection: DataConnectionPatch;
+    }
+  | {
+      type: 'update_data_connection';
+      compositionId?: string;
+      connectionId: string;
+      patch: DataConnectionPatch;
+    }
+  | {
+      type: 'remove_data_connection';
+      compositionId?: string;
+      connectionId: string;
+    }
+  | {
       type: 'add_data_field';
+      nodosType?: string;
       defaultTokenId?: string | null;
       compositionId?: string;
       /** Internally preallocated so later operations in the same atomic batch can resolve it. */
@@ -684,6 +709,8 @@ export type AuthoringOperation =
     }
   | {
       type: 'update_data_field';
+      /** Null clears the engine-specific type while retaining the ordinary field schema. */
+      nodosType?: string | null;
       defaultTokenId?: string | null;
       compositionId?: string;
       fieldId: string;
@@ -733,6 +760,11 @@ export type AuthoringOperation =
       sortDirection?: 'none' | 'ascending' | 'descending';
       pageSize?: number;
       page?: number;
+    }
+  | {
+      type: 'set_logic_functions';
+      compositionId?: string;
+      functions: LogicFunctionDefinition[];
     }
   | {
       type: 'update_runtime_collection';
@@ -796,6 +828,7 @@ export interface AuthoringChangeSummary {
       | 'property-key'
       | 'lifecycle-keyframe'
       | 'field'
+      | 'data-connection'
       | 'guide'
       | 'asset'
       | 'timeline-group'
@@ -830,13 +863,15 @@ export interface AuthoringChangeSummary {
   }>;
   semanticBlocks: Array<{
     operationIndex: number;
-    recipe: 'lower-third' | 'bug' | 'ticker' | 'scoreboard' | 'clock';
+    recipe: 'lower-third' | 'bug' | 'ticker' | 'scoreboard' | 'clock' | 'countdown';
     name: string;
     groupId: string;
     timelineGroupId: string;
     layers: Record<string, string>;
     fields: Record<string, string>;
     stylePack?: StylePackId;
+    componentId?: string;
+    instanceId?: string;
   }>;
   stylePacks: Array<{
     operationIndex: number;

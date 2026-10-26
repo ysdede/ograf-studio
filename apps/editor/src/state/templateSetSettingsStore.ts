@@ -13,6 +13,7 @@ export type SettingsScope = 'studio' | 'template-set' | 'template';
 export type SettingsSection =
   | 'workspace'
   | 'plugins'
+  | 'nodos'
   | 'output'
   | 'timing'
   | 'canvas'
@@ -21,7 +22,7 @@ export type SettingsSection =
   | 'guides';
 
 export const SETTINGS_SCOPE_SECTIONS: Record<SettingsScope, readonly SettingsSection[]> = {
-  studio: ['workspace', 'plugins'],
+  studio: ['workspace', 'plugins', 'nodos'],
   'template-set': ['output', 'timing', 'canvas', 'inheritance', 'plugins'],
   template: ['output', 'background', 'canvas', 'guides', 'plugins'],
 };

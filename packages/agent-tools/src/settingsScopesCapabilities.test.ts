@@ -58,9 +58,9 @@ describe('unified settings scope capability guidance', () => {
           propertiesSettings: { scope: 'template', section: 'output' },
         },
         scopes: {
-          studio: { sections: ['workspace'] },
-          'template-set': { sections: ['output', 'timing', 'canvas', 'inheritance'] },
-          template: { sections: ['output', 'background', 'canvas', 'guides'] },
+          studio: { sections: ['workspace', 'plugins', 'nodos'] },
+          'template-set': { sections: ['output', 'timing', 'canvas', 'inheritance', 'plugins'] },
+          template: { sections: ['output', 'background', 'canvas', 'guides', 'plugins'] },
         },
         informationalOnly: true,
       },

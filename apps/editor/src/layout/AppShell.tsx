@@ -21,6 +21,7 @@ export function AppShell() {
     const pane = new URLSearchParams(window.location.search).get('pane');
     if (pane === 'transition-logic' || pane === 'transitions')
       usePaneRequestStore.getState().reveal('transitions');
+    else if (pane === 'functions') usePaneRequestStore.getState().reveal('functions');
   }, []);
   const proposals = useAgentReviewStore((state) => state.proposals);
   const proposal = proposals[0];

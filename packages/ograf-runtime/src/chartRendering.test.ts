@@ -14,6 +14,9 @@ import {
   setChartMarkAnimationFrame,
   waitForChartsReady,
   applyChartPaintTracks,
+  compactSettledChartAnimationHistory,
+  chartUpdateChangesDataOnly,
+  type ChartAnimationHistoryEntry,
 } from './chartRendering';
 
 function chartHost() {
@@ -183,6 +186,61 @@ afterEach(() => {
 });
 
 describe('external renderer provider lifecycle', () => {
+  it.each(['fade', 'reveal'] as const)(
+    'retains interrupted %s morph origins until the final staggered point settles',
+    (type) => {
+      const element = createChartElement({
+        data: {
+          labels: ['A', 'B', 'C'],
+          datasets: [
+            {
+              label: 'Values',
+              data: [10, 20, 30],
+              backgroundColor: '#44e6ad',
+              borderColor: '#102637',
+            },
+          ],
+        },
+        animation: {
+          type,
+          durationFrames: 25,
+          delayFrames: 0,
+          staggerFrames: 10,
+          easing: 'linear',
+          replayOnUpdate: true,
+          updateMode: 'morph',
+        },
+      });
+      const history: ChartAnimationHistoryEntry[] = [0, 50, 80].map((frame) => ({
+        frame,
+        element: structuredClone(element),
+      }));
+      const before = structuredClone(history);
+      compactSettledChartAnimationHistory(history);
+      expect(history).toEqual(before);
+      history.push({ frame: 130, element: structuredClone(element) });
+      compactSettledChartAnimationHistory(history);
+      expect(history.map((entry) => entry.frame)).toEqual([80, 130]);
+      expect(history[0]!.reset).toBe(true);
+    },
+  );
+
+  it('only treats data edits as deferrable, retaining provider, paint and style readiness', () => {
+    const element = createChartElement();
+    const next = structuredClone(element);
+    next.data.datasets[0]!.data[0] = 99;
+    expect(chartUpdateChangesDataOnly(element, next)).toBe(true);
+    expect(chartUpdateChangesDataOnly(element, { ...next, fill: '#ffffff' })).toBe(false);
+    expect(
+      chartUpdateChangesDataOnly(element, {
+        ...next,
+        provider: { id: 'other', version: '2', sha256: 'a'.repeat(64) },
+      }),
+    ).toBe(false);
+    expect(chartUpdateChangesDataOnly(element, { ...next, fontSize: next.fontSize + 1 })).toBe(
+      false,
+    );
+  });
   it('selects a readable hidden mark mask before the provider allocates its context', async () => {
     const fixture = providerFixture('test.readable-mark-mask');
     const snapshot = createRendererPluginSnapshot({
@@ -702,5 +760,25 @@ describe('external renderer provider lifecycle', () => {
     await vi.waitFor(() => expect(calls.disposes).toBe(1));
     expect(calls.frames).toEqual([]);
     disposeChart(host);
+  });
+
+  it('enforces the cold-load deadline even when other synchronous work delays the timer callback', async () => {
+    let now = 0;
+    const time = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const { calls, snapshot, element } = providerFixture('test.cold-main-thread-delay', true);
+    const { host } = chartHost();
+    try {
+      mountChart(host, element, { rendererPlugins: [snapshot] });
+      await vi.waitFor(() => expect(calls.creates).toBe(1));
+      const ready = waitForChartsReady(host);
+      now = 2501;
+      calls.resolve!();
+      await expect(ready).rejects.toThrow('did not become ready within 2500 ms');
+      expect(calls.disposes).toBe(1);
+      expect(calls.frames).toEqual([]);
+    } finally {
+      disposeChart(host);
+      time.mockRestore();
+    }
   });
 });

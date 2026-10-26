@@ -51,6 +51,7 @@ export interface CompiledLayerVisualRule extends CompiledVisualRuleCondition {
   scopeLayerIds?: string[];
   trigger?: import('@ograf-editor/scene-model').VisualRuleTrigger;
   timerAlarm?: import('@ograf-editor/scene-model').TimerAlarmTrigger;
+  keyboard?: import('@ograf-editor/scene-model').VisualRuleKeyboardTrigger;
   conditions?: CompiledVisualRuleCondition[];
   match?: import('@ograf-editor/scene-model').VisualRuleMatch;
   eventId?: string;
@@ -185,6 +186,15 @@ export interface CompiledCustomActionRef {
   durationFrames: number;
 }
 
+/** Same function contract, with input/output field IDs resolved to GDD keys. */
+export interface CompiledLogicFunctionDefinition extends Omit<
+  import('@ograf-editor/scene-model').LogicFunctionDefinition,
+  'inputs' | 'outputs'
+> {
+  inputs: Record<string, string>;
+  outputs: Record<string, string>;
+}
+
 /** Only branches containing internal fields need an external-input policy. */
 export interface CompiledDataExposure {
   exposed: boolean;
@@ -195,6 +205,7 @@ export interface CompiledDataExposure {
 
 /** A flattened, runtime-ready representation of a Composition — what `GraphicElement` interprets. */
 export interface CompiledGraphicDescriptor {
+  functions?: CompiledLogicFunctionDefinition[];
   width: number;
   height: number;
   crop?: import('@ograf-editor/scene-model').CropRect;

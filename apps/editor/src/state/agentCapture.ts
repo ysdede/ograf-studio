@@ -878,6 +878,20 @@ export async function renderAgentStripPng(request: AgentStripRequest): Promise<A
   };
 }
 
+/** Text diagnostics accept authored IDs, including collection prototypes and editor-only guides. */
+export function compileTextMeasurement(composition: Composition, sourceLayerId: string) {
+  const descriptor = expandRuntimeCollections(
+    compileDescriptor(composition, { includeGuides: true }),
+  );
+  const layer =
+    descriptor.layers.find((candidate) => candidate.id === sourceLayerId) ??
+    descriptor.layers.find(
+      (candidate) => candidate.collectionItem?.prototypeLayerId === sourceLayerId,
+    );
+  if (!layer) throw new Error(`Text layer could not be compiled for measurement: ${sourceLayerId}`);
+  return { descriptor, layer };
+}
+
 /** Resolve the same default bindings as native capture; explicit operator text clears rich runs. */
 export function resolveTextMeasurementElement(
   composition: Composition,
@@ -888,7 +902,7 @@ export function resolveTextMeasurementElement(
   const layer = composition.layers.find((candidate) => candidate.id === layerId);
   if (!layer) throw new Error(`Layer not found: ${layerId}`);
   if (layer.element.type !== 'text') throw new Error(`Layer ${layerId} is not a text layer.`);
-  const descriptor = compileDescriptor(composition);
+  const descriptor = compileDescriptor(composition, { includeGuides: true });
   const compiled =
     descriptor.layers.find((candidate) => candidate.id === layerId) ??
     descriptor.collections

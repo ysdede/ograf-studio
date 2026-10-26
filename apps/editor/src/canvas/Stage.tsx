@@ -1,5 +1,9 @@
 import { registerEditorPreviewSource } from '../state/editorPreviewSourceStore';
-import { editorVisualRuleEffects, resolveDesignerElement } from '../state/dataBinding';
+import {
+  editorVisualRuleEffects,
+  resolveDesignerElement,
+  resolveDesignerTransform,
+} from '../state/dataBinding';
 import {
   copyLayers as copyLayerSelection,
   deleteLayers as deleteLayerSelection,
@@ -8,6 +12,8 @@ import {
   ungroupLayers as ungroupLayerSelection,
 } from '../state/layerCommands';
 import { useTestDataStore } from '../state/testDataStore';
+import { useWorkspaceStore } from '../state/workspaceStore';
+import { shouldRenderEditorCanvas } from './canvasVisibility';
 import {
   useCallback,
   useEffect,
@@ -36,6 +42,7 @@ import {
   normalizeAuthoredTransformPatch,
   applyLayerRuleGeometry,
   layerRuleModifiers,
+  layerTransformBindingChannel,
   type Layer,
   type LayerTransform,
   type TextElement,
@@ -188,7 +195,33 @@ export function Stage({ style }: { style?: CSSProperties }) {
     };
   }, [authoredComposition, cropRequestId, project.id]);
   const backgroundLayer = useMemo(() => compositionBackgroundLayer(composition), [composition]);
+  // Test data never changes the authored descriptor. Masks, loops and transport share its
+  // immutable structure while sampling current bindings and Rules on every requested render.
+  const compiledDescriptor = useMemo(
+    () => compileDescriptor(composition, { includeGuides: true }),
+    [composition],
+  );
   const outputSourceRef = useRef<HTMLDivElement>(null);
+  const synchronizedPreview = useWorkspaceStore(
+    (state) => state.editorPreferences.syncEditorPreview,
+  );
+  const [canvasRenderingActive, setCanvasRenderingActive] = useState(true);
+  const canvasRenderingActiveRef = useRef(canvasRenderingActive);
+  canvasRenderingActiveRef.current = canvasRenderingActive;
+  useLayoutEffect(() => {
+    const root = outputSourceRef.current;
+    if (!root) return;
+    const owner = root.ownerDocument;
+    const refresh = () =>
+      setCanvasRenderingActive(shouldRenderEditorCanvas(root, synchronizedPreview));
+    owner.addEventListener('fullscreenchange', refresh);
+    owner.addEventListener('visibilitychange', refresh);
+    refresh();
+    return () => {
+      owner.removeEventListener('fullscreenchange', refresh);
+      owner.removeEventListener('visibilitychange', refresh);
+    };
+  }, [synchronizedPreview, project.id, composition.id]);
   useLayoutEffect(() => {
     const root = outputSourceRef.current;
     if (!root) return;
@@ -939,6 +972,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     (layerId: string, display: TextElement | null) => {
       if (display) clockDisplays.current.values.set(layerId, display);
       else clockDisplays.current.values.delete(layerId);
+      if (!canvasRenderingActiveRef.current) return;
       // Clock callbacks replace glyph DOM independently of React. Reapply the shared complete pose
       // once, without ticking any clock or authoring a document change.
       timelineRef.current?.render();
@@ -959,8 +993,16 @@ export function Stage({ style }: { style?: CSSProperties }) {
   );
   const maskTestValues = useTestDataStore((state) => state.values);
   const maskRuleOverrides = useTestDataStore((state) => state.visualRuleStateOverrides);
+  const refreshLoopData = useRef<(() => void) | null>(null);
+  const lastLoopData = useRef({ values: maskTestValues, overrides: maskRuleOverrides });
   useEffect(() => {
-    const descriptor = compileDescriptor(composition, { includeGuides: true });
+    if (!canvasRenderingActive) return;
+    const descriptor = compiledDescriptor;
+    if (!descriptor.layers.some((layer) => layer.mask)) {
+      // Still clear retired masks/source-only visibility; no sampled geometry is read here.
+      applyCompiledMasks(descriptor, layerRefs.current, new Map());
+      return;
+    }
     const frame = useTimelineStore.getState().currentFrame;
     const data = editorRuntimeData(composition, descriptor.layers);
     applyCompiledMasks(
@@ -973,12 +1015,12 @@ export function Stage({ style }: { style?: CSSProperties }) {
         ]),
       ),
     );
-  }, [composition, maskTestValues, maskRuleOverrides]);
+  }, [composition, compiledDescriptor, maskTestValues, maskRuleOverrides, canvasRenderingActive]);
   useEffect(() => {
     const frameRate = composition.frameRate;
     const durationFrames = getTotalFrames(composition);
     const wasPlaying = useTimelineStore.getState().isPlaying;
-    const descriptor = compileDescriptor(composition, { includeGuides: true });
+    const descriptor = compiledDescriptor;
     const mediaCueHost = document.createElement('div');
     mediaCueHost.dataset.ografStudioMediaCues = 'true';
     mediaCueHost.style.display = 'none';
@@ -990,6 +1032,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
       composition,
       layerRefs.current,
       () => clockDisplays.current.values,
+      descriptor,
     );
     timelineRef.current = tl;
 
@@ -1089,6 +1132,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
     };
   }, [
     composition,
+    compiledDescriptor,
     setController,
     setCurrentFrame,
     setDurationFrames,
@@ -1100,9 +1144,10 @@ export function Stage({ style }: { style?: CSSProperties }) {
   // only the manually previewed layer. This keeps ticker crawls, pulses, and other ambient motion
   // aligned with exported playout while preserving the editable Stage DOM and visible Timeline.
   useEffect(() => {
-    const descriptor = compileDescriptor(composition, { includeGuides: true });
+    const descriptor = compiledDescriptor;
     const loopLayers = descriptor.layers.filter(
       (layer) =>
+        layer.bindings.some((binding) => layerTransformBindingChannel(binding.targetProperty)) ||
         layer.loop ||
         layer.lighting ||
         layer.visualRules?.length ||
@@ -1121,6 +1166,8 @@ export function Stage({ style }: { style?: CSSProperties }) {
     const epoch = performance.now();
     let animationFrame = 0;
     const render = (now: number) => {
+      animationFrame = 0;
+      if (!canvasRenderingActiveRef.current) return;
       const baseFrame = previewTimeline?.frame() ?? 0;
       const timelineIsPlaying = useTimelineStore.getState().isPlaying;
       const contentTimeMs = shaderPreviewClock.sample(now);
@@ -1167,31 +1214,48 @@ export function Stage({ style }: { style?: CSSProperties }) {
       cancelAnimationFrame(animationFrame);
       render(performance.now());
     };
+    refreshLoopData.current = sync;
     const unsubscribeClock = shaderPreviewClock.subscribe(sync);
     const fontSet = viewportRef.current?.ownerDocument.fonts;
     fontSet?.addEventListener('loadingdone', sync);
     fontSet?.addEventListener('loadingerror', sync);
     sync();
     return () => {
+      if (refreshLoopData.current === sync) refreshLoopData.current = null;
       unsubscribeClock();
       fontSet?.removeEventListener('loadingdone', sync);
       fontSet?.removeEventListener('loadingerror', sync);
       cancelAnimationFrame(animationFrame);
       // Reassert the base pose without cancelling transport started by the next React effect.
-      previewTimeline?.render();
-      previewMoveable?.updateTarget();
+      if (canvasRenderingActiveRef.current) {
+        previewTimeline?.render();
+        previewMoveable?.updateTarget();
+      }
     };
   }, [
     composition,
+    compiledDescriptor,
     isPlaying,
     previewLoopLayerId,
     selectedLayerIds,
     shaderPreviewClock,
     loopPreviewClock,
-    maskTestValues,
-    maskRuleOverrides,
     syncSelectionTargets,
   ]);
+  // Data changes resample after React commits new/hidden layer hosts; they do not rebuild the
+  // descriptor or reset the manually previewed loop's epoch and clock subscriptions.
+  useEffect(() => {
+    if (
+      lastLoopData.current.values === maskTestValues &&
+      lastLoopData.current.overrides === maskRuleOverrides
+    )
+      return;
+    lastLoopData.current = { values: maskTestValues, overrides: maskRuleOverrides };
+    refreshLoopData.current?.();
+  }, [maskTestValues, maskRuleOverrides]);
+  useEffect(() => {
+    refreshLoopData.current?.();
+  }, [canvasRenderingActive]);
 
   // Apply the pose before Moveable measures the committed target, particularly after north/west
   // resizes where both size and translation change. The hook order intentionally enforces that.
@@ -1450,7 +1514,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                   height: composition.height,
                 }}
               >
-                <CanvasPresentationBackground composition={composition} />
+                <CanvasPresentationBackground />
                 <div
                   className="canvas-stage-frame"
                   data-ograf-backdrop-root={
@@ -1492,6 +1556,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                       style={{ display: 'contents', pointerEvents: 'none' }}
                     >
                       <LayerNode
+                        renderActive={canvasRenderingActive}
                         layer={backgroundLayer}
                         pose={getLayerTransformAtFrame(
                           backgroundLayer,
@@ -1524,7 +1589,12 @@ export function Stage({ style }: { style?: CSSProperties }) {
                     );
                     const rulePose = (candidate: Layer) =>
                       applyLayerRuleGeometry(
-                        getLayerTransformAtFrame(candidate, frame),
+                        resolveDesignerTransform(
+                          candidate,
+                          getLayerTransformAtFrame(candidate, frame),
+                          maskTestValues,
+                          composition.dataFields,
+                        ),
                         layerRuleModifiers(ruleEffects.get(candidate.id)?.properties),
                       );
                     const authoredPose = rulePose(layer);
@@ -1546,6 +1616,7 @@ export function Stage({ style }: { style?: CSSProperties }) {
                       : undefined;
                     return (
                       <LayerNode
+                        renderActive={canvasRenderingActive}
                         key={layer.id}
                         layer={
                           editingPath &&

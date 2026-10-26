@@ -1,5 +1,7 @@
 import {
   createFieldDefinition,
+  getLayerTransformAtFrame,
+  layerTransformBindingChannel,
   effectParameterSpec,
   effectParameterValue,
   getElementShaderPaint,
@@ -10,6 +12,7 @@ import {
   parseModifierProperty,
   shaderParameterFieldValue,
   type FieldDefinition,
+  type FieldConstraints,
   type FieldType,
   type FieldValue,
   type Layer,
@@ -22,9 +25,24 @@ interface FieldSeed {
   defaultValue: FieldValue;
   options?: Array<{ value: string; label: string }>;
   vector?: { x: number; y: number };
+  constraints?: FieldConstraints;
 }
 
-function fieldSeed(layer: Layer, target: string): FieldSeed | null {
+function fieldSeed(layer: Layer, target: string, frame = 0): FieldSeed | null {
+  const transformChannel = layerTransformBindingChannel(target);
+  if (transformChannel)
+    return {
+      type: 'number',
+      defaultValue:
+        transformChannel === 'opacity'
+          ? 1
+          : getLayerTransformAtFrame(layer, frame)[transformChannel],
+      ...(transformChannel === 'opacity'
+        ? { constraints: { minimum: 0, maximum: 1 } }
+        : transformChannel === 'width' || transformChannel === 'height'
+          ? { constraints: { minimum: 0 } }
+          : {}),
+    };
   if (parseModifierProperty(target)) {
     const value = modifierParameterValue(layer, target);
     return value === undefined ? null : { type: 'number', defaultValue: value };
@@ -185,16 +203,18 @@ function uniqueFieldKey(layerName: string, target: string, fields: FieldDefiniti
 export function createNextBinding(
   layer: Layer,
   existingFields: FieldDefinition[],
+  frame = 0,
 ): { field: FieldDefinition; binding: LayerBinding } | null {
   const property = nextBindingProperty(layer);
   if (!property) return null;
-  const seed = fieldSeed(layer, property.value);
+  const seed = fieldSeed(layer, property.value, frame);
   if (!seed) return null;
   const field = createFieldDefinition(seed.type, {
     key: uniqueFieldKey(layer.name, property.value, existingFields),
     label: `${layer.name}: ${property.label}`,
     defaultValue: seed.defaultValue,
     ...(seed.options ? { options: seed.options } : {}),
+    ...(seed.constraints ? { constraints: seed.constraints } : {}),
     ...(seed.vector
       ? {
           properties: (['x', 'y'] as const).map((axis) =>

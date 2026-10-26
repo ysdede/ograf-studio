@@ -1,5 +1,8 @@
 import {
+  isNodosTypeName,
   isGradientPaint,
+  dataConnectionErrors,
+  MAX_DATA_CONNECTIONS,
   cropRectErrors,
   layerCropErrors,
   sourceCropErrors,
@@ -36,6 +39,10 @@ import {
   VISUAL_RULE_EVENT_OPERATORS,
   VISUAL_RULE_OPERATOR_VALUES,
   VISUAL_RULE_TRIGGER_VALUES,
+  isVisualRuleKeyboardTrigger,
+  visualRuleKeyboardErrors,
+  validateLogicFunctionDefinitions,
+  layerTransformBindingErrors,
   type VisualRuleOperator,
   type VisualRuleTrigger,
 } from '@ograf-editor/scene-model';
@@ -253,6 +260,10 @@ function duplicates(values: string[]): string[] {
 }
 
 function validateFieldDefinition(field: FieldDefinition, owner: string, errors: string[]): void {
+  if (field.nodosType !== undefined && !isNodosTypeName(field.nodosType))
+    errors.push(
+      `${owner}: nodosType must be a nonempty Nodos type name of at most 256 characters.`,
+    );
   if (isVisualRuleMouseFieldId(field.id) || isVisualRuleMouseFieldId(field.key))
     errors.push(`${owner}: Mouse X and Mouse Y are reserved Rules operands, not data fields.`);
   for (const duplicate of duplicates(field.properties.map((property) => property.key))) {
@@ -519,10 +530,27 @@ function compositionCollectionsIntact(
 }
 
 function validateComposition(composition: Composition, errors: string[], warnings: string[]): void {
+  for (const error of validateLogicFunctionDefinitions(composition.functions, composition))
+    errors.push(`Composition "${composition.name}": ${error}`);
   const prefix = `Composition "${composition.name}"`;
   // Report the shape and stop here when a collection is missing: naming the field is the useful
   // answer, and walking the internals of a malformed composition would only add noise on top of it.
   if (!compositionCollectionsIntact(composition, prefix, errors)) return;
+  const connections = composition.dataConnections ?? [];
+  if (!Array.isArray(connections) || connections.length > MAX_DATA_CONNECTIONS)
+    errors.push(
+      `${prefix}: data connections must contain at most ${MAX_DATA_CONNECTIONS} entries.`,
+    );
+  else {
+    const connectionIds = new Set<string>();
+    for (const connection of connections) {
+      const issues = dataConnectionErrors(connection, composition.dataFields);
+      errors.push(...issues.map((issue) => `${prefix}: ${issue}`));
+      if (!issues.length && connectionIds.has(connection.id))
+        errors.push(`${prefix}: duplicate data connection ${connection.id}.`);
+      connectionIds.add(connection?.id);
+    }
+  }
   const rendererPlugins = Array.isArray(composition.rendererPlugins)
     ? composition.rendererPlugins
     : [];
@@ -855,6 +883,7 @@ function validateComposition(composition: Composition, errors: string[], warning
         backgroundPaint: _paint,
         backgroundStyleId: _style,
         backgroundPaintOverridden: _overridden,
+        functions: _functions,
         ...sourceComposition
       } = composition;
       const canonical: Composition = {
@@ -1812,6 +1841,8 @@ function validateComposition(composition: Composition, errors: string[], warning
       )
         errors.push(`${prefix}: layer "${layer.name}" binds a missing gradient color stop.`);
       const field = fieldById.get(binding.fieldId)!;
+      for (const error of layerTransformBindingErrors(binding, field))
+        errors.push(`${prefix}: layer "${layer.name}": ${error}`);
       const collection = collectionByPrototypeLayerId.get(layer.id);
       const tickerFeed = layer.element.type === 'ticker' && binding.targetProperty === 'items';
       const fromArrayItem = field.type === 'array' && !tickerFeed;
@@ -1999,6 +2030,9 @@ function validateComposition(composition: Composition, errors: string[], warning
           `${ruleLabel} must be stored on a member of its owning group "${rule.hostGroupId}".`,
         );
       const trigger = rule.trigger ?? 'data';
+      if (isVisualRuleKeyboardTrigger(trigger) || rule.keyboard !== undefined)
+        for (const message of visualRuleKeyboardErrors(rule.keyboard))
+          errors.push(`${ruleLabel}: ${message}`);
       if (trigger === 'timer-alarm')
         for (const message of validateTimerAlarmTrigger(rule.timerAlarm, composition.layers))
           errors.push(`${ruleLabel}: ${message}`);
@@ -2626,6 +2660,10 @@ function validateProjectContent(project: Project): ProjectValidationResult {
   for (const composition of intactCompositions) validateComposition(composition, errors, warnings);
   if (project.supportsNonRealTime) {
     for (const composition of intactCompositions) {
+      if (composition.functions?.length)
+        errors.push(
+          `Composition "${composition.name}" uses Functions, which require standalone real-time playback and cannot declare non-real-time support.`,
+        );
       if (isMediaPaint(composition.backgroundPaint))
         errors.push(
           `Composition "${composition.name}" uses a media background, which is real-time-only.`,

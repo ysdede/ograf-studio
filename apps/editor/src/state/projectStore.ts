@@ -2,6 +2,11 @@ import { create } from 'zustand';
 import { current, isDraft, produce } from 'immer';
 import {
   normalizeCanvasCrop,
+  validateLogicFunctionDefinitions,
+  assertLogicFunctionReferenceRemovable,
+  type LogicFunctionDefinition,
+  normalizeDataConnection,
+  MAX_DATA_CONNECTIONS,
   layerCropErrors,
   type CropRect,
   type LayerCrop,
@@ -135,6 +140,7 @@ import {
   syncShaderParameterFields,
   syncCompositionShaderParameterFields,
   syncDesignerBindingDefaults,
+  syncDesignerTransformBindingDefaults,
   createTransition,
   defaultTransformForRole,
   findLayerKeyframeAtFrame,
@@ -149,6 +155,7 @@ import {
   materializeLowerThird,
   materializeBug,
   materializeClock,
+  materializeCountdown,
   materializeScoreboard,
   materializeTicker,
   materializeRepeater,
@@ -380,6 +387,7 @@ interface ProjectActions {
   addTicker: () => MaterializedBroadcastRecipe;
   addScoreboard: () => MaterializedBroadcastRecipe;
   addClock: () => MaterializedBroadcastRecipe;
+  addCountdown: () => MaterializedBroadcastRecipe;
   addRepeater: (
     layerIds: string[],
     count?: number,
@@ -622,6 +630,7 @@ interface ProjectActions {
   ) => AnimationRetimeResult;
 
   addDataField: (type: FieldType) => string;
+  setLogicFunctions: (functions: LogicFunctionDefinition[], compositionId?: string) => void;
   removeDataField: (fieldId: string) => void;
   updateDataField: (
     fieldId: string,
@@ -641,6 +650,7 @@ interface ProjectActions {
         | 'fileExtensions'
         | 'properties'
         | 'items'
+        | 'nodosType'
       >
     >,
   ) => void;
@@ -1543,7 +1553,11 @@ function projectUsesMediaPaint(project: Project): boolean {
 }
 
 function enforceMediaRuntimeProfile(project: Project): void {
-  if (!projectUsesMediaPaint(project)) return;
+  if (
+    !projectUsesMediaPaint(project) &&
+    !project.compositions.some((composition) => composition.functions?.length)
+  )
+    return;
   project.supportsRealTime = true;
   project.supportsNonRealTime = false;
 }
@@ -2017,6 +2031,7 @@ export const useProjectStore = create<ProjectStore>()(
       removeMediaCue: (cueId) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
+          assertLogicFunctionReferenceRemovable(composition, 'cue', cueId);
           composition.mediaCues = (composition.mediaCues ?? []).filter((cue) => cue.id !== cueId);
           pruneVisualRuleReferences(composition);
         }),
@@ -2200,6 +2215,16 @@ export const useProjectStore = create<ProjectStore>()(
         return result;
       },
 
+      addCountdown: () => {
+        let result!: MaterializedBroadcastRecipe;
+        set((state) => {
+          result = materializeCountdown(
+            getActiveComposition(state.project, state.activeCompositionId),
+          );
+        });
+        return result;
+      },
+
       addRepeater: (layerIds, count = 3, direction = 'horizontal', gap = 24) => {
         if (layerIds.length === 0 || count < 2) return null;
         let result!: MaterializedRepeater;
@@ -2290,13 +2315,26 @@ export const useProjectStore = create<ProjectStore>()(
           pruneVisualRuleReferences(composition);
         }),
 
-      updateLayerTransform: (layerId, frame, patch) =>
+      updateLayerTransform: (layerId, frame, patch) => {
+        const values = useTestDataStore.getState().values;
+        const resets: Array<{ fieldId: string; sourcePath: string[] }> = [];
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((l) => l.id === layerId);
           if (!layer || layer.isLocked) return;
-          writeUiLayerTransform(composition, layer, frame, patch);
-        }),
+          const preview = Object.fromEntries(
+            composition.dataFields.flatMap((field) => {
+              const value = resolvePreviewFieldValue(field, values[field.id]);
+              return value === undefined ? [] : [[field.id, value]];
+            }),
+          );
+          const bound = syncDesignerTransformBindingDefaults(composition, layer, patch, preview);
+          resets.push(...bound.resets);
+          if (Object.keys(bound.patch).length)
+            writeUiLayerTransform(composition, layer, frame, bound.patch);
+        });
+        useTestDataStore.getState().clearOverrides(resets);
+      },
 
       addLayerKeyframe: (layerId, frame) => {
         let created!: LayerKeyframe;
@@ -4600,21 +4638,27 @@ export const useProjectStore = create<ProjectStore>()(
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           composition.dataConnections ??= [];
-          composition.dataConnections.push({
-            id,
-            name: `Data connection ${composition.dataConnections.length + 1}`,
-            format: 'json',
-            source: 'url',
-            url: '',
-            embeddedText: '',
-            refreshMs: 0,
-            missing: 'default',
-            enabled: true,
-            mappings: composition.dataFields.map((field) => ({
-              fieldId: field.id,
-              sourcePath: field.key,
-            })),
-          });
+          if (composition.dataConnections.length >= MAX_DATA_CONNECTIONS)
+            throw new Error(
+              `A composition supports at most ${MAX_DATA_CONNECTIONS} data connections.`,
+            );
+          composition.dataConnections.push(
+            normalizeDataConnection({
+              id,
+              name: `Data connection ${composition.dataConnections.length + 1}`,
+              format: 'json',
+              source: 'url',
+              url: '',
+              embeddedText: '',
+              refreshMs: 0,
+              missing: 'default',
+              enabled: true,
+              mappings: composition.dataFields.map((field) => ({
+                fieldId: field.id,
+                sourcePath: field.key,
+              })),
+            }),
+          );
         });
         return id;
       },
@@ -4627,7 +4671,9 @@ export const useProjectStore = create<ProjectStore>()(
           );
           if (!connection) return;
           Object.assign(connection, structuredClone(patch));
-          connection.refreshMs = Math.max(0, Math.round(connection.refreshMs));
+          connection.refreshMs = Number.isFinite(connection.refreshMs)
+            ? Math.min(86400000, Math.max(0, Math.round(connection.refreshMs)))
+            : 0;
         }),
 
       removeDataConnection: (connectionId) =>
@@ -4988,9 +5034,23 @@ export const useProjectStore = create<ProjectStore>()(
         return newField.id;
       },
 
+      setLogicFunctions: (functions, compositionId) =>
+        set((state) => {
+          const composition = compositionId
+            ? state.project.compositions.find((candidate) => candidate.id === compositionId)
+            : getActiveComposition(state.project, state.activeCompositionId);
+          if (!composition) throw new Error('Composition not found.');
+          const errors = validateLogicFunctionDefinitions(functions, composition);
+          if (errors.length) throw new Error(errors.join('\n'));
+          if (functions.length) composition.functions = structuredClone(functions);
+          else delete composition.functions;
+          enforceMediaRuntimeProfile(state.project);
+        }),
+
       removeDataField: (fieldId) =>
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
+          assertLogicFunctionReferenceRemovable(composition, 'field', fieldId);
           if (composition.layers.some((layer) => layer.loop?.timing?.holdFieldId === fieldId))
             throw new Error('Unlink loop hold timing before deleting its data field.');
           if (
@@ -5002,6 +5062,10 @@ export const useProjectStore = create<ProjectStore>()(
               'Retarget or remove Hide on Empty modifiers before deleting their data field.',
             );
           composition.dataFields = composition.dataFields.filter((f) => f.id !== fieldId);
+          for (const connection of composition.dataConnections ?? [])
+            connection.mappings = connection.mappings.filter(
+              (mapping) => mapping.fieldId !== fieldId,
+            );
           composition.runtimeCollections = composition.runtimeCollections.filter(
             (collection) => collection.fieldId !== fieldId,
           );
@@ -5026,6 +5090,12 @@ export const useProjectStore = create<ProjectStore>()(
             else nextPatch.key = trimmed;
           }
           Object.assign(field, nextPatch);
+          // Choosing a native field type clears a previous engine-specific identity.
+          if (
+            ('type' in nextPatch || 'nodosType' in nextPatch) &&
+            nextPatch.nodosType === undefined
+          )
+            delete field.nodosType;
           if (nextPatch.defaultTokenId !== undefined)
             bindFieldDefaultToken(composition, field, nextPatch.defaultTokenId);
           else if (nextPatch.defaultValue !== undefined || nextPatch.type !== undefined)
@@ -5119,7 +5189,11 @@ export const useProjectStore = create<ProjectStore>()(
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((candidate) => candidate.id === layerId);
           if (!layer || layer.isLocked) return;
-          const created = createNextBinding(layer, composition.dataFields);
+          const created = createNextBinding(
+            layer,
+            composition.dataFields,
+            useTimelineStore.getState().currentFrame,
+          );
           if (!created) return;
           composition.dataFields.push(created.field);
           layer.bindings.push(created.binding);
@@ -5206,6 +5280,8 @@ export const useProjectStore = create<ProjectStore>()(
         set((state) => {
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const removed = composition.customActions.find((action) => action.id === actionDefId);
+          if (removed)
+            assertLogicFunctionReferenceRemovable(composition, 'action', removed.actionId);
           composition.customActions = composition.customActions.filter((a) => a.id !== actionDefId);
           if (removed) {
             for (const layer of composition.layers) {
@@ -5235,6 +5311,8 @@ export const useProjectStore = create<ProjectStore>()(
           if (nextPatch.actionId !== undefined) {
             const previousActionId = action.actionId;
             const trimmed = nextPatch.actionId.trim();
+            if (trimmed !== previousActionId)
+              assertLogicFunctionReferenceRemovable(composition, 'action', previousActionId);
             const isDuplicate =
               trimmed.length === 0 ||
               composition.customActions.some((a) => a.id !== actionDefId && a.actionId === trimmed);

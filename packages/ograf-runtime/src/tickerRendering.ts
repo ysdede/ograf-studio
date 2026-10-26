@@ -206,9 +206,25 @@ export function getTickerUpdateStatuses(root: ParentNode): TickerUpdateStatus[] 
 
 function dimensions(host: HTMLElement) {
   const computed = host.ownerDocument.defaultView?.getComputedStyle(host);
+  // Capture creates its layer tree before attaching it. Preserve explicit pixel geometry
+  // during that cold layout so the first ticker window is populated at its authored size.
+  // Percentages/calc still require actual layout and must not be interpreted as pixels.
+  const inlinePixels = (value: string) =>
+    /^(?:\d+\.?\d*|\.\d+)px$/.test(value) ? Number.parseFloat(value) : 0;
   return {
-    width: Math.max(0, Number.parseFloat(computed?.width ?? '') || host.clientWidth),
-    height: Math.max(1, Number.parseFloat(computed?.height ?? '') || host.clientHeight || 48),
+    width: Math.max(
+      0,
+      Number.parseFloat(computed?.width ?? '') ||
+        host.clientWidth ||
+        inlinePixels(host.style.width),
+    ),
+    height: Math.max(
+      1,
+      Number.parseFloat(computed?.height ?? '') ||
+        host.clientHeight ||
+        inlinePixels(host.style.height) ||
+        48,
+    ),
   };
 }
 function periodOf(element: TickerElement) {
@@ -966,8 +982,9 @@ export function renderTickerAtTime(
   if (!state) return;
   const time = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
   const playing = options.playing === true;
-  if (!playing || time < state.elapsed || Math.abs(time - state.elapsed) > 500)
-    stopTransport(state);
+  // Live compositor travel survives a delayed main-thread sample. Explicit paused/backward
+  // samples are seeks; a forward RAF gap must not restart an otherwise continuous animation.
+  if (!playing || time < state.elapsed) stopTransport(state);
   // A changed stopped timestamp is an explicit scrub/offline seek. A pause at the current
   // timestamp retains the live data/speed anchor, so resuming cannot jump to a new phase.
   if (!playing && Math.abs(time - state.elapsed) > 0.001) {

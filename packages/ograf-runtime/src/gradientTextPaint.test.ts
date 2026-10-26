@@ -314,6 +314,34 @@ describe('gradient glyph clipping across paint sampling', () => {
     });
   });
 
+  it('keeps independently colored static runs in one line flow inside vertical alignment', () => {
+    const host = document.createElement('div');
+    renderElementContent(
+      dom(host),
+      createTextElement({
+        content: 'BTC   80,000   +2.00%',
+        fontSize: 30,
+        autoFit: 'fixed',
+        verticalAlign: 'middle',
+        runs: [
+          { text: 'BTC   ', color: '#081521' },
+          { text: '80,000   ', color: '#081521', fontWeight: 700 },
+          { text: '+2.00%', color: '#08734d' },
+        ],
+      }),
+    );
+    const aligned = host.firstElementChild!;
+    expect(aligned.style.justifyContent).toBe('center');
+    expect(aligned.children).toHaveLength(1);
+    const flow = aligned.firstElementChild!;
+    expect(flow.style.display).toBe('block');
+    expect(flow.style.flexShrink).toBe('0');
+    expect(flow.children.map((run) => run.textContent).join('')).toBe('BTC   80,000   +2.00%');
+    expect(flow.children.map((run) => run.style.color)).toEqual(['#081521', '#081521', '#08734d']);
+    expect(flow.children[1]!.style.fontWeight).toBe('700');
+    expect(flow.children.every((run) => !run.style.display)).toBe(true);
+  });
+
   it.each(['linear', 'radial', 'conic'] as const)(
     'retains %s text glyph clipping even without animation tracks',
     (type) => {

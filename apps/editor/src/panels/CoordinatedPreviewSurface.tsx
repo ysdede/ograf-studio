@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditorWindow } from '../layout/EditorWindow';
 import { useFitZoom } from '../canvas/useFitZoom';
+import { PresentationBackground } from '../components/PresentationBackground';
 import { transparencyCheckerboardStyle } from '../canvas/compositionBackground';
-import { enterPreviewFullscreen } from '../state/previewPresentation';
+import { enterPreviewFullscreen, installPreviewShortcuts } from '../state/previewPresentation';
+import { dispatchPreviewKeyboardInput } from '../state/previewKeyboardInput';
 import { registerPreviewPresentation } from '../state/previewPresentationStore';
-import { PreviewControlsDragHandle } from './PreviewControlsDragHandle';
+import { PreviewControlsHeading } from './PreviewControlsHeading';
 import { usePreviewControlsPosition } from './usePreviewControlsPosition';
 import { usePreviewControlsInteraction } from './usePreviewControlsInteraction';
 import { useTickerUpdateStatuses } from './useTickerUpdateStatuses';
 import { TickerPendingUpdates } from './TickerPendingUpdates';
+import { PreviewBackgroundControls } from './PreviewBackgroundControls';
 import './PreviewExportPanel.css';
 import './LivePlayoutPanel.css';
 
@@ -80,36 +83,27 @@ export function CoordinatedPreviewSurface({
   useEffect(() => {
     const viewport = viewportRef.current;
     const changed = () => setFullscreen(ownerDocument.fullscreenElement === viewport);
-    const keydown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.shiftKey ||
-        ownerDocument.fullscreenElement !== viewport
-      )
-        return;
-      const target = event.target as HTMLElement | null;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        void ownerDocument.exitFullscreen().catch(() => undefined);
-        return;
-      }
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (event.key.toLowerCase() === 'd') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!event.repeat) toggle();
-      }
-    };
+    const releaseShortcuts = viewport
+      ? installPreviewShortcuts(
+          ownerDocument,
+          viewport,
+          viewport,
+          () => {},
+          () => false,
+          {
+            toggleControls: toggle,
+            onKeyboard: (event) =>
+              dispatchPreviewKeyboardInput(stageRef.current, event, (cause) =>
+                setError(cause instanceof Error ? cause.message : String(cause)),
+              ),
+          },
+        )
+      : () => {};
     changed();
     ownerDocument.addEventListener('fullscreenchange', changed);
-    ownerDocument.addEventListener('keydown', keydown, true);
     return () => {
       ownerDocument.removeEventListener('fullscreenchange', changed);
-      ownerDocument.removeEventListener('keydown', keydown, true);
+      releaseShortcuts();
       if (ownerDocument.fullscreenElement === viewport)
         void ownerDocument.exitFullscreen().catch(() => undefined);
     };
@@ -118,6 +112,7 @@ export function CoordinatedPreviewSurface({
     <>
       <div
         className="preview-stage-wrap playout-presentation"
+        data-ograf-keyboard-scope
         ref={viewportRef}
         tabIndex={0}
         aria-label="Coordinated output preview. In fullscreen, right-click for controls at the pointer. D toggles controls; Escape exits."
@@ -147,14 +142,16 @@ export function CoordinatedPreviewSurface({
           >
             <div
               className="preview-stage playout-stage"
-              ref={stageRef}
               style={{
                 width,
                 height,
                 transform: `scale(${zoom})`,
                 ...transparencyCheckerboardStyle(zoom),
               }}
-            />
+            >
+              <PresentationBackground />
+              <div className="preview-graphic-content" ref={stageRef} />
+            </div>
           </div>
           {emptyMessage && <p className="playout-viewport-message">{emptyMessage}</p>}
         </div>
@@ -167,12 +164,9 @@ export function CoordinatedPreviewSurface({
           hidden={fullscreen && !showData}
         >
           <div className="preview-popup-body">
-            {fullscreen && (
-              <div className="preview-fullscreen-data-heading">
-                <PreviewControlsDragHandle position={controlsPosition} />
-              </div>
-            )}
+            {fullscreen && <PreviewControlsHeading position={controlsPosition} />}
             {controls}
+            <PreviewBackgroundControls />
             <TickerPendingUpdates statuses={tickerUpdates} />
             {fullscreen && (
               <p className="playout-note">

@@ -30,6 +30,7 @@ import {
 } from './certificationTiming';
 import {
   coordinatedCertificationCases,
+  coordinatedCertificationCanvasCounts,
   coordinatedCertificationConflicts,
   coordinatedCertificationSuccessErrors,
   coordinatedCertificationRejectionErrors,
@@ -302,29 +303,6 @@ async function callGraphicMethod(
   }
 }
 
-function coordinatedCanvasCounts(descriptors: CompiledGraphicDescriptor[]) {
-  let canvases = 0;
-  let shaders = 0;
-  for (const descriptor of descriptors) {
-    const groups = [
-      { layers: descriptor.layers, copies: 1 },
-      ...(descriptor.collections ?? []).map((collection) => ({
-        layers: collection.prototypeLayers,
-        copies: collection.capacity,
-      })),
-    ];
-    for (const { layers, copies } of groups)
-      for (const layer of layers) {
-        const paints = getElementShaderPaints(layer.element).length;
-        shaders += paints * copies;
-        canvases +=
-          (paints + (layer.element.type === 'lottie' && layer.element.animationData ? 1 : 0)) *
-          copies;
-      }
-  }
-  return { canvases, shaders };
-}
-
 /** Certify the exact coordinated module, including every reachable template state. */
 async function validateCoordinatedLifecycle(
   realm: CertificationRealm,
@@ -444,7 +422,7 @@ async function validateCoordinatedLifecycle(
         )
       )
         errors.push(`Coordinated ${renderType}: ${label} did not mount its template.`);
-      const expected = coordinatedCanvasCounts([template.descriptor, ...sharedDescriptors]);
+      const expected = coordinatedCertificationCanvasCounts(template, sharedDescriptors);
       const pixels = await canvasPixelSignatures(graphic);
       errors.push(...pixels.errors.map((issue) => `${label}: ${issue}`));
       if (pixels.signatures.length < expected.canvases)

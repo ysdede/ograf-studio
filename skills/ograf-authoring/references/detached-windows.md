@@ -6,12 +6,34 @@ user gesture. Closing or Dock back restores the original dock location. The Wind
 an already-detached pane. The main menu's **Preview** command opens fullscreen preview.
 For another monitor, move the detached Preview & Export window there and use its header's
 **Preview** button. Fullscreen preserves the current graphic instance and playback position.
+For templates using [Functions](./functions.md), verify startup while the preview is already
+detached as well as after moving it there. Test custom actions and keyboard/mouse input, then
+dock back and reopen; a working main-window preview alone does not verify this ownership path.
+Test the detached window's close button too: the returned preview must retain committed game
+state, pause audio and accept an explicit resume, without a spurious “Runtime disposed” failure.
+Check music and sound effects separately: a loaded, unmuted clip at time zero is not proof of
+playback. Verify its media clock advances, then test pause/resume, mute/gain and Out after moving
+between windows. Native media identity must survive both creation in another window and adoption
+back into the editor; a constructor check against either window alone is insufficient.
 Open **Window → Playout Controls** to operate that same preview from a separate dockable pane.
 It includes template navigation, lifecycle transport, transition lanes, custom actions and typed
 data controls. It can remain docked on the operator monitor or detach through its own pane header;
 keep Preview & Export open as the output destination. Both control views share preview data,
 lane selections and runtime state, so opening or closing Playout Controls does not create or
 restart graphics. If the output pane is closed, Playout Controls offers **Open Preview & Export**.
+External feeds can inspect this visible combined output with `ograf_get_playout {target:"preview"}`
+and send revision-checked `ograf_control_playout {target:"preview",expectedRevision,requestId,
+operation:{type:"update",slotId,stateId,data,mode:"in-place"}}`. Preview accepts Update only; take
+graphics using Studio's lane controls first. These feed patches preserve the same runtime,
+scrolling phase, transition timing and paused state, and never edit saved template defaults.
+Data Rules and configured leaf text effects still respond. Omitted `mode` or `mode:"transition"`
+retains authored update transitions for deliberate operator changes. Omitting `target`
+addresses the separate live/MCP session; it does not update the visible Preview & Export output.
+For ordinary Studio feeds, prefer native **Data → Connections** with its editor/on-air/both
+destinations. The application owns polling while panes are closed or detached fullscreen is active;
+an external MCP bridge is unnecessary. See [data connections](./data-connections.md). Exports still
+receive ordinary GDD values from their controller. Preserve source timestamps and distinguish
+reference/delayed prices from live observations.
 The dockable pane uses ordinary Studio styling; the transparency and dismissal behavior below
 apply only to the fullscreen popup. Workspace saving remembers the pane and detached geometry.
 
@@ -28,15 +50,48 @@ returning to independent operation. This checkbox defaults off and persists in t
 profile/browser recovery, outside `.ogs` files and workspace preset snapshots. Operator controls
 remain Studio UI; the preference does not alter exported OGraf playback.
 
+## Presentation backgrounds
+
+**Playout Controls → Background** and the shared preview popup offer four modes: **None**,
+**Big Buck Bunny** looping sample video, **Still image** and **Webcam**. Still image accepts a URL
+or a local image up to 10 MB. Canvas Layout provides **Open Playout Controls** instead of duplicate
+background controls. There are no additional custom-video or color modes.
+
+One presentation background is shared by the editor and independent single-template or combined
+previews, beneath the entire output in embedded, fullscreen and detached windows. With
+**Sync editor and preview** enabled, use the editor mirror without a second background layer.
+Changes apply immediately without rebuilding the runtime or requiring **Replay**. Authored opaque
+backgrounds and full-frame objects cover it; choose transparent composition output where the
+presentation background should show.
+
+Preferences initialize once per set/project from the active composition's legacy layout settings,
+then persist locally in IndexedDB, including the selected still image. Current background edits
+do not enter project source, `.ogs`, exports or workspace presets. Legacy layout settings remain
+readable as initial defaults; this requires no file-format migration.
+
+**Background → Webcam** includes **Start webcam** and **Camera Settings**, using the same camera
+controls as Live tags. Selecting or restoring Webcam mode, opening settings or opening a preview
+never starts capture or requests permission; **Start webcam** is explicit. MCP does not activate
+or configure the camera. Same-set template navigation and Take, Update, Out or Clear retain the
+presentation stream. **Stop background webcam** or switching away from Webcam releases the
+presentation consumer; an active Live tag may retain the shared track. Opening an unrelated
+document/set or the capture owner's `pagehide` stops all camera capture. Camera selection, capture settings and footage
+remain session-only and are never exported; exported live tags require the renderer's source hook.
+
+## Fullscreen controls
+
 Templates and Transitions PNG thumbnail generation pauses while that preview is fullscreen and resumes with the
 latest pending project after exit, so hidden thumbnails do not compete with the animation.
 
 The semi-transparent fullscreen data panel shares Preview & Export's data values and automatic
-updates; boolean fields use checkboxes. **D** shows or hides the panel outside editors. There is no
-duplicate Show/Hide Controls and
-Exit Preview toolbar. Space/Right advances an OGraf step and Left goes
-back one step. The previous/next template buttons share the **Templates** pane's selection.
-Shortcuts work outside inputs, buttons and the data panel; Escape exits fullscreen. Operator
+updates; boolean fields use checkboxes. **D** shows or hides the panel outside editors. Its header
+includes **Exit fullscreen**, which works in the preview's own document, including detached windows,
+without stopping playback. There is no duplicate Show/Hide Controls toolbar.
+Space advances the lifecycle. Left/Right buttons and keys use the same route: visit an available
+Step, then cross to an adjacent template. At the last template's final Step, Right plays Out;
+at the first template's first Step, Left returns to Start. Right from Off takes In. Native data
+inputs retain their editing arrows, and a focused drag handle retains its positioning arrows.
+Ordinary preview buttons do not block navigation. Escape also exits fullscreen. Operator
 controls are Studio UI and are never exported. Editing a template rebuilds its preview.
 Fullscreen uses the same controls in main and detached panes. Right-click opens or repositions
 the controls at the clicked location, clamped within the viewport. The pane background and rows are
@@ -45,8 +100,9 @@ transparent while its value is being changed, while retaining focus and editabil
 controls and the pane background are 100% transparent during editing. Color swatch, hex and
 alpha inputs share one row. Focus leave, edit commit or cancel restores the normal appearance.
 Panel hide or fullscreen exit also clears the interaction state.
-Studio's controls replace the browser context menu inside fullscreen output; native system picker
-menus remain outside that boundary.
+Studio suppresses the default browser context menu throughout its main and detached windows,
+including inputs, blank areas and fullscreen output. Studio's own menus and fullscreen right-click
+controls remain available. Native system picker menus and browser chrome remain outside this boundary.
 
 For a multi-monitor verification, enter fullscreen from the detached preview's own **Preview**
 button, then right-click while controls are hidden. **D** working by itself does not verify the

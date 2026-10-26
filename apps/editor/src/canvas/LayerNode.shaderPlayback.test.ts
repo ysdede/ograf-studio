@@ -92,7 +92,7 @@ function compileShaderEffectHook() {
     `
     const { contentRef, layer, getLayerEffectsAtFrame, useTimelineStore, resolveEffectiveEffects,
       testValues, dataFields, ruleEffect, getEffectStack, effectEnabled, applyLayerEffectsFilter,
-      shaderPreviewClock, performance, requestAnimationFrame, cancelAnimationFrame, hasMediaPaint } = context;
+      shaderPreviewClock, performance, requestAnimationFrame, cancelAnimationFrame, hasMediaPaint, renderActive } = context;
     ${compiled}
   `,
   ) as (context: Record<string, unknown>) => (() => void) | undefined;
@@ -122,10 +122,11 @@ function harness({ playing = false, media = false } = {}) {
   const host = {};
   let now = 1000;
   let nextId = 1;
-  const run = (layer: Layer) =>
+  const run = (layer: Layer, renderActive = true) =>
     mount({
       contentRef: { current: { parentElement: host } },
       layer,
+      renderActive,
       getLayerEffectsAtFrame,
       useTimelineStore: { getState: () => transport },
       resolveEffectiveEffects: (_layer: Layer, effects: LayerEffects) => effects,
@@ -169,6 +170,24 @@ function harness({ playing = false, media = false } = {}) {
 }
 
 describe('LayerNode shader-effect playback after Properties edits', () => {
+  it('suspends obscured painting and resumes from the unchanged content clock', () => {
+    const h = harness();
+    h.clock.play(1000);
+    const layer = shaderLayer();
+    const cleanup = h.run(layer)!;
+    cleanup();
+    h.apply.mockClear();
+    expect(h.run(layer, false)).toBeUndefined();
+    h.time(2000);
+    expect(h.frames.size).toBe(0);
+    expect(h.apply).not.toHaveBeenCalled();
+    expect(h.clock.running).toBe(true);
+    const resume = h.run(layer)!;
+    expect(h.apply.mock.calls.at(-1)![2]).toBe(1250);
+    expect(h.frames.size).toBe(1);
+    resume();
+  });
+
   it.each([true, false])(
     'rearms rendering after effect replacement while the clock already runs and transport playing=%s',
     (playing) => {

@@ -10,6 +10,11 @@ import {
   normalizeCanvasCrop,
   transformMatrix,
   normalizeLayerVisualRule,
+  validateLogicFunctionDefinitions,
+  layerTransformBindingErrors,
+  assertLogicFunctionReferenceRemovable,
+  isVisualRuleKeyboardTrigger,
+  visualRuleKeyboardErrors,
   clockTimerActionId,
   pruneVisualRuleReferences,
   rehomeVisualRuleGroupOwners,
@@ -29,6 +34,9 @@ import {
   normalizeTextAnimation,
   normalizeTextCrawl,
   normalizeTicker,
+  normalizeDataConnection,
+  dataConnectionErrors,
+  MAX_DATA_CONNECTIONS,
   normalizeClockTimerSettings,
   validateClockTimerSettings,
   validateTimerAlarmTrigger,
@@ -121,6 +129,7 @@ import {
   inspectShaderElement,
   syncShaderParameterFields,
   syncDesignerBindingDefaults,
+  syncDesignerTransformBindingDefaults,
   validateRendererPluginReference,
   validateRendererPluginSnapshot,
   rendererPluginKey,
@@ -128,6 +137,7 @@ import {
   instantiateComponentDefinition,
   materializeBug,
   materializeClock,
+  materializeCountdown,
   materializeLowerThird,
   materializeScoreboard,
   materializeTicker,
@@ -227,12 +237,14 @@ function applyComponentChildOperations(
   definition: Composition['components'][number],
   operations: AuthoringOperation[],
 ): void {
+  // Component children own their fields/rules; parent composition Functions are not copied.
+  const { functions: _functions, ...sourceComposition } = composition;
   const temporary: Project = {
     ...project,
     mainCompositionId: composition.id,
     compositions: [
       {
-        ...composition,
+        ...sourceComposition,
         layers: definition.layers.map((layer) => ({ ...layer, componentLink: null })),
         dataFields: definition.dataFields,
         components: [],
@@ -1036,8 +1048,8 @@ function recordSemanticBlock(
   operationIndex: number,
   block: MaterializedLowerThird | MaterializedBroadcastRecipe,
 ): void {
-  const layerIds = Object.values(block.layers);
-  const fieldIds = Object.values(block.fields);
+  const layerIds = [...new Set(Object.values(block.layers))];
+  const fieldIds = [...new Set(Object.values(block.fields))];
   summary.affectedLayerIds.push(...layerIds);
   for (const id of layerIds) summary.generatedIds.push({ operationIndex, kind: 'layer', id });
   for (const id of fieldIds) summary.generatedIds.push({ operationIndex, kind: 'field', id });
@@ -1047,6 +1059,20 @@ function recordSemanticBlock(
     kind: 'timeline-group',
     id: block.timelineGroupId,
   });
+  if (block.componentId) {
+    summary.generatedIds.push({ operationIndex, kind: 'component', id: block.componentId });
+  }
+  if (block.componentId && block.instanceId) {
+    summary.componentInstances.push({
+      operationIndex,
+      componentId: block.componentId,
+      instanceId: block.instanceId,
+      groupId: block.groupId,
+      linked: true,
+      layers: block.layers,
+      fields: block.fields,
+    });
+  }
   summary.semanticBlocks.push({ operationIndex, ...block });
 }
 
@@ -1094,6 +1120,16 @@ export function applyAuthoringOperations(
     const composition = compositionFor(project, operation.compositionId);
     summary.affectedCompositionIds.push(composition.id);
     switch (operation.type) {
+      case 'set_logic_functions': {
+        const errors = validateLogicFunctionDefinitions(operation.functions, composition);
+        if (errors.length) throw new Error(errors.join('\n'));
+        if (operation.functions.length) {
+          composition.functions = structuredClone(operation.functions);
+          project.supportsRealTime = true;
+          project.supportsNonRealTime = false;
+        } else delete composition.functions;
+        break;
+      }
       case 'remove_renderer_plugin': {
         const referenceErrors = validateRendererPluginReference(operation.reference);
         if (referenceErrors.length) throw new Error(referenceErrors.join(' '));
@@ -2014,6 +2050,7 @@ export function applyAuthoringOperations(
         break;
       }
       case 'remove_media_cue': {
+        assertLogicFunctionReferenceRemovable(composition, 'cue', operation.cueId);
         if (!composition.mediaCues.some((cue) => cue.id === operation.cueId)) {
           throw new Error(`Media cue not found: ${operation.cueId}`);
         }
@@ -2121,6 +2158,9 @@ export function applyAuthoringOperations(
         break;
       case 'create_clock':
         recordSemanticBlock(summary, operationIndex, materializeClock(composition, operation));
+        break;
+      case 'create_countdown':
+        recordSemanticBlock(summary, operationIndex, materializeCountdown(composition, operation));
         break;
       case 'create_repeater': {
         const repeater = materializeRepeater(composition, operation);
@@ -2370,6 +2410,12 @@ export function applyAuthoringOperations(
       case 'set_layer_visual_rules': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
+        for (const rule of operation.rules) {
+          if (isVisualRuleKeyboardTrigger(rule.trigger) || rule.keyboard !== undefined) {
+            const errors = visualRuleKeyboardErrors(rule.keyboard);
+            if (errors.length) throw new Error(errors.join(' '));
+          }
+        }
         const rules = operation.rules.map(normalizeLayerVisualRule);
         const fieldIds = new Set(composition.dataFields.map((field) => field.id));
         const actionIds = new Set(composition.customActions.map((action) => action.actionId));
@@ -2778,7 +2824,9 @@ export function applyAuthoringOperations(
       case 'update_transform': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
-        const patch = normalizeAuthoredTransformPatch(operation.patch);
+        const bound = syncDesignerTransformBindingDefaults(composition, layer, operation.patch);
+        const patch = normalizeAuthoredTransformPatch(bound.patch);
+        if (!Object.keys(patch).length) break;
         const frames = operationFrames(composition, operation.scope, operation.frame);
         for (const frame of frames) {
           const before = getLayerTransformAtFrame(layer, frame);
@@ -3151,6 +3199,44 @@ export function applyAuthoringOperations(
         });
         break;
       }
+      case 'add_data_connection': {
+        composition.dataConnections ??= [];
+        if (composition.dataConnections.length >= MAX_DATA_CONNECTIONS)
+          throw new Error(
+            `A composition supports at most ${MAX_DATA_CONNECTIONS} data connections.`,
+          );
+        const connection = normalizeDataConnection({
+          name: `Data connection ${composition.dataConnections.length + 1}`,
+          ...operation.connection,
+          ...(operation.id !== undefined ? { id: operation.id } : {}),
+        });
+        if (composition.dataConnections.some((candidate) => candidate.id === connection.id))
+          throw new Error(`Data connection id already exists: ${connection.id}`);
+        const errors = dataConnectionErrors(connection, composition.dataFields);
+        if (errors.length) throw new Error(errors.join(' '));
+        composition.dataConnections.push(connection);
+        summary.generatedIds.push({ operationIndex, kind: 'data-connection', id: connection.id });
+        break;
+      }
+      case 'update_data_connection': {
+        const connection = (composition.dataConnections ?? []).find(
+          (c) => c.id === operation.connectionId,
+        );
+        if (!connection) throw new Error(`Data connection not found: ${operation.connectionId}`);
+        const next = { ...connection, ...structuredClone(operation.patch), id: connection.id };
+        const errors = dataConnectionErrors(next, composition.dataFields);
+        if (errors.length) throw new Error(errors.join(' '));
+        Object.assign(connection, next);
+        break;
+      }
+      case 'remove_data_connection': {
+        if (!(composition.dataConnections ?? []).some((c) => c.id === operation.connectionId))
+          throw new Error(`Data connection not found: ${operation.connectionId}`);
+        composition.dataConnections = composition.dataConnections.filter(
+          (c) => c.id !== operation.connectionId,
+        );
+        break;
+      }
       case 'add_data_field': {
         if (composition.dataFields.some((field) => field.key === operation.key)) {
           throw new Error(`Data field key already exists: ${operation.key}`);
@@ -3164,6 +3250,7 @@ export function applyAuthoringOperations(
           ...(operation.exposeToOgraf !== undefined
             ? { exposeToOgraf: operation.exposeToOgraf }
             : {}),
+          ...(operation.nodosType !== undefined ? { nodosType: operation.nodosType } : {}),
           ...(operation.options ? { options: operation.options } : {}),
           ...(operation.constraints ? { constraints: operation.constraints } : {}),
           ...(operation.fileExtensions ? { fileExtensions: operation.fileExtensions } : {}),
@@ -3198,6 +3285,7 @@ export function applyAuthoringOperations(
           field.generatedShaderParameter &&
           [
             operation.fieldType,
+            operation.nodosType,
             operation.constraints,
             operation.properties,
             operation.items,
@@ -3227,6 +3315,7 @@ export function applyAuthoringOperations(
         if (operation.label !== undefined) field.label = operation.label;
         if (operation.description !== undefined) field.description = operation.description;
         if (operation.fieldType !== undefined) {
+          delete field.nodosType;
           const defaults = createFieldDefinition(operation.fieldType);
           field.type = operation.fieldType;
           field.options = operation.options ?? defaultOptionsForFieldType(operation.fieldType);
@@ -3259,6 +3348,8 @@ export function applyAuthoringOperations(
           }
         }
         if (operation.required !== undefined) field.required = operation.required;
+        if (operation.nodosType === null) delete field.nodosType;
+        else if (operation.nodosType !== undefined) field.nodosType = operation.nodosType;
         if (operation.exposeToOgraf !== undefined) field.exposeToOgraf = operation.exposeToOgraf;
         if (operation.defaultTokenId !== undefined)
           bindFieldDefaultToken(composition, field, operation.defaultTokenId);
@@ -3279,6 +3370,7 @@ export function applyAuthoringOperations(
         break;
       }
       case 'remove_data_field': {
+        assertLogicFunctionReferenceRemovable(composition, 'field', operation.fieldId);
         const field = composition.dataFields.find(
           (candidate) => candidate.id === operation.fieldId,
         );
@@ -3299,7 +3391,15 @@ export function applyAuthoringOperations(
         const collectionConsumers = composition.runtimeCollections.filter(
           (collection) => collection.fieldId === operation.fieldId,
         );
-        if ((consumers.length > 0 || collectionConsumers.length > 0) && !operation.force) {
+        const connectionConsumers = (composition.dataConnections ?? []).filter((connection) =>
+          connection.mappings.some((mapping) => mapping.fieldId === operation.fieldId),
+        );
+        if (
+          (consumers.length > 0 ||
+            collectionConsumers.length > 0 ||
+            connectionConsumers.length > 0) &&
+          !operation.force
+        ) {
           throw new Error(
             `Cannot remove data field "${field.key}" while it is used by ${[
               consumers.length
@@ -3307,6 +3407,9 @@ export function applyAuthoringOperations(
                 : '',
               collectionConsumers.length
                 ? `runtime collection${collectionConsumers.length === 1 ? '' : 's'} ${collectionConsumers.map((collection) => `"${collection.name}" (${collection.id})`).join(', ')}`
+                : '',
+              connectionConsumers.length
+                ? `data connection${connectionConsumers.length === 1 ? '' : 's'} ${connectionConsumers.map((connection) => `"${connection.name}" (${connection.id})`).join(', ')}`
                 : '',
             ]
               .filter(Boolean)
@@ -3340,6 +3443,10 @@ export function applyAuthoringOperations(
         composition.dataFields = composition.dataFields.filter(
           (candidate) => candidate.id !== field.id,
         );
+        for (const connection of connectionConsumers)
+          connection.mappings = connection.mappings.filter(
+            (mapping) => mapping.fieldId !== field.id,
+          );
         if (collectionConsumers.length > 0) {
           composition.runtimeCollections = composition.runtimeCollections.filter(
             (collection) => collection.fieldId !== field.id,
@@ -3351,6 +3458,13 @@ export function applyAuthoringOperations(
       case 'set_layer_binding': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
+        if (operation.binding) {
+          const errors = layerTransformBindingErrors(
+            operation.binding,
+            composition.dataFields.find((field) => field.id === operation.binding!.fieldId),
+          );
+          if (errors.length) throw new Error(errors.join(' '));
+        }
         if (
           operation.binding?.targetProperty === 'clock.manualValue' &&
           (layer.element.type !== 'text' || !layer.element.clock)
@@ -3391,6 +3505,13 @@ export function applyAuthoringOperations(
       case 'set_layer_bindings': {
         const layer = layerFor(composition, operation.layerId);
         assertUnlocked(layer);
+        for (const binding of operation.bindings) {
+          const errors = layerTransformBindingErrors(
+            binding,
+            composition.dataFields.find((field) => field.id === binding.fieldId),
+          );
+          if (errors.length) throw new Error(errors.join(' '));
+        }
         if (
           operation.bindings.some((binding) => binding.targetProperty === 'clock.manualValue') &&
           (layer.element.type !== 'text' || !layer.element.clock)
@@ -3583,6 +3704,8 @@ export function applyAuthoringOperations(
         if (operation.nextActionId !== undefined) {
           const previousActionId = action.actionId;
           const nextActionId = operation.nextActionId.trim();
+          if (nextActionId !== previousActionId)
+            assertLogicFunctionReferenceRemovable(composition, 'action', previousActionId);
           if (!nextActionId) throw new Error('Custom action id cannot be empty.');
           if (
             composition.customActions.some(
@@ -3614,6 +3737,7 @@ export function applyAuthoringOperations(
         break;
       }
       case 'remove_custom_action': {
+        assertLogicFunctionReferenceRemovable(composition, 'action', operation.actionId);
         const action = composition.customActions.find(
           (candidate) => candidate.actionId === operation.actionId,
         );
@@ -3690,6 +3814,8 @@ export function applyAuthoringOperations(
 
   for (const composition of project.compositions) {
     syncCompositionShaderParameterFields(composition);
+    const functionErrors = validateLogicFunctionDefinitions(composition.functions, composition);
+    if (functionErrors.length) throw new Error(functionErrors.join('\n'));
     const modifierErrors = layerModifiersErrors(composition.layers, composition.dataFields);
     if (modifierErrors.length) throw new Error(modifierErrors.join('\n'));
   }

@@ -5,6 +5,223 @@ import { compactProviderSchema } from './compactProviderSchema';
 import { templateSetOperationSchema } from './templateSetSchemas';
 import { authoringOperationSchema } from './schemas';
 
+function equivalent(schema: Record<string, unknown>, values: unknown[]) {
+  const original = structuredClone(schema);
+  const compact = compactProviderSchema(schema);
+  const before = new Ajv({ strict: false }).compile(schema);
+  const after = new Ajv({ strict: false }).compile(compact);
+  for (const value of values) expect(after(value), JSON.stringify(value)).toBe(before(value));
+  expect(schema).toEqual(original);
+  expect(compactProviderSchema(compact)).toEqual(compact);
+  return compact;
+}
+
+describe('provider reference and strict-union costs', () => {
+  it('inlines cheaper schemas including definition overhead without activating ref siblings or changing data', () => {
+    const payload = { $ref: '#/definitions/text', definitions: { text: { const: 'data' } } };
+    const schema = {
+      type: 'object',
+      definitions: {
+        text: { type: 'string' },
+        count: {
+          type: 'integer',
+          minimum: 2,
+          maximum: 19,
+          description: 'Visible count annotation',
+        },
+        unused: { type: 'string', description: 'Unused destination stays available' },
+      },
+      properties: {
+        label: { $ref: '#/definitions/text' },
+        count: { $ref: '#/definitions/count' },
+        sibling: {
+          $ref: '#/definitions/text',
+          type: 'number',
+          description: 'Keep this annotation',
+        },
+        payload: { const: payload, default: payload, examples: [payload] },
+      },
+      additionalProperties: false,
+    };
+    const compact = equivalent(schema, [
+      {},
+      { label: 'hello', count: 2 },
+      { label: 2 },
+      { count: 1 },
+      { count: 20 },
+      { count: 2.5 },
+      { sibling: 'text' },
+      { sibling: 3 },
+      { payload },
+      { extra: 'unknown' },
+    ]);
+    expect(compact.properties).toMatchObject({
+      label: { type: 'string' },
+      count: { type: 'integer', minimum: 2, maximum: 19, description: 'Visible count annotation' },
+      sibling: { $ref: '#/$defs/0', type: 'number', description: 'Keep this annotation' },
+      payload: { const: payload, default: payload, examples: [payload] },
+    });
+    expect(compact.$defs).toMatchObject({
+      '0': { type: 'string' },
+      '2': { description: 'Unused destination stays available' },
+    });
+    expect(compact.$defs).not.toHaveProperty('1');
+    expect(Buffer.byteLength(JSON.stringify(compact))).toBeLessThan(
+      Buffer.byteLength(JSON.stringify(schema)),
+    );
+  });
+
+  it('consolidates identical definitions and preserves escaped descendant references and annotations', () => {
+    const repeated = {
+      type: 'object',
+      properties: { 'a b#': { type: 'string', minLength: 3 } },
+      additionalProperties: false,
+      description: 'Shared object description',
+    };
+    const payload = { $ref: '#/$defs/copy~1name/properties/a%20b%23' };
+    const schema = {
+      type: 'object',
+      $defs: { z: repeated, 'copy/name': repeated },
+      properties: {
+        nested: { $ref: '#/$defs/copy~1name/properties/a%20b%23' },
+        whole: { $ref: '#/$defs/z' },
+        payload: { const: payload },
+      },
+    };
+    const compact = equivalent(schema, [
+      {},
+      { nested: 'good', whole: { 'a b#': 'okay' }, payload },
+      { nested: 'no' },
+      { nested: 4 },
+      { whole: { 'a b#': 4 } },
+      { whole: { unknown: true } },
+    ]);
+    expect(compact.$defs).toHaveProperty('z');
+    expect(compact.$defs).not.toHaveProperty('copy/name');
+    expect(compact.properties).toMatchObject({
+      nested: { $ref: '#/$defs/z/properties/a%20b%23' },
+      payload: { const: payload },
+    });
+  });
+
+  it('keeps recursive destinations and resolves alias chains without introducing dangling references', () => {
+    const schema = {
+      definitions: {
+        label: { type: 'string', minLength: 2 },
+        alias: { $ref: '#/definitions/label' },
+        node: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            value: { $ref: '#/definitions/alias' },
+            next: { $ref: '#/definitions/node' },
+          },
+          required: ['value'],
+        },
+      },
+      $ref: '#/definitions/node',
+    };
+    equivalent(schema, [
+      { value: 'okay' },
+      { value: 'okay', next: { value: 'yes' } },
+      { value: 'x' },
+      { value: 'okay', next: { value: 1 } },
+      { value: 'okay', extra: true },
+      null,
+      [],
+      1,
+    ]);
+  });
+
+  it.each(['anyOf', 'oneOf'])(
+    'shares closed %s property constraints without allowing keys in other variants',
+    (keyword) => {
+      const common = { type: 'string', minLength: 3, maxLength: 40, description: 'Public label' };
+      const branch = (kind: string, includeLabel: boolean) => ({
+        type: 'object',
+        properties: { kind: { const: kind }, ...(includeLabel ? { label: common } : {}) },
+        required: includeLabel ? ['kind', 'label'] : ['kind'],
+        additionalProperties: false,
+      });
+      const schema = { [keyword]: [branch('a', true), branch('b', true), branch('c', false)] };
+      const compact = equivalent(schema, [
+        { kind: 'a', label: 'okay' },
+        { kind: 'b', label: 'okay' },
+        { kind: 'c' },
+        { kind: 'c', label: 'otherwise valid but not allowed' },
+        { kind: 'a', label: 'no' },
+        { kind: 'b', label: 3 },
+        { kind: 'a', label: 'x'.repeat(41) },
+        { kind: 'a' },
+        { kind: 'a', label: 'okay', extra: true },
+        {},
+        false,
+        null,
+        1,
+        [],
+      ]);
+      expect(compact.properties).toMatchObject({ label: common });
+      expect((compact[keyword] as Array<Record<string, unknown>>)[0]!.properties).toMatchObject({
+        label: {},
+      });
+      expect(
+        (compact[keyword] as Array<Record<string, unknown>>)[2]!.properties,
+      ).not.toHaveProperty('label');
+    },
+  );
+
+  it('does not lift constraints across open/pattern branches or pointer-addressed descendants', () => {
+    const common = { type: 'string', minLength: 3, maxLength: 40, description: 'Public label' };
+    const closed = (kind: string) => ({
+      type: 'object',
+      properties: { kind: { const: kind }, label: common },
+      required: ['kind'],
+      additionalProperties: false,
+    });
+    for (const extra of [
+      {
+        type: 'object',
+        properties: { kind: { const: 'other' } },
+        required: ['kind'],
+        additionalProperties: true,
+      },
+      {
+        type: 'object',
+        properties: { kind: { const: 'other' } },
+        patternProperties: { '^label$': { type: 'number' } },
+        required: ['kind'],
+        additionalProperties: false,
+      },
+    ]) {
+      const compact = equivalent({ anyOf: [closed('a'), closed('b'), extra] }, [
+        { kind: 'other', label: 2 },
+        { kind: 'a', label: 2 },
+        { kind: 'a', label: 'yes' },
+        { kind: 'a', label: 'x' },
+      ]);
+      expect(compact.properties).toBeUndefined();
+    }
+    const compact = equivalent(
+      {
+        type: 'object',
+        properties: {
+          choice: { oneOf: [closed('a'), closed('b')] },
+          extracted: { $ref: '#/properties/choice/oneOf/0/properties/label' },
+        },
+      },
+      [
+        { extracted: 'yes' },
+        { extracted: 'no' },
+        { extracted: 3 },
+        { choice: { kind: 'a', label: 'yes' } },
+      ],
+    );
+    expect(
+      (compact.properties as Record<string, Record<string, unknown>>).choice,
+    ).not.toHaveProperty('properties');
+  });
+});
+
 describe('provider schema compaction', () => {
   it('keeps draft-7 acceptance identical for canonical Template Set commands', () => {
     const schema = z.toJSONSchema(
@@ -107,7 +324,7 @@ describe('provider schema compaction', () => {
       required: ['name', 'hash', 'literal'],
     };
     const compact = compactProviderSchema(schema);
-    expect(compact.$defs).toHaveProperty('0');
+    expect(compact.$defs).toHaveProperty('2');
     expect(compact.properties).toMatchObject({
       literal: { $ref: '#/$defs/2/properties/nested' },
     });

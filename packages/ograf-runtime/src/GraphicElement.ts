@@ -81,6 +81,13 @@ import {
 } from './runtimeCollections';
 import { registerDocumentFonts } from './documentFonts';
 import { bindRuntimePointerPosition, runtimeRelatedLayerId } from './runtimePointer';
+import {
+  bindRuntimeKeyboard,
+  claimsRuntimeKeyboardInput,
+  hasRuntimeKeyboardRules,
+  type RuntimeKeyboardTrigger,
+} from './runtimeKeyboard';
+import type { VisualRuleKeyboardInput } from '@ograf-editor/scene-model';
 import { applyCompiledAutoLayout } from './autoLayoutRendering';
 import { applyCompiledMotionPaths } from './motionPathRendering';
 import { applyCompiledModifiers } from './modifierRendering';
@@ -93,6 +100,7 @@ import {
   type FiredRuntimeVisualRule,
 } from './runtimeVisualRules';
 import { MediaCueRuntime } from './mediaCueRuntime';
+import { createLogicFunctionRuntime } from './logicFunctionRuntime';
 import { renderTextAnimationAtFrame, setTextAnimationPrevious } from './textAnimationRendering';
 import {
   chartAnimationEndFrame,
@@ -216,6 +224,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   adoptedCallback(): void {
+    this.#logicFunctions?.pointerChanged(null);
     this.#documentFontsReady = registerDocumentFonts(
       this.ownerDocument,
       this.descriptor.fonts ?? [],
@@ -240,6 +249,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #layerEls = new Map<string, HTMLElement>();
   #renderDescriptor: CompiledGraphicDescriptor | null = null;
   #mediaCueRuntime: MediaCueRuntime | null = null;
+  #logicFunctions: ReturnType<typeof createLogicFunctionRuntime> | null = null;
+  #functionGeneration = 0;
   #timeline: ReturnType<typeof buildRuntimeTimeline> | null = null;
   #activeTransition: { cancel(): void } | null = null;
   /** Index into `descriptor.stepKeyframeIds` — the OGraf "current step", not a keyframe index. */
@@ -255,6 +266,9 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   /** Layers pressed with the primary button, so only their own release fires `pointer-up`. */
   #pressedLayers = new Set<string>();
   #disposeRulePointer: (() => void) | null = null;
+  #disposeKeyboard: (() => void) | null = null;
+  #keyboardOnAir = false;
+  #keyboardLoaded = false;
   #schedule: ScheduledAction[] = [];
   /** Child-opacity layers last written by deterministic scheduled update sampling. */
   #scheduledContentOpacityLayers = new Set<string>();
@@ -440,15 +454,38 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   connectedCallback(): void {
+    this.#logicFunctions?.rebindOwnerDocument();
     if (this.shadowRoot && this.#layerEls.size > 0) return;
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
     this.#buildDom();
+  }
+
+  handleKeyboardInput(trigger: RuntimeKeyboardTrigger, input: VisualRuleKeyboardInput): boolean {
+    if (
+      this.#renderType !== 'realtime' ||
+      !this.#keyboardOnAir ||
+      !this.#keyboardLoaded ||
+      this.style.visibility === 'hidden' ||
+      this.style.opacity === '0' ||
+      !this.#rules ||
+      !this.#timeline ||
+      !claimsRuntimeKeyboardInput(this.activeDescriptor.layers, trigger, input)
+    )
+      return false;
+    const fired = this.#rules.eventFired(trigger, this.#lastData, { keyboard: input });
+    if (fired.length) this.#runRules(fired);
+    return true;
   }
 
   disconnectedCallback(): void {
     queueMicrotask(() => {
       if (this.isConnected) return;
       this.#updateGeneration += 1;
+      this.#keyboardOnAir = false;
+      this.#keyboardLoaded = false;
+      this.#disposeKeyboard?.();
+      this.#disposeKeyboard = null;
+      this.#disposeLogicFunctions();
       this.#activeTransition?.cancel();
       this.#timeline?.dispose();
       this.#clearContentAnimationFrames();
@@ -1409,6 +1446,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       descriptor,
       enabled: () => this.#renderType === 'realtime',
       changed: (pointer) => {
+        this.#logicFunctions?.pointerChanged(this.#renderType === 'realtime' ? pointer : null);
         if (this.#renderType !== 'realtime' || !this.#rules) return;
         const fired = this.#rules.pointerChanged(pointer, this.#lastData);
         if (!pointer || this.#rules.hasMouseConditions) this.#runRules(fired);
@@ -1878,6 +1916,86 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     const fired = this.#rules?.dataChanged(previousData, nextData) ?? [];
     this.#lastData = nextData;
     this.#runRules(fired, depth);
+    this.#logicFunctions?.dataChanged(previousData, this.#lastData);
+  }
+
+  #reportFunctionError(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    const EventClass = this.ownerDocument.defaultView?.CustomEvent ?? CustomEvent;
+    this.dispatchEvent(
+      new EventClass('ograf-function-error', {
+        detail: { message },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  #disposeLogicFunctions(): void {
+    this.#functionGeneration++;
+    this.#logicFunctions?.dispose();
+    this.#logicFunctions = null;
+  }
+
+  async #initializeLogicFunctions(): Promise<void> {
+    const definitions = this.activeDescriptor.functions?.filter((fn) => fn.enabled) ?? [];
+    if (!definitions.length) return;
+    const generation = this.#functionGeneration;
+    this.#logicFunctions = createLogicFunctionRuntime({
+      host: this,
+      definitions,
+      readData: () => this.#lastData,
+      commitData: (patch, depth, context) => {
+        if (this.#functionGeneration !== generation) return;
+        const merged = { ...this.#lastData, ...patch };
+        // Validate bound shader values before changing the committed data or firing Rules.
+        this.#validateShaderData(merged);
+        const previousText = this.#captureTextAnimationElements();
+        if (context.event.type === 'load' || !context.onAir) {
+          const previousData = this.#lastData;
+          // Establish baseline visuals without executing data-triggered action/media effects.
+          if (context.event.type === 'load') this.#replaceData(merged);
+          else {
+            // Out cleanup must not reset an authored Taken out rule or its delayed actions.
+            this.#lastData = merged;
+            this.#refreshRuleOutput();
+          }
+          this.#logicFunctions?.dataChanged(previousData, this.#lastData);
+        } else this.#applyData(patch, depth);
+        // A nested output object can change without every bound label changing. Replay only
+        // changed glyphs, so the game clock never restarts the score's update animation.
+        this.#triggerTextAnimationReplays(
+          (layer) => {
+            const before = previousText.get(layer.id);
+            if (!before) return false;
+            const after = this.#resolveLayerElement(layer);
+            return (
+              after.type === 'text' &&
+              normalizeTextAnimation(after.textAnimation).replayOnUpdate &&
+              (before.content !== after.content ||
+                JSON.stringify(before.runs) !== JSON.stringify(after.runs))
+            );
+          },
+          undefined,
+          previousText,
+        );
+      },
+      invokeAction: async (id, payload, depth = 0) => {
+        if (this.#functionGeneration !== generation) return;
+        const result = await this.#customActionUnlocked(
+          { id, payload: payload ?? {}, skipAnimation: false },
+          depth,
+          false,
+        );
+        if (result && typeof result.statusCode === 'number' && result.statusCode >= 400)
+          throw new Error(result.statusMessage ?? `Function action ${id} failed.`);
+      },
+      media: () => this.#mediaCueRuntime,
+      onError: (error) => {
+        if (this.#functionGeneration === generation) this.#reportFunctionError(error);
+      },
+    });
+    await this.#logicFunctions.ready;
   }
 
   #pointerHover(
@@ -2041,9 +2159,16 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   async #loadUnlocked(params: LoadParams): Promise<ReturnPayload | undefined> {
+    this.#disposeLogicFunctions();
+    this.#keyboardOnAir = false;
+    this.#keyboardLoaded = false;
+    this.#disposeKeyboard?.();
+    this.#disposeKeyboard = null;
     try {
       // Loading new content supersedes any replace-style update that is still awaiting content.
       this.#updateGeneration += 1;
+      if (params.renderType !== 'realtime' && this.descriptor.functions?.some((fn) => fn.enabled))
+        throw new Error('Template Functions require real-time interactive playback.');
       if (
         [
           ...this.descriptor.layers,
@@ -2076,6 +2201,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         ...defaults,
         ...(externalData && typeof externalData === 'object' ? externalData : {}),
       });
+      await this.#initializeLogicFunctions();
       this.#remountAnimatedCanvasContent();
       this.#setContentRenderingMode();
       this.#renderAnimatedContentAt(0);
@@ -2092,9 +2218,16 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (this.#renderType === 'realtime') {
         this.#startRealtimeContentAnimations();
         for (const clock of this.#clocks.values()) clock.startRealtime();
+        this.#disposeKeyboard = bindRuntimeKeyboard(
+          this,
+          hasRuntimeKeyboardRules(this.activeDescriptor.layers),
+          (trigger, input) => this.handleKeyboardInput(trigger, input),
+        );
       }
+      this.#keyboardLoaded = true;
       return { statusCode: 200 };
     } catch (err) {
+      this.#disposeLogicFunctions();
       return errorPayload(err);
     }
   }
@@ -2104,6 +2237,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   async #disposeUnlocked(): Promise<ReturnPayload | undefined> {
+    this.#disposeLogicFunctions();
+    this.#keyboardOnAir = false;
+    this.#keyboardLoaded = false;
+    this.#disposeKeyboard?.();
+    this.#disposeKeyboard = null;
     try {
       this.#updateGeneration += 1;
       this.#loopPlayback.clear();
@@ -2231,6 +2369,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         this.#mediaCueRuntime?.reset();
       }
       const target = this.#resolvePlayTarget(this.#currentStep, params);
+      this.#keyboardOnAir = target.currentStep !== undefined;
+      void this.#logicFunctions
+        ?.setOnAir(target.currentStep !== undefined)
+        .catch((error) => this.#reportFunctionError(error));
       for (const clock of this.#clocks.values()) clock.setOnAir(target.currentStep !== undefined);
       const targetFrame =
         this.descriptor.keyframes.find((keyframe) => keyframe.id === target.keyframeId)?.frame ?? 0;
@@ -2286,6 +2428,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   async #stopActionUnlocked(params: StopActionParams): Promise<ReturnPayload | undefined> {
+    this.#keyboardOnAir = false;
+    void this.#logicFunctions?.setOnAir(false).catch((error) => this.#reportFunctionError(error));
     try {
       await this.#awaitContentReady();
       for (const clock of this.#clocks.values()) clock.setOnAir(false);
@@ -2329,6 +2473,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   async #customActionUnlocked(
     params: CustomActionParams,
     ruleDepth = 0,
+    applyPayload = true,
   ): Promise<ReturnPayload | undefined> {
     try {
       if (
@@ -2373,10 +2518,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         this.#clockAlarmRuleDepth = previousAlarmDepth;
       }
       const previousText =
-        params.payload && typeof params.payload === 'object'
+        applyPayload && params.payload && typeof params.payload === 'object'
           ? this.#captureTextAnimationElements()
           : undefined;
-      if (params.payload && typeof params.payload === 'object') {
+      if (applyPayload && params.payload && typeof params.payload === 'object') {
         this.#validateShaderData({
           ...this.#lastData,
           ...(params.payload as Record<string, unknown>),
@@ -2390,6 +2535,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         this.#startChartAnimations(Boolean(params.skipAnimation), chartKeys);
         await this.#awaitContentReady();
       }
+      await this.#logicFunctions?.customAction(params.id, params.payload, ruleDepth);
       // A rule that runs this custom action may be answered by rules again, but not endlessly.
       if (ruleDepth < MAX_RULE_CUSTOM_ACTION_DEPTH)
         this.#fireLifecycleRules('custom-action', params.id, ruleDepth);

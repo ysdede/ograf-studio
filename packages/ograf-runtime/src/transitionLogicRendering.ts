@@ -8,6 +8,7 @@ import { compositionHasBackdropBlur, setCompositionBackdropRoot } from './backdr
 import { waitForLayerEffectsReady } from './effectCompositing';
 import { expandRuntimeCollections, isRuntimeCollectionLayerActive } from './runtimeCollections';
 import { bindRuntimePointerPosition, runtimeRelatedLayerId } from './runtimePointer';
+import { claimsRuntimeKeyboardInput } from './runtimeKeyboard';
 import {
   RuntimeVisualRules,
   pointerVisualRuleTriggers,
@@ -23,6 +24,8 @@ import {
   chartAnimationEndFrame,
   renderChartAnimationAtFrame,
   renderChartAnimationHistoryAtFrame,
+  compactSettledChartAnimationHistory,
+  chartUpdateChangesDataOnly,
   type ChartAnimationHistoryEntry,
 } from './chartRendering';
 import {
@@ -168,6 +171,11 @@ export interface TransitionLogicMount {
   prepareForTake?(frame: number, previousData?: Record<string, unknown>): void;
   setData(data: Record<string, unknown>, frame: number, skipAnimation?: boolean): void;
   setOnAir(onAir: boolean, frame: number): void;
+  handleKeyboardInput?(
+    trigger: import('./runtimeKeyboard').RuntimeKeyboardTrigger,
+    input: import('@ograf-editor/scene-model').VisualRuleKeyboardInput,
+    frame: number,
+  ): boolean;
   inheritRules(
     previous: TransitionLogicMount,
     previousData: Record<string, unknown>,
@@ -255,6 +263,20 @@ export function mountTransitionLogicComposition(options: {
   }
   // A retained shared instance owns its rules; its invisible template proxies must not fire twice.
   for (const layer of descriptor.layers) if (hiddenLayers?.has(layer.id)) layer.visualRules = [];
+  // Flat UI views have no hidden geometry dependencies. Keep the general path for scenes
+  // containing layout, masks, paths or modifiers, and keep deterministic replay exhaustive.
+  const skipHiddenSimpleVisuals =
+    !options.deterministic &&
+    descriptor.layers.every(
+      (layer) =>
+        !layer.clipParentId &&
+        !layer.layoutParentId &&
+        !layer.mask &&
+        !layer.isMaskOnly &&
+        !layer.motionPath &&
+        !layer.modifiers?.length &&
+        (!layer.autoLayout || layer.autoLayout.direction === 'none'),
+    );
   const ids = new Set<string>();
   for (const layer of descriptor.layers) {
     if (ids.has(layer.id)) throw new Error(`Duplicate rendered layer ID: ${layer.id}`);
@@ -275,10 +297,18 @@ export function mountTransitionLogicComposition(options: {
   const layerEls = new Map<string, HTMLElement>();
   const content = new Map<string, SceneElement>();
   const contentSignatures = new Map<string, string>();
+  const deferredCharts = new Set<string>();
+  const contentBindingKeys = new Map(
+    descriptor.layers.map((layer) => [
+      layer.id,
+      (layer.bindings ?? (layer.binding ? [layer.binding] : [])).map((binding) => binding.dataKey),
+    ]),
+  );
   const contentInputs = new Map<
     string,
     {
-      data: Record<string, unknown>;
+      boundData: unknown[];
+      collectionData?: Record<string, unknown>;
       effect: RuntimeVisualRuleEffect | undefined;
       startFrame: number;
       clockEpoch: number | undefined;
@@ -467,38 +497,53 @@ export function mountTransitionLogicComposition(options: {
     const clockEpoch = systemClockLayers.has(layer.id)
       ? (options.getClockEpoch?.() ?? options.clockEpoch)
       : undefined;
+    const visible =
+      visualRuleLayerVisible(layer, data) && isRuntimeCollectionLayerActive(layer, data);
+    const revealChart = deferredCharts.has(layer.id) && visible;
+    const boundData = (contentBindingKeys.get(layer.id) ?? []).map((key) => data[key]);
     // Published Rules retain their effect identity between changes; geometry-only frame
     // sampling does not require cloning bindings and serializing static text every tick.
     if (
-      inputs?.data === data &&
+      inputs &&
+      (!layer.collectionItem || inputs.collectionData === data) &&
+      inputs.boundData.length === boundData.length &&
+      inputs.boundData.every((value, index) => Object.is(value, boundData[index])) &&
       inputs.effect === effect &&
       inputs.startFrame === startFrame &&
-      inputs.clockEpoch === clockEpoch
+      inputs.clockEpoch === clockEpoch &&
+      !revealChart
     )
       return;
-    contentInputs.set(layer.id, { data, effect, startFrame, clockEpoch });
+    contentInputs.set(layer.id, {
+      boundData,
+      ...(layer.collectionItem ? { collectionData: data } : {}),
+      effect,
+      startFrame,
+      clockEpoch,
+    });
     const resolved = resolveContent(layer, clockEpoch);
     const signature = JSON.stringify(resolved);
-    if (contentSignatures.get(layer.id) === signature) return;
+    const changed = contentSignatures.get(layer.id) !== signature;
+    if (!changed && !revealChart) return;
     const old =
       content.get(layer.id) ??
       (options.previousData ? resolveBoundElement(layer, options.previousData) : null);
-    if (old?.type === 'text' && resolved.type === 'text' && !resolved.clock) {
+    if (changed && old?.type === 'text' && resolved.type === 'text' && !resolved.clock) {
       previousText.set(layer.id, old);
       textStarts.set(layer.id, currentFrame);
       if (normalizeTextAnimation(resolved.textAnimation).replayOnUpdate)
         customTextStarts.set(layer.id, currentFrame);
     }
-    if (resolved.type === 'chart') {
+    if (changed && resolved.type === 'chart') {
       const history = chartHistory.get(layer.id) ?? [];
-      const changed =
+      const dataChanged =
         old?.type === 'chart' && JSON.stringify(old.data) !== JSON.stringify(resolved.data);
       if (!history.length) {
         const entry = { frame: startFrame, element: resolved, reset: true };
         history.push(entry);
         ownedChartEvents.set(layer.id, entry);
         chartHistory.set(layer.id, history);
-      } else if (changed) {
+      } else if (dataChanged) {
         const animation = normalizeChartAnimation(resolved.animation);
         const event = {
           frame: currentFrame,
@@ -506,11 +551,27 @@ export function mountTransitionLogicComposition(options: {
           skip: settleTextRequested || !animation.replayOnUpdate || animation.type === 'none',
         };
         history.push(event);
+        if (!options.deterministic) compactSettledChartAnimationHistory(history);
         ownedChartEvents.set(layer.id, event);
         if (animation.updateMode === 'morph') pendingChartReplay.add(layer.id);
+      } else {
+        // A hidden data update may still be waiting to replay when paint/style changes.
+        // Keep its latest configuration with the original data-event timestamp, so reveal
+        // cannot restore the older paint or restart the morph clock.
+        history.at(-1)!.element = resolved;
+      }
+      if (
+        old?.type === 'chart' &&
+        (old.preset !== resolved.preset ||
+          JSON.stringify(old.provider) !== JSON.stringify(resolved.provider))
+      ) {
+        // Geometry from another renderer/preset is not a valid morph origin for this one.
+        // Keep the latest data pose and its time, and start reconstruction at this boundary.
+        history.splice(0, history.length - 1);
+        history[0]!.reset = true;
       }
     }
-    if (resolved.type === 'text' && resolved.clock && !hiddenLayers?.has(layer.id)) {
+    if (changed && resolved.type === 'text' && resolved.clock && !hiddenLayers?.has(layer.id)) {
       const signature = JSON.stringify({ ...resolved.clock, manualValue: undefined });
       const existing = clocks.get(layer.id);
       const timestamp =
@@ -536,6 +597,20 @@ export function mountTransitionLogicComposition(options: {
     content.set(layer.id, resolved);
     contentSignatures.set(layer.id, signature);
     contentVersion += 1;
+    // Keep data, Rules and animation history current, but do not redraw an already prepared
+    // hidden chart on every feed update. A reveal flushes its latest content before painting.
+    // Initial resource preparation and shared proxies retain their existing readiness paths.
+    if (
+      resolved.type === 'chart' &&
+      old?.type === 'chart' &&
+      !visible &&
+      chartUpdateChangesDataOnly(old, resolved) &&
+      !hiddenLayers?.has(layer.id)
+    ) {
+      deferredCharts.add(layer.id);
+      return;
+    }
+    deferredCharts.delete(layer.id);
     renderElementContent(element, resolved, 0, {
       timestampMs: (Math.max(0, currentFrame - tickerOriginFrame) * 1000) / descriptor.frameRate,
       frameRate: descriptor.frameRate,
@@ -870,6 +945,7 @@ export function mountTransitionLogicComposition(options: {
           ownedChartEvents.set(layer.id, entry);
         }
         chartHistory.set(layer.id, entries);
+        if (!options.deterministic) compactSettledChartAnimationHistory(entries);
         pendingChartReplay.add(layer.id);
       }
       const previousRules = mountedRules.get(previous);
@@ -927,6 +1003,24 @@ export function mountTransitionLogicComposition(options: {
         );
         previousRuleData = undefined;
       }
+    },
+    handleKeyboardInput(trigger, input, frame) {
+      if (
+        disposed ||
+        !onAir ||
+        host.style.visibility === 'hidden' ||
+        host.style.opacity === '0' ||
+        options.deterministic ||
+        !options.scheduleRule ||
+        !claimsRuntimeKeyboardInput(descriptor.layers, trigger, input)
+      )
+        return false;
+      currentFrame = frame;
+      const fired = rules.eventFired(trigger, data, { keyboard: input });
+      // Like a pointer event, each physical key is a fresh external cause rather than a
+      // continuation of the Rule that originally took this template on air.
+      if (fired.length) scheduleRules(fired, frame, true);
+      return true;
     },
     fireLifecycle(trigger, frame, eventId) {
       if (disposed || !options.scheduleRule || !onAir) return;
@@ -1063,11 +1157,20 @@ export function mountTransitionLogicComposition(options: {
         readiness?.version === contentVersion &&
         readiness.document === owner
       ) {
-        await readiness.promise;
-        // Content identity can remain unchanged while a later shader frame is submitted.
-        // Cached decoding/font readiness must not acknowledge that frame before its GPU work.
-        await waitForLayerEffectsReady(root);
-        await waitForShadersComplete(tickerReadinessScope(root));
+        try {
+          await readiness.promise;
+          if (disposed) return;
+          // Content identity can remain unchanged while a later shader frame is submitted.
+          // Cached decoding/font readiness must not acknowledge that frame before its GPU work.
+          await waitForLayerEffectsReady(root);
+          if (disposed) return;
+          await waitForShadersComplete(tickerReadinessScope(root));
+        } catch (cause) {
+          // Out/Clear can release this mount while a realtime frame awaits its GPU fence.
+          // The discarded frame is no longer output; its cancellation must not poison the
+          // coordinator or subsequent Takes. Failures on a still-owned mount remain fatal.
+          if (!disposed) throw cause;
+        }
         return;
       }
       const next = { version: contentVersion, document: owner, promise: Promise.resolve() };
@@ -1082,7 +1185,7 @@ export function mountTransitionLogicComposition(options: {
         await next.promise;
       } catch (cause) {
         if (readiness === next) readiness = null;
-        throw cause;
+        if (!disposed) throw cause;
       }
     },
     render(frame, shared, playing, lifecycle) {
@@ -1095,21 +1198,44 @@ export function mountTransitionLogicComposition(options: {
       const elapsedFrames = Math.max(0, frame - mount.startFrame);
       const elapsedMs = (elapsedFrames * 1000) / descriptor.frameRate;
       const timing = sampleTransitionLogicLifecycle(descriptor, frame, startFrame, lifecycle);
+      const dormant = skipHiddenSimpleVisuals
+        ? new Set(
+            descriptor.layers
+              .filter(
+                (layer) =>
+                  !hiddenLayers?.has(layer.id) &&
+                  !layer.loop?.timing &&
+                  !hasElementMediaPaint(layer.element) &&
+                  (layer.element.type === 'chart' ||
+                    layer.element.type === 'rectangle' ||
+                    layer.element.type === 'ellipse' ||
+                    layer.element.type === 'path' ||
+                    (layer.element.type === 'text' &&
+                      !layer.element.clock &&
+                      !layer.element.crawl)) &&
+                  (!visualRuleLayerVisible(layer, data) ||
+                    !isRuntimeCollectionLayerActive(layer, data)),
+              )
+              .map((layer) => layer.id),
+          )
+        : new Set<string>();
       // Tracks, reveal masks, effect parameters and paths share the same authored lifecycle
       // frame. Retained state morphs and data-only updates stay on their on-air Step.
       const states = new Map(
-        descriptor.layers.map((layer) => [
-          layer.id,
-          sampleTransitionLogicLayerVisualState(
-            descriptor,
-            layer,
-            timing,
-            data,
-            {},
-            (layer, elapsed, frame) =>
-              onAir ? loopPlayback.sample(layer, elapsed, data, frame) : elapsed,
-          ),
-        ]),
+        descriptor.layers
+          .filter((layer) => !dormant.has(layer.id))
+          .map((layer) => [
+            layer.id,
+            sampleTransitionLogicLayerVisualState(
+              descriptor,
+              layer,
+              timing,
+              data,
+              {},
+              (layer, elapsed, frame) =>
+                onAir ? loopPlayback.sample(layer, elapsed, data, frame) : elapsed,
+            ),
+          ]),
       );
       const values = new Map(
         shared.map((value) => [
@@ -1180,10 +1306,29 @@ export function mountTransitionLogicComposition(options: {
       for (const layer of descriptor.layers) {
         const element = layerEls.get(layer.id)!;
         const resolved = content.get(layer.id)!;
-        element.style.display =
-          visualRuleLayerVisible(layer, data) && isRuntimeCollectionLayerActive(layer, data)
-            ? ''
-            : 'none';
+        // Skipping lifecycle animation settles hidden update FX too; omitting their pixels
+        // must not postpone this logical state until the designer later opens that view.
+        if (settleTextRequested) {
+          if (resolved.type === 'chart') {
+            const entry = chartHistory.get(layer.id)?.at(-1);
+            if (entry) entry.skip = true;
+          } else if (resolved.type === 'text' && !resolved.clock) {
+            const signature = contentSignatures.get(layer.id);
+            if (signature) settledTexts.set(layer.id, signature);
+          }
+        }
+        if (dormant.has(layer.id)) {
+          if (element.style.display !== 'none') element.style.display = 'none';
+          continue;
+        }
+        const visible =
+          visualRuleLayerVisible(layer, data) && isRuntimeCollectionLayerActive(layer, data);
+        const display = visible ? '' : 'none';
+        if (element.style.display !== display) element.style.display = display;
+        if (resolved.type === 'chart' && !visible && !hiddenLayers?.has(layer.id)) {
+          applyCompiledLayerVisualState(element, states.get(layer.id)!, elapsedMs);
+          continue;
+        }
         if (resolved.type === 'text' && resolved.clock && clocks.has(layer.id)) {
           const snapshot = clockSnapshots.get(layer.id)!;
           const text = clockDisplays.get(layer.id)!;
@@ -1290,6 +1435,7 @@ export function mountTransitionLogicComposition(options: {
       layerEls.clear();
       contentSignatures.clear();
       contentInputs.clear();
+      deferredCharts.clear();
       readiness = null;
       host.remove();
     },

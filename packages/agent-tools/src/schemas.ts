@@ -12,6 +12,10 @@ import {
   visualRulePlayoutActionErrors,
   visualRulePlayoutDataErrors,
   MAX_TIMER_VALUE_MS,
+  isLogicFunctionAlias,
+  logicFunctionJsonErrors,
+  MAX_LOGIC_FUNCTION_SOURCE_BYTES,
+  type LogicJsonValue,
   TEXT_ANIMATION_TYPES,
   isClockTimeZoneValid,
   isClockTimerFormatValid,
@@ -21,6 +25,34 @@ import {
   type LayerMotionDirection,
   type LayerMotionStyle,
 } from '@ograf-editor/scene-model';
+
+const logicFunctionMappingSchema = (maximum: number) =>
+  z
+    .unknown()
+    .superRefine((value, context) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Function mappings must be alias-to-ID objects.',
+        });
+        return;
+      }
+      const aliases = Object.keys(value);
+      if (aliases.length > maximum)
+        context.addIssue({
+          code: 'custom',
+          message: `Function mappings support at most ${maximum} aliases.`,
+        });
+      // Inspect the raw object before z.record drops prototype-sensitive keys.
+      for (const alias of aliases)
+        if (!isLogicFunctionAlias(alias))
+          context.addIssue({
+            code: 'custom',
+            path: [alias],
+            message: 'Function aliases must be safe identifiers.',
+          });
+    })
+    .pipe(z.record(z.string().refine(isLogicFunctionAlias), z.string().min(1).max(256)));
 
 export const EASING_PRESETS = [
   'linear',
@@ -228,6 +260,40 @@ const curve = z
 const valueMapSchema = z
   .record(z.string(), z.union([z.string(), z.number(), z.boolean(), gradientPaintSchema]))
   .optional();
+export const dataConnectionPatchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(256).optional(),
+    format: z.enum(['json', 'csv']).optional(),
+    source: z.enum(['url', 'embedded', 'public-markets']).optional(),
+    target: z.enum(['editor-preview', 'coordinated-preview', 'both']).optional(),
+    publicMarkets: z
+      .object({
+        symbols: z
+          .array(z.string().regex(/^[A-Z0-9]{1,12}-USD$/))
+          .min(1)
+          .max(16)
+          .refine(
+            (symbols) => new Set(symbols).size === symbols.length,
+            'Product IDs must be unique.',
+          ),
+      })
+      .strict()
+      .optional(),
+    url: z.string().max(8192).optional(),
+    embeddedText: z
+      .string()
+      .max(5 * 1024 * 1024)
+      .optional(),
+    refreshMs: z.number().int().min(0).max(86400000).optional(),
+    missing: z.enum(['default', 'empty', 'keep-last']).optional(),
+    enabled: z.boolean().optional(),
+    mappings: z
+      .array(z.object({ fieldId: z.string().min(1), sourcePath: z.string().max(1024) }).strict())
+      .max(512)
+      .optional(),
+  })
+  .strict();
+
 const layerBindingSchema = z.union([
   z.object({
     fieldId: z.string(),
@@ -295,7 +361,7 @@ export const designTokenTypeSchema = z.enum([
 export const designTokenTargetPropertySchema = z
   .string()
   .regex(
-    /^(effects\.[a-zA-Z0-9_-]+\.(color|radius|blur|spread|offsetX|offsetY|opacity|amount|angle)|fill|fill\.stops\[(0|[1-9]\d*)\]\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$/,
+    /^(effects\.[a-zA-Z0-9_-]+\.(color|radius|blur|spread|offsetX|offsetY|opacity|amount|angle)|(fill|strokePaint)\.parameters\.[A-Za-z_][A-Za-z_0-9]*|fill|fill\.stops\[(0|[1-9]\d*)\]\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$/,
   ) as z.ZodType<DesignTokenTargetProperty>;
 
 const paintSchema = z.union([z.string().min(1), gradientPaintSchema]);
@@ -369,6 +435,13 @@ const fieldSchemaInputSchema: z.ZodType = z.lazy(() =>
       label: z.string().optional(),
       description: z.string().optional(),
       fieldType: fieldTypeSchema,
+      nodosType: z
+        .string()
+        .trim()
+        .min(1)
+        .max(256)
+        .regex(/^[A-Za-z_][A-Za-z0-9_.]*$/)
+        .optional(),
       defaultValue: fieldValueSchema.optional(),
       required: z.boolean().optional(),
       exposeToOgraf: z.boolean().optional(),
@@ -1063,6 +1136,7 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('create_lower_third'),
     compositionId,
+    asComponent: z.boolean().optional(),
     stylePack: stylePackSchema.optional(),
     name: z.string().min(1).optional(),
     placement: recipePlacementSchema.optional(),
@@ -1105,8 +1179,15 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     gap: z.number().nonnegative().default(24),
   }),
   z.object({
-    type: z.enum(['create_bug', 'create_ticker', 'create_scoreboard', 'create_clock']),
+    type: z.enum([
+      'create_bug',
+      'create_ticker',
+      'create_scoreboard',
+      'create_clock',
+      'create_countdown',
+    ]),
     compositionId,
+    asComponent: z.boolean().optional(),
     stylePack: stylePackSchema.optional(),
     name: z.string().min(1).optional(),
     placement: recipePlacementSchema.optional(),
@@ -1134,10 +1215,26 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         awayName: z.string().min(1).optional(),
         hours: z.string().min(1).optional(),
         minutes: z.string().min(1).optional(),
+        value: z.string().min(1).optional(),
+        feed: z.string().min(1).optional(),
       })
       .strict()
       .optional(),
-    speedPixelsPerSecond: z.number().positive().max(4000).optional(),
+    ...tickerPatchSchema.shape,
+    // Recipe calls historically accepted up to 4000; native playback normalizes to its limit.
+    speedPixelsPerSecond: z.number().finite().min(0).max(4000).optional(),
+    mode: clockTimerSettingsPatchSchema.shape.mode,
+    source: clockTimerSettingsPatchSchema.shape.source,
+    format: clockTimerSettingsPatchSchema.shape.format,
+    timeZone: clockTimerSettingsPatchSchema.shape.timeZone,
+    hourCycle: clockTimerSettingsPatchSchema.shape.hourCycle,
+    durationSeconds: z
+      .number()
+      .finite()
+      .min(0)
+      .max(MAX_TIMER_VALUE_MS / 1000)
+      .optional(),
+    alarms: z.boolean().optional(),
     motion: recipeMotionSchema.optional(),
   }),
   z.object({
@@ -1318,6 +1415,24 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
           enabled: z.boolean(),
           hostGroupId: z.string().min(1).optional(),
           trigger: z.enum(VISUAL_RULE_TRIGGER_VALUES).optional(),
+          keyboard: z
+            .object({
+              key: z
+                .string()
+                .min(1)
+                .max(128)
+                .refine(
+                  (key) => key === ' ' || key.trim().length > 0,
+                  'A keyboard key is required.',
+                ),
+              ctrl: z.boolean().optional(),
+              alt: z.boolean().optional(),
+              shift: z.boolean().optional(),
+              meta: z.boolean().optional(),
+              repeat: z.boolean().optional(),
+            })
+            .strict()
+            .optional(),
           timerAlarm: z
             .object({
               sourceLayerId: z.string().min(1),
@@ -1391,6 +1506,12 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
         .strict()
         .superRefine((rule, context) => {
           const trigger = rule.trigger ?? 'data';
+          if ((trigger === 'key-down' || trigger === 'key-up') && !rule.keyboard)
+            context.addIssue({
+              code: 'custom',
+              path: ['keyboard'],
+              message: 'Keyboard rules require keyboard:{key,...modifiers}.',
+            });
           if (trigger === 'timer-alarm' && !rule.timerAlarm) {
             context.addIssue({
               code: 'custom',
@@ -1659,7 +1780,30 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     layerIds: z.array(z.string()),
   }),
   z.object({
+    type: z.literal('add_data_connection'),
+    compositionId,
+    connection: dataConnectionPatchSchema,
+  }),
+  z.object({
+    type: z.literal('update_data_connection'),
+    compositionId,
+    connectionId: z.string().min(1),
+    patch: dataConnectionPatchSchema,
+  }),
+  z.object({
+    type: z.literal('remove_data_connection'),
+    compositionId,
+    connectionId: z.string().min(1),
+  }),
+  z.object({
     type: z.literal('add_data_field'),
+    nodosType: z
+      .string()
+      .trim()
+      .min(1)
+      .max(256)
+      .regex(/^[A-Za-z_][A-Za-z0-9_.]*$/)
+      .optional(),
     defaultTokenId: z.string().nullable().optional(),
     compositionId,
     fieldType: fieldTypeSchema,
@@ -1677,6 +1821,14 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('update_data_field'),
+    nodosType: z
+      .string()
+      .trim()
+      .min(1)
+      .max(256)
+      .regex(/^[A-Za-z_][A-Za-z0-9_.]*$/)
+      .nullable()
+      .optional(),
     defaultTokenId: z.string().nullable().optional(),
     compositionId,
     fieldId: z.string().optional(),
@@ -1714,6 +1866,49 @@ export const authoringOperationSchema = z.discriminatedUnion('type', [
     layerName,
     bindings: z.array(layerBindingSchema),
   }),
+  z
+    .object({
+      type: z.literal('set_logic_functions'),
+      compositionId,
+      functions: z
+        .array(
+          z
+            .object({
+              type: z.literal('javascript'),
+              version: z.literal(1),
+              id: z.string().min(1).max(128),
+              name: z.string().min(1).max(128),
+              enabled: z.boolean(),
+              pointer: z.boolean().optional(),
+              source: z
+                .string()
+                .min(1)
+                .refine(
+                  (source) =>
+                    source.trim().length > 0 &&
+                    new TextEncoder().encode(source).byteLength <= MAX_LOGIC_FUNCTION_SOURCE_BYTES,
+                  'Function source must be a nonempty expression of at most128KiB UTF-8.',
+                ),
+              inputs: logicFunctionMappingSchema(128),
+              outputs: logicFunctionMappingSchema(128),
+              actions: z.array(z.string().min(1).max(256)).max(128),
+              emits: logicFunctionMappingSchema(64).optional(),
+              media: logicFunctionMappingSchema(64).optional(),
+              initialState: z
+                .unknown()
+                .superRefine((value, context) => {
+                  for (const message of logicFunctionJsonErrors(value))
+                    context.addIssue({ code: 'custom', message });
+                })
+                .transform((value) => value as LogicJsonValue)
+                .optional(),
+              timeoutMs: z.number().int().min(16).max(1000).optional(),
+            })
+            .strict(),
+        )
+        .max(8),
+    })
+    .strict(),
   z.object({
     type: z.literal('create_runtime_collection'),
     compositionId,

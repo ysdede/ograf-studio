@@ -290,6 +290,105 @@ async function workingPreview() {
 }
 
 describe('transactional coordinated behavior preview', () => {
+  it('clears the stale-source indicator after Replay loads the edited source', async () => {
+    vi.useFakeTimers();
+    const { set, view } = await workingPreview();
+    useProjectStore.getState().updateDataField('preview-headline', { label: 'Edited field' });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(true);
+    const replacement = fakeRuntime(set, 'replayed');
+    replacement.useViewport(view);
+    runtimeMocks.create.mockResolvedValueOnce(asRuntime(replacement));
+    await preview.replayBehaviorPreview();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(false);
+    expect(view.child).toBe('replayed');
+  });
+
+  it('keeps edits made during Replay preparation marked as newer than the loaded snapshot', async () => {
+    vi.useFakeTimers();
+    const { set, view } = await workingPreview();
+    const loading = deferred<CoordinatedPreviewRuntime>();
+    runtimeMocks.create.mockReturnValueOnce(loading.promise);
+    const replay = preview.replayBehaviorPreview();
+    useProjectStore
+      .getState()
+      .updateDataField('preview-headline', { label: 'Edited during preparation' });
+    const replacement = fakeRuntime(set, 'replayed');
+    replacement.useViewport(view);
+    loading.resolve(asRuntime(replacement));
+    await replay;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(true);
+  });
+
+  it('applies connection-only edits live without flagging artwork stale, while field edits still require replay', async () => {
+    vi.useFakeTimers();
+    const { runtime } = await workingPreview();
+    const requestId = preview.useBehaviorPreviewStore.getState().requestId;
+    const connectionId = useProjectStore.getState().addDataConnection();
+    useProjectStore.getState().updateDataConnection(connectionId, {
+      url: 'https://example.test/markets.json',
+      enabled: true,
+      refreshMs: 5000,
+      target: 'both',
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(false);
+    useProjectStore.getState().updateDataConnection(connectionId, { enabled: false });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(false);
+    expect(preview.useBehaviorPreviewStore.getState().requestId).toBe(requestId);
+    expect(runtimeMocks.create).toHaveBeenCalledTimes(1);
+    expect(runtime.dispose).not.toHaveBeenCalled();
+    useProjectStore
+      .getState()
+      .updateDataField('preview-headline', { label: 'Updated operator field' });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(preview.useBehaviorPreviewStore.getState().sourceChanged).toBe(true);
+  });
+
+  it('routes external lane data through the existing coordinator without resuming or rebuilding preview', async () => {
+    const { runtime, request } = await workingPreview();
+    const source = structuredClone(useProjectStore.getState().project);
+    preview.pauseBehaviorPreview();
+    runtime.graphic.resumePlayout.mockClear();
+    runtimeMocks.command.mockClear();
+    const builds = runtimeMocks.create.mock.calls.length;
+    const state = request.definition.states[0]!;
+    await preview.updateBehaviorPreviewSlot(state.slotId, { headline: 'Fresh feed' }, state.id);
+    expect(runtimeMocks.command).toHaveBeenCalledExactlyOnceWith(runtime, {
+      type: 'update',
+      slotId: state.slotId,
+      mode: 'in-place',
+      stateId: state.id,
+      data: { headline: 'Fresh feed' },
+    });
+    expect(runtime.graphic.resumePlayout).not.toHaveBeenCalled();
+    expect(runtimeMocks.create).toHaveBeenCalledTimes(builds);
+    expect(useProjectStore.getState().project).toEqual(source);
+    expect(preview.useBehaviorPreviewStore.getState().data.headline).toBe('Fresh feed');
+  });
+
+  it('allows explicit operator or MCP updates to request their authored transition', async () => {
+    const { runtime, request } = await workingPreview();
+    runtimeMocks.command.mockClear();
+    const state = request.definition.states[0]!;
+    await preview.updateBehaviorPreviewSlot(
+      state.slotId,
+      { headline: 'Editorial replacement' },
+      state.id,
+      'transition',
+    );
+    expect(runtimeMocks.command).toHaveBeenCalledExactlyOnceWith(runtime, {
+      type: 'update',
+      slotId: state.slotId,
+      stateId: state.id,
+      mode: 'transition',
+      data: { headline: 'Editorial replacement' },
+    });
+  });
+
   it('updates the selected template data form after actions while ignoring other lane or template data', async () => {
     const { request, runtime } = await workingPreview();
     const slotId = request.definition.states[0]!.slotId;

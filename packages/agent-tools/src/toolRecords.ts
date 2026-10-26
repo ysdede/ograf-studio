@@ -230,7 +230,7 @@ const SHADER_PAINT_CAPABILITIES = {
 };
 
 const WEBCAM_PREVIEW_CAPABILITIES = {
-  ui: 'Camera Settings beside Start webcam in Live tag controls and Canvas Layout > Presentation background > Webcam.',
+  ui: 'Camera Settings beside Start webcam in Live tag controls and Playout Controls > Background > Webcam, including the shared preview popup. Canvas Layout links to Open Playout Controls.',
   activation:
     'Opening settings does not start capture or request camera permission. Start webcam is the explicit permission and capture action; MCP does not activate or configure the local camera.',
   capture:
@@ -240,13 +240,17 @@ const WEBCAM_PREVIEW_CAPABILITIES = {
   imageControls:
     'Show only image controls advertised by this browser and camera, using their supported ranges and modes. Exposure time, focus distance and color temperature require the matching manual mode when that mode control is advertised. Missing capabilities do not imply support; basic resolution/FPS preferences remain available.',
   sharedStream:
-    'Live tags and the editor-only Webcam presentation background share one local camera stream. Applying settings affects both consumers. Stopping either consumer leaves the other running.',
+    'Live tags and the Webcam presentation background share one local camera stream. The editor and independent Studio previews share the presentation capture session; settings affect all active consumers. Stopping one consumer leaves other active consumers running.',
+  previewOutput:
+    'Single-template and combined previews render the webcam once beneath the graphic output, including embedded, fullscreen and detached windows. Sync editor and preview uses the editor mirror and must not add a second webcam layer. Authored opaque composition backgrounds or full-frame objects cover the camera; use transparent output where it should show.',
+  lifecycle:
+    'Presentation capture persists across template switches within the same set and Take, Update, Out or Clear. Explicit Stop background webcam or switching away from Webcam releases the presentation consumer while an active Live tag may retain the track. Opening an unrelated document/set or the capture owner pagehide stops all camera capture. Opening settings, restoring Webcam mode or opening a preview never requests permission or starts capture.',
   failure:
     'Rejected constraints keep the active stream and last accepted preferences; show the error and current actual values. Stop and camera switches invalidate stale settings results.',
   reset:
     'Reset clears requested resolution/FPS and restores readable image-control values captured when the current stream started. It is not a camera factory reset. Switching cameras keeps resolution/FPS preferences and clears camera-specific image preferences.',
   persistence:
-    'Camera selection, settings and footage are session-only. They never enter saved .ogs source or exported packages. Exported live tags still require the target renderer source hook.',
+    'Presentation mode and still-image preferences persist locally in IndexedDB, outside projects, .ogs, exports and workspace presets. Camera selection, capture settings and footage remain session-only; restoring Webcam mode never starts capture. Exported live tags still require the target renderer source hook.',
 };
 
 const MEDIA_PAINT_CAPABILITIES = {
@@ -773,6 +777,7 @@ function inspectComposition(composition: Composition) {
       })),
     })),
     mediaCues: structuredClone(composition.mediaCues ?? []),
+    functions: structuredClone(composition.functions ?? []),
     layers: composition.layers.map((layer, index) => ({
       index,
       id: layer.id,
@@ -937,6 +942,7 @@ const PROJECT_INCLUDE_SECTIONS = [
   'elements',
   'tracks',
   'dataFields',
+  'dataConnections',
   'transitions',
   'layout',
   'patterns',
@@ -1052,8 +1058,12 @@ function projectSnapshotProjection(
         });
       }
       if (sections.has('dataFields')) {
+        projectedComposition.functions = composition.functions ?? [];
         projectedComposition.dataFields = composition.dataFields;
         projectedComposition.runtimeCollections = composition.runtimeCollections;
+      }
+      if (sections.has('dataConnections')) {
+        projectedComposition.dataConnections = composition.dataConnections;
       }
       if (sections.has('transitions')) {
         projectedComposition.keyframes = composition.keyframes;
@@ -1139,6 +1149,7 @@ function generatedOperationResults(
         'effect',
         'modifier',
         'media-cue',
+        'data-connection',
       ].includes(generated.kind)
     ) {
       return [];
@@ -1200,6 +1211,14 @@ function generatedOperationResults(
         .flatMap((composition) => composition.dataFields)
         .find((candidate) => candidate.id === generated.id);
       return [{ ...base, ...(field ? { key: field.key } : {}) }];
+    }
+    if (generated.kind === 'data-connection') {
+      const connection = project.compositions
+        .flatMap((composition) => composition.dataConnections ?? [])
+        .find((candidate) => candidate.id === generated.id);
+      return [
+        { ...base, connectionId: generated.id, ...(connection ? { name: connection.name } : {}) },
+      ];
     }
     if (generated.kind === 'asset') {
       const asset = project.compositions
@@ -1447,6 +1466,7 @@ function normalizeOperationSelectors(
       if (!cue.id) cue.id = createId('media-cue');
     }
     if (operation.type === 'add_data_field') operation.id = createId('field');
+    if (operation.type === 'add_data_connection') operation.id = createId('data-connection');
     if (operation.type === 'create_timeline_group') operation.id = createId('timeline-group');
     if (operation.type === 'group_layers') operation.id = createId('group');
     if (operation.type === 'save_component') operation.id = createId('component');
@@ -2159,7 +2179,9 @@ export function createOGrafToolRecords(
               loadPreparation:
                 'Realtime Load privately prepares only valid selected startup resources while lanes remain Off; no public Prepare, occupancy or activation. First matching Play reuses successful preparation after normal admission. State/data changes and superseding commands invalidate it; failures release it for ordinary Play-time retry. Non-real-time behavior is unchanged.',
               skipAnimation:
-                'Skips authored transition waits, while finite resource/render/GPU readiness still applies. Measure the complete selected multilane export in Devtool: await Load, time and await the first Play from Off, then check success and capture ready output. Report cold and warm timings separately; no template- or hardware-independent latency bound.',
+                'Skips authored transition waits, while finite resource/render/GPU readiness still applies. Measure both the Devtool detached-element check sequence (Load, unchanged full Update, empty Update, first skipped Play) and the complete visibly mounted multilane export. Await success, capture ready output after timing, and report first Play separately from warm replay. A response-time warning alone is not a frame-drop measurement; no template- or hardware-independent latency bound.',
+              textFittingPerformance:
+                'Shrink-to-fit retains its minimum-size/degenerate check. When authored size already fits, the fast path avoids repeated DOM layout probes while reproducing the original 16-step numeric result; overflowing text still searches and fit-to-width is unchanged. Preserve font-ready invalidation, glyph coverage/shader masks, Rules, transition/dependency timing and exact-frame readiness. Never bypass readiness or alter checker thresholds to improve a benchmark.',
               skipStageReadiness: 'coherent-frame-per-dependency-stage',
               skipStageOrdering:
                 'Realtime skip batch Play shares final presentation for prepared independent lanes in one stage, outside nested Rules dispatch. Preserve each request/ready/advance event; release ordered Rules after stage readiness and check cancellation before the next stage. Direct Take, animated and non-real-time paths are unchanged.',
@@ -2194,7 +2216,7 @@ export function createOGrafToolRecords(
             behavior:
               'The active transition finishes before the latest pending ready request; Clear is immediate. Preparation failures keep current output. Editor selection is separate from playout state.',
             limits:
-              'Rules can issue Take/Update/Out/Clear; transition definitions remain in Transitions or set_transition_logic. Coordinated Rules supports data/change, pointer/entry hover, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Shader/media Rule side effects and later-step behavior remain unsupported. Playout rules require coordinated set output; standalone exports reject them. Preview snapshots unsaved edits; failed replacement preparation preserves working output and details remain expandable. Only older unapplied drafts need Apply/Discard. Save Template Set writes .ogs; coordinated export certifies exact artifacts. MCP live output loads the applied set separately. ograf_export_coordinated_package exports a certified revision-checked set with operationId recovery; ograf_export_package exports the active composition. Legacy .ogp cannot preserve the coordinator.',
+              'Rules can issue Take/Update/Out/Clear; transition definitions remain in Transitions or set_transition_logic. Coordinated Rules supports data/change, pointer/entry hover, key-down/key-up, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Shader/media Rule side effects and later-step behavior remain unsupported. Playout rules require coordinated set output; standalone exports reject them. Preview snapshots unsaved edits; failed replacement preparation preserves working output and details remain expandable. Only older unapplied drafts need Apply/Discard. Save Template Set writes .ogs; coordinated export certifies exact artifacts. MCP live output loads the applied set separately. ograf_export_coordinated_package exports a certified revision-checked set with operationId recovery; ograf_export_package exports the active composition. Legacy .ogp cannot preserve the coordinator.',
             livePlayout: {
               available: editor.playoutReady === true,
               read: 'ograf_get_playout',
@@ -2215,14 +2237,14 @@ export function createOGrafToolRecords(
               contract:
                 'Read playout for its sessionId, opaque revision, states, per-slot readiness/current/pending/errors. Every command requires that revision and a unique requestId. A repeated requestId is idempotent only for the exact original command; reuse it after an uncertain response, never for a different command. Re-read after conflicts or timeouts; never automatically repeat with a fresh ID. Playout revision is distinct from authoring/set revisions.',
               behavior:
-                'Load snapshots the open applied set explicitly. Prepare loads state/data without changing output; Take omitting stateId uses that slot prepared state and rechecks Take conditions. Guard rejection does not queue a Take or activate required lanes. Named-state defaults and retained operator data apply when data is omitted. Update addresses the current on-air instance; optional stateId rejects an update if a different state is now active. Out follows routing; Clear is immediate and may target one slot or all slots. Unload explicitly disposes the session. Commands return admission snapshots; poll read for readiness/completion. Editor selection and on-air state remain independent.',
+                'Load snapshots the open applied set explicitly. Prepare loads state/data without changing output; Take omitting stateId uses that slot prepared state and rechecks Take conditions. Guard rejection does not queue a Take or activate required lanes. Named-state defaults and retained operator data apply when data is omitted. Update addresses the on-air instance; optional stateId guards its active state. Update mode:"in-place" sends transition.patch without replaying lane transitions, retaining Rules, leaf text effects, scrolling and paused state. Omitted mode or mode:"transition" retains authored update transitions. target:"preview" still accepts Update only, for graphics already taken in Studio controls. Out follows routing; Clear is immediate and may target one slot or all slots. Unload explicitly disposes the session. Commands return admission snapshots; poll read for readiness/completion. Editor selection and on-air state remain independent.',
               payload:
                 'JSON-safe data, at most 64 KiB, 4096 values and 16 nested levels. Commands expire before admission after the bridge deadline. Browser must stay connected and responsive.',
             },
             exportControl:
-              'Exported data is {slots:{[slotId]:{stateId,data}}}; empty stateId is Off. Standard play/stop control selected states/all slots. Custom actions: transition.take {slotId,stateId,data?}, transition.out {slotId}, transition.clear {slotId?}, template.action {slotId,actionId,data?}, loop.pause/resume/next {slotId,groupId}. Labeled GDD selects have matching defaults; allOf if/then narrows stateId to that lane plus Off. Target selects union executable authored actions, generated clock/timer commands or timed loop groups across relevant states; lane lists exclude lanes without targets. Commands/durations are omitted when no targets exist. Runtime validates the current on-air template. Filtering/reset requires a conditional-aware host; other controllers show flat unions and must select matching IDs. Clear defaults to one lane; API omission still clears all. Non-real-time packages accept scheduled actions and goToTime; the operator guide lists IDs. A standard manifest PNG thumbnail is generated before exact-artifact certification.',
+              'Exported data is {slots:{[slotId]:{stateId,data}}}; empty stateId is Off. Standard play/stop control selected states/all slots. Custom actions: transition.take {slotId,stateId,data?}, transition.patch {slotId,stateId?,data}, transition.out {slotId}, transition.clear {slotId?}, template.action {slotId,actionId,data?}, loop.pause/resume/next {slotId,groupId}. transition.patch merges feed values into an existing on-air/entering instance; optional stateId guards it, and Off/leaving targets reject. It preserves transition deadlines, loops and Rules while allowing configured leaf text effects. Standard updateAction and transition.take retain authored update transitions. Labeled GDD selects have matching defaults; allOf if/then narrows stateId to that lane plus Off. Target selects union executable authored actions, generated clock/timer commands or timed loop groups across relevant states; lane lists exclude lanes without targets. Commands/durations are omitted when no targets exist. Runtime validates the current on-air template. Filtering/reset requires a conditional-aware host; other controllers show flat unions and must select matching IDs. Clear defaults to one lane; API omission still clears all. Non-real-time packages accept scheduled actions and goToTime; the operator guide lists IDs. A standard manifest PNG thumbnail is generated before exact-artifact certification.',
             exportLimits:
-              'Recipe contentMotion fade/slide/wipe uses first on-air poses; authored samples each template layer lifecycle motion across its incoming/outgoing phase. Independent layoutPhase controls reservation timing, with additive layout rules. Live loops/text/clock effects supported; matching output dimensions/frame rates required. Coordinated Rules supports data/change, pointer/once-per-entry hover, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Authored template actions, Text FX and generated clock:<encodedLayerId>:start/pause/reset/restart commands use template.action {slotId,actionId,data?} on the active lane. Automatic count-up/down timers use the shared playout clock and deterministic non-real-time event replay; system clocks ignore commands; manual Reset/Restart rearm alarms without replacing the feed. Pointer input requires real time. Audio/media cues, shader/media Rule side effects, custom-action loop activation and later-step loops are rejected. Preserve .ogs source: coordinated packages cannot be reverse-imported as editable sets.',
+              'Recipe contentMotion fade/slide/wipe uses first on-air poses; authored samples each template layer lifecycle motion across its incoming/outgoing phase. Independent layoutPhase controls reservation timing, with additive layout rules. Live loops/text/clock effects supported; matching output dimensions/frame rates required. Coordinated Rules supports data/change, pointer/once-per-entry hover, key-down/key-up, play/first-step/stop/custom-action, local set-data, animated properties and delayed commands. Authored template actions, Text FX and generated clock:<encodedLayerId>:start/pause/reset/restart commands use template.action {slotId,actionId,data?} on the active lane. Automatic count-up/down timers use the shared playout clock and deterministic non-real-time event replay; system clocks ignore commands; manual Reset/Restart rearm alarms without replacing the feed. Pointer and keyboard input require real time. Audio/media cues, shader/media Rule side effects, custom-action loop activation and later-step loops are rejected. Preserve .ogs source: coordinated packages cannot be reverse-imported as editable sets.',
           },
           revision:
             'Opaque editor-session token, distinct from numeric project revisions; re-read after conflicts.',
@@ -2278,11 +2300,11 @@ export function createOGrafToolRecords(
         elementSchemas: {
           ticker: {
             authoring:
-              'Native mixed-content ticker. add_layer kind:"ticker"; update_element.patch edits the same fields. Legacy create_ticker remains a text-crawl recipe.',
+              'Native mixed-content ticker. add_layer kind:"ticker" and create_ticker use the same ticker element; update_element.patch edits its feed, direction, edge fades and update policy.',
             speedPixelsPerSecond:
               '0..2000; absolute elapsed-time movement, independent of composition FPS; fractional positions preserved.',
             direction:
-              'left | right; defaults to right (left-to-right travel). Scroll direction is independent of Unicode text direction.',
+              'left | right; defaults to left (right-to-left travel). Scroll direction is independent of Unicode text direction; explicitly saved directions are retained.',
             textDirection:
               'auto | ltr | rtl; native browser bidi shaping preserves Arabic/Hebrew and mixed-script text.',
             updatePolicy:
@@ -2774,20 +2796,29 @@ export function createOGrafToolRecords(
             'create_ticker',
             'create_scoreboard',
             'create_clock',
+            'create_countdown',
             'create_repeater',
           ],
           recipes: {
+            layout:
+              'Default starters reserve separate areas: scoreboard top-left; bug, clock and countdown down the right; lower third above the bottom ticker. Explicit placements and Brand Kit values win. Compact labels/scores use fixed shrink-to-fit boxes rather than geometry-hugging Max Text Width. Editable child tracks follow panel translation while retaining wipe clipping, independent motion, Text FX and Rules.',
+            materials:
+              'New recipe panels use one native animated shader fill: News signal grid, Sports velocity diagonals, Entertainment studio ribbons or Documentary contours. Kit surface/accent colors bind to ink/accent and their generated field defaults; strength/speed stay editable. Applying kits switches untouched built-in motifs across linked sources/instances while preserving real overrides, exposure choices and custom paints. Inherited paint/field baselines stay aligned through repeated kit switches. The reflection lives in this background; new accents use native gradient/glow to limit GPU contexts. Post-process effects remain available for input-image processing. Preserve ticker travel and review continuous motion.',
+            typography:
+              'News/Sports defaults embed Roboto Condensed variable 100–900 with its license before component creation: 900 headline/display, 600 body/ticker. Existing custom Brand Kit families and same-family project fonts are preserved. No online font dependency; component sources and exports carry the font.',
             lowerThird:
-              'Creates a grouped four-layer/two-field lower third with semantic roles. The default wipe uses a deterministic clipChildren mask, cubic-out entrance, and cubic-in exit; stagger, slide, and none remain explicit alternatives. The result remains ordinary editable OGraf layers.',
+              'Creates an editable lower third with semantic roles, Brand Kit paints, dynamic text, a clipped lifecycle reveal and coordinated motion. Recipes become linked reusable component assets by default; asComponent:false retains independent layers. Entrance/exit keys and component source remain editable.',
             repeater:
               'Materializes a horizontal or vertical data collection as grouped ordinary layers with independent field mappings and semantic item/index tags.',
-            bug: 'Creates a compact grouped bug/DOG with one editable label and style-pack-aware motion.',
+            bug: 'Creates a linked reusable bug/DOG with an editable identity field, Brand Kit material styling and lifecycle motion.',
             ticker:
-              'Creates a clipped ticker window, editable label/crawl fields, and frame-clock repeated text measured from the bound content. Text update_element.patch.crawl accepts {speedPixelsPerSecond:0..2000,gap:0..8192,direction:left|right}; null removes it. Copies wrap at measured glyph width plus gap, preserving authored layer geometry.',
+              'Creates a native mixed-content ticker with editable label/headline fields. Defaults to right-to-left travel, Next appearance updates and transparent edge fades; visible copies retain their payload/geometry until exit. Supports items, RTL text, images, animations and shaders through the native ticker fields. result.layers.crawl is retained as the ticker layer ID alias; the headline binding targets items.headline.content, not legacy text crawl.',
             scoreboard:
-              'Creates a grouped two-team/four-field scoreboard with outlined score values and portable semantic layers.',
+              'Creates a linked two-team scoreboard with constrained score fields, rolling update text effects, Brand Kit paints and editable lifecycle motion.',
             clock:
-              'Creates a grouped two-field 24-hour clock with static punctuation and validated hour/minute controls.',
+              'Creates a live system clock or timer with configurable format, time zone, 12/24-hour display and automatic/manual source. count-up/count-down use durationSeconds; alarms creates linked Rules. Explicit legacy content.hours/minutes or fieldKeys.hours/minutes retain the two-field compatibility path. New live recipes expose fieldKeys.value for external manual values.',
+            countdown:
+              'Creates a native countdown timer with a duration, rolling text updates and editable Rules at five seconds and zero. Start/Pause/Reset/Restart use the existing clock commands; resets/restarts rearm alarms. Change Rule actions normally; coordinated exports retain timer commands and alarms.',
           },
           motionPresets: [...MOTION_PRESET_NAMES],
         },
@@ -2916,10 +2947,40 @@ export function createOGrafToolRecords(
         },
         bindings: {
           operations: ['set_layer_bindings', 'set_layer_binding (legacy single-binding replace)'],
+          dataConnections: {
+            operations: ['add_data_connection', 'update_data_connection', 'remove_data_connection'],
+            read: 'ograf_get_project include:["dataConnections","dataFields"]',
+            configuration:
+              'Connections belong to a composition and persist in standalone/set .ogs. Map sourcePath strings to existing local field IDs. URL and embedded JSON/CSV remain supported; public-markets uses Coinbase USD spot products plus dated ECB FX references without an API key.',
+            targets:
+              'editor-preview, coordinated-preview, or both. Omitted targets on older connections retain editor-only behavior. New public-market connections default to both.',
+            lifecycle:
+              'Enabled connections run at Studio application scope while the panel is closed or preview is fullscreen. Matching sources share requests. Native feed delivery uses in-place transition.patch for active template lanes without Take/Out, whole-lane update fades, source edits or a new runtime; Rules and configured leaf text effects still respond. Paused/transitioning lanes receive the latest values when ready. Explicit authored Update commands and standard updateAction retain transition behavior.',
+            threading:
+              'Public-market sources use persistent module Workers for fetching and normalization when supported, retaining source caches, freshness timing, cancellation and last-consumer disposal. Unsupported or blocked Worker startup falls back to the same provider. A running Worker failure remains visible and preserves last received output.',
+            performance:
+              'Feed changes must not recompile an unchanged editor composition or restart loop timing. Unrelated layer bindings and Rule results retain identity. Obscured editor painting yields only in its own document, preserving Sync mode and visible editors on other monitors. Hidden realtime visuals can defer paint only when dependencies permit; Rules, clocks, alarms and reveal/readiness correctness remain active. Settled realtime chart history may be checkpointed with morph/stagger-aware bounds; interrupted chains and non-realtime replay stay intact. Profile repeated live refreshes rather than assuming Worker use removes DOM or chart work.',
+            publicMarkets:
+              'Optional publicMarkets.symbols contains 1..16 unique Coinbase USD product IDs such as BTC-USD. Quotes use provider timestamps and 24-hour opening reference; triangles/colors follow that comparison. Stable per-symbol PriceValue, ChangeValue, OpenValue, HighValue, LowValue and Available fields support numeric comparisons. changeChartData and per-symbol RangeChartData contain validated chart JSON text for signed 24-hour changes and low/latest/high price levels, never fabricated history. Unavailable observations omit numeric/chart fields. FX is a dated daily reference, never presented as streaming FX. Source errors and stale values remain visible.',
+            export:
+              'Studio manages connections. Exported OGraf graphics still receive ordinary GDD updates from their controller; exports do not embed Studio polling or credentials.',
+          },
           designerEdits:
             'Properties, inline text, update_element and effect edits synchronize the bound default or active mapping while preserving the binding. Nested edits preserve sibling values. Runtime data still overrides authored defaults.',
           semantics:
-            'A layer may bind multiple independent element properties. Bindings are applied in order and a target property may appear only once. sourcePath is a segment array for nested object leaves; array paths are item-relative inside a registered runtime collection prototype.',
+            'A layer may bind multiple independent content, effect and transform properties. Bindings are applied in order and a target property may appear only once. sourcePath is a segment array for nested object leaves; array paths are item-relative inside a registered runtime collection prototype.',
+          transformBindings: {
+            targets: [
+              'layer.x',
+              'layer.y',
+              'layer.width',
+              'layer.height',
+              'layer.rotation',
+              'layer.opacity',
+            ],
+            semantics:
+              'Numeric geometry bindings replace sampled animation/loop channels before Rules, layout, modifiers and clipping. layer.opacity is a0..1 multiplier on authored animated opacity, preserving Take/Out fades. Width/height allow zero and reject negatives; all channels require finite numbers. Nested numeric field paths and runtime collection item paths work. Invalid live values fall back to authored sampling rather than poisoning geometry. Transforms remain actual layer poses, not a CSS-only visual adjustment.',
+          },
           visualRules: {
             operation: 'set_layer_visual_rules',
             triggers: [
@@ -2931,6 +2992,8 @@ export function createOGrafToolRecords(
               'pointer-leave',
               'pointer-down',
               'pointer-up',
+              'key-down',
+              'key-up',
               'play',
               'step',
               'stop',
@@ -2961,6 +3024,8 @@ export function createOGrafToolRecords(
               'data and hover rules are states: their show/hide and property actions hold while the conditions (or the pointer) hold and revert afterwards. Every other trigger, and data rules using changed/increased/decreased, is an event whose show/hide/property results persist until a later rule replaces them; a state rule that starts matching takes its properties back. Data rules require fieldId; conditions[] add more comparisons combined by match all/any, and on non-data triggers act as a guard. compareFieldId compares with another field instead of value; equality coerces numbers and booleans. Inside a runtime collection prototype the collection field reads the current row item.',
             timerAlarms:
               'Use trigger:"timer-alarm" and timerAlarm:{sourceLayerId,thresholdMs,direction:"up"|"down"}. The source is a non-guide text clock layer; thresholdMs is finite and nonnegative. Alarm Rule IDs are stable, actions use the ordinary Rules targets and conditions are optional guards. The owner can differ from the timer source. Empty-action alarm drafts are retained for authoring and omitted from executable output. Copies/components remap source references; removing the source prunes its alarm rules.',
+            keyboard:
+              'Use trigger:"key-down"|"key-up" with keyboard:{key,ctrl?,alt?,shift?,meta?,repeat?}. The key uses DOM event.key (Enter, Escape, Space, ArrowLeft, a); letters match without case, Space/Spacebar/literal space and Esc/Escape are aliases. Modifiers match exactly; omitted flags mean false. Repeated key-down fires only with repeat:true; key-up ignores repeat. IME composition is ignored. Optional data conditions, delays, targets and ordinary actions remain available. Keyboard input is interactive realtime only, not a remote OGraf action or scheduled non-realtime event.',
             mouseOperands: {
               fieldIds: ['$mouse.x', '$mouse.y'],
               units: 'Composition pixels from the top-left corner.',
@@ -2980,7 +3045,7 @@ export function createOGrafToolRecords(
                 'Active rule geometry replaces sampled animation channels. Existing layer.offsetX/layer.offsetY stay additive. Ordinary layout, modifiers, masks and crops consume the resulting pose; explicit coordinated shared-element pins retain priority. Data/hover state output reverts when no longer matching; event output persists until replaced.',
             },
             timing:
-              'play fires when the first step is reached, step when a step keyframe is reached (eventId = step keyframe id, omit for any), stop when the graphic starts leaving, custom-action when the named custom actionId runs. delayFrames delays event actions; transitionFrames fades visibility or animates numeric/colour property values. Both replay deterministically in non-real-time schedules. Pointer triggers need interactive real-time HTML playback; use a custom action for remote playout.',
+              'play fires when the first step is reached, step when a step keyframe is reached (eventId = step keyframe id, omit for any), stop when the graphic starts leaving, custom-action when the named custom actionId runs. delayFrames delays event actions; transitionFrames fades visibility or animates numeric/colour property values. Scheduled events replay deterministically in non-real-time schedules. Pointer and keyboard triggers need interactive real-time HTML playback; use a custom action for remote playout.',
             playout: {
               action:
                 '{type:"playout",operation:"take"|"update"|"out"|"clear",slotId,stateId?,data?}',
@@ -2990,7 +3055,7 @@ export function createOGrafToolRecords(
               behavior:
                 'Uses existing transition timing, readiness, pending policy, shared-element and make-room phases. Out animates dependent lanes via their own routes; Clear removes them immediately. Both reset descendant activation intent and preserve editorial data; parent Take never revives dependents. State/hover commands fire once on matching entry, without automatic reversal. Event delayFrames can delay commands. Test in Preview & Export, not canvas simulation.',
               output:
-                'Enabled playout rules require coordinated set output. Coordinated triggers: data/change, pointer/once-per-entry hover, play, first-step step, stop and custom-action. Delayed playout commands, local set-data and animated properties supported. Shader/media side effects and later-step behavior unsupported. Pointer input is real-time only.',
+                'Enabled playout rules require coordinated set output. Coordinated triggers: data/change, pointer/once-per-entry hover, key-down/key-up, play, first-step step, stop and custom-action. Delayed playout commands, local set-data and animated properties supported. Shader/media side effects and later-step behavior unsupported. Pointer and keyboard input are real-time only.',
             },
           },
           fieldTypes: [
@@ -3035,6 +3100,34 @@ export function createOGrafToolRecords(
             capacity: '1..100; default 12; emitted as maxItems',
             overflow: ['truncate'],
             identity: 'stable array index; no inferred keyed move animation',
+          },
+          functions: {
+            operation: 'set_logic_functions',
+            version: 1,
+            configuration:
+              '{type:"javascript",version:1,id,name,enabled,pointer?:boolean,source,inputs:{alias:fieldId},outputs:{alias:fieldId},actions:[customActionId],emits?:{alias:customActionId},media?:{alias:mediaCueId},initialState?,timeoutMs?}',
+            source:
+              'A synchronous JavaScript function expression (context)=>result, or an IIFE returning it. Context has state,data mapped input aliases,event,nowMs. Events:load,play,out,data,blur,tick,custom-action; pointer-enabled Functions additionally receive focus when interaction returns. No source is evaluated on Studio or renderer main threads; execution is isolated from DOM, project access and network.',
+            result:
+              '{state?,data?:{outputAlias:value},actions?:[{name:emitAlias,payload?}],media?:[{name:mediaAlias,command:"play"|"restart"|"pause"|"resume"|"stop"|"controls",gain?,muted?}],wakeAt?:number|null}. Omitted state preserves prior state. wakeAt is absolute nowMs time; null cancels; omission preserves a scheduled wake except when tick consumes it. Actions/media require declared aliases; ordinary data bindings and Rules consume output patches.',
+            performance:
+              'One active invocation and at most one unused prepared Worker per function; executed realms are never reused. Native parsing never evaluates user source and has a separate2s startup limit; background preparation wall-time is not charged to the later authored execution deadline. Stale unused workers are discarded without a retry loop; a consumed stale preparation can be replaced once before user code, within the original request startup deadline. The user expression, function call and result serialization retain the16..1000ms execution limit. Immutable script bytes may be reused; origin/CSP isolation and JSON caps remain unchanged. The16ms wake floor starts at the invocation that explicitly requested the deadline, not after its completion; unrelated events omitting wakeAt keep the existing deadline. Emit only changed output aliases, with complete values for emitted object/array aliases. Keep state and change signatures compact; do not echo static geometry every tick. Measure execution elapsed time, transport latency and visible foreground rendering separately.',
+            transport:
+              'An opaque-origin trusted supervisor owns the fresh user workers and communicates with the parent over a private MessagePort; the iframe is bootstrap-only. The frame transfers its private ports to its actual owner window, authenticated by frame identity and token, so detached previews do not depend on the calling JavaScript realm. The user worker never receives those ports. The supervisor terminates each child before forwarding a completion, including any queued async work. A delayed parent deadline check can retrieve the retained verified completion without executing source again, or terminates an unfinished invocation; it does not increase the user-code budget. Disposal terminates active and idle children before acknowledgment. Startup and completion-delivery checks are separately bounded.',
+            windowVerification:
+              'Test standalone realtime Functions in embedded, fullscreen and detached Preview & Export, including initial load in a detached window, detach/dock-back and reopen. Verify custom actions, input, state preservation, blur, Out and cleanup in the current output document. Verify audio separately: clocks advance, mute/gain and pause/resume work, and Out releases players even when they were created in another window or adopted back. Loaded/unmuted audio alone does not prove playback. A supervisor connection failure is a runtime startup fault, not a template calculation timeout; do not repair it by weakening origin checks, raising execution limits or rewriting game state.',
+            windowClose:
+              'Closing a detached output window synchronously invalidates its pending Function work and pauses owned audio before disposing sandboxes. Returning the pane recreates the runtime from committed state through blur; explicit resume is required. Test this separately from Dock back. Owner shutdown must not become a permanent source failure, and genuine source failures must not be cleared.',
+            pointer:
+              'Opt in with pointer:true or Functions > Bindings > Mouse input. ctx.pointer is the latest {x,y} in authored composition pixels, accounting for crop and preview scaling, or null outside/on blur/off-air. Only opted-in Functions receive deduplicated on-air focus events after window/surface focus returns; typing remains blurred and focus never automatically resumes gameplay or music. Legacy Functions keep their existing events/tick behavior. Only the graphic surface is tracked; moving the mouse updates a snapshot and never enqueues a function call. Sample it in scheduled ticks/actions; capture-phase click coordinates are available to click-triggered Rules.',
+            rendering:
+              'Mouse-enabled ticks follow actual output-document frames. Rendering stalls suspend their sandboxes and pause owned media; unfinished output/effects are discarded. After healthy visible frames, recovery uses committed state and delivers blur, deferred Out/Play, latest coalesced data changes and focus. Rebase source time on blur/Out before simulation and require explicit gameplay resume. Nonpointer Functions keep their existing timer scheduling; real execution deadlines remain enforced.',
+            references:
+              'Create referenced fields/custom actions/media cues first. Each output field has one writer. Inputs and outputs may use the same field. Keep private state/output fields internal to OGraf. Remove or reconfigure functions before deleting their references. All visible objects remain native editable layers.',
+            limits:
+              'At most8 functions; unique IDs/names; source128KiB UTF8; initialState256KiB finite JSON; safe identifier aliases exclude __proto__/constructor/prototype; timeout16..1000ms (default250). Configuration validation never executes source; runtime reports parse/execution/time-limit errors.',
+            export:
+              'Version1 supports standalone realtime only. set_logic_functions sets supportsRealTime:true/supportsNonRealTime:false. Coordinated and non-realtime export reject Functions explicitly instead of omitting behavior.',
           },
           gradient:
             'Gradient fields bind the complete rectangle/ellipse/path/pattern fill. Color fields bind fill.stops[N].color for existing zero-based stops, preserving transparency and offsets. strokeColor and dropShadowColor accept colors. Runtime updateAction recolors without restarting motion.',
@@ -3103,6 +3196,25 @@ export function createOGrafToolRecords(
           },
         },
         editorParity: {
+          nodosPresetExport: {
+            entryPoint: 'File → Preferences → OGraf Studio → Nodos',
+            scope: 'selected-templates-of-open-document',
+            format: 'Nodos node preset set through the Nodos Editor API',
+            profiles: ['realtime', 'dual'],
+            contract:
+              'Studio UI keeps ticked templates set as ElectroNode presets in Nodos and updates them as edits pause; the Studio server serves each exact certified OGraf package with nodos.html. Uses effective cropped output dimensions, real-time playback and public data defaults. Only Data → Expose fields become pins; native object/array defaults and incoming values omit internal descendants while internal descriptor values, bindings and Rules remain inside the graphic. Reserved ElectroNode pin names are rejected for exposed fields. No dedicated MCP Nodos export tool or coordinated Nodos controller.',
+            targetRequirements:
+              'Nodos must run on the same machine as the Studio server, which serves the files while it runs. Protocol and serialization use Nodos Editor SDK 5.1; Studio retains bounded request/cancellation handling. Native typed pins require ElectroNode Process SDK 21.5 and window.nodos.onData. OGraf certification does not verify Nodos engine or live pin changes; test those installed targets separately.',
+            fieldTypes:
+              'Scalars retain their native type; object/gradient use nos.Dict, select-multiple [string], arrays [T]. Arrays of arrays use Dict items wrappers decoded before graphic updates. Data offers eligible engine structs/tables/enums from the current connected engine; saved ordinary field schemas and nodosType remain usable offline. Oversized, recursive, resource, union and dynamic shapes are unavailable. Invalid numeric ranges are rejected, not wrapped; 64-bit integers use the JavaScript safe range.',
+            authoringMetadata:
+              'add_data_field, nested field inputs and update_data_field preserve known nodosType names with an explicit ordinary schema. Values belong at operation top level. update_data_field nodosType:null clears the assignment; a plain fieldType change clears it unless replaced. These tools do not connect to or discover engine types. nodosType is source metadata, not an OGraf manifest extension or an exposed value.',
+            synchronization:
+              'Stable template IDs determine new preset classes; existing unique names survive renames and re-selection. Shared controls/assets invalidate selected inactive templates too. Configuration, selection, document or connection changes cancel stale preparation before publication; already dispatched registrations may finish.',
+            publication:
+              'Files use immutable version URLs. Failed registrations preserve accepted files; uncertain outcomes retain staged files for 60 seconds. Current and previous accepted versions remain protected. Limits: 256 MiB total, 64 MiB/package, 128 versions, eight pending updates. Reject new staging at capacity rather than evict protected graphics. Handshake failures close their stream so later requests reconnect.',
+            informationalOnly: true,
+          },
           dialogWindows: {
             movement:
               'Studio-owned standalone dialogs move within the current browser window by dragging an empty header area. Header buttons and form controls remain interactive. This covers Settings & Preferences, save/export, resource, plugin details, camera, workspace, keyboard shortcuts and import dialogs.',
@@ -3128,7 +3240,7 @@ export function createOGrafToolRecords(
             scopes: {
               studio: {
                 label: 'OGraf Studio',
-                sections: ['workspace'],
+                sections: ['workspace', 'plugins', 'nodos'],
                 changes: 'immediate-user-preferences',
                 storage: 'browser-origin-profile-or-standalone-user-workspace-profile',
                 detail:
@@ -3136,7 +3248,7 @@ export function createOGrafToolRecords(
               },
               'template-set': {
                 label: 'Template Set',
-                sections: ['output', 'timing', 'canvas', 'inheritance'],
+                sections: ['output', 'timing', 'canvas', 'inheritance', 'plugins'],
                 changes: 'staged-until-apply-or-ok',
                 storage: 'template-set-.ogs',
                 detail:
@@ -3150,7 +3262,7 @@ export function createOGrafToolRecords(
               },
               template: {
                 label: 'Template',
-                sections: ['output', 'background', 'canvas', 'guides'],
+                sections: ['output', 'background', 'canvas', 'guides', 'plugins'],
                 changes: 'immediate-undoable-authoring',
                 storage: 'canonical-project-and-composition-in-.ogs',
                 detail:
@@ -3177,7 +3289,7 @@ export function createOGrafToolRecords(
           fullscreenPreview: {
             surfaces: ['single-template', 'coordinated-set'],
             contextMenu:
-              'Suppress the browser context menu inside Studio fullscreen output and open or reposition the preview controls at the right-clicked location, clamped within the viewport. Native operating-system picker/popover menus are outside this DOM boundary.',
+              'Suppress the default browser context menu throughout Studio, including inputs, blank areas, detached panes and fullscreen output. Studio context menus and fullscreen right-click preview controls still work; controls open at the pointer and stay clamped to the viewport. Native operating-system picker/popover menus and browser chrome are outside this DOM boundary.',
             controls: {
               normalBackgroundTransparency: 0.6,
               defaultRowTransparency: 0.6,
@@ -3189,7 +3301,9 @@ export function createOGrafToolRecords(
               activeField:
                 'Make the focused data/value DOM row or composite color picker row 80% transparent while retaining focus and editability. While it is being edited, every other control and the pane background are 100% transparent. Restore the normal 60% default or 50% hovered appearance when editing ends through focus leave, commit or cancel. Do not compound opacity through nested row containers.',
               opening:
-                'Right-click opens or repositions the controls at the pointer, clamped within the viewport. D shows or hides the controls outside an editor, and Escape exits fullscreen. Previous/next template navigation remains available. There is no duplicate Show/Hide Controls and Exit Preview toolbar.',
+                'Right-click opens or repositions the controls at the pointer, clamped within the viewport. D shows or hides the controls outside an editor. Exit fullscreen in the popup header and Escape leave the owning preview window fullscreen without stopping playback. There is no duplicate Show/Hide Controls toolbar.',
+              navigation:
+                'Left/Right buttons and keys share Steps-first navigation, then adjacent templates. With no adjacent template, Right from the last Step plays Out and Left from the first Step returns to Start; Right from Off takes In. Native data inputs and the popup drag handle keep their own arrow keys. Synced editor mode retains frame navigation.',
               restoreOn: [
                 'focus-leave',
                 'edit-commit',
@@ -3452,14 +3566,24 @@ export function createOGrafToolRecords(
           },
           presentationBackgrounds: {
             values: ['none', 'big-buck-bunny', 'still-image', 'webcam'],
+            ui: 'Playout Controls > Background, also shared by preview controls. Choose None, looping Big Buck Bunny video, Still image or Webcam. Canvas Layout provides Open Playout Controls instead of duplicate background controls.',
             property: 'presentationBackground',
+            propertyScope:
+              'Legacy composition.layout initial default only. Current presentation preferences belong to the local presentation background store.',
             stillImage: {
               urlProperty: 'presentationBackgroundImageSource',
-              localFileSelection: 'Available in the visible Studio Canvas Layout settings.',
-              localFilesAreEmbeddedInProject: true,
+              localFileSelection:
+                'Background > Still image accepts an image URL or a local image up to 10 MB.',
+              localFilesAreEmbeddedInProject: false,
+              storage:
+                'The selected image and background preferences are stored locally in IndexedDB.',
             },
+            output:
+              'One background is shared across the editor and independent single/combined preview output, including embedded, fullscreen and detached windows. Sync mode mirrors the editor once. Changes apply without rebuilding the graphic or requiring Replay; opaque authored output can cover the presentation background.',
+            persistence:
+              'Preferences initialize once per set/project from the active composition legacy layout, then persist locally in IndexedDB. Current edits do not change project source, .ogs, exported packages or workspace presets. Existing legacy layout settings remain readable as initial defaults; no file-format migration is required.',
             webcam:
-              'Studio Canvas Layout can preview the local webcam with explicit camera permission. Camera selection, settings and footage are session-only; the exported graphic does not contain them.',
+              'Background > Webcam exposes Start webcam and Camera Settings. Selecting or restoring Webcam never starts capture; Start is explicit. Same-set template changes and Take/Update/Out/Clear retain capture. Stop or selecting another background releases only the presentation consumer. Opaque authored artwork occludes the camera; use transparent output. Camera capture settings and footage are session-only and never exported.',
             webcamSettings: WEBCAM_PREVIEW_CAPABILITIES,
             authoringOnly: true,
             exported: false,
@@ -5118,16 +5242,21 @@ export function createOGrafToolRecords(
           type: 'duplicate_group',
           copies: group.copies,
         }));
-        const componentResults = result.summary.componentInstances.map((instance) => ({
-          index: instance.operationIndex,
-          type: typedOperations[instance.operationIndex]?.type ?? 'instantiate_component',
-          componentId: instance.componentId,
-          instanceId: instance.instanceId,
-          groupId: instance.groupId,
-          linked: instance.linked,
-          layers: instance.layers,
-          fields: instance.fields,
-        }));
+        const recipeOperationIndices = new Set(
+          result.summary.semanticBlocks.map((block) => block.operationIndex),
+        );
+        const componentResults = result.summary.componentInstances
+          .filter((instance) => !recipeOperationIndices.has(instance.operationIndex))
+          .map((instance) => ({
+            index: instance.operationIndex,
+            type: typedOperations[instance.operationIndex]?.type ?? 'instantiate_component',
+            componentId: instance.componentId,
+            instanceId: instance.instanceId,
+            groupId: instance.groupId,
+            linked: instance.linked,
+            layers: instance.layers,
+            fields: instance.fields,
+          }));
         const repeaterResults = result.summary.repeaters.map((repeater) => ({
           index: repeater.operationIndex,
           type: 'create_repeater',
@@ -5146,6 +5275,8 @@ export function createOGrafToolRecords(
           layers: block.layers,
           fields: block.fields,
           ...(block.stylePack ? { stylePack: block.stylePack } : {}),
+          ...(block.componentId ? { componentId: block.componentId } : {}),
+          ...(block.instanceId ? { instanceId: block.instanceId } : {}),
         }));
         const stylePackResults = result.summary.stylePacks.map((pack) => ({
           index: pack.operationIndex,
@@ -5546,14 +5677,16 @@ export function createOGrafToolRecords(
     {
       title: 'Inspect Studio live playout',
       description:
-        'Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates queue/preparation status.',
-      inputSchema: {},
+        'Read playout revision, states, lane readiness/current/pending/errors and tickerUpdates. target:preview reads the visible combined Preview & Export session; omitted/live reads the separate live/MCP session.',
+      inputSchema: { target: z.enum(['live', 'preview']).optional() },
       annotations: readOnly,
     },
-    async () => {
+    async ({ target }) => {
       if (!bridge.requestLivePlayout)
         throw new Error('Live playout tools require an updated, connected Studio bridge.');
-      return textResult(await bridge.requestLivePlayout({ action: 'read' }));
+      return textResult(
+        await bridge.requestLivePlayout({ action: 'read', ...(target ? { target } : {}) }),
+      );
     },
   );
   server.registerTool(
@@ -5561,8 +5694,9 @@ export function createOGrafToolRecords(
     {
       title: 'Control Studio live playout',
       description:
-        'Use playout revision + unique requestId; poll completion. Retry uncertain results with the same requestId. Take without stateId uses prepared; Update stateId guards active. Parent Out/Clear takes dependents Off, resets intent and keeps data; Take never restores them. template-action targets on-air templates.customActions IDs, including clocks.',
+        'Use matching-target revision + unique requestId; poll completion and retry uncertain results with the same requestId. Update mode:in-place patches on-air data without a lane transition; omitted/transition mode keeps authored update transitions. target:preview accepts Update only for graphics already taken in Studio controls. Omitted/live target: Take uses prepared state when stateId omitted; Update guards active state; parent Out/Clear cascades without restore; template-action runs on-air actions including clocks.',
       inputSchema: {
+        target: z.enum(['live', 'preview']).optional(),
         expectedRevision: z.string().min(1).max(256),
         requestId: z.string().min(1).max(256),
         operation: livePlayoutOperationSchema,
@@ -5574,12 +5708,13 @@ export function createOGrafToolRecords(
         openWorldHint: false,
       },
     },
-    async ({ expectedRevision, requestId, operation }) => {
+    async ({ expectedRevision, requestId, operation, target }) => {
       if (!bridge.requestLivePlayout)
         throw new Error('Live playout tools require an updated, connected Studio bridge.');
       return textResult(
         await bridge.requestLivePlayout({
           action: 'command',
+          ...(target ? { target } : {}),
           expectedRevision,
           requestId,
           operation,
