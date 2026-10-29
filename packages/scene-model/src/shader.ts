@@ -296,11 +296,11 @@ function inspectShaderSourceUncached(source: unknown): ShaderInspection {
 }
 
 /** Source contracts are immutable; keyed uniform updates must not reparse unchanged GLSL. */
-export function inspectShaderSource(source: unknown): ShaderInspection {
+function shaderSourceContract(source: unknown): ShaderInspection {
   if (typeof source !== 'string' || source.length > MAX_SHADER_SOURCE_BYTES)
     return inspectShaderSourceUncached(source);
   const cached = sourceInspections.get(source);
-  if (cached) return copyShaderInspection(cached.inspection);
+  if (cached) return cached.inspection;
   const inspection = inspectShaderSourceUncached(source);
   const bytes = new TextEncoder().encode(source).byteLength;
   if (bytes <= MAX_SHADER_SOURCE_BYTES) {
@@ -316,17 +316,49 @@ export function inspectShaderSource(source: unknown): ShaderInspection {
     sourceInspections.set(source, { bytes, inspection });
     sourceInspectionBytes += bytes;
   }
-  return copyShaderInspection(inspection);
+  return inspection;
+}
+
+export function inspectShaderSource(source: unknown): ShaderInspection {
+  return copyShaderInspection(shaderSourceContract(source));
+}
+
+const parameterDefinitions = new WeakMap<
+  ShaderInspection,
+  Map<string, ShaderParameterDefinition>
+>();
+
+function definitionsFor(inspection: ShaderInspection): Map<string, ShaderParameterDefinition> {
+  let definitions = parameterDefinitions.get(inspection);
+  if (!definitions) {
+    definitions = new Map(inspection.parameters.map((definition) => [definition.name, definition]));
+    parameterDefinitions.set(inspection, definitions);
+  }
+  return definitions;
+}
+
+/** Inspect one parameter without copying the full contract or exposing the cached definition. */
+export function shaderParameterDefinition(
+  source: unknown,
+  name: string,
+): ShaderParameterDefinition | undefined {
+  const definition = definitionsFor(shaderSourceContract(source)).get(name);
+  return definition
+    ? {
+        ...definition,
+        defaultValue: Array.isArray(definition.defaultValue)
+          ? [...definition.defaultValue]
+          : definition.defaultValue,
+      }
+    : undefined;
 }
 
 export function resolveShaderParameters(
   element: ShaderElement,
 ): Record<string, ShaderParameterValue> {
-  const inspection = inspectShaderSource(element.fragmentSource);
+  const inspection = shaderSourceContract(element.fragmentSource);
   if (!inspection.valid) throw new Error(inspection.errors.join('\n'));
-  const definitions = new Map(
-    inspection.parameters.map((definition) => [definition.name, definition]),
-  );
+  const definitions = definitionsFor(inspection);
   const values = element.parameters ?? {};
   if (!values || typeof values !== 'object' || Array.isArray(values))
     throw new Error('Shader parameters must be an object keyed by exposed symbol name.');

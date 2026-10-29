@@ -1,5 +1,9 @@
 import type { Element, Paint } from './types';
-import { inspectShaderSource, resolveShaderParameters, getElementShaderPaint } from './shader';
+import {
+  shaderParameterDefinition,
+  resolveShaderParameters,
+  getElementShaderPaint,
+} from './shader';
 import { isGradientPaint, validatePaint } from './paint';
 import { normalizeShaderParameterValue, shaderColorToHex } from './shaderParameters';
 import { parseChartData } from './chartData';
@@ -128,9 +132,7 @@ export function applyElementDataValue(element: Element, property: string, value:
     throw new Error(`Shader parameter binding "${property}" requires a shader paint.`);
   if (shader && shaderTarget) {
     const name = shaderTarget[2]!;
-    const definition = inspectShaderSource(shader.fragmentSource).parameters.find(
-      (parameter) => parameter.name === name,
-    );
+    const definition = shaderParameterDefinition(shader.fragmentSource, name);
     if (!definition) throw new Error(`Unknown shader parameter "${name}".`);
     let normalized = normalizeShaderParameterValue(definition, value);
     const authored = resolveShaderParameters(shader)[name];
