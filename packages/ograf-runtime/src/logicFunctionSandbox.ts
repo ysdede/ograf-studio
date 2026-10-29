@@ -792,7 +792,10 @@ export function createLogicFunctionSandbox(
     throw error('Source must contain a function expression of at most 128 KiB.');
   if (!Number.isInteger(timeoutMs) || timeoutMs < 16 || timeoutMs > 1000)
     throw error('Execution timeout must be 16–1000 ms.');
-  const token = crypto.randomUUID();
+  // getRandomValues is also available on plain HTTP (for example, LAN-hosted players).
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
   let control: MessagePort | null = null;
   let cleanupControl: MessagePort | null = null;
   const iframe = ownerDocument.createElement('iframe');

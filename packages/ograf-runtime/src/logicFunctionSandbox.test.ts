@@ -115,6 +115,28 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('isolated function host protocol', () => {
+  it('bootstraps and invokes without secure-context-only crypto.randomUUID', async () => {
+    const getRandomValues = vi.fn(crypto.getRandomValues.bind(crypto));
+    vi.stubGlobal('crypto', { getRandomValues });
+    try {
+      const env = environment();
+      expect(getRandomValues).toHaveBeenCalledOnce();
+      expect(getRandomValues.mock.calls[0]![0]).toBeInstanceOf(Uint8Array);
+      expect(getRandomValues.mock.calls[0]![0]).toHaveLength(16);
+      expect(env.config.token).toMatch(/^[0-9a-f]{32}$/);
+      await env.prepare();
+      const result = env.sandbox.invoke(context);
+      await Promise.resolve();
+      env.send('started', 2);
+      env.send('result', 2, { elapsedMs: 1, json: '{"state":{"count":3}}' });
+      await expect(result).resolves.toEqual({ state: { count: 3 } });
+      env.sandbox.dispose();
+      expect(env.frame.remove).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('uses an opaque fixed-scaffold frame, denies capabilities and escapes embedded source', async () => {
     const source = '() => ({ state: "</script><script>bad()</script>" })';
     const env = environment(source);
