@@ -137,6 +137,43 @@ describe('isolated function host protocol', () => {
     }
   });
 
+  it('avoids UTF-8 allocation for provably small context and result JSON', async () => {
+    const env = environment();
+    await env.prepare();
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+    try {
+      const result = env.sandbox.invoke(context);
+      await Promise.resolve();
+      env.send('started', 2);
+      env.send('result', 2, { elapsedMs: 1, json: '{"state":{"count":3}}' });
+      await expect(result).resolves.toEqual({ state: { count: 3 } });
+      expect(encode).not.toHaveBeenCalled();
+    } finally {
+      encode.mockRestore();
+      env.sandbox.dispose();
+    }
+  });
+
+  it.each([-1, 0, 1])(
+    'enforces the input data byte cap at offset %i with mixed Unicode',
+    async (offset) => {
+      const env = environment();
+      await env.prepare();
+      const prefix = 'é€😀\ud800';
+      const fixedBytes = new TextEncoder().encode(JSON.stringify({ text: prefix })).byteLength;
+      const data = { text: prefix + 'x'.repeat(64 * 1024 - fixedBytes + offset) };
+      const result = env.sandbox.invoke({ ...context, data });
+      if (offset > 0) await expect(result).rejects.toThrow('size limit');
+      else {
+        await Promise.resolve();
+        env.send('started', 2);
+        env.send('result', 2, { elapsedMs: 1, json: '{}' });
+        await expect(result).resolves.toEqual({});
+      }
+      env.sandbox.dispose();
+    },
+  );
+
   it('uses an opaque fixed-scaffold frame, denies capabilities and escapes embedded source', async () => {
     const source = '() => ({ state: "</script><script>bad()</script>" })';
     const env = environment(source);
@@ -581,6 +618,40 @@ function kernelResult(source: string, probe = false) {
 }
 
 describe('actual one-shot Worker kernel', () => {
+  it('avoids UTF-8 allocation for provably small result fields and envelope', () => {
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+    try {
+      const result = kernelResult('() => ({state:{count:3},data:{value:"é😀"}})').at(-1)!;
+      expect(result.kind).toBe('result');
+      expect(encode.mock.calls.map(([text]) => text)).not.toContain(result.json);
+      expect(encode.mock.calls.map(([text]) => text)).not.toContain('{"count":3}');
+      expect(encode.mock.calls.map(([text]) => text)).not.toContain('{"value":"é😀"}');
+    } finally {
+      encode.mockRestore();
+    }
+  });
+
+  it.each(['state', 'data'] as const)(
+    'preserves exact %s UTF-8 boundaries with mixed Unicode',
+    (field) => {
+      const limit = field === 'state' ? 256 * 1024 : 64 * 1024;
+      const prefix = 'é€😀\ud800';
+      const fixedBytes = new TextEncoder().encode(JSON.stringify(prefix)).byteLength;
+      for (const offset of [-1, 0, 1]) {
+        const count = limit - fixedBytes + offset;
+        const result = kernelResult(
+          `() => ({${field}:${JSON.stringify(prefix)} + "x".repeat(${count})})`,
+        ).at(-1)!;
+        expect(result.kind).toBe(offset > 0 ? 'error' : 'result');
+        if (offset > 0) expect(result.message).toContain('size limit');
+        else
+          expect(JSON.parse(result.json as string)).toEqual({
+            [field]: prefix + 'x'.repeat(count),
+          });
+      }
+    },
+  );
+
   it('does not charge native parsing/descheduling time to the later user-code deadline', () => {
     const source = '(ctx) => ({ state: ctx.state })';
     const env = environment(source, 50);
