@@ -41,7 +41,11 @@ import {
   waitForImageSequenceFramesReady,
 } from './imageSequencePlayback';
 import { resolvePlayTarget } from './lifecycle';
-import { ShaderContextLostError, shaderContextCounts } from './shaderRendering';
+import {
+  DIRECT_SHADER_ATTRIBUTE,
+  ShaderContextLostError,
+  shaderContextCounts,
+} from './shaderRendering';
 import {
   applyAnimatedPaint,
   compiledLayerContentOptions,
@@ -683,6 +687,9 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#logicFunctions?.rebindOwnerDocument();
     if (this.shadowRoot && this.#layerEls.size > 0) return;
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+    // The shader layers are created by #buildDom, before load(): mark the graphic first. A graphic is realtime
+    // until a load says otherwise.
+    this.toggleAttribute?.(DIRECT_SHADER_ATTRIBUTE, this.#renderType === 'realtime');
     this.#buildDom();
   }
 
@@ -2582,6 +2589,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#imageSequenceSourceFrames.clear();
       this.#mediaCueRuntime?.reset();
       this.#renderType = params.renderType;
+      // Realtime pages draw each shader layer on its own context; see DIRECT_SHADER_ATTRIBUTE.
+      this.toggleAttribute?.(DIRECT_SHADER_ATTRIBUTE, params.renderType === 'realtime');
       this.#loopPlayback.clear();
       if (!this.#timeline) this.#buildDom();
       const defaults = this.descriptor.dataDefaults ?? {};
