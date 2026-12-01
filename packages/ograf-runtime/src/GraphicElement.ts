@@ -28,6 +28,7 @@ import {
 } from '@ograf-editor/ograf-types';
 import { buildRuntimeTimeline } from './buildRuntimeTimeline';
 import { chartMarkLifecycleFrame } from './chartMarkLifecycle';
+import { applyCompositionFrameLayout, finishCompositionFrame } from './compositionFrame';
 import {
   collectExportedLayers,
   dispatchStudioFrameCue,
@@ -35,18 +36,20 @@ import {
   type GraphicInstances,
 } from './graphicInstances';
 import { LoopPlaybackController, type LoopPlaybackAction } from './loopPlayback';
-import { applyCompiledMasks } from './maskRendering';
+import {
+  RealtimeImageSequenceClock,
+  waitForImageSequenceFramesReady,
+} from './imageSequencePlayback';
 import { resolvePlayTarget } from './lifecycle';
 import {
   DIRECT_SHADER_ATTRIBUTE,
   ShaderContextLostError,
-  shaderBackingSizeForLayer,
   shaderContextCounts,
 } from './shaderRendering';
 import {
   applyAnimatedPaint,
+  compiledLayerContentOptions,
   disposeElementContent,
-  lottieBackingSizeForLayer,
   renderAnimatedElementAtTime,
   renderElementContent,
   refreshLottiePresentation,
@@ -62,6 +65,7 @@ import {
   getEffectStack,
   getShaderAnimationValue,
   hasElementMediaPaint,
+  imageSequenceFrameIndex,
   normalizeTextAnimation,
   normalizeChartAnimation,
   parseShaderAnimationProperty,
@@ -80,10 +84,7 @@ import {
   sampleLayerModifiers,
 } from '@ograf-editor/scene-model';
 import { waitForMediaPaintContentReady } from './mediaPaintRendering';
-import {
-  shaderStrokePaddingForLayer,
-  waitForShaderPaintContentReady,
-} from './shaderPaintRendering';
+import { waitForShaderPaintContentReady } from './shaderPaintRendering';
 import {
   EFFECT_ANIMATION_PROPERTIES,
   numericEffectProperties,
@@ -96,10 +97,10 @@ import {
   type LayerTransform,
 } from '@ograf-editor/scene-model';
 import {
-  applyCompiledClipPaths,
   applyCompiledLayerVisualState,
   interpolateCompiledLayerVisualState,
   sampleCompiledLayerVisualState,
+  type CompiledLayerVisualState,
 } from './loopRendering';
 import {
   expandRuntimeCollections,
@@ -124,10 +125,6 @@ import {
   type RuntimeKeyboardTrigger,
 } from './runtimeKeyboard';
 import type { VisualRuleKeyboardInput } from '@ograf-editor/scene-model';
-import { applyCompiledAutoLayout } from './autoLayoutRendering';
-import { applyCompiledMotionPaths } from './motionPathRendering';
-import { applyCompiledTextPaths } from './textPathRendering';
-import { applyCompiledModifiers } from './modifierRendering';
 import {
   layerHasRuntimeVisualInputs,
   pointerVisualRuleTriggers,
@@ -174,6 +171,7 @@ import {
   pauseTickerAnimations,
   getTickerUpdateStatuses,
   renderTickerHistory,
+  tickerReadinessScope,
   type TickerPlaybackUpdate,
 } from './tickerRendering';
 
@@ -230,27 +228,6 @@ function changedDataKeys(patch: unknown, current: Record<string, unknown>): Set<
       .filter(([key, value]) => !sameValue(current[key], value))
       .map(([key]) => key),
   );
-}
-
-function contentOptions(
-  layer: CompiledGraphicDescriptor['layers'][number],
-  frameRate: number,
-  rendererPlugins?: CompiledGraphicDescriptor['rendererPlugins'],
-) {
-  return {
-    frameRate,
-    rendererPlugins,
-    chartMarkAnimations: layer.chartMarkAnimations,
-    ...(layer.element.type === 'lottie'
-      ? { lottieBackingSize: lottieBackingSizeForLayer(layer) }
-      : {}),
-    ...(hasElementShaderPaint(layer.element) || hasElementMediaPaint(layer.element)
-      ? {
-          shaderBackingSize: shaderBackingSizeForLayer(layer),
-          shaderStrokePadding: shaderStrokePaddingForLayer(layer),
-        }
-      : {}),
-  };
 }
 
 interface LoopExitCorrection {
@@ -490,7 +467,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #scheduleBaseData: Record<string, unknown> = {};
   /** Realtime self-animated-content redraw requests. Phase is derived from absolute elapsed time. */
   #contentAnimationFrame: number | null = null;
+  #contentAnimationEpoch = 0;
   #contentElapsedMs = 0;
+  /** Elapsed time on the content clock when the current Take In began. */
+  #imageSequenceClock = new RealtimeImageSequenceClock();
+  #imageSequenceSourceFrames = new Map<string, number>();
   #textAnimationFrame: number | null = null;
   #textAnimationEpochs = new Map<string, number>();
   #textAnimationPrevious = new Map<string, TextElement>();
@@ -573,7 +554,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         const host = this.#layerEls.get(layer.id);
         if (!host) continue;
         renderElementContent(host, this.#resolveLayerElement(layer), 0, {
-          ...contentOptions(layer, current.frameRate, current.rendererPlugins),
+          ...compiledLayerContentOptions(current, layer),
           timestampMs: this.#contentElapsedMs,
           tickerUpdateContext: 'authoring',
           tickerAuthoringPaused: this.#currentStep === undefined && this.#activeTransition === null,
@@ -884,11 +865,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
               host,
               resolved,
               0,
-              contentOptions(
-                layer,
-                this.activeDescriptor.frameRate,
-                this.activeDescriptor.rendererPlugins,
-              ),
+              compiledLayerContentOptions(this.activeDescriptor, layer),
             );
             const frame = this.#timeline?.frame() ?? 0;
             const state = sampleCompiledLayerVisualState(layer, frame, undefined, this.#lastData);
@@ -1296,9 +1273,72 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     return this.#layerLocal;
   }
 
+  #applyLifecycleFrame(
+    states: Map<string, CompiledLayerVisualState>,
+    frame: number,
+    timestampMs: number,
+    transition?: DirectLifecycleTransition,
+  ): void {
+    const descriptor = this.activeDescriptor;
+    const data = this.#lastData;
+    const elements = this.#layerEls;
+    applyCompositionFrameLayout(descriptor, states, data, elements, {
+      timestampMs,
+      clockText: this.#clockText,
+    });
+    for (const layer of descriptor.layers) {
+      const element = elements.get(layer.id);
+      const state = states.get(layer.id);
+      if (!element || !state) continue;
+      if (layer.element.type === 'image-sequence') {
+        const sourceFrame = state.paintTracks.sourceFrame?.[0]?.value;
+        const realtime = this.#renderType === 'realtime';
+        if (sourceFrame === undefined && layer.element.startFrame && realtime) {
+          const wasStarted = this.#imageSequenceClock.hasReachedMarker(layer.id);
+          this.#imageSequenceElapsedMs(
+            layer,
+            Math.max(0, timestampMs - this.#contentAnimationEpoch),
+            true,
+          );
+          if (wasStarted !== this.#imageSequenceClock.hasReachedMarker(layer.id))
+            this.#startRealtimeContentAnimations();
+        }
+        if (sourceFrame !== this.#imageSequenceSourceFrames.get(layer.id)) {
+          if (sourceFrame === undefined) this.#imageSequenceSourceFrames.delete(layer.id);
+          else this.#imageSequenceSourceFrames.set(layer.id, sourceFrame);
+          const elapsedMs = this.#contentElapsedMs;
+          renderAnimatedElementAtTime(element, this.#resolveLayerElement(layer), elapsedMs, {
+            playing: realtime && this.#loaded,
+            imageSequenceSourceFrame: sourceFrame,
+            imageSequenceElapsedMs: this.#imageSequenceElapsedMs(
+              layer,
+              realtime ? elapsedMs : (frame * 1000) / descriptor.frameRate,
+              realtime,
+            ),
+            imageSequenceFrameRate: descriptor.frameRate,
+          });
+        }
+      }
+      applyCompiledLayerVisualState(element, state, this.#contentElapsedMs);
+      if (layer.element.type === 'chart' && layer.chartMarkAnimations) {
+        const resolved = this.#resolveLayerElement(layer);
+        if (resolved.type === 'chart')
+          renderChartAnimationAtFrame(
+            element,
+            resolved,
+            frame,
+            this.#chartMarkFrame(frame, transition),
+          );
+      }
+    }
+    finishCompositionFrame(descriptor, states, data, elements, (layer) =>
+      this.#resolveLayerElement(layer),
+    );
+  }
+
   #renderLoopSnapshot(clockMs: number, epochs = this.#activeLoopEpochs): void {
     const baseFrame = this.#timeline?.frame() ?? 0;
-    const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
+    const states = new Map<string, CompiledLayerVisualState>();
     // A plain data refresh re-samples only the layers that read the changed keys, when no layer's
     // state depends on another's and no lifecycle transition or loop correction is in progress.
     const scope =
@@ -1402,44 +1442,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       state.effects = resolveBoundEffects(layer, this.#lastData, state.effects);
       states.set(layer.id, state);
     }
-    const modifierContext = { timestampMs: clockMs, clockText: this.#clockText };
-    applyCompiledAutoLayout(
-      this.activeDescriptor,
-      states,
-      this.#lastData,
-      this.#layerEls,
-      modifierContext,
-    );
-    applyCompiledMotionPaths(this.activeDescriptor, states);
-    applyCompiledModifiers(
-      this.activeDescriptor,
-      states,
-      this.#lastData,
-      this.#layerEls,
-      modifierContext,
-    );
-    for (const layer of this.activeDescriptor.layers) {
-      const element = this.#layerEls.get(layer.id);
-      const state = states.get(layer.id);
-      if (element && state) {
-        applyCompiledLayerVisualState(element, state, this.#contentElapsedMs);
-        if (layer.element.type === 'chart' && layer.chartMarkAnimations) {
-          const resolved = this.#resolveLayerElement(layer);
-          if (resolved.type === 'chart')
-            renderChartAnimationAtFrame(
-              element,
-              resolved,
-              baseFrame,
-              this.#chartMarkFrame(baseFrame),
-            );
-        }
-      }
-    }
-    applyCompiledTextPaths(this.activeDescriptor, states, this.#layerEls, (layer) =>
-      this.#resolveLayerElement(layer),
-    );
-    applyCompiledClipPaths(this.activeDescriptor, this.#layerEls, states);
-    applyCompiledMasks(this.activeDescriptor, this.#layerEls, states, this.#lastData);
+    this.#applyLifecycleFrame(states, baseFrame, clockMs);
   }
 
   #createDirectLifecycleTransition(
@@ -1470,7 +1473,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #renderDirectLifecycleTransition(transition: DirectLifecycleTransition, progress: number): void {
     const frame =
       transition.startFrame + (transition.targetFrame - transition.startFrame) * progress;
-    const states = new Map<string, ReturnType<typeof sampleCompiledLayerVisualState>>();
+    const states = new Map<string, CompiledLayerVisualState>();
     for (const layer of this.activeDescriptor.layers) {
       const resolved = transition.layers.get(layer.id);
       if (!resolved) continue;
@@ -1485,44 +1488,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       state.effects = resolveBoundEffects(layer, this.#lastData, state.effects);
       states.set(layer.id, state);
     }
-    const modifierContext = { timestampMs: this.#contentElapsedMs, clockText: this.#clockText };
-    applyCompiledAutoLayout(
-      this.activeDescriptor,
-      states,
-      this.#lastData,
-      this.#layerEls,
-      modifierContext,
-    );
-    applyCompiledMotionPaths(this.activeDescriptor, states);
-    applyCompiledModifiers(
-      this.activeDescriptor,
-      states,
-      this.#lastData,
-      this.#layerEls,
-      modifierContext,
-    );
-    for (const layer of this.activeDescriptor.layers) {
-      const element = this.#layerEls.get(layer.id);
-      const state = states.get(layer.id);
-      if (element && state) {
-        applyCompiledLayerVisualState(element, state, this.#contentElapsedMs);
-        if (layer.element.type === 'chart' && layer.chartMarkAnimations) {
-          const resolved = this.#resolveLayerElement(layer);
-          if (resolved.type === 'chart')
-            renderChartAnimationAtFrame(
-              element,
-              resolved,
-              frame,
-              this.#chartMarkFrame(frame, transition),
-            );
-        }
-      }
-    }
-    applyCompiledTextPaths(this.activeDescriptor, states, this.#layerEls, (layer) =>
-      this.#resolveLayerElement(layer),
-    );
-    applyCompiledClipPaths(this.activeDescriptor, this.#layerEls, states);
-    applyCompiledMasks(this.activeDescriptor, this.#layerEls, states, this.#lastData);
+    this.#applyLifecycleFrame(states, frame, this.#contentElapsedMs, transition);
   }
 
   #beginDirectLifecycleTransition(targetFrame: number, clockMs: number): void {
@@ -1886,7 +1852,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         el,
         this.#resolveLayerElement(layer),
         0,
-        contentOptions(layer, descriptor.frameRate, descriptor.rendererPlugins),
+        compiledLayerContentOptions(descriptor, layer),
       );
       applyLayerEffectsFilter(el, layer.effects, 0);
       this.#layerEls.set(layer.id, el);
@@ -1968,7 +1934,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       element,
       nextElement,
       0,
-      contentOptions(layer, this.activeDescriptor.frameRate, this.activeDescriptor.rendererPlugins),
+      compiledLayerContentOptions(this.activeDescriptor, layer),
     );
     await waitForElementContentReady(element);
     if (!outgoing) return;
@@ -1991,7 +1957,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   async #awaitContentReady(gpuWork: GpuWork = 'completed'): Promise<void> {
     const root = this.shadowRoot;
     await this.#documentFontsReady;
-    if (root) await waitForElementContentReady(root, gpuWork);
+    if (root) {
+      await waitForElementContentReady(root, gpuWork);
+      if (this.#renderType === 'non-realtime')
+        await waitForImageSequenceFramesReady(tickerReadinessScope(root));
+    }
     if (this.#contentPlaybackError) throw this.#contentPlaybackError;
   }
 
@@ -2010,17 +1980,13 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         element,
         this.#clockText.get(layer.id) ?? this.#resolveLayerElement(layer),
         0,
-        contentOptions(
-          layer,
-          this.activeDescriptor.frameRate,
-          this.activeDescriptor.rendererPlugins,
-        ),
+        compiledLayerContentOptions(this.activeDescriptor, layer),
       );
     }
   }
 
   #startRealtimeContentAnimations(): void {
-    this.#clearContentAnimationFrames();
+    if (this.#contentAnimationFrame !== null) return;
     const layers = this.activeDescriptor.layers.filter(
       (layer) =>
         layer.element.type === 'ticker' ||
@@ -2038,10 +2004,9 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       typeof requestAnimationFrame === 'undefined'
     )
       return;
-    const epoch = performance.now();
     const render = (now: number) => {
       this.#contentAnimationFrame = null;
-      const elapsedMs = Math.max(0, now - epoch);
+      const elapsedMs = Math.max(0, now - this.#contentAnimationEpoch);
       try {
         this.#renderAnimatedContentAt(elapsedMs, true);
       } catch (error) {
@@ -2067,14 +2032,39 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
             )
           )
             return true;
-          if (element.type !== 'image-sequence') return false;
+          if (
+            element.type !== 'image-sequence' ||
+            !this.#imageSequenceClock.playing ||
+            element.frames.length < 2 ||
+            (element.startFrame && !this.#imageSequenceClock.hasReachedMarker(layer.id)) ||
+            layer.animationTracks.sourceFrame?.length
+          )
+            return false;
+          const sequenceElapsedMs = this.#imageSequenceElapsedMs(layer, elapsedMs, true);
           return (
-            element.loop || elapsedMs / 1000 < element.frames.length / Math.max(1, element.fps)
+            element.loop ||
+            imageSequenceFrameIndex(element, sequenceElapsedMs, this.activeDescriptor.frameRate) <
+              element.frames.length - 1
           );
         });
       if (shouldContinue) this.#contentAnimationFrame = this.#requestFrame(render);
     };
     this.#contentAnimationFrame = this.#requestFrame(render);
+  }
+
+  #imageSequenceElapsedMs(
+    layer: CompiledGraphicDescriptor['layers'][number],
+    timestampMs: number,
+    playing: boolean,
+  ): number {
+    if (!playing || layer.element.type !== 'image-sequence') return timestampMs;
+    return this.#imageSequenceClock.sample(
+      layer.id,
+      layer.element.startFrame,
+      this.#timeline?.frame() ?? 0,
+      timestampMs,
+      this.activeDescriptor.frameRate,
+    );
   }
 
   #renderAnimatedContentAt(
@@ -2123,7 +2113,15 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           el,
           this.#clockText.get(layer.id) ?? layer.element,
           timestampMs,
-          { playing, chartMarkFrame },
+          {
+            playing,
+            chartMarkFrame,
+            ...(layer.element.type === 'image-sequence' && {
+              imageSequenceElapsedMs: this.#imageSequenceElapsedMs(layer, timestampMs, playing),
+              imageSequenceSourceFrame: this.#imageSequenceSourceFrames.get(layer.id),
+              imageSequenceFrameRate: this.activeDescriptor.frameRate,
+            }),
+          },
         );
       if (shaderEffect) {
         const state = sampleCompiledLayerVisualState(
@@ -2181,11 +2179,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           this.#clocks.get(layer.id)?.configure(element, this.activeDescriptor.frameRate);
         } else if (el.dataset.ografRenderedElement !== JSON.stringify(element)) {
           renderElementContent(el, element, 0, {
-            ...contentOptions(
-              layer,
-              this.activeDescriptor.frameRate,
-              this.activeDescriptor.rendererPlugins,
-            ),
+            ...compiledLayerContentOptions(this.activeDescriptor, layer),
             timestampMs: this.#contentElapsedMs,
           });
           setLottieDeterministicRendering(el, this.#renderType === 'non-realtime');
@@ -2509,6 +2503,16 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#loopExitCorrection = null;
       this.#directLifecycleTransition = null;
       tl.seek(keyframe.frame, true);
+      if (
+        this.activeDescriptor.layers.some(
+          (layer) =>
+            layer.element.type === 'image-sequence' &&
+            (layer.element.startFrame ||
+              layer.animationTracks.sourceFrame?.length ||
+              layer.loop?.tracks.sourceFrame?.length),
+        )
+      )
+        this.#renderLoopSnapshot(this.#ruleClock());
       if (includeAudio) this.#mediaCueRuntime?.renderAtTime(targetSeconds * 1000, { jumped: true });
     } else {
       const fromFrame = tl.frame();
@@ -2698,6 +2702,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#clearTextAnimationFrames();
       this.#clearChartAnimationFrames();
       this.#contentPlaybackError = null;
+      this.#imageSequenceClock.reset();
+      this.#imageSequenceSourceFrames.clear();
       this.#mediaCueRuntime?.reset();
       this.#renderType = params.renderType;
       // Realtime pages draw each shader layer on its own context; see DIRECT_SHADER_ATTRIBUTE.
@@ -2725,6 +2731,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#initializeClocks();
       await this.#awaitContentReady();
       if (this.#renderType === 'realtime') {
+        this.#contentAnimationEpoch = performance.now();
         this.#startRealtimeContentAnimations();
         for (const clock of this.#clocks.values()) clock.startRealtime();
         this.#disposeKeyboard = bindRuntimeKeyboard(
@@ -2980,8 +2987,16 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       const directOut =
         exitsToEnd &&
         !shouldPlayAuthoredOut(this.descriptor, previousStep, this.#timeline?.frame() ?? 0);
-      if (previousStep === undefined && target.currentStep !== undefined)
+      if (previousStep === undefined && arrives) {
         this.#startChartAnimations(Boolean(params.skipAnimation));
+        if (
+          this.#renderType === 'realtime' &&
+          this.activeDescriptor.layers.some((layer) => layer.element.type === 'image-sequence')
+        ) {
+          this.#imageSequenceClock.start(Math.max(0, now - this.#contentAnimationEpoch));
+          this.#startRealtimeContentAnimations();
+        }
+      }
       if (directOut) this.#beginDirectLifecycleTransition(targetFrame, now);
       else {
         this.#beginLoopExit(
@@ -3009,6 +3024,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (animating.cutShort) return cutShort();
       await this.#awaitContentReady();
       this.#currentStep = target.currentStep;
+      if (!arrives) this.#imageSequenceClock.reset();
       if (this.#currentStep !== undefined) {
         this.#activateLoopsAtStep(
           this.#currentStep,
@@ -3068,6 +3084,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       );
       await this.#awaitContentReady();
       this.#currentStep = undefined;
+      this.#imageSequenceClock.reset();
       return { statusCode: 200 };
     } catch (err) {
       return errorPayload(err);

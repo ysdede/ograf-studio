@@ -1,5 +1,5 @@
 import { hasTextAnimationSettings, textAnimationTotalFrames } from '@ograf-editor/scene-model';
-import { applyCompiledAutoLayout } from './autoLayoutRendering';
+import { applyCompositionFrameLayout, finishCompositionFrame } from './compositionFrame';
 import { animatesItsOwnUpdate, classifyElementDataChange } from './inPlaceData';
 import {
   resolveUpdateMotion,
@@ -8,11 +8,8 @@ import {
   type UpdateMotionSample,
 } from './updateMotion';
 import { inheritTickerPlayback, tickerReadinessScope } from './tickerRendering';
-import { applyCompiledMasks } from './maskRendering';
 import { LoopPlaybackController } from './loopPlayback';
-import { applyCompiledMotionPaths } from './motionPathRendering';
-import { applyCompiledTextPaths } from './textPathRendering';
-import { applyCompiledModifiers } from './modifierRendering';
+import { RealtimeImageSequenceClock } from './imageSequencePlayback';
 import { compositionHasBackdropBlur, setCompositionBackdropRoot } from './backdropEffectRendering';
 import { waitForLayerEffectsReady } from './effectCompositing';
 import { expandRuntimeCollections, isRuntimeCollectionLayerActive } from './runtimeCollections';
@@ -42,20 +39,17 @@ import {
   chartUpdateChangesDataOnly,
   type ChartAnimationHistoryEntry,
 } from './chartRendering';
-import {
-  applyCompiledClipPaths,
-  applyCompiledLayerVisualState,
-  sampleCompiledLayerVisualState,
-} from './loopRendering';
+import { applyCompiledLayerVisualState, sampleCompiledLayerVisualState } from './loopRendering';
 import {
   sampleTransitionLogicLayerVisualState,
   sampleTransitionLogicLifecycle,
+  transitionLogicMarkerFrame,
   type TransitionLogicLifecyclePose,
 } from './transitionLogicLifecycle';
 export type { TransitionLogicLifecyclePose } from './transitionLogicLifecycle';
 import {
+  compiledLayerContentOptions,
   disposeElementContent,
-  lottieBackingSizeForLayer,
   renderAnimatedElementAtTime,
   renderElementContent,
   setLottieDeterministicRendering,
@@ -69,7 +63,6 @@ import type {
 } from '@ograf-editor/ograf-types';
 import {
   hasElementMediaPaint,
-  hasElementShaderPaint,
   type Element as SceneElement,
   type LayerTransform,
   normalizeClockTimerSettings,
@@ -328,11 +321,16 @@ export function mountTransitionLogicComposition(options: {
   ): void;
 }): TransitionLogicMount {
   const { parent, sharedKeys, hiddenLayers } = options;
+  // Canonical shared mounts have shared keys without local proxies and survive each Take.
+  const useOnAirSequenceClock =
+    !options.deterministic && sharedKeys !== undefined && hiddenLayers === undefined;
   let data = options.data;
   let dataSignature = JSON.stringify(data);
   const document = parent.ownerDocument;
   const compiled = structuredClone(options.descriptor);
   const descriptor = expandRuntimeCollections(compiled);
+  const endFrame =
+    descriptor.keyframes.find((key) => key.id === descriptor.endKeyframeId)?.frame ?? 0;
   // A template made entirely of retained shared instances has no local pixels or geometry
   // dependants. Its real components already own masks, fonts, rules and animated content.
   // Do not build a second invisible copy on every Take or replay checkpoint.
@@ -431,6 +429,7 @@ export function mountTransitionLogicComposition(options: {
   const unbindTimerAlarms: Array<() => void> = [];
   const canonicalClocks = new Map<string, { mount: TransitionLogicMount; sourceLayerId: string }>();
   let onAir = false;
+  const imageSequenceClock = new RealtimeImageSequenceClock();
   let everActivated = false;
   let dataActivated = false;
   let playedIn = false;
@@ -734,20 +733,9 @@ export function mountTransitionLogicComposition(options: {
     const staged = stagedImages.get(stagedKey);
     if (staged?.loaded) stagedImages.delete(stagedKey);
     renderElementContent(element, resolved, 0, {
+      ...compiledLayerContentOptions(descriptor, layer, resolved),
       timestampMs: (Math.max(0, currentFrame - tickerOriginFrame) * 1000) / descriptor.frameRate,
-      frameRate: descriptor.frameRate,
-      rendererPlugins: descriptor.rendererPlugins,
-      chartMarkAnimations: layer.chartMarkAnimations,
       ...(staged?.loaded ? { stagedImage: staged } : {}),
-      ...(resolved.type === 'lottie'
-        ? { lottieBackingSize: lottieBackingSizeForLayer(layer) }
-        : {}),
-      ...(hasElementShaderPaint(resolved) || hasElementMediaPaint(resolved)
-        ? {
-            shaderBackingSize: shaderBackingSizeForLayer(layer),
-            shaderStrokePadding: shaderStrokePaddingForLayer(layer),
-          }
-        : {}),
     });
   }
 
@@ -1451,6 +1439,8 @@ export function mountTransitionLogicComposition(options: {
     setOnAir(next, frame) {
       if (next === onAir || disposed) return;
       onAir = next;
+      if (next) imageSequenceClock.start((frame * 1000) / descriptor.frameRate);
+      else imageSequenceClock.reset();
       if (next) everActivated = true;
       for (const clock of clocks.values()) {
         if (clock.onAir === next) continue;
@@ -1680,6 +1670,7 @@ export function mountTransitionLogicComposition(options: {
       if (disposed) return;
       applyDueData(frame);
       currentFrame = frame;
+      const previousLifecycle = currentLifecycle;
       currentLifecycle = lifecycle;
       sampleTimerAlarms(frame);
       rules.publish((frame * 1000) / descriptor.frameRate);
@@ -1687,6 +1678,10 @@ export function mountTransitionLogicComposition(options: {
       const elapsedFrames = Math.max(0, frame - mount.startFrame);
       const elapsedMs = (elapsedFrames * 1000) / descriptor.frameRate;
       const timing = sampleTransitionLogicLifecycle(descriptor, frame, startFrame, lifecycle);
+      const sequenceLifecycle =
+        lifecycle?.phase === 'hold' && previousLifecycle?.phase === 'in'
+          ? previousLifecycle
+          : lifecycle;
       const dormant = skipHiddenSimpleVisuals
         ? new Set(
             descriptor.layers
@@ -1786,9 +1781,7 @@ export function mountTransitionLogicComposition(options: {
         );
       }
       const modifierContext = { timestampMs: elapsedMs, clockText: clockDisplays };
-      applyCompiledAutoLayout(descriptor, states, data, layerEls, modifierContext);
-      applyCompiledMotionPaths(descriptor, states);
-      applyCompiledModifiers(descriptor, states, data, layerEls, modifierContext);
+      applyCompositionFrameLayout(descriptor, states, data, layerEls, modifierContext);
       for (const layer of descriptor.layers) {
         const element = layerEls.get(layer.id)!;
         const resolved = content.get(layer.id)!;
@@ -1837,6 +1830,10 @@ export function mountTransitionLogicComposition(options: {
               : snapshot.frame,
           );
         } else if (resolved.type !== 'audio') {
+          const markerFrame =
+            resolved.type === 'image-sequence' && resolved.startFrame
+              ? transitionLogicMarkerFrame(resolved.startFrame, timing, endFrame, sequenceLifecycle)
+              : undefined;
           renderAnimatedElementAtTime(
             element,
             resolved,
@@ -1846,6 +1843,22 @@ export function mountTransitionLogicComposition(options: {
             {
               playing,
               chartMarkFrame: timing.frame,
+              ...(resolved.type === 'image-sequence' && {
+                imageSequenceSourceFrame: states.get(layer.id)?.paintTracks.sourceFrame?.[0]?.value,
+                imageSequenceFrameRate: descriptor.frameRate,
+                ...((useOnAirSequenceClock || (resolved.startFrame && lifecycle)) && {
+                  imageSequenceElapsedMs: imageSequenceClock.sample(
+                    layer.id,
+                    resolved.startFrame,
+                    timing.frame,
+                    (frame * 1000) / descriptor.frameRate,
+                    descriptor.frameRate,
+                    markerFrame === undefined
+                      ? undefined
+                      : (markerFrame * 1000) / descriptor.frameRate,
+                  ),
+                }),
+              }),
             },
           );
           if (resolved.type === 'chart') {
@@ -1893,14 +1906,13 @@ export function mountTransitionLogicComposition(options: {
         }
         applyCompiledLayerVisualState(element, states.get(layer.id)!, elapsedMs);
       }
-      applyCompiledTextPaths(
+      finishCompositionFrame(
         descriptor,
         states,
+        data,
         layerEls,
         (layer) => content.get(layer.id) ?? layer.element,
       );
-      applyCompiledClipPaths(descriptor, layerEls, states);
-      applyCompiledMasks(descriptor, layerEls, states, data);
       // Shared proxies remain available to masks/layout, but are painted by their retained host.
       for (const id of hiddenLayers ?? []) {
         const element = layerEls.get(id);

@@ -10,6 +10,7 @@ import {
   isGradientPaint,
   LOTTIE_READY_TIMEOUT_MS,
   lottiePlayerFrameAtTime,
+  imageSequenceFrameIndex,
   paintToCss,
   type Element,
   type LayerAnimationTracks,
@@ -17,7 +18,7 @@ import {
   type CompiledChartMarkAnimations,
   type LayerEffects,
 } from '@ograf-editor/scene-model';
-import type { CompiledLayer } from '@ograf-editor/ograf-types';
+import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
 import {
   resolveVisualRuleEffects,
   resolveVisualRuleElement,
@@ -33,6 +34,7 @@ import {
   disposeShader,
   mountShader,
   renderShaderAtTime,
+  shaderBackingSizeForLayer,
   updateShaderParameters,
 } from './shaderRendering';
 import {
@@ -40,6 +42,7 @@ import {
   mountShaderPaintContent,
   renderShaderPaintAtTime,
   shaderPaintBaseHost,
+  shaderStrokePaddingForLayer,
   updateShaderPaintContent,
   waitForShaderPaintContentReady,
 } from './shaderPaintRendering';
@@ -62,6 +65,10 @@ import {
   refreshCroppedImages,
 } from './sourceCropRendering';
 import { resolveMediaTimelinePosition } from './mediaTimeline';
+import {
+  IMAGE_SEQUENCE_FRAME_ATTRIBUTE,
+  type ImageSequenceFrameOptions,
+} from './imageSequencePlayback';
 import {
   disposeChart,
   applyChartPaintTracks,
@@ -174,6 +181,25 @@ export interface ElementContentRenderOptions {
   chartMarkAnimations?: CompiledChartMarkAnimations | undefined;
   /** An image already loaded and decoded for this source, used instead of fetching it again. */
   stagedImage?: { src: string; image: HTMLImageElement } | undefined;
+}
+
+export function compiledLayerContentOptions(
+  descriptor: Pick<CompiledGraphicDescriptor, 'frameRate' | 'rendererPlugins'>,
+  layer: CompiledLayer,
+  element = layer.element,
+): ElementContentRenderOptions {
+  return {
+    frameRate: descriptor.frameRate,
+    rendererPlugins: descriptor.rendererPlugins,
+    chartMarkAnimations: layer.chartMarkAnimations,
+    ...(element.type === 'lottie' ? { lottieBackingSize: lottieBackingSizeForLayer(layer) } : {}),
+    ...(hasElementShaderPaint(element) || hasElementMediaPaint(element)
+      ? {
+          shaderBackingSize: shaderBackingSizeForLayer(layer),
+          shaderStrokePadding: shaderStrokePaddingForLayer(layer),
+        }
+      : {}),
+  };
 }
 
 function constrainLottieBackingSize(
@@ -1169,6 +1195,8 @@ export function renderElementContent(
             : undefined;
         if (src) {
           const img = document.createElement('img');
+          // Paint backings await their sequence frames when updating the alpha mask.
+          if (!options.requiresImageAlpha) img.setAttribute(IMAGE_SEQUENCE_FRAME_ATTRIBUTE, '');
           applyContentBaseStyle(img);
           img.style.background = 'transparent';
           img.style.objectFit = element.fit ?? 'contain';
@@ -1347,7 +1375,11 @@ export function renderAnimatedElementAtTime(
   container: HTMLElement,
   element: Element,
   elapsedMs: number,
-  options: { playing?: boolean; chartMarkFrame?: number } = {},
+  options: ImageSequenceFrameOptions & {
+    playing?: boolean;
+    chartMarkFrame?: number;
+    imageSequenceElapsedMs?: number;
+  } = {},
 ): void {
   if (element.type === 'ticker') {
     renderTickerAtTime(container, element, elapsedMs, options);
@@ -1377,8 +1409,26 @@ export function renderAnimatedElementAtTime(
     renderShaderPaintAtTime(container, elapsedMs);
     return;
   }
-  if (renderMediaPaintAtTime(container, elapsedMs, options.playing)) return;
-  if (renderShaderPaintAtTime(container, elapsedMs)) return;
+  const baseElapsedMs =
+    element.type === 'image-sequence' ? (options.imageSequenceElapsedMs ?? elapsedMs) : elapsedMs;
+  const sequenceFrameOptions =
+    element.type === 'image-sequence'
+      ? {
+          imageSequenceSourceFrame: options.imageSequenceSourceFrame,
+          imageSequenceFrameRate: options.imageSequenceFrameRate,
+        }
+      : undefined;
+  if (
+    renderMediaPaintAtTime(
+      container,
+      elapsedMs,
+      options.playing,
+      baseElapsedMs,
+      sequenceFrameOptions,
+    )
+  )
+    return;
+  if (renderShaderPaintAtTime(container, elapsedMs, baseElapsedMs, sequenceFrameOptions)) return;
   if (element.type === 'chart') {
     const frameRate = Math.max(1, Number(container.dataset.ografFrameRate) || 25);
     renderChartAnimationAtFrame(container, element, (elapsedMs / 1000) * frameRate);
@@ -1403,13 +1453,16 @@ export function renderAnimatedElementAtTime(
   }
   if (element.type === 'image-sequence') {
     if (element.frames.length === 0) return;
-    const rawFrame = Math.max(0, Math.floor((elapsedMs / 1000) * Math.max(1, element.fps)));
-    const frameIndex = element.loop
-      ? rawFrame % element.frames.length
-      : Math.min(rawFrame, element.frames.length - 1);
+    const frameIndex = imageSequenceFrameIndex(
+      element,
+      baseElapsedMs,
+      options.imageSequenceFrameRate ?? (Number(container.dataset.ografFrameRate) || 25),
+      options.imageSequenceSourceFrame,
+    );
     const image = container.firstElementChild as HTMLImageElement | null;
     const src = element.frames[frameIndex];
     if (image?.tagName === 'IMG' && src) {
+      if (image.getAttribute('src') === src) return;
       if (container.dataset.ografShaderBase === 'true' && /^https?:/i.test(src))
         image.crossOrigin = 'anonymous';
       image.src = src;
