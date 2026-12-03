@@ -1329,10 +1329,13 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         this.#scene3dExits.delete(layer.id);
         const end = descriptor.keyframes.find((key) => key.id === descriptor.endKeyframeId)?.frame;
         if (transition && transition.targetFrame === end && end > transition.startFrame) {
-          const heldFrame = transition.layers.get(layer.id)?.source.paintTracks.sourceFrame?.[0]?.value;
+          const heldFrame = transition.layers.get(layer.id)?.source.paintTracks.sourceFrame?.[0]
+            ?.value;
           if (heldFrame !== undefined) {
-            const progress = Math.max(0, Math.min(1, (frame - transition.startFrame) /
-              (end - transition.startFrame)));
+            const progress = Math.max(
+              0,
+              Math.min(1, (frame - transition.startFrame) / (end - transition.startFrame)),
+            );
             const msPerFrame = 1000 / descriptor.frameRate;
             this.#scene3dExits.set(layer.id, {
               entryMs: heldFrame * msPerFrame,
@@ -1340,13 +1343,18 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
             });
           }
         }
-        renderAnimatedElementAtTime(element, this.#resolveLayerElement(layer), this.#contentElapsedMs, {
-          playing: this.#renderType === 'realtime' && this.#loaded,
-          imageSequenceSourceFrame: sourceFrame,
-          imageSequenceFrameRate: descriptor.frameRate,
-          scene3dExit: this.#scene3dExits.get(layer.id),
-          scene3dCue: this.#scene3dCue,
-        });
+        renderAnimatedElementAtTime(
+          element,
+          this.#resolveLayerElement(layer),
+          this.#contentElapsedMs,
+          {
+            playing: this.#renderType === 'realtime' && this.#loaded,
+            imageSequenceSourceFrame: sourceFrame,
+            imageSequenceFrameRate: descriptor.frameRate,
+            scene3dExit: this.#scene3dExits.get(layer.id),
+            scene3dCue: this.#scene3dCue,
+          },
+        );
       }
       applyCompiledLayerVisualState(element, state, this.#contentElapsedMs);
       if (layer.element.type === 'chart' && layer.chartMarkAnimations) {
@@ -1471,8 +1479,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       state.effects = resolveBoundEffects(layer, this.#lastData, state.effects);
       states.set(layer.id, state);
     }
-    const sceneExit = this.activeDescriptor.layers.some((layer) => getElementMediaPaint(layer.element)?.scene3d)
-      ? this.#directLifecycleTransition ?? undefined
+    const sceneExit = this.activeDescriptor.layers.some(
+      (layer) => getElementMediaPaint(layer.element)?.scene3d,
+    )
+      ? (this.#directLifecycleTransition ?? undefined)
       : undefined;
     this.#applyLifecycleFrame(states, baseFrame, clockMs, sceneExit);
   }
@@ -2148,7 +2158,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           {
             playing,
             chartMarkFrame,
-            ...((layer.element.type === 'image-sequence' || getElementMediaPaint(layer.element)?.scene3d) && {
+            ...((layer.element.type === 'image-sequence' ||
+              getElementMediaPaint(layer.element)?.scene3d) && {
               ...(layer.element.type === 'image-sequence' && {
                 imageSequenceElapsedMs: this.#imageSequenceElapsedMs(layer, timestampMs, playing),
               }),
@@ -3037,9 +3048,16 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       }
       const sceneMs = Math.max(0, now - this.#contentAnimationEpoch);
       if (previousStep === undefined && arrives)
-        this.#scene3dCue = { playAtMs: params.skipAnimation ? sceneMs - 1e9 : sceneMs, stopAtMs: null };
+        this.#scene3dCue = {
+          playAtMs: params.skipAnimation ? sceneMs - 1e9 : sceneMs,
+          stopAtMs: null,
+        };
       else if (exitsToEnd || target.keyframeId === this.descriptor.startKeyframeId)
-        this.#scene3dCue = stopScene3d(this.#scene3dCue, sceneMs, !exitsToEnd || !!params.skipAnimation);
+        this.#scene3dCue = stopScene3d(
+          this.#scene3dCue,
+          sceneMs,
+          !exitsToEnd || !!params.skipAnimation,
+        );
       if (directOut) this.#beginDirectLifecycleTransition(targetFrame, now);
       else {
         this.#beginLoopExit(
@@ -4156,11 +4174,14 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#timeline?.seek((params.timestamp / 1000) * this.activeDescriptor.frameRate, true);
       this.#mediaCueRuntime?.reset();
       this.#mediaCueRuntime?.renderAtTime(params.timestamp, { jumped: true });
-      if (this.activeDescriptor.layers.some((layer) => getElementMediaPaint(layer.element)?.scene3d)) {
+      if (
+        this.activeDescriptor.layers.some((layer) => getElementMediaPaint(layer.element)?.scene3d)
+      ) {
         this.#contentElapsedMs = params.timestamp;
-        this.#scene3dCue = this.#schedule.length > 0
-          ? replayScene3dCue(this.activeDescriptor, this.#schedule, params.timestamp)
-          : undefined;
+        this.#scene3dCue =
+          this.#schedule.length > 0
+            ? replayScene3dCue(this.activeDescriptor, this.#schedule, params.timestamp)
+            : undefined;
       }
       let chartMarkFrame: number | undefined;
       if (this.#schedule.length > 0) chartMarkFrame = this.#applySchedule(params.timestamp);

@@ -5,19 +5,34 @@ import { sourceCropErrors, normalizeSourceCrop } from './crop';
 const LEGACY_APEX_RENDERER = 'studiofx-bc2e48b';
 export const SCENE_RENDERER_API_VERSION = 1;
 export function isSceneRendererId(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-z0-9][a-z0-9.-]{0,79}$/.test(value) &&
-    !value.includes('..') && !value.endsWith('.');
+  return (
+    typeof value === 'string' &&
+    /^[a-z0-9][a-z0-9.-]{0,79}$/.test(value) &&
+    !value.includes('..') &&
+    !value.endsWith('.')
+  );
 }
 
 export const SCENE3D_NUMERIC_FIELDS = [
-  'enterMs', 'exitMs', 'motionRate',
-  'positionX', 'positionY', 'positionZ',
-  'rotationX', 'rotationY', 'rotationZ',
-  'scale', 'opacity', 'fov', 'horizon',
+  'enterMs',
+  'exitMs',
+  'motionRate',
+  'positionX',
+  'positionY',
+  'positionZ',
+  'rotationX',
+  'rotationY',
+  'rotationZ',
+  'scale',
+  'opacity',
+  'fov',
+  'horizon',
 ] as const;
 
 export function scene3dField(property: string) {
-  return SCENE3D_NUMERIC_FIELDS.find((field) => property === 'fill.scene3d.' + field || property === 'fill.apexScene.' + field);
+  return SCENE3D_NUMERIC_FIELDS.find(
+    (field) => property === 'fill.scene3d.' + field || property === 'fill.apexScene.' + field,
+  );
 }
 
 export const LIVE_MEDIA_ELEMENT_TAG = 'zd-ograf-media';
@@ -37,13 +52,15 @@ export function normalizeMediaPaint(paint: Partial<MediaPaint> = {}): MediaPaint
         }
       : { kind: 'clip', src: source.src?.trim() ?? '' };
   const crop = normalizeSourceCrop(paint.crop);
-  const scene3d = paint.scene3d ?? (paint.apexScene
-    ? { ...paint.apexScene, provider: LEGACY_APEX_RENDERER }
-    : undefined);
+  const scene3d =
+    paint.scene3d ??
+    (paint.apexScene ? { ...paint.apexScene, provider: LEGACY_APEX_RENDERER } : undefined);
   return {
     type: 'media',
     source: normalizedSource,
-    ...(scene3d ? { scene3d: { ...scene3d, apiVersion: scene3d.apiVersion ?? SCENE_RENDERER_API_VERSION } } : {}),
+    ...(scene3d
+      ? { scene3d: { ...scene3d, apiVersion: scene3d.apiVersion ?? SCENE_RENDERER_API_VERSION } }
+      : {}),
     fit: paint.fit ?? 'cover',
     ...(crop ? { crop } : {}),
     positionX: Number.isFinite(paint.positionX) ? Math.max(0, Math.min(1, paint.positionX!)) : 0.5,
@@ -70,8 +87,7 @@ export function validateMediaPaint(paint: MediaPaint): string[] {
   const errors: string[] = [];
   if (paint.scene3d) {
     const scene = paint.scene3d;
-    if (paint.source.kind !== 'live')
-      errors.push('A 3D scene requires a live media source');
+    if (paint.source.kind !== 'live') errors.push('A 3D scene requires a live media source');
     if (scene.apiVersion !== SCENE_RENDERER_API_VERSION)
       errors.push('Unsupported 3D scene renderer API version');
     if (!isSceneRendererId(scene.provider) || !isSceneRendererId(scene.preset))
@@ -84,7 +100,7 @@ export function validateMediaPaint(paint: MediaPaint): string[] {
       if (!(scene[key] >= 100 && scene[key] <= 10000))
         errors.push('3D scene ' + key + ' must be 100–10000 ms');
     }
-    if (scene.motionRate !== undefined && !(scene.motionRate >= .1 && scene.motionRate <= 4))
+    if (scene.motionRate !== undefined && !(scene.motionRate >= 0.1 && scene.motionRate <= 4))
       errors.push('3D scene motion rate must be 0.1–4');
     if (scene.fov !== undefined && !(scene.fov >= 5 && scene.fov <= 120))
       errors.push('3D scene camera field of view must be 5–120 degrees');

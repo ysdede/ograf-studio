@@ -802,10 +802,12 @@ export function LayerNode({
 
   const placeholder = emptyContentLabel(element);
   const scene = getElementMediaPaint(element)?.scene3d;
-  const missingSceneRenderer = scene && !hasInstalledSceneRenderer(scene.provider)
-    ? 'Install the 3D scene renderer ' + scene.provider + ' to preview this layer.'
-    : null;
-  const visibleError = resolvedContent.error ?? missingSceneRenderer ?? (hasShaderPaint ? null : contentError);
+  const missingSceneRenderer =
+    scene && !hasInstalledSceneRenderer(scene.provider)
+      ? 'Install the 3D scene renderer ' + scene.provider + ' to preview this layer.'
+      : null;
+  const visibleError =
+    resolvedContent.error ?? missingSceneRenderer ?? (hasShaderPaint ? null : contentError);
 
   return (
     <div

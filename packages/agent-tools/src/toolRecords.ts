@@ -681,8 +681,9 @@ let scenePackages: Promise<SceneRendererPackage[]> | undefined;
 function installedSceneRendererPackages(): Promise<SceneRendererPackage[]> {
   const directory = process.env.OGRAF_SCENE_RENDERER_DIR;
   if (!directory) return Promise.resolve([]);
-  scenePackages ??= readFile(join(directory, 'index.json'), 'utf8')
-    .then((index) => loadSceneRendererPackages(JSON.parse(index), (path) => readFile(join(directory, path))));
+  scenePackages ??= readFile(join(directory, 'index.json'), 'utf8').then((index) =>
+    loadSceneRendererPackages(JSON.parse(index), (path) => readFile(join(directory, path))),
+  );
   return scenePackages;
 }
 

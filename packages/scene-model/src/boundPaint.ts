@@ -63,7 +63,8 @@ function replaceShaderPaint(
 /** Immutable data overrides, shared by Studio, diagnostic capture and exported runtime. */
 export function applyElementDataValue(element: Element, property: string, value: unknown): Element {
   if (property === 'fill.scene3d.preset') {
-    if (!('fill' in element) || !isMediaPaint(element.fill) || !element.fill.scene3d) return element;
+    if (!('fill' in element) || !isMediaPaint(element.fill) || !element.fill.scene3d)
+      return element;
     const fill = { ...element.fill, scene3d: { ...element.fill.scene3d, preset: String(value) } };
     return validatePaint(fill).length ? element : ({ ...element, fill } as Element);
   }
@@ -309,10 +310,14 @@ export function applyElementDataValues(
 /** The value `applyElementDataValue` would replace; `undefined` when the element lacks it. */
 export function readElementDataValue(element: Element, property: string): unknown {
   if (property === 'fill.scene3d.preset')
-    return 'fill' in element && isMediaPaint(element.fill) ? element.fill.scene3d?.preset : undefined;
+    return 'fill' in element && isMediaPaint(element.fill)
+      ? element.fill.scene3d?.preset
+      : undefined;
   const sceneField = scene3dField(property);
   if (sceneField)
-    return 'fill' in element && isMediaPaint(element.fill) ? element.fill.scene3d?.[sceneField] : undefined;
+    return 'fill' in element && isMediaPaint(element.fill)
+      ? element.fill.scene3d?.[sceneField]
+      : undefined;
   if (element.type === 'ticker') {
     if (property === 'items') return element.items;
     const target = /^items\.([^.]+)\.(.+)$/.exec(property);

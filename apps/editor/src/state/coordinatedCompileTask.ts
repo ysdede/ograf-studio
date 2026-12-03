@@ -49,8 +49,8 @@ export async function buildCoordinatedProjectSetArtifactsTask(
     const artifacts = sceneRenderers.length
       ? buildCoordinatedProjectSetArtifacts(set, profile, installed, sceneRenderers)
       : installed.length
-      ? buildCoordinatedProjectSetArtifacts(set, profile, installed)
-      : buildCoordinatedProjectSetArtifacts(set, profile);
+        ? buildCoordinatedProjectSetArtifacts(set, profile, installed)
+        : buildCoordinatedProjectSetArtifacts(set, profile);
     signal?.throwIfAborted();
     return artifacts;
   };
@@ -102,7 +102,12 @@ export async function buildCoordinatedProjectSetArtifactsTask(
       return;
     }
     try {
-      worker.postMessage({ set, profile, ...(installed.length ? { installed } : {}), ...(sceneRenderers.length ? { sceneRenderers } : {}) });
+      worker.postMessage({
+        set,
+        profile,
+        ...(installed.length ? { installed } : {}),
+        ...(sceneRenderers.length ? { sceneRenderers } : {}),
+      });
     } catch (cause) {
       finish({ error: cause instanceof Error ? cause : new Error(String(cause)) });
     }

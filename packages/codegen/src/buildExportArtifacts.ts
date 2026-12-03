@@ -20,7 +20,11 @@ import {
 } from '@ograf-editor/scene-model';
 import { validateManifest, validateProject } from '@ograf-editor/validation';
 import { assembleManifest } from './assembleManifest';
-import { packageSceneRenderers, sceneRendererRegistration, type SceneRendererPackage } from './sceneRendererResources';
+import {
+  packageSceneRenderers,
+  sceneRendererRegistration,
+  type SceneRendererPackage,
+} from './sceneRendererResources';
 import { manifestAuthoringPrompts } from './manifestAuthoringPrompts';
 import { compileDescriptor } from './compileDescriptor';
 import { compileDataExposure, fieldValueForExport } from './compileDataSchema';
@@ -232,8 +236,10 @@ export function packageDescriptorResources(
     ([path, data]) => ({ path, data, base64: false, mimeType: 'text/plain' }),
   );
   const scenePackages = packageSceneRenderers(
-    [...packaged.layers, ...(packaged.collections ?? []).flatMap((collection) => collection.prototypeLayers)]
-      .map((layer) => layer.element),
+    [
+      ...packaged.layers,
+      ...(packaged.collections ?? []).flatMap((collection) => collection.prototypeLayers),
+    ].map((layer) => layer.element),
     sceneRenderers,
   );
   resources.push(...scenePackages.resources);
@@ -593,7 +599,13 @@ export function buildExportArtifactsWithRuntime(
   const outputProject = profile ? projectForExportProfile(project, profile) : project;
   const outputComposition = compositionForExportProfile(composition, profile);
   const sourceDescriptor = compileDescriptor(outputComposition);
-  const packaged = packageDescriptorResources(outputComposition, sourceDescriptor, '', undefined, sceneRenderers);
+  const packaged = packageDescriptorResources(
+    outputComposition,
+    sourceDescriptor,
+    '',
+    undefined,
+    sceneRenderers,
+  );
   const selectedNodosFields = packaged.composition.nodosInputFieldIds;
   if (selectedNodosFields !== undefined) {
     const selectedIds = new Set(selectedNodosFields);

@@ -1,4 +1,8 @@
-import { getElementMediaPaint, hasTextAnimationSettings, textAnimationTotalFrames } from '@ograf-editor/scene-model';
+import {
+  getElementMediaPaint,
+  hasTextAnimationSettings,
+  textAnimationTotalFrames,
+} from '@ograf-editor/scene-model';
 import { applyCompositionFrameLayout, finishCompositionFrame } from './compositionFrame';
 import { animatesItsOwnUpdate, classifyElementDataChange } from './inPlaceData';
 import {

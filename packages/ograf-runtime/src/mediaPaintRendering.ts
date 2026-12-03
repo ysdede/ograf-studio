@@ -349,23 +349,41 @@ function drawRequestedFrame(mounted: MountedMediaPaint): void {
     if (mounted.disposed) return;
     if (mounted.paint.scene3d) {
       if (!mounted.scene) {
-        const scene = await createSceneRenderer(mounted.container.ownerDocument, mounted.paint.scene3d);
-        if (mounted.disposed) { scene.dispose(); return; }
+        const scene = await createSceneRenderer(
+          mounted.container.ownerDocument,
+          mounted.paint.scene3d,
+        );
+        if (mounted.disposed) {
+          scene.dispose();
+          return;
+        }
         mounted.scene = scene;
       }
       const sourceFrame = sample?.imageSequenceSourceFrame;
-      const frameMs = sourceFrame !== undefined
-        ? sourceFrame * (1000 / (sample?.imageSequenceFrameRate ?? mounted.options.frameRate ?? 60))
-        : elapsedMs;
+      const frameMs =
+        sourceFrame !== undefined
+          ? sourceFrame *
+            (1000 / (sample?.imageSequenceFrameRate ?? mounted.options.frameRate ?? 60))
+          : elapsedMs;
       source = mounted.scene.render(
         source instanceof HTMLCanvasElement ? source : null,
-        mounted.canvas.width, mounted.canvas.height, frameMs, elapsedMs, mounted.paint.scene3d,
-        sample?.scene3dExit, sample?.scene3dCue,
+        mounted.canvas.width,
+        mounted.canvas.height,
+        frameMs,
+        elapsedMs,
+        mounted.paint.scene3d,
+        sample?.scene3dExit,
+        sample?.scene3dCue,
       );
       mounted.canvas.dataset.ografScene3dSourceMs = String(frameMs);
       mounted.canvas.dataset.ografScene3dClockMs = String(elapsedMs);
-      mounted.canvas.dataset.ografScene3dPhase = !sample?.scene3dCue ? 'authoring'
-        : sample.scene3dCue.playAtMs === null ? 'off' : sample.scene3dCue.stopAtMs === null ? 'play' : 'out';
+      mounted.canvas.dataset.ografScene3dPhase = !sample?.scene3dCue
+        ? 'authoring'
+        : sample.scene3dCue.playAtMs === null
+          ? 'off'
+          : sample.scene3dCue.stopAtMs === null
+            ? 'play'
+            : 'out';
     }
     // null means the mask is unchanged, not that the moving media should become unmasked.
     if (nextCoverage) mounted.coverage = nextCoverage;
