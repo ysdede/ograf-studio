@@ -24,6 +24,7 @@ import {
   type Project,
 } from '@ograf-editor/scene-model';
 import { validateManifest } from '@ograf-editor/validation';
+import { installedSceneRenderers } from './installedSceneRenderers';
 import { createCertificationResourceUrls } from './certificationResources';
 import { awaitExportOperation } from './exportAbort';
 import {
@@ -86,6 +87,7 @@ export function buildExportArtifacts(
     effectiveComposition,
     graphicRuntimeSource,
     profile,
+    installedSceneRenderers(),
   );
 }
 

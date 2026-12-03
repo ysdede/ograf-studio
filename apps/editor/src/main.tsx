@@ -20,6 +20,8 @@ import {
   useRendererPluginSettingsStore,
 } from './state/pluginSettingsStore';
 
+import { initializeSceneRenderers } from './state/installedSceneRenderers';
+
 registerRendererPluginPolicy();
 const pluginsReady = useRendererPluginSettingsStore.getState().initialize();
 registerWebcamPreviewAdapter();
@@ -42,4 +44,5 @@ void Promise.all([
   initializeEditorSession(undefined, workspaceReady, bootCreatedProject),
   workspaceReady,
   pluginsReady,
+  initializeSceneRenderers().catch((error: unknown) => console.error(error)),
 ]).then(renderApp, renderApp);

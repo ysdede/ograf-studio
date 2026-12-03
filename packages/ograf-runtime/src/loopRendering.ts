@@ -10,6 +10,7 @@ import {
   EFFECT_ANIMATION_PROPERTIES,
   easedProgress,
   getLoopFrameAtElapsed,
+  getElementMediaPaint,
   patternLightLoopFrame,
   applyPatternLighting,
   getTrackValueAtFrame,
@@ -177,7 +178,7 @@ export function interpolateCompiledLayerVisualState(
   for (const property of paintProperties) {
     const shader = shaderAnimationPropertySpec(boundElement, property);
     const reveal = isRevealAnimationProperty(property);
-    const sequenceFrame = property === 'sourceFrame' && boundElement.type === 'image-sequence';
+    const sequenceFrame = property === 'sourceFrame' && (boundElement.type === 'image-sequence' || !!getElementMediaPaint(boundElement)?.scene3d);
     if (
       !isGradientStopOffsetProperty(property) &&
       property !== 'strokeWidth' &&
@@ -325,7 +326,7 @@ export function sampleCompiledLayerVisualState(
       !isGradientStopOffsetProperty(property) &&
       property !== 'strokeWidth' &&
       property !== 'motionPathProgress' &&
-      !(property === 'sourceFrame' && boundElement.type === 'image-sequence') &&
+      !(property === 'sourceFrame' && (boundElement.type === 'image-sequence' || !!getElementMediaPaint(boundElement)?.scene3d)) &&
       !isRevealAnimationProperty(property) &&
       !shader
     )

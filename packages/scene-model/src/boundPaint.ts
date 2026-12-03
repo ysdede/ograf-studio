@@ -5,6 +5,7 @@ import {
   shaderParameterDefinition,
 } from './shader';
 import { isGradientPaint, validatePaint } from './paint';
+import { scene3dField, isMediaPaint } from './mediaPaint';
 import {
   normalizeShaderParameterValue,
   SHADER_PARAMETER_TARGET,
@@ -61,6 +62,21 @@ function replaceShaderPaint(
 
 /** Immutable data overrides, shared by Studio, diagnostic capture and exported runtime. */
 export function applyElementDataValue(element: Element, property: string, value: unknown): Element {
+  if (property === 'fill.scene3d.preset') {
+    if (!('fill' in element) || !isMediaPaint(element.fill) || !element.fill.scene3d) return element;
+    const fill = { ...element.fill, scene3d: { ...element.fill.scene3d, preset: String(value) } };
+    return validatePaint(fill).length ? element : ({ ...element, fill } as Element);
+  }
+  const sceneField = scene3dField(property);
+  if (sceneField) {
+    if (!('fill' in element) || !isMediaPaint(element.fill) || !element.fill.scene3d)
+      return element;
+    if (value === '' || value === null || value === undefined) return element;
+    const number = Number(String(value).replace(',', '.'));
+    if (!Number.isFinite(number)) return element;
+    const fill = { ...element.fill, scene3d: { ...element.fill.scene3d, [sceneField]: number } };
+    return validatePaint(fill).length ? element : ({ ...element, fill } as Element);
+  }
   if (element.type === 'ticker') {
     if (property === 'items') {
       let items = value;
@@ -292,6 +308,11 @@ export function applyElementDataValues(
 
 /** The value `applyElementDataValue` would replace; `undefined` when the element lacks it. */
 export function readElementDataValue(element: Element, property: string): unknown {
+  if (property === 'fill.scene3d.preset')
+    return 'fill' in element && isMediaPaint(element.fill) ? element.fill.scene3d?.preset : undefined;
+  const sceneField = scene3dField(property);
+  if (sceneField)
+    return 'fill' in element && isMediaPaint(element.fill) ? element.fill.scene3d?.[sceneField] : undefined;
   if (element.type === 'ticker') {
     if (property === 'items') return element.items;
     const target = /^items\.([^.]+)\.(.+)$/.exec(property);

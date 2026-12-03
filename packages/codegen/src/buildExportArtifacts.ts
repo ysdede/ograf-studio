@@ -20,6 +20,7 @@ import {
 } from '@ograf-editor/scene-model';
 import { validateManifest, validateProject } from '@ograf-editor/validation';
 import { assembleManifest } from './assembleManifest';
+import { packageSceneRenderers, sceneRendererRegistration, type SceneRendererPackage } from './sceneRendererResources';
 import { manifestAuthoringPrompts } from './manifestAuthoringPrompts';
 import { compileDescriptor } from './compileDescriptor';
 import { compileDataExposure, fieldValueForExport } from './compileDataSchema';
@@ -110,7 +111,7 @@ function exportedResourceUrl(value) {
   return exportedRelativeResourceUrl(value);
 }
 ${tickerFeedResourceRuntimeSource('exportedResourceUrl')}
-const exportedLayers = [...exportedDescriptor.layers, ...(exportedDescriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers)];
+${sceneRendererRegistration(resourcePaths, 'exportedRelativeResourceUrl')}const exportedLayers = [...exportedDescriptor.layers, ...(exportedDescriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers)];
 const exportedImageBindings = [];
 for (const cue of exportedDescriptor.mediaCues ?? []) {
   cue.sources = cue.sources.map((source) => source.kind === 'clip'
@@ -216,10 +217,12 @@ export function packageDescriptorResources(
   descriptor: CompiledGraphicDescriptor,
   namespace = '',
   sharedMediaPath?: (resource: PackagedResource) => string,
+  sceneRenderers: readonly SceneRendererPackage[] = [],
 ): {
   descriptor: CompiledGraphicDescriptor;
   composition: Composition;
   resources: ExportArtifacts['resources'];
+  sceneRendererErrors: string[];
   /** Late-bound Rules payloads use the owner's resource namespace and the target's field paths. */
   packageResourceUri(uri: string): string;
 } {
@@ -228,6 +231,12 @@ export function packageDescriptorResources(
   const resources: ExportArtifacts['resources'] = Object.entries(RUNTIME_PACKAGE_LICENSES).map(
     ([path, data]) => ({ path, data, base64: false, mimeType: 'text/plain' }),
   );
+  const scenePackages = packageSceneRenderers(
+    [...packaged.layers, ...(packaged.collections ?? []).flatMap((collection) => collection.prototypeLayers)]
+      .map((layer) => layer.element),
+    sceneRenderers,
+  );
+  resources.push(...scenePackages.resources);
   for (const plugin of packaged.rendererPlugins ?? []) {
     const directory = `plugins/${plugin.manifest.id}/${plugin.manifest.version}/${plugin.sha256}`;
     plugin.moduleUrl = `${directory}/renderer.js`;
@@ -553,6 +562,7 @@ export function packageDescriptorResources(
     composition: packagedComposition,
     resources,
     packageResourceUri: packageUri,
+    sceneRendererErrors: scenePackages.errors,
   };
 }
 
@@ -578,11 +588,12 @@ export function buildExportArtifactsWithRuntime(
   composition: Composition,
   graphicRuntimeSource: string,
   profile?: ExportProfile,
+  sceneRenderers: readonly SceneRendererPackage[] = [],
 ): ExportArtifacts {
   const outputProject = profile ? projectForExportProfile(project, profile) : project;
   const outputComposition = compositionForExportProfile(composition, profile);
   const sourceDescriptor = compileDescriptor(outputComposition);
-  const packaged = packageDescriptorResources(outputComposition, sourceDescriptor);
+  const packaged = packageDescriptorResources(outputComposition, sourceDescriptor, '', undefined, sceneRenderers);
   const selectedNodosFields = packaged.composition.nodosInputFieldIds;
   if (selectedNodosFields !== undefined) {
     const selectedIds = new Set(selectedNodosFields);
@@ -603,6 +614,7 @@ export function buildExportArtifactsWithRuntime(
   const manifestValidation = validateManifest(manifest);
   const projectErrors = [
     ...projectValidation.errors,
+    ...packaged.sceneRendererErrors,
     ...[
       ...sourceDescriptor.layers,
       ...(sourceDescriptor.collections ?? []).flatMap((collection) => collection.prototypeLayers),

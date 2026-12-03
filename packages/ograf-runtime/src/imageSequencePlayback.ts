@@ -1,6 +1,10 @@
+import type { Scene3dCue } from './scene3dPlayback';
+
 export interface ImageSequenceFrameOptions {
   imageSequenceSourceFrame?: number | undefined;
   imageSequenceFrameRate?: number | undefined;
+  scene3dCue?: Scene3dCue | undefined;
+  scene3dExit?: { entryMs: number; elapsedMs: number } | undefined;
 }
 
 export const IMAGE_SEQUENCE_FRAME_ATTRIBUTE = 'data-ograf-image-sequence-frame';

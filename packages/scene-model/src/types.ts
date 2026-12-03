@@ -681,8 +681,31 @@ export type MediaPaintSource =
   { kind: 'clip'; src: string } | { kind: 'live'; tag: string; fallback?: string };
 
 /** Moving-image paint clipped by the object's native geometry or alpha. Audio is never emitted. */
+export interface Scene3dPaint {
+  apiVersion?: number;
+  provider: string;
+  preset: string;
+  enterMs: number;
+  exitMs: number;
+  motionRate?: number;
+  positionX?: number;
+  positionY?: number;
+  positionZ?: number;
+  rotationX?: number;
+  rotationY?: number;
+  rotationZ?: number;
+  scale?: number;
+  opacity?: number;
+  fov?: number;
+  horizon?: number;
+}
+
 export interface MediaPaint {
   type: 'media';
+  /** Experimental depth-aware render over this live input. */
+  scene3d?: Scene3dPaint;
+  /** Read-only migration of documents from the first APEX pilot. */
+  apexScene?: Omit<Scene3dPaint, 'provider'>;
   source: MediaPaintSource;
   fit: MediaPaintFit;
   crop?: SourceCrop;

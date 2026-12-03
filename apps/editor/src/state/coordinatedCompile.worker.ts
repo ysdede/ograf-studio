@@ -1,6 +1,6 @@
 import { buildCoordinatedProjectSetArtifacts } from './coordinatedCompile';
 import type { ProjectSetDocument } from './projectSet';
-import type { ExportProfile } from '@ograf-editor/codegen';
+import type { ExportProfile, SceneRendererPackage } from '@ograf-editor/codegen';
 import type { InstalledStudioPlugin } from './pluginSettingsStore';
 const scope = self as unknown as {
   onmessage:
@@ -9,6 +9,7 @@ const scope = self as unknown as {
           set: ProjectSetDocument;
           profile?: ExportProfile;
           installed?: readonly InstalledStudioPlugin[];
+          sceneRenderers?: readonly SceneRendererPackage[];
         }>,
       ) => void)
     | null;
@@ -21,6 +22,7 @@ scope.onmessage = (event) => {
       event.data.set,
       event.data.profile,
       event.data.installed,
+      event.data.sceneRenderers,
     );
     scope.postMessage({ type: 'complete', artifacts, elapsedMs: performance.now() - started });
   } catch (cause) {

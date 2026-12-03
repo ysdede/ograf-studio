@@ -1,3 +1,4 @@
+import { sceneRendererRegistration, type SceneRendererPackage } from './sceneRendererResources';
 import {
   OGRAF_MANIFEST_SCHEMA_URL,
   type CompiledTransitionLogicDescriptor,
@@ -902,7 +903,7 @@ function exportedResourceValue(value) {
   return value;
 }
 ${tickerFeedResourceRuntimeSource('exportedResourceValue')}
-const exportedDataPaths = ${JSON.stringify(dataPaths)};
+${sceneRendererRegistration(resourcePaths, 'exportedResourceValue')}const exportedDataPaths = ${JSON.stringify(dataPaths)};
 function exportedDataPath(value, path) {
   if (path.length === 1 && path[0] === ${JSON.stringify(TICKER_FEED_RESOURCE_PATH)}) return exportedTickerFeedResources(value);
   if (Array.isArray(value)) return value.map((item) => exportedDataPath(item, path));
@@ -1000,6 +1001,7 @@ export function buildCoordinatedExportArtifactsWithRuntime(
   input: CoordinatedExportInput,
   runtimeSource: string,
   profile?: ExportProfile,
+  sceneRenderers: readonly SceneRendererPackage[] = [],
 ): ExportArtifacts {
   if (input.outputLayer !== undefined) requireOutputLayer(input.outputLayer);
   const definition = structuredClone(input.definition);
@@ -1134,7 +1136,9 @@ export function buildCoordinatedExportArtifactsWithRuntime(
       compileDescriptor(composition),
       namespace,
       shareMediaPath,
+      sceneRenderers,
     );
+    for (const error of packaged.sceneRendererErrors) projectErrors.push(label + ': ' + error);
     const availablePaths = new Set(packaged.resources.map((resource) => resource.path));
     for (const value of resourceValues(packaged))
       if (!availablePaths.has(value) && !resources.has(value) && !/^(https?:|data:)/i.test(value))

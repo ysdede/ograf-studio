@@ -6,6 +6,10 @@ import type {
   RendererPluginSnapshot,
 } from './types';
 
+export function rendererPackageSha256(bytes: Uint8Array): string {
+  return [...sha256(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export const MAX_RENDERER_PLUGIN_SOURCE_BYTES = 2 * 1024 * 1024;
 export const MAX_RENDERER_PLUGIN_LICENSE_BYTES = 128 * 1024;
 export const MAX_RENDERER_PLUGIN_CATALOG_ENTRIES = 16;

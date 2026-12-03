@@ -46,3 +46,6 @@ npm-debug.log*
 /.task-temp/
 /.tmp/
 /project-*_thumb.png
+
+# Machine-local Studio renderer companion packages.
+/apps/editor/public/scene-renderers/

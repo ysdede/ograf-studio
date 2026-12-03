@@ -148,6 +148,7 @@ import {
   isMediaPaint,
   isShaderPaint,
   normalizeMediaPaint,
+  getElementMediaPaint,
   normalizeTextAnimation,
   normalizeClockTimerSettings,
   syncShaderParameterFields,
@@ -2993,7 +2994,7 @@ export const useProjectStore = create<ProjectStore>()(
           const composition = getActiveComposition(state.project, state.activeCompositionId);
           const layer = composition.layers.find((candidate) => candidate.id === layerId);
           if (!layer || layer.isLocked) throw new Error(`Layer is missing or locked: ${layerId}`);
-          if (property === 'sourceFrame' && layer.element.type !== 'image-sequence')
+          if (property === 'sourceFrame' && layer.element.type !== 'image-sequence' && !getElementMediaPaint(layer.element)?.scene3d)
             throw new Error('Source Frame can be keyed only on an image sequence.');
           if (
             parseShaderAnimationProperty(property) &&
