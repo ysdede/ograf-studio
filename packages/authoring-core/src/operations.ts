@@ -33,6 +33,7 @@ import {
   isShaderPaint,
   createShaderPaint,
   normalizeMediaPaint,
+  getElementMediaPaint,
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
   textAnimationErrors,
@@ -535,6 +536,11 @@ function assertPropertyApplicable(
   value?: number,
 ): void {
   if (property === 'sourceFrame') {
+    if (getElementMediaPaint(layer.element)?.scene3d) {
+      if (value !== undefined && (!Number.isFinite(value) || value < 0))
+        throw new Error('3D scene frame must be a nonnegative number.');
+      return;
+    }
     if (layer.element.type !== 'image-sequence') {
       throw new Error('Source Frame is supported only by image sequence layers.');
     }

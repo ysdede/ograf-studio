@@ -58,7 +58,7 @@ import {
   updateMediaPaintContent,
   waitForMediaPaintContentReady,
 } from './mediaPaintRendering';
-import { hasElementMediaPaint } from '@ograf-editor/scene-model';
+import { getElementMediaPaint, hasElementMediaPaint } from '@ograf-editor/scene-model';
 import {
   disposeCroppedImage,
   mountCroppedImage,
@@ -1412,10 +1412,12 @@ export function renderAnimatedElementAtTime(
   const baseElapsedMs =
     element.type === 'image-sequence' ? (options.imageSequenceElapsedMs ?? elapsedMs) : elapsedMs;
   const sequenceFrameOptions =
-    element.type === 'image-sequence'
+    element.type === 'image-sequence' || getElementMediaPaint(element)?.scene3d
       ? {
           imageSequenceSourceFrame: options.imageSequenceSourceFrame,
           imageSequenceFrameRate: options.imageSequenceFrameRate,
+          scene3dExit: options.scene3dExit,
+          scene3dCue: options.scene3dCue,
         }
       : undefined;
   if (

@@ -12,3 +12,5 @@ export * from './offlinePreview';
 export * from './offlinePreviewFileName';
 export * from './nodosInputs';
 export { NODOS_INPUT_RUNTIME } from './offlinePreviewAssets';
+
+export { loadSceneRendererPackages, type SceneRendererPackage } from './sceneRendererResources';

@@ -11,6 +11,7 @@ import { textClipPadding } from './textClipMargins';
 import { renderTextAnimationAtFrame } from './textAnimationRendering';
 import { renderChartAnimationAtFrame } from './chartRendering';
 import { resolveMediaTimelinePosition } from './mediaTimeline';
+import { createSceneRenderer, type SceneRenderer } from './sceneRenderer';
 
 interface RenderOptions {
   shaderBackingSize?: { width: number; height: number };
@@ -63,12 +64,18 @@ interface MountedMediaPaint {
   requested: number;
   completed: number;
   busy: boolean;
+  scene?: SceneRenderer;
   disposed: boolean;
   error?: Error;
   waiters: Array<{ revision: number; resolve: () => void }>;
 }
 
 const mountedMediaPaints = new WeakMap<HTMLElement, MountedMediaPaint>();
+
+function paintIdentity(paint: MediaPaint): string {
+  const { scene3d, ...media } = paint;
+  return JSON.stringify({ ...media, ...(scene3d ? { scenePreset: scene3d.preset } : {}) });
+}
 
 export function mediaFitRect(
   source: { width: number; height: number },
@@ -305,6 +312,7 @@ function drawRequestedFrame(mounted: MountedMediaPaint): void {
   const elapsedMs = mounted.time;
   const baseElapsedMs = mounted.baseTime;
   const playing = mounted.playing;
+  const sample = mounted.baseSequenceFrame;
   mounted.busy = true;
   void (async () => {
     mounted.native.renderAtTime(
@@ -337,8 +345,46 @@ function drawRequestedFrame(mounted: MountedMediaPaint): void {
     if (mounted.disposed) return;
     await syncClip(mounted, elapsedMs, playing);
     const nextCoverage = await mounted.mask.update(elapsedMs);
-    const source = await mediaSource(mounted);
+    let source = await mediaSource(mounted);
     if (mounted.disposed) return;
+    if (mounted.paint.scene3d) {
+      if (!mounted.scene) {
+        const scene = await createSceneRenderer(
+          mounted.container.ownerDocument,
+          mounted.paint.scene3d,
+        );
+        if (mounted.disposed) {
+          scene.dispose();
+          return;
+        }
+        mounted.scene = scene;
+      }
+      const sourceFrame = sample?.imageSequenceSourceFrame;
+      const frameMs =
+        sourceFrame !== undefined
+          ? sourceFrame *
+            (1000 / (sample?.imageSequenceFrameRate ?? mounted.options.frameRate ?? 60))
+          : elapsedMs;
+      source = mounted.scene.render(
+        source instanceof HTMLCanvasElement ? source : null,
+        mounted.canvas.width,
+        mounted.canvas.height,
+        frameMs,
+        elapsedMs,
+        mounted.paint.scene3d,
+        sample?.scene3dExit,
+        sample?.scene3dCue,
+      );
+      mounted.canvas.dataset.ografScene3dSourceMs = String(frameMs);
+      mounted.canvas.dataset.ografScene3dClockMs = String(elapsedMs);
+      mounted.canvas.dataset.ografScene3dPhase = !sample?.scene3dCue
+        ? 'authoring'
+        : sample.scene3dCue.playAtMs === null
+          ? 'off'
+          : sample.scene3dCue.stopAtMs === null
+            ? 'play'
+            : 'out';
+    }
     // null means the mask is unchanged, not that the moving media should become unmasked.
     if (nextCoverage) mounted.coverage = nextCoverage;
     // A decoder or live source can temporarily have no frame. Keep the last complete output
@@ -538,7 +584,7 @@ export function mountMediaPaintContent(
     baseElement,
     baseIdentity: JSON.stringify(baseElement),
     paint,
-    paintIdentity: JSON.stringify(paint),
+    paintIdentity: paintIdentity(paint),
     canvas,
     padding,
     context,
@@ -573,7 +619,8 @@ export function updateMediaPaintContent(
   const mounted = mountedMediaPaints.get(container);
   const paint = getElementMediaPaint(element);
   if (!mounted || !paint) return false;
-  if (mounted.paintIdentity !== JSON.stringify(paint)) return false;
+  if (mounted.paintIdentity !== paintIdentity(paint)) return false;
+  mounted.paint = paint;
   const baseElement = mediaPaintBaseElement(element);
   const identity = JSON.stringify(baseElement);
   if (mounted.baseIdentity !== identity) {
@@ -631,6 +678,7 @@ export function disposeMediaPaintContent(container: HTMLElement): void {
   if (!mounted) return;
   mounted.disposed = true;
   mounted.abort.abort();
+  mounted.scene?.dispose();
   mounted.mask.dispose();
   mounted.coverage = null;
   mounted.native.dispose(mounted.baseHost);

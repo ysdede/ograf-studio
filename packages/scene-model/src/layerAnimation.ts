@@ -1,4 +1,5 @@
 import { isGradientPaint } from './paint';
+import { getElementMediaPaint } from './mediaPaint';
 import {
   parseShaderAnimationProperty,
   shaderAnimationPropertySpec,
@@ -145,7 +146,10 @@ export function isAnimatableLayerPropertyApplicable(
   property: AnimatableLayerProperty,
 ): boolean {
   if (property === 'motionPathProgress') return Boolean(layer.motionPath);
-  if (property === 'sourceFrame') return layer.element.type === 'image-sequence';
+  if (property === 'sourceFrame')
+    return (
+      layer.element.type === 'image-sequence' || !!getElementMediaPaint(layer.element)?.scene3d
+    );
   if (parseModifierProperty(property)) return modifierParameterSpec(layer, property) !== undefined;
   if (parseShaderAnimationProperty(property))
     return shaderAnimationPropertySpec(layer.element, property) !== undefined;

@@ -3,6 +3,7 @@ import {
   buildCoordinatedExportArtifactsWithRuntime,
   type ExportArtifacts,
   type ExportProfile,
+  type SceneRendererPackage,
 } from '@ograf-editor/codegen';
 import { componentLibraryFromTemplates } from './componentSetLibrary';
 import type { InstalledStudioPlugin } from './pluginSettingsStore';
@@ -17,6 +18,7 @@ export function buildCoordinatedProjectSetArtifacts(
   set: ProjectSetDocument,
   profile?: ExportProfile,
   installed: readonly InstalledStudioPlugin[] = [],
+  sceneRenderers: readonly SceneRendererPackage[] = [],
 ): ExportArtifacts {
   const snapshot = structuredClone(set);
   if (!snapshot.transitionLogic)
@@ -42,5 +44,6 @@ export function buildCoordinatedProjectSetArtifacts(
     },
     graphicRuntimeSource,
     profile,
+    sceneRenderers,
   );
 }

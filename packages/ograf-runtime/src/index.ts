@@ -1,3 +1,4 @@
+export { registerSceneRenderer } from './sceneRenderer';
 import type { CompiledGraphicDescriptor } from '@ograf-editor/ograf-types';
 import { GraphicElement } from './GraphicElement';
 

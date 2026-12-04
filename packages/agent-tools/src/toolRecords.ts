@@ -38,6 +38,8 @@ import {
   buildExportArtifactsWithRuntime,
   buildOfflinePreviewHtml,
   getExportProfile,
+  loadSceneRendererPackages,
+  type SceneRendererPackage,
   validatePackageLayout,
   withExportThumbnail,
   type ExportProfileMode,
@@ -674,6 +676,17 @@ function runtimeSource(): Promise<string> {
   return runtimeSourcePromise;
 }
 
+let scenePackages: Promise<SceneRendererPackage[]> | undefined;
+
+function installedSceneRendererPackages(): Promise<SceneRendererPackage[]> {
+  const directory = process.env.OGRAF_SCENE_RENDERER_DIR;
+  if (!directory) return Promise.resolve([]);
+  scenePackages ??= readFile(join(directory, 'index.json'), 'utf8').then((index) =>
+    loadSceneRendererPackages(JSON.parse(index), (path) => readFile(join(directory, path))),
+  );
+  return scenePackages;
+}
+
 async function certifiedArtifacts(
   workspace: AuthoringWorkspacePort,
   bridge: EditorBridgePort,
@@ -697,6 +710,7 @@ async function certifiedArtifacts(
     mainComposition(project),
     await runtimeSource(),
     profileId ? getExportProfile(profileId) : undefined,
+    await installedSceneRendererPackages(),
   );
   const staticErrors = [...artifacts.errors, ...validatePackageLayout(artifacts)];
   if (staticErrors.length > 0) {
@@ -5568,6 +5582,8 @@ export function createOGrafToolRecords(
         project,
         mainComposition(project),
         await runtimeSource(),
+        undefined,
+        await installedSceneRendererPackages(),
       );
       const errors = [...artifacts.errors, ...validatePackageLayout(artifacts)];
       if (errors.length) throw new Error(`OGraf certification failed:\n${errors.join('\n')}`);

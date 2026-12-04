@@ -1,6 +1,7 @@
 import { textAnimatorPaintErrors } from '@ograf-editor/scene-model';
 import { clockDataSetting, clockSettingsWithData } from '@ograf-editor/scene-model';
 import {
+  getElementMediaPaint,
   isNodosTypeName,
   isOutputLayer,
   OUTPUT_LAYER_ERROR,
@@ -278,6 +279,9 @@ function validateLayerImageSequenceTiming(layer: Layer, owner: string, errors: s
       errors.push(`${owner}: Sequence Start must be a non-negative integer frame.`);
     if (sourceKeys.some((key) => !Number.isSafeInteger(key.value) || key.value < 1))
       errors.push(`${owner}: Source Frame key values must be positive integers.`);
+  } else if (getElementMediaPaint(layer.element)?.scene3d) {
+    if (sourceKeys.some((key) => !Number.isFinite(key.value) || key.value < 0))
+      errors.push(owner + ': 3D scene frames must be nonnegative.');
   } else if (sourceKeys.length) {
     errors.push(`${owner}: Source Frame keys require an image sequence.`);
   }

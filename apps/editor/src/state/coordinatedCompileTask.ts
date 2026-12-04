@@ -1,6 +1,7 @@
 import type { ExportArtifacts, ExportProfile } from '@ograf-editor/codegen';
 import type { ProjectSetDocument } from './projectSet';
 import { buildCoordinatedProjectSetArtifacts } from './coordinatedCompile';
+import { installedSceneRenderers } from './installedSceneRenderers';
 import { awaitExportOperation } from './exportAbort';
 import {
   isInstalledChartPlugin,
@@ -42,11 +43,14 @@ export async function buildCoordinatedProjectSetArtifactsTask(
           ),
       );
   }
+  const sceneRenderers = installedSceneRenderers();
   const compileOnMainThread = () => {
     signal?.throwIfAborted();
-    const artifacts = installed.length
-      ? buildCoordinatedProjectSetArtifacts(set, profile, installed)
-      : buildCoordinatedProjectSetArtifacts(set, profile);
+    const artifacts = sceneRenderers.length
+      ? buildCoordinatedProjectSetArtifacts(set, profile, installed, sceneRenderers)
+      : installed.length
+        ? buildCoordinatedProjectSetArtifacts(set, profile, installed)
+        : buildCoordinatedProjectSetArtifacts(set, profile);
     signal?.throwIfAborted();
     return artifacts;
   };
@@ -98,7 +102,12 @@ export async function buildCoordinatedProjectSetArtifactsTask(
       return;
     }
     try {
-      worker.postMessage({ set, profile, ...(installed.length ? { installed } : {}) });
+      worker.postMessage({
+        set,
+        profile,
+        ...(installed.length ? { installed } : {}),
+        ...(sceneRenderers.length ? { sceneRenderers } : {}),
+      });
     } catch (cause) {
       finish({ error: cause instanceof Error ? cause : new Error(String(cause)) });
     }

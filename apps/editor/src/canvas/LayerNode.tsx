@@ -1,3 +1,4 @@
+import { hasInstalledSceneRenderer } from '../state/installedSceneRenderers';
 import { canvasFrame, useCanvasViewStore } from '../state/canvasViewStore';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -8,6 +9,7 @@ import {
   effectEnabled,
   getEffectStack,
   hasElementMediaPaint,
+  getElementMediaPaint,
   hasElementShaderPaint,
   layerRuleModifiers,
   applyLayerRuleGeometry,
@@ -607,7 +609,7 @@ export function LayerNode({
   useLayoutEffect(() => {
     if (!renderActive) return;
     const sequenceOptions = (frame: number) =>
-      element.type === 'image-sequence'
+      element.type === 'image-sequence' || getElementMediaPaint(element)?.scene3d
         ? {
             imageSequenceElapsedMs: (frame / compositionFrameRate) * 1000,
             imageSequenceFrameRate: compositionFrameRate,
@@ -799,7 +801,13 @@ export function LayerNode({
   }
 
   const placeholder = emptyContentLabel(element);
-  const visibleError = resolvedContent.error ?? (hasShaderPaint ? null : contentError);
+  const scene = getElementMediaPaint(element)?.scene3d;
+  const missingSceneRenderer =
+    scene && !hasInstalledSceneRenderer(scene.provider)
+      ? 'Install the 3D scene renderer ' + scene.provider + ' to preview this layer.'
+      : null;
+  const visibleError =
+    resolvedContent.error ?? missingSceneRenderer ?? (hasShaderPaint ? null : contentError);
 
   return (
     <div

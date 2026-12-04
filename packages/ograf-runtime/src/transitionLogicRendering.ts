@@ -1,4 +1,8 @@
-import { hasTextAnimationSettings, textAnimationTotalFrames } from '@ograf-editor/scene-model';
+import {
+  getElementMediaPaint,
+  hasTextAnimationSettings,
+  textAnimationTotalFrames,
+} from '@ograf-editor/scene-model';
 import { applyCompositionFrameLayout, finishCompositionFrame } from './compositionFrame';
 import { animatesItsOwnUpdate, classifyElementDataChange } from './inPlaceData';
 import {
@@ -1843,6 +1847,10 @@ export function mountTransitionLogicComposition(options: {
             {
               playing,
               chartMarkFrame: timing.frame,
+              ...(getElementMediaPaint(resolved)?.scene3d && {
+                imageSequenceSourceFrame: states.get(layer.id)?.paintTracks.sourceFrame?.[0]?.value,
+                imageSequenceFrameRate: descriptor.frameRate,
+              }),
               ...(resolved.type === 'image-sequence' && {
                 imageSequenceSourceFrame: states.get(layer.id)?.paintTracks.sourceFrame?.[0]?.value,
                 imageSequenceFrameRate: descriptor.frameRate,
