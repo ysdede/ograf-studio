@@ -3942,6 +3942,46 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
     expect(alias.structuredContent).toEqual(canonical.structuredContent);
   });
 
+  it('advertises separate template and set delivery revisions over MCP', async () => {
+    const { tools } = await client.listTools();
+    const revision = host.workspace.get('editor').revision;
+    const certification = tools.find(({ name }) => name === 'ograf_certify_project');
+    expect(certification?.inputSchema.properties?.expectedRevision).toMatchObject({
+      type: 'integer',
+    });
+    for (const [name, path] of [
+      ['ograf_save_project', 'fixtures/guarded.ogs'],
+      ['ograf_export_package', 'fixtures/guarded.ograf.zip'],
+    ] as const) {
+      const record = tools.find((item) => item.name === name);
+      expect(record?.inputSchema.properties?.expectedTemplateRevision).toMatchObject({
+        type: 'integer',
+        minimum: 0,
+      });
+      expect(record?.inputSchema.properties?.expectedRevision).toMatchObject({ type: 'string' });
+      const stale = await client.callTool({
+        name,
+        arguments: {
+          scope: 'template',
+          path,
+          confirm: true,
+          expectedTemplateRevision: revision + 1,
+        },
+      });
+      expect(stale.isError).toBe(true);
+      expect(JSON.stringify(stale.content)).toContain('Revision conflict');
+      const wrongScope = await client.callTool({
+        name,
+        arguments: { scope: 'set', path, confirm: true, expectedTemplateRevision: revision },
+      });
+      expect(wrongScope.isError).toBe(true);
+      expect(JSON.stringify(wrongScope.content)).toContain(
+        'scope=set does not take expectedTemplateRevision',
+      );
+    }
+    expect(host.workspace.get('editor').revision).toBe(revision);
+  });
+
   it('exposes revision-checked compact and compatible set saves over MCP', async () => {
     const listed = await client.listTools();
     const tool = listed.tools.find((item) => item.name === 'ograf_save_project');
