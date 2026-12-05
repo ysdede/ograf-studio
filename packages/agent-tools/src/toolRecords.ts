@@ -27,7 +27,7 @@ import { parseEditablePath, pathConversionError } from '@ograf-editor/scene-mode
 import { access, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   applyAuthoringOperations,
   RevisionConflictError,
@@ -674,10 +674,52 @@ function runtimeSource(): Promise<string> {
   return runtimeSourcePromise;
 }
 
-async function certifiedArtifacts(
+function templateDeliverySnapshot(
   workspace: AuthoringWorkspacePort,
-  bridge: EditorBridgePort,
   sessionId: string,
+  expectedRevision: number | undefined,
+) {
+  const snapshot = workspace.get(sessionId).snapshot();
+  if (expectedRevision !== undefined && snapshot.revision !== expectedRevision)
+    throw new Error(
+      `Revision conflict: expected ${expectedRevision}, current revision is ${snapshot.revision}. Refusing to certify, save, or export a different scene.`,
+    );
+  return snapshot;
+}
+
+type TemplateDeliverySnapshot = ReturnType<typeof templateDeliverySnapshot>;
+type DeliveryArtifactKind = 'editable-master' | 'Studio-exported-package' | 'thumbnail';
+const sha256Hex = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
+function deliveryArtifact(kind: DeliveryArtifactKind, path: string, data: string | Uint8Array) {
+  return { kind, path, sha256: sha256Hex(data), bytes: Buffer.byteLength(data) };
+}
+
+function deliveryReceipt(
+  sessionId: string,
+  snapshot: TemplateDeliverySnapshot,
+  artifacts: ReturnType<typeof deliveryArtifact>[],
+  profile?: ExportProfileMode,
+) {
+  const scene: Partial<Project> = { ...snapshot.project };
+  delete scene.thumbnailFrame;
+  return {
+    sessionId,
+    revision: snapshot.revision,
+    sceneIdentity: {
+      algorithm: 'sha256',
+      sha256: sha256Hex(JSON.stringify(scene)),
+      scope: 'SHA-256 of the scene project JSON without delivery-only thumbnailFrame metadata.',
+    },
+    ...(profile ? { profile } : {}),
+    artifacts,
+    scope: 'Exact scene revision and SHA-256 of the bytes written by this tool call.',
+  };
+}
+
+async function certifiedArtifacts(
+  project: Project,
+  bridge: EditorBridgePort,
   profileId?: ExportProfileMode,
   includeThumbnail = false,
   thumbnailFrame?: number | null,
@@ -686,7 +728,6 @@ async function certifiedArtifacts(
   certification: Awaited<ReturnType<EditorBridgePort['certify']>>;
   thumbnailFrame?: number;
 }> {
-  const project = workspace.get(sessionId).snapshot().project;
   if (thumbnailFrame !== undefined) {
     if (thumbnailFrame !== null && thumbnailFrame > getTotalFrames(mainComposition(project)))
       throw new Error('Thumbnail frame is beyond the end of the template.');
@@ -5526,12 +5567,19 @@ export function createOGrafToolRecords(
       inputSchema: {
         sessionId: z.string().default('editor'),
         profile: z.enum(['realtime', 'non-realtime', 'dual']).optional(),
+        expectedRevision: z.number().int().nonnegative().optional(),
       },
       annotations: readOnly,
     },
-    async ({ sessionId, profile }) => {
-      const { certification } = await certifiedArtifacts(workspace, bridge, sessionId, profile);
-      return textResult({ sessionId, profile: profile ?? 'project-declared', certification });
+    async ({ sessionId, profile, expectedRevision }) => {
+      const snapshot = templateDeliverySnapshot(workspace, sessionId, expectedRevision);
+      const { certification } = await certifiedArtifacts(snapshot.project, bridge, profile);
+      return textResult({
+        sessionId,
+        profile: profile ?? 'project-declared',
+        certification,
+        deliveryReceipt: deliveryReceipt(sessionId, snapshot, [], profile),
+      });
     },
   );
 
@@ -5539,8 +5587,9 @@ export function createOGrafToolRecords(
     'ograf_save_project',
     {
       title: 'Save OGraf project and PNG',
-      description: 'Certify/save .ogs + thumbnail.',
+      description: 'Certify/save .ogs + thumbnail and return a delivery receipt.',
       inputSchema: {
+        expectedTemplateRevision: z.number().int().nonnegative().optional(),
         sessionId: z.string().default('editor'),
         path: z.string(),
         confirm: z.literal(true),
@@ -5549,11 +5598,11 @@ export function createOGrafToolRecords(
       },
       annotations: mutation,
     },
-    async ({ sessionId, path, overwrite, thumbnailFrame }) => {
+    async ({ sessionId, path, overwrite, thumbnailFrame, expectedTemplateRevision }) => {
       if (extname(path).toLowerCase() !== PROJECT_SOURCE_EXTENSION)
         throw new Error(`Project path must end in ${PROJECT_SOURCE_EXTENSION}.`);
+      const snapshot = templateDeliverySnapshot(workspace, sessionId, expectedTemplateRevision);
       const target = workspace.resolveAllowedPath(path);
-      const snapshot = workspace.get(sessionId).snapshot();
       const project = snapshot.project;
       const thumbnailPath = workspace.resolveAllowedPath(
         join(dirname(target), templateThumbnailName(project)),
@@ -5582,10 +5631,12 @@ export function createOGrafToolRecords(
         maxDimension: THUMBNAIL_MAX_DIMENSION,
         matte: 'transparent',
       });
+      const sourceJson = `${JSON.stringify(project, null, 2)}\n`;
+      const thumbnailBytes = Buffer.from(thumbnail.data, 'base64');
       await writeTemplateFiles(
         [
-          { path: target, data: `${JSON.stringify(project, null, 2)}\n` },
-          { path: thumbnailPath, data: Buffer.from(thumbnail.data, 'base64') },
+          { path: target, data: sourceJson },
+          { path: thumbnailPath, data: thumbnailBytes },
         ],
         overwrite,
       );
@@ -5597,6 +5648,10 @@ export function createOGrafToolRecords(
           thumbnailFrame: frame,
           revision: snapshot.revision,
           certification,
+          deliveryReceipt: deliveryReceipt(sessionId, snapshot, [
+            deliveryArtifact('editable-master', target, sourceJson),
+            deliveryArtifact('thumbnail', thumbnailPath, thumbnailBytes),
+          ]),
         },
         `Certified and saved ${target} with ${thumbnailPath} (frame ${frame})`,
       );
@@ -5608,8 +5663,9 @@ export function createOGrafToolRecords(
     {
       title: 'Export certified OGraf or standalone HTML',
       description:
-        'Export a certified .ograf.zip with thumbnail or a self-contained .html preview. The path extension selects the output.',
+        'Export a certified .ograf.zip with thumbnail and delivery receipt, or a self-contained .html preview. The path extension selects the output.',
       inputSchema: {
+        expectedTemplateRevision: z.number().int().nonnegative().optional(),
         sessionId: z.string().default('editor'),
         path: z.string(),
         confirm: z.literal(true),
@@ -5619,17 +5675,18 @@ export function createOGrafToolRecords(
       },
       annotations: mutation,
     },
-    async ({ sessionId, path, overwrite, profile, thumbnailFrame }) => {
+    async ({ sessionId, path, overwrite, profile, thumbnailFrame, expectedTemplateRevision }) => {
       const lower = path.toLowerCase();
       const format = lower.endsWith('.html') ? 'html' : 'zip';
       if (format === 'zip' && !lower.endsWith('.ograf.zip'))
         throw new Error('Export path must end in .ograf.zip or .html.');
+      const snapshot = templateDeliverySnapshot(workspace, sessionId, expectedTemplateRevision);
       const target = workspace.resolveAllowedPath(path);
       const {
         artifacts,
         certification,
         thumbnailFrame: renderedFrame,
-      } = await certifiedArtifacts(workspace, bridge, sessionId, profile, true, thumbnailFrame);
+      } = await certifiedArtifacts(snapshot.project, bridge, profile, true, thumbnailFrame);
       let output: Uint8Array;
       if (format === 'html') output = new TextEncoder().encode(buildOfflinePreviewHtml(artifacts));
       else {
@@ -5650,6 +5707,16 @@ export function createOGrafToolRecords(
           certification,
           thumbnailFrame: renderedFrame,
           format,
+          ...(format === 'zip'
+            ? {
+                deliveryReceipt: deliveryReceipt(
+                  sessionId,
+                  snapshot,
+                  [deliveryArtifact('Studio-exported-package', target, output)],
+                  profile,
+                ),
+              }
+            : {}),
         },
         `Certified and exported ${target}`,
       );

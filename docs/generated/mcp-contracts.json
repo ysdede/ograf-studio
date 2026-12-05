@@ -2937,7 +2937,8 @@
         "type": "object",
         "properties": {
           "sessionId": { "default": "editor", "type": "string" },
-          "profile": { "enum": ["realtime", "non-realtime", "dual"] }
+          "profile": { "enum": ["realtime", "non-realtime", "dual"] },
+          "expectedRevision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
       },
@@ -2951,11 +2952,16 @@
     {
       "name": "ograf_save_project",
       "title": "Save OGraf project and PNG",
-      "description": "Certify/save .ogs + thumbnail. scope=set: Save a revision-checked whole-set .ogs snapshot copy. Compact stores shared payloads once; compatible writes schema 5 for older set readers. Workspace paths only, up to 64 MiB compressed. Does not certify playout or rename the open document.",
+      "description": "Certify/save .ogs + thumbnail and return a delivery receipt. scope=set: Save a revision-checked whole-set .ogs snapshot copy. Compact stores shared payloads once; compatible writes schema 5 for older set readers. Workspace paths only, up to 64 MiB compressed. Does not certify playout or rename the open document.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "scope": { "enum": ["template", "set"] },
+          "expectedTemplateRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "sessionId": { "default": "editor", "type": "string" },
           "path": { "type": "string" },
           "confirm": { "type": "boolean", "const": true },
@@ -2982,11 +2988,16 @@
     {
       "name": "ograf_export_package",
       "title": "Export certified OGraf or standalone HTML",
-      "description": "Export a certified .ograf.zip with thumbnail or a self-contained .html preview. The path extension selects the output. scope=set: Export frozen graph/artwork with a PNG thumbnail. Select a .ograf.zip package or self-contained .html preview by path extension. Lane-dependent selects have defaults and the runtime checks the current on-air template. Rejects stale revisions, unapplied drafts and source changes. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.",
+      "description": "Export a certified .ograf.zip with thumbnail and delivery receipt, or a self-contained .html preview. The path extension selects the output. scope=set: Export frozen graph/artwork with a PNG thumbnail. Select a .ograf.zip package or self-contained .html preview by path extension. Lane-dependent selects have defaults and the runtime checks the current on-air template. Rejects stale revisions, unapplied drafts and source changes. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "scope": { "enum": ["template", "set"] },
+          "expectedTemplateRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "sessionId": { "default": "editor", "type": "string" },
           "path": { "type": "string" },
           "confirm": { "type": "boolean", "const": true },
