@@ -323,7 +323,15 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     resetHistory();
     return;
   }
-  if (current.id !== project.id) {
+  // set_project_metadata {id} renames the open child in place. A set child is identified by its
+  // template, so keep it in the set; loading it as another document would let the next template
+  // switch drop every edit made since.
+  const openSet = useProjectSetStore.getState();
+  const renamesActiveChild =
+    current.id !== project.id &&
+    openSet.projectSet?.templates.find((item) => item.id === openSet.activeTemplateId)?.project
+      .id === current.id;
+  if (current.id !== project.id && !renamesActiveChild) {
     useProjectStore.getState().loadProject(project);
     useSelectionStore.getState().select(null);
     resetHistory();
@@ -346,6 +354,13 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     (item) => item.id === session.activeTemplateId,
   );
   let stagedSet = session.projectSet;
+  if (stagedSet && template && renamesActiveChild)
+    stagedSet = {
+      ...stagedSet,
+      templates: stagedSet.templates.map((item) =>
+        item.id === template.id ? { ...item, project } : item,
+      ),
+    };
   if (stagedSet && template) {
     const settings =
       stagedSet.settings && template.inheritSettings !== false
