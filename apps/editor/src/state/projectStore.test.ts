@@ -449,3 +449,18 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     });
   });
 });
+
+describe('read-only data fields', () => {
+  beforeEach(() => useProjectStore.getState().newProject());
+  it('sets and clears the flag from the field editor', () => {
+    const store = useProjectStore.getState();
+    const id = store.addDataField('object');
+    const field = () =>
+      useProjectStore.getState().project.compositions[0]!.dataFields.find((f) => f.id === id)!;
+    expect(field()).not.toHaveProperty('readOnly');
+    store.updateDataField(id, { readOnly: true });
+    expect(field().readOnly).toBe(true);
+    store.updateDataField(id, { readOnly: false });
+    expect(field()).not.toHaveProperty('readOnly');
+  });
+});

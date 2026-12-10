@@ -764,6 +764,8 @@ export type AuthoringOperation =
       defaultValue?: FieldValue;
       required?: boolean;
       exposeToOgraf?: boolean;
+      /** Fixed configuration: operator forms do not offer the field. */
+      readOnly?: boolean;
       options?: FieldOption[];
       constraints?: FieldConstraints;
       fileExtensions?: string[];
@@ -785,6 +787,8 @@ export type AuthoringOperation =
       defaultValue?: FieldValue;
       required?: boolean;
       exposeToOgraf?: boolean;
+      /** Fixed configuration: operator forms do not offer the field. */
+      readOnly?: boolean;
       options?: FieldOption[];
       constraints?: FieldConstraints;
       fileExtensions?: string[];

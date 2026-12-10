@@ -99,6 +99,15 @@ function setup(
   return { parent, values, changed, say, readPlayoutImageFile, url, objectUrls };
 }
 
+describe('offline preview read-only fields', () => {
+  it('shows no control for a read-only property, nested or not', () => {
+    const { parent } = setup({ type: 'string', readOnly: true }, 'fixed');
+    expect(parent.children).toHaveLength(0);
+    const free = setup({ type: 'string' }, 'free');
+    expect(free.parent.children).toHaveLength(1);
+  });
+});
+
 function setupAction(schema: Record<string, unknown>) {
   const actionsPanel = new FieldElement('div');
   const doc = {

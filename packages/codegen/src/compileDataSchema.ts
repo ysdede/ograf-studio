@@ -91,6 +91,8 @@ export interface JSONSchemaProperty {
   format?: string;
   enum?: Array<string | number>;
   gddType?: string;
+  /** Fixed configuration. Advisory: validation and the runtime still accept the field. */
+  readOnly?: boolean;
   gddOptions?: { labels?: Record<string, string>; extensions?: string[] };
   properties?: Record<string, Omit<JSONSchemaProperty, 'title'> & { title?: string }>;
   items?: Omit<JSONSchemaProperty, 'title'> & { title?: string };
@@ -217,6 +219,7 @@ function propertyFor(field: FieldDefinition): JSONSchemaProperty {
     property.pattern = alpha ? '^#[0-9a-f]{8}$' : '^#[0-9a-f]{6}$';
     if (alpha) property.gddType = 'color-rrggbbaa';
   }
+  if (field.readOnly) property.readOnly = true;
   if (field.generatedShaderParameter)
     property.v_ografShaderParameter = structuredClone(field.generatedShaderParameter);
   if (field.type === 'file-path' || field.type === 'image-url') {

@@ -192,7 +192,7 @@ function OperatorSlot({
     !!state && active?.stateId === state.id && !(status?.transition && !status.incoming);
   const name = (id?: string | null) =>
     definition.states.find((entry) => entry.id === id)?.name ?? 'Off';
-  const fields = template?.dataFields ?? [];
+  const fields = (template?.dataFields ?? []).filter((field) => !field.readOnly);
   const data = Object.fromEntries(
     fields.map((field) => [
       field.key,
