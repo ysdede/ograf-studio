@@ -288,6 +288,17 @@ then link the corresponding template assets. The **Inherit** checkbox applies th
 that template; clearing it keeps the template's local value or asset as its fallback. Image URL
 controls can reference a shared asset slot.
 
+For a binding to an image layer's **Image URL**, choose **Match by name** under **Image lookup** to
+use a Resources name or imported filename such as `Macau.png`. Pick a name under
+**Test with an embedded image** to enable name matching and try that value on the canvas. This edits
+the field's Test Data. Set the saved default in **Data → Fields**. A Rule that sets an image source
+also offers **Match by name**.
+
+An image binding shows the field key and its label, for example **homeLogo · Home logo**. Send the
+key in playout data, as in `{"homeLogo":"Macau.png"}`. The target template uses the first exact
+match in its saved image order in Studio and exported playback, including during a Take between
+templates that use the same field key.
+
 Before applying a new shared asset source or replacing its file, review the affected slots and
 template links. A file replacement can update every slot using that shared source, or use a separate
 source for the selected slot. Cancel leaves the set unchanged. Shared components keep their existing
@@ -577,6 +588,74 @@ While rendering, Studio keeps the last thumbnail visible and reports the current
 For folder saves, the completed export shows the selected folder and saved names. For downloads,
 use your browser's Downloads list to locate the file. Keep Studio's tab in front while it renders.
 
+### Show the Live session in OBS
+
+The **Export** section in **Preview & Export** lists an **Output link** beside the viewer and operator
+links. Choose **Copy output link**, add a **Browser** source in OBS, paste the link as its URL and
+set the source's width and height to the template's output size. The page shows the graphic alone
+on a transparent background, so the layers below it in OBS stay visible.
+
+Take graphics in and out, and update their data, from the **Live** screen or the operator link. The
+output follows them and has no controls of its own. Publishing another document in Studio updates
+the graphic at the same link. Keep the Studio server running while the source is on air. Any browser
+source that accepts a URL works the same way, such as one in a vision mixer.
+
+To control the session from inside OBS, choose **Copy dock link**, open **Docks → Custom Browser
+Docks…** in OBS, give the dock a name and paste the link as its URL. The dock and operator links
+use the fixed paths **`/dock/`** and **`/control/`** on the shared playout address and stay the same
+after Studio restarts.
+
+On first use, choose **Create pairing code** beside Studio's playout links. Enter that eight-digit
+code in the browser or OBS dock that asks to pair. It expires after five minutes, works once, and
+creating another code replaces the previous one. Pair each browser profile separately: entering
+the code in Chrome does not pair OBS's own browser. The paired profile remembers authorization
+when reloaded, including the OBS dock. Clearing its browser data requires a new code. Pairing is
+available before opening a template. The page waits for Studio to publish one.
+
+Use the address and port in the copied link. Another Studio instance or browser profile needs its
+own pairing. Existing links containing a secret control key still work. Treat those older links
+like a password.
+
+The dock shows two small monitors, **Preview** and **Program**, with the controls and data fields
+open below them. Every command has a button in each of two sets:
+
+- **Program** buttons act on the Live session, so the Output link and every viewer follow, as do
+  the controls in Studio.
+- **Preview** buttons act only on the dock's own copy of the graphic in the Preview monitor. Use
+  them to rehearse a Take in, a step or a Take out without going on air. The copy starts empty.
+
+Use **View** at the top of the dock to switch between **Preview + Program** and **Single monitor**.
+Single monitor shows what's on air with the Program controls below it. Selecting a template still
+requires a **Take** before it goes live. The dock remembers your choice in this browser, and changing
+views leaves the live graphic running.
+
+**Preview data** shows the data fields as they stand in the Preview monitor and leaves them marked
+as changed; **Update data** then sends them to the Live session. In a template set, each lane has
+the same two sets of **Take**, **Update** and **Take Out** buttons. The Preview monitor does not
+receive live data from Data Connections.
+
+In both monitors' data forms, color fields have a color picker and an editable hex value.
+Colors that support transparency also have an opacity control. Numbers with a minimum and
+maximum have a slider alongside the number box. Changes stay in the form until you apply
+them using the data controls for that monitor.
+
+For a published template set with several templates, open **Templates** on the left of the OBS dock.
+A plain set lists its individual templates and preserves each one's Steps, data, animations, and media.
+A set with Transitions groups the cards by lane and displays its playable states. Select a card to cue
+it in **Preview**, then use **Program Take** to send it on air. Collapse **Templates** to give the
+monitors more room. A card remains selectable by name when a thumbnail is unavailable.
+
+### Control Shared Live from Stream Deck
+
+Install the OGraf Studio plug-in in the Windows Stream Deck app. Use **Take In / Next**,
+**Previous Step**, and **Take Out** for a single template.
+
+For Transition Logic sets, place reusable **Browse Choice** keys and configure the Studio editor
+port once per device. The keys show the published set's lanes and templates. Selecting a lane with
+one template readies it for **Take Template**. Use **Browse Page** and **Browse Back** to navigate.
+**Take Template** and **Take Lane Out** apply the authored transitions and lane dependencies.
+[Stream Deck setup](../apps/stream-deck/README.md)
+
 ### Load an exported graphic in Nodos
 
 Export a Real-time or Dual `.ograf.zip`, extract it, and set an existing ElectroNode's **URL** to
@@ -586,8 +665,13 @@ without browser preview controls; opening the same HTML in a browser keeps its n
 
 Add input pins to the ElectroNode and give them the exact expected names, including letter case.
 Public data-field keys declare those names, and their chosen Nodos types declare the expected pin
-types. A live fill's **Input** declares a `nos.sys.vulkan.Texture` input; for example,
-`TextureInput1` matches a pin labelled `TextureInput1`, while `textureinput1` is a different name.
+types. Select `TextureInput1` through `TextureInput16` in the live input dropdown. The selected slot
+declares a `nos.sys.vulkan.Texture` input. For example, `TextureInput1` matches a pin named
+`TextureInput1` in Nodos. Existing projects can still select their saved custom bindings.
+
+Use **Label** to give a slot a name such as **Studio Camera**. Studio saves the label in the project
+and shares it across templates in the same set. Nodos uses the selected slot key for the connection.
+
 Several objects can use the same texture input. Coordinated exports declare their root `slots`
 control as `nos.Dict` and include live textures from their templates and shared scene.
 
@@ -956,13 +1040,13 @@ Triggers can start at a Timeline frame, an OGraf
 lifecycle state, a Custom Action, or manually during authoring. Custom Action payloads may select a
 named source before triggering the cue.
 
-Use **+ Live playback cue** for scheduled renderer-owned sources such as `camera.program`. Source changes support Cut or
+Use **+ Live playback cue** for scheduled renderer-owned sources such as `TextureInput1`. Source changes support Cut or
 Crossfade, an audio transition policy, and Keep current, Use fallback, or Transparency/silence when
 the incoming source fails. Clip-to-clip, clip-to-live and live-to-clip changes prepare an incoming
 slot while the outgoing source remains active.
 
-For local testing, choose an **Input** on the selected object and press **Start webcam** in the same
-card. Advanced live Media Cues retain their **Live tag** field and webcam controls. Studio asks for
+For local testing, choose a texture slot on the selected object and press **Start webcam** in the same
+card. Live Media Cues offer the same texture slot dropdown and webcam controls. Studio asks for
 camera permission then uses the selected camera's muted video for that
 tag on the canvas and in OGraf Preview. **Stop live webcam** releases the camera when no other
 preview uses it. You can switch cameras after permission has been granted. Webcam selection and
@@ -1248,6 +1332,22 @@ descending, and expose one zero-based page at a time. Set Page size to zero to u
 **Max items**. Bindings resolve back to the original array item after sorting, and stable keyed items
 animate from their previous slot when rankings change. **Max items** still bounds generated DOM and is
 mirrored to the array field's `maxItems`.
+
+### Parametric shapes
+
+Hold the **Ellipse** button in the canvas toolbar to choose **Donut**, or hold **Rectangle**
+to choose **Polygon** or **Star**. The lower-right triangle marks a button with more shapes.
+A quick click adds the original ellipse or rectangle. With the button focused, press
+**Down Arrow** to open its menu.
+
+In Properties, adjust the donut’s **Hole size**, the star’s **Star points** and **Inner radius**,
+or the polygon’s **Polygon sides**. The canvas updates as you enter a valid value.
+Press **Enter** to finish editing or **Escape** to restore the value from before the edit.
+Use the existing fill, stroke, transforms, and layer animation controls to style and animate the shape.
+
+The parameters stay editable in saved Studio projects. Choose **Convert to Path** to move
+individual vertices with the path editor. Undo restores the parameter controls and the previous
+shape. OGraf exports carry the current geometry as a vector path.
 
 ### Preserved design resizing
 
@@ -1994,10 +2094,14 @@ playout behavior. With the timeline focused, **Space** toggles play/pause and **
 steps one frame; **Ctrl/Cmd+Left/Right** jumps to a neighboring keyframe.
 
 The **Current time** field accepts seconds, milliseconds, frames and timecode, such as **1s**,
-**500ms**, **25f** or **00:00:01:00**. Plain key selection seeks to that key; modifier selection
-keeps multi-selection available. **Keys** and **Graph** are exclusive views. Selecting an animated
-property switches the keyframe rows to **Graph**; **Keys** returns to the keyframe view, and **Graph**
-opens it manually. The ruler, zoom, horizontal scroll, left channel navigator and right Keyframe editor
+**500ms**, **25f** or **00:00:01:00**. In **Keys**, drag from empty track space to draw a box around
+keyframes across tracks. Hold **Ctrl** (**Cmd** on macOS) to add a box to the selection, or hold it
+while clicking individual keys to add or remove them. Drag any selected key to move the selection
+together while keeping the spacing between keys. Plain key selection seeks to that key.
+
+**Keys** and **Graph** are exclusive views. Selecting an animated channel in the channel navigator
+opens **Graph**. Click **Keys** to return to the keyframe view, or **Graph** to open the graph
+manually. The ruler, zoom, horizontal scroll, left channel navigator and right Keyframe editor
 remain shared. Graph axes stay fixed during a drag, and releasing commits one undoable
 time/value edit. Property easing applies to the selected property's key. Deleting graph keys keeps
 **Graph** active, even when the channel has no keys left.
@@ -2010,6 +2114,12 @@ To let playout change a text or image layer, turn on **Properties → Editable i
 creates a data field named after the layer, starting with its current text or image, and binds it,
 so the graphic doesn't change until playout sends a value. Turning it off removes the binding and
 the field, unless another layer or rule still uses it.
+
+In **Playout Controls** and an exported HTML preview, use **Choose image…** beside an image field to
+pick a local file, or paste an image URL. A picked file is decoded before it is submitted. The
+current image stays on air while the replacement loads and stays visible if the replacement fails.
+A template-set lane uses its existing Take or Update controls for staged edits. A server-backed
+playout session applies its command size limit to the selected file.
 
 The **Data** pane has tabs: **Fields** (with Test Data), **Lists** (repeating lists), **Actions**
 (custom actions), **Connections**, and **Schema** (what playout sees). Counts show what each holds.
@@ -2220,9 +2330,11 @@ and edit its templates in Studio.
 
 The preview plays the exported graphic the way playout does: **Take In ▶** plays it in,
 **Next ⏭** continues to the next Step (or out after the last one), **⏮ Back** returns one Step,
-and **Take Out** plays it out. **Live** plays in real time; **Rendered** steps through time exactly,
-like a video renderer. The raw OGraf call log and the scheduled-action tester are under
-**Developer**; the log's heading shows **error** when a call fails.
+and **Take Out** plays it out. **Live** plays the local preview in real time. Turn on **Shared Live**
+to control the published session from this pane. The viewer and external operator controls stay
+available when the toggle is off. **Rendered** clears the toggle and lets you inspect exact times
+locally. The raw OGraf call log and scheduled-action tester are under **Developer**. The log's
+heading shows **error** when a call fails.
 
 A **Take Out** does not wait for a Take In or a Step change that is still animating. That animation
 stops where it is, and the graphic goes out from that picture over the Out's own length, without

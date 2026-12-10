@@ -25,6 +25,7 @@ import {
   type RuntimeVisualRuleEffect,
 } from './runtimeVisualRules';
 import { resolveLayerBindingEffects, resolveLayerBindingElement } from './runtimeBindings';
+import type { RuntimeImageNameSources } from './runtimeImageNames';
 import lottie, { type AnimationItem } from 'lottie-web/build/player/lottie_light_canvas.js';
 import { mountPattern, applyPatternPaint } from './patternRendering';
 import { disposeLayerEffects, waitForLayerEffectsReady, type GpuWork } from './effectCompositing';
@@ -90,6 +91,7 @@ import {
 import { applyTextClipMargins, getTextClipMargins } from './textClipMargins';
 import { rememberBackdropElement } from './backdropEffectRendering';
 import { prepareModifierTextElement } from './modifierTextRendering';
+import type { DecodedImage } from './decodedImage';
 import {
   disposeTextCrawl,
   mountTextCrawl,
@@ -180,7 +182,7 @@ export interface ElementContentRenderOptions {
   rendererPlugins?: readonly RuntimeRendererPluginSnapshot[] | undefined;
   chartMarkAnimations?: CompiledChartMarkAnimations | undefined;
   /** An image already loaded and decoded for this source, used instead of fetching it again. */
-  stagedImage?: { src: string; image: HTMLImageElement } | undefined;
+  stagedImage?: DecodedImage | undefined;
 }
 
 export function compiledLayerContentOptions(
@@ -1527,9 +1529,16 @@ export function resolveBoundElement(
   layer: CompiledLayer,
   data: Record<string, unknown>,
   effect?: RuntimeVisualRuleEffect | null,
+  imageNameSources?: RuntimeImageNameSources,
 ): Element {
   const resolved = prepareModifierTextElement(
-    resolveVisualRuleElement(layer, data, resolveLayerBindingElement(layer, data), effect),
+    resolveVisualRuleElement(
+      layer,
+      data,
+      resolveLayerBindingElement(layer, data, imageNameSources),
+      effect,
+      imageNameSources,
+    ),
     layer.modifiers,
   );
   if (layer.textPath && resolved.type === 'text') {

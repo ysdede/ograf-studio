@@ -3,7 +3,6 @@ import {
   type CaptureComparison,
   type CaptureReference,
 } from './captureComparison';
-import { getFontEmbedCSS, toCanvas } from 'html-to-image';
 import { declareFontFaces, usedFontFaceCss } from '@ograf-editor/ograf-runtime/src/fontEmbedding';
 import {
   acquireProjectFonts,
@@ -15,9 +14,11 @@ import { picturesFromCopies, type FrameCopy } from './frameCopies';
 import { createLiveElementCapture } from './liveElementCapture';
 import { selfStyledCapture, selfStyledCaptureObstacle } from './selfStyledCapture';
 import { awaitExportOperation } from './exportAbort';
+import { captureViewportCanvas } from './viewportCapture';
 import {
   assertStudioRendererPluginsAllowed,
   useRendererPluginSettingsStore,
+  type InstalledRendererPlugin,
 } from './pluginSettingsStore';
 import { resolveStudioRendererComposition } from './studioRendererResolution';
 import { compileDescriptor, type CompiledLayer } from '@ograf-editor/codegen';
@@ -69,8 +70,12 @@ export function resolveCaptureElement(
   layer: CompiledLayer,
   data: Record<string, unknown>,
   composition: Composition,
+  imageNameSources?: Readonly<Record<string, string>>,
 ): Element {
-  return resolveElementAssetReferences(resolveBoundElement(layer, data), composition.assets);
+  return resolveElementAssetReferences(
+    resolveBoundElement(layer, data, undefined, imageNameSources),
+    composition.assets,
+  );
 }
 
 export interface AgentCaptureRequest {
@@ -433,6 +438,7 @@ async function captureFontCss(
   root: HTMLElement,
   fontAssets: readonly Asset[],
   signal?: AbortSignal,
+  source?: 'computed',
 ): Promise<string> {
   // A project's faces are registered by script, so they are declared while this reads them.
   const withdraw = declareFontFaces(
@@ -441,7 +447,12 @@ async function captureFontCss(
     projectFontFaceCss(fontAssets),
   );
   try {
-    return await awaitExportOperation(usedFontFaceCss(root, false), signal);
+    return await awaitExportOperation(
+      source === 'computed'
+        ? usedFontFaceCss(root, true, 'computed')
+        : usedFontFaceCss(root, false),
+      signal,
+    );
   } finally {
     withdraw();
   }
@@ -519,7 +530,7 @@ export async function rasterize(
 
 /**
  * A picture of Studio's own window. Its look comes from the application's stylesheets, not from
- * its markup, so every element's computed style is copied, which html-to-image does.
+ * its markup, so its viewport adapter retains computed styles rather than the composition drawer.
  */
 async function rasterizeViewport(
   root: HTMLElement,
@@ -531,23 +542,19 @@ async function rasterizeViewport(
 ) {
   signal?.throwIfAborted();
   const output = captureDimensions(originalWidth, originalHeight, maxDimension);
-  const fontEmbedCSS = [
-    await awaitExportOperation(getFontEmbedCSS(root), signal),
-    projectFontFaceCss(fontAssets),
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const fontEmbedCSS = await captureFontCss(root, fontAssets, signal, 'computed');
   const canvas = await awaitExportOperation(
-    toCanvas(root, {
-      width: originalWidth,
-      height: originalHeight,
-      canvasWidth: output.width,
-      canvasHeight: output.height,
-      pixelRatio: 1,
-      cacheBust: true,
-      skipAutoScale: true,
-      fontEmbedCSS,
-    }),
+    captureViewportCanvas(
+      root,
+      {
+        width: originalWidth,
+        height: originalHeight,
+        canvasWidth: output.width,
+        canvasHeight: output.height,
+        fontEmbedCSS,
+      },
+      signal,
+    ),
     signal,
   );
   signal?.throwIfAborted();
@@ -619,7 +626,7 @@ function buildCompositionDom(
         transform: `translate(${transform.x}px, ${transform.y}px) rotate(${transform.rotation}deg)`,
         transformOrigin: `${transform.transformOriginX * 100}% ${transform.transformOriginY * 100}%`,
       });
-      const element = resolveCaptureElement(layer, data, composition);
+      const element = resolveCaptureElement(layer, data, composition, descriptor.imageNameSources);
       compositionRoot.appendChild(layerRoot);
       renderElementContent(
         layerRoot,
@@ -931,7 +938,12 @@ async function measureTextWithRegisteredFonts(
     compiledLoopElapsedFrames(descriptor, compiled, frame),
     data,
   ).transform;
-  const renderedElement = resolveCaptureElement(compiled, data, measuredComposition);
+  const renderedElement = resolveCaptureElement(
+    compiled,
+    data,
+    measuredComposition,
+    descriptor.imageNameSources,
+  );
   const host = document.createElement('div');
   Object.assign(host.style, {
     position: 'fixed',
@@ -1038,14 +1050,18 @@ export async function measureAgentText(
 }
 
 /** Preflight the same renderer snapshots the detached capture will mount. */
-async function acquireCaptureResources(authored: Composition, signal?: AbortSignal) {
-  if (authored.rendererPlugins?.length) {
+async function acquireCaptureResources(
+  authored: Composition,
+  signal?: AbortSignal,
+  rendererSnapshot?: readonly InstalledRendererPlugin[],
+) {
+  if (!rendererSnapshot && authored.rendererPlugins?.length) {
     await awaitExportOperation(useRendererPluginSettingsStore.getState().initialize(), signal);
     signal?.throwIfAborted();
   }
   const composition = resolveStudioRendererComposition(
     authored,
-    useRendererPluginSettingsStore.getState().installed,
+    rendererSnapshot ?? useRendererPluginSettingsStore.getState().installed,
   );
   assertStudioRendererPluginsAllowed(compileDescriptor(composition).rendererPlugins ?? []);
   const lease = acquireProjectFonts(document, composition.assets);
@@ -1223,11 +1239,16 @@ export async function mountCompositionFrames(
 export async function captureAgentPng(
   request: AgentCaptureRequest,
   signal?: AbortSignal,
+  rendererSnapshot?: readonly InstalledRendererPlugin[],
 ): Promise<AgentCaptureResult> {
   try {
     signal?.throwIfAborted();
     const authored = compositionFor(request.project, request.compositionId);
-    const { composition, lease } = await acquireCaptureResources(authored, signal);
+    const { composition, lease } = await acquireCaptureResources(
+      authored,
+      signal,
+      rendererSnapshot,
+    );
     try {
       const capture = await (request.target === 'viewport'
         ? captureViewport(request, signal)

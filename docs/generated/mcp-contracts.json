@@ -935,6 +935,9 @@
                         "ticker",
                         "image",
                         "path",
+                        "donut",
+                        "star",
+                        "polygon",
                         "pattern",
                         "image-sequence",
                         "lottie",
@@ -2727,7 +2730,8 @@
               },
               "startFrame": { "$ref": "#/$defs/r" },
               "clipMarginX": { "type": "number", "minimum": 0, "maximum": 512 },
-              "clipMarginY": { "type": "number", "minimum": 0, "maximum": 512 }
+              "clipMarginY": { "type": "number", "minimum": 0, "maximum": 512 },
+              "parametricShape": { "anyOf": [{ "type": "object" }, { "type": "null" }] }
             }
           }
         }

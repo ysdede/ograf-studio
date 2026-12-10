@@ -67,6 +67,8 @@ import {
 } from '@ograf-editor/scene-model';
 import {
   applyPathEdit,
+  PARAMETRIC_PATH_GEOMETRY_KEYS,
+  setParametricShape,
   EFFECT_ANIMATION_PROPERTIES,
   assertMaskSourcesRemovable,
   assertModifierSourcesRemovable,
@@ -174,6 +176,7 @@ import {
   type FieldDefinition,
   type EasingPreset,
   type Layer,
+  type ParametricShape,
   type MaterializedBroadcastRecipe,
   type MaterializedLowerThird,
   type LayerPropertyKeyframe,
@@ -728,6 +731,30 @@ function bakeResponsiveResize(
   for (const layer of composition.layers) resizeConstrainedLayer(layer, oldSize, newSize);
 }
 
+function applyElementPatch(layer: Layer, patch: Record<string, unknown>): void {
+  const { parametricShape, ...properties } = patch;
+  const element = layer.element;
+  if (element.type !== 'path') {
+    if (parametricShape !== undefined)
+      throw new Error('Parametric geometry belongs to a path layer.');
+    Object.assign(element, properties);
+    return;
+  }
+  if (parametricShape != null) {
+    const path = { ...element, ...properties };
+    setParametricShape(path, parametricShape as ParametricShape);
+    layer.element = path;
+    return;
+  }
+  if (
+    parametricShape === null ||
+    PARAMETRIC_PATH_GEOMETRY_KEYS.some((key) => Object.hasOwn(properties, key))
+  ) {
+    delete element.parametricShape;
+  }
+  Object.assign(element, properties);
+}
+
 function addLayer(
   composition: Composition,
   operation: Extract<AuthoringOperation, { type: 'add_layer' }>,
@@ -759,10 +786,7 @@ function addLayer(
       operation.kind === 'shader'
         ? ({ fill: createShaderPaint(operation.element) } as Record<string, unknown>)
         : { ...operation.element };
-    if (
-      'type' in elementPatch &&
-      elementPatch.type !== (operation.kind === 'clock' ? 'text' : operation.kind)
-    ) {
+    if ('type' in elementPatch && elementPatch.type !== layer.element.type) {
       throw new Error('An element patch cannot change the layer element type.');
     }
     if (layer.element.type === 'rectangle' && elementPatch.borderRadius !== undefined) {
@@ -805,7 +829,7 @@ function addLayer(
       { ...layer.element, ...elementPatch } as Layer['element'],
       elementPatch,
     );
-    Object.assign(layer.element, elementPatch);
+    applyElementPatch(layer, elementPatch);
     if (layer.element.type === 'text') {
       const errors = textAnimatorPaintErrors(layer.element);
       if (errors.length) throw new Error(errors.join('\n'));
@@ -3101,7 +3125,7 @@ export function applyAuthoringOperations(
           { ...layer.element, ...elementPatch } as Layer['element'],
           elementPatch,
         );
-        Object.assign(layer.element, elementPatch);
+        applyElementPatch(layer, elementPatch);
         if (layer.element.type === 'text') {
           const errors = textAnimatorPaintErrors(layer.element);
           if (errors.length) throw new Error(errors.join('\n'));

@@ -1,4 +1,5 @@
 import type { PixelTransformKey } from './authoredTransform';
+import type { NodosTextureSlotLabels } from './nodosTextureSlots';
 
 export interface LayerTransform {
   x: number;
@@ -508,6 +509,13 @@ export interface ImageElement {
   fill?: ShaderPaint | MediaPaint;
 }
 
+export type ParametricShape =
+  | { kind: 'donut'; holeRatio: number }
+  | { kind: 'star'; points: number; innerRatio: number }
+  | { kind: 'polygon'; sides: number };
+
+export type ParametricShapeKind = ParametricShape['kind'];
+
 /**
  * SVG path data authored through canvas point editing or pasted commands.
  * Renders as an inline `<svg viewBox="0 0 viewBoxWidth viewBoxHeight">` filling the
@@ -515,6 +523,8 @@ export interface ImageElement {
  */
 export interface PathElement {
   type: 'path';
+  /** Optional authoring controls for a generated path. The path geometry is stored separately. */
+  parametricShape?: ParametricShape;
   /** Point-edited paths may extend beyond their original viewBox. Older paths stay clipped. */
   overflow?: 'visible';
   d: string;
@@ -774,6 +784,8 @@ export type Element =
   | ShaderElement;
 export type ElementType = Element['type'];
 
+export type ImageLookupMode = 'embedded-name';
+
 /** Which data Field drives a property of this layer, and which property. */
 export interface LayerBinding {
   fieldId: string;
@@ -782,6 +794,8 @@ export interface LayerBinding {
   sourcePath?: string[];
   /** Optional data-value mapping applied before assigning the bound element property. */
   valueMap?: Record<string, string | number | boolean | GradientPaint>;
+  /** Image sources can select a composition asset by its saved name or original filename. */
+  imageLookup?: ImageLookupMode;
 }
 
 export type VisualRuleOperator =
@@ -919,6 +933,7 @@ export type VisualRuleAction =
       type: 'property';
       targetProperty: string;
       value: unknown;
+      imageLookup?: ImageLookupMode;
       targetLayerId?: string;
       targetGroupId?: string;
       /** Numeric and colour values animate over this many frames; other values switch. */
@@ -2078,6 +2093,8 @@ export interface AuthoringPrompt {
 }
 
 export interface Project {
+  /** Display labels for Nodos texture slots in Studio. Slot names remain exact. */
+  nodosTextureSlotLabels?: NodosTextureSlotLabels;
   /** Standalone output routing metadata, exported as v_layer. Absent means layer 0. */
   outputLayer?: number;
   /** User prompts in submission order, shared as project and export metadata. */

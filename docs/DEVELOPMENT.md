@@ -149,6 +149,39 @@ Studio Data Connections run from the editor tab and send their latest exposed va
 from playout commands. Each browser renders at its own cadence. If a browser cannot start
 playback, **Retry preview** reloads the current session in that browser.
 
+The console also prints an **Output** URL, and the **Live** screen lists it as **Output link**.
+It serves the same session as the graphic alone on a transparent page, for a browser source in OBS
+or a vision mixer: it has no controls, status text or operator pointer, and it is view-only. The
+output follows Studio and the operator even while **Sync viewers** is unchecked. It reports a
+graphic that fails to load in the browser console; reload the source to try again.
+
+The **Dock link** is the operator page laid out as a panel for a custom browser dock in OBS: its
+controls stay open below two monitors. **Program** is the shared session. **Preview** is a second
+copy of the graphic that the page loads for itself, off air; the **Preview** set of buttons runs
+its commands on that copy only and sends nothing to the server, so no other page sees them. The
+dock therefore runs two copies of the graphic.
+
+The fixed operator and dock entry points are `/control/` and `/dock/` on the shared playout
+listener. First use pairs that browser profile using an eight-digit code created from Studio's
+existing playout-links section. `POST /api/shared-playout/pairing-code` is a same-origin Studio
+request without a body and returns `{code, expiresAt}` with the expiry in epoch milliseconds.
+Codes last five minutes, work once, and are replaced when Studio generates a new code. Pairing
+works before a publication exists. OBS and Chrome pair separately, and each remembers pairing
+on reload.
+
+Keep pairing scoped to the playout address and port. Browser cookies are not intrinsically
+port-scoped, so separate listeners must not reuse another listener's authorization. The editor/MCP
+port remains distinct from the playout port. Viewer and Output links provide read-only access.
+Operators still press Take to bring a graphic on air after pairing.
+
+Legacy secret-bearing control links remain supported. Studio creates their key once and keeps it
+in `playout-operator-key` in the user's Studio settings folder
+(`%LOCALAPPDATA%\OGrafStudio` on Windows, `~/Library/Application Support/OGrafStudio` on macOS,
+`$XDG_CONFIG_HOME/OGrafStudio` or `~/.config/OGrafStudio` on Linux), so both links stay the same
+after a restart on the same playout address and port. Deleting that file and restarting Studio
+revokes paired browsers as well as old secret-bearing links. If the file cannot be read or
+written, Studio warns in the console and uses a key for that run only.
+
 Use `--playout-host 127.0.0.1` for a viewer on this workstation, or specify another assigned IP
 and port with `--playout-host` and `--playout-port`. Use `--no-playout` to start Studio without
 the viewer listener. The editor and MCP stay on loopback.
