@@ -218,10 +218,59 @@ export const mapSlotGeometry = (spec: MapSlotGeometrySpec, data: Record<string, 
   return out;
 };
 
+/**
+ * mapSlotGeometry as plain JavaScript for the generated Function. It is written out rather than
+ * taken from mapSlotGeometry.toString(): a compiler may wrap that text in helpers (esbuild's
+ * __name under tsx) that the Function sandbox lacks, and the source would differ between hosts.
+ * A test keeps the two in step.
+ */
+export const MAP_SLOT_GEOMETRY_SOURCE = `(spec, data) => {
+    const num = (value) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : 0;
+    };
+    const out = {};
+    for (const pin of spec.pins) {
+      out[pin.boxX] = num(data[pin.x]) - spec.radius;
+      out[pin.boxY] = num(data[pin.y]) - spec.radius;
+    }
+    const first = spec.pins[0];
+    const cx = first ? num(data[first.x]) : spec.anchor[0];
+    const cy = first ? num(data[first.y]) : spec.anchor[1];
+    for (const ring of spec.rings) {
+      const r = Math.max(0, num(data[ring.r]));
+      out[ring.x] = cx - r;
+      out[ring.y] = cy - r;
+      out[ring.d] = 2 * r;
+      if (ring.lx && ring.ly && spec.ringLabel) {
+        const onTop = cy - r + 6 >= spec.ringLabel[2] + 4;
+        const lean = onTop ? 0 : r * Math.SQRT1_2;
+        out[ring.lx] = cx - lean - spec.ringLabel[0] / 2;
+        out[ring.ly] = onTop ? cy - r + 6 : cy - lean + 6;
+      }
+    }
+    if (spec.leader) {
+      const len = Math.max(0, num(data[spec.leader.len]));
+      out[spec.leader.x] = cx;
+      out[spec.leader.y] = cy - spec.leaderThickness / 2;
+      out[spec.leader.w] = len > 0 ? len + spec.radius : 0;
+      out[spec.leader.on] = len > 0 ? 1 : 0;
+    }
+    if (spec.calloutText) {
+      out[spec.calloutText.outX] = num(data[spec.calloutText.x]) + spec.calloutPad;
+      out[spec.calloutText.outY] = num(data[spec.calloutText.y]) + spec.calloutPad;
+      for (const part of spec.calloutParts || []) {
+        out[part.outX] = num(data[spec.calloutText.x]) + part.dx;
+        out[part.outY] = num(data[spec.calloutText.y]) + part.dy;
+      }
+    }
+    return out;
+  }`;
+
 export function mapSlotFunctionSource(spec: MapSlotGeometrySpec): string {
   return `(() => {
   const spec = ${JSON.stringify(spec)};
-  const geometry = ${mapSlotGeometry.toString()};
+  const geometry = ${MAP_SLOT_GEOMETRY_SOURCE};
   return ({ state, data }) => ({ state: state || {}, data: geometry(spec, data || {}), wakeAt: null });
 })()`;
 }

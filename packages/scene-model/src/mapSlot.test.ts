@@ -5,6 +5,8 @@ import {
   createRectangleLayer,
   getLayerTransformAtFrame,
   MAP_SLOT_BLOCK_FIELD_KEY,
+  MAP_SLOT_STARTERS,
+  mapSlotGeometry,
   mapSlotDerivedValues,
   mapSlotFieldErrors,
   mapSlotFunctionSource,
@@ -374,4 +376,36 @@ describe('the recipe extras on a slot', () => {
 
     expect(readMapSlotBlock(composition)!.slots[0]!.callout!.size).toEqual([300, 100]);
   });
+});
+
+describe('map slot geometry source', () => {
+  it.each(MAP_SLOT_STARTERS.map((starter) => starter.id))(
+    'computes in the Function exactly what the canvas computes for %s',
+    (id) => {
+      const composition = createProject().compositions[0]!;
+      const starter = MAP_SLOT_STARTERS.find((entry) => entry.id === id)!;
+      materializeMapSlot(composition, starter.options);
+      const fn = composition.functions![0]!;
+      expect(fn.source).not.toMatch(/__name|__defProp|_ts_/);
+      const spec = mapSlotGeometrySpecOf(fn)!;
+      const run = new Function(`return ${fn.source};`)() as (context: {
+        state: unknown;
+        data: Record<string, unknown>;
+      }) => { data: Record<string, number> };
+      const cases: Array<[number, number, number, number]> = [
+        [960, 540, 120, 90],
+        [300, 40, 400, 0],
+        [-20, 900, 0, 200],
+      ];
+      for (const [x, y, r, len] of cases) {
+        const data: Record<string, unknown> = {};
+        for (const pin of spec.pins) Object.assign(data, { [pin.x]: x, [pin.y]: y });
+        for (const ring of spec.rings) data[ring.r] = r;
+        if (spec.leader) data[spec.leader.len] = len;
+        if (spec.calloutText)
+          Object.assign(data, { [spec.calloutText.x]: x + 40, [spec.calloutText.y]: y - 200 });
+        expect(run({ state: {}, data }).data).toEqual(mapSlotGeometry(spec, data));
+      }
+    },
+  );
 });
