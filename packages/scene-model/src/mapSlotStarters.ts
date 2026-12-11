@@ -80,7 +80,7 @@ export const MAP_SLOT_STARTERS: readonly MapSlotStarter[] = [
       },
       labelFont: font(20, 'none'),
       edge: 'soft',
-      feather: 48,
+      feather: 96,
       colors: KIT,
     },
   },

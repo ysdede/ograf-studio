@@ -296,9 +296,19 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 
 const MAP_SLOT_MARGIN = 8;
 
-/** The credit strip along the box's bottom edge; its keep-out rect and layer share this pose. */
-function mapSlotCreditRect(box: MapRect): MapRect {
+/**
+ * The credit strip: along the box's bottom edge, or bottom-centre inside the opaque core of a
+ * feathered edge, where a corner would fade away. Its keep-out rect and layer share this pose.
+ */
+function mapSlotCreditRect(box: MapRect, feathered = false): MapRect {
   const [x, y, width, height] = box;
+  if (feathered)
+    return [
+      x + Math.round(width * 0.25),
+      y + Math.round(height * 0.66),
+      Math.round(width * 0.5),
+      20,
+    ];
   return [
     x + Math.round(width / 2),
     y + height - MAP_SLOT_MARGIN - 20,
@@ -687,31 +697,25 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
         actions: [{ type: 'visibility', visible: false }],
       }),
     ];
+  // The soft edge is the kit's: a blurred ellipse over 76% of the box, so the map fades to
+  // alpha on every side. `feather` is the band the server keeps names out of.
   const edge =
     edgeSoft && feather
       ? add(
           'edge',
           slotLayer(
             composition,
-            'rectangle',
+            'ellipse',
             `${name} · Edge`,
             groupId,
             'decorative',
-            pose(bx + feather / 2, by + feather / 2, bw - feather, bh - feather),
+            pose(bx + bw * 0.12, by + bh * 0.12, bw * 0.76, bh * 0.76),
           ),
         )
       : null;
   if (edge) {
-    edge.element = createRectangleElement({
-      fill: '#ffffff',
-      borderRadius: {
-        topLeft: Math.round(feather / 2),
-        topRight: Math.round(feather / 2),
-        bottomRight: Math.round(feather / 2),
-        bottomLeft: Math.round(feather / 2),
-      },
-    });
-    edge.effects = createLayerEffects({ blur: Math.max(1, Math.round(feather / 4)) });
+    edge.element = createEllipseElement({ fill: '#ffffff' });
+    edge.effects = createLayerEffects({ blur: Math.max(1, Math.round(bh * 0.052)) });
     edge.isMaskOnly = true;
     if (colors.ground !== 'transparent')
       ground.mask = { sourceLayerId: edge.id, mode: 'alpha', inverted: false };
@@ -1160,7 +1164,11 @@ export function materializeMapSlot(
   const colors: MapSlotColors = { ...MAP_SLOT_COLORS, ...options.colors };
   const slotId = freeSlotId(existingBlock, options.slotId);
   const name = options.name?.trim() || (slotId === 'main' ? 'Map' : `Map ${slotId}`);
-  const creditRect = mapSlotCreditRect(box);
+  const feather = Math.min(
+    400,
+    Math.max(0, Math.round(options.feather ?? (options.edge === 'soft' ? 32 : 0))),
+  );
+  const creditRect = mapSlotCreditRect(box, options.edge === 'soft' && feather > 0);
   // The pinned schema wants rects at least 1 px wide and at most 16 of them.
   const keepOut = [
     ...(options.keepOut ?? []),
@@ -1191,10 +1199,7 @@ export function materializeMapSlot(
       creditRect,
       edge: options.edge,
       ringLabelOptions: options.ringLabels,
-      feather: Math.min(
-        400,
-        Math.max(0, Math.round(options.feather ?? (options.edge === 'soft' ? 32 : 0))),
-      ),
+      feather,
     },
     options.fieldPrefix,
   );
@@ -1285,10 +1290,19 @@ function mapSlotGeometryKeysOf(slot: MapSlotDeclaration): string[] {
   if (!base?.endsWith('Url')) return [];
   const prefix = base.slice(0, -'Url'.length);
   const keys: string[] = [];
+  // Ready and ring labels are operator fields the recipe adds beside the declaration.
+  keys.push(`${prefix}Ready`);
   for (let n = 1; n <= (slot.pins?.pool ?? 0); n++)
     keys.push(`${prefix}Pin${n}BoxX`, `${prefix}Pin${n}BoxY`);
   for (let n = 1; n <= (slot.rings?.pool ?? 0); n++)
-    keys.push(`${prefix}Ring${n}X`, `${prefix}Ring${n}Y`, `${prefix}Ring${n}D`);
+    keys.push(
+      `${prefix}Ring${n}X`,
+      `${prefix}Ring${n}Y`,
+      `${prefix}Ring${n}D`,
+      `${prefix}Ring${n}Label`,
+      `${prefix}Ring${n}LabelX`,
+      `${prefix}Ring${n}LabelY`,
+    );
   if (slot.callout)
     keys.push(
       `${prefix}LeaderX`,
@@ -1297,6 +1311,10 @@ function mapSlotGeometryKeysOf(slot: MapSlotDeclaration): string[] {
       `${prefix}LeaderOn`,
       `${prefix}PlaceX`,
       `${prefix}PlaceY`,
+      `${prefix}SubX`,
+      `${prefix}SubY`,
+      `${prefix}KickerX`,
+      `${prefix}KickerY`,
     );
   return keys;
 }
@@ -1338,14 +1356,23 @@ function mapSlotFieldOwnership(
       }
     }
   }
-  // The place text is bound to its field but is not itself part of the declaration.
+  // Operator text (place, sub-label, kicker) is bound to its field but is not part of the
+  // declaration. The slot took the bare key when it was free, otherwise `<prefix>Key`; own the
+  // one its layers bind, so a field the user already had stays.
   const keyById = new Map(composition.dataFields.map((field) => [field.id, field.key]));
-  for (const layer of layers) {
-    if (layer.semantics.role !== 'headline') continue;
-    for (const binding of layer.bindings) {
-      const fieldKey = keyById.get(binding.fieldId);
-      if (fieldKey) keys.add(fieldKey);
-    }
+  const bound = new Set(
+    layers.flatMap((layer) => layer.bindings.map((binding) => keyById.get(binding.fieldId) ?? '')),
+  );
+  const base = slot.layers?.base;
+  const prefix = base?.endsWith('Url') ? base.slice(0, -'Url'.length) : '';
+  for (const [plain, suffix] of [
+    ['place', 'Place'],
+    ['sub', 'Sub'],
+    ['kicker', 'Kicker'],
+  ] as const) {
+    const prefixed = `${prefix}${suffix}`;
+    if (bound.has(prefixed)) keys.add(prefixed);
+    else if (bound.has(plain)) keys.add(plain);
   }
   return { keys, ids };
 }
@@ -1472,7 +1499,10 @@ export function updateMapSlot(composition: Composition, slotId: string): void {
   const keyById = new Map(composition.dataFields.map((field) => [field.id, field.key]));
   const nth = (pattern: string, n: number) => pattern.replace('{n}', String(n));
 
-  const plate = layers.find((layer) => layer.semantics.role === 'container');
+  // The plate is the layer bound to the callout's x; the kicker chip has the same role.
+  const plate = slot.callout
+    ? mapSlotLayerWithBinding(layers, keyById, slot.callout.fields.x)
+    : undefined;
   const platePose = plate ? getLayerTransformAtFrame(plate, 0) : null;
   // Pin layers bind the derived box keys and their own on/off key, never the fill centre fields.
   const pinLayer = (n: number) =>
@@ -1497,11 +1527,13 @@ export function updateMapSlot(composition: Composition, slotId: string): void {
   const creditLayer = slot.fields?.attribution
     ? mapSlotLayerWithBinding(layers, keyById, slot.fields.attribution)
     : undefined;
-  const creditRect = mapSlotCreditRect(box);
+  // A mask-only layer in the slot is the soft edge: the credit then sits inside its opaque core.
+  const softEdge = layers.some((layer) => layer.isMaskOnly);
+  const creditRect = mapSlotCreditRect(box, softEdge);
   const credit = Boolean(slot.fields?.attribution);
 
   // ---- commit ----
-  const oldCreditRect = mapSlotCreditRect(slot.box);
+  const oldCreditRect = mapSlotCreditRect(slot.box, softEdge);
   slot.box = box;
   if (slot.pins && radius !== undefined) slot.pins.radius = radius;
   if (slot.callout && platePose)

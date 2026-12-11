@@ -262,3 +262,116 @@ describe('map slot field-name clashes', () => {
     }
   });
 });
+
+describe('the recipe extras on a slot', () => {
+  type Composition = ReturnType<typeof createProject>['compositions'][number];
+  const kit: MapSlotOptions = {
+    ...options,
+    box: [96, 600, 640, 420],
+    pins: 1,
+    labels: 5,
+    rings: 2,
+    callout: {
+      size: [280, 104],
+      maxLeader: 160,
+      kicker: { size: [120, 28], text: 'BREAKING' },
+      sub: true,
+    },
+    ringLabels: ['10 KM', '20 KM'],
+    edge: 'soft',
+    feather: 96,
+  };
+  const layerOf = (
+    composition: Composition,
+    made: ReturnType<typeof materializeMapSlot>,
+    role: string,
+  ) => composition.layers.find((layer) => layer.id === made.layers[role])!;
+  const expectPose = (layer: Layer, x: number, y: number, width: number, height: number) => {
+    const pose = poseAt(layer);
+    expect(pose.x).toBeCloseTo(x, 0);
+    expect(pose.y).toBeCloseTo(y, 0);
+    expect(pose.width).toBeCloseTo(width, 0);
+    expect(pose.height).toBeCloseTo(height, 0);
+  };
+
+  it('removes the ready, ring label, sub-label and kicker fields with the slot', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    materializeMapSlot(composition, kit);
+    const keys = () => composition.dataFields.map((field) => field.key);
+    expect(keys()).toEqual(
+      expect.arrayContaining(['mapReady', 'mapRing1Label', 'mapRing2Label', 'sub', 'kicker']),
+    );
+    expect(
+      composition.dataFields.find((field) => field.key === 'mapRing1Label')?.defaultValue,
+    ).toBe('10 KM');
+
+    removeMapSlot(composition, 'main');
+
+    for (const key of [
+      'mapReady',
+      'mapRing1Label',
+      'mapRing1LabelX',
+      'mapRing2Label',
+      'sub',
+      'mapSubY',
+      'kicker',
+      'mapKickerX',
+    ])
+      expect(keys()).not.toContain(key);
+  });
+
+  it('leaves a sub-label field the user already had', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const userSub = createFieldDefinition('text', {
+      key: 'sub',
+      label: 'Sub',
+      defaultValue: 'Mine',
+    });
+    composition.dataFields.push(userSub);
+    materializeMapSlot(composition, kit);
+    expect(composition.dataFields.some((field) => field.key === 'mapSub')).toBe(true);
+
+    removeMapSlot(composition, 'main');
+
+    expect(composition.dataFields.find((field) => field.id === userSub.id)).toEqual(userSub);
+    expect(composition.dataFields.some((field) => field.key === 'mapSub')).toBe(false);
+  });
+
+  it('masks a soft-edged slot with a blurred ellipse and keeps the credit inside it', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const made = materializeMapSlot(composition, kit);
+    const edge = layerOf(composition, made, 'edge');
+    const ground = layerOf(composition, made, 'ground');
+    const credit = layerOf(composition, made, 'credit');
+    const slot = readMapSlotBlock(composition)!.slots[0]!;
+
+    expect(edge.element.type).toBe('ellipse');
+    expect(edge.isMaskOnly).toBe(true);
+    expectPose(edge, 173, 650, 486, 319);
+    expect(edge.effects.blur).toBe(22);
+    expect(ground.mask).toEqual({ sourceLayerId: edge.id, mode: 'alpha', inverted: false });
+    expectPose(credit, 256, 877, 320, 20);
+    expect(slot.feather).toBe(96);
+    expect(slot.keepOut).toContainEqual([256, 877, 320, 20]);
+
+    poseLayer(ground, { x: 200, y: 500, width: 640, height: 420 });
+    updateMapSlot(composition, made.slotId);
+    expectPose(credit, 360, 777, 320, 20);
+    expect(readMapSlotBlock(composition)!.slots[0]!.keepOut).toContainEqual([360, 777, 320, 20]);
+  });
+
+  it('takes the callout size from the plate, not from the kicker chip', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const made = materializeMapSlot(composition, kit);
+    poseLayer(layerOf(composition, made, 'callout'), { width: 300, height: 100 });
+    poseLayer(layerOf(composition, made, 'kicker'), { width: 400, height: 80 });
+
+    updateMapSlot(composition, made.slotId);
+
+    expect(readMapSlotBlock(composition)!.slots[0]!.callout!.size).toEqual([300, 100]);
+  });
+});
