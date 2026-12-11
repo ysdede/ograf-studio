@@ -12,6 +12,7 @@ import {
   mapSlotGeometry,
   mapSlotGeometrySpecOf,
   materializeMapSlot,
+  migrateProject,
   readMapSlotBlock,
   type Composition,
   type MapSlotOptions,
@@ -97,6 +98,18 @@ describe('map slot authoring', () => {
     // Function-written geometry stays inside the template.
     expect(properties.mapPin1BoxX).toBeUndefined();
     expect(properties.mapLeaderW).toBeUndefined();
+  });
+
+  it('survives a save and reopen: same manifest, same geometry Function', () => {
+    const { project, composition } = slotProject();
+    const reopened = migrateProject(JSON.parse(JSON.stringify(project)) as typeof project);
+    const again = reopened.compositions[0]!;
+    expect(manifestOf(reopened, again)).toEqual(manifestOf(project, composition));
+    expect(again.functions).toEqual(composition.functions);
+    expect(mapSlotGeometrySpecOf(again.functions![0]!)).toEqual(
+      mapSlotGeometrySpecOf(composition.functions![0]!),
+    );
+    expect(mapSlotFieldErrors(again, readMapSlotBlock(again)!)).toEqual([]);
   });
 
   it('binds pictures, pools and the callout to the declared fields', () => {

@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
 const STORAGE_KEY = 'ograf-studio:map-server:v1';
-export const DEFAULT_MAP_SERVER = 'http://127.0.0.1:7681';
+/** The shared map server for templates (Linux host zdaidev); the Server field overrides it. */
+export const DEFAULT_MAP_SERVER = 'http://zdaidev.local:7681';
 
 export interface MapServerProblem {
   status: number;
