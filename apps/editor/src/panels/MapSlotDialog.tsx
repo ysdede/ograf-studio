@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MapRect, MapSlotOptions } from '@ograf-editor/scene-model';
+import {
+  MAP_SLOT_STARTERS,
+  type MapRect,
+  type MapSlotColors,
+  type MapSlotOptions,
+} from '@ograf-editor/scene-model';
 import { useEditorWindow } from '../layout/EditorWindow';
 import { useMovableDialog } from '../components/useMovableDialog';
-import { mapServer, type MapFont, type MapLook } from '../state/mapServer';
+import { lookCoverage, mapServer, type MapFont, type MapLook } from '../state/mapServer';
 import { measureMapSlotAdvances } from '../state/mapSlotFont';
 import './MapSlot.css';
 
@@ -47,6 +52,9 @@ export function MapSlotDialog({
   const [size, setSize] = useState('20');
   const [tracking, setTracking] = useState('0.03');
   const [caps, setCaps] = useState(false);
+  const [starter, setStarter] = useState('');
+  const [colors, setColors] = useState<Partial<MapSlotColors> | undefined>(undefined);
+  const [streetAreas, setStreetAreas] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -64,6 +72,10 @@ export function MapSlotDialog({
       .then((list) => live && setLooks(list))
       .catch(() => live && setLooks([]));
     mapServer
+      .streetAreas()
+      .then((list) => live && setStreetAreas(list))
+      .catch(() => undefined);
+    mapServer
       .fonts()
       .then((list) => live && setFonts(list))
       .catch(() => undefined);
@@ -71,6 +83,36 @@ export function MapSlotDialog({
       live = false;
     };
   }, []);
+
+  const applyStarter = (id: string) => {
+    setStarter(id);
+    const chosen = MAP_SLOT_STARTERS.find((entry) => entry.id === id);
+    if (!chosen) {
+      setColors(undefined);
+      return;
+    }
+    const o = chosen.options;
+    setBox(o.box.map(String));
+    setOverscan(String(o.overscan ?? 1));
+    setChosenLooks([...(o.looks ?? [])]);
+    setWide(Boolean(o.pictures?.wide));
+    setRegions(Boolean(o.pictures?.regions));
+    setRoutes(Boolean(o.pictures?.routes));
+    setPins(String(o.pins ?? 1));
+    setLabels(String(o.labels ?? 6));
+    setRings(String(o.rings ?? 0));
+    setCallout(Boolean(o.callout));
+    if (o.callout) setCalloutSize(o.callout.size.map(String));
+    if (o.labelFont) {
+      setFamily(o.labelFont.family);
+      setWeight(String(o.labelFont.weight));
+      setSize(String(o.labelFont.size));
+      setTracking(String(o.labelFont.trackingEm ?? 0));
+      setCaps(o.labelFont.casing === 'upper');
+    }
+    setColors(o.colors);
+  };
+  const chosenStarter = MAP_SLOT_STARTERS.find((entry) => entry.id === starter);
 
   const create = async () => {
     setError('');
@@ -86,9 +128,14 @@ export function MapSlotDialog({
         return;
       }
       onCreate({
+        ...(chosenStarter ? { name: 'Map', feather: chosenStarter.options.feather } : {}),
+        ...(colors ? { colors } : {}),
         box: box.map((value, index) => num(value, defaults.box[index]!)) as MapRect,
         overscan: num(overscan, 1),
-        looks: chosenLooks,
+        // Only looks this server offers; the first is the slot's default.
+        looks: looks
+          ? chosenLooks.filter((id) => looks.some((look) => look.id === id))
+          : chosenLooks,
         pictures: { wide, regions, routes },
         pins: num(pins, 1),
         labels: num(labels, 6),
@@ -143,6 +190,19 @@ export function MapSlotDialog({
         </button>
       </header>
       <div className="map-slot-dialog-grid">
+        <span>Start</span>
+        <select
+          aria-label="Start"
+          value={starter}
+          onChange={(event) => applyStarter(event.target.value)}
+        >
+          <option value="">Blank</option>
+          {MAP_SLOT_STARTERS.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.name}
+            </option>
+          ))}
+        </select>
         <span>Box</span>
         <div className="map-slot-dialog-quad">
           {['X', 'Y', 'Width', 'Height'].map((label, index) =>
@@ -154,9 +214,9 @@ export function MapSlotDialog({
         <span>Overscan</span>
         {numberInput('Overscan', overscan, setOverscan, '0.05')}
         <span>Looks</span>
-        <div className="map-slot-dialog-checks">
+        <div className="map-slot-dialog-looks" role="group" aria-label="Looks">
           {(looks ?? []).map((look) => (
-            <label key={look.id} title={look.title}>
+            <label key={look.id}>
               <input
                 type="checkbox"
                 checked={chosenLooks.includes(look.id)}
@@ -168,7 +228,12 @@ export function MapSlotDialog({
                   )
                 }
               />
-              {look.id}
+              <span className="map-slot-look-id">
+                {look.id}
+                {chosenLooks[0] === look.id ? <em> · default</em> : null}
+              </span>
+              <span className="map-slot-look-title">{look.title ?? ''}</span>
+              <span className="map-slot-look-area">{lookCoverage(look, streetAreas)}</span>
             </label>
           ))}
           {looks === null ? '…' : looks.length === 0 ? 'Server default' : null}

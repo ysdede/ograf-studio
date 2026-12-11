@@ -6,11 +6,13 @@ import { describe, expect, it } from 'vitest';
 import {
   createProject,
   MAP_SLOT_BLOCK_FIELD_KEY,
+  MAP_SLOT_STARTERS,
   mapSlotDerivedValues,
   mapSlotFieldErrors,
   mapSlotFunctionSource,
   mapSlotGeometry,
   mapSlotGeometrySpecOf,
+  mapSlotReadyKey,
   materializeMapSlot,
   migrateProject,
   readMapSlotBlock,
@@ -220,5 +222,59 @@ describe('map slot authoring', () => {
       'map2Place',
       'place',
     ]);
+  });
+});
+
+describe('map slot starters and the ready gate', () => {
+  it.each(MAP_SLOT_STARTERS.map((starter) => [starter.id, starter] as const))(
+    '%s builds a valid, exportable slot',
+    (_id, starter) => {
+      const project = createProject();
+      const composition = project.compositions[0]!;
+      materializeMapSlot(composition, { name: 'Map', ...starter.options });
+      const block = readMapSlotBlock(composition)!;
+      expect(validateBlock(block), JSON.stringify(validateBlock.errors)).toBe(true);
+      expect(mapSlotFieldErrors(composition, block)).toEqual([]);
+      expect(block.slots[0]!.looks).toEqual(starter.options.looks);
+      expect(validateManifest(manifestOf(project, composition))).toEqual({
+        valid: true,
+        errors: [],
+      });
+      const ground = composition.layers.find((layer) => layer.name === 'Map · Ground')!;
+      if (starter.options.colors?.ground)
+        expect(ground.element).toMatchObject({ fill: starter.options.colors.ground });
+    },
+  );
+
+  it('hides the slot until a prepared fill sets mapReady to 1', () => {
+    const { project, composition, made } = slotProject();
+    const slot = readMapSlotBlock(composition)!.slots[0]!;
+    expect(mapSlotReadyKey(composition, slot)).toBe('mapReady');
+    const ready = composition.dataFields.find((field) => field.key === 'mapReady')!;
+    expect(ready.defaultValue).toBe(0);
+    const ground = composition.layers.find((layer) => layer.id === made.layers.ground)!;
+    expect(ground.visualRules).toHaveLength(1);
+    expect(ground.visualRules[0]).toMatchObject({
+      fieldId: ready.id,
+      operator: 'not-equals',
+      value: 1,
+      hostGroupId: ground.groupId,
+      actions: [{ type: 'visibility', visible: false }],
+    });
+    // The operator sees it (Lino sets it by hand); desks set it from the fill's prepared.
+    const properties = manifestOf(project, composition).schema!.properties as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(properties.mapReady).toMatchObject({ type: 'number', default: 0 });
+    expect(properties.mapReady!.hidden).toBeUndefined();
+  });
+
+  it('leaves the gate out on request', () => {
+    const composition = createProject().compositions[0]!;
+    const made = materializeMapSlot(composition, { ...options, readyGate: false });
+    expect(mapSlotReadyKey(composition, readMapSlotBlock(composition)!.slots[0]!)).toBeNull();
+    const ground = composition.layers.find((layer) => layer.id === made.layers.ground)!;
+    expect(ground.visualRules).toEqual([]);
   });
 });

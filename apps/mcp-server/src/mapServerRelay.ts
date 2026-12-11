@@ -19,6 +19,7 @@ export const DEFAULT_MAP_SERVER = 'http://zdaidev.local:7681';
 const ROUTES: Record<string, { method: 'GET' | 'POST'; path: string }> = {
   health: { method: 'GET', path: '/v1/health' },
   looks: { method: 'GET', path: '/v1/looks' },
+  collections: { method: 'GET', path: '/v1/collections' },
   fonts: { method: 'GET', path: '/v1/ograf/fonts' },
   templates: { method: 'GET', path: '/v1/ograf/templates' },
   'validate-slot': { method: 'POST', path: '/v1/ograf/validate-slot' },

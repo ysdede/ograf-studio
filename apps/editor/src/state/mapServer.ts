@@ -155,6 +155,14 @@ export interface MapLook {
   title?: string;
   /** A look that fixes its own window projection; the server refuses it in a slot. */
   view?: unknown;
+  /** `natural-earth` draws the whole world; the others need street tiles. */
+  fields?: { renderer?: string };
+}
+
+/** Where a look can draw: Natural Earth everywhere, street looks only where the server has tiles. */
+export function lookCoverage(look: MapLook, streetAreas: readonly string[]): string {
+  if (look.fields?.renderer === 'natural-earth') return 'World · Natural Earth';
+  return streetAreas.length ? streetAreas.join(' · ') : 'Street tiles';
 }
 export interface MapFont {
   id: string;
@@ -201,6 +209,28 @@ export const mapServer = {
     call<{ looks: MapLook[] }>('looks').then((body) =>
       (body.looks ?? []).filter((look) => !look.view),
     ),
+  /**
+   * Areas with street tiles, one name per area ("london-wide" folds into "london"). A set that
+   * covers the globe is named with its deepest zoom, as it only serves country-scale pictures.
+   */
+  streetAreas: () =>
+    call<{
+      collections?: Array<{
+        id: string;
+        maxzoom?: number;
+        extent?: { spatial?: { bbox?: number[][] } };
+      }>;
+    }>('collections').then((body) => [
+      ...new Set(
+        (body.collections ?? []).map((set) => {
+          const box = set.extent?.spatial?.bbox?.[0];
+          const global = box && box[2]! - box[0]! >= 359;
+          return global && set.maxzoom !== undefined
+            ? `${set.id} ≤ z${set.maxzoom}`
+            : set.id.replace(/-wide$/, '');
+        }),
+      ),
+    ]),
   fonts: () => call<{ fonts: MapFont[] }>('fonts').then((body) => body.fonts ?? []),
   validateSlot: (manifest: unknown) =>
     call<ValidateSlotResult>('validate-slot', { json: manifest }),

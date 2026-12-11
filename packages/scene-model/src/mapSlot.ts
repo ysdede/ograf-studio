@@ -18,6 +18,7 @@ import {
 import { createId } from './id';
 import { buildLayerMotionKeyframes } from './motionPresets';
 import { MAX_LOGIC_FUNCTIONS } from './logicFunctions';
+import { createLayerVisualRule } from './visualRules';
 import type {
   Composition,
   FieldDefinition,
@@ -76,6 +77,13 @@ export interface MapSlotOptions {
   credit?: boolean;
   feather?: number;
   keepOut?: MapRect[];
+  /** Colours of the generated layers; `ground: 'transparent'` leaves the map over the picture behind. */
+  colors?: Partial<MapSlotColors>;
+  /**
+   * Adds `mapReady` (0 by default): the slot stays hidden until a prepared fill sets it to 1, so an
+   * unfilled or failed map never goes to air. Map desks set it from the fill's `prepared`.
+   */
+  readyGate?: boolean;
 }
 
 /** The x-broadcast-map v1 slot object (schemas/x-broadcast-map.v1.schema.json). */
@@ -215,7 +223,19 @@ const DEFAULT_FONT: MapSlotLabelFont = {
   id: 'barlow-condensed-extrabold',
 };
 
-const COLORS = {
+export interface MapSlotColors {
+  ground: string;
+  pin: string;
+  pinRing: string;
+  ring: string;
+  label: string;
+  leader: string;
+  plate: string;
+  plateText: string;
+  credit: string;
+}
+
+export const MAP_SLOT_COLORS: MapSlotColors = {
   ground: '#1f2a36',
   pin: '#e8483b',
   pinRing: '#ffffff',
@@ -307,6 +327,8 @@ interface MapSlotBuildInput {
   keepOut: MapRect[];
   creditRect: MapRect;
   feather: number | undefined;
+  colors: MapSlotColors;
+  readyGate: boolean;
 }
 
 interface BuiltMapSlot {
@@ -340,6 +362,8 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     font,
     pictures,
     callout,
+    colors,
+    readyGate,
     credit,
     keepOut,
     creditRect,
@@ -452,6 +476,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     by + 8 + ((n - 1) % labelRows) * labelStep,
   ];
   // ---- fields: fill outputs, hidden from the operator; defaults are "nothing filled" ----
+  if (readyGate) addField(key('Ready'), `${name} ready`, 'number', 0);
   fill(key('Url'), `${name} picture`, 'text', '');
   if (pictures.wide) fill(key('WideUrl'), `${name} wide picture`, 'text', '');
   if (pictures.regions) fill(key('RegionsUrl'), `${name} regions`, 'text', '');
@@ -560,8 +585,19 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     'ground',
     slotLayer(composition, 'rectangle', `${name} · Ground`, groupId, 'background', pose(...box)),
   );
-  ground.element = createRectangleElement({ fill: COLORS.ground });
+  ground.element = createRectangleElement({ fill: colors.ground });
   ground.clipChildren = true;
+  if (readyGate)
+    ground.visualRules = [
+      createLayerVisualRule({
+        name: `${name} waits for its fill`,
+        hostGroupId: groupId,
+        fieldId: fieldIds[key('Ready')]!,
+        operator: 'not-equals',
+        value: 1,
+        actions: [{ type: 'visibility', visible: false }],
+      }),
+    ];
   const pw = Math.round(bw * overscan);
   const ph = Math.round(bh * overscan);
   const picturePose = pose(bx + bw / 2 - pw / 2, by + bh / 2 - ph / 2, pw, ph);
@@ -593,7 +629,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     );
     layer.element = createEllipseElement({
       fill: 'transparent',
-      strokeColor: COLORS.ring,
+      strokeColor: colors.ring,
       strokeWidth: 2,
     });
     layer.parentId = ground.id;
@@ -620,7 +656,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
         }),
       ),
     );
-    leader.element = createRectangleElement({ fill: COLORS.leader });
+    leader.element = createRectangleElement({ fill: colors.leader });
     leader.bindings = [
       bind(spec.leader.x, 'layer.x'),
       bind(spec.leader.y, 'layer.y'),
@@ -643,8 +679,8 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
       ),
     );
     layer.element = createEllipseElement({
-      fill: COLORS.pin,
-      strokeColor: COLORS.pinRing,
+      fill: colors.pin,
+      strokeColor: colors.pinRing,
       strokeWidth: 3,
     });
     layer.bindings = [
@@ -668,7 +704,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     );
     layer.element = createTextElement({
       content: '',
-      color: COLORS.label,
+      color: colors.label,
       fontFamily: font.family,
       fontWeight: font.weight,
       fontSize: font.size,
@@ -702,7 +738,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     );
     layer.element = createTextElement({
       content: '',
-      color: COLORS.credit,
+      color: colors.credit,
       fontFamily: font.family,
       fontWeight: 500,
       fontSize: 13,
@@ -726,7 +762,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
         pose(plate.x, plate.y, plate.w, plate.h),
       ),
     );
-    plateLayer.element = createRectangleElement({ fill: COLORS.plate });
+    plateLayer.element = createRectangleElement({ fill: colors.plate });
     plateLayer.bindings = [
       bind(key('CalloutX'), 'layer.x'),
       bind(key('CalloutY'), 'layer.y'),
@@ -746,7 +782,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     );
     text.element = createTextElement({
       content: 'Place',
-      color: COLORS.plateText,
+      color: colors.plateText,
       fontFamily: font.family,
       fontWeight: font.weight,
       fontSize: Math.max(12, Math.min(48, Math.round((plate.h - 2 * pad) * 0.6))),
@@ -869,6 +905,7 @@ export function materializeMapSlot(
   const pictures = { wide: false, regions: false, routes: false, ...options.pictures };
   const callout = options.callout ?? null;
   const credit = options.credit !== false;
+  const colors: MapSlotColors = { ...MAP_SLOT_COLORS, ...options.colors };
   const slotId = freeSlotId(existingBlock, options.slotId);
   const name = options.name?.trim() || (slotId === 'main' ? 'Map' : `Map ${slotId}`);
   const creditRect = mapSlotCreditRect(box);
@@ -895,6 +932,8 @@ export function materializeMapSlot(
       pictures,
       callout,
       credit,
+      colors,
+      readyGate: options.readyGate !== false,
       looks: options.looks,
       keepOut,
       creditRect,
@@ -1364,4 +1403,10 @@ export function mapSlotFieldErrors(composition: Composition, block: MapSlotBlock
 export function mapSlotIdOfLayer(layer: Pick<Layer, 'semantics'>): string | null {
   const tag = layer.semantics.tags.find((entry) => entry.startsWith(MAP_SLOT_TAG));
   return tag ? tag.slice(MAP_SLOT_TAG.length) : null;
+}
+
+/** The slot's readiness field (`mapReady` for the first slot), when the template has one. */
+export function mapSlotReadyKey(composition: Composition, slot: MapSlotDeclaration): string | null {
+  const key = slot.layers?.base?.replace(/Url$/, 'Ready');
+  return key && composition.dataFields.some((field) => field.key === key) ? key : null;
 }
