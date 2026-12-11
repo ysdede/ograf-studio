@@ -3443,8 +3443,10 @@ export function createOGrafToolRecords(
             tool: 'ograf_map_server action=starters|looks|coverage|validate|fill|register',
             guide: 'ograf-authoring skill reference map-templates.md',
             contract: 'x-broadcast-map v1, declared in the hidden object field mapSlot',
-            starters: 'add_map_slot starter=<id> (ograf_map_server action=starters); other keys override the starter',
-            update: 'After moving or resizing the map, plate or pins, run update_map_slot so the declaration follows the layers.',
+            starters:
+              'add_map_slot starter=<id> (ograf_map_server action=starters); other keys override the starter',
+            update:
+              'After moving or resizing the map, plate or pins, run update_map_slot so the declaration follows the layers.',
             export: 'The slot geometry Function makes the template real-time only.',
           },
           gradient:

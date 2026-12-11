@@ -27,23 +27,23 @@ data and the graphic shows it with `updateAction`. Studio's map server is set by
 
 ## Starters
 
-| Id | For |
-|---|---|
-| `incident-fs` | Full-screen incident map: 10, 20 and 30 km rings with labels, BREAKING kicker, place and sub-label on a blue plate |
-| `incident-inset` | Frameless inset over picture, edges fade to alpha |
-| `region-map` | Country or region map for weather and elections |
-| `outline-over-video` | Coast and borders over video, transparent ground |
+| Id                   | For                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `incident-fs`        | Full-screen incident map: 10, 20 and 30 km rings with labels, BREAKING kicker, place and sub-label on a blue plate |
+| `incident-inset`     | Frameless inset over picture, edges fade to alpha                                                                  |
+| `region-map`         | Country or region map for weather and elections                                                                    |
+| `outline-over-video` | Coast and borders over video, transparent ground                                                                   |
 
 ## Looks
 
-| Look | Map | Works where |
-|---|---|---|
-| `weather-map/basemap` | Light street map without names (the template draws names) | Street tiles |
-| `street/dark-basemap` | Dark street map without names | Street tiles |
-| `weather-map/natural` | Green land, relief, rivers; sea transparent | Everywhere, country scale |
-| `weather-map/silhouette` | Dark land, white coast, borders | Everywhere |
-| `weather-map/outline` | Coast and borders only, over video | Everywhere |
-| `weather-map/dots` | Land as a dot grid | Everywhere |
+| Look                     | Map                                                       | Works where               |
+| ------------------------ | --------------------------------------------------------- | ------------------------- |
+| `weather-map/basemap`    | Light street map without names (the template draws names) | Street tiles              |
+| `street/dark-basemap`    | Dark street map without names                             | Street tiles              |
+| `weather-map/natural`    | Green land, relief, rivers; sea transparent               | Everywhere, country scale |
+| `weather-map/silhouette` | Dark land, white coast, borders                           | Everywhere                |
+| `weather-map/outline`    | Coast and borders only, over video                        | Everywhere                |
+| `weather-map/dots`       | Land as a dot grid                                        | Everywhere                |
 
 `locator/street` and `street/dark` burn names into the picture; a slot that draws its own names
 shows them twice. A Natural Earth look on a close picture uses its street counterpart, and a street
@@ -51,12 +51,12 @@ look where no tiles exist uses Natural Earth; both say so in `warnings`.
 
 ## Fields
 
-| Role | Fields | Operator |
-|---|---|---|
-| Place, sub-label, kicker | `place`, `sub`, `kicker` (empty hides the chip) | yes |
-| Ring labels | `mapRing{n}Label` ("10 KM"...) | yes |
-| Ready | `mapReady`: 0 hides the slot; set 1 only after a fill answered `prepared: true` | yes |
-| Pictures, pins, names, rings, callout, credit | `mapUrl`, `mapPin1X`... | GDD `hidden` |
+| Role                                          | Fields                                                                          | Operator     |
+| --------------------------------------------- | ------------------------------------------------------------------------------- | ------------ |
+| Place, sub-label, kicker                      | `place`, `sub`, `kicker` (empty hides the chip)                                 | yes          |
+| Ring labels                                   | `mapRing{n}Label` ("10 KM"...)                                                  | yes          |
+| Ready                                         | `mapReady`: 0 hides the slot; set 1 only after a fill answered `prepared: true` | yes          |
+| Pictures, pins, names, rings, callout, credit | `mapUrl`, `mapPin1X`...                                                         | GDD `hidden` |
 
 The map server writes every hidden field. Reality Hub's operator form still shows them; `hidden`
 only keeps them out of item labels. Never mark them read-only: the form's writes would fail.
