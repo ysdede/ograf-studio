@@ -23,6 +23,14 @@ export function fieldExposedToOgraf(field: FieldDefinition): boolean {
   );
 }
 
+/**
+ * Studio's own operator forms show this field. GDD `hidden` (operatorHidden) fields stay in the
+ * schema and in take/update data; only the form leaves them out.
+ */
+export function fieldShownToOperator(field: FieldDefinition): boolean {
+  return fieldExposedToOgraf(field) && field.operatorHidden !== true;
+}
+
 export function valueAtSourcePath(value: unknown, sourcePath: readonly string[] = []): unknown {
   let current = value;
   for (const segment of sourcePath) {
