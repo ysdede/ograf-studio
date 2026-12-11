@@ -1,0 +1,182 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import Ajv2020 from 'ajv/dist/2020';
+import { describe, expect, it } from 'vitest';
+import {
+  createProject,
+  MAP_SLOT_BLOCK_FIELD_KEY,
+  mapSlotDerivedValues,
+  mapSlotFieldErrors,
+  mapSlotFunctionSource,
+  mapSlotGeometry,
+  mapSlotGeometrySpecOf,
+  materializeMapSlot,
+  readMapSlotBlock,
+  type Composition,
+  type MapSlotOptions,
+} from '@ograf-editor/scene-model';
+import { validateManifest } from '@ograf-editor/validation';
+import { assembleManifest } from './assembleManifest';
+import { compileDescriptor } from './compileDescriptor';
+
+const fixture = (name: string) =>
+  readFileSync(
+    fileURLToPath(new URL(`../../../fixtures/broadcast-map/${name}`, import.meta.url)),
+    'utf8',
+  );
+const pin = JSON.parse(fixture('PIN.json')) as { files: Record<string, string> };
+const ajv = new Ajv2020({ strict: false, allErrors: true });
+const validateBlock = ajv.compile(JSON.parse(fixture('x-broadcast-map.v1.schema.json')));
+
+const options: MapSlotOptions = {
+  box: [96, 626, 640, 400],
+  overscan: 1.1,
+  looks: ['weather-map/basemap'],
+  focusAnchor: [456, 776],
+  pictures: { wide: true },
+  pins: 3,
+  labels: 6,
+  rings: 2,
+  callout: { size: [362, 101], fixed: [530, 584] },
+  feather: 12,
+};
+
+function slotProject() {
+  const project = createProject();
+  const composition = project.compositions[0]!;
+  const made = materializeMapSlot(composition, options);
+  return { project, composition, made };
+}
+
+function manifestOf(project: ReturnType<typeof createProject>, composition: Composition) {
+  return assembleManifest(project, composition, compileDescriptor(composition));
+}
+
+describe('map slot authoring', () => {
+  it('pins the contract schemas it tests against', () => {
+    for (const [file, sha] of Object.entries(pin.files))
+      expect(createHash('sha256').update(fixture(file)).digest('hex'), file).toBe(sha);
+  });
+
+  it('declares a v1 block that the pinned schema accepts and every field it names', () => {
+    const { composition } = slotProject();
+    const block = readMapSlotBlock(composition)!;
+    expect(validateBlock(block), JSON.stringify(validateBlock.errors)).toBe(true);
+    expect(mapSlotFieldErrors(composition, block)).toEqual([]);
+    const slot = block.slots[0]!;
+    expect(slot).toMatchObject({
+      id: 'main',
+      box: [96, 626, 640, 400],
+      dpr: 1,
+      overscan: 1.1,
+      layers: { base: 'mapUrl', wide: 'mapWideUrl' },
+      fields: { scaleRatio: 'mapScaleRatio', attribution: 'mapCredit' },
+      pins: { pool: 3, fields: { x: 'mapPin{n}X', y: 'mapPin{n}Y', on: 'mapPin{n}On' } },
+      labels: { pool: 6, font: { id: 'barlow-condensed-extrabold', size: 20 } },
+      rings: { pool: 2 },
+      callout: { size: [362, 101], fixed: [530, 584] },
+    });
+  });
+
+  it('exports the block as the mapSlot default, valid for EBU, with fill fields hidden', () => {
+    const { project, composition } = slotProject();
+    const manifest = manifestOf(project, composition);
+    expect(validateManifest(manifest)).toEqual({ valid: true, errors: [] });
+    expect(Object.keys(manifest).filter((key) => key.startsWith('x-'))).toEqual([]);
+    const properties = manifest.schema!.properties as Record<string, Record<string, unknown>>;
+    expect(JSON.stringify(properties[MAP_SLOT_BLOCK_FIELD_KEY]!.default)).toBe(
+      JSON.stringify(readMapSlotBlock(composition)),
+    );
+    expect(properties[MAP_SLOT_BLOCK_FIELD_KEY]!.hidden).toBe(true);
+    expect(properties.mapUrl).toMatchObject({ type: 'string', default: '', hidden: true });
+    expect(properties.mapPin1X).toMatchObject({ type: 'number', default: 456, hidden: true });
+    expect(properties.mapLabel6On).toMatchObject({ type: 'number', default: 0 });
+    expect(properties.place).toMatchObject({ type: 'string', default: 'Place' });
+    expect(properties.place!.hidden).toBeUndefined();
+    // Function-written geometry stays inside the template.
+    expect(properties.mapPin1BoxX).toBeUndefined();
+    expect(properties.mapLeaderW).toBeUndefined();
+  });
+
+  it('binds pictures, pools and the callout to the declared fields', () => {
+    const { composition, made } = slotProject();
+    const keyOf = (fieldId: string) => composition.dataFields.find((f) => f.id === fieldId)?.key;
+    const layer = (role: string) => composition.layers.find((l) => l.id === made.layers[role])!;
+    const bound = (role: string) =>
+      Object.fromEntries(layer(role).bindings.map((b) => [b.targetProperty, keyOf(b.fieldId)]));
+    expect(bound('picture')).toEqual({ src: 'mapUrl' });
+    expect(bound('widePicture')).toEqual({ src: 'mapWideUrl' });
+    expect(layer('picture').keyframes[0]!.transform).toMatchObject({
+      x: 64,
+      y: 606,
+      width: 704,
+      height: 440,
+    });
+    expect(bound('label4')).toEqual({
+      content: 'mapLabel4Text',
+      'layer.x': 'mapLabel4X',
+      'layer.y': 'mapLabel4Y',
+      'layer.opacity': 'mapLabel4On',
+    });
+    expect(bound('pin2')).toMatchObject({ 'layer.opacity': 'mapPin2On', 'layer.x': 'mapPin2BoxX' });
+    expect(bound('leader')).toMatchObject({ 'layer.rotation': 'mapLeaderAngle' });
+    expect(layer('picture').parentId).toBe(made.layers.ground);
+    expect(layer('ground').clipChildren).toBe(true);
+  });
+
+  it('runs the same geometry in the exported Function and on the canvas', () => {
+    const { composition } = slotProject();
+    const fn = composition.functions!.at(-1)!;
+    const spec = mapSlotGeometrySpecOf(fn)!;
+    expect(fn.source).toBe(mapSlotFunctionSource(spec));
+    const data = {
+      mapPin1X: 456,
+      mapPin1Y: 776,
+      mapPin2X: 300.5,
+      mapPin2Y: 700,
+      mapRing1R: 182.9,
+      mapLeaderLen: 118.6,
+      mapCalloutX: 530,
+      mapCalloutY: 584,
+    };
+    const run = new Function(`return ${fn.source}`)() as (context: {
+      state: unknown;
+      data: Record<string, unknown>;
+    }) => { data: Record<string, number> };
+    const exported = run({ state: fn.initialState, data }).data;
+    expect(exported).toEqual(mapSlotGeometry(spec, data));
+    expect(exported).toMatchObject({
+      mapPin1BoxX: 447,
+      mapPin2BoxY: 691,
+      mapRing1X: 456 - 182.9,
+      mapRing1D: 365.8,
+      mapLeaderW: 127.6,
+      mapLeaderOn: 1,
+      mapPlaceX: 546,
+    });
+    const byId = mapSlotDerivedValues(composition, data);
+    expect(byId[fn.outputs.mapLeaderW!]).toBe(127.6);
+    expect(Object.keys(byId).sort()).toEqual(Object.values(fn.outputs).sort());
+  });
+
+  it('adds a second slot to the same block with its own fields', () => {
+    const { composition } = slotProject();
+    materializeMapSlot(composition, {
+      box: [1100, 200, 600, 400],
+      labels: 2,
+      callout: { size: [240, 64] },
+    });
+    const block = readMapSlotBlock(composition)!;
+    expect(block.slots.map((slot) => slot.id)).toEqual(['main', 'main2']);
+    expect(block.slots[1]!.layers).toEqual({ base: 'map2Url' });
+    expect(validateBlock(block)).toBe(true);
+    expect(mapSlotFieldErrors(composition, block)).toEqual([]);
+    expect(composition.dataFields.filter((f) => f.key.startsWith('mapSlot'))).toHaveLength(1);
+    const keys = composition.dataFields.map((f) => f.key);
+    expect(keys.filter((k) => /^(place|map2Place)$/.test(k)).sort()).toEqual([
+      'map2Place',
+      'place',
+    ]);
+  });
+});

@@ -4,6 +4,7 @@ import {
   supportsTextAnimatorColor,
   textAnimationCarriesUpdate,
 } from '@ograf-editor/scene-model';
+import { mapSlotIdOfLayer } from '@ograf-editor/scene-model';
 import { canvasFrame, useCanvasViewStore } from '../state/canvasViewStore';
 import { FontLibraryDialog } from './FontLibraryDialog';
 import { FrameDurationControl } from './FrameDurationControl';
@@ -138,6 +139,7 @@ import { audioFileImportError } from './mediaFileImport';
 import { TextAnimationEditor } from './TextAnimationEditor';
 import { ClockTimerEditor } from './ClockTimerEditor';
 import { TickerEditor } from './TickerEditor';
+import { MapSlotSection } from './MapSlotSection';
 import { ChartEditor } from './ChartEditor';
 import './InspectorPanel.css';
 
@@ -1349,6 +1351,9 @@ export function InspectorPanel() {
             </button>
           </p>
         )}
+        {mapSlotIdOfLayer(layer) ? (
+          <MapSlotSection composition={composition} slotId={mapSlotIdOfLayer(layer)!} />
+        ) : null}
         <CollapsibleSection
           sectionId="properties.transform"
           title={

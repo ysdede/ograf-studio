@@ -105,6 +105,8 @@ export interface JSONSchemaProperty {
   maximum?: number;
   pattern?: string;
   multipleOf?: number;
+  /** GDD: leave the field out of operator forms and labels. */
+  hidden?: boolean;
   /** Authoring ownership preserved when recovering an editable shader from its package. */
   v_ografShaderParameter?: FieldDefinition['generatedShaderParameter'];
 }
@@ -205,6 +207,7 @@ function propertyFor(field: FieldDefinition): JSONSchemaProperty {
     gddType: gddTypeFor(field.type),
   };
   if (field.description.trim()) property.description = field.description.trim();
+  if (field.operatorHidden) property.hidden = true;
   const { constraints } = field;
   if (constraints.minLength !== undefined) property.minLength = constraints.minLength;
   if (constraints.maxLength !== undefined) property.maxLength = constraints.maxLength;

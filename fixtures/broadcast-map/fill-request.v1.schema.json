@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "broadcast-map/fill-request.v1.schema.json",
+  "title": "POST /v1/ograf/fill request (v1)",
+  "description": "Fill one map slot of an OGraf template from an intent. Give template (a registered id) or manifest (the OGraf manifest with x-broadcast-map).",
+  "type": "object",
+  "required": ["slot", "intent"],
+  "additionalProperties": false,
+  "properties": {
+    "template": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$", "description": "Id of a template registered with PUT /v1/ograf/templates/{templateId}." },
+    "manifest": { "type": "object", "description": "An OGraf manifest carrying x-broadcast-map (instead of template)." },
+    "slot": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$", "description": "Slot id, e.g. main." },
+    "prepare": { "type": "boolean", "description": "Render every picture before answering (default true), so playout never waits on a cold render." },
+    "intent": {
+      "type": "object",
+      "required": ["focus"],
+      "additionalProperties": false,
+      "properties": {
+        "focus": {
+          "type": "object", "additionalProperties": false,
+          "description": "What the map is about: a place name (offline gazetteer, Turkish names work) or lon/lat. It lands on the slot's focus anchor and gets pin 1.",
+          "properties": {
+            "place": { "type": "string", "maxLength": 100 },
+            "country": { "type": "string", "pattern": "^[A-Za-z]{2,3}$", "description": "Narrows the place search." },
+            "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+            "lat": { "type": "number", "minimum": -85, "maximum": 85 }
+          }
+        },
+        "zoom": { "type": "number", "minimum": 0, "maximum": 20, "description": "Web Mercator zoom (512 px tiles) of the base picture." },
+        "extentKm": { "type": "number", "minimum": 0.1, "maximum": 20000, "description": "Width of the box in km (instead of zoom)." },
+        "look": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}(/[a-z0-9][a-z0-9._-]{0,63})?$", "description": "One of the slot's looks." },
+        "highlight": {
+          "type": "array", "maxItems": 16,
+          "description": "Regions to highlight; the map frames them when no zoom or extentKm is given.",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "country": { "type": "string", "pattern": "^[A-Za-z]{2,3}$", "description": "ISO alpha-2/alpha-3 code." },
+              "admin": { "type": "string", "maxLength": 100, "description": "First-level region: ISO 3166-2 code (TR-35) or name (İzmir)." }
+            }
+          }
+        },
+        "pins": {
+          "type": "array", "maxItems": 32,
+          "description": "Extra pins after the focus pin.",
+          "items": { "type": "object", "additionalProperties": false, "properties": { "id": { "type": "string", "pattern": "^[a-z0-9._-]{1,64}$" }, "place": { "type": "string", "maxLength": 100 }, "lon": { "type": "number", "minimum": -180, "maximum": 180 }, "lat": { "type": "number", "minimum": -85, "maximum": 85 } } }
+        },
+        "labels": {
+          "type": "array", "maxItems": 64,
+          "description": "Names in priority order: text at lon/lat, or a gazetteer place. Names that cannot be placed are dropped (warnings).",
+          "items": { "type": "object", "additionalProperties": false, "properties": { "text": { "type": "string", "maxLength": 80 }, "place": { "type": "string", "maxLength": 100 }, "lon": { "type": "number", "minimum": -180, "maximum": 180 }, "lat": { "type": "number", "minimum": -85, "maximum": 85 } } }
+        },
+        "renderer": { "type": "object", "additionalProperties": false, "description": "Map source per picture, as a renderer id from GET /v1/catalog: maplibre (OpenStreetMap street tiles), maplibre-native (the same tiles drawn by MapLibre Native, no browser) or natural-earth (Natural Earth, zoom 10 or wider). A picture without one is chosen automatically: street tiles where they cover it, Natural Earth elsewhere. A chosen source that cannot draw the picture is refused (422), never swapped.", "properties": { "base": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" }, "wide": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" } } },
+        "lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$", "description": "Language of the names the server picks (autoLabels), as a BCP 47 tag: en, de, ar, zh-Hans ... Fallback: that language, then English, then the local name. Absent: English, then the local name." },
+        "autoLabels": { "type": "integer", "minimum": 0, "maximum": 64, "description": "Add up to this many populated places from the gazetteer (largest first). Towns and cities only; no districts." },
+        "rings": { "type": "array", "maxItems": 8, "items": { "type": "number", "minimum": 0.01, "maximum": 5000 }, "description": "Distance rings around the focus, in km." },
+        "routes": {
+          "type": "array", "maxItems": 16,
+          "items": { "type": "object", "required": ["coordinates"], "additionalProperties": false, "properties": { "coordinates": { "type": "array", "minItems": 2, "maxItems": 2000, "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } } } }
+        },
+        "motion": { "type": "string", "enum": ["none", "push-in"], "description": "push-in adds the wide picture and scaleRatio." },
+        "scaleRatio": { "type": "number", "minimum": 1.5, "maximum": 4096, "description": "push-in: base scale / wide scale. Default 40." },
+        "callout": { "type": "boolean", "description": "Place the slot's callout (default true when the slot has one)." },
+        "regionStyle": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "fill": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" }, "stroke": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" }, "strokeWidth": { "type": "number", "minimum": 0, "maximum": 32 } }
+        }
+      }
+    }
+  }
+}

@@ -592,6 +592,7 @@ export function createFieldDefinitionFromInput(input: FieldSchemaInput): FieldDe
     required: input.required ?? false,
     ...(input.exposeToOgraf !== undefined ? { exposeToOgraf: input.exposeToOgraf } : {}),
     ...(input.readOnly ? { readOnly: true } : {}),
+    ...(input.operatorHidden !== undefined ? { operatorHidden: input.operatorHidden } : {}),
     ...(input.nodosType !== undefined ? { nodosType: input.nodosType } : {}),
     options,
     constraints: input.constraints ?? defaultConstraintsForFieldType(input.fieldType),

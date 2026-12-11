@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "broadcast-map/x-broadcast-map.v1.schema.json",
+  "title": "x-broadcast-map v1: map slots an OGraf template declares in its manifest",
+  "description": "Vendor extension in an OGraf manifest. The template owns type, plates, pins, leaders, rings and motion; the map server fills the declared fields with pictures and positions. All coordinates are canvas px, origin top-left, y down.",
+  "type": "object",
+  "required": ["version", "slots"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "slots": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/slot" } }
+  },
+  "$defs": {
+    "field": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$", "description": "A data field name of the template." },
+    "poolField": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,30}\\{n\\}[A-Za-z0-9_]{0,30}$", "description": "A field name pattern; {n} is replaced by 1..pool." },
+    "rect": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number", "minimum": 1 }, { "type": "number", "minimum": 1 }], "minItems": 4, "maxItems": 4, "description": "[x, y, width, height] in canvas px." },
+    "point": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2, "description": "[x, y] in canvas px." },
+    "slot": {
+      "type": "object",
+      "required": ["id", "box"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$" },
+        "box": { "$ref": "#/$defs/rect", "description": "The map window in canvas px. Every picture covers it (scaled by overscan, centred)." },
+        "dpr": { "const": 1, "description": "Device pixel ratio of the pictures. v1 renders at 1." },
+        "overscan": { "type": "number", "minimum": 1, "maximum": 1.5, "description": "Pictures are overscan x box, centred on the box, so the template can push or zoom up to that factor without a new picture. Default 1." },
+        "looks": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}(/[a-z0-9][a-z0-9._-]{0,63})?$" }, "maxItems": 16, "description": "Allowed looks; the first is the default. Without it the server picks the renderer." },
+        "focus": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "anchor": { "$ref": "#/$defs/point", "description": "Where the focus lands, in canvas px. Also the push-in pivot. Default: the box centre." } }
+        },
+        "layers": {
+          "type": "object", "additionalProperties": false, "minProperties": 1,
+          "description": "Image URL fields, each bound to the src of one image layer the same size as box x overscan.",
+          "properties": {
+            "base": { "$ref": "#/$defs/field", "description": "The picture on screen when the graphic settles (no names)." },
+            "wide": { "$ref": "#/$defs/field", "description": "The establishing picture for motion push-in: same focus pixel, scaled down by scaleRatio." },
+            "regions": { "$ref": "#/$defs/field", "description": "Transparent picture of the highlighted regions on the base camera." },
+            "routes": { "$ref": "#/$defs/field", "description": "Transparent picture of the routes on the base camera." }
+          }
+        },
+        "fields": {
+          "type": "object", "additionalProperties": false,
+          "description": "Scalar outputs.",
+          "properties": {
+            "scaleRatio": { "$ref": "#/$defs/field", "description": "Number: base scale / wide scale (push-in)." },
+            "attribution": { "$ref": "#/$defs/field", "description": "Text: the data credit to draw." },
+            "focusX": { "$ref": "#/$defs/field" },
+            "focusY": { "$ref": "#/$defs/field" }
+          }
+        },
+        "pins": {
+          "type": "object", "required": ["pool", "fields"], "additionalProperties": false,
+          "properties": {
+            "pool": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "radius": { "type": "number", "minimum": 1, "maximum": 64, "description": "Drawn pin radius in px, used to keep names and the callout off it. Default 9." },
+            "fields": {
+              "type": "object", "required": ["x", "y", "on"], "additionalProperties": false,
+              "properties": { "x": { "$ref": "#/$defs/poolField" }, "y": { "$ref": "#/$defs/poolField" }, "on": { "$ref": "#/$defs/poolField", "description": "Number 1 or 0 (bind to opacity)." } }
+            }
+          }
+        },
+        "labels": {
+          "type": "object", "required": ["pool", "fields", "font"], "additionalProperties": false,
+          "properties": {
+            "pool": { "type": "integer", "minimum": 1, "maximum": 64 },
+            "fields": {
+              "type": "object", "required": ["text", "x", "y", "on"], "additionalProperties": false,
+              "description": "x, y are the top-left of a left-aligned text box of height size x lineHeight.",
+              "properties": {
+                "text": { "$ref": "#/$defs/poolField" }, "x": { "$ref": "#/$defs/poolField" }, "y": { "$ref": "#/$defs/poolField" },
+                "w": { "$ref": "#/$defs/poolField", "description": "Measured text width in px." },
+                "on": { "$ref": "#/$defs/poolField", "description": "Number 1 or 0 (bind to opacity)." },
+                "anchor": { "$ref": "#/$defs/poolField", "description": "Text: which placement was used (center, right, left, above, below)." },
+                "pointX": { "$ref": "#/$defs/poolField", "description": "The place itself, for a dot." },
+                "pointY": { "$ref": "#/$defs/poolField" }
+              }
+            },
+            "font": {
+              "type": "object", "required": ["size"], "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$", "description": "A font the server knows (GET /v1/ograf/fonts). Ignored when advances is given." },
+                "advances": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 4000 }, "description": "Per-character advance in 1/1000 em, as the template measures. Missing characters count 450." },
+                "size": { "type": "number", "minimum": 6, "maximum": 300 },
+                "trackingEm": { "type": "number", "minimum": -0.2, "maximum": 1, "description": "Letter spacing in em (px = trackingEm x size), as Studio letterSpacing." },
+                "lineHeight": { "type": "number", "minimum": 0.8, "maximum": 2 },
+                "casing": { "type": "string", "enum": ["none", "upper"], "description": "upper: measured after toUpperCase(), as CSS text-transform." }
+              }
+            },
+            "placement": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "type": "string", "enum": ["center", "right", "left", "above", "below"] }, "description": "Tried in order. Default [\"center\"]." },
+            "offset": { "type": "number", "minimum": 0, "maximum": 64, "description": "Distance from the point for right/left/above/below. Default 10." },
+            "minGap": { "type": "number", "minimum": 0, "maximum": 200, "description": "Least gap between names, and between a name and the callout. Default 16." },
+            "pinClear": { "type": "number", "minimum": 0, "maximum": 400, "description": "No name within this many px of a pin (square). Default 70." }
+          }
+        },
+        "callout": {
+          "type": "object", "required": ["size", "fields"], "additionalProperties": false,
+          "properties": {
+            "size": { "type": "array", "prefixItems": [{ "type": "number", "minimum": 1 }, { "type": "number", "minimum": 1 }], "minItems": 2, "maxItems": 2, "description": "Largest plate [w, h] the template draws." },
+            "chip": { "type": "array", "prefixItems": [{ "type": "number", "minimum": 1 }, { "type": "number", "minimum": 1 }], "minItems": 2, "maxItems": 2, "description": "A kicker chip [w, h] sitting on the plate's top-left edge." },
+            "fixed": { "$ref": "#/$defs/point", "description": "Authored top-left of the plate; the server then only draws the leader." },
+            "maxLeader": { "type": "number", "minimum": 0, "maximum": 1000, "description": "Default 150." },
+            "fields": {
+              "type": "object", "required": ["x", "y"], "additionalProperties": false,
+              "properties": {
+                "x": { "$ref": "#/$defs/field" }, "y": { "$ref": "#/$defs/field" },
+                "leaderAngle": { "$ref": "#/$defs/field", "description": "Degrees, clockwise from +x (y down), pin to plate." },
+                "leaderLen": { "$ref": "#/$defs/field" },
+                "leaderX1": { "$ref": "#/$defs/field" }, "leaderY1": { "$ref": "#/$defs/field" }, "leaderX2": { "$ref": "#/$defs/field" }, "leaderY2": { "$ref": "#/$defs/field" },
+                "on": { "$ref": "#/$defs/field" }
+              }
+            }
+          }
+        },
+        "rings": {
+          "type": "object", "required": ["pool", "fields"], "additionalProperties": false,
+          "properties": {
+            "pool": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "fields": { "type": "object", "required": ["r", "on"], "additionalProperties": false, "properties": { "r": { "$ref": "#/$defs/poolField", "description": "Radius in px around the first pin." }, "on": { "$ref": "#/$defs/poolField" } } }
+          }
+        },
+        "keepOut": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/rect" }, "description": "Names and the callout keep 8 px off these." },
+        "feather": { "type": "number", "minimum": 0, "maximum": 400, "description": "Faded band inside the box edges; names stay out of it. Default 0." },
+        "safe": { "$ref": "#/$defs/rect", "description": "Names and a placed callout stay inside this. Default: the box." }
+      }
+    }
+  }
+}

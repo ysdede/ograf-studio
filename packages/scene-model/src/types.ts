@@ -1722,6 +1722,12 @@ export interface FieldDefinition {
   /** Exported as JSON Schema `readOnly: true`; operator forms show no control for the field. */
   readOnly?: boolean;
   /**
+   * True keeps an exposed field in the OGraf schema (so updateAction can carry it) but marks it
+   * GDD `hidden`: operator forms and labels leave it out. Machine-filled values, such as map
+   * picture URLs, use it.
+   */
+  operatorHidden?: boolean;
+  /**
    * A Nodos engine type, such as nos.fb.vec4, that this field's Nodos pin has and that set the field's structure;
    * omitted means the pin's type follows the field's.
    */
@@ -1750,6 +1756,8 @@ export interface FieldSchemaInput {
   /** Final playout exposure switch; omitted retains the backwards-compatible exposed behavior. */
   exposeToOgraf?: boolean;
   readOnly?: boolean;
+  /** Exposed, but left out of operator forms (GDD `hidden`). */
+  operatorHidden?: boolean;
   /** Saved Nodos struct/enum name; its explicit field structure remains portable OGraf data. */
   nodosType?: string;
   options?: FieldOption[];

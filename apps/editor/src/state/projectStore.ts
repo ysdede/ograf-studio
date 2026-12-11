@@ -204,6 +204,7 @@ import {
   materializeCountdown,
   materializeScoreboard,
   materializeTicker,
+  materializeMapSlot,
   materializeRepeater,
   instantiateComponentDefinition,
   refreshComponentInstances,
@@ -266,6 +267,8 @@ import {
   type NewLayerKind,
   type MaterializedLowerThird,
   type MaterializedBroadcastRecipe,
+  type MaterializedMapSlot,
+  type MapSlotOptions,
   type MaterializedRepeater,
   type AppliedStylePack,
   type StylePackId,
@@ -476,6 +479,7 @@ interface ProjectActions {
   addScoreboard: () => MaterializedBroadcastRecipe;
   addClock: () => MaterializedBroadcastRecipe;
   addCountdown: () => MaterializedBroadcastRecipe;
+  addMapSlot: (options: MapSlotOptions) => MaterializedMapSlot;
   addRepeater: (
     layerIds: string[],
     count?: number,
@@ -2510,6 +2514,20 @@ export const useProjectStore = create<ProjectStore>()(
 
       addCountdown: () => {
         return addFreshRecipe('sports', materializeCountdown);
+      },
+
+      addMapSlot: (options) => {
+        let result!: MaterializedMapSlot;
+        set((state) => {
+          result = materializeMapSlot(
+            getActiveComposition(state.project, state.activeCompositionId),
+            options,
+          );
+          // Its geometry Function makes the template real-time only (filled by updateAction).
+          state.project.supportsRealTime = true;
+          state.project.supportsNonRealTime = false;
+        });
+        return result;
       },
 
       addRepeater: (layerIds, count = 3, direction = 'horizontal', gap = 24) => {

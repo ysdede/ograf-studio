@@ -23,6 +23,7 @@ import { onAirFrame } from '../state/onAirFrame';
 import { canvasInsertion } from './canvasInsertion';
 import { repeatPreview } from './repeatPreview';
 import { usePenToolStore } from '../state/penToolStore';
+import { MapSlotDialog, type MapSlotDialogDefaults } from '../panels/MapSlotDialog';
 import { cameraSettingsDialogOpen, isCanvasBackdropInteraction } from './canvasBackdropInteraction';
 import { PreviewBackgroundControls } from '../panels/PreviewBackgroundControls';
 import { usePresentationBackgroundStore } from '../state/presentationBackgroundStore';
@@ -170,6 +171,7 @@ export function AddElementToolbar() {
   const [repeatDirection, setRepeatDirection] = useState<'horizontal' | 'vertical'>('horizontal');
   const [repeatGap, setRepeatGap] = useState(24);
   const [repeatError, setRepeatError] = useState('');
+  const [mapSlotDefaults, setMapSlotDefaults] = useState<MapSlotDialogDefaults | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const backgroundControlRef = useRef<HTMLDivElement>(null);
   const [backgroundSettingsOpen, setBackgroundSettingsOpen] = useState(false);
@@ -227,6 +229,7 @@ export function AddElementToolbar() {
   const addScoreboard = useProjectStore((s) => s.addScoreboard);
   const addClock = useProjectStore((s) => s.addClock);
   const addCountdown = useProjectStore((s) => s.addCountdown);
+  const addMapSlot = useProjectStore((s) => s.addMapSlot);
   const addRepeater = useProjectStore((s) => s.addRepeater);
   const alignLayers = useProjectStore((s) => s.alignLayers);
   const distributeLayers = useProjectStore((s) => s.distributeLayers);
@@ -277,6 +280,27 @@ export function AddElementToolbar() {
   const addRecipe = (event: ChangeEvent<HTMLSelectElement>) => {
     const recipe = event.target.value;
     event.target.value = '';
+    if (recipe === 'map-slot') {
+      const width = Math.round(composition.width * 0.4);
+      const height = Math.round(composition.height * 0.45);
+      const text = composition.layers.find((layer) => layer.element.type === 'text');
+      setMapSlotDefaults({
+        box: [
+          Math.round((composition.width - width) / 2),
+          Math.round((composition.height - height) / 2),
+          width,
+          height,
+        ],
+        fontFamily:
+          text?.element.type === 'text'
+            ? text.element.fontFamily
+                .split(',')[0]!
+                .trim()
+                .replace(/^["']|["']$/g, '')
+            : 'Barlow Condensed',
+      });
+      return;
+    }
     const labels: Record<string, string> = {
       'lower-third': 'Lower Third',
       bug: 'Bug / DOG',
@@ -362,6 +386,7 @@ export function AddElementToolbar() {
         <option value="scoreboard">Scoreboard</option>
         <option value="clock">Clock / Timer</option>
         <option value="countdown">Countdown</option>
+        <option value="map-slot">Map slot…</option>
       </select>
       <div className="element-tools" role="group" aria-label="Add element">
         {KINDS.map(({ kind, label }) =>
@@ -776,6 +801,20 @@ export function AddElementToolbar() {
           </div>
         )}
       </div>
+      {mapSlotDefaults &&
+        toolbarRef.current &&
+        createPortal(
+          <MapSlotDialog
+            defaults={mapSlotDefaults}
+            onClose={() => setMapSlotDefaults(null)}
+            onCreate={(options) => {
+              const result = runDiscreteHistoryStep(() => addMapSlot(options), 'Add map slot');
+              setMapSlotDefaults(null);
+              selectMany([...new Set(Object.values(result.layers))]);
+            }}
+          />,
+          toolbarRef.current.ownerDocument.body,
+        )}
       {previewTarget &&
         createPortal(
           <div className="repeat-ghost-overlay" aria-hidden="true">
