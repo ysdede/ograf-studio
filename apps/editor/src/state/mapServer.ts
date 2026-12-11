@@ -1,9 +1,5 @@
 import { create } from 'zustand';
 
-const STORAGE_KEY = 'ograf-studio:map-server:v1';
-/** The shared map server for templates (Linux host zdaidev); the Server field overrides it. */
-export const DEFAULT_MAP_SERVER = 'http://zdaidev.local:7681';
-
 export interface MapServerProblem {
   status: number;
   detail: string;
@@ -19,51 +15,100 @@ export class MapServerError extends Error {
 }
 
 interface MapServerState {
-  /** Persisted per browser profile; the deployment target moves between hosts. */
+  /** The base the host relays to, for display and the desk link; set by each relayed call. */
   address: string;
-  /** Held in memory only: never stored, logged or put in a URL; cleared when the address changes. */
+  /** Held in memory only: never stored, logged or put in a URL; dropped when the base changes. */
   token: string;
   needsToken: boolean;
-  setAddress: (address: string) => void;
   setToken: (token: string) => void;
 }
 
-function loadAddress(): string {
+/** The base the token was entered for; empty while the host has not named one yet. */
+let tokenBase = '';
+/** The one config request in flight, so calls made together ask the host only once. */
+let config: Promise<string> | undefined;
+
+const NO_RELAY = 'Studio’s server has no map relay. Restart it from this version.';
+
+function noRelay(): MapServerError {
+  return new MapServerError({ status: 404, detail: NO_RELAY, errors: [] });
+}
+
+function adopt(base: string): void {
+  const previous = useMapServer.getState().address;
+  if (previous === base) return;
+  useMapServer.setState({
+    address: base,
+    // A token belongs to one server: never send it to another one.
+    ...(previous ? { token: '', needsToken: false } : {}),
+  });
+}
+
+async function readConfig(): Promise<string> {
+  let response: Response;
   try {
-    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null') as {
-      address?: unknown;
-    } | null;
-    return typeof saved?.address === 'string' && saved.address ? saved.address : DEFAULT_MAP_SERVER;
+    response = await fetch('/api/map-server/config', {
+      headers: { 'X-OGraf-Map-Relay': '1' },
+    });
   } catch {
-    return DEFAULT_MAP_SERVER;
+    throw new MapServerError({
+      status: 0,
+      detail: 'Studio’s server is not running, so it cannot reach the map server.',
+      errors: [],
+    });
   }
+  if (!response.ok) {
+    if (response.status === 404) throw noRelay();
+    throw new MapServerError({
+      status: response.status,
+      detail: `HTTP ${response.status}`,
+      errors: [],
+    });
+  }
+  const body = (await response.json().catch(() => null)) as { base?: unknown } | null;
+  const base = typeof body?.base === 'string' ? body.base.trim().replace(/\/+$/, '') : '';
+  if (!base) throw noRelay();
+  adopt(base);
+  return base;
+}
+
+/**
+ * The host's configured map server. Every relayed call asks, so a host that moved is noticed;
+ * calls made together share one request.
+ */
+function configuredBase(): Promise<string> {
+  if (config) return config;
+  const pending = readConfig().finally(() => {
+    if (config === pending) config = undefined;
+  });
+  config = pending;
+  return pending;
 }
 
 export const useMapServer = create<MapServerState>((set, get) => ({
-  address: typeof window === 'undefined' ? DEFAULT_MAP_SERVER : loadAddress(),
+  address: '',
   token: '',
   needsToken: false,
-  setAddress: (address) => {
-    const next = address.trim().replace(/\/+$/, '');
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ address: next }));
-    } catch {
-      // Private windows may refuse storage; the address still applies to this session.
-    }
-    // A token belongs to one server: never send it to another one.
-    if (next !== get().address) set({ address: next, token: '', needsToken: false });
-    else set({ needsToken: false });
+  setToken: (token) => {
+    tokenBase = get().address;
+    set({ token: token.trim(), needsToken: false });
   },
-  setToken: (token) => set({ token: token.trim(), needsToken: false }),
 }));
 
 async function call<T>(
   op: string,
   init: { method?: 'GET' | 'POST' | 'PUT'; json?: unknown; zip?: Blob } = {},
 ): Promise<T> {
-  const { address, token } = useMapServer.getState();
-  const headers: Record<string, string> = { 'X-OGraf-Map-Relay': '1', 'X-Map-Server': address };
-  if (token) headers['X-Map-Server-Token'] = token;
+  const base = await configuredBase();
+  const token = useMapServer.getState().token;
+  let sendToken = '';
+  if (token) {
+    if (!tokenBase) tokenBase = base;
+    if (tokenBase === base) sendToken = token;
+    else useMapServer.setState({ token: '', needsToken: false });
+  }
+  const headers: Record<string, string> = { 'X-OGraf-Map-Relay': '1' };
+  if (sendToken) headers['X-Map-Server-Token'] = sendToken;
   if (init.json !== undefined) headers['Content-Type'] = 'application/json';
   if (init.zip) headers['Content-Type'] = 'application/zip';
   let response: Response;
@@ -97,7 +142,7 @@ async function call<T>(
         response.status === 401
           ? 'The map server needs its token.'
           : response.status === 404 && !body
-            ? 'Studio’s server has no map relay. Restart it from this version.'
+            ? NO_RELAY
             : String(problem.detail ?? problem.title ?? `HTTP ${response.status}`),
       errors: Array.isArray(problem.errors) ? problem.errors.map(String) : [],
     });
@@ -162,5 +207,8 @@ export const mapServer = {
   fill: (request: unknown) => call<FillResponse>('fill', { json: request }),
   register: (templateId: string, zip: Blob) =>
     call<RegisterResult>(`templates/${encodeURIComponent(templateId)}`, { method: 'PUT', zip }),
-  deskUrl: () => `${useMapServer.getState().address}/desk`,
+  deskUrl: async () => {
+    const base = useMapServer.getState().address || (await configuredBase());
+    return `${base}/desk`;
+  },
 };

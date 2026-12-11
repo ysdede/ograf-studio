@@ -28,6 +28,7 @@ export interface OGrafAuthoringHostOptions {
   authoringSkills?: SkillsExtension;
   sharedPlayout?: SharedPlayoutHost;
   networkPreferences?: StudioNetworkPreferences;
+  mapServer?: string;
 }
 
 export function createOGrafAuthoringHost(options: OGrafAuthoringHostOptions = {}) {
@@ -38,7 +39,7 @@ export function createOGrafAuthoringHost(options: OGrafAuthoringHostOptions = {}
   // Editable projects can legitimately include packaged fonts, images, Lottie JSON, and source
   // references. Keep this bounded but comfortably above the 100 kB Express default.
   app.use(express.json({ limit: '16mb' }));
-  installMapServerRelay(app);
+  installMapServerRelay(app, { mapServer: options.mapServer });
   const httpServer = createServer(app);
   const workspace = new AuthoringWorkspace(options.workspaceRoot);
   const bridge = new EditorBridge(httpServer, workspace);
