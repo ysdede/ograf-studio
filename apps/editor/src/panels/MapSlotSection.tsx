@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   mapSlotDeclaredFields,
   mapSlotDerivedValues,
@@ -8,6 +8,7 @@ import {
   type FieldValue,
 } from '@ograf-editor/scene-model';
 import { CollapsibleSection } from '../components/CollapsibleSection';
+import { runDiscreteHistoryStep } from '../state/historyStore';
 import { useProjectStore } from '../state/projectStore';
 import { useTestDataStore } from '../state/testDataStore';
 import { buildExportArtifacts, createCertifiedProjectPackage } from '../state/exportPackage';
@@ -56,19 +57,18 @@ export function MapSlotSection({
   composition: Composition;
   slotId: string;
 }) {
-  const address = useMapServer((state) => state.address);
   const needsToken = useMapServer((state) => state.needsToken);
-  const setAddress = useMapServer((state) => state.setAddress);
   const setToken = useMapServer((state) => state.setToken);
   const project = useProjectStore((state) => state.project);
-  const [addressDraft, setAddressDraft] = useState(address);
+  const updateMapSlot = useProjectStore((state) => state.updateMapSlot);
+  const removeMapSlot = useProjectStore((state) => state.removeMapSlot);
   const [tokenDraft, setTokenDraft] = useState('');
   const [place, setPlace] = useState('');
   const [extentKm, setExtentKm] = useState('');
   const [templateId, setTemplateId] = useState(() => slug(project.name));
+  const [templateIdDraft, setTemplateIdDraft] = useState(() => slug(project.name));
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
-  useEffect(() => setAddressDraft(address), [address]);
 
   const block = readMapSlotBlock(composition);
   const slot = block?.slots.find((entry) => entry.id === slotId);
@@ -84,6 +84,30 @@ export function MapSlotSection({
       setReport({ tone: 'error', lines: problemLines(error) });
     } finally {
       setBusy(null);
+    }
+  };
+
+  const commitTemplateId = () => {
+    const next = slug(templateIdDraft);
+    setTemplateId(next);
+    setTemplateIdDraft(next);
+  };
+
+  const updateFromLayers = () => {
+    setReport(null);
+    try {
+      runDiscreteHistoryStep(() => updateMapSlot(slotId), 'Update map slot');
+    } catch (error) {
+      setReport({ tone: 'error', lines: problemLines(error) });
+    }
+  };
+
+  const remove = () => {
+    setReport(null);
+    try {
+      runDiscreteHistoryStep(() => removeMapSlot(slotId), 'Remove map slot');
+    } catch (error) {
+      setReport({ tone: 'error', lines: problemLines(error) });
     }
   };
 
@@ -147,22 +171,13 @@ export function MapSlotSection({
       return {
         tone: 'ok',
         lines: [`Registered ${result.id}`, ...(result.warnings ?? [])],
-        link: mapServer.deskUrl(),
+        link: await mapServer.deskUrl(),
       };
     });
 
   return (
     <CollapsibleSection sectionId="properties.map-slot" title={`Map slot · ${slotId}`}>
       <div className="map-slot-section">
-        <label className="map-slot-row">
-          <span>Server</span>
-          <input
-            value={addressDraft}
-            onChange={(event) => setAddressDraft(event.target.value)}
-            onBlur={() => addressDraft.trim() !== address && setAddress(addressDraft)}
-            onKeyDown={(event) => event.key === 'Enter' && setAddress(addressDraft)}
-          />
-        </label>
         {needsToken ? (
           <label className="map-slot-row">
             <span>Token</span>
@@ -189,6 +204,17 @@ export function MapSlotSection({
           <button type="button" disabled={busy !== null} onClick={() => void check()}>
             {busy === 'check' ? 'Checking…' : 'Check'}
           </button>
+        </div>
+        <div className="map-slot-row">
+          <span />
+          <div className="map-slot-buttons">
+            <button type="button" disabled={busy !== null} onClick={updateFromLayers}>
+              Update from layers
+            </button>
+            <button type="button" disabled={busy !== null} onClick={remove}>
+              Remove
+            </button>
+          </div>
         </div>
         <label className="map-slot-row">
           <span>Place</span>
@@ -225,7 +251,12 @@ export function MapSlotSection({
         </div>
         <label className="map-slot-row">
           <span>Template id</span>
-          <input value={templateId} onChange={(event) => setTemplateId(slug(event.target.value))} />
+          <input
+            value={templateIdDraft}
+            onChange={(event) => setTemplateIdDraft(event.target.value)}
+            onBlur={commitTemplateId}
+            onKeyDown={(event) => event.key === 'Enter' && commitTemplateId()}
+          />
         </label>
         <div className="map-slot-row">
           <span />

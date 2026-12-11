@@ -1,4 +1,8 @@
-import { createAnimationTracksFromLegacyLayer } from './layerAnimation';
+import { createAnimationTracksFromLegacyLayer, getLayerTransformAtFrame } from './layerAnimation';
+import { assertMaskSourcesRemovable } from './masking';
+import { assertModifierSourcesRemovable } from './modifierReferences';
+import { syncCompositionShaderParameterFields } from './shaderFields';
+import { pruneVisualRuleReferences, rehomeVisualRuleGroupOwners } from './visualRules';
 import {
   createDefaultTransform,
   createEllipseElement,
@@ -227,6 +231,19 @@ const clampInt = (value: number | undefined, min: number, max: number, fallback:
   Math.min(max, Math.max(min, Math.round(Number.isFinite(value) ? value! : fallback)));
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+const MAP_SLOT_MARGIN = 8;
+
+/** The credit strip along the box's bottom edge; its keep-out rect and layer share this pose. */
+function mapSlotCreditRect(box: MapRect): MapRect {
+  const [x, y, width, height] = box;
+  return [
+    x + Math.round(width / 2),
+    y + height - MAP_SLOT_MARGIN - 20,
+    Math.round(width / 2) - MAP_SLOT_MARGIN,
+    20,
+  ];
+}
+
 function freeSlotId(block: MapSlotBlock | null, requested: string | undefined): string {
   const base = (requested ?? 'main')
     .toLowerCase()
@@ -240,13 +257,9 @@ function freeSlotId(block: MapSlotBlock | null, requested: string | undefined): 
   return id;
 }
 
-function freePrefix(composition: Composition, requested: string | undefined, probe: string[]) {
-  const base = (requested ?? 'map').replace(/[^A-Za-z0-9_]+/g, '').replace(/^\d/, '_$&') || 'map';
-  const keys = new Set(composition.dataFields.map((field) => field.key));
-  for (let n = 1; ; n++) {
-    const prefix = n === 1 ? base : `${base}${n}`;
-    if (!probe.some((suffix) => keys.has(`${prefix}${suffix}`))) return prefix;
-  }
+/** Sanitized root of the field-name prefix; later candidates append a number to it. */
+function mapSlotPrefixRoot(requested: string | undefined): string {
+  return (requested ?? 'map').replace(/[^A-Za-z0-9_]+/g, '').replace(/^\d/, '_$&') || 'map';
 }
 
 function slotLayer(
@@ -274,66 +287,69 @@ function slotLayer(
   return layer;
 }
 
-/**
- * Adds one map slot: the x-broadcast-map declaration (in the `mapSlot` field's default), a field
- * for every declared name with "nothing filled" defaults, image layers bound to the picture URL
- * fields, pools of pins, names and rings, an optional callout with its leader, and one Logic
- * Function that turns fill centres and radii into layer boxes.
- */
-export function materializeMapSlot(
-  composition: Composition,
-  options: MapSlotOptions,
-): MaterializedMapSlot {
-  const existingField = mapSlotBlockField(composition);
-  const existingBlock = existingField
-    ? (existingField.defaultValue as unknown as MapSlotBlock)
-    : null;
-  if (existingBlock && existingBlock.slots.length >= MAP_SLOT_LIMITS.slots)
-    throw new Error(`A template can declare at most ${MAP_SLOT_LIMITS.slots} map slots.`);
-  if ((composition.functions?.length ?? 0) >= MAX_LOGIC_FUNCTIONS)
-    throw new Error(
-      `A map slot needs one Function; this template already has ${MAX_LOGIC_FUNCTIONS}.`,
-    );
+interface MapSlotBuildInput {
+  slotId: string;
+  name: string;
+  prefix: string;
+  placeKey: string;
+  box: MapRect;
+  overscan: number;
+  anchor: MapPoint;
+  pinCount: number;
+  labelCount: number;
+  ringCount: number;
+  radius: number;
+  font: MapSlotLabelFont;
+  pictures: { wide: boolean; regions: boolean; routes: boolean };
+  callout: MapSlotOptions['callout'];
+  credit: boolean;
+  looks: string[] | undefined;
+  keepOut: MapRect[];
+  creditRect: MapRect;
+  feather: number | undefined;
+}
 
-  const [bx, by, bw, bh] = options.box.map((value) => Math.round(value)) as MapRect;
-  if (!(bw >= 16 && bh >= 16)) throw new Error('A map slot box must be at least 16 × 16 px.');
-  const box: MapRect = [bx, by, bw, bh];
-  const overscan = Math.min(1.5, Math.max(1, options.overscan ?? 1));
-  const anchor: MapPoint = options.focusAnchor
-    ? [Math.round(options.focusAnchor[0]), Math.round(options.focusAnchor[1])]
-    : [Math.round(bx + bw / 2), Math.round(by + bh / 2)];
-  const pinCount = clampInt(options.pins, 0, MAP_SLOT_LIMITS.pins, 1);
-  const labelCount = clampInt(options.labels, 0, MAP_SLOT_LIMITS.labels, 6);
-  const ringCount = clampInt(options.rings, 0, MAP_SLOT_LIMITS.rings, 0);
-  const radius = Math.min(64, Math.max(1, options.pinRadius ?? 9));
-  const font = { ...DEFAULT_FONT, ...options.labelFont };
-  // The default font id names Barlow Condensed 800; it must not attach to another family.
-  if (
-    !options.labelFont?.id &&
-    (font.family !== DEFAULT_FONT.family || font.weight !== DEFAULT_FONT.weight)
-  )
-    delete font.id;
-  const pictures = { wide: false, regions: false, routes: false, ...options.pictures };
-  const callout = options.callout ?? null;
-  const credit = options.credit !== false;
-  const slotId = freeSlotId(existingBlock, options.slotId);
-  const name = options.name?.trim() || (slotId === 'main' ? 'Map' : `Map ${slotId}`);
-  const prefix = freePrefix(composition, options.fieldPrefix, [
-    'Url',
-    'WideUrl',
-    'Pin1X',
-    'Label1Text',
-    'Ring1R',
-    'CalloutX',
-    'Credit',
-  ]);
+interface BuiltMapSlot {
+  slot: MapSlotDeclaration;
+  fields: FieldDefinition[];
+  layers: Layer[];
+  fieldIds: Record<string, string>;
+  layerIds: Record<string, string>;
+  groupId: string;
+  timelineGroupId: string;
+  fn: LogicFunctionDefinition;
+}
+
+/**
+ * Builds a slot's declaration, fields, layers and Function without touching the composition.
+ * A clashing prefix discards the whole build, so the clash check can read the fields it made.
+ */
+function buildMapSlot(composition: Composition, input: MapSlotBuildInput): BuiltMapSlot {
+  const {
+    slotId,
+    name,
+    prefix,
+    placeKey,
+    box,
+    overscan,
+    anchor,
+    pinCount,
+    labelCount,
+    ringCount,
+    radius,
+    font,
+    pictures,
+    callout,
+    credit,
+    keepOut,
+    creditRect,
+    feather,
+    looks,
+  } = input;
+  const [bx, by, bw, bh] = box;
   const key = (suffix: string) => `${prefix}${suffix}`;
   const pool = (part: string) => `${prefix}${part}{n}`;
   const nth = (pattern: string, n: number) => pattern.replace('{n}', String(n));
-  // The operator's place text: map desks follow a field named `place`, so the first slot takes it.
-  const placeKey = composition.dataFields.some((field) => field.key === 'place')
-    ? key('Place')
-    : 'place';
 
   const groupId = createId('group');
   const timelineGroupId = createId('timeline-group');
@@ -369,7 +385,7 @@ export function materializeMapSlot(
   // ---- declaration ----
   const slot: MapSlotDeclaration = { id: slotId, box, dpr: 1 };
   if (overscan !== 1) slot.overscan = overscan;
-  if (options.looks?.length) slot.looks = [...options.looks];
+  if (looks?.length) slot.looks = [...looks];
   slot.focus = { anchor };
   slot.layers = { base: key('Url') };
   if (pictures.wide) slot.layers.wide = key('WideUrl');
@@ -424,21 +440,8 @@ export function materializeMapSlot(
   }
   if (ringCount)
     slot.rings = { pool: ringCount, fields: { r: pool('Ring') + 'R', on: pool('Ring') + 'On' } };
-  const margin = 8;
-  const creditRect: MapRect = [
-    bx + Math.round(bw / 2),
-    by + bh - margin - 20,
-    Math.round(bw / 2) - margin,
-    20,
-  ];
-  // The pinned schema wants rects at least 1 px wide and at most 16 of them.
-  const keepOut = [
-    ...(options.keepOut ?? []),
-    ...(credit && creditRect[2] >= 1 ? [creditRect] : []),
-  ];
-  if (keepOut.length > 16) throw new Error('A map slot takes at most 16 keep-out areas.');
   if (keepOut.length) slot.keepOut = keepOut;
-  if (options.feather) slot.feather = options.feather;
+  if (feather) slot.feather = feather;
 
   // Unfilled names are off; their authored spots list the pool inside the box for the designer.
   const labelHeight = round2(font.size * lineHeight);
@@ -473,8 +476,8 @@ export function materializeMapSlot(
   }
   const plate = callout
     ? {
-        x: callout.fixed?.[0] ?? Math.round(bx + bw - callout.size[0] - margin),
-        y: callout.fixed?.[1] ?? Math.round(by + margin),
+        x: callout.fixed?.[0] ?? Math.round(bx + bw - callout.size[0] - MAP_SLOT_MARGIN),
+        y: callout.fixed?.[1] ?? Math.round(by + MAP_SLOT_MARGIN),
         w: Math.round(callout.size[0]),
         h: Math.round(callout.size[1]),
       }
@@ -759,28 +762,6 @@ export function materializeMapSlot(
     ];
   }
 
-  // ---- the block field (one per template; a later slot appends to it) ----
-  let blockField = existingField;
-  if (blockField && existingBlock) {
-    blockField.defaultValue = {
-      ...existingBlock,
-      slots: [...existingBlock.slots, slot],
-    } as unknown as FieldValue;
-  } else {
-    let blockKey = MAP_SLOT_BLOCK_FIELD_KEY;
-    for (let n = 2; composition.dataFields.some((field) => field.key === blockKey); n++)
-      blockKey = `${MAP_SLOT_BLOCK_FIELD_KEY}${n}`;
-    blockField = createFieldDefinition('object', {
-      key: blockKey,
-      label: 'Map slots',
-      description: `${MAP_SLOT_CONTRACT} declaration for the broadcast map server.`,
-      defaultValue: { version: 1, slots: [slot] } as unknown as FieldValue,
-      properties: [],
-      operatorHidden: true,
-    });
-    composition.dataFields.push(blockField);
-  }
-
   const geometryFunction: LogicFunctionDefinition = {
     type: 'javascript',
     version: 1,
@@ -809,26 +790,488 @@ export function materializeMapSlot(
     // Tracks carry the effect values too: build them once the effects are final.
     layer.animationTracks = createAnimationTracksFromLegacyLayer(layer);
   }
-  composition.dataFields.push(...fields);
-  composition.layers.push(...layers);
-  if (Object.keys(geometryFunction.outputs).length)
-    composition.functions = [...(composition.functions ?? []), geometryFunction];
+  return {
+    slot,
+    fields,
+    layers,
+    fieldIds,
+    layerIds,
+    groupId,
+    timelineGroupId,
+    fn: geometryFunction,
+  };
+}
+
+/**
+ * Builds a slot under the first free prefix. The clash check reads the fields the build actually
+ * made, so it covers every key the slot creates without a second, drift-prone name list.
+ */
+function buildFreeMapSlot(
+  composition: Composition,
+  input: Omit<MapSlotBuildInput, 'prefix' | 'placeKey'>,
+  requestedPrefix: string | undefined,
+): BuiltMapSlot {
+  const root = mapSlotPrefixRoot(requestedPrefix);
+  const existingKeys = new Set(composition.dataFields.map((field) => field.key));
+  // The operator's place text: map desks follow a field named `place`, so the first slot takes it
+  // unless the template already had one.
+  const placeTaken = existingKeys.has('place');
+  for (let n = 1; ; n++) {
+    const prefix = n === 1 ? root : `${root}${n}`;
+    const built = buildMapSlot(composition, {
+      ...input,
+      prefix,
+      placeKey: placeTaken ? `${prefix}Place` : 'place',
+    });
+    if (!built.fields.some((field) => existingKeys.has(field.key))) return built;
+  }
+}
+
+/**
+ * Adds one map slot: the x-broadcast-map declaration (in the `mapSlot` field's default), a field
+ * for every declared name with "nothing filled" defaults, image layers bound to the picture URL
+ * fields, pools of pins, names and rings, an optional callout with its leader, and one Logic
+ * Function that turns fill centres and radii into layer boxes.
+ */
+export function materializeMapSlot(
+  composition: Composition,
+  options: MapSlotOptions,
+): MaterializedMapSlot {
+  const existingField = mapSlotBlockField(composition);
+  const existingBlock = existingField
+    ? (existingField.defaultValue as unknown as MapSlotBlock)
+    : null;
+  if (existingBlock && existingBlock.slots.length >= MAP_SLOT_LIMITS.slots)
+    throw new Error(`A template can declare at most ${MAP_SLOT_LIMITS.slots} map slots.`);
+  if ((composition.functions?.length ?? 0) >= MAX_LOGIC_FUNCTIONS)
+    throw new Error(
+      `A map slot needs one Function; this template already has ${MAX_LOGIC_FUNCTIONS}.`,
+    );
+
+  const [bx, by, bw, bh] = options.box.map((value) => Math.round(value)) as MapRect;
+  if (!(bw >= 16 && bh >= 16)) throw new Error('A map slot box must be at least 16 × 16 px.');
+  const box: MapRect = [bx, by, bw, bh];
+  const overscan = Math.min(1.5, Math.max(1, options.overscan ?? 1));
+  const anchor: MapPoint = options.focusAnchor
+    ? [Math.round(options.focusAnchor[0]), Math.round(options.focusAnchor[1])]
+    : [Math.round(bx + bw / 2), Math.round(by + bh / 2)];
+  const pinCount = clampInt(options.pins, 0, MAP_SLOT_LIMITS.pins, 1);
+  const labelCount = clampInt(options.labels, 0, MAP_SLOT_LIMITS.labels, 6);
+  const ringCount = clampInt(options.rings, 0, MAP_SLOT_LIMITS.rings, 0);
+  const radius = Math.min(64, Math.max(1, options.pinRadius ?? 9));
+  const font = { ...DEFAULT_FONT, ...options.labelFont };
+  // The default font id names Barlow Condensed 800; it must not attach to another family.
+  if (
+    !options.labelFont?.id &&
+    (font.family !== DEFAULT_FONT.family || font.weight !== DEFAULT_FONT.weight)
+  )
+    delete font.id;
+  const pictures = { wide: false, regions: false, routes: false, ...options.pictures };
+  const callout = options.callout ?? null;
+  const credit = options.credit !== false;
+  const slotId = freeSlotId(existingBlock, options.slotId);
+  const name = options.name?.trim() || (slotId === 'main' ? 'Map' : `Map ${slotId}`);
+  const creditRect = mapSlotCreditRect(box);
+  // The pinned schema wants rects at least 1 px wide and at most 16 of them.
+  const keepOut = [
+    ...(options.keepOut ?? []),
+    ...(credit && creditRect[2] >= 1 ? [creditRect] : []),
+  ];
+  if (keepOut.length > 16) throw new Error('A map slot takes at most 16 keep-out areas.');
+
+  const built = buildFreeMapSlot(
+    composition,
+    {
+      slotId,
+      name,
+      box,
+      overscan,
+      anchor,
+      pinCount,
+      labelCount,
+      ringCount,
+      radius,
+      font,
+      pictures,
+      callout,
+      credit,
+      looks: options.looks,
+      keepOut,
+      creditRect,
+      feather: options.feather,
+    },
+    options.fieldPrefix,
+  );
+
+  // ---- the block field (one per template; a later slot appends to it) ----
+  let blockField = existingField;
+  if (blockField && existingBlock) {
+    blockField.defaultValue = {
+      ...existingBlock,
+      slots: [...existingBlock.slots, built.slot],
+    } as unknown as FieldValue;
+  } else {
+    let blockKey = MAP_SLOT_BLOCK_FIELD_KEY;
+    for (let n = 2; composition.dataFields.some((field) => field.key === blockKey); n++)
+      blockKey = `${MAP_SLOT_BLOCK_FIELD_KEY}${n}`;
+    blockField = createFieldDefinition('object', {
+      key: blockKey,
+      label: 'Map slots',
+      description: `${MAP_SLOT_CONTRACT} declaration for the broadcast map server.`,
+      defaultValue: { version: 1, slots: [built.slot] } as unknown as FieldValue,
+      properties: [],
+      operatorHidden: true,
+    });
+    composition.dataFields.push(blockField);
+  }
+
+  composition.dataFields.push(...built.fields);
+  composition.layers.push(...built.layers);
+  if (Object.keys(built.fn.outputs).length)
+    composition.functions = [...(composition.functions ?? []), built.fn];
   composition.layout.timelineFolders.push({
-    id: timelineGroupId,
+    id: built.timelineGroupId,
     name,
     color: '#3aa0c8',
-    layerIds: layers.map((layer) => layer.id),
+    layerIds: built.layers.map((layer) => layer.id),
   });
   return {
     slotId,
     name,
-    groupId,
-    timelineGroupId,
+    groupId: built.groupId,
+    timelineGroupId: built.timelineGroupId,
     blockFieldId: blockField.id,
-    functionId: Object.keys(geometryFunction.outputs).length ? geometryFunction.id : '',
-    layers: layerIds,
-    fields: fieldIds,
+    functionId: Object.keys(built.fn.outputs).length ? built.fn.id : '',
+    layers: built.layerIds,
+    fields: built.fieldIds,
   };
+}
+
+function mapSlotOrThrow(
+  composition: Composition,
+  slotId: string,
+): { block: MapSlotBlock; slot: MapSlotDeclaration } {
+  const block = readMapSlotBlock(composition);
+  const slot = block?.slots.find((entry) => entry.id === slotId);
+  if (!block || !slot) throw new Error(`Map slot "${slotId}" is missing.`);
+  return { block, slot };
+}
+
+/** The slot's generated layers, from their semantics tag. */
+function mapSlotLayersOf(composition: Composition, slotId: string): Layer[] {
+  return composition.layers.filter((layer) => mapSlotIdOfLayer(layer) === slotId);
+}
+
+/** The slot's geometry Function: identified by the field names its spec shares with the slot. */
+function mapSlotFunctionOf(
+  composition: Composition,
+  slot: MapSlotDeclaration,
+): LogicFunctionDefinition | null {
+  const declared = new Set(mapSlotDeclaredFields(slot).map((entry) => entry.key));
+  if (declared.size === 0) return null;
+  for (const fn of composition.functions ?? []) {
+    const spec = mapSlotGeometrySpecOf(fn);
+    if (!spec) continue;
+    const keys = [
+      ...spec.pins.flatMap((pin) => [pin.x, pin.y]),
+      ...spec.rings.map((ring) => ring.r),
+      ...(spec.leader ? [spec.leader.len] : []),
+      ...(spec.calloutText ? [spec.calloutText.x, spec.calloutText.y] : []),
+    ];
+    if (keys.some((fieldKey) => declared.has(fieldKey))) return fn;
+  }
+  return null;
+}
+
+/** The internal geometry keys a declaration implies, even when its Function was deleted. */
+function mapSlotGeometryKeysOf(slot: MapSlotDeclaration): string[] {
+  const base = slot.layers?.base;
+  if (!base?.endsWith('Url')) return [];
+  const prefix = base.slice(0, -'Url'.length);
+  const keys: string[] = [];
+  for (let n = 1; n <= (slot.pins?.pool ?? 0); n++)
+    keys.push(`${prefix}Pin${n}BoxX`, `${prefix}Pin${n}BoxY`);
+  for (let n = 1; n <= (slot.rings?.pool ?? 0); n++)
+    keys.push(`${prefix}Ring${n}X`, `${prefix}Ring${n}Y`, `${prefix}Ring${n}D`);
+  if (slot.callout)
+    keys.push(
+      `${prefix}LeaderX`,
+      `${prefix}LeaderY`,
+      `${prefix}LeaderW`,
+      `${prefix}LeaderOn`,
+      `${prefix}PlaceX`,
+      `${prefix}PlaceY`,
+    );
+  return keys;
+}
+
+/**
+ * Every field the slot created, read from persisted project state only: its declaration, its
+ * geometry Function and its place layer. Never from the transient MaterializedMapSlot result.
+ */
+function mapSlotFieldOwnership(
+  composition: Composition,
+  slot: MapSlotDeclaration,
+  layers: readonly Layer[],
+  fn: LogicFunctionDefinition | null,
+): { keys: Set<string>; ids: Set<string> } {
+  const keys = new Set(mapSlotDeclaredFields(slot).map((entry) => entry.key));
+  for (const fieldKey of mapSlotGeometryKeysOf(slot)) keys.add(fieldKey);
+  const ids = new Set<string>();
+  if (fn) {
+    for (const fieldId of Object.values(fn.inputs)) ids.add(fieldId);
+    for (const fieldId of Object.values(fn.outputs)) ids.add(fieldId);
+    const spec = mapSlotGeometrySpecOf(fn);
+    if (spec) {
+      for (const pin of spec.pins) {
+        keys.add(pin.boxX);
+        keys.add(pin.boxY);
+      }
+      for (const ring of spec.rings) {
+        keys.add(ring.x);
+        keys.add(ring.y);
+        keys.add(ring.d);
+      }
+      if (spec.leader) {
+        for (const fieldKey of [spec.leader.x, spec.leader.y, spec.leader.w, spec.leader.on])
+          keys.add(fieldKey);
+      }
+      if (spec.calloutText) {
+        keys.add(spec.calloutText.outX);
+        keys.add(spec.calloutText.outY);
+      }
+    }
+  }
+  // The place text is bound to its field but is not itself part of the declaration.
+  const keyById = new Map(composition.dataFields.map((field) => [field.id, field.key]));
+  for (const layer of layers) {
+    if (layer.semantics.role !== 'headline') continue;
+    for (const binding of layer.bindings) {
+      const fieldKey = keyById.get(binding.fieldId);
+      if (fieldKey) keys.add(fieldKey);
+    }
+  }
+  return { keys, ids };
+}
+
+/**
+ * Removes one map slot and everything it created in a single mutation. References the way
+ * `removeLayer` handles them: consumers of masks or modifiers refuse the remove unchanged,
+ * surviving children lose their parent and path sources, and visual rules lose dead targets.
+ * Layers that merely shared the slot's group survive, ungrouped.
+ */
+export function removeMapSlot(composition: Composition, slotId: string): void {
+  const { block, slot } = mapSlotOrThrow(composition, slotId);
+  const layers = mapSlotLayersOf(composition, slotId);
+  const removed = new Set(layers.map((layer) => layer.id));
+  const groups = new Set(layers.flatMap((layer) => (layer.groupId ? [layer.groupId] : [])));
+  const layerSlot = new Map(
+    composition.layers.map((layer): [string, string | null] => [layer.id, mapSlotIdOfLayer(layer)]),
+  );
+  assertMaskSourcesRemovable(composition, removed);
+  assertModifierSourcesRemovable(composition, removed);
+
+  const fn = mapSlotFunctionOf(composition, slot);
+  const { keys, ids } = mapSlotFieldOwnership(composition, slot, layers, fn);
+  const removedFields = new Set(
+    composition.dataFields
+      .filter((field) => ids.has(field.id) || keys.has(field.key))
+      .map((field) => field.id),
+  );
+  const blockField = mapSlotBlockField(composition);
+
+  rehomeVisualRuleGroupOwners(composition.layers, removed);
+  composition.layers = composition.layers.filter((layer) => !removed.has(layer.id));
+  for (const layer of composition.layers) {
+    if (layer.parentId && removed.has(layer.parentId)) layer.parentId = null;
+    if (layer.motionPath && removed.has(layer.motionPath.sourceLayerId)) layer.motionPath = null;
+    if (layer.textPath && removed.has(layer.textPath.sourceLayerId)) layer.textPath = null;
+    if (layer.groupId && groups.has(layer.groupId)) layer.groupId = null;
+  }
+  // A folder holding this slot's layers and no other slot's is the slot's folder: remove it
+  // wholly. Folders shared with other slots keep their members and lose only this slot's.
+  composition.layout.timelineFolders = composition.layout.timelineFolders.filter((folder) => {
+    const slotIds = folder.layerIds.flatMap((layerId) => {
+      const owner = layerSlot.get(layerId);
+      return owner ? [owner] : [];
+    });
+    if (
+      folder.layerIds.some((layerId) => removed.has(layerId)) &&
+      slotIds.every((id) => id === slotId)
+    )
+      return false;
+    const kept = folder.layerIds.filter((layerId) => !removed.has(layerId));
+    if (kept.length === 0) return false;
+    if (kept.length === folder.layerIds.length) return true;
+    folder.layerIds = kept;
+    return true;
+  });
+  const remainingFunctions = (composition.functions ?? []).filter((entry) => entry !== fn);
+  if (remainingFunctions.length) composition.functions = remainingFunctions;
+  else delete composition.functions;
+
+  block.slots = block.slots.filter((entry) => entry !== slot);
+  if (block.slots.length === 0 && blockField)
+    composition.dataFields = composition.dataFields.filter((field) => field.id !== blockField.id);
+  composition.dataFields = composition.dataFields.filter((field) => !removedFields.has(field.id));
+  for (const connection of composition.dataConnections)
+    connection.mappings = connection.mappings.filter(
+      (mapping) => !removedFields.has(mapping.fieldId),
+    );
+  composition.runtimeCollections = composition.runtimeCollections.filter(
+    (collection) => !removedFields.has(collection.fieldId),
+  );
+  for (const layer of composition.layers)
+    layer.bindings = layer.bindings.filter((binding) => !removedFields.has(binding.fieldId));
+  syncCompositionShaderParameterFields(composition);
+  pruneVisualRuleReferences(composition);
+}
+
+function sameRect(a: MapRect, b: MapRect): boolean {
+  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
+}
+
+/** Writes a static pose into the legacy keyframes and the resolved tracks that read them. */
+function setMapSlotLayerPose(layer: Layer, pose: Partial<LayerTransform>): void {
+  for (const keyframe of layer.keyframes) Object.assign(keyframe.transform, pose);
+  layer.animationTracks = createAnimationTracksFromLegacyLayer(layer);
+}
+
+function mapSlotLayerWithBinding(
+  layers: readonly Layer[],
+  keyById: ReadonlyMap<string, string>,
+  fieldKey: string,
+): Layer | undefined {
+  return layers.find((layer) =>
+    layer.bindings.some((binding) => keyById.get(binding.fieldId) === fieldKey),
+  );
+}
+
+/**
+ * Re-materializes a slot from its own generated layers: the box from the ground layer, the pin
+ * radius from pin 1, the callout size from the plate and the label font from name 1. Ids, keys,
+ * looks, overscan, focus, pools, feather, fixed callout, keep-outs and field defaults stay.
+ * Throws before mutating when the ground layer, or a declared Function, is gone.
+ */
+export function updateMapSlot(composition: Composition, slotId: string): void {
+  const { slot } = mapSlotOrThrow(composition, slotId);
+  const layers = mapSlotLayersOf(composition, slotId);
+  const ground = layers.find((layer) => layer.semantics.role === 'background');
+  if (!ground) throw new Error(`Map slot "${slotId}" has no ground layer.`);
+  const fn = mapSlotFunctionOf(composition, slot);
+  if ((slot.pins || slot.rings || slot.callout) && !fn)
+    throw new Error(`Map slot "${slotId}" has no geometry Function.`);
+
+  const groundPose = getLayerTransformAtFrame(ground, 0);
+  const box: MapRect = [
+    Math.round(groundPose.x),
+    Math.round(groundPose.y),
+    Math.round(groundPose.width),
+    Math.round(groundPose.height),
+  ];
+  if (!(box[2] >= 16 && box[3] >= 16))
+    throw new Error('A map slot box must be at least 16 × 16 px.');
+  const [bx, by, bw, bh] = box;
+  const overscan = slot.overscan ?? 1;
+  const keyById = new Map(composition.dataFields.map((field) => [field.id, field.key]));
+  const nth = (pattern: string, n: number) => pattern.replace('{n}', String(n));
+
+  const plate = layers.find((layer) => layer.semantics.role === 'container');
+  const platePose = plate ? getLayerTransformAtFrame(plate, 0) : null;
+  // Pin layers bind the derived box keys and their own on/off key, never the fill centre fields.
+  const pinLayer = (n: number) =>
+    slot.pins ? mapSlotLayerWithBinding(layers, keyById, nth(slot.pins.fields.on, n)) : undefined;
+  const pin1 = pinLayer(1);
+  const pin1Pose = pin1 ? getLayerTransformAtFrame(pin1, 0) : null;
+  const radius = pin1Pose ? Math.min(64, Math.max(1, pin1Pose.width / 2)) : undefined;
+  const name1 = slot.labels
+    ? mapSlotLayerWithBinding(layers, keyById, nth(slot.labels.fields.text, 1))
+    : undefined;
+  const name1Element = name1 && name1.element.type === 'text' ? name1.element : null;
+  const pictureLayers = [
+    slot.layers?.base,
+    slot.layers?.wide,
+    slot.layers?.regions,
+    slot.layers?.routes,
+  ].flatMap((fieldKey) => {
+    if (!fieldKey) return [];
+    const layer = mapSlotLayerWithBinding(layers, keyById, fieldKey);
+    return layer ? [layer] : [];
+  });
+  const creditLayer = slot.fields?.attribution
+    ? mapSlotLayerWithBinding(layers, keyById, slot.fields.attribution)
+    : undefined;
+  const creditRect = mapSlotCreditRect(box);
+  const credit = Boolean(slot.fields?.attribution);
+
+  // ---- commit ----
+  const oldCreditRect = mapSlotCreditRect(slot.box);
+  slot.box = box;
+  if (slot.pins && radius !== undefined) slot.pins.radius = radius;
+  if (slot.callout && platePose)
+    slot.callout.size = [Math.round(platePose.width), Math.round(platePose.height)];
+  if (slot.labels && name1Element)
+    slot.labels.font = {
+      ...slot.labels.font,
+      size: name1Element.fontSize,
+      lineHeight: name1Element.lineHeight,
+      trackingEm:
+        name1Element.fontSize > 0 ? name1Element.letterSpacing / name1Element.fontSize : 0,
+      casing: name1Element.textTransform === 'uppercase' ? 'upper' : 'none',
+    };
+  const keepOut = slot.keepOut;
+  if (keepOut) {
+    const index = keepOut.findIndex((rect) => sameRect(rect, oldCreditRect));
+    if (index >= 0) {
+      if (credit && creditRect[2] >= 1) keepOut[index] = creditRect;
+      else keepOut.splice(index, 1);
+    } else if (credit && creditRect[2] >= 1) keepOut.push(creditRect);
+    if (keepOut.length === 0) delete slot.keepOut;
+  } else if (credit && creditRect[2] >= 1) slot.keepOut = [creditRect];
+
+  if (fn) {
+    const spec = mapSlotGeometrySpecOf(fn);
+    if (spec) {
+      if (slot.pins && radius !== undefined) spec.radius = radius;
+      const state =
+        fn.initialState && typeof fn.initialState === 'object' && !Array.isArray(fn.initialState)
+          ? (fn.initialState as Record<string, LogicJsonValue>)
+          : {};
+      fn.initialState = {
+        ...state,
+        mapSlotGeometry: spec as unknown as LogicJsonValue,
+      };
+      fn.source = mapSlotFunctionSource(spec);
+    }
+  }
+
+  setMapSlotLayerPose(ground, { x: bx, y: by, width: bw, height: bh });
+  const pictureWidth = Math.round(bw * overscan);
+  const pictureHeight = Math.round(bh * overscan);
+  for (const layer of pictureLayers)
+    setMapSlotLayerPose(layer, {
+      x: bx + bw / 2 - pictureWidth / 2,
+      y: by + bh / 2 - pictureHeight / 2,
+      width: pictureWidth,
+      height: pictureHeight,
+    });
+  if (creditLayer)
+    setMapSlotLayerPose(creditLayer, {
+      x: creditRect[0],
+      y: creditRect[1],
+      width: creditRect[2],
+      height: creditRect[3],
+    });
+  if (slot.pins && radius !== undefined)
+    for (let n = 1; n <= slot.pins.pool; n++) {
+      const layer = pinLayer(n);
+      if (layer) setMapSlotLayerPose(layer, { width: 2 * radius, height: 2 * radius });
+    }
+  if (plate && slot.callout)
+    setMapSlotLayerPose(plate, {
+      width: slot.callout.size[0],
+      height: slot.callout.size[1],
+    });
 }
 
 /** The geometry spec of a map-slot Function, or null for any other Function. */

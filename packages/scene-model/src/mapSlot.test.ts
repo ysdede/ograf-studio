@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createFieldDefinition,
+  createProject,
+  createRectangleLayer,
+  getLayerTransformAtFrame,
+  MAP_SLOT_BLOCK_FIELD_KEY,
+  mapSlotDerivedValues,
+  mapSlotFieldErrors,
+  mapSlotFunctionSource,
+  mapSlotGeometrySpecOf,
+  materializeMapSlot,
+  readMapSlotBlock,
+  removeMapSlot,
+  updateMapSlot,
+  type Layer,
+  type LayerTransform,
+  type MapSlotOptions,
+} from './index';
+
+const options: MapSlotOptions = {
+  box: [96, 626, 640, 400],
+  overscan: 1.1,
+  looks: ['weather-map/basemap'],
+  focusAnchor: [456, 776],
+  pictures: { wide: true },
+  pins: 3,
+  labels: 6,
+  rings: 2,
+  callout: { size: [362, 101], fixed: [530, 584] },
+  feather: 12,
+};
+
+/** The canvas samples a layer's pose at frame 0 from its resolved tracks. */
+function poseAt(layer: Layer) {
+  return getLayerTransformAtFrame(layer, 0);
+}
+
+/** Same effect as a designer moving or resizing a layer on the canvas. */
+function poseLayer(layer: Layer, patch: Partial<LayerTransform>): void {
+  for (const keyframe of layer.keyframes) Object.assign(keyframe.transform, patch);
+  for (const [property, value] of Object.entries(patch) as Array<[keyof LayerTransform, number]>) {
+    for (const keyframe of layer.animationTracks[property] ?? []) keyframe.value = value;
+  }
+}
+
+describe('removing a map slot', () => {
+  it('leaves the other slot, its fields, Function and layers exactly as they were', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const first = materializeMapSlot(composition, options);
+    const second = materializeMapSlot(composition, {
+      box: [1100, 200, 600, 400],
+      labels: 2,
+      rings: 1,
+      callout: { size: [240, 64] },
+    });
+    const otherSlot = structuredClone(readMapSlotBlock(composition)!.slots[1]!);
+    const otherLayers = Object.values(second.layers).map((layerId) =>
+      structuredClone(composition.layers.find((layer) => layer.id === layerId)!),
+    );
+    const otherFunction = structuredClone(
+      composition.functions!.find((fn) => fn.id === second.functionId)!,
+    );
+    const otherFields = Object.values(second.fields).map((fieldId) =>
+      structuredClone(composition.dataFields.find((field) => field.id === fieldId)!),
+    );
+    const otherFolder = structuredClone(
+      composition.layout.timelineFolders.find((folder) => folder.id === second.timelineGroupId)!,
+    );
+
+    removeMapSlot(composition, first.slotId);
+
+    const block = readMapSlotBlock(composition)!;
+    expect(block.slots).toEqual([otherSlot]);
+    expect(mapSlotFieldErrors(composition, block)).toEqual([]);
+    for (const layer of otherLayers)
+      expect(composition.layers.find((candidate) => candidate.id === layer.id)).toEqual(layer);
+    expect(composition.functions).toEqual([otherFunction]);
+    for (const field of otherFields)
+      expect(composition.dataFields.find((candidate) => candidate.id === field.id)).toEqual(field);
+    expect(composition.layout.timelineFolders).toContainEqual(otherFolder);
+
+    removeMapSlot(composition, second.slotId);
+    expect(readMapSlotBlock(composition)).toBeNull();
+    expect(composition.dataFields.some((field) => field.key === MAP_SLOT_BLOCK_FIELD_KEY)).toBe(
+      false,
+    );
+    expect(composition.functions).toBeUndefined();
+    expect(composition.dataFields.some((field) => field.key === 'place')).toBe(false);
+  });
+
+  it('keeps a user place field and ungroups a user layer that shared the slot group', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const userPlace = createFieldDefinition('text', {
+      key: 'place',
+      label: 'Place',
+      defaultValue: 'Studio',
+    });
+    composition.dataFields.push(userPlace);
+    const made = materializeMapSlot(composition, options);
+    const userLayer = createRectangleLayer();
+    userLayer.groupId = made.groupId;
+    composition.layers.push(userLayer);
+
+    removeMapSlot(composition, made.slotId);
+
+    expect(composition.dataFields.find((field) => field.id === userPlace.id)).toEqual(userPlace);
+    expect(composition.layers.find((layer) => layer.id === userLayer.id)?.groupId).toBeNull();
+    expect(composition.dataFields.some((field) => field.key === 'mapPlace')).toBe(false);
+  });
+
+  it('refuses while another layer masks a slot layer and changes nothing', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const made = materializeMapSlot(composition, options);
+    const consumer = createRectangleLayer();
+    consumer.mask = { sourceLayerId: made.layers.ground!, mode: 'alpha', inverted: false };
+    composition.layers.push(consumer);
+    const before = structuredClone(composition);
+
+    expect(() => removeMapSlot(composition, made.slotId)).toThrow(/mask/i);
+    expect(composition).toEqual(before);
+  });
+});
+
+describe('updating a map slot from its layers', () => {
+  it('rewrites the declaration, the Function and the dependent layer poses in place', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const made = materializeMapSlot(composition, {
+      ...options,
+      box: [100, 100, 400, 300],
+      overscan: 1.2,
+      pins: 2,
+      labels: 2,
+      rings: 1,
+      callout: { size: [200, 80] },
+      feather: 6,
+    });
+    const block = readMapSlotBlock(composition)!;
+    const slot = block.slots[0]!;
+    const fieldsBefore = composition.dataFields.map((field) => [field.id, field.key]);
+    const functionBefore = structuredClone(composition.functions![0]!);
+    const layer = (role: string) =>
+      composition.layers.find((item) => item.id === made.layers[role])!;
+    const ground = layer('ground');
+    const pin1 = layer('pin1');
+    const pin2 = layer('pin2');
+    const plate = layer('callout');
+    const name1 = layer('label1');
+    const name2 = layer('label2');
+    const picture = layer('picture');
+    const credit = layer('credit');
+    const name2Style = structuredClone(name2.element);
+    const pictureElement = structuredClone(picture.element);
+
+    poseLayer(ground, { x: 150.4, y: 120.6, width: 500.2, height: 360.7 });
+    poseLayer(pin1, { width: 40, height: 40 });
+    poseLayer(plate, { width: 260, height: 90 });
+    if (name1.element.type === 'text') {
+      name1.element.fontSize = 26;
+      name1.element.lineHeight = 1.1;
+      name1.element.letterSpacing = 1.3;
+      name1.element.textTransform = 'uppercase';
+    }
+
+    updateMapSlot(composition, made.slotId);
+
+    expect(slot.box).toEqual([150, 121, 500, 361]);
+    expect(slot.pins!.radius).toBe(20);
+    expect(slot.callout!.size).toEqual([260, 90]);
+    expect(slot.labels!.font).toMatchObject({
+      id: 'barlow-condensed-extrabold',
+      size: 26,
+      lineHeight: 1.1,
+      casing: 'upper',
+    });
+    expect(slot.labels!.font.trackingEm).toBeCloseTo(0.05);
+    expect(slot.keepOut).toEqual([[400, 454, 242, 20]]);
+    expect(slot.id).toBe('main');
+    expect(slot.looks).toEqual(options.looks);
+    expect(slot.overscan).toBe(1.2);
+    expect(slot.feather).toBe(6);
+    expect(composition.dataFields.map((field) => [field.id, field.key])).toEqual(fieldsBefore);
+    expect(name2.element).toEqual(name2Style);
+    expect(picture.element).toEqual(pictureElement);
+
+    const fn = composition.functions![0]!;
+    expect(fn.id).toBe(functionBefore.id);
+    expect(fn.inputs).toEqual(functionBefore.inputs);
+    expect(fn.outputs).toEqual(functionBefore.outputs);
+    const spec = mapSlotGeometrySpecOf(fn)!;
+    expect(spec.radius).toBe(20);
+    expect(fn.source).toBe(mapSlotFunctionSource(spec));
+
+    expect(poseAt(ground)).toMatchObject({ x: 150, y: 121, width: 500, height: 361 });
+    expect(poseAt(picture)).toMatchObject({ x: 100, y: 85, width: 600, height: 433 });
+    expect(poseAt(credit)).toMatchObject({ x: 400, y: 454, width: 242, height: 20 });
+    expect(poseAt(pin1)).toMatchObject({ width: 40, height: 40 });
+    expect(poseAt(pin2)).toMatchObject({ width: 40, height: 40 });
+    expect(poseAt(plate)).toMatchObject({ width: 260, height: 90 });
+    // Every store the canvas may read carries the same pose.
+    for (const layerItem of [ground, picture, credit, pin1, pin2, plate]) {
+      const pose = poseAt(layerItem);
+      for (const property of ['x', 'y', 'width', 'height'] as const) {
+        for (const key of layerItem.animationTracks[property] ?? [])
+          expect(key.value).toBe(pose[property]);
+        for (const keyframe of layerItem.keyframes)
+          expect(keyframe.transform[property]).toBe(pose[property]);
+      }
+    }
+
+    const values = mapSlotDerivedValues(composition, { mapPin1X: 500, mapPin1Y: 300 });
+    expect(values[fn.outputs.mapPin1BoxX!]).toBe(480);
+    expect(values[fn.outputs.mapPin1BoxY!]).toBe(280);
+  });
+
+  it('throws without changing anything when the ground layer is gone', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const made = materializeMapSlot(composition, options);
+    composition.layers = composition.layers.filter((layer) => layer.id !== made.layers.ground!);
+    const before = structuredClone(composition);
+
+    expect(() => updateMapSlot(composition, made.slotId)).toThrow(/ground layer/);
+    expect(composition).toEqual(before);
+
+    const withFunction = createProject();
+    const other = withFunction.compositions[0]!;
+    const otherMade = materializeMapSlot(other, options);
+    delete other.functions;
+    const otherBefore = structuredClone(other);
+    expect(() => updateMapSlot(other, otherMade.slotId)).toThrow(/geometry Function/);
+    expect(other).toEqual(otherBefore);
+  });
+});
+
+describe('map slot field-name clashes', () => {
+  it('avoids every key the slot creates, not just a seven-name sample', () => {
+    const baseline = createProject();
+    const baselineMade = materializeMapSlot(baseline.compositions[0]!, options);
+    const createdKeys = Object.keys(baselineMade.fields);
+    expect(createdKeys).toContain('mapPin1BoxX');
+    expect(createdKeys).toContain('mapPlaceX');
+    expect(createdKeys).toContain('place');
+
+    for (const taken of createdKeys) {
+      const project = createProject();
+      const composition = project.compositions[0]!;
+      composition.dataFields.push(
+        createFieldDefinition('text', { key: taken, label: 'Taken', defaultValue: '' }),
+      );
+      const made = materializeMapSlot(composition, options);
+      for (const createdKey of Object.keys(made.fields)) {
+        expect(createdKey, `pre-existing ${taken}`).not.toBe(taken);
+      }
+      const keys = composition.dataFields.map((field) => field.key);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(mapSlotFieldErrors(composition, readMapSlotBlock(composition)!)).toEqual([]);
+    }
+  });
+});

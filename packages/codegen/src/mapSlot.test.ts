@@ -14,11 +14,13 @@ import {
   materializeMapSlot,
   migrateProject,
   readMapSlotBlock,
+  removeMapSlot,
   type Composition,
   type MapSlotOptions,
 } from '@ograf-editor/scene-model';
 import { validateManifest } from '@ograf-editor/validation';
 import { assembleManifest } from './assembleManifest';
+import { buildExportArtifactsWithRuntime } from './buildExportArtifacts';
 import { compileDescriptor } from './compileDescriptor';
 
 const fixture = (name: string) =>
@@ -171,6 +173,33 @@ describe('map slot authoring', () => {
     const byId = mapSlotDerivedValues(composition, data);
     expect(byId[fn.outputs.mapLeaderW!]).toBe(127.6);
     expect(Object.keys(byId).sort()).toEqual(Object.values(fn.outputs).sort());
+  });
+
+  it('removes a slot without touching the other, then removes the block field with the last', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const first = materializeMapSlot(composition, options);
+    const second = materializeMapSlot(composition, {
+      box: [1100, 200, 600, 400],
+      labels: 2,
+      callout: { size: [240, 64] },
+    });
+    // As the store does: a Function makes the template real-time only.
+    project.supportsNonRealTime = false;
+
+    removeMapSlot(composition, first.slotId);
+    const block = readMapSlotBlock(composition)!;
+    expect(block.slots.map((slot) => slot.id)).toEqual([second.slotId]);
+    expect(mapSlotFieldErrors(composition, block)).toEqual([]);
+    expect(
+      buildExportArtifactsWithRuntime(project, composition, 'class GraphicElement {}').errors,
+    ).toEqual([]);
+
+    removeMapSlot(composition, second.slotId);
+    expect(readMapSlotBlock(composition)).toBeNull();
+    expect(composition.dataFields.some((field) => field.key === MAP_SLOT_BLOCK_FIELD_KEY)).toBe(
+      false,
+    );
   });
 
   it('adds a second slot to the same block with its own fields', () => {
