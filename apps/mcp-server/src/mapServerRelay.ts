@@ -1,4 +1,5 @@
 import express, { type Express, type Request, type Response } from 'express';
+import { fetchMapServer, mapServerFetchFailure } from '@ograf-editor/agent-tools';
 
 /** The broadcast map server accepts an OGraf package of up to 64 MB. */
 const PACKAGE_LIMIT = '64mb';
@@ -84,7 +85,7 @@ async function relay(
   if (body) headers['Content-Type'] = body.type;
   let upstream: globalThis.Response;
   try {
-    upstream = await fetch(`${target.base}${path}`, {
+    upstream = await fetchMapServer(`${target.base}${path}`, {
       method,
       headers,
       ...(body ? { body: body.bytes } : {}),
@@ -93,9 +94,7 @@ async function relay(
       signal: AbortSignal.timeout(target.timeoutMs),
     });
   } catch (error) {
-    const reason =
-      error instanceof Error && error.name === 'TimeoutError' ? 'timed out' : 'unreachable';
-    return response.status(502).json({ detail: `The map server at ${target.base} is ${reason}.` });
+    return response.status(502).json({ detail: mapServerFetchFailure(target.base, error) });
   }
   if (upstream.status >= 300 && upstream.status < 400) {
     await upstream.body?.cancel().catch(() => {});

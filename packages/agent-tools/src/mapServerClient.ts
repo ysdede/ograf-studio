@@ -31,6 +31,43 @@ export function configuredMapServer(env: Record<string, string | undefined> = pr
   return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
 }
 
+const UNRESOLVED = new Set(['ENOTFOUND', 'EAI_AGAIN']);
+
+function networkErrorCode(error: unknown): string {
+  const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+  return typeof cause?.code === 'string' ? cause.code : '';
+}
+
+/**
+ * fetch, tried again when the host name did not resolve: nothing was sent, so any method is safe to
+ * repeat. Windows resolves .local names over mDNS and now and then misses one.
+ */
+export async function fetchMapServer(
+  url: string,
+  init: RequestInit,
+  fetcher: typeof fetch = fetch,
+  attempts = 3,
+): Promise<Response> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await fetcher(url, init);
+    } catch (error) {
+      if (attempt >= attempts || !UNRESOLVED.has(networkErrorCode(error))) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+    }
+  }
+}
+
+/** Why a map server call got no answer, in words a person can act on. */
+export function mapServerFetchFailure(base: string, error: unknown): string {
+  if (error instanceof Error && error.name === 'TimeoutError')
+    return `The map server at ${base} timed out.`;
+  const code = networkErrorCode(error);
+  if (UNRESOLVED.has(code))
+    return `The map server name in ${base} did not resolve (${code}). Set OGRAF_MAP_SERVER to the server's IP address.`;
+  return `The map server at ${base} is unreachable${code ? ` (${code})` : ''}.`;
+}
+
 export interface MapServerCall {
   method?: 'GET' | 'POST' | 'PUT';
   json?: unknown;
@@ -55,18 +92,20 @@ export async function callMapServer<T>(
   if (init.zip) headers['Content-Type'] = 'application/zip';
   let response: Response;
   try {
-    response = await fetcher(`${base}${path}`, {
-      method: init.method ?? (init.json !== undefined ? 'POST' : 'GET'),
-      headers,
-      ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
-      ...(init.zip ? { body: new Blob([new Uint8Array(init.zip)]) } : {}),
-      redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    response = await fetchMapServer(
+      `${base}${path}`,
+      {
+        method: init.method ?? (init.json !== undefined ? 'POST' : 'GET'),
+        headers,
+        ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
+        ...(init.zip ? { body: new Blob([new Uint8Array(init.zip)]) } : {}),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+      fetcher,
+    );
   } catch (error) {
-    const reason =
-      error instanceof Error && error.name === 'TimeoutError' ? 'timed out' : 'unreachable';
-    throw new Error(`The map server at ${base} is ${reason}.`);
+    throw new Error(mapServerFetchFailure(base, error));
   }
   if (response.status >= 300 && response.status < 400)
     throw new Error(`The map server at ${base} answered with a redirect; it is not followed.`);

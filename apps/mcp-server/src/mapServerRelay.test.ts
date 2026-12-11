@@ -258,13 +258,13 @@ describe('map server relay', () => {
     });
     expect(unreachable.status).toBe(502);
     expect(await unreachable.json()).toEqual({
-      detail: `The map server at ${closedBase} is unreachable.`,
+      detail: `The map server at ${closedBase} is unreachable (ECONNREFUSED).`,
     });
 
     const hanging = await listen(createServer(() => {}));
     const slowHost = await relayHost(hanging, 50);
     const slow = await fetch(`${slowHost}/api/map-server/health`, { headers: relayHeaders });
     expect(slow.status).toBe(502);
-    expect(await slow.json()).toEqual({ detail: `The map server at ${hanging} is timed out.` });
+    expect(await slow.json()).toEqual({ detail: `The map server at ${hanging} timed out.` });
   });
 });

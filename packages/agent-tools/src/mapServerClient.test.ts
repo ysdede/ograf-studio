@@ -37,6 +37,41 @@ describe('map server client for MCP tools', () => {
     expect(String(error)).not.toContain('secret');
   });
 
+  it('tries again only when the name did not resolve, and says so when it never does', async () => {
+    vi.useFakeTimers();
+    try {
+      const unresolved = () =>
+        Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+      const flaky = vi
+        .fn()
+        .mockRejectedValueOnce(unresolved())
+        .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200 }));
+      const answer = callMapServer('/v1/looks', {}, env, flaky as unknown as typeof fetch);
+      await vi.runAllTimersAsync();
+      await expect(answer).resolves.toEqual({ ok: true });
+      expect(flaky).toHaveBeenCalledTimes(2);
+
+      const never = vi.fn().mockImplementation(() => Promise.reject(unresolved()));
+      const failed = callMapServer('/v1/looks', {}, env, never as unknown as typeof fetch);
+      const checked = expect(failed).rejects.toThrow(/did not resolve \(ENOTFOUND\).*IP address/);
+      await vi.runAllTimersAsync();
+      await checked;
+      expect(never).toHaveBeenCalledTimes(3);
+
+      const refused = vi
+        .fn()
+        .mockRejectedValue(
+          Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }),
+        );
+      await expect(
+        callMapServer('/v1/looks', {}, env, refused as unknown as typeof fetch),
+      ).rejects.toThrow('unreachable (ECONNREFUSED)');
+      expect(refused).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rejects a server address with credentials', () => {
     expect(() => configuredMapServer({ OGRAF_MAP_SERVER: 'http://u:p@maps.example' })).toThrow();
     expect(configuredMapServer({})).toBe('http://zdaidev.local:7681');
