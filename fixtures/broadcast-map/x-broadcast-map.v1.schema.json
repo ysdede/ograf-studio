@@ -12,6 +12,17 @@
   },
   "$defs": {
     "field": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$", "description": "A data field name of the template." },
+    "font": {
+      "type": "object", "required": ["size"], "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$", "description": "A font the server knows (GET /v1/ograf/fonts). Ignored when advances is given." },
+        "advances": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 4000 }, "description": "Per-character advance in 1/1000 em, as the template measures. Missing characters count 450." },
+        "size": { "type": "number", "minimum": 6, "maximum": 300 },
+        "trackingEm": { "type": "number", "minimum": -0.2, "maximum": 1, "description": "Letter spacing in em (px = trackingEm x size), as Studio letterSpacing." },
+        "lineHeight": { "type": "number", "minimum": 0.8, "maximum": 2 },
+        "casing": { "type": "string", "enum": ["none", "upper"], "description": "upper: measured after toUpperCase(), as CSS text-transform." }
+      }
+    },
     "poolField": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,30}\\{n\\}[A-Za-z0-9_]{0,30}$", "description": "A field name pattern; {n} is replaced by 1..pool." },
     "rect": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number", "minimum": 1 }, { "type": "number", "minimum": 1 }], "minItems": 4, "maxItems": 4, "description": "[x, y, width, height] in canvas px." },
     "point": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2, "description": "[x, y] in canvas px." },
@@ -76,17 +87,7 @@
                 "pointY": { "$ref": "#/$defs/poolField" }
               }
             },
-            "font": {
-              "type": "object", "required": ["size"], "additionalProperties": false,
-              "properties": {
-                "id": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$", "description": "A font the server knows (GET /v1/ograf/fonts). Ignored when advances is given." },
-                "advances": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 4000 }, "description": "Per-character advance in 1/1000 em, as the template measures. Missing characters count 450." },
-                "size": { "type": "number", "minimum": 6, "maximum": 300 },
-                "trackingEm": { "type": "number", "minimum": -0.2, "maximum": 1, "description": "Letter spacing in em (px = trackingEm x size), as Studio letterSpacing." },
-                "lineHeight": { "type": "number", "minimum": 0.8, "maximum": 2 },
-                "casing": { "type": "string", "enum": ["none", "upper"], "description": "upper: measured after toUpperCase(), as CSS text-transform." }
-              }
-            },
+            "font": { "$ref": "#/$defs/font" },
             "placement": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "type": "string", "enum": ["center", "right", "left", "above", "below"] }, "description": "Tried in order. Default [\"center\"]." },
             "offset": { "type": "number", "minimum": 0, "maximum": 64, "description": "Distance from the point for right/left/above/below. Default 10." },
             "minGap": { "type": "number", "minimum": 0, "maximum": 200, "description": "Least gap between names, and between a name and the callout. Default 16." },
@@ -116,7 +117,21 @@
           "type": "object", "required": ["pool", "fields"], "additionalProperties": false,
           "properties": {
             "pool": { "type": "integer", "minimum": 1, "maximum": 8 },
-            "fields": { "type": "object", "required": ["r", "on"], "additionalProperties": false, "properties": { "r": { "$ref": "#/$defs/poolField", "description": "Radius in px around the first pin." }, "on": { "$ref": "#/$defs/poolField" } } }
+            "fields": { "type": "object", "required": ["r", "on"], "additionalProperties": false, "properties": {
+              "r": { "$ref": "#/$defs/poolField", "description": "Radius in px around the first pin." }, "on": { "$ref": "#/$defs/poolField" },
+              "text": { "$ref": "#/$defs/poolField", "description": "The ring's label (\"10 KM\"); needs label." },
+              "x": { "$ref": "#/$defs/poolField", "description": "Label box, top-left, canvas px." }, "y": { "$ref": "#/$defs/poolField" },
+              "w": { "$ref": "#/$defs/poolField", "description": "Label width, as measured." },
+              "labelOn": { "$ref": "#/$defs/poolField", "description": "1 when the label found a place on its ring; the ring itself keeps on." }
+            } },
+            "label": {
+              "type": "object", "required": ["font"], "additionalProperties": false, "description": "Ring labels: placed on the ring line, clear of pins, keep-outs, the callout and each other; names keep off them.",
+              "properties": {
+                "font": { "$ref": "#/$defs/font" },
+                "format": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\{km\\}", "description": "Text with {km} for the distance, formatted in intent.lang. Default \"{km} KM\"." },
+                "angles": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "number", "minimum": -180, "maximum": 180 }, "description": "Positions on the ring tried in order, degrees: 0 right, -90 top, 90 bottom. Default [-90, 90, -60, -120, 60, 120, 0, 180]." }
+              }
+            }
           }
         },
         "keepOut": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/rect" }, "description": "Names and the callout keep 8 px off these." },

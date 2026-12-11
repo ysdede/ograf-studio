@@ -1,10 +1,10 @@
 {
   "source": "ograf-map-render",
-  "commit": "c8a2dc0",
+  "commit": "e2e88ad",
   "contract": "x-broadcast-map/1",
   "files": {
-    "fill-request.v1.schema.json": "72266ea7fc03668aa17a5233c5d0c9130906154f5348334e938bfa1fec08033a",
+    "fill-request.v1.schema.json": "ee0e4e47bea33ce83e5728bbd0e2a9b0d18899ecce76837a1796314774665b2e",
     "fill-response.v1.schema.json": "ad9a365fcc8463d4c85c0731f638cbe2fabaf543ce26c23b0d6763a0a060b3d3",
-    "x-broadcast-map.v1.schema.json": "4df2bea3ac467bfdf2424119d3f2162aa6235e6ffd6edfb841e479ba5579311d"
+    "x-broadcast-map.v1.schema.json": "5e45c3bae1f88a5dee971bc2365d0617da1f80f710a677f7f59ffd873d9daf1c"
   }
 }

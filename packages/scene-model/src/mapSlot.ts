@@ -73,8 +73,13 @@ export interface MapSlotOptions {
   labels?: number;
   labelFont?: MapSlotLabelFont;
   rings?: number;
-  /** Default texts of operator fields drawn at the top of each ring ("10 KM"); one per ring. */
+  /**
+   * Ring labels the map server places on each ring line; the texts are the canvas defaults until a
+   * fill writes the real ones ("10 KM"). One per ring.
+   */
   ringLabels?: string[];
+  /** The server's label text, with {km} for the distance (default "{km} KM"). */
+  ringLabelFormat?: string;
   callout?: {
     size: [number, number];
     fixed?: MapPoint;
@@ -130,7 +135,23 @@ export interface MapSlotDeclaration {
     maxLeader?: number;
     fields: { x: string; y: string } & Record<string, string>;
   };
-  rings?: { pool: number; fields: { r: string; on: string } };
+  rings?: {
+    pool: number;
+    fields: {
+      r: string;
+      on: string;
+      text?: string;
+      x?: string;
+      y?: string;
+      w?: string;
+      labelOn?: string;
+    };
+    label?: {
+      font: Omit<MapSlotLabelFont, 'family' | 'weight'>;
+      format?: string;
+      angles?: number[];
+    };
+  };
   keepOut?: MapRect[];
   feather?: number;
   safe?: MapRect;
@@ -159,11 +180,22 @@ export interface MapSlotGeometrySpec {
   leaderThickness: number;
   calloutPad: number;
   pins: Array<{ x: string; y: string; boxX: string; boxY: string }>;
-  rings: Array<{ r: string; x: string; y: string; d: string; lx?: string; ly?: string }>;
   /**
-   * Ring label box [w, h] and the slot's top edge: a label sits on its ring's top, or at the
-   * upper-left of the ring when the top is outside the slot.
+   * A ring's circle box, and its label layer's x (`lx`). With `ax` and `aw` (the server's label
+   * box left and width) the layer centres on that box; without them (slots made before the
+   * contract had ring labels) the label sits on the ring's top and `ly` is its y.
    */
+  rings: Array<{
+    r: string;
+    x: string;
+    y: string;
+    d: string;
+    lx?: string;
+    ly?: string;
+    ax?: string;
+    aw?: string;
+  }>;
+  /** Ring label layer [w, h] and the slot's top edge (used by the older on-top placement). */
   ringLabel?: [number, number, number];
   /** Callout layers other than the place text, offset from the callout's top-left corner. */
   calloutParts?: Array<{ dx: number; dy: number; outX: string; outY: string }>;
@@ -193,7 +225,9 @@ export const mapSlotGeometry = (spec: MapSlotGeometrySpec, data: Record<string, 
     out[ring.x] = cx - r;
     out[ring.y] = cy - r;
     out[ring.d] = 2 * r;
-    if (ring.lx && ring.ly && spec.ringLabel) {
+    if (ring.lx && ring.ax && ring.aw && spec.ringLabel) {
+      out[ring.lx] = num(data[ring.ax]) + num(data[ring.aw]) / 2 - spec.ringLabel[0] / 2;
+    } else if (ring.lx && ring.ly && spec.ringLabel) {
       const onTop = cy - r + 6 >= spec.ringLabel[2] + 4;
       const lean = onTop ? 0 : r * Math.SQRT1_2;
       out[ring.lx] = cx - lean - spec.ringLabel[0] / 2;
@@ -242,7 +276,9 @@ export const MAP_SLOT_GEOMETRY_SOURCE = `(spec, data) => {
       out[ring.x] = cx - r;
       out[ring.y] = cy - r;
       out[ring.d] = 2 * r;
-      if (ring.lx && ring.ly && spec.ringLabel) {
+      if (ring.lx && ring.ax && ring.aw && spec.ringLabel) {
+        out[ring.lx] = num(data[ring.ax]) + num(data[ring.aw]) / 2 - spec.ringLabel[0] / 2;
+      } else if (ring.lx && ring.ly && spec.ringLabel) {
         const onTop = cy - r + 6 >= spec.ringLabel[2] + 4;
         const lean = onTop ? 0 : r * Math.SQRT1_2;
         out[ring.lx] = cx - lean - spec.ringLabel[0] / 2;
@@ -430,6 +466,7 @@ interface MapSlotBuildInput {
   creditRect: MapRect;
   feather: number;
   ringLabelOptions: string[] | undefined;
+  ringLabelFormat: string | undefined;
   edge: MapSlotOptions['edge'];
   colors: MapSlotColors;
   readyGate: boolean;
@@ -473,6 +510,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     creditRect,
     feather,
     ringLabelOptions,
+    ringLabelFormat,
     edge: edgeKind,
     looks,
   } = input;
@@ -486,6 +524,11 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
   const kickerKey = operatorKey('kicker', 'Kicker');
   const subKey = operatorKey('sub', 'Sub');
   const ringLabels = (ringLabelOptions ?? []).slice(0, ringCount);
+  // A format alone still labels every ring; the texts are then empty until a fill.
+  if (ringLabelFormat && ringCount) while (ringLabels.length < ringCount) ringLabels.push('');
+  const ringLabelsOn = ringLabels.length > 0;
+  const ringLabelHeight = Math.round(Math.max(12, font.size * 0.8));
+  const ringLabelWidth = Math.round(ringLabelHeight * 6);
   const edgeSoft = edgeKind === 'soft';
 
   const groupId = createId('group');
@@ -583,8 +626,28 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
       },
     };
   }
-  if (ringCount)
+  if (ringCount) {
     slot.rings = { pool: ringCount, fields: { r: pool('Ring') + 'R', on: pool('Ring') + 'On' } };
+    if (ringLabelsOn) {
+      Object.assign(slot.rings.fields, {
+        text: pool('Ring') + 'Label',
+        x: pool('Ring') + 'LabelX',
+        y: pool('Ring') + 'LabelY',
+        w: pool('Ring') + 'LabelW',
+        labelOn: pool('Ring') + 'LabelOn',
+      });
+      slot.rings.label = {
+        font: {
+          ...(font.advances ? { advances: font.advances } : font.id ? { id: font.id } : {}),
+          size: ringLabelHeight,
+          trackingEm: 0.06,
+          lineHeight: 1,
+          casing: 'upper',
+        },
+        ...(ringLabelFormat ? { format: ringLabelFormat } : {}),
+      };
+    }
+  }
   if (keepOut.length) slot.keepOut = keepOut;
   if (feather) slot.feather = feather;
 
@@ -617,8 +680,15 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     fill(nth(f.on, n), `${name} name ${n} on`, 'number', 0);
   }
   for (let n = 1; n <= ringCount; n++) {
-    fill(nth(slot.rings!.fields.r, n), `${name} ring ${n} radius`, 'number', 0);
-    fill(nth(slot.rings!.fields.on, n), `${name} ring ${n} on`, 'number', 0);
+    const f = slot.rings!.fields;
+    fill(nth(f.r, n), `${name} ring ${n} radius`, 'number', 0);
+    fill(nth(f.on, n), `${name} ring ${n} on`, 'number', 0);
+    if (!ringLabelsOn) continue;
+    fill(nth(f.text!, n), `${name} ring ${n} label`, 'text', ringLabels[n - 1] ?? '');
+    fill(nth(f.x!, n), `${name} ring ${n} label x`, 'number', anchor[0] - ringLabelWidth / 2);
+    fill(nth(f.y!, n), `${name} ring ${n} label y`, 'number', anchor[1]);
+    fill(nth(f.w!, n), `${name} ring ${n} label width`, 'number', ringLabelWidth);
+    fill(nth(f.labelOn!, n), `${name} ring ${n} label on`, 'number', 0);
   }
   const plate = callout
     ? {
@@ -638,9 +708,6 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     if (callout?.sub) addField(subKey, `${name} sub-label`, 'text', '');
     if (callout?.kicker) addField(kickerKey, `${name} kicker`, 'text', callout.kicker.text ?? '');
   }
-  ringLabels.forEach((text, index) =>
-    addField(key(`Ring${index + 1}Label`), `${name} ring ${index + 1} label`, 'text', text),
-  );
 
   // ---- derived geometry (internal fields written by the Function) ----
   const spec: MapSlotGeometrySpec = {
@@ -673,16 +740,15 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     derived(y, `${name} ring ${n} y`, anchor[1]);
     derived(d, `${name} ring ${n} size`, 0);
     const ring: MapSlotGeometrySpec['rings'][number] = { r: nth(slot.rings!.fields.r, n), x, y, d };
-    if (ringLabels[n - 1] !== undefined) {
-      ring.lx = key(`Ring${n}LabelX`);
-      ring.ly = key(`Ring${n}LabelY`);
-      derived(ring.lx, `${name} ring ${n} label x`, anchor[0]);
-      derived(ring.ly, `${name} ring ${n} label y`, anchor[1]);
+    if (ringLabelsOn) {
+      ring.lx = key(`Ring${n}LabelBoxX`);
+      ring.ax = nth(slot.rings!.fields.x!, n);
+      ring.aw = nth(slot.rings!.fields.w!, n);
+      derived(ring.lx, `${name} ring ${n} label box x`, anchor[0] - ringLabelWidth / 2);
     }
     spec.rings.push(ring);
   }
-  const ringLabelHeight = Math.round(Math.max(12, font.size * 0.8));
-  if (ringLabels.length) spec.ringLabel = [Math.round(ringLabelHeight * 6), ringLabelHeight, by];
+  if (ringLabelsOn) spec.ringLabel = [ringLabelWidth, ringLabelHeight, by];
   if (plate) {
     spec.leader = {
       len: key('LeaderLen'),
@@ -816,7 +882,8 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
       bind(nth(slot.rings!.fields.on, n), 'layer.opacity'),
     ];
     softEdge(layer);
-    if (!ring.lx || !ring.ly || !spec.ringLabel) return;
+    if (!ring.lx || !ring.ax || !spec.ringLabel) return;
+    const f = slot.rings!.fields;
     const label = add(
       `ring${n}Label`,
       slotLayer(
@@ -843,10 +910,10 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
       overflowPolicy: 'visible',
     });
     label.bindings = [
-      bind(key(`Ring${n}Label`), 'content'),
+      bind(nth(f.text!, n), 'content'),
       bind(ring.lx, 'layer.x'),
-      bind(ring.ly, 'layer.y'),
-      bind(nth(slot.rings!.fields.on, n), 'layer.opacity'),
+      bind(nth(f.y!, n), 'layer.y'),
+      bind(nth(f.labelOn!, n), 'layer.opacity'),
     ];
     softEdge(label);
   });
@@ -1113,7 +1180,10 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     inputs: Object.fromEntries(
       [
         ...spec.pins.flatMap((pin) => [pin.x, pin.y]),
-        ...spec.rings.map((ring) => ring.r),
+        ...spec.rings.flatMap((ring) => [
+          ring.r,
+          ...(ring.ax && ring.aw ? [ring.ax, ring.aw] : []),
+        ]),
         ...(spec.leader ? [spec.leader.len] : []),
         ...(spec.calloutText ? [spec.calloutText.x, spec.calloutText.y] : []),
       ].map((fieldKey) => [fieldKey, fieldIds[fieldKey]!]),
@@ -1248,6 +1318,7 @@ export function materializeMapSlot(
       creditRect,
       edge: options.edge,
       ringLabelOptions: options.ringLabels,
+      ringLabelFormat: options.ringLabelFormat,
       feather,
     },
     options.fieldPrefix,
@@ -1351,6 +1422,7 @@ function mapSlotGeometryKeysOf(slot: MapSlotDeclaration): string[] {
       `${prefix}Ring${n}Label`,
       `${prefix}Ring${n}LabelX`,
       `${prefix}Ring${n}LabelY`,
+      `${prefix}Ring${n}LabelBoxX`,
     );
   if (slot.callout)
     keys.push(
@@ -1394,6 +1466,8 @@ function mapSlotFieldOwnership(
         keys.add(ring.x);
         keys.add(ring.y);
         keys.add(ring.d);
+        if (ring.lx) keys.add(ring.lx);
+        if (ring.ly) keys.add(ring.ly);
       }
       if (spec.leader) {
         for (const fieldKey of [spec.leader.x, spec.leader.y, spec.leader.w, spec.leader.on])
@@ -1563,6 +1637,13 @@ export function updateMapSlot(composition: Composition, slotId: string): void {
     ? mapSlotLayerWithBinding(layers, keyById, nth(slot.labels.fields.text, 1))
     : undefined;
   const name1Element = name1 && name1.element.type === 'text' ? name1.element : null;
+  const ringLabel1 =
+    slot.rings?.label && slot.rings.fields.text
+      ? mapSlotLayerWithBinding(layers, keyById, nth(slot.rings.fields.text, 1))
+      : undefined;
+  const ringLabel1Element =
+    ringLabel1 && ringLabel1.element.type === 'text' ? ringLabel1.element : null;
+  const ringLabel1Pose = ringLabel1 ? getLayerTransformAtFrame(ringLabel1, 0) : null;
   const pictureLayers = [
     slot.layers?.base,
     slot.layers?.wide,
@@ -1587,18 +1668,23 @@ export function updateMapSlot(composition: Composition, slotId: string): void {
   if (slot.pins && radius !== undefined) slot.pins.radius = radius;
   if (slot.callout && platePose)
     slot.callout.size = [Math.round(platePose.width), Math.round(platePose.height)];
+  const textFont = (element: {
+    fontSize: number;
+    lineHeight: number;
+    letterSpacing: number;
+    textTransform?: string;
+  }) => ({
+    size: element.fontSize,
+    lineHeight: element.lineHeight,
+    // Letter spacing is stored in px; four decimals keep an unchanged slot byte-identical.
+    trackingEm:
+      element.fontSize > 0 ? Math.round((element.letterSpacing / element.fontSize) * 1e4) / 1e4 : 0,
+    casing: (element.textTransform === 'uppercase' ? 'upper' : 'none') as 'upper' | 'none',
+  });
   if (slot.labels && name1Element)
-    slot.labels.font = {
-      ...slot.labels.font,
-      size: name1Element.fontSize,
-      lineHeight: name1Element.lineHeight,
-      // Letter spacing is stored in px; four decimals keep an unchanged slot byte-identical.
-      trackingEm:
-        name1Element.fontSize > 0
-          ? Math.round((name1Element.letterSpacing / name1Element.fontSize) * 1e4) / 1e4
-          : 0,
-      casing: name1Element.textTransform === 'uppercase' ? 'upper' : 'none',
-    };
+    slot.labels.font = { ...slot.labels.font, ...textFont(name1Element) };
+  if (slot.rings?.label && ringLabel1Element)
+    slot.rings.label.font = { ...slot.rings.label.font, ...textFont(ringLabel1Element) };
   const keepOut = slot.keepOut;
   if (keepOut) {
     const index = keepOut.findIndex((rect) => sameRect(rect, oldCreditRect));
@@ -1613,6 +1699,8 @@ export function updateMapSlot(composition: Composition, slotId: string): void {
     const spec = mapSlotGeometrySpecOf(fn);
     if (spec) {
       if (slot.pins && radius !== undefined) spec.radius = radius;
+      if (spec.ringLabel && ringLabel1Pose)
+        spec.ringLabel = [Math.round(ringLabel1Pose.width), Math.round(ringLabel1Pose.height), by];
       const state =
         fn.initialState && typeof fn.initialState === 'object' && !Array.isArray(fn.initialState)
           ? (fn.initialState as Record<string, LogicJsonValue>)
@@ -1714,8 +1802,8 @@ export function mapSlotDeclaredFields(
       pool(pattern, slot.labels.pool, role === 'text' || role === 'anchor' ? 'string' : 'number');
   if (slot.callout) for (const key of Object.values(slot.callout.fields)) add(key, 'number');
   if (slot.rings)
-    for (const pattern of Object.values(slot.rings.fields))
-      pool(pattern, slot.rings.pool, 'number');
+    for (const [role, pattern] of Object.entries(slot.rings.fields))
+      pool(pattern, slot.rings.pool, role === 'text' ? 'string' : 'number');
   return out;
 }
 

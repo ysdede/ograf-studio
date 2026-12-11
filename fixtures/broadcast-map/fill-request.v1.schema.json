@@ -54,6 +54,7 @@
         "lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$", "description": "Language of the names the server picks (autoLabels), as a BCP 47 tag: en, de, ar, zh-Hans ... Fallback: that language, then English, then the local name. Absent: English, then the local name." },
         "autoLabels": { "type": "integer", "minimum": 0, "maximum": 64, "description": "Add up to this many populated places from the gazetteer (largest first). Towns and cities only; no districts." },
         "rings": { "type": "array", "maxItems": 8, "items": { "type": "number", "minimum": 0.01, "maximum": 5000 }, "description": "Distance rings around the focus, in km." },
+        "ringLabels": { "type": "array", "maxItems": 8, "items": { "type": ["string", "null"], "maxLength": 60 }, "description": "Label text per ring, in ring order; null or missing uses the slot's rings.label.format." },
         "routes": {
           "type": "array", "maxItems": 16,
           "items": { "type": "object", "required": ["coordinates"], "additionalProperties": false, "properties": { "coordinates": { "type": "array", "minItems": 2, "maxItems": 2000, "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } } } }

@@ -323,6 +323,71 @@ describe('the recipe extras on a slot', () => {
       expect(keys()).not.toContain(key);
   });
 
+  it('declares server-placed ring labels and binds each label to its own fields', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const made = materializeMapSlot(composition, { ...kit, ringLabelFormat: '{km} km' });
+    const rings = readMapSlotBlock(composition)!.slots[0]!.rings!;
+    expect(rings.fields).toEqual({
+      r: 'mapRing{n}R',
+      on: 'mapRing{n}On',
+      text: 'mapRing{n}Label',
+      x: 'mapRing{n}LabelX',
+      y: 'mapRing{n}LabelY',
+      w: 'mapRing{n}LabelW',
+      labelOn: 'mapRing{n}LabelOn',
+    });
+    expect(rings.label).toEqual({
+      font: {
+        id: 'barlow-condensed-extrabold',
+        size: 16,
+        trackingEm: 0.06,
+        lineHeight: 1,
+        casing: 'upper',
+      },
+      format: '{km} km',
+    });
+    const field = (key: string) => composition.dataFields.find((entry) => entry.key === key)!;
+    for (const key of [
+      'mapRing1Label',
+      'mapRing1LabelX',
+      'mapRing1LabelY',
+      'mapRing1LabelW',
+      'mapRing1LabelOn',
+    ])
+      expect(field(key).operatorHidden, key).toBe(true);
+    expect(field('mapRing1Label').defaultValue).toBe('10 KM');
+    expect(field('mapRing1LabelBoxX').exposeToOgraf).toBe(false);
+    expect(mapSlotFieldErrors(composition, readMapSlotBlock(composition)!)).toEqual([]);
+
+    const keyOf = (id: string) => composition.dataFields.find((entry) => entry.id === id)?.key;
+    const bound = (role: string) =>
+      Object.fromEntries(
+        layerOf(composition, made, role).bindings!.map((b) => [b.targetProperty, keyOf(b.fieldId)]),
+      );
+    expect(bound('ring1')['layer.opacity']).toBe('mapRing1On');
+    expect(bound('ring1Label')).toEqual({
+      content: 'mapRing1Label',
+      'layer.x': 'mapRing1LabelBoxX',
+      'layer.y': 'mapRing1LabelY',
+      'layer.opacity': 'mapRing1LabelOn',
+    });
+
+    // The layer is wider than the server's measured box and centres on it.
+    const spec = mapSlotGeometrySpecOf(composition.functions![0]!)!;
+    const out = mapSlotGeometry(spec, {
+      mapPin1X: 400,
+      mapPin1Y: 800,
+      mapRing1R: 50,
+      mapRing1LabelX: 300,
+      mapRing1LabelW: 60,
+    });
+    expect(out.mapRing1LabelBoxX).toBe(300 + 30 - spec.ringLabel![0] / 2);
+    expect(Object.keys(composition.functions![0]!.inputs)).toEqual(
+      expect.arrayContaining(['mapRing1LabelX', 'mapRing1LabelW']),
+    );
+  });
+
   it('leaves a sub-label field the user already had', () => {
     const project = createProject();
     const composition = project.compositions[0]!;
@@ -400,7 +465,10 @@ describe('map slot geometry source', () => {
       for (const [x, y, r, len] of cases) {
         const data: Record<string, unknown> = {};
         for (const pin of spec.pins) Object.assign(data, { [pin.x]: x, [pin.y]: y });
-        for (const ring of spec.rings) data[ring.r] = r;
+        for (const ring of spec.rings) {
+          data[ring.r] = r;
+          if (ring.ax && ring.aw) Object.assign(data, { [ring.ax]: x - 31, [ring.aw]: 62 });
+        }
         if (spec.leader) data[spec.leader.len] = len;
         if (spec.calloutText)
           Object.assign(data, { [spec.calloutText.x]: x + 40, [spec.calloutText.y]: y - 200 });

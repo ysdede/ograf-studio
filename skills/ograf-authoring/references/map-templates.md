@@ -10,7 +10,7 @@ data and the graphic shows it with `updateAction`. Studio's map server is set by
 
 1. `ograf_create_project`, then `ograf_map_server action=starters` lists the starters.
 2. `ograf_apply_operations` with `{type:"add_map_slot", starter:"incident-fs"}` adds a slot from a
-   starter. Pass options next to `starter` to change it (`box`, `looks`, `rings`, `ringLabels`,
+   starter. Pass options next to `starter` to change it (`box`, `looks`, `rings`, `ringLabels`, `ringLabelFormat`,
    `callout`, `edge`, `feather`, `colors`, `labelFont`...). Without a starter, `box` is required.
 3. Restyle the generated layers like any other layers: they are native, editable and grouped
    under the slot's name. After moving or resizing the map, plate or pins, run
@@ -51,17 +51,19 @@ look where no tiles exist uses Natural Earth; both say so in `warnings`.
 
 ## Fields
 
-| Role                                          | Fields                                                                          | Operator     |
-| --------------------------------------------- | ------------------------------------------------------------------------------- | ------------ |
-| Place, sub-label, kicker                      | `place`, `sub`, `kicker` (empty hides the chip)                                 | yes          |
-| Ring labels                                   | `mapRing{n}Label` ("10 KM"...)                                                  | yes          |
-| Ready                                         | `mapReady`: 0 hides the slot; set 1 only after a fill answered `prepared: true` | yes          |
-| Pictures, pins, names, rings, callout, credit | `mapUrl`, `mapPin1X`...                                                         | GDD `hidden` |
+| Role                                                       | Fields                                                                          | Operator     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------ |
+| Place, sub-label, kicker                                   | `place`, `sub`, `kicker` (empty hides the chip)                                 | yes          |
+| Ready                                                      | `mapReady`: 0 hides the slot; set 1 only after a fill answered `prepared: true` | yes          |
+| Pictures, pins, names, rings, ring labels, callout, credit | `mapUrl`, `mapPin1X`, `mapRing1Label`...                                        | GDD `hidden` |
 
 The map server writes every hidden field. Reality Hub's operator form still shows them; `hidden`
 only keeps them out of item labels. Never mark them read-only: the form's writes would fail.
 
-Ring labels are text. When a fill sends other distances in `rings`, change `mapRing{n}Label` too.
+The server writes ring labels too: it formats each distance with the slot's `ringLabelFormat`
+(default "{km} KM", in the fill's `lang`) and places it on its ring clear of pins, names and the
+callout. A fill's `ringLabels` gives a ring its own text; `null` keeps the format. A label with no
+room is hidden and listed in `warnings`.
 
 ## Rules
 

@@ -1766,6 +1766,12 @@
                       "type": "array",
                       "items": { "type": "string", "maxLength": 64 }
                     },
+                    "ringLabelFormat": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "pattern": "\\{km\\}"
+                    },
                     "callout": {
                       "type": ["object", "null"],
                       "properties": {
@@ -3140,7 +3146,7 @@
     {
       "name": "ograf_map_server",
       "title": "Broadcast map server: starters, looks, fill, register",
-      "description": "Map templates (ograf-authoring skill reference map-templates.md). starters: add_map_slot starters. looks/coverage: live from the host's map server. validate: checks the slot block. fill: fills the current project's slot for a place (\"lat, lon\" accepted) without registering; pass captureData to ograf_capture dataOverrides. register: certifies and registers the template (confirm:true). The host sets the server and its token; never pass a token.",
+      "description": "Map templates (ograf-authoring skill reference map-templates.md). starters: add_map_slot starters. looks/coverage: live from the host's map server. validate: checks the slot block. fill: fills the current project's slot for a place (\"lat, lon\" accepted) without registering; pass captureData to ograf_capture dataOverrides; ringLabels sets the label text per ring (null keeps the slot format). register: certifies and registers the template (confirm:true). The host sets the server and its token; never pass a token.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3153,6 +3159,11 @@
             "maxItems": 8,
             "type": "array",
             "items": { "type": "number", "exclusiveMinimum": 0 }
+          },
+          "ringLabels": {
+            "maxItems": 8,
+            "type": "array",
+            "items": { "anyOf": [{ "type": "string", "maxLength": 60 }, { "type": "null" }] }
           },
           "look": { "type": "string", "minLength": 1, "maxLength": 128 },
           "labels": {

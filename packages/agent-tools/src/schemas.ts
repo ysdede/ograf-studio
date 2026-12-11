@@ -2122,6 +2122,12 @@ const engineOperationVariants = [
         .optional(),
       rings: z.number().int().min(0).max(8).optional(),
       ringLabels: z.array(z.string().max(64)).max(8).optional(),
+      ringLabelFormat: z
+        .string()
+        .min(1)
+        .max(40)
+        .regex(/\{km\}/)
+        .optional(),
       callout: z
         .object({
           size: z.array(z.number().finite().positive()).length(2),

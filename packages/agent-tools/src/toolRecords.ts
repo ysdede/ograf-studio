@@ -5965,7 +5965,7 @@ export function createOGrafToolRecords(
     {
       title: 'Broadcast map server: starters, looks, fill, register',
       description:
-        'Map templates (ograf-authoring skill reference map-templates.md). starters: add_map_slot starters. looks/coverage: live from the host\'s map server. validate: checks the slot block. fill: fills the current project\'s slot for a place ("lat, lon" accepted) without registering; pass captureData to ograf_capture dataOverrides. register: certifies and registers the template (confirm:true). The host sets the server and its token; never pass a token.',
+        'Map templates (ograf-authoring skill reference map-templates.md). starters: add_map_slot starters. looks/coverage: live from the host\'s map server. validate: checks the slot block. fill: fills the current project\'s slot for a place ("lat, lon" accepted) without registering; pass captureData to ograf_capture dataOverrides; ringLabels sets the label text per ring (null keeps the slot format). register: certifies and registers the template (confirm:true). The host sets the server and its token; never pass a token.',
       inputSchema: {
         action: z.enum(['starters', 'looks', 'coverage', 'validate', 'fill', 'register']),
         sessionId: z.string().default('editor'),
@@ -5973,6 +5973,7 @@ export function createOGrafToolRecords(
         place: z.string().min(1).max(200).optional(),
         extentKm: z.number().positive().max(40000).optional(),
         rings: z.array(z.number().positive()).max(8).optional(),
+        ringLabels: z.array(z.string().max(60).nullable()).max(8).optional(),
         look: z.string().min(1).max(128).optional(),
         labels: z.array(z.string().min(1).max(200)).max(64).optional(),
         autoLabels: z.number().int().min(0).max(64).optional(),
@@ -6031,6 +6032,7 @@ export function createOGrafToolRecords(
           focus: mapFocus(args.place),
           ...(args.extentKm ? { extentKm: args.extentKm } : {}),
           ...(args.rings ? { rings: args.rings } : {}),
+          ...(args.ringLabels ? { ringLabels: args.ringLabels } : {}),
           ...(args.look ? { look: args.look } : {}),
           ...(args.labels ? { labels: args.labels } : {}),
           ...(args.autoLabels !== undefined
