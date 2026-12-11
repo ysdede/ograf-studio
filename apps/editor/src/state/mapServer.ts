@@ -21,7 +21,7 @@ export class MapServerError extends Error {
 interface MapServerState {
   /** Persisted per browser profile; the deployment target moves between hosts. */
   address: string;
-  /** Held in memory only: never stored, logged or put in a URL. */
+  /** Held in memory only: never stored, logged or put in a URL; cleared when the address changes. */
   token: string;
   needsToken: boolean;
   setAddress: (address: string) => void;
@@ -39,7 +39,7 @@ function loadAddress(): string {
   }
 }
 
-export const useMapServer = create<MapServerState>((set) => ({
+export const useMapServer = create<MapServerState>((set, get) => ({
   address: typeof window === 'undefined' ? DEFAULT_MAP_SERVER : loadAddress(),
   token: '',
   needsToken: false,
@@ -50,7 +50,9 @@ export const useMapServer = create<MapServerState>((set) => ({
     } catch {
       // Private windows may refuse storage; the address still applies to this session.
     }
-    set({ address: next, needsToken: false });
+    // A token belongs to one server: never send it to another one.
+    if (next !== get().address) set({ address: next, token: '', needsToken: false });
+    else set({ needsToken: false });
   },
   setToken: (token) => set({ token: token.trim(), needsToken: false }),
 }));
