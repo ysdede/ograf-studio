@@ -42,6 +42,7 @@ import type {
   FieldDefinition,
   DataConnectionPatch,
   LogicFunctionDefinition,
+  MapSlotOptions,
   TestDataRundown,
 } from '@ograf-editor/scene-model';
 import type { ProjectValidationResult } from '@ograf-editor/validation';
@@ -834,6 +835,14 @@ export type AuthoringOperation =
       compositionId?: string;
       functions: LogicFunctionDefinition[];
     }
+  | ({
+      type: 'add_map_slot';
+      compositionId?: string;
+      /** A MAP_SLOT_STARTERS id; the other keys override its options. */
+      starter?: string;
+    } & Partial<MapSlotOptions>)
+  | { type: 'update_map_slot'; compositionId?: string; slotId: string }
+  | { type: 'remove_map_slot'; compositionId?: string; slotId: string }
   | {
       type: 'update_runtime_collection';
       compositionId?: string;
@@ -908,7 +917,8 @@ export interface AuthoringChangeSummary {
       | 'runtime-collection'
       | 'media-cue'
       | 'review-comment'
-      | 'review-version';
+      | 'review-version'
+      | 'map-slot';
     id: string;
   }>;
   clearedBindings: Array<{ layerId: string; layerName: string; fieldId: string }>;

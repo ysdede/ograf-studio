@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_MAP_SERVER, installMapServerRelay } from './mapServerRelay';
 
 const environment = process.env.OGRAF_MAP_SERVER;
+const hostToken = process.env.OGRAF_MAP_SERVER_TOKEN;
 const servers: Server[] = [];
 
 async function listen(server: Server): Promise<string> {
@@ -37,6 +38,8 @@ afterEach(async () => {
   );
   if (environment === undefined) delete process.env.OGRAF_MAP_SERVER;
   else process.env.OGRAF_MAP_SERVER = environment;
+  if (hostToken === undefined) delete process.env.OGRAF_MAP_SERVER_TOKEN;
+  else process.env.OGRAF_MAP_SERVER_TOKEN = hostToken;
 });
 
 interface Received {
@@ -81,6 +84,23 @@ async function relayHost(target: string, timeoutMs?: number): Promise<string> {
 const relayHeaders = { 'X-OGraf-Map-Relay': '1' };
 
 describe('map server relay', () => {
+  it('sends the host token when the editor has none, and the editor token when it has one', async () => {
+    const target = await upstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end('{}');
+    });
+    const host = await relayHost(target.base);
+    process.env.OGRAF_MAP_SERVER_TOKEN = 'host-secret';
+    await fetch(`${host}/api/map-server/looks`, { headers: relayHeaders });
+    await fetch(`${host}/api/map-server/looks`, {
+      headers: { ...relayHeaders, 'X-Map-Server-Token': 'editor-secret' },
+    });
+    expect(target.received.map((request) => request.headers.authorization)).toEqual([
+      'Bearer host-secret',
+      'Bearer editor-secret',
+    ]);
+  });
+
   it('forwards method, path, body and token to the configured target', async () => {
     const target = await upstream((request, response) => {
       response.writeHead(201, { 'Content-Type': 'application/json' });

@@ -76,7 +76,9 @@ async function relay(
   body?: { bytes: Blob | string; type: string },
 ) {
   if (!sameOrigin(request)) return response.status(403).json({ detail: 'Not allowed.' });
-  const token = request.get('X-Map-Server-Token');
+  // The editor's in-memory token wins; otherwise the host's own, which never leaves this process
+  // except as the Authorization header to the host-configured server.
+  const token = request.get('X-Map-Server-Token') || process.env.OGRAF_MAP_SERVER_TOKEN?.trim();
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body) headers['Content-Type'] = body.type;

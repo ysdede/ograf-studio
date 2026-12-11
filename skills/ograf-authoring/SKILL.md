@@ -471,5 +471,7 @@ modifiers; Operator controls are exposed fields; component masters and uses are 
   keyboard shortcuts, conditions, cross-layer targets, delays, and transitions.
 - Read [references/functions.md](./references/functions.md) for reusable calculations, state logic,
   games, explicit data/action mappings, isolated execution, and standalone realtime limits.
+- Read [references/map-templates.md](./references/map-templates.md) for graphics with a live map:
+  map slot starters, looks, fills from the broadcast map server, and registering the template.
 - Read [references/layer-motion.md](./references/layer-motion.md) for Animate In/Out presets and
   their ordinary-keyframe MCP operation.

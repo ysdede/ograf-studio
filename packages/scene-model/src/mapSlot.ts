@@ -1543,8 +1543,11 @@ export function updateMapSlot(composition: Composition, slotId: string): void {
       ...slot.labels.font,
       size: name1Element.fontSize,
       lineHeight: name1Element.lineHeight,
+      // Letter spacing is stored in px; four decimals keep an unchanged slot byte-identical.
       trackingEm:
-        name1Element.fontSize > 0 ? name1Element.letterSpacing / name1Element.fontSize : 0,
+        name1Element.fontSize > 0
+          ? Math.round((name1Element.letterSpacing / name1Element.fontSize) * 1e4) / 1e4
+          : 0,
       casing: name1Element.textTransform === 'uppercase' ? 'upper' : 'none',
     };
   const keepOut = slot.keepOut;

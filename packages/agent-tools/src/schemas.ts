@@ -2082,6 +2082,78 @@ const engineOperationVariants = [
         .max(8),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal('add_map_slot'),
+      compositionId,
+      starter: z.string().min(1).max(64).optional(),
+      slotId: z.string().min(1).max(32).optional(),
+      fieldPrefix: z.string().min(1).max(32).optional(),
+      name: z.string().min(1).max(128).optional(),
+      box: z.array(z.number().finite()).length(4).optional(),
+      overscan: z.number().min(1).max(1.5).optional(),
+      looks: z.array(z.string().min(1).max(128)).max(32).optional(),
+      focusAnchor: z.array(z.number().finite()).length(2).optional(),
+      pictures: z
+        .object({
+          wide: z.boolean().optional(),
+          regions: z.boolean().optional(),
+          routes: z.boolean().optional(),
+        })
+        .strict()
+        .optional(),
+      pins: z.number().int().min(0).max(32).optional(),
+      pinRadius: z.number().min(1).max(64).optional(),
+      labels: z.number().int().min(0).max(64).optional(),
+      labelFont: z
+        .object({
+          family: z.string().min(1).max(128),
+          weight: z.number().int().min(100).max(1000),
+          size: z.number().min(6).max(200),
+          trackingEm: z.number().min(-0.5).max(1).optional(),
+          lineHeight: z.number().min(0.5).max(3).optional(),
+          casing: z.enum(['none', 'upper']).optional(),
+          id: z
+            .string()
+            .regex(/^[a-z0-9-]{1,64}$/)
+            .optional(),
+        })
+        .strict()
+        .optional(),
+      rings: z.number().int().min(0).max(8).optional(),
+      ringLabels: z.array(z.string().max(64)).max(8).optional(),
+      callout: z
+        .object({
+          size: z.array(z.number().finite().positive()).length(2),
+          fixed: z.array(z.number().finite()).length(2).optional(),
+          maxLeader: z.number().min(0).max(2000).optional(),
+          kicker: z
+            .object({
+              size: z.array(z.number().finite().positive()).length(2),
+              text: z.string().max(64).optional(),
+            })
+            .strict()
+            .optional(),
+          sub: z.boolean().optional(),
+          caps: z.boolean().optional(),
+        })
+        .strict()
+        .nullable()
+        .optional(),
+      credit: z.boolean().optional(),
+      feather: z.number().min(0).max(400).optional(),
+      edge: z.enum(['hard', 'soft']).optional(),
+      keepOut: z.array(z.array(z.number().finite()).length(4)).max(16).optional(),
+      colors: z.record(z.string(), z.string().min(1).max(64)).optional(),
+      readyGate: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({ type: z.literal('update_map_slot'), compositionId, slotId: z.string().min(1) })
+    .strict(),
+  z
+    .object({ type: z.literal('remove_map_slot'), compositionId, slotId: z.string().min(1) })
+    .strict(),
   z.object({
     type: z.literal('create_runtime_collection'),
     compositionId,
