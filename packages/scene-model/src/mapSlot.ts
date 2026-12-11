@@ -231,10 +231,12 @@ function freeSlotId(block: MapSlotBlock | null, requested: string | undefined): 
   const base = (requested ?? 'main')
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^[^a-z0-9]+/, '')
     .slice(0, 28);
   const taken = new Set(block?.slots.map((slot) => slot.id) ?? []);
-  let id = /^[a-z0-9]/.test(base) ? base : 'main';
-  for (let n = 2; taken.has(id); n++) id = `${base || 'main'}${n}`;
+  const root = base || 'main';
+  let id = root;
+  for (let n = 2; taken.has(id); n++) id = `${root}${n}`;
   return id;
 }
 
@@ -305,6 +307,12 @@ export function materializeMapSlot(
   const ringCount = clampInt(options.rings, 0, MAP_SLOT_LIMITS.rings, 0);
   const radius = Math.min(64, Math.max(1, options.pinRadius ?? 9));
   const font = { ...DEFAULT_FONT, ...options.labelFont };
+  // The default font id names Barlow Condensed 800; it must not attach to another family.
+  if (
+    !options.labelFont?.id &&
+    (font.family !== DEFAULT_FONT.family || font.weight !== DEFAULT_FONT.weight)
+  )
+    delete font.id;
   const pictures = { wide: false, regions: false, routes: false, ...options.pictures };
   const callout = options.callout ?? null;
   const credit = options.credit !== false;
@@ -423,7 +431,12 @@ export function materializeMapSlot(
     Math.round(bw / 2) - margin,
     20,
   ];
-  const keepOut = [...(options.keepOut ?? []), ...(credit ? [creditRect] : [])];
+  // The pinned schema wants rects at least 1 px wide and at most 16 of them.
+  const keepOut = [
+    ...(options.keepOut ?? []),
+    ...(credit && creditRect[2] >= 1 ? [creditRect] : []),
+  ];
+  if (keepOut.length > 16) throw new Error('A map slot takes at most 16 keep-out areas.');
   if (keepOut.length) slot.keepOut = keepOut;
   if (options.feather) slot.feather = options.feather;
 
@@ -791,7 +804,11 @@ export function materializeMapSlot(
     timeoutMs: 100,
   };
 
-  for (const layer of layers) layer.semantics.tags.push(`${MAP_SLOT_TAG}${slotId}`);
+  for (const layer of layers) {
+    layer.semantics.tags.push(`${MAP_SLOT_TAG}${slotId}`);
+    // Tracks carry the effect values too: build them once the effects are final.
+    layer.animationTracks = createAnimationTracksFromLegacyLayer(layer);
+  }
   composition.dataFields.push(...fields);
   composition.layers.push(...layers);
   if (Object.keys(geometryFunction.outputs).length)
