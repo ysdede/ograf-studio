@@ -73,9 +73,26 @@ export interface MapSlotOptions {
   labels?: number;
   labelFont?: MapSlotLabelFont;
   rings?: number;
-  callout?: { size: [number, number]; fixed?: MapPoint; maxLeader?: number } | null;
+  /** Default texts of operator fields drawn at the top of each ring ("10 KM"); one per ring. */
+  ringLabels?: string[];
+  callout?: {
+    size: [number, number];
+    fixed?: MapPoint;
+    maxLeader?: number;
+    /** Kicker chip above the plate's top-left corner; `text` is the default of the operator's field. */
+    kicker?: { size: [number, number]; text?: string };
+    /** A second, smaller line under the place (the operator's `sub` field). */
+    sub?: boolean;
+    /** Upper-case place text; defaults to the name font's casing. */
+    caps?: boolean;
+  } | null;
   credit?: boolean;
   feather?: number;
+  /**
+   * `soft` fades the map to alpha over the `feather` band (default 32 px) instead of a hard
+   * rectangle; the server keeps names out of that band.
+   */
+  edge?: 'hard' | 'soft';
   keepOut?: MapRect[];
   /** Colours of the generated layers; `ground: 'transparent'` leaves the map over the picture behind. */
   colors?: Partial<MapSlotColors>;
@@ -142,7 +159,14 @@ export interface MapSlotGeometrySpec {
   leaderThickness: number;
   calloutPad: number;
   pins: Array<{ x: string; y: string; boxX: string; boxY: string }>;
-  rings: Array<{ r: string; x: string; y: string; d: string }>;
+  rings: Array<{ r: string; x: string; y: string; d: string; lx?: string; ly?: string }>;
+  /**
+   * Ring label box [w, h] and the slot's top edge: a label sits on its ring's top, or at the
+   * upper-left of the ring when the top is outside the slot.
+   */
+  ringLabel?: [number, number, number];
+  /** Callout layers other than the place text, offset from the callout's top-left corner. */
+  calloutParts?: Array<{ dx: number; dy: number; outX: string; outY: string }>;
   leader: { len: string; x: string; y: string; w: string; on: string } | null;
   calloutText: { x: string; y: string; outX: string; outY: string } | null;
 }
@@ -169,6 +193,12 @@ export const mapSlotGeometry = (spec: MapSlotGeometrySpec, data: Record<string, 
     out[ring.x] = cx - r;
     out[ring.y] = cy - r;
     out[ring.d] = 2 * r;
+    if (ring.lx && ring.ly && spec.ringLabel) {
+      const onTop = cy - r + 6 >= spec.ringLabel[2] + 4;
+      const lean = onTop ? 0 : r * Math.SQRT1_2;
+      out[ring.lx] = cx - lean - spec.ringLabel[0] / 2;
+      out[ring.ly] = onTop ? cy - r + 6 : cy - lean + 6;
+    }
   }
   if (spec.leader) {
     const len = Math.max(0, num(data[spec.leader.len]));
@@ -180,6 +210,10 @@ export const mapSlotGeometry = (spec: MapSlotGeometrySpec, data: Record<string, 
   if (spec.calloutText) {
     out[spec.calloutText.outX] = num(data[spec.calloutText.x]) + spec.calloutPad;
     out[spec.calloutText.outY] = num(data[spec.calloutText.y]) + spec.calloutPad;
+    for (const part of spec.calloutParts || []) {
+      out[part.outX] = num(data[spec.calloutText.x]) + part.dx;
+      out[part.outY] = num(data[spec.calloutText.y]) + part.dy;
+    }
   }
   return out;
 };
@@ -229,9 +263,14 @@ export interface MapSlotColors {
   pinRing: string;
   ring: string;
   label: string;
+  /** Shadow behind names: dark under light names, light under dark ones. */
+  labelHalo: string;
   leader: string;
   plate: string;
   plateText: string;
+  kicker: string;
+  kickerText: string;
+  ringLabel: string;
   credit: string;
 }
 
@@ -241,9 +280,13 @@ export const MAP_SLOT_COLORS: MapSlotColors = {
   pinRing: '#ffffff',
   ring: '#ffffff99',
   label: '#ffffff',
+  labelHalo: '#000000',
   leader: '#e8483b',
   plate: '#10161f',
   plateText: '#ffffff',
+  kicker: '#d73431',
+  kickerText: '#ffffff',
+  ringLabel: '#ffffff',
   credit: '#ffffffcc',
 };
 
@@ -326,7 +369,9 @@ interface MapSlotBuildInput {
   looks: string[] | undefined;
   keepOut: MapRect[];
   creditRect: MapRect;
-  feather: number | undefined;
+  feather: number;
+  ringLabelOptions: string[] | undefined;
+  edge: MapSlotOptions['edge'];
   colors: MapSlotColors;
   readyGate: boolean;
 }
@@ -368,12 +413,21 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     keepOut,
     creditRect,
     feather,
+    ringLabelOptions,
+    edge: edgeKind,
     looks,
   } = input;
   const [bx, by, bw, bh] = box;
   const key = (suffix: string) => `${prefix}${suffix}`;
   const pool = (part: string) => `${prefix}${part}{n}`;
   const nth = (pattern: string, n: number) => pattern.replace('{n}', String(n));
+  // The operator's text: map desks follow fields named `place`, so the first slot takes it.
+  const operatorKey = (plain: string, suffix: string) =>
+    composition.dataFields.some((field) => field.key === plain) ? key(suffix) : plain;
+  const kickerKey = operatorKey('kicker', 'Kicker');
+  const subKey = operatorKey('sub', 'Sub');
+  const ringLabels = (ringLabelOptions ?? []).slice(0, ringCount);
+  const edgeSoft = edgeKind === 'soft';
 
   const groupId = createId('group');
   const timelineGroupId = createId('timeline-group');
@@ -451,6 +505,14 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
   if (callout) {
     slot.callout = {
       size: [Math.round(callout.size[0]), Math.round(callout.size[1])],
+      ...(callout.kicker
+        ? {
+            chip: [Math.round(callout.kicker.size[0]), Math.round(callout.kicker.size[1])] as [
+              number,
+              number,
+            ],
+          }
+        : {}),
       ...(callout.fixed ? { fixed: callout.fixed } : {}),
       maxLeader: callout.maxLeader ?? 150,
       fields: {
@@ -514,7 +576,12 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     fill(key('LeaderLen'), `${name} leader length`, 'number', 0);
     fill(key('CalloutOn'), `${name} callout on`, 'number', 1);
     addField(placeKey, `${name} place`, 'text', 'Place');
+    if (callout?.sub) addField(subKey, `${name} sub-label`, 'text', '');
+    if (callout?.kicker) addField(kickerKey, `${name} kicker`, 'text', callout.kicker.text ?? '');
   }
+  ringLabels.forEach((text, index) =>
+    addField(key(`Ring${index + 1}Label`), `${name} ring ${index + 1} label`, 'text', text),
+  );
 
   // ---- derived geometry (internal fields written by the Function) ----
   const spec: MapSlotGeometrySpec = {
@@ -546,8 +613,17 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     derived(x, `${name} ring ${n} x`, anchor[0]);
     derived(y, `${name} ring ${n} y`, anchor[1]);
     derived(d, `${name} ring ${n} size`, 0);
-    spec.rings.push({ r: nth(slot.rings!.fields.r, n), x, y, d });
+    const ring: MapSlotGeometrySpec['rings'][number] = { r: nth(slot.rings!.fields.r, n), x, y, d };
+    if (ringLabels[n - 1] !== undefined) {
+      ring.lx = key(`Ring${n}LabelX`);
+      ring.ly = key(`Ring${n}LabelY`);
+      derived(ring.lx, `${name} ring ${n} label x`, anchor[0]);
+      derived(ring.ly, `${name} ring ${n} label y`, anchor[1]);
+    }
+    spec.rings.push(ring);
   }
+  const ringLabelHeight = Math.round(Math.max(12, font.size * 0.8));
+  if (ringLabels.length) spec.ringLabel = [Math.round(ringLabelHeight * 6), ringLabelHeight, by];
   if (plate) {
     spec.leader = {
       len: key('LeaderLen'),
@@ -568,6 +644,19 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     };
     derived(spec.calloutText.outX, `${name} place x`, plate.x + spec.calloutPad);
     derived(spec.calloutText.outY, `${name} place y`, plate.y + spec.calloutPad);
+    const part = (role: string, dx: number, dy: number) => {
+      const out = { dx, dy, outX: key(`${role}X`), outY: key(`${role}Y`) };
+      derived(out.outX, `${name} ${role.toLowerCase()} x`, plate.x + dx);
+      derived(out.outY, `${name} ${role.toLowerCase()} y`, plate.y + dy);
+      (spec.calloutParts ??= []).push(out);
+    };
+    if (callout?.kicker) part('Kicker', 0, -Math.round(callout.kicker.size[1]));
+    if (callout?.sub)
+      part(
+        'Sub',
+        spec.calloutPad,
+        spec.calloutPad + Math.round((plate.h - 2 * spec.calloutPad) * 0.62),
+      );
   }
 
   // ---- layers, bottom to top ----
@@ -598,6 +687,38 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
         actions: [{ type: 'visibility', visible: false }],
       }),
     ];
+  const edge =
+    edgeSoft && feather
+      ? add(
+          'edge',
+          slotLayer(
+            composition,
+            'rectangle',
+            `${name} · Edge`,
+            groupId,
+            'decorative',
+            pose(bx + feather / 2, by + feather / 2, bw - feather, bh - feather),
+          ),
+        )
+      : null;
+  if (edge) {
+    edge.element = createRectangleElement({
+      fill: '#ffffff',
+      borderRadius: {
+        topLeft: Math.round(feather / 2),
+        topRight: Math.round(feather / 2),
+        bottomRight: Math.round(feather / 2),
+        bottomLeft: Math.round(feather / 2),
+      },
+    });
+    edge.effects = createLayerEffects({ blur: Math.max(1, Math.round(feather / 4)) });
+    edge.isMaskOnly = true;
+    if (colors.ground !== 'transparent')
+      ground.mask = { sourceLayerId: edge.id, mode: 'alpha', inverted: false };
+  }
+  const softEdge = (layer: Layer) => {
+    if (edge) layer.mask = { sourceLayerId: edge.id, mode: 'alpha', inverted: false };
+  };
   const pw = Math.round(bw * overscan);
   const ph = Math.round(bh * overscan);
   const picturePose = pose(bx + bw / 2 - pw / 2, by + bh / 2 - ph / 2, pw, ph);
@@ -609,6 +730,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     layer.element = createImageElement({ src: null, fit: 'fill' });
     layer.parentId = ground.id;
     layer.bindings = [bind(fieldKey, 'src')];
+    softEdge(layer);
   };
   if (pictures.wide) picture('widePicture', 'Wide picture', key('WideUrl'));
   picture('picture', 'Picture', key('Url'));
@@ -640,6 +762,40 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
       bind(ring.d, 'layer.height'),
       bind(nth(slot.rings!.fields.on, n), 'layer.opacity'),
     ];
+    softEdge(layer);
+    if (!ring.lx || !ring.ly || !spec.ringLabel) return;
+    const label = add(
+      `ring${n}Label`,
+      slotLayer(
+        composition,
+        'text',
+        `${name} · Ring ${n} label`,
+        groupId,
+        'label',
+        pose(anchor[0] - spec.ringLabel[0] / 2, anchor[1], spec.ringLabel[0], spec.ringLabel[1]),
+      ),
+    );
+    label.element = createTextElement({
+      content: ringLabels[index] ?? '',
+      color: colors.ringLabel,
+      fontFamily: font.family,
+      fontWeight: font.weight,
+      fontSize: ringLabelHeight,
+      lineHeight: 1,
+      letterSpacing: round2(0.06 * ringLabelHeight),
+      textTransform: 'uppercase',
+      textAlign: 'center',
+      verticalAlign: 'top',
+      autoFit: 'fixed',
+      overflowPolicy: 'visible',
+    });
+    label.bindings = [
+      bind(key(`Ring${n}Label`), 'content'),
+      bind(ring.lx, 'layer.x'),
+      bind(ring.ly, 'layer.y'),
+      bind(nth(slot.rings!.fields.on, n), 'layer.opacity'),
+    ];
+    softEdge(label);
   });
   if (plate && spec.leader) {
     const leader = add(
@@ -718,7 +874,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     });
     layer.effects = createLayerEffects({
       dropShadowEnabled: true,
-      dropShadowColor: '#000000',
+      dropShadowColor: colors.labelHalo,
       dropShadowOpacity: 0.8,
       dropShadowOffsetX: 0,
       dropShadowOffsetY: 1,
@@ -769,6 +925,8 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
       bind(key('CalloutOn'), 'layer.opacity'),
     ];
     const pad = spec.calloutPad;
+    const inner = plate.h - 2 * pad;
+    const placeHeight = callout?.sub ? Math.round(inner * 0.62) : inner;
     const text = add(
       'place',
       slotLayer(
@@ -777,7 +935,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
         `${name} · Place`,
         groupId,
         'headline',
-        pose(plate.x + pad, plate.y + pad, plate.w - 2 * pad, plate.h - 2 * pad),
+        pose(plate.x + pad, plate.y + pad, plate.w - 2 * pad, placeHeight),
       ),
     );
     text.element = createTextElement({
@@ -785,8 +943,10 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
       color: colors.plateText,
       fontFamily: font.family,
       fontWeight: font.weight,
-      fontSize: Math.max(12, Math.min(48, Math.round((plate.h - 2 * pad) * 0.6))),
-      verticalAlign: 'middle',
+      fontSize: Math.max(12, Math.min(64, Math.round(placeHeight * (callout?.sub ? 0.95 : 0.6)))),
+      letterSpacing: round2(0.02 * placeHeight),
+      textTransform: (callout?.caps ?? font.casing === 'upper') ? 'uppercase' : 'none',
+      verticalAlign: callout?.sub ? 'bottom' : 'middle',
       autoFit: 'shrink-to-fit',
       overflowPolicy: 'clip',
     });
@@ -796,6 +956,98 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
       bind(spec.calloutText.outY, 'layer.y'),
       bind(key('CalloutOn'), 'layer.opacity'),
     ];
+    const partOf = (role: string) => spec.calloutParts!.find((p) => p.outX === key(`${role}X`))!;
+    if (callout?.sub) {
+      const subPart = partOf('Sub');
+      const sub = add(
+        'sub',
+        slotLayer(
+          composition,
+          'text',
+          `${name} · Sub-label`,
+          groupId,
+          'subheadline',
+          pose(plate.x + subPart.dx, plate.y + subPart.dy, plate.w - 2 * pad, inner - placeHeight),
+        ),
+      );
+      sub.element = createTextElement({
+        content: '',
+        color: colors.plateText,
+        fontFamily: font.family,
+        fontWeight: Math.min(700, font.weight),
+        fontSize: Math.max(12, Math.round((inner - placeHeight) * 0.8)),
+        lineHeight: 1,
+        verticalAlign: 'middle',
+        autoFit: 'shrink-to-fit',
+        overflowPolicy: 'clip',
+      });
+      sub.bindings = [
+        bind(subKey, 'content'),
+        bind(subPart.outX, 'layer.x'),
+        bind(subPart.outY, 'layer.y'),
+        bind(key('CalloutOn'), 'layer.opacity'),
+      ];
+    }
+    if (callout?.kicker) {
+      const kickerPart = partOf('Kicker');
+      const [cw, ch] = callout.kicker.size.map((value) => Math.round(value)) as [number, number];
+      const chip = add(
+        'kicker',
+        slotLayer(
+          composition,
+          'rectangle',
+          `${name} · Kicker`,
+          groupId,
+          'container',
+          pose(plate.x, plate.y - ch, cw, ch),
+        ),
+      );
+      chip.element = createRectangleElement({ fill: colors.kicker });
+      const chipText = add(
+        'kickerText',
+        slotLayer(
+          composition,
+          'text',
+          `${name} · Kicker text`,
+          groupId,
+          'label',
+          pose(plate.x, plate.y - ch, cw, ch),
+        ),
+      );
+      chipText.element = createTextElement({
+        content: callout.kicker.text ?? '',
+        color: colors.kickerText,
+        fontFamily: font.family,
+        fontWeight: font.weight,
+        fontSize: Math.round(ch * 0.62),
+        lineHeight: 1,
+        letterSpacing: round2(0.12 * ch * 0.62),
+        textTransform: 'uppercase',
+        textAlign: 'center',
+        verticalAlign: 'middle',
+        autoFit: 'shrink-to-fit',
+        overflowPolicy: 'clip',
+      });
+      for (const layer of [chip, chipText])
+        layer.bindings = [
+          ...(layer === chipText ? [bind(kickerKey, 'content')] : []),
+          bind(kickerPart.outX, 'layer.x'),
+          bind(kickerPart.outY, 'layer.y'),
+          bind(key('CalloutOn'), 'layer.opacity'),
+        ];
+      // An empty kicker hides the chip.
+      chip.visualRules = [
+        createLayerVisualRule({
+          name: `${name} kicker off`,
+          fieldId: fieldIds[kickerKey]!,
+          operator: 'empty',
+          actions: [
+            { type: 'visibility', visible: false },
+            { type: 'visibility', visible: false, targetLayerId: chipText.id },
+          ],
+        }),
+      ];
+    }
   }
 
   const geometryFunction: LogicFunctionDefinition = {
@@ -937,7 +1189,12 @@ export function materializeMapSlot(
       looks: options.looks,
       keepOut,
       creditRect,
-      feather: options.feather,
+      edge: options.edge,
+      ringLabelOptions: options.ringLabels,
+      feather: Math.min(
+        400,
+        Math.max(0, Math.round(options.feather ?? (options.edge === 'soft' ? 32 : 0))),
+      ),
     },
     options.fieldPrefix,
   );

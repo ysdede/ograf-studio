@@ -128,7 +128,15 @@ export function MapSlotDialog({
         return;
       }
       onCreate({
-        ...(chosenStarter ? { name: 'Map', feather: chosenStarter.options.feather } : {}),
+        ...(chosenStarter
+          ? {
+              name: 'Map',
+              feather: chosenStarter.options.feather,
+              edge: chosenStarter.options.edge,
+              ringLabels: chosenStarter.options.ringLabels,
+              pinRadius: chosenStarter.options.pinRadius,
+            }
+          : {}),
         ...(colors ? { colors } : {}),
         box: box.map((value, index) => num(value, defaults.box[index]!)) as MapRect,
         overscan: num(overscan, 1),
@@ -140,7 +148,12 @@ export function MapSlotDialog({
         pins: num(pins, 1),
         labels: num(labels, 6),
         rings: num(rings, 0),
-        callout: callout ? { size: [num(calloutSize[0]!, 360), num(calloutSize[1]!, 96)] } : null,
+        callout: callout
+          ? {
+              ...chosenStarter?.options.callout,
+              size: [num(calloutSize[0]!, 360), num(calloutSize[1]!, 96)],
+            }
+          : null,
         labelFont: {
           family,
           weight: fontWeight,
