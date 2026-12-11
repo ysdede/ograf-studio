@@ -547,7 +547,7 @@ function buildMapSlot(composition: Composition, input: MapSlotBuildInput): Built
     bx + 8 + Math.floor((n - 1) / labelRows) * Math.round(bw / 3),
     by + 8 + ((n - 1) % labelRows) * labelStep,
   ];
-  // ---- fields: fill outputs, hidden from the operator; defaults are "nothing filled" ----
+  // ---- fields: fill outputs, GDD hidden (Studio forms and Hub labels skip them); defaults are "nothing filled" ----
   if (readyGate) addField(key('Ready'), `${name} ready`, 'number', 0);
   fill(key('Url'), `${name} picture`, 'text', '');
   if (pictures.wide) fill(key('WideUrl'), `${name} wide picture`, 'text', '');

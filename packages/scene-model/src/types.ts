@@ -1723,8 +1723,9 @@ export interface FieldDefinition {
   readOnly?: boolean;
   /**
    * True keeps an exposed field in the OGraf schema (so updateAction can carry it) but marks it
-   * GDD `hidden`: operator forms and labels leave it out. Machine-filled values, such as map
-   * picture URLs, use it.
+   * GDD `hidden`: Studio's operator forms leave it out and Reality Hub leaves its value out of item
+   * labels. Hub's Lino form still shows it, so never pair it with readOnly (form writes would
+   * throw). Machine-filled values, such as map picture URLs, use it.
    */
   operatorHidden?: boolean;
   /**
@@ -1756,7 +1757,7 @@ export interface FieldSchemaInput {
   /** Final playout exposure switch; omitted retains the backwards-compatible exposed behavior. */
   exposeToOgraf?: boolean;
   readOnly?: boolean;
-  /** Exposed, but left out of operator forms (GDD `hidden`). */
+  /** Exposed, but left out of Studio's operator forms and Hub item labels (GDD `hidden`). */
   operatorHidden?: boolean;
   /** Saved Nodos struct/enum name; its explicit field structure remains portable OGraf data. */
   nodosType?: string;
