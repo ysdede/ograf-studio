@@ -211,7 +211,8 @@ export const mapServer = {
     ),
   /**
    * Areas with street tiles, one name per area ("london-wide" folds into "london"). A set that
-   * covers the globe is named with its deepest zoom, as it only serves country-scale pictures.
+   * covers the globe is named with the last zoom the server draws from it, one level past its
+   * deepest tiles, as it only serves country-scale pictures.
    */
   streetAreas: () =>
     call<{
@@ -226,7 +227,7 @@ export const mapServer = {
           const box = set.extent?.spatial?.bbox?.[0];
           const global = box && box[2]! - box[0]! >= 359;
           return global && set.maxzoom !== undefined
-            ? `${set.id} ≤ z${set.maxzoom}`
+            ? `${set.id} ≤ z${set.maxzoom + 1}`
             : set.id.replace(/-wide$/, '');
         }),
       ),

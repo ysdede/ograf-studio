@@ -127,4 +127,19 @@ describe('map server connection', () => {
     expect(await mapServer.deskUrl()).toBe('http://map.example:7681/desk');
     expect(calls).toHaveLength(1);
   });
+
+  it('names a global tile set with the zoom the server draws from it', async () => {
+    const { mapServer } = await freshMapServer((url) =>
+      url === '/api/map-server/config'
+        ? json({ base: 'http://map.example:7681' })
+        : json({
+            collections: [
+              { id: 'world', maxzoom: 7, extent: { spatial: { bbox: [[-180, -85, 180, 85]] } } },
+              { id: 'london-wide', maxzoom: 17 },
+              { id: 'london', maxzoom: 17 },
+            ],
+          }),
+    );
+    expect(await mapServer.streetAreas()).toEqual(['world ≤ z8', 'london']);
+  });
 });
