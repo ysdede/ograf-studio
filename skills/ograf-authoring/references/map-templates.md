@@ -4,7 +4,7 @@ A map template is an OGraf graphic with a **map slot**: a box on the frame where
 server puts the map picture, pins, place names, distance rings and a callout. At playout a rundown
 or map desk sends an intent (where, how wide, which look); the server answers with the template's
 data and the graphic shows it with `updateAction`. Studio's map server is set by the host
-(`OGRAF_MAP_SERVER`, default `http://zdaidev.local:7681`).
+(`OGRAF_MAP_SERVER`, default `http://172.16.1.11:7681`).
 
 ## Make one through MCP
 

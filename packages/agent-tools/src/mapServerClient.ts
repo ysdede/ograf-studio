@@ -7,7 +7,7 @@ import {
 } from '@ograf-editor/scene-model';
 
 /** The shared map server for templates (Linux host zdaidev), unless the host sets OGRAF_MAP_SERVER. */
-export const DEFAULT_MAP_SERVER = 'http://zdaidev.local:7681';
+export const DEFAULT_MAP_SERVER = 'http://172.16.1.11:7681';
 export const MAP_TEMPLATE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const TIMEOUT_MS = 180_000;
 

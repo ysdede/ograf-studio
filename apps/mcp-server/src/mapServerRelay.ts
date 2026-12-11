@@ -10,7 +10,7 @@ const TEMPLATE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
  * The shared map server for templates (Linux host zdaidev). The relay is the one place that
  * names it: the editor reads the address from `GET /api/map-server/config`.
  */
-export const DEFAULT_MAP_SERVER = 'http://zdaidev.local:7681';
+export const DEFAULT_MAP_SERVER = 'http://172.16.1.11:7681';
 
 /**
  * The map server's fixed routes Studio uses. The relay calls them from this process, so the

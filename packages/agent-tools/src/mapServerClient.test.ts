@@ -74,7 +74,7 @@ describe('map server client for MCP tools', () => {
 
   it('rejects a server address with credentials', () => {
     expect(() => configuredMapServer({ OGRAF_MAP_SERVER: 'http://u:p@maps.example' })).toThrow();
-    expect(configuredMapServer({})).toBe('http://zdaidev.local:7681');
+    expect(configuredMapServer({})).toBe('http://172.16.1.11:7681');
   });
 
   it('reads "lat, lon" and places', () => {
