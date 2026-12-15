@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { sha256Hex as sha256 } from './sha256Hex';
 import { LOCAL_BRANDING_TEMPLATE_SET_ARCHIVE_SCHEMA_VERSION } from '@ograf-editor/agent-tools/template-set-storage';
 import {
   SetResourcePool,
@@ -22,12 +23,14 @@ import {
 import {
   isMediaPaint,
   isShaderPaint,
+  layerGroupRows,
   mediaPaintAssetReferences,
   transitionLogicErrors,
   compositionPlayoutActionErrors,
   validatePresenterDefinition,
   validateAuthoringPrompts,
   validateNodosTextureSlotLabels,
+  randomUuid,
   requireOutputLayer,
 } from '@ograf-editor/scene-model';
 import type {
@@ -162,7 +165,7 @@ export interface ProjectSetAssetSlot {
 }
 
 export interface ProjectSetDocument {
-  /** Studio display labels shared by all templates in the set. */
+  /** Nodos texture display labels shared by all templates in the set. */
   nodosTextureSlotLabels?: NodosTextureSlotLabels;
   /** Independent root layer for coordinated export; never inherited by templates. */
   outputLayer?: number;
@@ -189,6 +192,7 @@ export type ProjectSetSceneNodeKind =
   | 'template'
   | 'composition'
   | 'layers'
+  | 'layer-group'
   | 'layer'
   | 'component-assets'
   | 'component-asset'
@@ -223,16 +227,18 @@ export interface ProjectSetSceneNode {
   targetKind?: 'layer' | 'field' | 'media-cue' | 'font-use' | 'asset-binding' | 'component-layer';
   referencePath?: string;
   groupId?: string;
+  /** Scoped group header data. Never a transform parent or an OGraf layer. */
+  layerGroup?: { color: string; collapsed: boolean; locked: boolean; layerIds: string[] };
   inherited?: boolean;
   /** One-based position in the owning composition or source layer stack; higher is in front. */
   zOrder?: number;
-  /** Authored visibility, or whether any layer in a component instance is visible. */
+  /** Authored visibility, or whether any layer in a group or component instance is visible. */
   isVisible?: boolean;
   children: ProjectSetSceneNode[];
 }
 
 function newId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  return `${prefix}-${randomUuid()}`;
 }
 
 export function createProjectSet(name: string, project: Project): ProjectSetDocument {
@@ -1000,15 +1006,15 @@ function assetReferences(value: unknown, path: string): Array<{ assetId: string;
 }
 
 function layerTree(
-  layers: Project['compositions'][number]['layers'],
+  composition: Project['compositions'][number],
   scopeId: string,
   usesByLayerId: Map<string, ProjectSetSceneNode[]>,
   templateId: string,
-  compositionId: string,
-  compositionLayers: Project['compositions'][number]['layers'] = layers,
+  instanceLayers?: Project['compositions'][number]['layers'],
 ): ProjectSetSceneNode[] {
-  const displayLayers = [...layers].reverse();
-  const zOrderById = new Map(compositionLayers.map((layer, index) => [layer.id, index + 1]));
+  const compositionId = composition.id;
+  const displayLayers = [...(instanceLayers ?? composition.layers)].reverse();
+  const zOrderById = new Map(composition.layers.map((layer, index) => [layer.id, index + 1]));
   const nodeById = new Map(
     displayLayers.map((layer) => [
       layer.id,
@@ -1049,11 +1055,50 @@ function layerTree(
     return false;
   };
 
-  for (const layer of displayLayers) {
-    const node = nodeById.get(layer.id)!;
+  // A transform parent can belong to a different organizational branch. In that case
+  // show the link in the tooltip and leave each layer in its own group, exactly once.
+  const containers = [roots];
+  const rows = instanceLayers
+    ? displayLayers.map((layer) => ({ kind: 'layer' as const, layer, depth: 0 }))
+    : layerGroupRows(composition, true);
+  for (const row of rows) {
+    const siblings = containers[row.depth]!;
+    if (row.kind === 'group') {
+      const { group, layerIds } = row;
+      const children: ProjectSetSceneNode[] = [];
+      siblings.push({
+        id: `${scopeId}/group:${group.id}`,
+        kind: 'layer-group',
+        label: group.name,
+        templateId,
+        compositionId,
+        groupId: group.id,
+        isVisible: layerIds.some((id) => byId.get(id)?.isVisible),
+        layerGroup: {
+          color: group.color,
+          collapsed: group.collapsed,
+          locked: layerIds.every((id) => byId.get(id)?.isLocked),
+          layerIds,
+        },
+        children,
+      });
+      containers[row.depth + 1] = children;
+      continue;
+    }
+    const { layer } = row;
+    const node: ProjectSetSceneNode = nodeById.get(layer.id)!;
     const parent = layer.parentId ? nodeById.get(layer.parentId) : undefined;
-    if (parent && !parentChainHasCycle(layer.id)) parent.children.push(node);
-    else roots.push(node);
+    if (
+      parent &&
+      !parentChainHasCycle(layer.id) &&
+      (instanceLayers || parent.groupId === node.groupId)
+    ) {
+      parent.children.push(node);
+    } else {
+      if (parent && parent.groupId !== node.groupId)
+        node.referencePath = `Parent · ${parent.label}`;
+      siblings.push(node);
+    }
   }
   return roots;
 }
@@ -1114,14 +1159,7 @@ function componentAssetTree(
         targetKind: 'layer',
         groupId: layers[0]?.groupId ?? undefined,
         isVisible: layers.some((layer) => layer.isVisible),
-        children: layerTree(
-          layers,
-          instanceNodeId,
-          new Map(),
-          template.id,
-          composition.id,
-          composition.layers,
-        ),
+        children: layerTree(composition, instanceNodeId, new Map(), template.id, layers),
       });
     }
   }
@@ -1151,7 +1189,7 @@ function componentAssetTree(
   };
 }
 
-function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
+export function buildTemplateSceneTree(template: ProjectSetTemplate): ProjectSetSceneNode {
   const templateNode: ProjectSetSceneNode = {
     id: `template:${template.id}`,
     kind: 'template',
@@ -1336,11 +1374,10 @@ function templateSceneNode(template: ProjectSetTemplate): ProjectSetSceneNode {
           templateId: template.id,
           compositionId: composition.id,
           children: layerTree(
-            composition.layers,
+            composition,
             `template:${template.id}/composition:${composition.id}`,
             layerInstanceLinks,
             template.id,
-            composition.id,
           ),
         },
         {
@@ -1440,7 +1477,7 @@ export function buildProjectSetSceneTree(set: ProjectSetDocument): ProjectSetSce
     else unassignedSlots.push(slotNode);
   }
 
-  const templates = set.templates.map(templateSceneNode);
+  const templates = set.templates.map(buildTemplateSceneTree);
   const componentOwners = set.templates.flatMap((template) =>
     template.project.compositions.map((composition) => ({ template, composition })),
   );
@@ -1601,13 +1638,6 @@ function dataUriToBytes(dataUri: string): Uint8Array {
     return Uint8Array.from(binary, (character) => character.charCodeAt(0));
   }
   return new TextEncoder().encode(decodeURIComponent(payload));
-}
-
-async function sha256(bytes: Uint8Array): Promise<string> {
-  const ownedBytes = new Uint8Array(bytes.byteLength);
-  ownedBytes.set(bytes);
-  const digest = await crypto.subtle.digest('SHA-256', ownedBytes.buffer);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function validateSet(set: ProjectSetDocument): void {

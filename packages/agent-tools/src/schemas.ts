@@ -2,6 +2,8 @@ import * as z from 'zod/v4';
 import { modifierParamsSchema, modifierPatchSchema, modifierTypeSchema } from './modifierSchemas';
 import {
   BLEND_MODES,
+  CELL_EASINGS,
+  CELL_SHAPES,
   LAYER_MOTION_STYLES,
   layerMotionDirections,
   EFFECT_TYPES,
@@ -107,6 +109,15 @@ export const textAnimationPatchSchema = z
     durationFrames: z.number().int().positive().optional(),
     cursor: z.enum(['none', 'bar', 'block']).optional(),
     cursorBlinkFrames: z.number().int().positive().optional(),
+    wordSlide: z
+      .strictObject({
+        delayFrames: z.number().int().nonnegative(),
+        staggerFrames: z.number().int().nonnegative(),
+        x: z.number().finite(),
+        easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out']),
+      })
+      .nullable()
+      .optional(),
     replayOnUpdate: z.boolean().optional(),
     customActionId: z.string().nullable().optional(),
     animators: z.unknown().optional(),
@@ -206,6 +217,7 @@ export const tickerPatchSchema = z
 const elementPatchSchema = z
   .object({
     ...tickerPatchSchema.shape,
+    revealThreshold: z.number().finite().optional(),
     direction: z
       .enum(['auto', 'ltr', 'rtl', 'left', 'right'])
       .describe('Text uses auto, ltr or rtl. Ticker travel uses left or right.')
@@ -262,10 +274,14 @@ export const gradientPaintSchema = z
 export const propertySchema = z
   .string()
   .regex(
-    /^(x|y|width|height|rotation|opacity|scale|clip(Left|Right|Top|Bottom)|transformOrigin[XY]|motionPathProgress|strokeWidth|sourceFrame|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\.stops\[(0|[1-9]\d*)\]\.offset|(fill|strokePaint)\.parameters\.[A-Za-z_]\w*(\.[xyrgba])?|effects\.[\w-]+\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\.[\w-]+\.[A-Za-z]\w*)$/,
+    /^(x|y|width|height|rotation|opacity|scale|clip(Left|Right|Top|Bottom)|transformOrigin[XY]|motionPathProgress|strokeWidth|sourceFrame|revealThreshold|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\.stops\[(0|[1-9]\d*)\]\.offset|(fill|strokePaint)\.parameters\.[A-Za-z_]\w*(\.[xyrgba])?|effects\.[\w-]+\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\.[\w-]+\.[A-Za-z]\w*)$/,
   )
   .transform((value) => value as AnimatableLayerProperty);
 
+const layerTreeItem = z.union([
+  z.object({ layerId: z.string().min(1) }).strict(),
+  z.object({ groupId: z.string().min(1) }).strict(),
+]);
 const compositionId = z.string().optional();
 const layerId = z.string().optional();
 const layerName = z.string().optional();
@@ -482,6 +498,23 @@ const fieldSchemaInputSchema: z.ZodType = z.lazy(() =>
 
 const tilingPatch = z
   .object({
+    cellReveal: z
+      .object({
+        shape: z.enum(CELL_SHAPES),
+        cellSize: z.number().finite().min(16).max(4096),
+        originX: z.number().finite(),
+        originY: z.number().finite(),
+        directionX: z.number().finite(),
+        directionY: z.number().finite(),
+        bandWidth: z.number().finite().min(1),
+        easing: z.enum(CELL_EASINGS),
+        coordinates: z.enum(['local', 'composition']),
+        invert: z.boolean(),
+      })
+      .strict()
+      .partial()
+      .nullable()
+      .optional(),
     lighting: z
       .record(z.string(), z.union([z.number().finite(), z.boolean()]))
       .nullable()
@@ -545,8 +578,10 @@ const mediaCueSourceSchema = z.discriminatedUnion('kind', [
       id: z.string().min(1),
       name: z.string().min(1),
       kind: z.literal('live'),
+      inputType: z.enum(['nodos', 'other']).optional(),
       tag: z.string().min(1),
-      fallback: z.string().min(1).optional(),
+      studioLabel: z.string().optional(),
+      fallback: z.string().optional(),
     })
     .strict(),
 ]);
@@ -858,6 +893,7 @@ const engineOperationVariants = [
     updateTransitionFrames: z.number().int().nonnegative().optional(),
     updateInterruption: z.enum(['queue', 'replace']).optional(),
     backgroundColor: z.string().optional(),
+    backgroundPaint: z.union([z.string(), z.record(z.string(), z.unknown()), z.null()]).optional(),
     crop: cropRectSchema.nullable().optional(),
   }),
   z.object({
@@ -995,6 +1031,32 @@ const engineOperationVariants = [
     type: z.literal('group_layers'),
     compositionId,
     layerIds: z.array(z.string()).min(2),
+    name: z.string().trim().min(1).optional(),
+  }),
+  z.object({
+    type: z.literal('update_layer_group'),
+    compositionId,
+    groupId: z.string().min(1),
+    patch: z
+      .object({
+        name: z.string().trim().min(1).optional(),
+        color: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}$/)
+          .optional(),
+        collapsed: z.boolean().optional(),
+        visible: z.boolean().optional(),
+        locked: z.boolean().optional(),
+      })
+      .strict()
+      .refine((patch) => Object.keys(patch).length > 0, 'Supply at least one group property.'),
+  }),
+  z.object({
+    type: z.literal('move_layer_items'),
+    compositionId,
+    items: z.array(layerTreeItem).min(1),
+    move: z.enum(['before', 'after', 'inside', 'root', 'up', 'down', 'out']),
+    target: layerTreeItem.optional(),
   }),
   z.object({
     type: z.literal('ungroup_layers'),
@@ -1381,6 +1443,8 @@ const engineOperationVariants = [
     layerName,
     isLocked: z.boolean().optional(),
     clipChildren: z.boolean().optional(),
+    transformChildren: z.boolean().optional(),
+    referenceFrame: frame.optional(),
     motionBlur: z.unknown().optional(),
     textPath: z
       .object({

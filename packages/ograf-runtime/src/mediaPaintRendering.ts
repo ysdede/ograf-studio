@@ -72,6 +72,10 @@ interface MountedMediaPaint {
 
 const mountedMediaPaints = new WeakMap<HTMLElement, MountedMediaPaint>();
 
+export function mediaPaintBaseHost(container: HTMLElement): HTMLElement | undefined {
+  return mountedMediaPaints.get(container)?.baseHost;
+}
+
 export function mediaFitRect(
   source: { width: number; height: number },
   target: { width: number; height: number },
@@ -505,6 +509,7 @@ export function mountMediaPaintContent(
     const live = container.ownerDocument.createElement(LIVE_MEDIA_ELEMENT_TAG) as LiveMediaElement;
     live.dataset.ografMediaLive = 'true';
     live.dataset.sourceTag = paint.source.tag;
+    if (paint.source.inputType) live.dataset.inputType = paint.source.inputType;
     live.dataset.version = '1';
     Object.assign(live.style, {
       position: 'absolute',

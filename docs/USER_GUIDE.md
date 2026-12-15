@@ -268,12 +268,42 @@ Double-click a thumbnail or its caption to rename that template. Press **Enter**
 save the name; **Escape** cancels. Names must be unique within the set, ignoring case and surrounding
 spaces.
 
+### Organize layers into groups
+
+Select two or more layers and choose **Edit → Group** (Ctrl+G, or Cmd+G on macOS).
+Enter a name in Layers and press Enter. Double-click a group name or right-click and choose
+**Rename** to change it later. Use the arrow to fold or expand a group, the eye to hide or
+show its members, and the lock to protect them. The group menu also offers **Group color**,
+**Duplicate group**, and **Ungroup**. Names, colors and collapsed states are saved with the project.
+
+- Drag a group header to the upper or lower edge of another row to move it above or below
+  that row. For example, move **Match 12** above **Match 02** by dragging its header to the
+  top edge of **Match 02**. Its child layers keep their relative order.
+- Drop on the center of a group header to nest a layer, selection or another group.
+  Choose **Move out of group** to move up one level. During a drag, **Move to top level**
+  places the selection at the bottom of the top level. Hold the pointer near the top or
+  bottom of a long list to scroll. The menu also offers **Move Up** and **Move Down**.
+- Dropping a layer on the center of a **layer** row assigns a transform parent. Grouping
+  and folding do not change transform parenting or animation. Explicitly moving layers
+  in the stack can change which objects appear in front.
+- Rules and layout modifiers keep their direct group targets when you nest groups. Retarget
+  any Rule or modifier that still needs the group before removing its last direct layer.
+- Layers, Timeline and Scene Outliner show the same group names and hierarchy. Existing
+  Timeline folders keep their own organization. A group spanning folders appears in each
+  relevant folder, with each layer's track shown once.
+
+### Scene Outliner
+
 **Scene Outliner** is a separate dockable explorer pane. Use **Window → Scene Outliner** to show it, drag
 its tab to dock or float it, or use the pane's window button to open it in a separate window.
 Search filters the hierarchy while preserving parent nodes; arrow keys navigate and expand branches.
-The explorer follows the active template and selected layer, and works with standalone templates too.
-It shows
-the set's templates, compositions, layer hierarchy, data fields, media cues, asset definitions, and
+In a set, switching templates opens the active template and collapses the others. Expand any
+other template manually to inspect it. Check **Current template only** beside **Object** to show
+and search just the active template. The filter follows template switches and keeps your search
+text. Clear the checkbox to see the whole set and its shared controls again.
+**Follow editor selection** separately reveals the layer you select on the canvas.
+
+The explorer shows templates, compositions, layer hierarchy, data fields, media cues, asset definitions, and
 asset instances. Selecting an asset instance navigates to its owning layer when applicable.
 The first column shows **Z-order**, starting at 1; higher numbers appear in front. The eye column
 shows or hides an object. Component instance eyes control all their layers, and source-layer eyes
@@ -590,44 +620,57 @@ use your browser's Downloads list to locate the file. Keep Studio's tab in front
 
 ### Show the Live session in OBS
 
-The **Export** section in **Preview & Export** lists an **Output link** beside the viewer and operator
-links. Choose **Copy output link**, add a **Browser** source in OBS, paste the link as its URL and
-set the source's width and height to the template's output size. The page shows the graphic alone
-on a transparent background, so the layers below it in OBS stay visible.
+Go to **Preview & Export → Export**. Choose one of two links and set its option before you
+open it, copy it or scan its QR code. Changing an option changes the link in Studio. It leaves
+the live graphic and already open pages alone.
 
-Take graphics in and out, and update their data, from the **Live** screen or the operator link. The
-output follows them and has no controls of its own. Publishing another document in Studio updates
-the graphic at the same link. Keep the Studio server running while the source is on air. Any browser
-source that accepts a URL works the same way, such as one in a vision mixer.
+| Link           | Default                                                  | Optional mode                                                                              |
+| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Output**     | A transparent graphic that follows Program               | **Interactive preview** opens a monitor with a black background. Right-click for controls. |
+| **Controller** | Full playout page. Right-click the graphic for controls. | **Compact dock layout** keeps controls visible in a panel for OBS, vMix and other mixers.  |
 
-To control the session from inside OBS, choose **Copy dock link**, open **Docks → Custom Browser
-Docks…** in OBS, give the dock a name and paste the link as its URL. The dock and operator links
-use the fixed paths **`/dock/`** and **`/control/`** on the shared playout address and stay the same
-after Studio restarts.
+For an OBS Browser Source, leave **Interactive preview** off and choose **Copy** beside **Output**.
+Paste the URL into the source and set its width and height to the template's output size.
+The graphic appears above the other sources. Take it in or out from Studio or Controller.
+Publishing another document updates the graphic at the same URL. Keep Studio running while on air.
 
-On first use, choose **Create pairing code** beside Studio's playout links. Enter that eight-digit
-code in the browser or OBS dock that asks to pair. It expires after five minutes, works once, and
-creating another code replaces the previous one. Pair each browser profile separately: entering
-the code in Chrome does not pair OBS's own browser. The paired profile remembers authorization
-when reloaded, including the OBS dock. Clearing its browser data requires a new code. Pairing is
+For an OBS custom browser dock, check **Compact dock layout** and choose **Copy** beside
+**Controller**. Open **Docks → Custom Browser Docks…** in OBS, name the dock and paste the URL.
+The compact dock opens directly on the Studio computer unless you start Studio with
+`--require-dock-pairing`. The full Controller and remote docks require pairing.
+
+Select the circle beside a link to show its options. **Output** and **Interactive preview** both
+open without pairing. On a LAN, Studio also shows the selected link's QR code. If the links work
+only on this computer, restart Studio with
+`--playout-host <LAN IPv4>` using this computer's network address.
+
+In the standalone terminal, use the **arrow keys** to switch between **Output** and **Controller**.
+Press **Space** to toggle the selected option. Each keeps its own setting. Direct shortcuts still
+work with **1** for interactive preview, **2** for clean output, **3** for the full controller
+and **4** for the compact dock. Enlarge the terminal if the code doesn't fit. **Ctrl+C** stops Studio.
+
+If the controller asks to pair, select **Controller** in Studio, choose **Create pairing code** and
+enter the eight-digit code in the controller browser. Each code works once and expires after five
+minutes. Creating a new code replaces the previous one. Chrome and OBS pair separately. A paired profile
+keeps authorization on reload and needs a new code after its browser data is cleared. Pairing is
 available before opening a template. The page waits for Studio to publish one.
 
-Use the address and port in the copied link. Another Studio instance or browser profile needs its
-own pairing. Existing links containing a secret control key still work. Treat those older links
-like a password.
+Use the address and port in the copied link. Existing links containing a secret control key still
+work. Treat those older links like a password.
 
-The dock shows two small monitors, **Preview** and **Program**, with the controls and data fields
-open below them. Every command has a button in each of two sets:
+The dock shows two small monitors, **Preview** and **Program**. Playback buttons are immediately
+below the monitors, followed by data fields and custom actions. The controls are grouped into two
+sets:
 
-- **Program** buttons act on the Live session, so the Output link and every viewer follow, as do
-  the controls in Studio.
+- **Program** buttons act on the Live session. Clean output always follows Program. Interactive
+  previews follow when **Sync viewers** is checked.
 - **Preview** buttons act only on the dock's own copy of the graphic in the Preview monitor. Use
   them to rehearse a Take in, a step or a Take out without going on air. The copy starts empty.
 
-Use **View** at the top of the dock to switch between **Preview + Program** and **Single monitor**.
-Single monitor shows what's on air with the Program controls below it. Selecting a template still
-requires a **Take** before it goes live. The dock remembers your choice in this browser, and changing
-views leaves the live graphic running.
+In the OBS or vMix dock, choose **View → Single monitor** to rehearse in **Preview**. For template
+sets, **Take to Program** puts the selected template on air. Choose **Preview + Program**
+to see both monitors and use the full Program controls. The dock remembers the view in this browser.
+Switching views preserves playback and data drafts on both monitors.
 
 **Preview data** shows the data fields as they stand in the Preview monitor and leaves them marked
 as changed; **Update data** then sends them to the Live session. In a template set, each lane has
@@ -639,7 +682,9 @@ Colors that support transparency also have an opacity control. Numbers with a mi
 maximum have a slider alongside the number box. Changes stay in the form until you apply
 them using the data controls for that monitor.
 
-For a published template set with several templates, open **Templates** on the left of the OBS dock.
+For a published set with several templates, use **Templates** in the OBS dock toolbar to place
+the navigation pane on the **Left** (default) or **Right**. Drag the divider along the pane's
+inner edge to resize it. The dock remembers the side, width, and collapsed state in this browser.
 A plain set lists its individual templates and preserves each one's Steps, data, animations, and media.
 A set with Transitions groups the cards by lane and displays its playable states. Select a card to cue
 it in **Preview**, then use **Program Take** to send it on air. Collapse **Templates** to give the
@@ -665,15 +710,15 @@ without browser preview controls; opening the same HTML in a browser keeps its n
 
 Add input pins to the ElectroNode and give them the exact expected names, including letter case.
 Public data-field keys declare those names, and their chosen Nodos types declare the expected pin
-types. Select `TextureInput1` through `TextureInput16` in the live input dropdown. The selected slot
-declares a `nos.sys.vulkan.Texture` input. For example, `TextureInput1` matches a pin named
-`TextureInput1` in Nodos. Existing projects can still select their saved custom bindings.
+types. For textures, set **Live input type** to **Nodos input** and choose a slot from
+`TextureInput1` through `TextureInput16`. Each used slot declares a `nos.sys.vulkan.Texture`
+input. A source set to **Other** declares no texture pin, even when its name matches a slot.
 
-Use **Label** to give a slot a name such as **Studio Camera**. Studio saves the label in the project
-and shares it across templates in the same set. Nodos uses the selected slot key for the connection.
+Use **Studio label** to give a slot a name such as **Studio Camera**. Studio saves the label in the
+project and shares it across templates in the same set. Nodos uses the exact numbered slot key.
 
 Several objects can use the same texture input. Coordinated exports declare their root `slots`
-control as `nos.Dict` and include live textures from their templates and shared scene.
+control as `nos.Dict` and include Nodos textures from their templates and shared scene.
 
 ElectroNode matches existing pins and reports missing names, duplicates and unavailable types.
 An expected type change can disconnect incompatible existing wires. Re-export and reload the page
@@ -720,13 +765,19 @@ remain fetchable for a 60-second grace period. Storage is bounded to 256 MiB tot
 package, 4,096 files per package and 128 versions, with at most eight pending updates. When full, it refuses a new update
 instead of removing protected graphics; wait for old staged versions to expire or reduce package size.
 
-Create an ElectroNode and add reusable input slots such as `TextureInput1`, `TextureInput2` and
-`DataInput1`. Give each slot that visible name in Nodos. When its URL loads, ElectroNode matches
-the design's declarations to existing slots by name and applies their declared Nodos types.
-A type change preserves the pin identity and disconnects its old wires; an already matching type
-preserves its current value and connections. Missing slots and duplicate names appear in the
-ElectroNode preview. Missing slots are not created automatically; add them in Nodos before using
-the page. URL changes retain the graph's input slots.
+Create an ElectroNode and load the page. ElectroNode matches pins by their exact, case-sensitive
+primary names, such as `TextureInput1` and `DataInput1`. A type change disconnects the old wires.
+A label change keeps the pin identity, value and connections.
+
+To show **Studio camera** on a pin called `TextureInput1`, select that slot under **Live input**
+and enter **Studio camera** in **Display name**. For data pins, edit **Data → Fields → Label**.
+Refresh the preset or load the updated HTML, then choose **Add All Detected Pins** in a compatible
+ElectroNode. This applies the supplied labels to new and existing pins. Loading the page alone
+updates matching pin types. Two pins can share a label because their primary names stay distinct.
+
+Studio includes `displayName` in the page's `nodos-inputs` declarations only for exposed inputs
+with a distinct, nonblank label. Clearing the label in Studio leaves the current Nodos label
+untouched. To remove an existing name in Nodos, reset the display name there.
 
 Use **Data → Nodos inputs** to select which operator fields become input slots. Field keys supply
 the reusable slot names. **Data → Operator controls** still controls which fields playout can edit.
@@ -738,10 +789,9 @@ graphic through `updateAction` and its configured data transition.
 MCP clients can set `exposeToNodos` on `set_data_field` to select or
 deselect a public field. The field's `nodosType` controls its native value type separately.
 
-A live-media source's tag supplies a texture slot name, such as `TextureInput1`. The Nodos page
-connects matching GPU textures to the graphic's live-media renderer. Several objects can consume
-the same tag. The generated page lists its requirements in a `nodos-inputs` JSON element; preset
-definitions contain URL and Resolution settings.
+The Nodos page connects GPU textures to sources routed to Nodos. Several objects can consume
+the same slot. The generated page lists its requirements in a `nodos-inputs` JSON element.
+Preset definitions contain URL and Resolution settings.
 
 | Data field                                           | Nodos pin type                   |
 | ---------------------------------------------------- | -------------------------------- |
@@ -1012,16 +1062,26 @@ button for each Custom Action so the audio can be tested directly.
 
 ### Live inputs on objects
 
-Select a rectangle or another paintable object, open **Resources → Media**, choose an **Input**,
-and press **Use input here**. The status shows the input and destination object. Use **Other input…**
-to enter a different name, matching the Nodos pin's letter case. The object owns this source directly;
-there is no separate cue or video-target assignment. The same controls are available from the
-object's **Fill → Live input** setting.
+Select a rectangle or another paintable object and open **Resources → Media**. Choose
+**Live input type** before naming the source.
 
-To preview a camera on that object, press **Start webcam** or **Use webcam here** in the same card.
-This applies the selected input to the object before starting or redirecting the camera. The webcam
-is a local preview of that input; the exported page receives the named texture input from Nodos.
-Fit, crop and focal-position controls stay with the object's fill.
+| Live input type | What to choose                                             | What Nodos receives               |
+| --------------- | ---------------------------------------------------------- | --------------------------------- |
+| **Nodos input** | A slot from `TextureInput1` through `TextureInput16`       | A texture pin with that exact key |
+| **Other**       | A custom **Input name** such as `WebcamMain` or `Camera A` | No texture pin                    |
+
+Press **Use input here** to apply the source. You can also edit it directly under **Fill → Live input**.
+**Display name** names a Nodos texture pin for operators and is shared across the template set.
+For an **Other** source, **Studio label** stays local to Studio. Custom names allow spaces and Unicode.
+
+For a camera preview, press **Start webcam** or **Use webcam here**. Both types support a local
+preview. Starting the camera leaves the selected route unchanged. Fit, crop and focal position
+stay with the fill. An exported **Other** source needs a renderer that supplies its named feed.
+
+Older projects retain their original routing. A previously saved custom pin appears as
+**Existing binding**. Leave it unchanged to keep that pin, or choose **Other** to stop exposing it
+to Nodos. To move it to a numbered slot, choose **Nodos input** and select the slot. Re-export
+to update existing HTML or ZIP files.
 
 ### Media Cues
 
@@ -1040,13 +1100,14 @@ Triggers can start at a Timeline frame, an OGraf
 lifecycle state, a Custom Action, or manually during authoring. Custom Action payloads may select a
 named source before triggering the cue.
 
-Use **+ Live playback cue** for scheduled renderer-owned sources such as `TextureInput1`. Source changes support Cut or
+Use **+ Live playback cue** for scheduled sources. Choose **Nodos input** or **Other** for
+each live source, just as you would for a fill. Source changes support Cut or
 Crossfade, an audio transition policy, and Keep current, Use fallback, or Transparency/silence when
 the incoming source fails. Clip-to-clip, clip-to-live and live-to-clip changes prepare an incoming
 slot while the outgoing source remains active.
 
-For local testing, choose a texture slot on the selected object and press **Start webcam** in the same
-card. Live Media Cues offer the same texture slot dropdown and webcam controls. Studio asks for
+For local testing, choose a live source on the object or cue and press **Start webcam**.
+Studio asks for
 camera permission then uses the selected camera's muted video for that
 tag on the canvas and in OGraf Preview. **Stop live webcam** releases the camera when no other
 preview uses it. You can switch cameras after permission has been granted. Webcam selection and
@@ -1482,7 +1543,8 @@ animate that box using the normal layer controls. In Properties, add and reorder
 Lottie animations, image sequences, shapes or shaders. Each item has an explicit width and an
 optional height. Set widths to fit representative content so live updates retain a stable layout.
 
-**Speed px/s** uses pixels per second at every output FPS, including fractional rates.
+**Speed px/s** uses pixels per second at every output FPS, including fractional rates. A speed
+change during playback takes effect a tenth of a second later, without a jump.
 **Scroll** defaults to right-to-left travel; **Text direction** separately controls automatic, LTR or
 RTL shaping for Arabic, Hebrew and mixed languages. **Entry fade px** and **Exit fade px** make
 content dissolve transparently over the graphics underneath. Their sides follow scrolling
@@ -1498,6 +1560,9 @@ Properties and preview/playout controls show a **pending** count while changes w
 exit or resource preparation. Hover its detail for changed, added and removed counts or a
 preparation error. If scrolling is stopped, changes may remain pending until it resumes.
 Changing a feed does not restart scrolling, delay its Rules or alter authored transitions.
+
+If a ticker's content fails while it is on air, the ticker stops updating until the next data
+update and the rest of the graphic keeps playing. Preview & Export shows the reason at once.
 
 Text supports normal fonts, paint and Text FX. Images retain transparency, fit and source crop.
 Lottie, image sequences and shaders use the same content clock as scrolling. Optional item

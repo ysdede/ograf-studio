@@ -111,27 +111,28 @@
         min-width: 0;
         resize: vertical;
       }
-      /*
-       * In a dock: the controls stay below the monitors. Operators choose a single Program
-       * monitor or Preview beside Program; viewers see the shared session alone.
-       */
+      /* The Dock shows Preview on its own or alongside Program. */
       :root[data-dock] #layout {
         display: grid;
-        grid-template-columns: var(--dock-rail-width, 0px) minmax(0, 1fr) minmax(0, 1fr);
+        /* Keep the monitor columns in place and give only the selected edge a sidebar. */
+        grid-template-columns: var(--dock-rail-width, 0px) minmax(0, 1fr) minmax(0, 1fr) 0;
         grid-template-rows: auto auto auto auto minmax(0, 1fr);
         align-items: stretch;
         justify-items: stretch;
       }
+      :root[data-dock] #layout[data-templates-position='right'] {
+        grid-template-columns: 0 minmax(0, 1fr) minmax(0, 1fr) var(--dock-rail-width, 0px);
+      }
       :root[data-dock] #stage {
         position: relative;
         inset: auto;
-        grid-area: 3 / 2 / auto / -1;
+        grid-area: 3 / 2 / auto / 4;
       }
       :root[data-dock] #layout[data-preview] #stage {
         grid-column: 3;
         border-left: 1px solid #2a2f38;
       }
-      :root[data-dock] #layout[data-preview] #preview-stage {
+      :root[data-dock] #layout:where([data-preview], [data-dock-workflow='single']) #preview-stage {
         position: relative;
         display: grid;
         place-content: center;
@@ -139,7 +140,7 @@
         grid-area: 3 / 2;
       }
       :root[data-dock] #layout[data-preview] .monitor-caption,
-      :root[data-dock] #layout[data-dock-workflow='single'] #program-caption {
+      :root[data-dock] #layout[data-dock-workflow='single'] .monitor-caption {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
@@ -165,13 +166,45 @@
       :root[data-dock] #layout[data-dock-workflow='single'] .preview-fullscreen-data-heading {
         display: none;
       }
-      /* A deck's buttons share the width under its name, so every deck's row lines up. */
-      .deck-row {
+      #dock-transport {
+        display: none;
+      }
+      :root[data-dock] #dock-transport:not(:empty) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      #layout:is([data-dock-workflow='single'], :not([data-preview])) #dock-transport {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #dock-transport > .deck-row {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-row: 1;
+        align-content: start;
+        min-width: 0;
         gap: 4px;
       }
-      .deck-row > button {
+      #dock-transport > [data-deck='preview'] {
+        grid-column: 1;
+      }
+      #dock-transport > .deck-row[data-deck='program'] {
+        grid-column: -2 / -1;
+      }
+      #layout[data-dock-workflow='single']
+        #dock-transport
+        > .deck-row[data-deck='program']:not(.dock-program-lane),
+      #layout[data-dock-workflow='single'] .dock-program-lane > :not(.dock-lane-take) {
+        display: none;
+      }
+      #layout[data-dock-workflow='single'] #dock-transport > .dock-program-lane {
+        grid-row: 2;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #dock-transport :is(.dock-transport-update, #dock-program-take) {
+        grid-column: 1 / -1;
+      }
+      #dock-transport button {
         min-width: 0;
         white-space: normal;
       }
@@ -183,26 +216,13 @@
         grid-area: 2 / 3;
         color: #ff8f8f;
       }
-      .deck-caption {
-        grid-column: 1 / -1;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-      }
-      .deck-caption[data-deck='preview'] {
-        color: #7fdc97;
-      }
-      .deck-caption[data-deck='program'] {
-        color: #ff8f8f;
-      }
       :root[data-dock] #feedback {
-        grid-area: 4 / 2 / auto / -1;
+        grid-area: 4 / 2 / auto / 4;
         margin: 12px;
       }
       :root[data-dock] #controls {
         position: static;
-        grid-area: 5 / 2 / auto / -1;
+        grid-area: 5 / 2 / auto / 4;
         min-height: 0;
         width: auto;
         max-height: none;
@@ -227,8 +247,10 @@
       }
       :root[data-dock] #layout[data-role='operator'] #dock-workflow-toolbar {
         display: flex;
-        grid-area: 1 / 2 / auto / -1;
+        grid-area: 1 / 2 / auto / 4;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
         min-width: 0;
         padding: 3px 6px;
         border-bottom: 1px solid #343c49;
@@ -241,9 +263,8 @@
         gap: 5px;
         min-width: 0;
       }
-      #dock-workflow {
+      #dock-workflow-toolbar select {
         box-sizing: border-box;
-        width: 152px;
         max-width: 100%;
         min-width: 0;
         height: 22px;
@@ -254,25 +275,25 @@
         color: inherit;
         font: inherit;
       }
-      #dock-workflow:focus-visible {
+      #dock-workflow {
+        width: 152px;
+      }
+      #dock-templates-position {
+        width: 68px;
+      }
+      #layout:not([data-templates]) #dock-templates-position-control {
+        display: none;
+      }
+      #dock-workflow-toolbar select:focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 1px;
       }
-      :root[data-dock] #layout[data-dock-workflow='single'] :is(#stage, #program-caption) {
-        grid-column: 2 / -1;
-        border-left: 0;
+      :root[data-dock] #layout[data-dock-workflow='single'] :is(#preview-stage, #preview-caption) {
+        grid-column: 2 / 4;
       }
       :root[data-dock]
         #layout[data-dock-workflow='single']
-        :is(
-          #preview-stage,
-          #preview-caption,
-          .dock-native-deck[data-deck='preview']:not([data-next-template='true'])
-        ),
-      :root[data-dock]
-        #layout[data-dock-workflow='single']
-        #operator-fields
-        [data-deck='preview']:not(.dock-native-deck) {
+        :is(#stage, #program-caption, #shared-pointer, #operator-fields [data-deck='program']) {
         display: none !important;
       }
       :root[data-dock] #layout[data-templates='expanded'] {
@@ -291,6 +312,11 @@
         overflow: hidden;
         background: #1b2028;
         border-right: 1px solid #343c49;
+      }
+      :root[data-dock] #layout[data-templates-position='right'] #dock-templates {
+        grid-column: 4;
+        border-right: 0;
+        border-left: 1px solid #343c49;
       }
       #dock-templates-toggle {
         display: flex;
@@ -317,6 +343,10 @@
       #layout[data-templates='expanded'] #dock-templates {
         padding-right: 8px;
       }
+      #layout[data-templates='expanded'][data-templates-position='right'] #dock-templates {
+        padding-right: 0;
+        padding-left: 8px;
+      }
       #dock-templates-resize {
         position: absolute;
         inset: 0 0 0 auto;
@@ -326,6 +356,12 @@
         background: #252d38;
         cursor: col-resize;
         touch-action: none;
+      }
+      #layout[data-templates-position='right'] #dock-templates-resize {
+        left: 0;
+        right: auto;
+        border-left: 0;
+        border-right: 1px solid #343c49;
       }
       #dock-templates-resize:is(:hover, :focus-visible, :active) {
         background: var(--accent);
@@ -406,7 +442,8 @@
       .dock-native-action-fields {
         display: contents;
       }
-      #dock-program-take {
+      #dock-program-take,
+      #layout[data-dock-workflow='single'] .dock-lane-take {
         width: 100%;
         border-color: #bc6767;
         background: #603139;
@@ -485,6 +522,13 @@
           <option value="single">Single monitor</option>
         </select>
       </label>
+      <label id="dock-templates-position-control">
+        <span>Templates</span>
+        <select id="dock-templates-position" aria-label="Templates pane position">
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+        </select>
+      </label>
     </div>
     <aside id="dock-templates" aria-label="Templates" hidden>
       <button
@@ -533,6 +577,7 @@
           <span id="preview-step" class="preview-step-indicator">Off air</span>
           <button id="fullscreen" type="button">Fullscreen</button>
         </header>
+        <div id="dock-transport"></div>
         <label id="viewer-sync-control" class="preview-data-row" hidden>
           <span>Sync viewers</span>
           <input id="sync-viewers" type="checkbox" checked />

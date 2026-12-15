@@ -61,6 +61,7 @@ import {
 import type { GpuWork } from './effectCompositing';
 import {
   getElementShaderPaints,
+  liveInputForPlayback,
   effectEnabled,
   getEffectStack,
   getShaderAnimationValue,
@@ -483,6 +484,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #chartAnimationFrame: number | null = null;
   #chartAnimationEpochs = new Map<string, number>();
   #contentPlaybackError: Error | null = null;
+  /**
+   * Layers whose live content failed, with the reason given. One rests until data changes, then
+   * tries again; the same reason is not reported twice in a row.
+   */
+  #failedContentLayers = new Map<string, { message: string; resting: boolean }>();
   /** Everything asked of the graphic, in the order it was asked. */
   #operationQueue: Promise<void> = Promise.resolve();
   /**
@@ -946,9 +952,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       host.dataset.ografTextAnimationFrame = String(frame);
       setTextAnimationPrevious(host, this.#textAnimationPrevious.get(layerId) ?? null);
       renderTextAnimationAtFrame(host, element, frame);
-      if (frame >= textAnimationTotalFrames(animation)) {
+      const endFrame = textAnimationTotalFrames(animation, element);
+      if (frame >= endFrame) {
         this.#textAnimationEpochs.delete(layerId);
-        host.dataset.ografTextAnimationFrame = String(textAnimationTotalFrames(animation));
+        host.dataset.ografTextAnimationFrame = String(endFrame);
       }
     }
   }
@@ -1157,7 +1164,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (!host || element.type !== 'text') continue;
       this.#textAnimationEpochs.delete(layer.id);
       this.#textAnimationPrevious.delete(layer.id);
-      const frame = textAnimationTotalFrames(element.textAnimation);
+      const frame = textAnimationTotalFrames(element.textAnimation, element);
       host.dataset.ografTextAnimationFrame = String(frame);
       setTextAnimationPrevious(host, null);
       renderTextAnimationAtFrame(host, element, frame);
@@ -1563,6 +1570,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           isGradientStopOffsetProperty(property) ||
           property === 'strokeWidth' ||
           property === 'motionPathProgress' ||
+          property === 'revealThreshold' ||
           isRevealAnimationProperty(property)
         ) {
           paint[property] =
@@ -1924,11 +1932,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         source:
           source.kind === 'clip'
             ? { kind: 'clip' as const, src: source.src }
-            : {
-                kind: 'live' as const,
-                tag: source.tag,
-                ...(source.fallback ? { fallback: source.fallback } : {}),
-              },
+            : liveInputForPlayback(source),
         fit: cue.visual.fit,
         ...(cue.visual.crop ? { crop: cue.visual.crop } : {}),
         positionX: cue.visual.positionX,
@@ -2026,6 +2030,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           return;
         }
         this.#contentPlaybackError = error instanceof Error ? error : new Error(String(error));
+        this.#reportContentError(
+          `The graphic's live content stopped: ${this.#contentPlaybackError.message}`,
+          error,
+        );
         return;
       }
       const shouldContinue =
@@ -2086,62 +2094,19 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#contentElapsedMs = timestampMs;
     this.#mediaCueRuntime?.renderAtTime(timestampMs, { includeAudio: false });
     for (const layer of this.activeDescriptor.layers) {
-      const shaderEffect = getEffectStack(layer.effects).some(
-        (effect) => effect.type === 'shader' && effectEnabled(effect, layer.effects),
-      );
-      if (
-        layer.element.type !== 'ticker' &&
-        layer.element.type !== 'image-sequence' &&
-        layer.element.type !== 'lottie' &&
-        !(layer.element.type === 'text' && layer.element.crawl) &&
-        !hasElementShaderPaint(layer.element) &&
-        !hasElementMediaPaint(layer.element) &&
-        !shaderEffect
-      )
-        continue;
-      const el = this.#layerEls.get(layer.id);
-      if (!el) continue;
-      // A lost shader will redraw on webglcontextrestored. Skip its realtime work
-      // while allowing the other layers to continue; exact seeks still fail honestly.
-      if (
-        playing &&
-        shaderContextCounts().lost &&
-        (el.dataset.ografShaderPaused === 'true' ||
-          el.querySelectorAll('[data-ograf-shader-paused]').length)
-      )
-        continue;
-      // Shader uniforms belong to the mounted, data-resolved element. Frame ticks only advance
-      // time; passing the authored descriptor here must never reset a live parameter binding.
-      if (
-        layer.element.type === 'ticker' ||
-        layer.element.type === 'image-sequence' ||
-        layer.element.type === 'lottie' ||
-        (layer.element.type === 'text' && !!layer.element.crawl) ||
-        hasElementShaderPaint(layer.element) ||
-        hasElementMediaPaint(layer.element)
-      )
-        renderAnimatedElementAtTime(
-          el,
-          this.#clockText.get(layer.id) ?? layer.element,
-          timestampMs,
-          {
-            playing,
-            chartMarkFrame,
-            ...(layer.element.type === 'image-sequence' && {
-              imageSequenceElapsedMs: this.#imageSequenceElapsedMs(layer, timestampMs, playing),
-              imageSequenceSourceFrame: this.#imageSequenceSourceFrames.get(layer.id),
-              imageSequenceFrameRate: this.activeDescriptor.frameRate,
-            }),
-          },
-        );
-      if (shaderEffect) {
-        const state = sampleCompiledLayerVisualState(
-          layer,
-          this.#timeline?.frame() ?? 0,
-          undefined,
-          this.#lastData,
-        );
-        applyLayerEffectsFilter(el, state.effects, timestampMs);
+      const failure = this.#failedContentLayers.get(layer.id);
+      if (playing && failure?.resting) continue;
+      try {
+        this.#renderAnimatedLayerAt(layer, timestampMs, playing, chartMarkFrame);
+        if (failure) this.#failedContentLayers.delete(layer.id);
+      } catch (error) {
+        // On air one failing layer must not stop the others. A lost shader context redraws
+        // itself, and exact seeks still fail honestly.
+        if (!playing || error instanceof ShaderContextLostError) throw error;
+        const reason = error instanceof Error ? error.message : String(error);
+        const message = `Layer "${layer.name ?? layer.id}" stopped updating until the next data update: ${reason}`;
+        this.#failedContentLayers.set(layer.id, { message, resting: true });
+        if (failure?.message !== message) this.#reportContentError(message, error, layer.id);
       }
     }
   }
@@ -2176,6 +2141,73 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
             .map(([key]) => key)
         : [],
     );
+  }
+
+  /**
+   * Say so now, to the console and to whoever listens on the page. A layer's failure does not
+   * fail later actions: the graphic must still take updates and go off air.
+   */
+  #reportContentError(message: string, error: unknown, layerId?: string): void {
+    console.error(message, error);
+    const EventClass = this.ownerDocument.defaultView?.CustomEvent ?? CustomEvent;
+    this.dispatchEvent(
+      new EventClass('ograf-content-error', {
+        detail: { message, ...(layerId !== undefined && { layerId }) },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  #renderAnimatedLayerAt(
+    layer: CompiledGraphicDescriptor['layers'][number],
+    timestampMs: number,
+    playing: boolean,
+    chartMarkFrame: number,
+  ): void {
+    const shaderEffect = getEffectStack(layer.effects).some(
+      (effect) => effect.type === 'shader' && effectEnabled(effect, layer.effects),
+    );
+    const animated =
+      layer.element.type === 'ticker' ||
+      layer.element.type === 'image-sequence' ||
+      layer.element.type === 'lottie' ||
+      (layer.element.type === 'text' && !!layer.element.crawl) ||
+      hasElementShaderPaint(layer.element) ||
+      hasElementMediaPaint(layer.element);
+    if (!animated && !shaderEffect) return;
+    const el = this.#layerEls.get(layer.id);
+    if (!el) return;
+    // A lost shader will redraw on webglcontextrestored. Skip its realtime work
+    // while allowing the other layers to continue; exact seeks still fail honestly.
+    if (
+      playing &&
+      shaderContextCounts().lost &&
+      (el.dataset.ografShaderPaused === 'true' ||
+        el.querySelectorAll('[data-ograf-shader-paused]').length)
+    )
+      return;
+    // Shader uniforms belong to the mounted, data-resolved element. Frame ticks only advance
+    // time; passing the authored descriptor here must never reset a live parameter binding.
+    if (animated)
+      renderAnimatedElementAtTime(el, this.#clockText.get(layer.id) ?? layer.element, timestampMs, {
+        playing,
+        chartMarkFrame,
+        ...(layer.element.type === 'image-sequence' && {
+          imageSequenceElapsedMs: this.#imageSequenceElapsedMs(layer, timestampMs, playing),
+          imageSequenceSourceFrame: this.#imageSequenceSourceFrames.get(layer.id),
+          imageSequenceFrameRate: this.activeDescriptor.frameRate,
+        }),
+      });
+    if (shaderEffect) {
+      const state = sampleCompiledLayerVisualState(
+        layer,
+        this.#timeline?.frame() ?? 0,
+        undefined,
+        this.#lastData,
+      );
+      applyLayerEffectsFilter(el, state.effects, timestampMs);
+    }
   }
 
   #refreshBoundLayers(): void {
@@ -2294,6 +2326,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   #applyData(data: unknown, depth = 0): void {
     if (!data || typeof data !== 'object') return;
+    // New data may be what a failed layer was missing: let it try again.
+    for (const failure of this.#failedContentLayers.values()) failure.resting = false;
     const previousData = this.#lastData;
     const changed = this.#changedDataKeys(data);
     const nextData = { ...this.#lastData, ...(data as Record<string, unknown>) };
@@ -2717,6 +2751,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#clearTextAnimationFrames();
       this.#clearChartAnimationFrames();
       this.#contentPlaybackError = null;
+      this.#failedContentLayers.clear();
       this.#imageSequenceClock.reset();
       this.#imageSequenceSourceFrames.clear();
       this.#mediaCueRuntime?.reset();
@@ -4176,7 +4211,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       if (!host || element.type !== 'text') continue;
       const epoch = textAnimationEpochs.get(layer.id);
       const frame = textAnimationSkipped.has(layer.id)
-        ? textAnimationTotalFrames(element.textAnimation)
+        ? textAnimationTotalFrames(element.textAnimation, element)
         : epoch === undefined
           ? positionSeconds * this.activeDescriptor.frameRate
           : Math.max(0, ((timestamp - epoch) / 1000) * this.activeDescriptor.frameRate);

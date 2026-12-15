@@ -1,15 +1,138 @@
-import { useEffect, useRef, useState } from 'react';
+import qrcode from 'qrcode-generator';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEditorWindow } from '../layout/EditorWindow';
 import { useSharedPlayoutEditor } from '../state/sharedPlayoutEditor';
+import type { SharedPlayoutLinks as PlayoutLinks } from '../state/sharedPlayoutPublish';
 import {
   createSharedPlayoutPairingCode,
   type SharedPlayoutPairingCode,
 } from '../state/sharedPlayoutPairing';
 
+function PlayoutQr({ label, url }: { label: string; url: string }) {
+  const src = useMemo(() => {
+    const qr = qrcode(0, 'M');
+    qr.addData(url, 'Byte');
+    qr.make();
+    return qr.createDataURL(4);
+  }, [url]);
+
+  return (
+    <figure className="preview-playout-qr">
+      <img key={url} src={src} alt={`${label} QR code`} />
+      <figcaption>Scan for {label}</figcaption>
+    </figure>
+  );
+}
+
+type Destination = 'Output' | 'Controller';
+
+function PlayoutDestinations({
+  links,
+  selected,
+  onCopy,
+  onSelect: select,
+}: {
+  links: PlayoutLinks;
+  selected: Destination;
+  onCopy: (label: string, url: string) => void;
+  onSelect: (destination: Destination) => void;
+}) {
+  const group = useId();
+  const [interactive, setInteractive] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const { origin, hostname } = new URL(links.outputUrl);
+  const local = hostname === 'localhost' || hostname === '[::1]' || hostname.startsWith('127.');
+  const output = {
+    label: 'Output',
+    option: 'Interactive preview',
+    checked: interactive,
+    setChecked: setInteractive,
+    url: interactive ? links.viewerUrl : links.outputUrl,
+    path: interactive ? '/preview/' : '/output/',
+    hint: interactive
+      ? 'Right-click the preview for controls. Turn off Sync viewers to rehearse independently.'
+      : 'Use Output as a transparent browser source. It always follows Program.',
+  } as const;
+  const controller = {
+    label: 'Controller',
+    option: 'Compact dock layout',
+    checked: compact,
+    setChecked: setCompact,
+    url: compact ? links.dockUrl : links.operatorUrl,
+    path: compact ? '/dock/' : '/control/',
+    hint: compact
+      ? 'Add Controller as a custom browser dock to keep the controls visible.'
+      : 'Right-click the graphic in Controller to open the playout controls.',
+  } as const;
+  const active = selected === 'Output' ? output : controller;
+  // Never encode a legacy bookmark containing an operator key.
+  const canScan = !local && active.url === origin + active.path;
+  return (
+    <>
+      <div className="preview-playout-links">
+        <div className="preview-playout-destinations" role="group" aria-label="Playout links">
+          {[output, controller].map(({ label, option, checked, setChecked, url }) => (
+            <div className="preview-playout-destination" key={label}>
+              <div className="preview-controls-row">
+                <input
+                  type="radio"
+                  name={group}
+                  aria-label={`Select ${label}`}
+                  title={`Select ${label}`}
+                  checked={selected === label}
+                  onChange={() => select(label)}
+                />
+                <a href={url} target="_blank" rel="noreferrer" onClick={() => select(label)}>
+                  {label}
+                </a>
+                <button
+                  type="button"
+                  aria-label={`Copy ${label.toLowerCase()} link`}
+                  onClick={() => {
+                    select(label);
+                    onCopy(checked ? option : label, url);
+                  }}
+                >
+                  Copy
+                </button>
+              </div>
+              <label className="preview-playout-option">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(event) => {
+                    setChecked(event.currentTarget.checked);
+                    select(label);
+                  }}
+                />
+                <span>
+                  {option}
+                  {label === 'Controller' && <small> (for OBS, vMix, etc.)</small>}
+                </span>
+              </label>
+            </div>
+          ))}
+        </div>
+        {canScan && (
+          <PlayoutQr label={active.checked ? active.option : active.label} url={active.url} />
+        )}
+      </div>
+      <p className="preview-export-status">{active.hint}</p>
+      {local && (
+        <p className="preview-export-status">
+          These links work only on this computer. To scan from another device, start Studio with{' '}
+          <code>--playout-host &lt;LAN IPv4&gt;</code>.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function SharedPlayoutLinks() {
   const { window } = useEditorWindow();
   const { checking, links, preparingName, publicationName, error, retry } =
     useSharedPlayoutEditor();
+  const [selected, setSelected] = useState<Destination>('Output');
   const [copyStatus, setCopyStatus] = useState('');
   const [pairingCode, setPairingCode] = useState<SharedPlayoutPairingCode | null>(null);
   const [pairingBusy, setPairingBusy] = useState(false);
@@ -64,11 +187,12 @@ export function SharedPlayoutLinks() {
     }
   };
   const copyPairingCode = async (code: string) => {
+    setCopyStatus('');
     try {
       await window.navigator.clipboard.writeText(code);
-      setCopyStatus('Pairing code copied.');
+      setPairingStatus('Pairing code copied.');
     } catch {
-      setCopyStatus('Select and copy the pairing code.');
+      setPairingStatus('Select and copy the pairing code.');
     }
   };
 
@@ -89,63 +213,56 @@ export function SharedPlayoutLinks() {
             {preparingName
               ? `Preparing “${preparingName}” for the shared Live session…`
               : publicationName
-                ? `The viewer link shows the shared Live session for “${publicationName}”.`
+                ? `Sharing “${publicationName}” in the Live session.`
                 : 'Open a template to start the shared Live session.'}
           </p>
-          {(
-            [
-              ['Viewer', links.viewerUrl],
-              ['Output', links.outputUrl],
-              ['Operator', links.operatorUrl],
-              ['Dock', links.dockUrl],
-            ] as const
-          ).map(([label, url]) => (
-            <div className="preview-controls-row" key={label}>
-              <a href={url} target="_blank" rel="noreferrer">
-                {label} link
-              </a>
-              <button type="button" onClick={() => void copyLink(label, url)}>
-                Copy {label.toLowerCase()} link
-              </button>
-            </div>
-          ))}
-          <p className="preview-export-status">
-            Add the output link as a browser source in OBS or a vision mixer. It shows the graphic
-            alone on a transparent page and follows this Live session.
-          </p>
-          <p className="preview-export-status">
-            Add the dock link as a custom browser dock in OBS to control this session from there.
-            The fixed dock and operator links stay the same after Studio restarts.
-          </p>
-          <div className="preview-controls-row">
-            <button type="button" disabled={pairingBusy} onClick={() => void createPairingCode()}>
-              {pairingBusy
-                ? 'Creating code…'
-                : pairingCode
-                  ? 'Create new pairing code'
-                  : 'Create pairing code'}
-            </button>
-            {pairingCode && <code aria-label="Browser pairing code">{pairingCode.code}</code>}
-            {pairingCode && (
-              <button type="button" onClick={() => void copyPairingCode(pairingCode.code)}>
-                Copy code
-              </button>
-            )}
-          </div>
-          <p className="preview-export-status">
-            Enter the code in the browser or OBS dock you want to pair. Each code works once and
-            expires after five minutes. Creating a new code replaces the previous one. OBS and
-            Chrome pair separately, and each remembers pairing on reload.
-          </p>
-          {pairingStatus && (
-            <p className="preview-export-status" role="status">
-              {pairingStatus}
-            </p>
-          )}
-          {pairingError && (
-            <p className="preview-validation invalid" role="alert">
-              {pairingError}
-            </p>
+          <PlayoutDestinations
+            links={links}
+            selected={selected}
+            onCopy={copyLink}
+            onSelect={(destination) => {
+              setSelected(destination);
+              setCopyStatus('');
+            }}
+          />
+          {selected === 'Controller' && (
+            <>
+              <div className="preview-controls-row">
+                <button
+                  type="button"
+                  disabled={pairingBusy}
+                  onClick={() => void createPairingCode()}
+                >
+                  {pairingBusy
+                    ? 'Creating code…'
+                    : pairingCode
+                      ? 'Create new pairing code'
+                      : 'Create pairing code'}
+                </button>
+                {pairingCode && <code aria-label="Browser pairing code">{pairingCode.code}</code>}
+                {pairingCode && (
+                  <button type="button" onClick={() => void copyPairingCode(pairingCode.code)}>
+                    Copy code
+                  </button>
+                )}
+              </div>
+              <p className="preview-export-status">
+                Enter the code in the Controller browser if prompted. It works once and expires in
+                five minutes. A new code replaces the previous one.
+                {links.dockPairingRequired === false &&
+                  ' The compact dock opens directly on the Studio computer.'}
+              </p>
+              {pairingStatus && (
+                <p className="preview-export-status" role="status">
+                  {pairingStatus}
+                </p>
+              )}
+              {pairingError && (
+                <p className="preview-validation invalid" role="alert">
+                  {pairingError}
+                </p>
+              )}
+            </>
           )}
         </>
       )}

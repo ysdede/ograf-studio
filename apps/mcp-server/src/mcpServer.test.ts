@@ -15,6 +15,10 @@ import {
   createLayerKeyframe,
   createDefaultTransform,
   createLayerPropertyKeyframe,
+  createMediaCue,
+  createMediaPaint,
+  createComponentGraphContext,
+  NODOS_TEXTURE_SLOTS,
   createProject,
   createShaderResource,
   createDefaultGradient,
@@ -129,6 +133,7 @@ describe('OGraf MCP authoring host', () => {
         type: 'add_data_field',
         fieldType: 'text',
         key: 'TitleInput1',
+        label: 'Program title',
         nodosType: 'string',
         exposeToNodos: true,
       },
@@ -140,7 +145,7 @@ describe('OGraf MCP authoring host', () => {
     expect(buildNodosInputContract(main)).toMatchObject({
       inputs: [
         ...(legacy ? [{ name: 'headline', type: 'string' }] : []),
-        { name: 'TitleInput1', type: 'string' },
+        { name: 'TitleInput1', type: 'string', displayName: 'Program title' },
       ],
     });
     const read = await client.callTool({
@@ -178,6 +183,113 @@ describe('OGraf MCP authoring host', () => {
     expect(selected.isError, JSON.stringify(selected.content)).not.toBe(true);
     expect(buildNodosInputContract(session.snapshot().project.compositions[0]!)).toMatchObject({
       inputs: [{ name: 'headline', type: 'string' }],
+    });
+  });
+
+  it('routes MCP live paints, backgrounds and media cues by input type, independently of the name', async () => {
+    const sessionId = 'live-input-routing';
+    const session = createPromptedFixture(sessionId);
+    const apply = (operations: unknown[], mode = 'apply') =>
+      client.callTool({
+        name: 'ograf_apply_operations',
+        arguments: { sessionId, expectedRevision: session.revision, operations, mode },
+      });
+    const source = (inputType: string, tag: string) => ({ kind: 'live', inputType, tag });
+    const fill = (inputType: string, tag: string) => ({
+      type: 'media',
+      source: source(inputType, tag),
+    });
+    const cue = createMediaCue({
+      id: 'studio',
+      name: 'Program',
+      activeSourceId: 'camera',
+      sources: [
+        {
+          id: 'camera',
+          name: 'Camera',
+          kind: 'live',
+          inputType: 'other',
+          tag: 'İstanbul kamera',
+          studioLabel: 'Host',
+          fallback: 'poster.png',
+        },
+      ],
+    });
+    const operations = [
+      { type: 'set_composition', backgroundPaint: fill('other', 'TextureInput1') },
+      {
+        type: 'add_layer',
+        kind: 'rectangle',
+        name: 'Plate',
+        element: { fill: fill('nodos', 'TextureInput16') },
+      },
+      { type: 'set_media_cue', cue },
+    ];
+    const preview = await apply(operations, 'dry-run');
+    expect(preview.isError, JSON.stringify(preview.content)).not.toBe(true);
+    expect(session.revision).toBe(0);
+    const result = await apply(operations);
+    expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+    const read = await client.callTool({
+      name: 'ograf_get_project',
+      arguments: { sessionId, include: ['elements'] },
+    });
+    expect(read.structuredContent).toMatchObject({
+      project: {
+        compositions: [
+          {
+            backgroundPaint: fill('other', 'TextureInput1'),
+            layers: [{ element: { fill: fill('nodos', 'TextureInput16') } }],
+            mediaCues: [{ sources: cue.sources }],
+          },
+        ],
+      },
+    });
+    const pins = () => buildNodosInputContract(session.snapshot().project.compositions[0]!);
+    expect(pins()).toMatchObject({
+      inputs: [{ name: 'TextureInput16', type: 'nos.sys.vulkan.Texture' }],
+    });
+    const cueWith = (inputType: string, tag: string, fallback?: string) => ({
+      type: 'set_media_cue',
+      cueId: cue.id,
+      cue: { sources: [{ id: 'camera', name: 'Camera', ...source(inputType, tag), fallback }] },
+    });
+    const update = (inputType: string, tag: string) => ({
+      type: 'update_element',
+      layerName: 'Plate',
+      patch: { fill: fill(inputType, tag) },
+    });
+    for (const bad of [
+      update('nodos', 'TextureInput01'),
+      update('bad', 'TextureInput1'),
+      cueWith('nodos', 'Camera'),
+      { type: 'set_composition', backgroundPaint: fill('nodos', 'TextureInput17') },
+    ]) {
+      const invalid = await apply([update('other', 'Studio'), bad]);
+      expect(invalid.isError).toBe(true);
+      expect(session.revision).toBe(1);
+    }
+    const rerouted = await apply([
+      update('other', 'TextureInput16'),
+      cueWith('nodos', 'TextureInput1'),
+    ]);
+    expect(rerouted.isError, JSON.stringify(rerouted.content)).not.toBe(true);
+    const liveSource = () => session.snapshot().project.compositions[0]!.mediaCues[0]!.sources[0]!;
+    expect(liveSource()).toMatchObject({ fallback: 'poster.png', inputType: 'nodos' });
+    const clear = await apply([cueWith('nodos', 'TextureInput1', '')]);
+    expect(clear.isError, JSON.stringify(clear.content)).not.toBe(true);
+    expect(liveSource()).not.toHaveProperty('fallback');
+    expect(pins()).toMatchObject({
+      inputs: [{ name: 'TextureInput1', type: 'nos.sys.vulkan.Texture' }],
+    });
+    const caps = await client.callTool({
+      name: 'ograf_get_capabilities',
+      arguments: { sections: ['elements'] },
+    });
+    expect(caps.structuredContent).toMatchObject({
+      paintSchemas: {
+        media: { liveTag: { inputTypes: ['nodos', 'other'], nodosSlots: NODOS_TEXTURE_SLOTS } },
+      },
     });
   });
 
@@ -1260,6 +1372,91 @@ describe('OGraf MCP authoring host', () => {
     expect(invalid.isError).toBe(true);
     expect(session.revision).toBe(revision);
   });
+  it('edits, reads and moves nested layer groups atomically over MCP', async () => {
+    const sessionId = 'layer-group-hierarchy';
+    await createProjectViaMcp(sessionId);
+    const session = host.workspace.get(sessionId);
+    const run = (operations: unknown[], mode = 'apply') =>
+      client.callTool({
+        name: 'ograf_apply_operations',
+        arguments: { sessionId, expectedRevision: session.revision, operations, mode },
+      });
+    const make = await run(
+      ['Home', 'Away', 'TV', 'Score'].map((name) => ({
+        type: 'add_layer',
+        kind: 'rectangle',
+        name,
+      })),
+    );
+    expect(make.isError).not.toBe(true);
+    const layerIds = session.snapshot().project.compositions[0]!.layers.map((layer) => layer.id);
+    const create = async (name: string, ids: string[]) => {
+      const result = await run([{ type: 'group_layers', layerIds: ids, name }]);
+      expect(result.isError).not.toBe(true);
+      return (result.structuredContent as { results: { id: string }[] }).results[0]!.id;
+    };
+    const child = await create('Teams', layerIds.slice(0, 2));
+    const row = await create('Match', layerIds);
+    const edit = {
+      type: 'update_layer_group',
+      groupId: child,
+      patch: { name: 'Clubs', color: '#2a3854', collapsed: true, visible: false, locked: true },
+    };
+    const before = session.revision;
+    expect((await run([edit], 'dry-run')).isError).not.toBe(true);
+    expect(session.revision).toBe(before);
+    expect((await run([edit])).isError).not.toBe(true);
+    const groups = expect.arrayContaining([
+      expect.objectContaining({
+        id: row,
+        name: 'Match',
+        parentGroupId: null,
+        layerIds: layerIds.slice(2),
+      }),
+      expect.objectContaining({
+        id: child,
+        name: 'Clubs',
+        color: '#2a3854',
+        collapsed: true,
+        parentGroupId: row,
+        layerIds: layerIds.slice(0, 2),
+      }),
+    ]);
+    const scene = await client.callTool({ name: 'ograf_inspect_scene', arguments: { sessionId } });
+    expect(scene.structuredContent).toMatchObject({ compositions: [{ layerGroups: groups }] });
+    const read = await client.callTool({
+      name: 'ograf_get_project',
+      arguments: { sessionId, include: ['layers'] },
+    });
+    expect(read.structuredContent).toMatchObject({
+      project: { compositions: [{ layerGroups: groups }] },
+    });
+    const move = { type: 'move_layer_items', items: [{ groupId: child }], move: 'out' };
+    const unlock = { ...edit, patch: { locked: false, visible: true } };
+    expect((await run([move])).isError).toBe(true);
+    expect(
+      (
+        await run([
+          unlock,
+          { ...move, items: [{ groupId: row }], move: 'inside', target: { groupId: child } },
+        ])
+      ).isError,
+    ).toBe(true);
+    expect(session.revision).toBe(before + 1);
+    expect((await run([unlock, move])).isError).not.toBe(true);
+    const comp = session.snapshot().project.compositions[0]!;
+    expect(comp.layout.layerGroups?.find((group) => group.id === child)?.parentGroupId).toBeNull();
+    expect(comp.layers.map((layer) => layer.id)).toEqual(layerIds);
+    expect(comp.layers.every((layer) => !layer.isLocked && layer.isVisible)).toBe(true);
+    expect((await run([{ type: 'ungroup_layers', groupId: child }])).isError).not.toBe(true);
+    expect(
+      session
+        .snapshot()
+        .project.compositions[0]!.layers.slice(0, 2)
+        .map((layer) => layer.groupId),
+    ).toEqual([null, null]);
+  });
+
   it('materializes synchronized effects across a persistent canvas group', async () => {
     const sessionId = 'group-effect-stack-test';
     await createProjectViaMcp(sessionId);
@@ -1711,7 +1908,16 @@ describe('OGraf MCP authoring host', () => {
           strokeWidth: { default: 0, minimum: 0, animatable: true },
         },
         image: { src: { default: null } },
-        path: { viewBoxWidth: { default: 100 } },
+        path: {
+          viewBoxWidth: { default: 100 },
+          strokeWidth: {
+            type: 'number',
+            minimum: 0,
+            units: 'px',
+            animatable: true,
+            interpolated: true,
+          },
+        },
         'image-sequence': { fps: { default: 12 }, loop: { default: true } },
         lottie: {
           animationData: { default: null },
@@ -4164,7 +4370,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
     expect(certificationCount).toBe(2);
   });
 
-  it('exports standalone HTML and ZIP separately with the same prompt metadata', async () => {
+  async function mockExportEditor() {
     const port = (host.httpServer.address() as AddressInfo).port;
     const socket = new WebSocket(`ws://127.0.0.1:${port}/editor`);
     testEditorSocket = socket;
@@ -4205,6 +4411,66 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
         );
       }
     });
+    return { socket, transparentPixel };
+  }
+
+  it('uses shared texture labels only for HTML exported from the active editor session', async () => {
+    const { socket } = await mockExportEditor();
+    const session = host.workspace.get('editor');
+    const previous = session.snapshot().project;
+    const project = createProject({ supportsNonRealTime: false });
+    project.compositions[0]!.backgroundPaint = createMediaPaint({
+      source: { kind: 'live', inputType: 'nodos', tag: 'TextureInput4' },
+    });
+    session.replaceExternal(project, 'Open child template');
+    const independent = host.workspace.create('texture-copy', {
+      ...project,
+      nodosTextureSlotLabels: { TextureInput4: 'Guest camera' },
+    });
+    socket.send(
+      JSON.stringify({
+        type: 'editor.hello',
+        project,
+        componentGraphContext: createComponentGraphContext(project.id, ['child'], null, []),
+        nodosTextureSlotLabels: { TextureInput4: 'Host camera' },
+      }),
+    );
+    try {
+      await vi.waitFor(() => expect(host.bridge.health.certificationReady).toBe(true));
+      for (const [sessionId, displayName] of [
+        ['editor', 'Host camera'],
+        [independent.id, 'Guest camera'],
+      ] as const) {
+        const path = `texture-export-${randomUUID()}.html`;
+        const target = host.workspace.resolveAllowedPath(path);
+        try {
+          const result = await client.callTool({
+            name: 'ograf_export_package',
+            arguments: { sessionId, path, profile: 'realtime', confirm: true },
+          });
+          expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+          const html = await readFile(target, 'utf8');
+          const pins = JSON.parse(
+            html.match(/id="nodos-inputs" type="application\/json">([\s\S]*?)<\/script>/)![1]!,
+          );
+          expect(pins).toContainEqual({
+            name: 'TextureInput4',
+            type: 'nos.sys.vulkan.Texture',
+            displayName,
+          });
+        } finally {
+          await unlink(target).catch(() => undefined);
+        }
+      }
+      expect(session.snapshot().project.nodosTextureSlotLabels).toBeUndefined();
+    } finally {
+      host.workspace.delete(independent.id);
+      session.replaceExternal(previous, 'Restore editor project');
+    }
+  });
+
+  it('exports standalone HTML and ZIP separately with the same prompt metadata', async () => {
+    const { socket, transparentPixel } = await mockExportEditor();
     const session = host.workspace.get('editor');
     const project = session.snapshot().project;
     project.authoringPrompts = [
@@ -4213,7 +4479,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
     ];
     session.replaceExternal(project, 'Test prompt metadata');
     socket.send(JSON.stringify({ type: 'editor.hello', project }));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(host.bridge.health.certificationReady).toBe(true));
     const stem = `standalone-export-test-${randomUUID()}`;
     const name = `${stem}.ograf.zip`;
     const target = host.workspace.resolveAllowedPath(name);
@@ -4276,6 +4542,7 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
     let presentedRender: string | undefined;
     let presentedFrames: number[] | undefined;
     let stripRequestCount = 0;
+    let failNextTextMeasurement = false;
     let resolveProposalDecision: ((result: { status: string; revision?: number }) => void) | null =
       null;
     socket.on('message', (raw) => {
@@ -4356,6 +4623,17 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
           }),
         );
       } else if (message.type === 'measure-text.request') {
+        if (failNextTextMeasurement) {
+          failNextTextMeasurement = false;
+          socket.send(
+            JSON.stringify({
+              type: 'measure-text.result',
+              requestId: message.requestId,
+              error: 'Browser text measurement timed out',
+            }),
+          );
+          return;
+        }
         socket.send(
           JSON.stringify({
             type: 'measure-text.result',
@@ -4486,6 +4764,29 @@ void mainImage(out vec4 color, in vec2 coord) { color = vec4(amount); }`,
       (overflowValidation.structuredContent as { overflowSummary: { degenerate: number } })
         .overflowSummary.degenerate,
     ).toBeGreaterThan(0);
+    expect(host.workspace.get('editor').revision).toBe(before);
+
+    failNextTextMeasurement = true;
+    const incomplete = await client.callTool({
+      name: 'ograf_validate_project',
+      arguments: { sessionId: 'editor', browserTextOverflow: true },
+    });
+    expect(incomplete.structuredContent).toMatchObject({
+      overflowSummary: { complete: false, checked: 0, unmeasured: expect.any(Number) },
+      overflowChecks: expect.arrayContaining([
+        expect.objectContaining({
+          measurementStatus: 'unmeasured',
+          measurementError: expect.stringContaining('timed out'),
+        }),
+      ]),
+    });
+    const retry = await client.callTool({
+      name: 'ograf_validate_project',
+      arguments: { sessionId: 'editor', browserTextOverflow: true },
+    });
+    expect(retry.structuredContent).toMatchObject({
+      overflowSummary: { complete: true, unmeasured: 0 },
+    });
     expect(host.workspace.get('editor').revision).toBe(before);
 
     const stripsBeforeProposal = stripRequestCount;

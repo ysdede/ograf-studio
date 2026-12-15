@@ -1,3 +1,4 @@
+import { layerGroupErrors, pruneLayerGroups } from './layerGroups';
 import {
   createFieldDefinition,
   createDefaultTransform,
@@ -230,7 +231,13 @@ function normalizeElement(element: Element): Element {
   const strokeShader = getElementShaderPaint(element, 'stroke');
   if (element.type === 'text' && strokeShader)
     element = { ...element, strokePaint: normalizeShaderElement(strokeShader) };
-  if (element.type === 'path') return { ...element, fillRule: element.fillRule ?? 'nonzero' };
+  if (element.type === 'path')
+    return {
+      ...element,
+      fillRule: element.fillRule ?? 'nonzero',
+      strokeWidth: element.strokeWidth ?? 0,
+      strokeColor: element.strokeColor ?? 'transparent',
+    };
   if (element.type === 'rectangle') {
     const legacy = element as Element & { borderRadius?: number | Record<string, unknown> };
     return {
@@ -410,7 +417,11 @@ function normalizeComposition(composition: LegacyComposition): Composition {
           ...Object.keys(legacyLayer.animationTracks ?? {}).filter(isAnimatableLayerProperty),
         ]),
       ].filter((property) => {
-        if (property === 'sourceFrame' || parseShaderAnimationProperty(property))
+        if (
+          property === 'sourceFrame' ||
+          parseShaderAnimationProperty(property) ||
+          (property === 'strokeWidth' && normalizedLayer.element.type === 'path')
+        )
           return (legacyLayer.animationTracks?.[property]?.length ?? 0) > 0;
         return true;
       });
@@ -614,6 +625,7 @@ function normalizeComposition(composition: LegacyComposition): Composition {
       boundsMode: composition.layout?.boundsMode ?? 'allow',
       overflowPreview: composition.layout?.overflowPreview ?? 'visible',
       guides: composition.layout?.guides ?? [],
+      ...(composition.layout?.layerGroups ? { layerGroups: composition.layout.layerGroups } : {}),
       timelineFolders: (composition.layout?.timelineFolders ?? []).map((folder) => ({
         ...folder,
         layerIds: [...new Set(folder.layerIds)].filter((layerId) =>
@@ -651,6 +663,9 @@ export function migrateProject(project: Project | LegacyProject): Project {
     ),
     compositions: cloned.compositions.map((composition) => {
       const normalized = normalizeComposition(composition);
+      const groupErrors = layerGroupErrors(normalized);
+      if (groupErrors.length) throw new Error(groupErrors.join(' '));
+      pruneLayerGroups(normalized);
       const result = compositionWithShaderParameterFields({
         ...normalized,
         layers: normalized.layers.map((layer) => ({
