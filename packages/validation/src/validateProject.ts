@@ -1,4 +1,4 @@
-import { textAnimatorPaintErrors } from '@ograf-editor/scene-model';
+import { textAnimatorPaintErrors, validChildTransformReference } from '@ograf-editor/scene-model';
 import { clockDataSetting, clockSettingsWithData } from '@ograf-editor/scene-model';
 import {
   isNodosTypeName,
@@ -73,6 +73,7 @@ import {
   parseEffectProperty,
   effectParameterSpec,
   layerModifiersErrors,
+  layerGroupErrors,
   parseModifierProperty,
   modifierParameterSpec,
 } from '@ograf-editor/scene-model';
@@ -107,6 +108,7 @@ import {
   normalizeShaderParameterValue,
   valueAtSourcePath,
   getLayerAnimatableProperties,
+  supportsAnimatedStroke,
   gradientStopIndexForProperty,
   isRevealAnimationProperty,
   getResolvedLayerAnimationTracks,
@@ -117,6 +119,7 @@ import {
   typographyBindingErrors,
   backgroundStylesErrors,
   mediaPaintAssetReferences,
+  liveInputError,
   type Composition,
   type FieldDefinition,
   type Project,
@@ -269,6 +272,23 @@ function validateAsset(asset: Asset, owner: string, errors: string[]): void {
     errors.push(
       `${owner} font asset "${asset.name}" weight must be a CSS weight such as 400 or a range such as 100 900.`,
     );
+}
+
+function validateCellRevealLayer(layer: Layer, owner: string, errors: string[]): void {
+  const keys = [
+    ...(layer.animationTracks.revealThreshold ?? []),
+    ...(layer.loop?.tracks.revealThreshold ?? []),
+  ];
+  if (layer.element.type !== 'pattern' && (keys.length || 'revealThreshold' in layer.element))
+    errors.push(`${owner} reveal threshold requires a pattern layer.`);
+  if (
+    layer.element.type === 'pattern' &&
+    layer.element.revealThreshold !== undefined &&
+    !Number.isFinite(layer.element.revealThreshold)
+  )
+    errors.push(`${owner} reveal threshold must be finite.`);
+  if (keys.some((key) => !Number.isFinite(key.value)))
+    errors.push(`${owner} reveal threshold keys must be finite.`);
 }
 
 function validateLayerImageSequenceTiming(layer: Layer, owner: string, errors: string[]): void {
@@ -938,6 +958,7 @@ function validateComposition(composition: Composition, errors: string[], warning
     for (const layer of component.layers) {
       const owner = `${prefix}: component "${component.name}" layer "${layer.name}"`;
       validateComponentLink(layer, owner, errors);
+      validateCellRevealLayer(layer, owner, errors);
       validateLayerImageSequenceTiming(layer, owner, errors);
       for (const problem of typographyBindingErrors(layer, typographyCatalog))
         errors.push(`${owner}: ${problem}`);
@@ -948,23 +969,24 @@ function validateComposition(composition: Composition, errors: string[], warning
       const sourcePatternId = layer.element.type === 'pattern' ? layer.element.patternId : null;
       if (sourcePatternId && !canonicalPatterns.some((pattern) => pattern.id === sourcePatternId))
         errors.push(`${owner} references a missing source pattern.`);
-      if (layer.element.type === 'text') {
+      if (supportsAnimatedStroke(layer.element)) {
         if (!Number.isFinite(layer.element.strokeWidth) || layer.element.strokeWidth < 0) {
-          errors.push(`${owner} text stroke width must be finite and non-negative.`);
+          errors.push(
+            `${owner} ${layer.element.type} stroke width must be finite and non-negative.`,
+          );
         }
-        errors.push(...textNumericVariantErrors(layer.element, owner));
+        if (layer.element.type === 'text')
+          errors.push(...textNumericVariantErrors(layer.element, owner));
       } else if (layer.animationTracks.strokeWidth?.length) {
-        errors.push(
-          `${owner} cannot animate text stroke width on a ${layer.element.type} element.`,
-        );
+        errors.push(`${owner} cannot animate stroke width on ${layer.element.type} elements.`);
       }
       for (const key of layer.animationTracks.strokeWidth ?? []) {
         if (!Number.isFinite(key.value) || key.value < 0) {
           errors.push(`${owner} stroke-width track values must be finite and non-negative.`);
         }
       }
-      if (layer.element.type !== 'text' && layer.loop?.tracks.strokeWidth?.length) {
-        errors.push(`${owner} cannot loop text stroke width on a ${layer.element.type} element.`);
+      if (!supportsAnimatedStroke(layer.element) && layer.loop?.tracks.strokeWidth?.length) {
+        errors.push(`${owner} cannot loop stroke width on ${layer.element.type} elements.`);
       }
       for (const key of layer.loop?.tracks.strokeWidth ?? []) {
         if (!Number.isFinite(key.value) || key.value < 0) {
@@ -1017,6 +1039,7 @@ function validateComposition(composition: Composition, errors: string[], warning
   }
   const layerIds = new Set(composition.layers.map((layer) => layer.id));
   errors.push(
+    ...layerGroupErrors(composition).map((problem) => `${prefix}: ${problem}`),
     ...layerModifiersErrors(composition.layers, composition.dataFields).map(
       (error) => `${prefix}: ${error}`,
     ),
@@ -1066,6 +1089,13 @@ function validateComposition(composition: Composition, errors: string[], warning
         errors.push(`${prefix}: layer "${layer.name}" ${problem}.`);
       }
     }
+    if (layer.childTransformReference !== undefined) {
+      if (!validChildTransformReference(layer.childTransformReference)) {
+        errors.push(`${prefix}: layer "${layer.name}" has an invalid child transform reference.`);
+      }
+      if (layer.isGuide)
+        errors.push(`${prefix}: guide "${layer.name}" cannot transform exported children.`);
+    }
     if (layer.parentId && !layerIds.has(layer.parentId)) {
       errors.push(`${prefix}: layer "${layer.name}" references a missing transform parent.`);
     }
@@ -1073,6 +1103,11 @@ function validateComposition(composition: Composition, errors: string[], warning
       errors.push(`${prefix}: layer "${layer.name}" has an invalid path fill rule.`);
     }
     if (layer.element.type === 'path') {
+      if (!Number.isFinite(layer.element.strokeWidth) || layer.element.strokeWidth < 0) {
+        errors.push(
+          `${prefix}: path layer "${layer.name}" stroke width must be finite and non-negative.`,
+        );
+      }
       const problem = parametricPathError(layer.element);
       if (problem) errors.push(`${prefix}: layer "${layer.name}": ${problem}`);
     }
@@ -1202,11 +1237,12 @@ function validateComposition(composition: Composition, errors: string[], warning
           `${prefix}: layer "${layer.name}" references missing shader animation property "${property}".`,
         );
     }
-    if (layer.element.type !== 'text' && layer.animationTracks.strokeWidth?.length) {
+    if (!supportsAnimatedStroke(layer.element) && layer.animationTracks.strokeWidth?.length) {
       errors.push(
-        `${prefix}: layer "${layer.name}" cannot animate text stroke width on a ${layer.element.type} element.`,
+        `${prefix}: layer "${layer.name}" cannot animate stroke width on ${layer.element.type} elements.`,
       );
     }
+    validateCellRevealLayer(layer, `${prefix}: layer "${layer.name}"`, errors);
     validateLayerImageSequenceTiming(layer, `${prefix}: layer "${layer.name}"`, errors);
     for (const property of getLayerAnimatableProperties(layer)) {
       const propertyKeys = tracks[property] ?? [];
@@ -1222,6 +1258,7 @@ function validateComposition(composition: Composition, errors: string[], warning
       if (
         propertyKeys.length === 0 &&
         property !== 'sourceFrame' &&
+        !(property === 'strokeWidth' && layer.element.type === 'path') &&
         !parseShaderAnimationProperty(property) &&
         !parseModifierProperty(property)
       ) {
@@ -1371,9 +1408,9 @@ function validateComposition(composition: Composition, errors: string[], warning
         );
       }
       for (const [property, keys = []] of Object.entries(loop.tracks)) {
-        if (property === 'strokeWidth' && layer.element.type !== 'text') {
+        if (property === 'strokeWidth' && !supportsAnimatedStroke(layer.element)) {
           errors.push(
-            `${prefix}: layer "${layer.name}" cannot loop text stroke width on a ${layer.element.type} element.`,
+            `${prefix}: layer "${layer.name}" cannot loop stroke width on ${layer.element.type} elements.`,
           );
         }
         if (keys.length === 0) {
@@ -1668,9 +1705,8 @@ function validateComposition(composition: Composition, errors: string[], warning
           }
         }
       } else {
-        if (!/^[A-Za-z0-9._:-]+$/.test(source.tag)) {
-          errors.push(`${owner} live source "${source.name}" has an invalid renderer tag.`);
-        }
+        const issue = liveInputError(source, 'cue');
+        if (issue) errors.push(`${owner} live source "${source.name}": ${issue}`);
         if (source.fallback) {
           validateAssetReference(source.fallback, `media cue "${cue.name}" live fallback`);
         }

@@ -20,6 +20,7 @@ import {
   layerModifierGeometryReferences,
   isContainerModifier,
   layerModifierFieldIds,
+  liveInputForPlayback,
   normalizeLayerAutoLayout,
   normalizeTextAnimation,
   textPathCompatibilityErrors,
@@ -104,6 +105,7 @@ export function compileDescriptor(
     .filter((keyframe) => keyframe.role === 'step')
     .map((keyframe) => keyframe.id);
 
+  const hasTransformParents = composition.layers.some((layer) => layer.childTransformReference);
   const compiledLayerIds = new Set(
     composition.layers
       .filter((layer) => options.includeGuides || !layer.isGuide)
@@ -177,13 +179,7 @@ export function compileDescriptor(
               source:
                 activeMediaSource.kind === 'clip'
                   ? { kind: 'clip' as const, src: activeMediaSource.src }
-                  : {
-                      kind: 'live' as const,
-                      tag: activeMediaSource.tag,
-                      ...(activeMediaSource.fallback
-                        ? { fallback: activeMediaSource.fallback }
-                        : {}),
-                    },
+                  : liveInputForPlayback(activeMediaSource),
               fit: mediaCue.visual.fit,
               ...(mediaCue.visual.crop ? { crop: mediaCue.visual.crop } : {}),
               positionX: mediaCue.visual.positionX,
@@ -349,6 +345,10 @@ export function compileDescriptor(
           },
         ];
       }),
+      ...(hasTransformParents && layer.parentId ? { transformParentId: layer.parentId } : {}),
+      ...(layer.childTransformReference
+        ? { childTransformReference: { ...layer.childTransformReference } }
+        : {}),
       clipParentId: clipParent?.id ?? null,
       ...(layer.crop ? { crop: structuredClone(layer.crop) } : {}),
       layoutParentId: layoutParent?.id ?? null,
@@ -527,7 +527,9 @@ export function compileDescriptor(
         source.kind === 'clip'
           ? { ...source, src: resolveAssetValue(source.src, composition.assets) }
           : {
-              ...source,
+              id: source.id,
+              name: source.name,
+              ...liveInputForPlayback(source),
               ...(source.fallback
                 ? { fallback: resolveAssetValue(source.fallback, composition.assets) }
                 : {}),
@@ -571,7 +573,7 @@ export function compileDescriptor(
               hasTextAnimationSettings(textAnimation) &&
               textAnimation.customActionId === action.id
             ) {
-              longest = Math.max(longest, textAnimationTotalFrames(textAnimation));
+              longest = Math.max(longest, textAnimationTotalFrames(textAnimation, layer.element));
             }
           }
           const loop = layer.loop;

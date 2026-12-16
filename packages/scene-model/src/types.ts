@@ -391,6 +391,13 @@ export interface TextAnimation {
   /** Fixed OGraf-frame duration keeps realtime playback and non-realtime seeking deterministic. */
   durationFrames: number;
   cursor: 'none' | 'bar' | 'block';
+  /** Horizontal Word reveal. durationFrames is per word when this option is set. */
+  wordSlide?: {
+    delayFrames: number;
+    staggerFrames: number;
+    x: number;
+    easing: TextPropertyAnimator['easing'];
+  } | null;
   /** Deterministic cursor blink period in OGraf frames. */
   cursorBlinkFrames: number;
   /** Replay after a content-bound data value changes through updateAction. */
@@ -561,6 +568,19 @@ export interface PatternRowOverride {
   blur?: number;
   opacity?: number;
 }
+export interface PatternCellReveal {
+  shape: 'triangle' | 'square' | 'diamond' | 'circle' | 'hexagon';
+  cellSize: number;
+  originX: number;
+  originY: number;
+  directionX: number;
+  directionY: number;
+  bandWidth: number;
+  easing: 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
+  coordinates: 'local' | 'composition';
+  invert: boolean;
+}
+
 export interface TilingPattern {
   id: string;
   name: string;
@@ -584,6 +604,8 @@ export interface TilingPattern {
   symbols: PatternSymbol[];
   sequence: PatternEntry[];
   rowOverrides: PatternRowOverride[];
+  /** Shared stationary cells. Each pattern instance owns its reveal threshold track. */
+  cellReveal?: PatternCellReveal | null;
   /** Optional shared light-loop clock and multipliers; absent preserves legacy rendering. */
   lighting?: PatternLighting | null;
 }
@@ -607,6 +629,7 @@ export interface PatternLightingLink {
 export interface PatternElement {
   type: 'pattern';
   patternId: string;
+  revealThreshold?: number;
   /** Resolved by the compiler/preview; never an independent authoring copy. */
   definition?: TilingPattern;
   fill: Paint;
@@ -687,8 +710,19 @@ export interface ShaderPaint {
 
 export type MediaPaintFit = 'cover' | 'contain' | 'fill';
 
-export type MediaPaintSource =
-  { kind: 'clip'; src: string } | { kind: 'live'; tag: string; fallback?: string };
+export type LiveInputType = 'nodos' | 'other';
+
+export interface LiveInputSource {
+  kind: 'live';
+  /** Untyped sources in older files retain their original renderer and Nodos routing. */
+  inputType?: LiveInputType;
+  tag: string;
+  /** Editor-only label for a custom feed. Numbered slot labels are shared by the set. */
+  studioLabel?: string;
+  fallback?: string;
+}
+
+export type MediaPaintSource = { kind: 'clip'; src: string } | LiveInputSource;
 
 /** Moving-image paint clipped by the object's native geometry or alpha. Audio is never emitted. */
 export interface MediaPaint {
@@ -1060,6 +1094,8 @@ export interface ModifierParamsByType {
   'max-text-width': {
     maxWidth: number;
     mode: 'squeeze' | 'shrink';
+    /** Keep the chosen point of the authored text box fixed while fitting. */
+    anchor?: 'none' | 'left' | 'center' | 'right';
     minFontSize: number;
   };
   'auto-size': {
@@ -1385,6 +1421,7 @@ export type AnimatableLayerProperty =
   | 'dropShadowBlur'
   | 'motionPathProgress'
   | 'sourceFrame'
+  | 'revealThreshold'
   | LayerRevealProperty
   | GradientStopOffsetProperty
   | ShaderAnimationProperty;
@@ -1543,8 +1580,10 @@ export interface Layer {
   isLocked: boolean;
   /** Persistent editor grouping; grouped layers remain independent OGraf layers. */
   groupId: string | null;
-  /** Authoring-time transform parent. Parent translation edits cascade into descendants. */
+  /** Translation edits are baked unless this parent uses transform inheritance. */
   parentId: string | null;
+  /** Reference pose for opt-in descendant transform inheritance in composition space. */
+  childTransformReference?: import('./parentTransforms').ChildTransformReference;
   /** Clip direct children to this layer's animated, rotation-aware bounds and rectangle radius. */
   clipChildren: boolean;
   /** Non-destructive crop in normalized layer coordinates; group crops may cross its bounds. */
@@ -1772,14 +1811,7 @@ export type MediaCueSource =
       /** URL, data URI, or asset:<id> reference. */
       src: string;
     }
-  | {
-      id: string;
-      name: string;
-      kind: 'live';
-      tag: string;
-      /** Optional image or video fallback URL/data URI/asset reference. */
-      fallback?: string;
-    };
+  | (LiveInputSource & { id: string; name: string });
 
 export type MediaCueTrigger =
   | { type: 'timeline'; startFrame: number }
@@ -1934,6 +1966,18 @@ export interface CanvasGuide {
 }
 
 /** Editor-only timeline organization. Members remain independent layers in paint and runtime order. */
+/** Organizational metadata. Layer.groupId remains the direct binding for Rules and modifiers. */
+export interface LayerGroup {
+  id: string;
+  name: string;
+  color: string;
+  collapsed: boolean;
+  parentGroupId: string | null;
+  /** Only restore the members that the corresponding bulk command actually changed. */
+  hiddenMembers?: string[];
+  lockedMembers?: string[];
+}
+
 export interface TimelineFolder {
   id: string;
   name: string;
@@ -1991,6 +2035,8 @@ export interface CompositionLayout {
   overflowPreview: 'visible' | 'clip';
   guides: CanvasGuide[];
   timelineFolders: TimelineFolder[];
+  /** Legacy files may have direct layer group IDs without any saved metadata. */
+  layerGroups?: LayerGroup[];
 }
 
 /** Designer-only rows, keyed by field ID. Never compiled into OGraf data or schemas. */

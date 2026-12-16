@@ -7,6 +7,7 @@ import type {
 import {
   compositionWithShaderParameterFields,
   isMediaPaint,
+  liveInputForPlayback,
   getElementShaderPaints,
   isShaderPaint,
   mapElementContents,
@@ -402,7 +403,7 @@ export function packageDescriptorResources(
       : {
           ...paint,
           source: {
-            ...paint.source,
+            ...liveInputForPlayback(paint.source),
             ...(paint.source.fallback ? { fallback: packageUri(paint.source.fallback) } : {}),
           },
         };
@@ -661,7 +662,11 @@ export function buildExportArtifactsWithRuntime(
   const errors = [...projectErrors, ...manifestValidation.errors];
   return {
     descriptor: packaged.descriptor,
-    nodosInputContract: buildNodosInputContract(packaged.composition),
+    nodosInputContract: buildNodosInputContract(
+      packaged.composition,
+      undefined,
+      outputProject.nodosTextureSlotLabels,
+    ),
     manifest,
     manifestFileName: `${manifest.id}.ograf.json`,
     mainJs: generateMainJs(

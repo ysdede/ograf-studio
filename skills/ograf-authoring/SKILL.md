@@ -7,6 +7,10 @@ description: Author, animate, validate, and export editable EBU OGraf broadcast 
 
 Use OGraf Studio's canonical editable model. Require final OGraf certification.
 
+**Live inputs — choose `inputType` first.** Use `nodos` only with `TextureInput1` through
+`TextureInput16` (exact case). Use `other` for custom tags without Nodos pins.
+Labels set `displayName`. Both allow webcam preview.
+
 If the MCP dependency is unavailable, use
 [references/setup.md](./references/setup.md) to start or recover the local editor and server. Do not
 replace the tools with raw file editing.
@@ -69,8 +73,8 @@ For numbered canvas references, match each annotation to its rectangle or freeha
    bottom edges. It remains available when capture, strips, measurement, and certification do not.
    For data-bound text, run `check: "text"` at the relevant frame with representative values;
    treat `degenerate: true` as a layout fault even when the text is legible at its 50% clamp. Then
-   distinguish `clippedBy: "own-box"` (a fault) from `clippedBy: "parent"` (intentional masking).
-   validate with `browserTextOverflow: true`, `detail: "summary"`, and stress `testValues`. Use
+   compare `inkBounds` with `visibleBounds`. Check mask and reveal clipping again at the hold.
+   Treat unmeasured samples as unknown. Validate with `browserTextOverflow: true`, `detail: "summary"`, and stress `testValues`. Use
    `broadcastLint: true` for advisory house rules; it never replaces OGraf certification.
    Audit operator fields with `ograf_validate_project {dataFieldUsage:true}`, then change text/color
    values and inspect output. Static references do not prove visible effects.
@@ -415,6 +419,7 @@ easing-in on exit, and keep on-air motion subtle. Test rundowns are authoring-on
   per axis and title/graphics safe is inset 5% per axis, with pixel margins rounded to the nearest
   integer. At 1920x1080 this is 67/38 px and 96/54 px; at 3840x2160 it is 134/76 px and 192/108 px.
   Use the bounds returned by scene inspection rather than reviving legacy 5%/10% assumptions.
+- For [nested layer groups](./references/layer-motion.md#layer-groups) use `group_layers` with a name.
 - Use `set_timeline_group` to organize two or more related timeline rows after their stable layer
   IDs are known. This is recommended for multi-part lower thirds, repeated forecast/day cells, and
   other compositions with many independently animated layers. Rename and color groups for legible

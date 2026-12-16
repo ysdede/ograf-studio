@@ -37,6 +37,7 @@ import {
 import {
   buildExportArtifactsWithRuntime,
   buildOfflinePreviewHtml,
+  resolveExportFonts,
   getExportProfile,
   validatePackageLayout,
   withExportThumbnail,
@@ -45,6 +46,13 @@ import {
 } from '@ograf-editor/codegen';
 import {
   ANIMATABLE_LAYER_PROPERTIES,
+  STROKE_WIDTH_TRACKS,
+  CELL_SHAPES,
+  CELL_EASINGS,
+  NODOS_TEXTURE_SLOTS,
+  projectWithNodosLabels,
+  DEFAULT_REVEAL_THRESHOLD,
+  createCellReveal,
   LAYER_MOTION_STYLES,
   EFFECT_CATALOG,
   EFFECT_BLEND_MODES,
@@ -73,6 +81,7 @@ import {
   getLayerPropertyWithLighting,
   patternLightLoopFrame,
   getLayerAnimatableProperties,
+  getLayerGroups,
   getEbuR95SafeAreas,
   getStylePack,
   getLayerTransformAtFrame,
@@ -285,22 +294,35 @@ const WEBCAM_PREVIEW_CAPABILITIES = {
     'Presentation mode and still-image preferences persist locally in IndexedDB, outside projects, .ogs, exports and workspace presets. Camera selection, capture settings and footage remain session-only; restoring Webcam mode never starts capture. Exported live tags still require the target renderer source hook.',
 };
 
+const LIVE_INPUT_ROUTING = {
+  inputTypes: ['nodos', 'other'],
+  nodosSlots: NODOS_TEXTURE_SLOTS,
+  routing:
+    'Choose inputType before naming a live source. nodos requires an exact listed slot in tag. other accepts a custom tag (1–128 printable characters) and optional studioLabel. Only Nodos inputs declare texture pins, even when an Other tag matches a slot. Webcam preview does not change the route.',
+  compatibility:
+    'Keep existing legacy tags unchanged. Older clients omitting inputType on new sources get nodos for exact slot keys and other for custom names.',
+  fallback:
+    'A new route keeps the previous fallback when omitted. Set fallback to an empty string to clear it.',
+};
+
 const MEDIA_PAINT_CAPABILITIES = {
   type: 'media',
   authoring:
-    'Use set_media_cue and cue.visual.targetLayerId for cue-driven media. A chart with mark-paint-v1 may also use an ordinary element.fill MediaPaint.',
+    'Use element.fill, set_composition.backgroundPaint (null clears, separate from backgroundColor), or set_media_cue with cue.visual.targetLayerId for cue-driven media. A chart with mark-paint-v1 may also use an ordinary element.fill MediaPaint.',
   semantics:
     'A video/live source is clipped by the target geometry. Chart fills use provider-supplied mark coverage, preserving axes, text, outlines and labels. Audio stays on the nonvisual cue track; paint stays muted.',
   shape:
-    '{type:"media",source:{kind:"clip",src}|{kind:"live",tag,fallback?},fit:"cover"|"contain"|"fill",positionX:0..1,positionY:0..1,loop:boolean,speed:0.1..16,offsetMs:nonnegative,trimEndMs:null|greater-than-offset,timelineStartMs:nonnegative,muted:true}',
+    '{type:"media",source:{kind:"clip",src}|{kind:"live",inputType:"nodos"|"other",tag,studioLabel?,fallback?},fit:"cover"|"contain"|"fill",positionX:0..1,positionY:0..1,loop:boolean,speed:0.1..16,offsetMs:nonnegative,trimEndMs:null|greater-than-offset,timelineStartMs:nonnegative,muted:true}',
   assetImport:
     'Import MP4/WebM or MP3/WAV/OGG through Resources > Media or ograf_import_asset. Paint clip sources must reference video media; audio stays on cues. Use asset:<id> for imported clips or fallback images.',
   timing:
     'Media Cue owns cue-driven trigger/retrigger/source transition and audio. Direct paint uses its existing trim/loop/speed/timeline fields. Media paint remains real-time-only; live source readiness and ZeroDensityHTML requirements are unchanged.',
   liveTag: {
+    ...LIVE_INPUT_ROUTING,
     element: 'zd-ograf-media',
     version: 1,
     sourceAttribute: 'data-source-tag',
+    inputTypeAttribute: 'data-input-type',
     manifestEngineRequirement: 'ZeroDensityHTML >= 1.0',
     webcamPreview: WEBCAM_PREVIEW_CAPABILITIES,
   },
@@ -602,6 +624,11 @@ const captureMatteSchema = z
   )
   .default('checker');
 
+function fontWarningSummary(warnings: unknown): string {
+  if (!Array.isArray(warnings) || !warnings.length) return '';
+  return '\nSome fonts may be substituted during playback.\n' + warnings.join('\n');
+}
+
 const textResult = (value: Record<string, unknown>, summary?: string) => ({
   content: [{ type: 'text' as const, text: summary ?? JSON.stringify(value, null, 2) }],
   structuredContent: value,
@@ -718,24 +745,33 @@ function deliveryReceipt(
 }
 
 async function certifiedArtifacts(
-  project: Project,
+  snapshotProject: Project,
   bridge: EditorBridgePort,
+  sessionId: string,
   profileId?: ExportProfileMode,
   includeThumbnail = false,
   thumbnailFrame?: number | null,
 ): Promise<{
   artifacts: ExportArtifacts;
   certification: Awaited<ReturnType<EditorBridgePort['certify']>>;
+  fontWarnings: string[];
   thumbnailFrame?: number;
 }> {
+  const project = projectWithNodosLabels(
+    snapshotProject,
+    sessionId === 'editor' ? (bridge.getSetTextureContext?.(snapshotProject.id) ?? null) : null,
+  );
   if (thumbnailFrame !== undefined) {
     if (thumbnailFrame !== null && thumbnailFrame > getTotalFrames(mainComposition(project)))
       throw new Error('Thumbnail frame is beyond the end of the template.');
     project.thumbnailFrame = thumbnailFrame;
   }
+  // Only an explicit export may download a missing face. Keep validation local.
+  const composition = mainComposition(project);
+  const fontWarnings = includeThumbnail ? await resolveExportFonts([composition]) : [];
   let artifacts = buildExportArtifactsWithRuntime(
     project,
-    mainComposition(project),
+    composition,
     await runtimeSource(),
     profileId ? getExportProfile(profileId) : undefined,
   );
@@ -763,6 +799,7 @@ async function certifiedArtifacts(
   return {
     artifacts,
     certification,
+    fontWarnings,
     ...(includeThumbnail ? { thumbnailFrame: projectThumbnailFrame(project) } : {}),
   };
 }
@@ -799,9 +836,29 @@ async function atomicWrite(
   }
 }
 
+/** Direct membership is separate from transform parenting. Follow parentGroupId for ancestors. */
+function inspectLayerGroups(composition: Composition) {
+  const members = new Map<string, string[]>();
+  for (const layer of composition.layers) {
+    if (!layer.groupId) continue;
+    const ids = members.get(layer.groupId) ?? [];
+    ids.push(layer.id);
+    members.set(layer.groupId, ids);
+  }
+  return getLayerGroups(composition).map(({ id, name, color, collapsed, parentGroupId }) => ({
+    id,
+    name,
+    color,
+    collapsed,
+    parentGroupId,
+    layerIds: members.get(id) ?? [],
+  }));
+}
+
 function inspectComposition(composition: Composition) {
   return {
     id: composition.id,
+    layerGroups: inspectLayerGroups(composition),
     name: composition.name,
     width: composition.width,
     height: composition.height,
@@ -819,6 +876,9 @@ function inspectComposition(composition: Composition) {
       })),
     })),
     mediaCues: structuredClone(composition.mediaCues ?? []),
+    ...(composition.backgroundPaint !== undefined
+      ? { backgroundPaint: composition.backgroundPaint }
+      : {}),
     functions: structuredClone(composition.functions ?? []),
     layers: composition.layers.map((layer, index) => ({
       index,
@@ -894,6 +954,9 @@ function inspectComposition(composition: Composition) {
       groupId: layer.groupId,
       parentId: layer.parentId,
       clipChildren: layer.clipChildren,
+      ...(layer.childTransformReference
+        ? { childTransformReference: layer.childTransformReference }
+        : {}),
       isMaskOnly: layer.isMaskOnly,
       mask: layer.mask,
       lighting: layer.lighting ?? null,
@@ -1031,7 +1094,14 @@ function projectSnapshotProjection(
         backgroundColor: composition.backgroundColor,
         frameRate: composition.frameRate,
       };
+      if (sections.has('layers'))
+        projectedComposition.layerGroups = inspectLayerGroups(composition);
       if (sections.has('patterns')) projectedComposition.patterns = composition.patterns;
+      if (sections.has('elements')) {
+        if (composition.backgroundPaint !== undefined)
+          projectedComposition.backgroundPaint = composition.backgroundPaint;
+        if (composition.mediaCues.length) projectedComposition.mediaCues = composition.mediaCues;
+      }
       if (sections.has('plugins')) {
         projectedComposition.rendererPlugins = (composition.rendererPlugins ?? []).map(
           (snapshot) => ({
@@ -1067,6 +1137,8 @@ function projectSnapshotProjection(
             projectedLayer.groupId = layer.groupId;
             projectedLayer.parentId = layer.parentId;
             projectedLayer.clipChildren = layer.clipChildren;
+            if (layer.childTransformReference)
+              projectedLayer.childTransformReference = layer.childTransformReference;
             projectedLayer.isMaskOnly = layer.isMaskOnly;
             projectedLayer.mask = layer.mask;
             projectedLayer.constraints = layer.constraints;
@@ -1178,6 +1250,8 @@ function projectSnapshotProjection(
     projectedProject.version = project.version;
     projectedProject.outputLayer = resolveOutputLayer(project.outputLayer);
     projectedProject.author = project.author;
+    if (project.nodosTextureSlotLabels)
+      projectedProject.nodosTextureSlotLabels = project.nodosTextureSlotLabels;
   }
 
   return {
@@ -2684,7 +2758,7 @@ export function createOGrafToolRecords(
             content: { type: 'string', default: 'Text' },
             color: { type: 'color', default: '#ffffff' },
             strokeColor: { type: 'color', default: 'transparent' },
-            strokeWidth: { type: 'number', default: 0, minimum: 0, animatable: true },
+            strokeWidth: STROKE_WIDTH_TRACKS.text,
             fontFamily: { type: 'string', default: 'system-ui, sans-serif' },
             fontSize: { type: 'number', default: 48, exclusiveMinimum: 0 },
             fontWeight: { type: 'number', default: 600 },
@@ -2755,6 +2829,8 @@ export function createOGrafToolRecords(
                 durationFrames: 'positive integer',
                 cursor: 'none | bar | block (Typewriter only)',
                 cursorBlinkFrames: 'positive integer (Typewriter only)',
+                wordSlide:
+                  'Word reveal only. Set {delayFrames:3,staggerFrames:2,x:40,easing:"ease-out"} for horizontal motion and opacity starting at frames 3, 5, 7 and so on. durationFrames is per word. Delay and stagger must be nonnegative frame counts. Easing accepts linear, ease-in, ease-out, ease-in-out. Set null to return to the vertical reveal.',
                 replayOnUpdate: 'boolean',
                 customActionId: 'existing custom action id or null',
                 countFrom:
@@ -2796,6 +2872,11 @@ export function createOGrafToolRecords(
             patternId: {
               type: 'string',
               description: 'Shared tiling definition ID returned by set_tiling_pattern.',
+            },
+            revealThreshold: {
+              type: 'number',
+              default: DEFAULT_REVEAL_THRESHOLD,
+              animatable: true,
             },
             fill: { type: 'paint', default: '#252b32' },
             strokeColor: { type: 'color', default: 'transparent' },
@@ -2853,7 +2934,7 @@ export function createOGrafToolRecords(
             },
             fillRule: { type: 'enum', values: ['nonzero', 'evenodd'], default: 'nonzero' },
             strokeColor: { type: 'color', default: 'transparent' },
-            strokeWidth: { type: 'number', default: 0, minimum: 0 },
+            strokeWidth: STROKE_WIDTH_TRACKS.path,
             viewBoxWidth: { type: 'number', default: 100, exclusiveMinimum: 0 },
             viewBoxHeight: { type: 'number', default: 100, exclusiveMinimum: 0 },
           },
@@ -2957,6 +3038,8 @@ export function createOGrafToolRecords(
           rectOrigin: 'top-left',
           transformOrigin:
             'Rotation origin uses normalized transformOriginX/transformOriginY within top-left-positioned layer bounds.',
+          childTransforms:
+            'Use set_layer_layout transformChildren=true on a parent to inherit its movement, rotation and scale in linked descendants. Set referenceFrame to the parent pose at which the child artwork is aligned, default 0. Set parentId on each child, including mask sources.',
           childClipping:
             'set_layer_layout clipChildren=true makes that layer an animated, rotation-aware rectangular mask for direct children whose parentId points to it. Rectangle borderRadius rounds the transformed mask and accepts independent topLeft, topRight, bottomRight, and bottomLeft values; a number applies uniformly. Children keep their own world-space rotation; rotate the parent mask to create a diagonal wipe. Clipping is deterministic and compiled; ordinary parent translation remains baked.',
           layerBlending:
@@ -3425,6 +3508,7 @@ export function createOGrafToolRecords(
             informationalOnly: true,
           },
           nodosPresetExport: {
+            liveInputs: LIVE_INPUT_ROUTING,
             entryPoint: 'File → Preferences → OGraf Studio → Nodos',
             scope: 'selected-templates-of-open-document',
             format: 'Nodos node preset set through the Nodos Editor API',
@@ -3432,9 +3516,9 @@ export function createOGrafToolRecords(
             directHtmlPlayback:
               'Ordinary single/coordinated exported preview HTML also declares nodos-inputs and connects exposed native data and live textures when loaded directly in a compatible ElectroNode. No preset registration is required. In Nodos it loads and plays transparently without browser preview controls; ordinary browser playback retains those controls. Requires a Real-time or Dual export and existing case-sensitive matching input slots.',
             liveInputRouting:
-              'Select one unlocked visual object, then Resources > Media > Use input here beside the webcam controls, or Fill > Live input. Routing writes the object fill with Undo and does not create a playback cue. Start webcam is an explicit local permission action; selecting or routing an input does not start capture.',
+              'Select an unlocked visual object, then Resources > Media or Fill > Live input. Choose Nodos input or Other first. Use input here writes the object fill with Undo. Start webcam is an explicit local permission action.',
             contract:
-              'Studio UI keeps ticked templates set as ElectroNode presets in Nodos and updates them as edits pause; the Studio server serves each exact certified OGraf package with nodos.html. Presets contain only URL and Resolution settings. The page declares fields selected in Data → Nodos inputs and live-media texture tags. Older templates retain their public field inputs until the selection is edited. The host matches pre-existing slots by name. Uses effective cropped output dimensions, real-time playback and public defaults. Object/array defaults and incoming values omit internal descendants while internal descriptor values, bindings and Rules remain inside the graphic. URL, Resolution, ShowPreview, Output and Audio are reserved names. No dedicated MCP Nodos export tool or coordinated Nodos controller.',
+              'Studio UI keeps ticked templates set as ElectroNode presets in Nodos and updates them as edits pause; the Studio server serves each exact certified OGraf package with nodos.html. Presets contain only URL and Resolution settings. The page declares fields selected in Data → Nodos inputs and Nodos texture tags. Other inputs stay outside the pin list. Older templates retain their public field inputs until the selection is edited. The host matches pre-existing slots by name. Uses effective cropped output dimensions, real-time playback and public defaults. Object/array defaults and incoming values omit internal descendants while internal descriptor values, bindings and Rules remain inside the graphic. URL, Resolution, ShowPreview, Output and Audio are reserved names. No dedicated MCP Nodos export tool or coordinated Nodos controller.',
             targetRequirements:
               'Nodos must run on the same machine as the Studio server, which serves the files while it runs. Protocol and serialization use Nodos Editor SDK 5.1; Studio retains bounded request/cancellation handling. Requires a companion ElectroNode host that reads nodos-inputs declarations, matches names/types to existing slots, forwards native typed values through window.nodos.onData and supplies texture canvases through nodos-input. Process SDK 21.5 supports the typed-data bridge but an SDK version alone does not establish this complete host contract. OGraf certification does not verify Nodos engine, live data or texture changes; test installed targets separately.',
             fieldTypes:
@@ -3443,6 +3527,8 @@ export function createOGrafToolRecords(
               'set_data_field and nested field inputs preserve known nodosType names with an explicit ordinary schema. Values belong at operation top level. set_data_field nodosType:null clears the assignment; a plain fieldType change clears it unless replaced. These tools do not connect to or discover engine types. nodosType is source metadata, not an OGraf manifest extension or an exposed value.',
             pinSelection:
               'Set exposeToNodos:true on set_data_field to select a public top-level field, or false to deselect it. Omitting it preserves the selection. ograf_get_project with include:["dataFields"] shows nodosInputFieldIds when an explicit selection exists, including an empty array when no data pins are selected.',
+            displayNames:
+              'Nodos inputs can include displayName from a data field label or a Nodos texture slot label. Pin names stay the field key or exact texture tag. Read shared nodosTextureSlotLabels with ograf_get_template_set. Other live input labels remain local to Studio.',
             synchronization:
               'Stable template IDs determine new preset classes; existing unique names survive renames and re-selection. Shared controls/assets invalidate selected inactive templates too. Configuration, selection, document or connection changes cancel stale preparation before publication; already dispatched registrations may finish.',
             publication:
@@ -3557,7 +3643,21 @@ export function createOGrafToolRecords(
             exported: false,
           },
           lifecycle: ['add_lifecycle_step', 'set_lifecycle_keyframe', 'remove_lifecycle_step'],
-          canvasGroups: ['group_layers', 'ungroup_layers'],
+          canvasGroups: [
+            'group_layers',
+            'update_layer_group',
+            'move_layer_items',
+            'ungroup_layers',
+            'duplicate_group',
+          ],
+          layerHierarchy: {
+            read: 'Inspect composition.layerGroups or use ograf_get_project include:["layers"] for id, name, color, collapsed, parentGroupId and direct layerIds. Transform parentId is independent.',
+            create:
+              'group_layers layerIds and optional name. Complete selected groups nest. Use the returned id in subsequent calls.',
+            edit: 'update_layer_group groupId and patch with name, hex color, collapsed, visible or locked. Group visibility and lock act on descendants.',
+            move: 'move_layer_items items:[{layerId}|{groupId}] with move before/after and target item, inside with target:{groupId}, or root/up/down/out without target. Display order is front to back.',
+            copy: 'duplicate_group source:{groupId} preserves nested groups and returns copies[].groups mapping old group IDs to new ones. ungroup_layers groupId promotes child groups.',
+          },
           reusableComponents: [
             'save_component',
             'instantiate_component',
@@ -3580,7 +3680,10 @@ export function createOGrafToolRecords(
           types: MODIFIER_TYPES,
           parameters: MODIFIER_CATALOG,
           staticParameters: {
-            'max-text-width': { mode: ['squeeze', 'shrink'] },
+            'max-text-width': {
+              mode: ['squeeze', 'shrink'],
+              anchor: ['none', 'left', 'center', 'right'],
+            },
             'auto-size': { source: 'geometry-reference', width: 'boolean', height: 'boolean' },
             'auto-follow': { source: 'geometry-reference', axisX: 'boolean', axisY: 'boolean' },
             'hide-empty': {
@@ -3637,7 +3740,7 @@ export function createOGrafToolRecords(
           animation:
             'Numeric parameters use modifiers.ID.PARAM tracks or bindings. update_modifier uses authored lifecycle or explicit frame scope. Names/reorder/bypass preserve keys; duplicate starts disabled and copies links; remove clears owned keys/links.',
           evaluation:
-            'Resolved data and animation feed a shared dependency-ordered frame evaluator. Authored transforms stay unchanged; cycles and conflicting geometry drivers are rejected. Max Text Width supports horizontal squeeze or proportional shrink.',
+            'Resolved data and animation feed a shared dependency-ordered frame evaluator. Authored transforms stay unchanged; cycles and conflicting geometry drivers are rejected. Max Text Width supports horizontal squeeze or proportional shrink. For long titles, use mode squeeze with maxWidth set to the box width and anchor left, center or right to hold that point as content changes. Short titles retain their natural width.',
         },
         composableEffects: {
           blendModes: EFFECT_BLEND_MODES,
@@ -3696,6 +3799,16 @@ export function createOGrafToolRecords(
           catalog: EFFECT_CATALOG,
         },
         tiling: {
+          cellReveal: {
+            settings:
+              'Set set_tiling_pattern.patch.cellReveal to the desired grid settings, or null to return to the symbol rows. Settings merge into the shared definition.',
+            defaults: createCellReveal(),
+            shapes: CELL_SHAPES,
+            easing: CELL_EASINGS,
+            coordinates: ['local', 'composition'],
+            animation:
+              'Use set_property_track with revealThreshold on each linked pattern layer. Scale grows from 0 to 1 as directionX*x + directionY*y minus the threshold crosses the band. Decrease the threshold to reveal the layer. Use the pattern as an alpha or path mask.',
+          },
           operations: [
             'set_tiling_pattern',
             'set_tiling_pattern patch=null',
@@ -3854,6 +3967,7 @@ export function createOGrafToolRecords(
         },
         mediaCues: {
           operations: ['set_media_cue', 'remove_media_cue'],
+          liveInputs: LIVE_INPUT_ROUTING,
           sources: ['audio clip', 'video clip', 'renderer live input'],
           triggers: ['timeline frame', 'lifecycle state', 'customAction', 'manual preview'],
           retrigger: ['restart', 'resume', 'ignore'],
@@ -4879,6 +4993,7 @@ export function createOGrafToolRecords(
         : [];
       warnings.push(...lintWarnings);
       const overflowChecks: Array<Record<string, unknown>> = [];
+      let measurementFailure: string | undefined;
       if (browserTextOverflow) {
         for (const composition of snapshot.project.compositions) {
           const measurementFrame = firstStepFrame(composition);
@@ -4932,19 +5047,50 @@ export function createOGrafToolRecords(
               );
             }
             for (const value of uniqueValues) {
-              const measurement = await bridge.measureText({
-                project: snapshot.project,
+              const request = {
                 compositionId: composition.id,
                 layerId: layer.id,
                 text: value,
                 frame: measurementFrame,
-              });
-              overflowChecks.push({
-                compositionId: composition.id,
-                fieldKey: field?.key ?? null,
-                outsideComposition,
-                ...measurement,
-              });
+              };
+              const metadata = { fieldKey: field?.key ?? null, outsideComposition };
+              let measurement;
+              if (!measurementFailure) {
+                try {
+                  measurement = await bridge.measureText({ project: snapshot.project, ...request });
+                } catch (error) {
+                  measurementFailure = error instanceof Error ? error.message : String(error);
+                  warnings.push(
+                    `Browser text measurement stopped at "${layer.name}". ${measurementFailure} Retry unmeasured layers with ograf_validate_project and check="text".`,
+                  );
+                }
+              }
+              if (!measurement) {
+                overflowChecks.push({
+                  ...metadata,
+                  ...request,
+                  layerName: layer.name,
+                  measurementStatus: 'unmeasured',
+                  measurementError: measurementFailure,
+                });
+                continue;
+              }
+              overflowChecks.push({ ...metadata, compositionId: composition.id, ...measurement });
+              if (measurement.measurementStatus === 'unmeasured') {
+                warnings.push(
+                  `Text layer "${layer.name}" was unmeasured. ${measurement.measurementError ?? 'Retry browser measurement.'}`,
+                );
+                continue;
+              }
+              if (
+                measurement.inkClipped &&
+                !measurement.transitionClipping &&
+                !measurement.overflowsParent
+              ) {
+                warnings.push(
+                  `Text layer "${layer.name}" loses ink through ${measurement.clippingOwners?.join(', ')} at frame ${measurementFrame}.`,
+                );
+              }
               if (measurement.overflowsParent) {
                 warnings.push(
                   `Composition "${composition.name}": text layer "${layer.name}" overflows its ${measurement.boxWidth}×${measurement.boxHeight} box for ${field ? `field "${field.key}" value` : 'authored text'} ${JSON.stringify(value)}.`,
@@ -4963,8 +5109,16 @@ export function createOGrafToolRecords(
           }
         }
       }
+      const unmeasured = overflowChecks.filter(
+        (check) => check.measurementStatus === 'unmeasured',
+      ).length;
       const failingOverflowChecks = overflowChecks.filter(
-        (check) => check.overflowsParent || check.outsideComposition || check.degenerate,
+        (check) =>
+          check.measurementStatus === 'unmeasured' ||
+          check.inkClipped ||
+          check.overflowsParent ||
+          check.outsideComposition ||
+          check.degenerate,
       );
       return textResult({
         sessionId,
@@ -4973,7 +5127,11 @@ export function createOGrafToolRecords(
         overflowChecks: detail === 'full' ? overflowChecks : failingOverflowChecks,
         overflowSummary: {
           detail,
-          checked: overflowChecks.length,
+          checked: overflowChecks.length - unmeasured,
+          complete: browserTextOverflow && unmeasured === 0,
+          unmeasured,
+          inkClipped: overflowChecks.filter((check) => check.inkClipped).length,
+          layoutOverflow: overflowChecks.filter((check) => check.layoutOverflow).length,
           reported: detail === 'full' ? overflowChecks.length : failingOverflowChecks.length,
           overflowing: overflowChecks.filter((check) => check.overflowsParent).length,
           outsideComposition: overflowChecks.filter((check) => check.outsideComposition).length,
@@ -5587,7 +5745,12 @@ export function createOGrafToolRecords(
     },
     async ({ sessionId, profile, expectedRevision }) => {
       const snapshot = templateDeliverySnapshot(workspace, sessionId, expectedRevision);
-      const { certification } = await certifiedArtifacts(snapshot.project, bridge, profile);
+      const { certification } = await certifiedArtifacts(
+        snapshot.project,
+        bridge,
+        sessionId,
+        profile,
+      );
       return textResult({
         sessionId,
         profile: profile ?? 'project-declared',
@@ -5677,7 +5840,7 @@ export function createOGrafToolRecords(
     {
       title: 'Export certified OGraf or standalone HTML',
       description:
-        'Export a certified .ograf.zip with thumbnail and delivery receipt, or a self-contained .html preview. The path extension selects the output.',
+        'Export a certified .ograf.zip with thumbnail and delivery receipt, or a self-contained .html preview. The path extension selects the output. Missing Google Fonts are downloaded at export. Check fontWarnings for unresolved faces.',
       inputSchema: {
         expectedTemplateRevision: z.number().int().nonnegative().optional(),
         sessionId: z.string().default('editor'),
@@ -5699,8 +5862,16 @@ export function createOGrafToolRecords(
       const {
         artifacts,
         certification,
+        fontWarnings,
         thumbnailFrame: renderedFrame,
-      } = await certifiedArtifacts(snapshot.project, bridge, profile, true, thumbnailFrame);
+      } = await certifiedArtifacts(
+        snapshot.project,
+        bridge,
+        sessionId,
+        profile,
+        true,
+        thumbnailFrame,
+      );
       let output: Uint8Array;
       if (format === 'html') output = new TextEncoder().encode(buildOfflinePreviewHtml(artifacts));
       else {
@@ -5720,6 +5891,7 @@ export function createOGrafToolRecords(
           profile,
           certification,
           thumbnailFrame: renderedFrame,
+          ...(fontWarnings.length ? { fontWarnings } : {}),
           format,
           ...(format === 'zip'
             ? {
@@ -5732,7 +5904,7 @@ export function createOGrafToolRecords(
               }
             : {}),
         },
-        `Certified and exported ${target}`,
+        `Certified and exported ${target}${fontWarningSummary(fontWarnings)}`,
       );
     },
   );
@@ -5784,7 +5956,7 @@ export function createOGrafToolRecords(
     {
       title: 'Export certified coordinated OGraf or standalone HTML',
       description:
-        'Export frozen graph/artwork with a PNG thumbnail. Select a .ograf.zip package or self-contained .html preview by path extension. Lane-dependent selects have defaults and the runtime checks the current on-air template. Rejects stale revisions, unapplied drafts and source changes. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates.',
+        'Export frozen graph/artwork with a PNG thumbnail. Select a .ograf.zip package or self-contained .html preview by path extension. Lane-dependent selects have defaults and the runtime checks the current on-air template. Rejects stale revisions, unapplied drafts and source changes. Explicit workspace path; no picker. Reuse operationId with identical arguments to recover uncertain results or retry the same certified bytes. IDs live for this server process (32 operations); success rechecks output hash. Reports included states/templates and unreferenced templates. Missing Google Fonts are downloaded at export. Check fontWarnings for unresolved faces.',
       inputSchema: {
         path: z.string().min(1),
         expectedRevision: z.string().min(1).max(256),
@@ -5801,7 +5973,7 @@ export function createOGrafToolRecords(
         ...textResult(
           result,
           result.outcome === 'saved'
-            ? `Certified, saved and verified ${result.path}`
+            ? `Certified, saved and verified ${result.path}${fontWarningSummary(result.fontWarnings)}`
             : String(result.message ?? result.outcome),
         ),
         ...(result.outcome !== 'saved' ? { isError: true } : {}),

@@ -82,6 +82,11 @@ the absence of an on-canvas marker does not mean a layer is unbound.
   validity, revision or certification and never remove fields automatically.
   `browserTextOverflow: true` measures authored/bound defaults and optional stress `testValues`.
   `detail: "summary"` returns counts plus only failed checks; use `"full"` for every measurement.
+  Compare `layoutBounds`, `inkBounds` and `visibleBounds` at the hold. A large line box alone
+  does not prove clipping. Check `clippingOwners`, `clippedEdges` and `transitionClipping` to
+  separate entrance reveals from persistent loss. If `overflowSummary.complete` is false with
+  browser checks enabled, retry each layer with `ograf_validate_project` and `check: "text"`. Count
+  `measurementStatus: "unmeasured"` as unknown.
   `broadcastLint: true` adds non-gating safe-area/font/contrast warnings; add
   `interlacedOutput: true` only when that output is actually intended.
 
@@ -125,7 +130,7 @@ Supported operation discriminators:
   installs/uninstalls or trusts code. See [renderer-plugins.md](./renderer-plugins.md).
 - Layers: `add_layer`, `duplicate_group`, `remove_layer`, `update_layer` (name, flags, semantics),
   `set_layer_layout`, `create_recipe` (`recipe`: lower-third, bug, ticker, scoreboard, clock,
-  countdown), `create_repeater`, `group_layers`, `ungroup_layers`, `reorder_layers`
+  countdown), `create_repeater`, `group_layers`, `update_layer_group`, `move_layer_items`, `ungroup_layers`, `reorder_layers`
 - Components: `save_component` (`componentId` updates one), `instantiate_component`,
   `update_component_layer`, `update_component_field`, `reset_component_overrides`,
   `make_component_unique`, `refresh_component_instances`, `rename_component`, `remove_component`
@@ -233,9 +238,9 @@ and `frame` for bounded adjacent-transition retiming, and `remove_lifecycle_step
 for pausable Steps. Start cannot move and Start/End cannot be removed. Treat stranded-key warnings
 as actionable; lifecycle edits never silently move layer property keys.
 
-`group_layers` assigns a generated persistent canvas group ID to at least two existing layers;
-`ungroup_layers` accepts that `groupId` or member `layerIds` and dissolves the complete matching
-group. These are transform/selection groups, distinct from UI-only Timeline Groups.
+Use `group_layers` (2+ layerIds, optional name) to nest intact groups. Inspect `layerGroups`.
+Use `update_layer_group` for flags, `move_layer_items` for order or membership and
+`ungroup_layers` to promote children. Parenting stays separate.
 
 `save_component` links originals; `scope:set` shares the asset. `instantiate_component` defaults
 `linked:true`; false makes copies. `instanceId` shares continuity.
@@ -380,7 +385,11 @@ It cannot delete `editor` and does not remove saved `.ogs` or `.ograf.zip` files
   using the project thumbnail frame or first OGraf step (320 × 180 for 16:9).
   Optional `thumbnailFrame` overrides the frame for this export; null selects the first step.
   The response reports the effective `thumbnailFrame`. Set project metadata separately to persist it.
-  The complete package is certified before writing; the editable project is not mutated.
+  The complete package is certified before writing and the editable project stays unchanged.
+  ZIP and HTML exports can download missing Google Fonts and include their licenses. Check
+  `fontWarnings` for unresolved faces even on success, including for coordinated exports. Tell the
+  operator about possible substitution. For custom, offline or dynamically supplied fonts,
+  import the licensed files into the project before export and verify the typography again.
 
 Paths must stay under the MCP server's configured workspace root. Both file tools require literal `confirm: true`; existing files also require `overwrite: true`.
 
