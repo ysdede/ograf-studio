@@ -58,4 +58,20 @@ describe('subscribeNodosPins', () => {
     expect(error).toHaveBeenCalledTimes(2);
     error.mockRestore();
   });
+
+  it('hands every subscriber its own copy of nested values', () => {
+    const page = electroNodePage();
+    const seen: Array<Record<string, { nested: { n: number } }>> = [];
+    for (let n = 0; n < 2; n++)
+      subscribeNodosPins(page.view, (values) => {
+        const copy = values as Record<string, { nested: { n: number } }>;
+        seen.push(copy);
+        copy.Track!.nested.n += 100;
+      });
+    page.send({ Track: { nested: { n: 1 } } });
+    expect(seen.map((values) => values.Track!.nested.n)).toEqual([101, 101]);
+    const late: Array<Record<string, { nested: { n: number } }>> = [];
+    subscribeNodosPins(page.view, (values) => late.push(values as never));
+    expect(late[0]!.Track!.nested.n).toBe(1);
+  });
 });

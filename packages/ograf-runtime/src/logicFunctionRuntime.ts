@@ -25,6 +25,8 @@ export interface LogicFunctionRuntimeOptions {
   host: HTMLElement;
   definitions: readonly CompiledLogicFunctionDefinition[];
   readData(): Record<string, unknown>;
+  /** Arrival times of Nodos pin values by data key; Functions get them beside their input data. */
+  nodosArrivals?(): Record<string, { at: number; prior: Array<{ at: number; value: unknown }> }>;
   /** Commit this already-validated complete patch atomically; never write source/project state. */
   commitData(
     patch: Record<string, LogicJsonValue>,
@@ -188,6 +190,19 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
     const errors = logicFunctionJsonErrors(result, MAX_DATA_BYTES);
     if (errors.length) throw new Error(`Invalid input: ${errors.join(' ')}`);
     return clone(result as Record<string, LogicJsonValue>);
+  };
+  /** Arrival times for the inputs a Nodos pin feeds, under the alias the Function reads them by. */
+  const nodosArrivalsFor = (entry: Entry): Pick<LogicFunctionContext, 'nodosArrivals'> => {
+    const arrivals = options.nodosArrivals?.();
+    if (!arrivals) return {};
+    const result = Object.fromEntries(
+      Object.entries(entry.definition.inputs).flatMap(([alias, key]) =>
+        Object.hasOwn(arrivals, key) ? [[alias, clone(arrivals[key] as LogicJsonValue)]] : [],
+      ),
+    );
+    return Object.keys(result).length
+      ? { nodosArrivals: result as NonNullable<LogicFunctionContext['nodosArrivals']> }
+      : {};
   };
   function validate(entry: Entry, raw: unknown): LogicFunctionResult {
     if (
@@ -410,6 +425,7 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
         event: clone(event),
         nowMs: event.type === 'load' ? 0 : invocationStart,
         ...(options.clock ? {} : { clockOriginMs: epoch }),
+        ...nodosArrivalsFor(entry),
         ...(entry.definition.pointer === true
           ? {
               pointer:

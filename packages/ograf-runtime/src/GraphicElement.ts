@@ -140,7 +140,7 @@ import {
 } from './runtimeVisualRules';
 import { MediaCueRuntime } from './mediaCueRuntime';
 import {
-  NODOS_PAGE_GRAPHIC_TAG,
+  hostBindsNodosPins,
   nodosClock,
   subscribeNodosPins,
   type NodosPinValues,
@@ -309,14 +309,17 @@ function shouldPlayAuthoredOut(
 interface NodosPinBinding {
   unsubscribe: () => void;
   keys: Set<string>;
-  /** Fields a pin has set: the pin owns them, and host updates no longer change them. */
-  owned: Set<string>;
   /** The latest values not yet applied; one update runs at a time and the latest values win. */
   pending: NodosPinValues;
   /** Arrival of each pending value, and the object values it superseded (oldest first). */
   pendingAt: Record<string, number>;
   superseded: Record<string, { at: number; value: unknown }[]>;
   running: boolean;
+}
+
+interface NodosArrival {
+  at: number;
+  prior: { at: number; value: unknown }[];
 }
 
 /** Object pin values superseded before an update applied them, kept for the graphic to read. */
@@ -527,6 +530,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #updateGeneration = 0;
   /** The hosting ElectroNode's data pins, where the host page does not forward them; see nodosPins. */
   #nodosPins: NodosPinBinding | null = null;
+  /** Counts the load and dispose calls, so a load that a later one overtook never subscribes. */
+  #nodosGeneration = 0;
+  /** When each object pin value last arrived and what it superseded; Functions read it beside the data. */
+  #nodosArrivals: Record<string, NodosArrival> = {};
 
   private get descriptor(): CompiledGraphicDescriptor {
     return (this.constructor as typeof GraphicElement).descriptor;
@@ -799,6 +806,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   disconnectedCallback(): void {
     queueMicrotask(() => {
       if (this.isConnected) return;
+      this.#disconnectNodosPins();
       this.#cancelImagePreparations();
       this.#keyboardOnAir = false;
       this.#loaded = false;
@@ -2424,6 +2432,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       // Realtime playback keeps Function realms warm; deterministic renders get a fresh one per call.
       reuseRealm: this.#renderType === 'realtime',
       readData: () => this.#lastData,
+      nodosArrivals: () => this.#nodosArrivals,
       commitData: (patch, depth, context) => {
         if (this.#functionGeneration !== generation) return;
         const merged = { ...this.#lastData, ...patch };
@@ -2691,20 +2700,25 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   async load(params: LoadParams): Promise<ReturnPayload | undefined> {
     this.#disconnectNodosPins();
+    const generation = this.#nodosGeneration;
     this.#cancelImagePreparations();
     const result = await this.#serializeOperation(() => this.#loadUnlocked(params));
-    if (result?.statusCode === 200 || this.#dataRejected !== null) this.#connectNodosPins();
+    // A later load or a dispose while this one ran owns the subscription now.
+    if (
+      (result?.statusCode === 200 || this.#dataRejected !== null) &&
+      generation === this.#nodosGeneration
+    )
+      this.#connectNodosPins();
     return result;
   }
 
   #connectNodosPins(): void {
+    this.#disconnectNodosPins();
     const view = this.ownerDocument?.defaultView;
-    if (!view || this.#renderType !== 'realtime' || this.localName === NODOS_PAGE_GRAPHIC_TAG)
-      return;
+    if (!view || this.#renderType !== 'realtime' || hostBindsNodosPins(this.localName)) return;
     const pins: NodosPinBinding = {
       unsubscribe: () => {},
       keys: new Set(Object.keys(this.descriptor.dataDefaults ?? {})),
-      owned: new Set<string>(),
       pending: {},
       pendingAt: {},
       superseded: {},
@@ -2722,8 +2736,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   #disconnectNodosPins(): void {
+    this.#nodosGeneration++;
     this.#nodosPins?.unsubscribe();
     this.#nodosPins = null;
+    this.#nodosArrivals = {};
   }
 
   #receiveNodosPins(
@@ -2742,7 +2758,6 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       }
       pins.pending[key] = value;
       pins.pendingAt[key] = receivedAt[key] ?? nodosClock();
-      pins.owned.add(key);
       changed = true;
     }
     if (changed) void this.#flushNodosPins(pins);
@@ -2751,21 +2766,26 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   async #flushNodosPins(pins: NodosPinBinding): Promise<void> {
     if (pins.running || this.#nodosPins !== pins || !Object.keys(pins.pending).length) return;
     pins.running = true;
-    // An object value carries `__nodos: { at, prior }`: when it arrived (the clock of Function nowMs) and
-    // the values it superseded while an update was running, oldest first. Graphics that time samples
-    // (tracking QA) read every arrival; others ignore the member.
-    const data: NodosPinValues = {};
-    for (const [key, value] of Object.entries(pins.pending))
-      data[key] = isPlainObject(value)
-        ? { ...value, __nodos: { at: pins.pendingAt[key], prior: pins.superseded[key] ?? [] } }
-        : value;
+    // The data stays exactly what the pins sent. When an object value arrived (the clock of Function nowMs) and
+    // the values it superseded while an update was running, oldest first, go to Functions as `nodosArrivals`.
+    // Graphics that time samples (tracking QA) read every arrival; others ignore it.
+    const data: NodosPinValues = pins.pending;
+    const previousArrivals = this.#nodosArrivals;
+    this.#nodosArrivals = { ...previousArrivals };
+    for (const [key, value] of Object.entries(data))
+      if (isPlainObject(value))
+        this.#nodosArrivals[key] = { at: pins.pendingAt[key]!, prior: pins.superseded[key] ?? [] };
+      else delete this.#nodosArrivals[key];
     pins.pending = {};
     pins.pendingAt = {};
     pins.superseded = {};
     try {
       const result = await this.#runUpdate({ data, skipAnimation: true });
-      if (result && result.statusCode >= 400)
+      if (result && result.statusCode >= 400) {
         console.error('Nodos pin update failed:', result.statusMessage ?? result.statusCode);
+        // The data did not change, so its arrival times must not either.
+        if (this.#nodosPins === pins) this.#nodosArrivals = previousArrivals;
+      }
     } finally {
       pins.running = false;
     }
@@ -2901,19 +2921,6 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   async updateAction(params: UpdateActionParams): Promise<ReturnPayload | undefined> {
-    const owned = this.#nodosPins?.owned;
-    if (
-      owned?.size &&
-      params.data &&
-      typeof params.data === 'object' &&
-      !Array.isArray(params.data)
-    )
-      params = {
-        ...params,
-        data: Object.fromEntries(
-          Object.entries(params.data as Record<string, unknown>).filter(([key]) => !owned.has(key)),
-        ),
-      };
     return this.#runUpdate(params);
   }
 

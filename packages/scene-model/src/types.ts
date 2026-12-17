@@ -1900,6 +1900,14 @@ export interface LogicFunctionContext {
    * arrivals are stamped with and that realtime shaders read as `iClock` (seconds modulo 4096).
    */
   clockOriginMs?: number;
+  /**
+   * For input fields fed by Nodos pins with object values: when the latest value arrived (`at`, on the clock of
+   * `clockOriginMs + nowMs`) and the values it superseded before an update applied them, oldest first. Keyed like `data`.
+   */
+  nodosArrivals?: Record<
+    string,
+    { at: number; prior: Array<{ at: number; value: LogicJsonValue }> }
+  >;
   /** Latest authored composition pixels, present only when the function opts into mouse input. */
   pointer?: { x: number; y: number } | null;
 }
