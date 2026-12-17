@@ -109,7 +109,8 @@ export function ensureLegacyEffects(
     if (!entry) {
       entry = legacyEffectStack().find((e) => e.legacy === legacy)!;
       if (stack.some((e) => e.id === entry!.id)) entry.id = createId('fx');
-      stack.unshift(entry);
+      // A CSS box-shadow must stay first in the stack; legacy entries go behind it.
+      stack.splice(stack[0]?.type === 'box-shadow' ? 1 : 0, 0, entry);
     }
     entry.enabled = true;
   }
@@ -404,7 +405,7 @@ export function addEffect(
   const stack = copyEffectStack(getEffectStack(layer.effects));
   if (index !== undefined && (!Number.isInteger(index) || index < 0 || index > stack.length))
     throw Error('Effect insertion index is out of range.');
-  stack.splice(index ?? stack.length, 0, effect);
+  stack.splice(index ?? (type === 'box-shadow' ? 0 : stack.length), 0, effect);
   const errors = layerEffectErrors({
     element: layer.element,
     effects: { ...layer.effects, stack },

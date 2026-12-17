@@ -139,3 +139,31 @@ it('rejects a reorder that repeats an effect id without committing', () => {
     )!.effects.stack!.map((effect) => effect.id),
   ).toEqual([...ids].reverse());
 });
+
+it('edits legacy blur on a layer that has an enabled box-shadow', () => {
+  const session = new AuthoringSession(createProject());
+  const created = session.apply({
+    expectedRevision: 0,
+    operations: [{ type: 'add_layer', kind: 'rectangle', name: 'Card' }],
+  });
+  const layer = created.project.compositions[0]!.layers[0]!;
+  session.apply({
+    expectedRevision: 1,
+    operations: [
+      {
+        type: 'add_effect',
+        layerId: layer.id,
+        effectType: 'box-shadow',
+        patch: { enabled: true },
+      },
+    ],
+  });
+  const result = session.apply({
+    expectedRevision: 2,
+    operations: [{ type: 'update_effects', layerId: layer.id, patch: { blur: 4 } }],
+  });
+  const stack = result.project.compositions[0]!.layers[0]!.effects.stack!;
+  expect(stack[0]!.type).toBe('box-shadow');
+  expect(stack.find((e) => e.legacy === 'blur')).toBeDefined();
+  expect(result.validation.valid).toBe(true);
+});

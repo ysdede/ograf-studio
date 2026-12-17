@@ -3798,7 +3798,7 @@ export function createOGrafToolRecords(
             'Normal preserves legacy foreground filtering. Other modes combine each foreground effect with its input; glow/shadow blend their generated contribution only. blendOpacity mixes the foreground result with its input. Blend settings are static; numeric effect params retain their tracks. All bypassed skips filters; normal/full-strength uses CSS, mixed foreground effects use an sRGB SVG filter graph shared with masks and captures.',
           operations: ['add_effect', 'update_effect', 'remove_effect', 'reorder_effects'],
           order:
-            'Top to bottom. Repeated types are allowed; each effect has a stable ID. Reorder supplies every ID exactly once. Maximum 16 effects including compatibility slots.',
+            'Top to bottom. Repeated types are allowed; each effect has a stable ID. Reorder supplies every ID exactly once. A box-shadow is first in the stack and only one may be enabled per layer; add_effect inserts it at index 0. Maximum 16 effects including compatibility slots.',
           editing:
             'New effects start bypassed; blendMode enables them. update_effect accepts name, enabled, blendMode, blendOpacity, params and a complete paint for shader. Numeric catalog params use authored or frame scope. Rename/bypass/reorder preserve keys. Duplicate copies owned tracks, bindings and shader; remove clears owned links.',
           groups:

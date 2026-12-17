@@ -49,6 +49,40 @@ describe('composable effects', () => {
     expect(layerEffectsToCssFilter(l.effects)).toBe('none');
     expect(effectStackErrors(l.effects)).toEqual([]);
   });
+  it('inserts a box-shadow at the front of a non-empty stack by default', () => {
+    const l = createLayerOfKind('rectangle');
+    const shadow = addEffect(l, 'box-shadow', { enabled: true });
+    expect(getEffectStack(l.effects)[0]!.id).toBe(shadow.id);
+    expect(effectStackErrors(l.effects)).toEqual([]);
+    const glow = addEffect(l, 'glow');
+    expect(getEffectStack(l.effects).at(-1)!.id).toBe(glow.id);
+  });
+  it('keeps legacy entries behind an enabled box-shadow when a legacy field is edited', () => {
+    const l = createLayerOfKind('rectangle');
+    l.effects.stack = [];
+    const shadow = addEffect(l, 'box-shadow', { enabled: true });
+    const next = ensureLegacyEffects({ ...l.effects, blur: 4 }, { blur: 4 });
+    expect(next.stack!.map((e) => e.id)).toEqual([shadow.id, 'base-blur']);
+    expect(effectStackErrors(next)).toEqual([]);
+  });
+  it('skips an invalid box-shadow stage at render time instead of throwing', () => {
+    const l = createLayerOfKind('rectangle');
+    const shadow = {
+      id: 'shadow',
+      name: 'Box shadow',
+      type: 'box-shadow' as const,
+      enabled: true,
+      params: { offsetX: 0, offsetY: 5, blur: 18, spread: 0, color: '#000000', opacity: 0.14 },
+    };
+    l.effects.stack = [
+      { id: 'blur', name: 'Blur', type: 'blur', enabled: true, params: { radius: 2 } },
+      shadow,
+    ];
+    expect(effectStackErrors(l.effects).length).toBeGreaterThan(0);
+    expect(effectStackBoxShadowCss(l.effects)).toBe('none');
+    l.effects.stack = [shadow, { ...shadow, id: 'shadow-2' }];
+    expect(effectStackBoxShadowCss(l.effects)).toBe('none');
+  });
   it('rejects box-shadow stages that cannot preserve declared stack order or shader semantics', () => {
     const l = createLayerOfKind('rectangle');
     l.effects.stack = [

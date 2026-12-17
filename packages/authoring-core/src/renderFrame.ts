@@ -3,6 +3,7 @@ import {
   layerCropPolygon,
   effectStackToSvg,
   effectStackBoxShadowSvg,
+  effectEnabled,
   getEffectStack,
   effectStackPadding,
   parseEffectProperty,
@@ -377,26 +378,17 @@ function layerSvg(
     : elementContent;
   const boxShadowPadding = effectStackPadding(effects);
   let shadowedContent = content;
-  const hasBoxShadowStage = getEffectStack(effects).some((effect) => effect.type === 'box-shadow');
-  if (hasBoxShadowStage && (element.type === 'rectangle' || element.type === 'ellipse')) {
-    const radius = element.type === 'ellipse' ? '50%' : cornerRadiiToCss(element.borderRadius);
-    const fill = paintToCss(element.fill);
-    const stroke =
-      element.strokeWidth > 0
-        ? `border:${element.strokeWidth}px solid ${escapeXml(element.strokeColor)};`
-        : '';
-    shadowedContent = effectStackBoxShadowSvg(
-      effects,
-      transform.width,
-      transform.height,
-      radius,
-      boxShadowPadding,
-      fill,
-      stroke,
-      true,
-    );
-  } else if (hasBoxShadowStage) {
-    const radius = element.type === 'ellipse' ? '50%' : '0px';
+  const hasBoxShadowStage = getEffectStack(effects).some(
+    (effect) => effect.type === 'box-shadow' && effectEnabled(effect, effects),
+  );
+  if (hasBoxShadowStage) {
+    // The shadow sits behind the untouched element body, so the reveal clip and paint defs stay.
+    const radius =
+      element.type === 'ellipse'
+        ? '50%'
+        : element.type === 'rectangle'
+          ? cornerRadiiToCss(element.borderRadius)
+          : '0px';
     shadowedContent = `${effectStackBoxShadowSvg(
       effects,
       transform.width,
