@@ -20,7 +20,7 @@ const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 const IDENTIFIER = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const SUPPORTED_TYPES = new Set(['float', 'int', 'bool', 'vec2', 'vec3', 'vec4']);
 const RESERVED =
-  /^(?:gl_|ograf)|^(?:iTime|iResolution|iChannel\w*|iMouse|iDate|iFrame|iTimeDelta|iSampleRate|iFrameRate|main|mainImage)$/;
+  /^(?:gl_|ograf)|^(?:iTime|iClock|iResolution|iChannel\w*|iMouse|iDate|iFrame|iTimeDelta|iSampleRate|iFrameRate|main|mainImage)$/;
 
 function blank(value: string): string {
   return value.replace(/[^\r\n]/g, ' ');

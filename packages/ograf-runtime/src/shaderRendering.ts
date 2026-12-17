@@ -34,9 +34,24 @@ const MAX_DIRECT_CONTEXTS = 8;
  */
 const MAX_DIRECT_PAGE_CONTEXTS = 12;
 const directContexts = new WeakMap<object, number>();
-let directPageContexts = 0;
+/**
+ * Every exported graphic embeds its own copy of this runtime, so the page count lives on the page's window, under a
+ * shared symbol, like the Nodos pin hub; a module variable would give each copy a budget of its own.
+ */
+const PAGE_BUDGET_KEY = Symbol.for('ograf.runtime.directShaderContexts');
+function pageBudget(canvas: HTMLCanvasElement): { count: number } {
+  const page = (canvas.ownerDocument?.defaultView ?? globalThis) as unknown as {
+    [PAGE_BUDGET_KEY]?: { count: number };
+  };
+  return (page[PAGE_BUDGET_KEY] ??= { count: 0 });
+}
 /** Set by GraphicElement on a realtime load; read from the graphic that owns the shadow root. */
 export const DIRECT_SHADER_ATTRIBUTE = 'data-ograf-direct-shaders';
+/**
+ * Set by every graphic host (also a coordinated set) while it plays in realtime. It selects the page clock for `iClock`;
+ * the direct-context preference above is narrower, since a coordinated set keeps the shared context.
+ */
+export const REALTIME_SHADER_ATTRIBUTE = 'data-ograf-realtime-shaders';
 function prefersDirectContexts(scope: object): boolean {
   return shaderUpdatesCoalesce((scope as { host?: object }).host);
 }
@@ -202,7 +217,7 @@ const EFFECT_BLEND_INDEX: Record<EffectBlendMode, number> = {
  * The page clock in seconds, modulo 4096 so a float keeps sub-millisecond precision: the clock Functions read as
  * `nowMs` (epoch milliseconds) and Nodos pin arrivals are stamped with. A realtime shader compares Function-supplied
  * sample times with it (wrap-safe: `mod(iClock - t + 2048.0, 4096.0) - 2048.0`), which `iTime` cannot do because it
- * counts from playback start. Not for deterministic (seek or capture) renders.
+ * counts from playback start. Deterministic (non-realtime) renders get the playback time instead, from an origin of 0.
  */
 export const SHADER_CLOCK_PERIOD_S = 4096;
 export function shaderClockSeconds(
@@ -323,11 +338,18 @@ export function createShaderRenderer(
   const scope =
     host.closest?.('.canvas-stage-frame') ??
     (root && root.nodeType === 11 && 'host' in root ? root : null);
+  const isRealtime = () => !!scope && prefersDirectContexts(scope);
+  const budget = pageBudget(canvas);
+  const realtimeClock = () =>
+    !!scope &&
+    (scope as { host?: { hasAttribute?: (name: string) => boolean } }).host?.hasAttribute?.(
+      REALTIME_SHADER_ATTRIBUTE,
+    ) === true;
   const directSlot =
     !!scope &&
     prefersDirectContexts(scope) &&
     (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS &&
-    directPageContexts < MAX_DIRECT_PAGE_CONTEXTS;
+    budget.count < MAX_DIRECT_PAGE_CONTEXTS;
   let pool = scope && !directSlot ? sharedContexts.get(scope) : undefined;
   if (scope && !directSlot && !pool) {
     const surface = canvas.ownerDocument.createElement('canvas');
@@ -353,7 +375,7 @@ export function createShaderRenderer(
   if (pool) pool.users += 1;
   else if (directSlot && scope) {
     directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
-    directPageContexts += 1;
+    budget.count += 1;
   }
 
   // Keep the extension obtained while the context is live; getExtension can return null during loss.
@@ -658,7 +680,10 @@ export function createShaderRenderer(
     gl.bindVertexArray(vertexArray);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, coverageTexture);
-    if (clockUniform) gl.uniform1f(clockUniform, shaderClockSeconds());
+    // The page clock exists only on air. Seeks and captures draw the same frame the same way every time, so their
+    // clock is the playback time from a fixed origin of 0.
+    if (clockUniform)
+      gl.uniform1f(clockUniform, shaderClockSeconds(realtimeClock() ? undefined : elapsedMs));
     if (textTint && textTintTexture) {
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, textTintTexture);
@@ -834,7 +859,7 @@ export function createShaderRenderer(
   // already draws every frame, so a parameter change only marks the layer dirty and one draw per frame follows.
   // (Measured on Tracking QA: 270 draws per second, 178 of them at 1080p, for 60 frames.) A non-realtime graphic
   // never coalesces: its update returns when the pixels are drawn. The mode is read on each update.
-  const coalesceUpdates = () => !!scope && prefersDirectContexts(scope);
+  const coalesceUpdates = isRealtime;
   let dirty = false;
   let flushHandle = 0;
   const flushView = canvas.ownerDocument.defaultView ?? globalThis;
@@ -943,7 +968,7 @@ export function createShaderRenderer(
     }
     if (!pool && directSlot && scope) {
       directContexts.set(scope, Math.max(0, (directContexts.get(scope) ?? 1) - 1));
-      directPageContexts = Math.max(0, directPageContexts - 1);
+      budget.count = Math.max(0, budget.count - 1);
     }
     canvas.width = 1;
     canvas.height = 1;

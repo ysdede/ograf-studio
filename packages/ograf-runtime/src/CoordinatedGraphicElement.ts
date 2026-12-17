@@ -23,6 +23,7 @@ import type {
 import { filterExposedData } from './dataExposure';
 import { getTickerUpdateStatuses, setTickerOutputActive } from './tickerRendering';
 import { resolveBoundElement } from './renderElement';
+import { REALTIME_SHADER_ATTRIBUTE } from './shaderRendering';
 import { associateRuntimeImageNames, type RuntimeImageNameSources } from './runtimeImageNames';
 import {
   bindRuntimeKeyboard,
@@ -3630,6 +3631,7 @@ export abstract class CoordinatedGraphicElement extends HTMLElement implements G
       this.#controls = this.#mergeControls(this.#defaultControls(), params.data, true);
       this.#loadControls = jsonCopy(this.#controls);
       this.#renderType = params.renderType;
+      this.toggleAttribute?.(REALTIME_SHADER_ATTRIBUTE, params.renderType === 'realtime');
       this.#useClockEpoch =
         params.renderType === 'realtime' || params.v_ografReplayClockEpochMs !== undefined;
       this.#epoch =
