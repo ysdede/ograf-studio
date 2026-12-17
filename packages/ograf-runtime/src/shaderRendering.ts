@@ -20,6 +20,20 @@ const physicalContexts = new Map<WebGL2RenderingContext, { count: number; lost: 
 let lostShaderContexts = 0;
 type SharedContext = { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; users: number };
 const sharedContexts = new WeakMap<object, SharedContext>();
+/**
+ * A realtime page plays one graphic (an ElectroNode renders one page), so its shader layers draw on their own WebGL
+ * contexts, up to this many per graphic. The shared context presents every layer through a Canvas2D copy, a full-frame
+ * copy per layer and frame that doubled the page's main-thread time on a 1080p AR layer. Editor stages and graphics
+ * with more shader layers than this keep the shared context, which spares the browser's context limit.
+ */
+const MAX_DIRECT_CONTEXTS = 8;
+const directContexts = new WeakMap<object, number>();
+/** Set by GraphicElement on a realtime load; read from the graphic that owns the shadow root. */
+export const DIRECT_SHADER_ATTRIBUTE = 'data-ograf-direct-shaders';
+function prefersDirectContexts(scope: object): boolean {
+  const host = (scope as { host?: { hasAttribute?: (name: string) => boolean } }).host;
+  return host?.hasAttribute?.(DIRECT_SHADER_ATTRIBUTE) === true;
+}
 
 /** Counts only contexts owned by this runtime; other libraries may use additional contexts. */
 export function shaderContextCounts(): { live: number; lost: number } {
@@ -234,6 +248,8 @@ export class ShaderContextLostError extends Error {
 
 export interface ShaderRenderer {
   render(elapsedMs: number): void;
+  /** The animation loop's draw: like render, and tells a coalescing renderer that the loop is running. */
+  tick(elapsedMs: number): void;
   updateParameters(element: ShaderPaint): void;
   setCoverage(source: TexImageSource | null): void;
   /** Experimental: only available when explicitly requested at renderer creation. */
@@ -278,8 +294,12 @@ export function createShaderRenderer(
   const scope =
     host.closest?.('.canvas-stage-frame') ??
     (root && root.nodeType === 11 && 'host' in root ? root : null);
-  let pool = scope ? sharedContexts.get(scope) : undefined;
-  if (scope && !pool) {
+  const directSlot =
+    !!scope &&
+    prefersDirectContexts(scope) &&
+    (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS;
+  let pool = scope && !directSlot ? sharedContexts.get(scope) : undefined;
+  if (scope && !directSlot && !pool) {
     const surface = canvas.ownerDocument.createElement('canvas');
     const sharedGl = surface.getContext('webgl2', contextOptions);
     if (sharedGl) {
@@ -301,6 +321,7 @@ export function createShaderRenderer(
   if (!gl)
     throw new Error('Shader backgrounds require WebGL 2, which is unavailable in this renderer.');
   if (pool) pool.users += 1;
+  else if (directSlot && scope) directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
 
   // Keep the extension obtained while the context is live; getExtension can return null during loss.
   const loseContextExtension = gl.getExtension('WEBGL_lose_context');
@@ -592,6 +613,7 @@ export function createShaderRenderer(
 
   const render = (timestampMs: number) => {
     elapsedMs = timestampMs;
+    dirty = false;
     checkReady();
     if (pool && (gpuCanvas.width !== canvas.width || gpuCanvas.height !== canvas.height)) {
       gpuCanvas.width = canvas.width;
@@ -771,7 +793,44 @@ export function createShaderRenderer(
     // successful frame usable and can be corrected without replacing its WebGL context.
     currentElement = nextElement;
     parameterValues = nextValues;
-    render(elapsedMs);
+    if (coalesceUpdates) scheduleFlush();
+    else render(elapsedMs);
+  };
+
+  // A realtime graphic's data and tick updates arrive faster than the display refreshes, and its shader animation
+  // already draws every frame, so a parameter change only marks the layer dirty and one draw per frame follows.
+  // (Measured on Tracking QA: 270 draws per second, 178 of them at 1080p, for 60 frames.)
+  const coalesceUpdates = !!scope && prefersDirectContexts(scope);
+  let dirty = false;
+  let flushHandle = 0;
+  const flushView = canvas.ownerDocument.defaultView ?? globalThis;
+  const now = () => globalThis.performance?.now?.() ?? Date.now();
+  // Set by the animation loop's own draws only: an update's flush does not count, or a static shader that gets updates in
+  // consecutive frames would skip every flush after the first and show stale parameters.
+  let lastTickAt = Number.NEGATIVE_INFINITY;
+  const tick = (timestampMs: number) => {
+    lastTickAt = now();
+    render(timestampMs);
+  };
+  const flush = () => {
+    flushHandle = 0;
+    if (!dirty || disposed) return;
+    // A running animation loop drew a frame ago and its next draw carries these parameters; draw here only when
+    // nothing else would (a static shader, or a loop slower than 25 Hz).
+    if (now() - lastTickAt < 40) return;
+    try {
+      render(elapsedMs);
+    } catch (cause) {
+      if (!(cause instanceof ShaderContextLostError))
+        reportError(cause instanceof Error ? cause : new Error(String(cause)));
+    }
+  };
+  const scheduleFlush = () => {
+    dirty = true;
+    if (flushHandle) return;
+    if (typeof flushView.requestAnimationFrame === 'function')
+      flushHandle = flushView.requestAnimationFrame(flush);
+    else render(elapsedMs);
   };
 
   const lost = (event: Event) => {
@@ -829,6 +888,8 @@ export function createShaderRenderer(
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (flushHandle) flushView.cancelAnimationFrame?.(flushHandle);
+    flushHandle = 0;
     shaderContexts.delete(contextRecord);
     updatePausedOwner();
     group.count -= 1;
@@ -853,6 +914,8 @@ export function createShaderRenderer(
       loseContextExtension?.loseContext();
       if (scope && pool) sharedContexts.delete(scope);
     }
+    if (!pool && directSlot && scope)
+      directContexts.set(scope, Math.max(0, (directContexts.get(scope) ?? 1) - 1));
     canvas.width = 1;
     canvas.height = 1;
   };
@@ -917,6 +980,7 @@ export function createShaderRenderer(
   };
   return {
     render,
+    tick,
     updateParameters,
     setCoverage,
     setTextTint,
@@ -1038,7 +1102,7 @@ export function renderShaderAtTime(container: HTMLElement, elapsedMs: number): v
   const mounted = mountedShaders.get(container);
   if (!mounted) throw new Error('Shader background is not mounted.');
   if (mounted.error) throw mounted.error;
-  mounted.renderer?.render(elapsedMs);
+  mounted.renderer?.tick(elapsedMs);
 }
 
 export async function waitForShadersReady(root: ParentNode): Promise<void> {
