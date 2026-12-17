@@ -6,23 +6,24 @@ This branch is `zerodensity/ograf-studio` 0.40.0 plus this fork's commits. Upstr
 a Nodos Track pin at 60 Hz, a Function, a 97-parameter full-screen shader. Each section says what was slow or broken, what
 the commit changes, what it was measured to do, which contract it touches, and what a reviewer should check.
 
-Hashes are the commits on this branch (`perf/0.40-optimizations`). Measurements are from Tracking QA on Studio's own
+Hashes are the commits on this branch (`perf/0.40-optimizations`). The audit of 2026-12-17 found bugs in several of them; the
+fixes are listed under each commit, with the tests that cover them. Measurements are from Tracking QA on Studio's own
 `nodos.html` in headless Chromium (ANGLE D3D11, RTX A6000) fed a recorded 60 Hz Track, 2026-10-28 to 2026-11-15, on the
 0.23 to 0.34 lines; the code was carried to 0.40 unchanged except where noted.
 
 ## Summary
 
-| Commit                          | Change                                                                                          | Gain                                         | Contract touched                                               | Proposal                                   |
-| ------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------ |
-| `839a0b3`                       | Realtime updates return when mounted, touch only affected layers, wait for their Function calls | 6.4 → 24.8 updates/s                         | realtime `updateAction` no longer waits for completed GPU work | take, it uses 0.40's `gpuWork:'submitted'` |
-| `a9935cb`                       | Reuse the Function Worker during realtime playback                                              | 24.8 → 51.3 updates/s; 14.5 → ~1 ms per call | global state can survive between calls                         | discuss                                    |
-| `9dfeae0`                       | Re-sample only the layers a data refresh can affect                                             | 51.3 → 62.3 updates/s; p50 17.5 → 6.2 ms     | none (falls back to full re-sample)                            | take                                       |
-| `1b5de29`                       | Function sandbox token from `getRandomValues`                                                   | Functions load on plain HTTP                 | none                                                           | take                                       |
-| `a3bdf00`                       | Functions run in the page when a CSP forbids the sandbox                                        | Functions load in Reality Hub                | isolation and timeout differ                                   | discuss                                    |
-| `fdbbd60`                       | Runtime takes data pins from the hosting ElectroNode                                            | pins reach graphics in any host              | who owns the Nodos bridge                                      | discuss                                    |
-| `b91a68e`                       | Pin values stamped on arrival                                                                   | jitter buffers can place samples             | adds a timestamp to pin data                                   | with `fdbbd60`                             |
-| `a7af0dc`, `059d1bb`            | `iClock` for realtime shaders, `clockOriginMs` for Functions                                    | shader and Function share one clock          | new inputs; realtime vs deterministic                          | API proposal                               |
-| `0a3c1fc`, `2993854`, `c2314df` | Realtime shader layers get their own context, draw once per frame                               | 268 full-frame copies/s gone; GPU 25 → 14%   | none outside realtime pages                                    | take                                       |
+| Commit                          | Change                                                                                          | Gain                                         | Contract touched                                                                                           | Proposal                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `839a0b3`                       | Realtime updates return when mounted, touch only affected layers, wait for their Function calls | 6.4 → 24.8 updates/s                         | realtime `updateAction` no longer waits for completed GPU work, so it no longer fails on a bad shader draw | take, it uses 0.40's `gpuWork:'submitted'`   |
+| `a9935cb`                       | Reuse the Function Worker during realtime playback                                              | 24.8 → 51.3 updates/s; 14.5 → ~1 ms per call | global state can survive between calls                                                                     | discuss                                      |
+| `9dfeae0`                       | Re-sample only the layers a data refresh can affect                                             | 51.3 → 62.3 updates/s; p50 17.5 → 6.2 ms     | none, once the dependency check fails closed (it did not at first, see below)                              | take                                         |
+| `1b5de29`                       | Function sandbox token from `getRandomValues`                                                   | Functions load on plain HTTP                 | none                                                                                                       | already upstream (`cb3f0c3e`); not fork-only |
+| `a3bdf00`                       | Functions run in the page when a CSP forbids the sandbox                                        | Functions load in Reality Hub                | isolation and timeout differ                                                                               | discuss                                      |
+| `fdbbd60`                       | Runtime takes data pins from the hosting ElectroNode                                            | pins reach graphics in any host              | who owns the Nodos bridge                                                                                  | discuss                                      |
+| `b91a68e`                       | Pin values stamped on arrival                                                                   | jitter buffers can place samples             | adds `nodosArrivals` to the Function context                                                               | with `fdbbd60`                               |
+| `a7af0dc`, `059d1bb`            | `iClock` for realtime shaders, `clockOriginMs` for Functions                                    | shader and Function share one clock          | new inputs; `iClock` is the page clock in realtime only                                                    | API proposal                                 |
+| `0a3c1fc`, `2993854`, `c2314df` | Realtime shader layers get their own context, draw once per frame                               | 268 full-frame copies/s gone; GPU 25 → 14%   | none outside realtime pages; direct contexts share a page budget of 12                                     | take                                         |
 
 Throughput with the first three together (recorded 60 Hz Track, 12 s):
 
@@ -50,8 +51,11 @@ triggers, so a fast feed is paced instead of overflowing.
 
 **Why needed.** Without it no realtime graphic with a shader can follow a 60 Hz source.
 
-**Risk.** A host that relied on `updateAction` resolving only after the new pixels were on the GPU now gets the promise
-earlier. Nothing in the OGraf spec promises that, and non-realtime rendering is unchanged. Check: a capture right after a
+**Risk.** This changes a contract: a host that relied on `updateAction` resolving only after the new pixels were on the GPU
+now gets the promise earlier, and a realtime update no longer fails when a shader draw fails (the layer reports an error
+event instead). Nothing in the OGraf spec promises either, and non-realtime rendering is unchanged. The changed-key check
+compared by identity, so a host that mutated an object and sent the same reference again got no refresh; objects and arrays
+now always count as changed. Check: a capture right after a
 realtime update still waits (it goes through the capture path, not the update promise).
 
 ### `a9935cb` Keep Function realms warm during realtime playback
@@ -79,8 +83,11 @@ runs, only layers that read the changed keys are re-sampled; collection visibili
 
 **Why needed.** The last step to 62 updates per second; it also cuts main-thread time for every data-driven graphic.
 
-**Risk.** Low: the narrow path is taken only when the dependency check says it is safe. A missed dependency would show as a
-layer that does not update; the test to add is one graphic per dependency kind.
+**Risk.** The narrow path is taken only when the dependency check says it is safe, and the check was incomplete: a child with a
+transform parent that did not read the changed key jumped to its unparented position, and text paths, layout and modifier
+parents and a loop's `holdDataKey` were not counted. The check now fails closed (any such relation means a full
+re-sample; a loop hold counts as a read of its key) and `GraphicElement.scopedRefresh.test.ts` has one test per dependency
+kind.
 
 ## Reality Hub and other hosts
 
@@ -91,7 +98,8 @@ over plain HTTP (Reality Hub) could not load any graphic with a Function.
 
 **Change.** 128 bits from `crypto.getRandomValues`, available everywhere.
 
-**Risk.** None found; same entropy.
+**Risk.** None found; same entropy. Upstream fixed the same problem in `cb3f0c3e` (`logicFunctionSandbox.ts` falls back to
+`getRandomValues`), so this commit is no longer fork-only.
 
 ### `a3bdf00` Run Functions in the page where the CSP forbids the sandbox
 
@@ -105,8 +113,10 @@ JSON-only context and result, size limits, fresh source per call, and the execut
 **Why needed.** Without it, Functions do not work in Reality Hub at all.
 
 **Risk, and why the review held it.** The isolation is weaker: a Function runs with the page's globals, and a runaway loop
-cannot be stopped mid-call (the budget is checked after it returns, where a Worker would be terminated). Acceptable only
-because a Function is part of the authored graphic, not third-party input. Better long-term fix: the host allows the
+cannot be stopped mid-call (the budget is checked after it returns, where a Worker would be terminated). The fallback now
+fails a missed deadline with `code: 'execution-timeout'`, enforces the Worker path's 128 KiB and 16-1000 ms limits, and logs
+one console warning when it engages. It stays automatic. Acceptable only because a Function is part of the authored
+graphic, not third-party input. Better long-term fix: the host allows the
 sandbox (`worker-src blob:`), or the runtime ships its Worker as a file instead of a `blob:`.
 
 ### `fdbbd60` Take data pins from the hosting ElectroNode in any host page
@@ -115,21 +125,26 @@ sandbox (`worker-src blob:`), or the runtime ships its Worker as a file instead 
 graphic runs in an ElectroNode, but typed data pins never reached it.
 
 **Change.** When the host does not forward pins, the runtime subscribes once per page and hands each loaded realtime graphic
-the pins that match its data fields: one update at a time, latest value wins, and a host update does not overwrite a field a
-pin has set. Studio's Nodos page keeps doing it itself.
+the pins that match its data fields: one update at a time, latest value wins, and the last writer of a field wins, host or pin.
+Studio's Nodos page and standalone (offline) exports bind pins themselves, and the runtime leaves them to it. Each
+subscriber gets its own copy of the values; a load that another load or a dispose overtook does not subscribe, and a
+removed element unsubscribes.
 
 **Risk, and why the review held it.** It decides an ownership question: should the runtime or the host own the Nodos
-bridge? Two subscribers would double updates; the commit detects Studio's page, but another host that forwards pins
-differently could still conflict. Upstream needs to pick the owner; a flag on the manifest or the host is one way.
+bridge? Two subscribers would double updates; the runtime now recognises Studio's page and the offline export's
+`ograf-offline-*` element, but another host that forwards pins differently could still conflict. Upstream needs to pick the owner; a flag on the manifest or the host is one way.
 
 ### `b91a68e` Stamp Nodos pin values as the page receives them
 
 **Problem.** Pins were timed when the Function ran, up to a frame after they arrived, so a jitter buffer could not tell
 samples apart.
 
-**Change.** Each pin value carries its arrival time on the page clock. Goes with `fdbbd60`.
+**Change.** Each object pin value's arrival time on the page clock, and the values it superseded while an update ran, reach
+Functions as `context.nodosArrivals` (keyed like `data`). Goes with `fdbbd60`. At first the stamps were injected into the
+data as `__nodos`, where bindings saw them and they counted against the input byte limit; the data is now exactly what the
+pin sent.
 
-**Risk.** Adds a field to pin data a Function receives; additive.
+**Risk.** Adds a context field Functions receive; additive.
 
 ## Clocks
 
@@ -138,11 +153,11 @@ samples apart.
 **Problem.** `iTime` counts from playback start and Functions' `nowMs` from runtime start, so a shader cannot place samples a
 Function timed (or pins stamped) on its own timeline.
 
-**Change.** Realtime shaders get `iClock`, the page's epoch clock in seconds modulo 4096, set every frame. Functions get
+**Change.** Realtime shaders get `iClock`, the page's epoch clock in seconds modulo 4096, set every frame. Outside realtime
+it is the playback time from an origin of 0, so two captures of one frame match; `iClock` is a reserved shader name. Functions get
 `clockOriginMs`, where their clock starts on that page clock. A shader can then draw a jitter buffer a fixed delay behind now.
 
-**Risk, and why the review held it.** `iClock` is wall time, so a deterministic (non-realtime) render cannot reproduce it.
-Upstream should define it as realtime-only, or as playback time plus a fixed origin in non-realtime. `clockOriginMs` alone
+**Risk.** The page clock wraps every 4096 s; compare with `mod(iClock - t + 2048.0, 4096.0) - 2048.0`. `clockOriginMs` alone
 is a small API proposal.
 
 ## Shader drawing
@@ -154,13 +169,15 @@ full-frame copies a second on Tracking QA. Parameter updates drew at once, so da
 per second for 60 frames, and a shader fill drew twice a frame (update and animation tick).
 
 **Change.** A realtime page renders one graphic, so `GraphicElement` marks it and its shader layers (up to eight) get their
-own contexts. Updates mark a layer dirty and draw once per frame, skipped when the animation loop drew within 20 ms; a static
-shader still gets its updates (`c2314df`). Editor stages keep the shared context.
+own contexts. Updates mark a layer dirty and draw once per frame; the draw is skipped only while the graphic's content loop is
+running (it draws every shader layer itself), so a static shader, or a loop that just stopped, still gets its updates
+(`c2314df`). The mode is read on each update, so a non-realtime graphic never coalesces and an update after `goToTime`
+resolves on fresh pixels. Editor stages keep the shared context.
 
 **Measured.** AR layer 2 draws per frame → 1; GPU 25 → 14% with every AR part on.
 
-**Risk.** More WebGL contexts per page (browsers cap them around 16); the cap of eight leaves room. A page with several
-realtime graphics would need the shared path again.
+**Risk.** More WebGL contexts per page (browsers cap them around 16). Eight per graphic is not enough on its own for several
+graphics, so direct contexts also share a page-wide budget of 12, counted on the page across every runtime copy in it; the rest use the shared context.
 
 ## What a reviewer can run
 
@@ -172,11 +189,12 @@ npx vitest run packages/ograf-runtime
 
 The tests that fail without each commit are in `logicFunctionSandbox.test.ts`, `logicFunctionInline.test.ts`,
 `GraphicElement.logicFunctions.test.ts`, `nodosPins.test.ts`, `shaderRendering.test.ts` and `shaderPaintRendering.test.ts`.
-`839a0b3` and `9dfeae0` have no dedicated test yet; the throughput numbers above are their evidence.
+`9dfeae0` is covered by `GraphicElement.scopedRefresh.test.ts` (one test per dependency kind). `839a0b3` has no test for its
+readiness and pacing parts yet; the throughput numbers above are their evidence.
 
 ## Suggested order for upstream
 
-1. `1b5de29` and the three shader commits: no contract change.
+1. The three shader commits: no contract change outside realtime pages. (`1b5de29` is already upstream as `cb3f0c3e`.)
 2. `9dfeae0` and `839a0b3`: realtime-only, use 0.40's own `gpuWork` option.
 3. `059d1bb` `clockOriginMs` as an API proposal, then `iClock` once its non-realtime meaning is agreed.
 4. Discuss with owners: warm realms (`a9935cb`), the in-page CSP fallback (`a3bdf00`), the pin bridge (`fdbbd60`, `b91a68e`).
