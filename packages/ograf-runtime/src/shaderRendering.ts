@@ -47,6 +47,11 @@ function pageBudget(canvas: HTMLCanvasElement): { count: number } {
 }
 /** Set by GraphicElement on a realtime load; read from the graphic that owns the shadow root. */
 export const DIRECT_SHADER_ATTRIBUTE = 'data-ograf-direct-shaders';
+/**
+ * Set by every graphic host (also a coordinated set) while it plays in realtime. It selects the page clock for `iClock`;
+ * the direct-context preference above is narrower, since a coordinated set keeps the shared context.
+ */
+export const REALTIME_SHADER_ATTRIBUTE = 'data-ograf-realtime-shaders';
 function prefersDirectContexts(scope: object): boolean {
   return shaderUpdatesCoalesce((scope as { host?: object }).host);
 }
@@ -335,6 +340,11 @@ export function createShaderRenderer(
     (root && root.nodeType === 11 && 'host' in root ? root : null);
   const isRealtime = () => !!scope && prefersDirectContexts(scope);
   const budget = pageBudget(canvas);
+  const realtimeClock = () =>
+    !!scope &&
+    (scope as { host?: { hasAttribute?: (name: string) => boolean } }).host?.hasAttribute?.(
+      REALTIME_SHADER_ATTRIBUTE,
+    ) === true;
   const directSlot =
     !!scope &&
     prefersDirectContexts(scope) &&
@@ -673,7 +683,7 @@ export function createShaderRenderer(
     // The page clock exists only on air. Seeks and captures draw the same frame the same way every time, so their
     // clock is the playback time from a fixed origin of 0.
     if (clockUniform)
-      gl.uniform1f(clockUniform, shaderClockSeconds(isRealtime() ? undefined : elapsedMs));
+      gl.uniform1f(clockUniform, shaderClockSeconds(realtimeClock() ? undefined : elapsedMs));
     if (textTint && textTintTexture) {
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, textTintTexture);

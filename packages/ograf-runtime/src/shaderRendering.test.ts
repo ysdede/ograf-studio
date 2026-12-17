@@ -1009,7 +1009,8 @@ void mainImage(out vec4 color, in vec2 coord) {
           getRootNode: () => ({
             nodeType: 11,
             host: {
-              hasAttribute: (name: string) => name === 'data-ograf-direct-shaders',
+              hasAttribute: (name: string) =>
+                name === 'data-ograf-direct-shaders' || name === 'data-ograf-realtime-shaders',
             },
           }),
         });
@@ -1032,6 +1033,31 @@ void mainImage(out vec4 color, in vec2 coord) {
     now.mockRestore();
   });
 
+  it('keeps the page clock for a realtime host that shares one context, such as a coordinated set', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const shared = mockCanvas();
+    const { canvas } = mockCanvas();
+    const context = { clearRect: vi.fn(), drawImage: vi.fn() };
+    Object.assign(canvas, {
+      getRootNode: () => ({
+        nodeType: 11,
+        host: { hasAttribute: (name: string) => name === 'data-ograf-realtime-shaders' },
+      }),
+      closest: () => null,
+      getContext: (kind: string) => (kind === '2d' ? context : null),
+    });
+    Object.assign(canvas.ownerDocument, { createElement: () => shared.canvas });
+    const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+    expect(canvas.dataset.ografShaderBackend).toBe('canvas2d');
+    shared.gl.uniform1f.mockClear();
+    renderer.render(2500);
+    const [, clock] = shared.gl.uniform1f.mock.calls.find(
+      (call) => (call[0] as { name: string }).name === 'iClock',
+    )!;
+    expect(clock).not.toBeCloseTo(2.5, 3);
+    renderer.dispose();
+    now.mockRestore();
+  });
   it('rejects wrong parameter types atomically and allows a later valid update', () => {
     const { canvas, gl } = mockCanvas();
     const renderer = createShaderRenderer(canvas, parameterElement, { width: 16, height: 16 });

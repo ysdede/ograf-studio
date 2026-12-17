@@ -43,6 +43,7 @@ import {
 import { resolvePlayTarget } from './lifecycle';
 import {
   DIRECT_SHADER_ATTRIBUTE,
+  REALTIME_SHADER_ATTRIBUTE,
   setShaderLoopProbe,
   ShaderContextLostError,
   shaderContextCounts,
@@ -736,6 +737,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     // The shader layers are created by #buildDom, before load(): mark the graphic first. A graphic is realtime
     // until a load says otherwise.
     this.toggleAttribute?.(DIRECT_SHADER_ATTRIBUTE, this.#renderType === 'realtime');
+    this.toggleAttribute?.(REALTIME_SHADER_ATTRIBUTE, this.#renderType === 'realtime');
     this.#buildDom();
   }
 
@@ -2836,6 +2838,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#renderType = params.renderType;
       // Realtime pages draw each shader layer on its own context; see DIRECT_SHADER_ATTRIBUTE.
       this.toggleAttribute?.(DIRECT_SHADER_ATTRIBUTE, params.renderType === 'realtime');
+      this.toggleAttribute?.(REALTIME_SHADER_ATTRIBUTE, params.renderType === 'realtime');
       this.#loopPlayback.clear();
       if (!this.#timeline) this.#buildDom();
       const defaults = this.descriptor.dataDefaults ?? {};
