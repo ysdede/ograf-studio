@@ -165,7 +165,9 @@ const EFFECT_BLEND_INDEX: Record<EffectBlendMode, number> = {
  * counts from playback start. Not for deterministic (seek or capture) renders.
  */
 export const SHADER_CLOCK_PERIOD_S = 4096;
-export function shaderClockSeconds(epochMs = (globalThis.performance ? performance.timeOrigin + performance.now() : Date.now())): number {
+export function shaderClockSeconds(
+  epochMs = globalThis.performance ? performance.timeOrigin + performance.now() : Date.now(),
+): number {
   return (epochMs / 1000) % SHADER_CLOCK_PERIOD_S;
 }
 
