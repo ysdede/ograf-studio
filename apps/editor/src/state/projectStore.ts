@@ -149,6 +149,7 @@ import {
   createShaderPaint,
   createShaderResource as createStoredShaderResource,
   createRectangleElement,
+  disableLegacyTextFit,
   inspectShaderElement,
   inspectShaderSource,
   inspectShaderResourcePaint,
@@ -3463,6 +3464,8 @@ export const useProjectStore = create<ProjectStore>()(
               const inspection = inspectShaderElement(paint);
               if (!inspection.valid) throw new Error(inspection.errors.join('\n'));
             }
+            if (layer.element.type === 'text' && patch.autoFit && patch.textSizing)
+              disableLegacyTextFit(layer);
             if (layer.element.type === 'text' && patch.textAnimation !== undefined) {
               patch.textAnimation = normalizeTextAnimation({
                 ...layer.element.textAnimation,

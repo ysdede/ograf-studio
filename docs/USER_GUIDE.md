@@ -2,6 +2,63 @@
 
 [Back to overview](../README.md) · [AI authoring](AI_AUTHORING.md) · [Development](DEVELOPMENT.md)
 
+## Download and start Studio
+
+Choose one executable from the [OGraf Studio 0.50.0 release](https://github.com/zerodensity/ograf-studio/releases/tag/v0.50.0).
+The editor, local MCP server and matching OGraf Authoring skill are included. You need a browser
+but no separate runtime. Use a current Chrome or Edge for video export.
+
+| Computer                   | Download                        |
+| -------------------------- | ------------------------------- |
+| Windows x64                | `OGrafStudioServer.exe`         |
+| macOS with Apple silicon   | `OGrafStudioServer-macos-arm64` |
+| macOS with Intel processor | `OGrafStudioServer-macos-x64`   |
+| Linux x64                  | `OGrafStudioServer-linux-x64`   |
+| Linux ARM64                | `OGrafStudioServer-linux-arm64` |
+
+On a Mac, open **Apple menu → About This Mac**. **Chip** indicates Apple silicon and
+**Processor** identifies an Intel Mac. See [Apple's model guide](https://support.apple.com/en-us/116943).
+
+### Verify the download
+
+Download `SHA256SUMS.txt` from the same release. In the folder containing both files, run the
+command for your system. Substitute the filename from the table if you chose another architecture.
+
+| System             | Command                                                  |
+| ------------------ | -------------------------------------------------------- |
+| Windows PowerShell | `Get-FileHash .\OGrafStudioServer.exe -Algorithm SHA256` |
+| macOS Terminal     | `shasum -a 256 OGrafStudioServer-macos-arm64`            |
+| Linux terminal     | `sha256sum OGrafStudioServer-linux-x64`                  |
+
+Compare the full hash with the entry for that filename in `SHA256SUMS.txt`. If they differ,
+stop and download the file again. A matching hash confirms that the file matches the release.
+
+**macOS downloads are raw command-line binaries.** Their ad hoc signatures check file integrity
+only. They have no Apple Developer ID signature or notarization. macOS may block launch even
+when the hash matches. Keep system protections enabled. If launch is blocked, see
+[Apple's safety guidance](https://support.apple.com/en-us/102445)
+or ask your administrator about approved software. The Windows executable is unsigned.
+
+### Start the server
+
+On Windows, run `.\OGrafStudioServer.exe --open` in PowerShell.
+
+On macOS or Linux, make the verified file executable and start it in the same directory.
+This example uses Apple silicon. For Intel or Linux, use your filename in both commands.
+
+```sh
+chmod +x OGrafStudioServer-macos-arm64
+./OGrafStudioServer-macos-arm64 --open
+```
+
+The browser opens Studio at **http://127.0.0.1:4318/** by default. If the browser stays
+closed, open the editor address printed in the terminal. Keep the server running while editing
+or playing graphics. Press **Ctrl+C** in the terminal to stop it.
+
+The editor and MCP stay local. Shared playout can be visible on your network. Use
+[Network preferences](#choose-who-can-reach-playout) to choose who can reach it.
+See [what's new in 0.50.0](releases/0.50.0.md).
+
 ## Creating templates and sets
 
 Set **Output layer** in **Template → Output & timing** for standalone graphic exports. Set
@@ -636,28 +693,28 @@ use your browser's Downloads list to locate the file. Keep Studio's tab in front
 
 ### Show the Live session in OBS
 
-Go to **Preview & Export → Export**. Choose one of two links and set its option before you
-open it, copy it or scan its QR code. Changing an option changes the link in Studio. It leaves
-the live graphic and already open pages alone.
+Go to **Preview & Export → Export**. Open a link, choose **Copy** beside it or select its
+circle to show its QR code on a LAN. Selecting a link leaves Program and open pages alone.
 
-| Link           | Default                                                  | Optional mode                                                                              |
-| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **Output**     | A transparent graphic that follows Program               | **Interactive preview** opens a monitor with a black background. Right-click for controls. |
-| **Controller** | Full playout page. Right-click the graphic for controls. | **Compact dock layout** keeps controls visible in a panel for OBS, vMix and other mixers.  |
+| Link           | Use                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Output**     | Transparent graphic that follows Program. Check **Interactive preview** for a black-backed monitor with right-click controls. |
+| **Controller** | Full playout page. Right-click the graphic for controls.                                                                      |
+| **Dock**       | Compact panel with persistent controls for OBS, vMix and other mixers.                                                        |
 
 For an OBS Browser Source, leave **Interactive preview** off and choose **Copy** beside **Output**.
 Paste the URL into the source and set its width and height to the template's output size.
 The graphic appears above the other sources. Take it in or out from Studio or Controller.
 Publishing another document updates the graphic at the same URL. Keep Studio running while on air.
 
-For an OBS custom browser dock, check **Compact dock layout** and choose **Copy** beside
-**Controller**. Open **Docks → Custom Browser Docks…** in OBS, name the dock and paste the URL.
-The compact dock opens directly on the Studio computer by default. Turn on **Require pairing for
-local Dock** in **File → Preferences → Network** to require a code here too. The full Controller
-and remote Docks always require pairing.
+For an OBS custom browser dock, choose **Copy** beside **Dock**. Open **Docks → Custom Browser
+Docks…** in OBS, name the dock and paste the URL. The Dock opens directly on the Studio
+computer by default. To require a code here too, enable **Require pairing for local Dock** in
+**File → Preferences → Network**. The full Controller and remote Docks always require pairing.
 
-Select the circle beside a link to show its options. **Output** and **Interactive preview** open
-without pairing. On a LAN, Studio also shows the selected link's QR code.
+**Output** and **Interactive preview** open without pairing. Only the selected QR code is
+shown. Changing **Interactive preview** updates the Output link and leaves the Controller
+and Dock links unchanged.
 
 #### Choose who can reach playout
 
@@ -676,13 +733,13 @@ address moves the live graphic to the new links while the editor and MCP stay co
 the updated links from **Preview & Export** into OBS, vMix and other viewers. Controllers may
 need to pair at the new address. Changing only the pairing setting keeps the same links.
 
-In the standalone terminal, use the **arrow keys** to switch between **Output** and **Controller**.
-Press **Space** to toggle the selected option. Each keeps its own setting. Direct shortcuts still
-work with **1** for interactive preview, **2** for clean output, **3** for the full controller
-and **4** for the compact dock. Enlarge the terminal if the code doesn't fit. **Ctrl+C** stops Studio.
+In the standalone terminal, use the **arrow keys** to cycle through **Output**, **Controller**
+and **Dock**. Press **Space** on Output to toggle **Interactive preview**. Use **1** for
+interactive preview, **2** for clean output, **3** for Controller or **4** for Dock.
+Enlarge the terminal if the code doesn't fit. **Ctrl+C** stops Studio.
 
-If the controller asks to pair, select **Controller** in Studio, choose **Create pairing code** and
-enter the eight-digit code in the controller browser. Each code works once and expires after five
+If a browser asks to pair, select **Controller** or **Dock** in Studio, choose **Create pairing code**
+and enter the eight-digit code in that browser. Each code works once and expires after five
 minutes. Creating a new code replaces the previous one. Chrome and OBS pair separately. A paired profile
 keeps authorization on reload and needs a new code after its browser data is cleared. Pairing is
 available before opening a template. The page waits for Studio to publish one.
@@ -746,21 +803,25 @@ monitors more room. A card remains selectable by name when a thumbnail is unavai
 
 ### Control Shared Live from Stream Deck
 
-Install the OGraf Studio plug-in in the Windows Stream Deck app. Use **Take In / Next**,
-**Previous Step**, and **Take Out** for a single template.
+Install the separate OGraf Studio plugin in Stream Deck 7.1 or later on the Windows computer
+running Studio. The plugin includes editable profiles for Stream Deck + and Stream Deck + XL
+(7.3 or later for + XL). Select the profile to browse template sets, or swipe the touch strip
+for **Previous Step**, **Take In / Next** and **Take Out** for a single template.
 
-For Transition Logic sets, place reusable **Browse Choice** keys and configure the Studio editor
-port once per device. The keys show the published set's lanes and templates. Selecting a lane with
-one template readies it for **Take Template**. Use **Browse Page** and **Browse Back** to navigate.
-**Take Template** and **Take Lane Out** apply the authored transitions and lane dependencies.
+For Transition Logic sets, use the profile or place **Browse Choice** keys manually. Set the
+Studio editor port (default `4318`) on one browse key per device. The keys show the published
+set's lanes and templates. Selecting a lane with one template readies it for **Take Template**.
+Use **Browse Page** and **Browse Back** to navigate. **Take Template** and **Take Lane Out**
+apply the authored transitions and lane dependencies.
 [Stream Deck setup](../apps/stream-deck/README.md)
 
 ### Load an exported graphic in Nodos
 
-Export a Real-time or Dual `.ograf.zip`, extract it, and set an existing ElectroNode's **URL** to
-the exported `<template name>.html` page. Preset registration and a running Studio connection are
-optional for this workflow. In ElectroNode, the page plays the graphic on a transparent background
-without browser preview controls; opening the same HTML in a browser keeps its normal controls.
+In **File → Export OGraf…**, choose **Standalone HTML** or **Both files** and a Real-time or
+Dual profile. Set the ElectroNode's **URL** to the exported `<template name>.html` page.
+Studio saves this file separately from the ZIP. Preset registration and a running Studio connection
+are optional for this workflow. In ElectroNode, the page plays the graphic on a transparent
+background without browser preview controls. In a browser it keeps its normal controls.
 
 Add input pins to the ElectroNode and give them the exact expected names, including letter case.
 Public data-field keys declare those names, and their chosen Nodos types declare the expected pin
@@ -768,8 +829,8 @@ types. For textures, set **Live input type** to **Nodos input** and choose a slo
 `TextureInput1` through `TextureInput16`. Each used slot declares a `nos.sys.vulkan.Texture`
 input. A source set to **Other** declares no texture pin, even when its name matches a slot.
 
-Use **Studio label** to give a slot a name such as **Studio Camera**. Studio saves the label in the
-project and shares it across templates in the same set. Nodos uses the exact numbered slot key.
+Use **Display name** to label a Nodos slot **Studio Camera**, for example. Studio shares
+the label across templates in the set. Nodos keeps the same numbered slot key.
 
 Several objects can use the same texture input. Coordinated exports declare their root `slots`
 control as `nos.Dict` and include Nodos textures from their templates and shared scene.
@@ -1212,6 +1273,37 @@ bound content, so a longer live name moves following siblings and grows the pare
 same deterministic solver runs on the Studio canvas and in exported realtime and non-realtime
 playback; nested Auto layout containers move with their descendants.
 
+### Text sizing
+
+Select a text layer in **Properties**. Use **Text sizing** to choose how the text responds
+when the copy changes. **Maximum Text Width** is a separate optional limit in pixels.
+Clear the field to use the space available in the box.
+
+| Mode               | Behavior                                                                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Horizontal Fit** | Default for new single-line text. Short names keep their natural size. Long names narrow horizontally while the height and baseline stay fixed. |
+| **Auto Size Box**  | The box follows the text and its padding around the alignment anchor. A width limit stops the box growing and leaves the font unchanged.        |
+| **Shrink to Fit**  | Reduces both axes together only when necessary. Enable **Wrap lines** to reflow a paragraph before measuring it.                                |
+| **Fit to Width**   | Grows or shrinks both axes together. The available height can limit enlargement.                                                                |
+
+Set **Text padding (px)** to keep letters clear of graphics near an edge. For a 320 px
+box with 30 px of padding on each side, 260 px remain. A 280 px maximum still leaves
+260 px usable. The two limits never compress the same text twice.
+
+In Horizontal Fit, leave **Min. scale (%)** blank for unrestricted compression. An 80%
+minimum keeps a 400 px headline at least 320 px wide. If only 280 px are available, Studio
+and Preview warn you about overflow. The warning stays off Program. Allow more room, reduce
+the minimum or shorten the copy. Neither the field nor the source string is truncated.
+
+For proportional modes, **Width only** ignores height. Set **Minimum font size** to keep
+the type legible. Test short, long and empty values after the actual font loads.
+
+**Legacy layers.** Previously saved Fixed, Ellipsis, two-axis Squeeze and Max Text Width
+settings keep their prior appearance. Choosing a current mode explicitly switches the
+selected layer to the new fitting controls and disables its old width modifier. Check
+animated or bound limits before switching. For an equivalent width-only reduction choose
+**Shrink to Fit** with **Width only**. Undo restores the old settings.
+
 <a id="modifiers"></a>
 
 ### Smart layout (modifiers)
@@ -1219,8 +1311,6 @@ playback; nested Auto layout containers move with their descendants.
 Open **Window → Smart layout**. The compact pane docks beside Properties and can also float or open
 in a separate window. Select one object, choose **+ Add Modifier**, then select a behavior:
 
-- **Max Text Width** caps a text object's measured width. **Squeeze** compresses horizontally
-  without changing letter height; **Shrink** scales proportionally, respecting Minimum Font Size.
 - **Auto Size** fits an object to a referenced object or group. Choose Width, Height or Both,
   padding, optional size limits and the anchor that stays in place.
 - **Auto Follow** attaches an object to a referenced edge or anchor. Right, Left, Above, Below and
@@ -1261,7 +1351,7 @@ On a bound numeric parameter, runtime data takes precedence over its animation k
 
 The same dependency-ordered evaluator is included in exported playback. Cycles, missing references,
 guide references and conflicting geometry drivers are rejected. Auto Size/Follow cannot also own
-geometry driven by a Motion Path or Auto Layout in this first version; Max Text Width can take
+geometry driven by a Motion Path or Auto Layout in this first version. Existing Max Text Width modifiers can take
 part in a flow. Group references and hide targets are supported. Grid/Radial Arrange and Justify
 cannot be combined with the same object's Auto Layout, and an arranged child cannot also follow a
 Motion Path or another position modifier. Look At cannot be combined with an oriented Motion Path.
@@ -2227,7 +2317,6 @@ time/value edit. Property easing applies to the selected property's key. Deletin
 
 For vector points and handles, see the [path-editing guide](../skills/ograf-authoring/references/path-editing.md).
 Clicking blank canvas keeps path editing active. Choose **Done** or press **Escape** to finish.
-For recent changes, see the [0.40.1 release notes](releases/0.40.1.md).
 
 To let playout change a text or image layer, turn on **Properties → Editable in playout**. Studio
 creates a data field named after the layer, starting with its current text or image, and binds it,
