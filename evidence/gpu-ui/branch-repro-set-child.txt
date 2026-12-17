@@ -1,0 +1,5 @@
+0 start                  {"revision":1,"projectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","fontSize":64} {"setProjectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","storedFontSize":64}
+1 id-change batch        ok rev 2 {"revision":2,"projectId":"lower-third-mxs1on79","fontSize":64}
+2 child edit fontSize=72 ok {"revision":3,"projectId":"lower-third-mxs1on79","fontSize":72} {"setProjectId":"lower-third-mxs1on79","storedFontSize":72}
+3 after switch away/back  {"revision":5,"projectId":"lower-third-mxs1on79","fontSize":72} {"setProjectId":"lower-third-mxs1on79","storedFontSize":72}
+PASS: set child edit survived

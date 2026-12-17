@@ -1,0 +1,52 @@
+{
+ "label": "capped-params-base-r2",
+ "html": "params-base.html",
+ "seconds": 10.02,
+ "rafFrames": 319,
+ "fps": 31.8,
+ "drawsPerRaf": 20.044,
+ "hist": {
+  "7": 1,
+  "17": 224,
+  "27": 93,
+  "37": 1
+ },
+ "frameMs": {
+  "mean": 31.35,
+  "p50": 31.1,
+  "p95": 32,
+  "p99": 32.1,
+  "max": 62.9
+ },
+ "framesOver16_7ms": 319,
+ "framesOver20ms": 319,
+ "framesOver33ms": 1,
+ "webgl2Contexts": 1,
+ "canvas2dCopies": 6414,
+ "copiesPerRaf": 20.044,
+ "copyMPixelsPerSec": 55,
+ "longTasks": {
+  "n": 0,
+  "totalMs": 0
+ },
+ "mainThreadBusyPct": 94.1,
+ "scriptPct": 1,
+ "gpuProcessCpuPct": 85.3,
+ "browserProcessCpuPct": 17.2,
+ "rendererCpuPctAllTabs": 87.5,
+ "gpuUtilBackground": {
+  "samples": 21,
+  "utilMean": 37.9,
+  "utilMax": 42,
+  "memMiB": 8499
+ },
+ "gpuUtilWindow": {
+  "samples": 21,
+  "utilMean": 61.7,
+  "utilMax": 69,
+  "memMiB": 8492
+ },
+ "gpuUtilDelta": 23.8,
+ "consoleProblems": [],
+ "counterText": null
+}

@@ -1,0 +1,12 @@
+{
+ "copies": 3,
+ "webgl2Contexts": 3,
+ "directInDom": 0,
+ "offscreenShared": 3,
+ "lostEvents": 0,
+ "restoredEvents": 0,
+ "contextsLostNow": 0,
+ "drawsPerRaf": 18,
+ "loadPlayErrors": [],
+ "consoleProblems": []
+}

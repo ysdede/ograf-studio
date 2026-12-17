@@ -1,0 +1,49 @@
+{
+ "label": "uncapped-orig-b384-r1",
+ "html": "orig-b384.html",
+ "seconds": 10,
+ "rafFrames": 16509,
+ "fps": 1650.7,
+ "drawsPerRaf": 6.031,
+ "hist": {
+  "6": 16509
+ },
+ "frameMs": {
+  "mean": 0.61,
+  "p50": 0.4,
+  "p95": 1.4,
+  "p99": 3.6,
+  "max": 8.9
+ },
+ "framesOver16_7ms": 0,
+ "framesOver20ms": 0,
+ "framesOver33ms": 0,
+ "webgl2Contexts": 6,
+ "canvas2dCopies": 0,
+ "copiesPerRaf": 0,
+ "copyMPixelsPerSec": 0,
+ "longTasks": {
+  "n": 0,
+  "totalMs": 0
+ },
+ "mainThreadBusyPct": 91.5,
+ "scriptPct": 8.5,
+ "gpuProcessCpuPct": 222.2,
+ "browserProcessCpuPct": 24.8,
+ "rendererCpuPctAllTabs": 221.8,
+ "gpuUtilBackground": {
+  "samples": 21,
+  "utilMean": 40.2,
+  "utilMax": 75,
+  "memMiB": 8603
+ },
+ "gpuUtilWindow": {
+  "samples": 21,
+  "utilMean": 80.5,
+  "utilMax": 93,
+  "memMiB": 8623
+ },
+ "gpuUtilDelta": 40.3,
+ "consoleProblems": [],
+ "counterText": null
+}

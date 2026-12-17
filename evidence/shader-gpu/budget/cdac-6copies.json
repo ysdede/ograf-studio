@@ -1,0 +1,34 @@
+{
+ "copies": 6,
+ "webgl2Contexts": 36,
+ "directInDom": 36,
+ "offscreenShared": 0,
+ "lostEvents": 0,
+ "restoredEvents": 0,
+ "contextsLostNow": 20,
+ "drawsPerRaf": 16,
+ "loadPlayErrors": [
+  {
+   "statusCode": 550,
+   "statusMessage": "Shader WebGL context was lost; waiting for the browser to restore it."
+  },
+  {
+   "statusCode": 550,
+   "statusMessage": "Shader WebGL context was lost; waiting for the browser to restore it."
+  },
+  {
+   "statusCode": 550,
+   "statusMessage": "Shader WebGL context was lost; waiting for the browser to restore it."
+  }
+ ],
+ "consoleProblems": [
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540634178.692,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber",
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540634190.713,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber",
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540634259.395,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber",
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540634274.925,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber",
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540634287.689,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber",
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540634303.522,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber",
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540634319.393,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber",
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540634334.035,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber"
+ ]
+}

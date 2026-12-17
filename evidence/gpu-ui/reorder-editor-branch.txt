@@ -1,0 +1,2 @@
+LIVE EDITOR dup-group-A REJECTED Operation 0: Reorder must include each supplied effect ID exactly once. | ["26e7","714f","d9c7"] -> ["26e7","714f","d9c7"] rev 15 -> 15
+LIVE EDITOR valid-group-full ACCEPTED Applied 1 operation(s); revision 16; valid=true; warnings=0. | ["26e7","714f","d9c7"] -> ["d9c7","26e7","714f"] rev 15 -> 16

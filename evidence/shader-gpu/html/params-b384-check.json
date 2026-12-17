@@ -1,0 +1,60 @@
+{
+ "open": "{\n  \"sessionId\": \"editor\",\n  \"revision\": 2,\n  \"project\": {\n    \"documentVersion\": 37,\n    \"id\": \"project-3b52629b-eae2-4bb1-9cea-b45b0ab8ad3d\",\n    \"name\": \"fixture-realtime-shaders\",\n    \"description\": \"Realtime shader fixture: 4 shader layers, shader fills on a rectangle and text, data fields and ",
+ "validate": {
+  "sessionId": "editor",
+  "revision": 2,
+  "validation": {
+   "valid": true,
+   "errors": [],
+   "warnings": []
+  },
+  "availableChecks": {
+   "hint": "Optional checks were not run. Set dataFieldUsage=true for advisory field-reference checks; broadcastLint=true for non-gating safe-area, font-size, contrast, and optional interlaced-stroke checks; browserTextOverflow=true for live-font overflow checks.",
+   "dataFieldUsage": false,
+   "broadcastLint": false,
+   "browserTextOverflow": false
+  }
+ },
+ "certify": {
+  "sessionId": "editor",
+  "profile": "realtime",
+  "certification": {
+   "valid": true,
+   "checks": [
+    {
+     "id": "project",
+     "label": "Project semantics",
+     "valid": true,
+     "errors": []
+    },
+    {
+     "id": "manifest",
+     "label": "Official OGraf v1 manifest schema",
+     "valid": true,
+     "errors": []
+    },
+    {
+     "id": "package",
+     "label": "OGraf package layout",
+     "valid": true,
+     "errors": []
+    },
+    {
+     "id": "module",
+     "label": "Graphic module/default export/API",
+     "valid": true,
+     "errors": []
+    },
+    {
+     "id": "lifecycle",
+     "label": "Real-time and non-real-time lifecycle",
+     "valid": true,
+     "errors": []
+    }
+   ],
+   "errors": []
+  }
+ },
+ "exportZip": "Certified and exported <work>/out\\pr-tests\\shader\\workspace\\rt-params-b384.ograf.zip\nSome fonts may be substituted during playback.\nBahnschrift (700 normal) — No embedded file or matching Google Font.",
+ "exportHtml": "Certified and exported <work>/out\\pr-tests\\shader\\workspace\\rt-params-b384.html\nSome fonts may be substituted during playback.\nBahnschrift (700 normal) — No embedded file or matching Google Font."
+}

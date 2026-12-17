@@ -1,0 +1,596 @@
+[
+ {
+  "id": "valid-layer",
+  "desc": "layer, every id once (README valid payload)",
+  "op": {
+   "type": "reorder_effects",
+   "layerName": "Card",
+   "effectIds": [
+    "fx-aa753247-b8ea-4561-b501-b13de4011b65",
+    "fx-6513a067-c177-4ae7-ac70-1922ea911c38",
+    "fx-2da43a70-394e-4639-91a4-b2cd23a2ed65",
+    "fx-c822c5f1-5a53-4d41-a4e6-dfbd43a34a6f"
+   ]
+  },
+  "accepted": true,
+  "message": "Applied 1 operation(s); revision 1; valid=true; warnings=0.",
+  "revisionBefore": 0,
+  "revisionAfter": 1,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "aa75",
+    "6513",
+    "2da4",
+    "c822"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackChanged": true
+ },
+ {
+  "id": "dup-layer-full",
+  "desc": "layer, one id repeated, one omitted (README invalid payload)",
+  "op": {
+   "type": "reorder_effects",
+   "layerName": "Card",
+   "effectIds": [
+    "fx-aa753247-b8ea-4561-b501-b13de4011b65",
+    "fx-aa753247-b8ea-4561-b501-b13de4011b65",
+    "fx-c822c5f1-5a53-4d41-a4e6-dfbd43a34a6f",
+    "fx-2da43a70-394e-4639-91a4-b2cd23a2ed65"
+   ]
+  },
+  "accepted": false,
+  "message": "Operation 0: Reorder must include each supplied effect ID exactly once.",
+  "revisionBefore": 0,
+  "revisionAfter": 0,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackChanged": false
+ },
+ {
+  "id": "valid-group-full",
+  "desc": "group, every id once",
+  "op": {
+   "type": "reorder_effects",
+   "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+   "effectIds": [
+    "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f",
+    "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7",
+    "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848"
+   ]
+  },
+  "accepted": true,
+  "message": "Applied 1 operation(s); revision 1; valid=true; warnings=0.",
+  "revisionBefore": 0,
+  "revisionAfter": 1,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "d9c7",
+    "26e7",
+    "714f"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "d9c7",
+    "26e7",
+    "714f"
+   ]
+  },
+  "stackChanged": true
+ },
+ {
+  "id": "valid-group-subset",
+  "desc": "group, two of three ids once (partial reorder is supported)",
+  "op": {
+   "type": "reorder_effects",
+   "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+   "effectIds": [
+    "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+    "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7"
+   ]
+  },
+  "accepted": true,
+  "message": "Applied 1 operation(s); revision 1; valid=true; warnings=0.",
+  "revisionBefore": 0,
+  "revisionAfter": 1,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "714f",
+    "26e7",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "714f",
+    "26e7",
+    "d9c7"
+   ]
+  },
+  "stackChanged": true
+ },
+ {
+  "id": "dup-group-full",
+  "desc": "group, repeated id and one omitted (README invalid payload)",
+  "op": {
+   "type": "reorder_effects",
+   "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+   "effectIds": [
+    "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+    "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+    "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f"
+   ]
+  },
+  "accepted": false,
+  "message": "Operation 0: Reorder must include each supplied effect ID exactly once.",
+  "revisionBefore": 0,
+  "revisionAfter": 0,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackChanged": false
+ },
+ {
+  "id": "dup-group-A",
+  "desc": "group, [glow, shadow, glow]: repeated id, same length as the stack",
+  "op": {
+   "type": "reorder_effects",
+   "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+   "effectIds": [
+    "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+    "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7",
+    "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848"
+   ]
+  },
+  "accepted": false,
+  "message": "Operation 0: Reorder must include each supplied effect ID exactly once.",
+  "revisionBefore": 0,
+  "revisionAfter": 0,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackChanged": false
+ },
+ {
+  "id": "dup-group-B",
+  "desc": "group, [shadow, shadow]: repeated id, subset",
+  "op": {
+   "type": "reorder_effects",
+   "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+   "effectIds": [
+    "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7",
+    "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7"
+   ]
+  },
+  "accepted": false,
+  "message": "Operation 0: Reorder must include each supplied effect ID exactly once.",
+  "revisionBefore": 0,
+  "revisionAfter": 0,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackChanged": false
+ },
+ {
+  "id": "dup-group-C",
+  "desc": "group, [sat, shadow, shadow]: repeated id at the end",
+  "op": {
+   "type": "reorder_effects",
+   "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+   "effectIds": [
+    "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f",
+    "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7",
+    "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7"
+   ]
+  },
+  "accepted": false,
+  "message": "Operation 0: Reorder must include each supplied effect ID exactly once.",
+  "revisionBefore": 0,
+  "revisionAfter": 0,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackChanged": false
+ },
+ {
+  "id": "dup-group-D",
+  "desc": "group, [sat, sat, shadow]",
+  "op": {
+   "type": "reorder_effects",
+   "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+   "effectIds": [
+    "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f",
+    "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f",
+    "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7"
+   ]
+  },
+  "accepted": false,
+  "message": "Operation 0: Reorder must include each supplied effect ID exactly once.",
+  "revisionBefore": 0,
+  "revisionAfter": 0,
+  "stackBefore": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackAfter": {
+   "Card": [
+    "base-blur",
+    "base-shadow",
+    "6513",
+    "aa75",
+    "c822",
+    "2da4"
+   ],
+   "Group member 1": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ],
+   "Group member 2": [
+    "base-blur",
+    "base-shadow",
+    "26e7",
+    "714f",
+    "d9c7"
+   ]
+  },
+  "stackChanged": false
+ }
+]

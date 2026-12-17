@@ -1,0 +1,88 @@
+{
+ "setDefaults": {
+  "err": false,
+  "msg": "{\n  \"revision\": \"a9e02af8-7a3f-49ee-9422-4fea1e9e1431:15\",\n  \"activeTemplateId\": \"template-10274a13-1c5b-424f-bc7e-5703490cf433\",\n  \"clipboardAvailable\": false,"
+ },
+ "before": {
+  "rev": 12,
+  "liveProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+  "liveFrameRate": 50,
+  "liveLayers": 5,
+  "setFrameRate": 50,
+  "active": "Lower third",
+  "templates": [
+   {
+    "name": "Lower third",
+    "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+    "settingsOverrides": [],
+    "brandKitOverrides": [],
+    "typographyOverrides": []
+   },
+   {
+    "name": "Studio bug",
+    "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+    "settingsOverrides": [],
+    "brandKitOverrides": [],
+    "typographyOverrides": []
+   }
+  ]
+ },
+ "reset": {
+  "err": false,
+  "msg": "Reset session \"editor\" to a fresh project at revision 13. The reset is undoable."
+ },
+ "after": {
+  "rev": 13,
+  "liveProjectId": "project-8596f18b-8c6f-4e05-a238-dcbff49ae6d9",
+  "liveFrameRate": 25,
+  "liveLayers": 0,
+  "setFrameRate": 50,
+  "active": "Lower third",
+  "templates": [
+   {
+    "name": "Lower third",
+    "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+    "settingsOverrides": [],
+    "brandKitOverrides": [],
+    "typographyOverrides": []
+   },
+   {
+    "name": "Studio bug",
+    "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+    "settingsOverrides": [],
+    "brandKitOverrides": [],
+    "typographyOverrides": []
+   }
+  ]
+ },
+ "overridesRecorded": false,
+ "undo": {
+  "err": false
+ },
+ "restored": {
+  "rev": 14,
+  "liveProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+  "liveFrameRate": 50,
+  "liveLayers": 5,
+  "setFrameRate": 50,
+  "active": "Lower third",
+  "templates": [
+   {
+    "name": "Lower third",
+    "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+    "settingsOverrides": [],
+    "brandKitOverrides": [],
+    "typographyOverrides": []
+   },
+   {
+    "name": "Studio bug",
+    "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+    "settingsOverrides": [],
+    "brandKitOverrides": [],
+    "typographyOverrides": []
+   }
+  ]
+ },
+ "childRestored": true,
+ "overridesAfterUndo": false
+}

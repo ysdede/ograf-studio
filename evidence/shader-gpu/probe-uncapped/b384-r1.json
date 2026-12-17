@@ -1,0 +1,32 @@
+{
+ "label": "b384-uncapped",
+ "html": "<work>/out/pr-tests/shader-gpu/html/params-b384.html",
+ "B": {
+  "sets": 120,
+  "probeDraws": 667,
+  "shown": 120,
+  "neverShown": 0,
+  "latencyMs": {
+   "median": 11.800000000745058,
+   "p95": 16.099999997764826,
+   "max": 18
+  },
+  "lastDrawnR": 139,
+  "lastSetByte": 139,
+  "firstErr": null,
+  "distinctR": 121
+ },
+ "probeAfterBHint": "[]",
+ "A": {
+  "rafSamples": 2635,
+  "probeDraws": 2635,
+  "distinctR": 256,
+  "lagTicks": {
+   "median": 0,
+   "p95": 0,
+   "max": 0
+  },
+  "finalCounter": 613,
+  "lastR": 101
+ }
+}

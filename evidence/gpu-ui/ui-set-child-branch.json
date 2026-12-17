@@ -1,0 +1,443 @@
+{
+ "label": "branch",
+ "steps": [
+  {
+   "step": "settings dialog",
+   "inputs": [
+    [
+     "search",
+     "Search settings",
+     ""
+    ],
+    [
+     "checkbox",
+     null,
+     "on"
+    ],
+    [
+     "number",
+     "Output layer",
+     "0"
+    ],
+    [
+     "text",
+     null,
+     "Main"
+    ],
+    [
+     "select-one",
+     null,
+     "-1"
+    ],
+    [
+     "number",
+     null,
+     "1920"
+    ],
+    [
+     "number",
+     null,
+     "1080"
+    ],
+    [
+     "number",
+     null,
+     "25"
+    ],
+    [
+     "text",
+     "Update animation duration",
+     "0.00s"
+    ],
+    [
+     "select-one",
+     null,
+     "queue"
+    ],
+    [
+     "checkbox",
+     null,
+     "on"
+    ],
+    [
+     "checkbox",
+     null,
+     "on"
+    ]
+   ],
+   "hasIdLikeLabel": false,
+   "searchedIdMatches": null,
+   "textAfterSearchId": "Settings & Preferences\n\nTemplate · Lower third\n\n×\nOGraf Studio\nApplication preferences\nPlugins\nTemplate Set\nfixture-set-child-edits\nOutput & timing\nCanvas & snapping\nTemplate inheritance\nTemplate\nLower third\nCanvas & snapping\nGuides\nUse template set defaults\nTemplate Set Settings…\nOutput layer\nOutput layer\nComposition\nName\nPreset\nCustom\nFull HD 1080p · 50 fps\nFull HD 1080p · 59.94 fps\nUHD 2160p · 50 fps\nUHD 2160p · 59.94 fps\nWidth\nHeight\nCanvas crop\nCrop Canvas\nFrame rate\nUpdate animation\nData a"
+  },
+  {
+   "step": "UI-A id-change+UI-edit.0 opened",
+   "rev": 7,
+   "liveProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+   "liveFontSize": 64,
+   "liveLayers": 5,
+   "active": "Lower third",
+   "templates": [
+    {
+     "name": "Lower third",
+     "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    },
+    {
+     "name": "Studio bug",
+     "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    }
+   ],
+   "storedLowerThirdFontSize": 64,
+   "storedLowerThirdProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb"
+  },
+  {
+   "step": "UI-A id-change+UI-edit.1 agent id change (MCP; the editor UI has no project id field)",
+   "err": false,
+   "state": {
+    "rev": 8,
+    "liveProjectId": "lower-third-mxs1pjpc",
+    "liveFontSize": 64,
+    "liveLayers": 5,
+    "active": "Lower third",
+    "templates": [
+     {
+      "name": "Lower third",
+      "projectId": "lower-third-mxs1pjpc",
+      "settingsOverrides": [],
+      "brandKitOverrides": [],
+      "typographyOverrides": []
+     },
+     {
+      "name": "Studio bug",
+      "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+      "settingsOverrides": [],
+      "brandKitOverrides": [],
+      "typographyOverrides": []
+     }
+    ],
+    "storedLowerThirdFontSize": 64,
+    "storedLowerThirdProjectId": "lower-third-mxs1pjpc"
+   }
+  },
+  {
+   "step": "UI-A id-change+UI-edit.2 fontSize 72 typed in the Properties panel (UI)",
+   "uiFontSize": 72,
+   "rev": 9,
+   "liveProjectId": "lower-third-mxs1pjpc",
+   "liveFontSize": 72,
+   "liveLayers": 5,
+   "active": "Lower third",
+   "templates": [
+    {
+     "name": "Lower third",
+     "projectId": "lower-third-mxs1pjpc",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    },
+    {
+     "name": "Studio bug",
+     "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    }
+   ],
+   "storedLowerThirdFontSize": 72,
+   "storedLowerThirdProjectId": "lower-third-mxs1pjpc"
+  },
+  {
+   "step": "UI-A id-change+UI-edit.3 clicked template 2 in Templates panel",
+   "active": "Studio bug"
+  },
+  {
+   "step": "UI-A id-change+UI-edit.4 back on Lower third (UI)",
+   "uiFontSize": 72,
+   "rev": 11,
+   "liveProjectId": "lower-third-mxs1pjpc",
+   "liveFontSize": 72,
+   "liveLayers": 5,
+   "active": "Lower third",
+   "templates": [
+    {
+     "name": "Lower third",
+     "projectId": "lower-third-mxs1pjpc",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    },
+    {
+     "name": "Studio bug",
+     "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    }
+   ],
+   "storedLowerThirdFontSize": 72,
+   "storedLowerThirdProjectId": "lower-third-mxs1pjpc"
+  },
+  {
+   "step": "UI-A id-change+UI-edit RESULT",
+   "pass": true,
+   "detail": "edit survived"
+  },
+  {
+   "step": "UI-B control (no id change).0 opened",
+   "rev": 12,
+   "liveProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+   "liveFontSize": 64,
+   "liveLayers": 5,
+   "active": "Lower third",
+   "templates": [
+    {
+     "name": "Lower third",
+     "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    },
+    {
+     "name": "Studio bug",
+     "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    }
+   ],
+   "storedLowerThirdFontSize": 64,
+   "storedLowerThirdProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb"
+  },
+  {
+   "step": "UI-B control (no id change).2 fontSize 80 typed in the Properties panel (UI)",
+   "uiFontSize": 80,
+   "rev": 13,
+   "liveProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+   "liveFontSize": 80,
+   "liveLayers": 5,
+   "active": "Lower third",
+   "templates": [
+    {
+     "name": "Lower third",
+     "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    },
+    {
+     "name": "Studio bug",
+     "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    }
+   ],
+   "storedLowerThirdFontSize": 80,
+   "storedLowerThirdProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb"
+  },
+  {
+   "step": "UI-B control (no id change).3 clicked template 2 in Templates panel",
+   "active": "Studio bug"
+  },
+  {
+   "step": "UI-B control (no id change).4 back on Lower third (UI)",
+   "uiFontSize": 80,
+   "rev": 15,
+   "liveProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+   "liveFontSize": 80,
+   "liveLayers": 5,
+   "active": "Lower third",
+   "templates": [
+    {
+     "name": "Lower third",
+     "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    },
+    {
+     "name": "Studio bug",
+     "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    }
+   ],
+   "storedLowerThirdFontSize": 80,
+   "storedLowerThirdProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb"
+  },
+  {
+   "step": "UI-B control (no id change) RESULT",
+   "pass": true,
+   "detail": "edit survived"
+  },
+  {
+   "step": "RESET.0 opened",
+   "rev": 16,
+   "liveProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+   "liveFontSize": 64,
+   "liveLayers": 5,
+   "active": "Lower third",
+   "templates": [
+    {
+     "name": "Lower third",
+     "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    },
+    {
+     "name": "Studio bug",
+     "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+     "settingsOverrides": [],
+     "brandKitOverrides": [],
+     "typographyOverrides": []
+    }
+   ],
+   "storedLowerThirdFontSize": 64,
+   "storedLowerThirdProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb"
+  },
+  {
+   "step": "RESET.1 ograf_reset_project",
+   "err": false,
+   "msg": "Reset session \"editor\" to a fresh project at revision 17. The reset is undoable.",
+   "after": {
+    "rev": 17,
+    "liveProjectId": "project-62de7e47-5ab0-48a3-82a5-9d89174dbf29",
+    "liveFontSize": null,
+    "liveLayers": 0,
+    "active": "Lower third",
+    "templates": [
+     {
+      "name": "Lower third",
+      "projectId": "project-62de7e47-5ab0-48a3-82a5-9d89174dbf29",
+      "settingsOverrides": [],
+      "brandKitOverrides": [],
+      "typographyOverrides": []
+     },
+     {
+      "name": "Studio bug",
+      "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+      "settingsOverrides": [],
+      "brandKitOverrides": [],
+      "typographyOverrides": []
+     }
+    ],
+    "storedLowerThirdFontSize": null,
+    "storedLowerThirdProjectId": "project-62de7e47-5ab0-48a3-82a5-9d89174dbf29"
+   }
+  },
+  {
+   "step": "RESET.2 verdict",
+   "setStillOpen": true,
+   "otherTemplateKept": true,
+   "overridesRecorded": false,
+   "activeTemplate": "Lower third",
+   "liveProjectIdChanged": true
+  },
+  {
+   "step": "RESET.3 ograf_undo",
+   "err": false,
+   "msg": "{\n  \"sessionId\": \"editor\",\n  \"revision\": 18,\n  \"project\": {\n    \"documentVersion\": 37,\n    \"id\": \"project-018158f6-87c7-4e81-ad8a-05727c6beacb\",\n    \"name\": \"Lower third\",\n    \"description\": \"Set chil",
+   "restored": {
+    "rev": 18,
+    "liveProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+    "liveFontSize": 64,
+    "liveLayers": 5,
+    "active": "Lower third",
+    "templates": [
+     {
+      "name": "Lower third",
+      "projectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb",
+      "settingsOverrides": [],
+      "brandKitOverrides": [],
+      "typographyOverrides": []
+     },
+     {
+      "name": "Studio bug",
+      "projectId": "project-95347fd1-3933-401a-a522-260cbdca0bea",
+      "settingsOverrides": [],
+      "brandKitOverrides": [],
+      "typographyOverrides": []
+     }
+    ],
+    "storedLowerThirdFontSize": 64,
+    "storedLowerThirdProjectId": "project-018158f6-87c7-4e81-ad8a-05727c6beacb"
+   },
+   "childRestored": true
+  }
+ ],
+ "editorTabRenderer": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "settingsDialog": {
+  "inputs": [
+   [
+    "search",
+    "Search settings",
+    ""
+   ],
+   [
+    "checkbox",
+    null,
+    "on"
+   ],
+   [
+    "number",
+    "Output layer",
+    "0"
+   ],
+   [
+    "text",
+    null,
+    "Main"
+   ],
+   [
+    "select-one",
+    null,
+    "-1"
+   ],
+   [
+    "number",
+    null,
+    "1920"
+   ],
+   [
+    "number",
+    null,
+    "1080"
+   ],
+   [
+    "number",
+    null,
+    "25"
+   ],
+   [
+    "text",
+    "Update animation duration",
+    "0.00s"
+   ],
+   [
+    "select-one",
+    null,
+    "queue"
+   ],
+   [
+    "checkbox",
+    null,
+    "on"
+   ],
+   [
+    "checkbox",
+    null,
+    "on"
+   ]
+  ],
+  "hasIdLikeLabel": false,
+  "searchedIdMatches": null,
+  "textAfterSearchId": "Settings & Preferences\n\nTemplate · Lower third\n\n×\nOGraf Studio\nApplication preferences\nPlugins\nTemplate Set\nfixture-set-child-edits\nOutput & timing\nCanvas & snapping\nTemplate inheritance\nTemplate\nLower third\nCanvas & snapping\nGuides\nUse template set defaults\nTemplate Set Settings…\nOutput layer\nOutput layer\nComposition\nName\nPreset\nCustom\nFull HD 1080p · 50 fps\nFull HD 1080p · 59.94 fps\nUHD 2160p · 50 fps\nUHD 2160p · 59.94 fps\nWidth\nHeight\nCanvas crop\nCrop Canvas\nFrame rate\nUpdate animation\nData a"
+ }
+}

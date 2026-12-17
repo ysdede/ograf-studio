@@ -1,0 +1,9 @@
+live before save {"projectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","fontSize":64}
+save set false Saved <work>/out\pr-tests\base\workspace\set-after-edit.ogs (compact, 15817 bytes)
+certify false {"valid":true,"checks":[{"id":"project","label":"Project semantics","valid":true,"errors":[]},{"id":"manifest","label":"Official OGraf v1 manifest schema","valid":true,"errors":[]},{"id":"package","label":"OGraf package layout","valid":true,"errors":[]},{"id":"module","label":"Graphic module/default
+export template false Certified and exported <work>/out\pr-tests\base\workspace\child-after-edit.ograf.zip
+Some fonts may be substituted during playback.
+Bahnschrift (700 normal) — No embedded file or matching Google Font.
+validate false {"sessionId":"editor","revision":5,"validation":{"valid":true,"errors":[],"warnings":[]},"availableChecks":{"hint":"Optional checks were not run. Set dataFieldUsage=true for advisory field-reference checks; broadcastLint=true for non-gating safe-area, font-size, contrast, and optional interlaced-str
+
+live after reopening saved set {"projectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","fontSize":64}

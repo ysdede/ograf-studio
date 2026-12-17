@@ -1,0 +1,4 @@
+1 get_template_set (no projects), immediately [["Lower third","project-ff4c9d3a",["frameRate"]],["Studio bug","project-95347fd1",[]]]
+2 get_template_set (no projects), +2 s [["Lower third","project-ff4c9d3a",["frameRate"]],["Studio bug","project-95347fd1",[]]]
+3 get_template_set includeProjects [["Lower third","project-ff4c9d3a",["frameRate"]],["Studio bug","project-95347fd1",[]]]
+4 get_template_set (no projects) again [["Lower third","project-ff4c9d3a",["frameRate"]],["Studio bug","project-95347fd1",[]]]

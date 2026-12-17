@@ -1,0 +1,19 @@
+{"label":"capped-orig-base-r1","fps":31.8,"draws":6.038,"ctx":1,"copies":6.038,"busy":37.6,"gpuProc":29.3,"utilBg":41.1,"utilWin":49.2,"p95":32.1}
+{"label":"capped-orig-cdac-r1","fps":31.8,"draws":6.019,"ctx":6,"copies":0,"busy":18.7,"gpuProc":9.2,"utilBg":38.8,"utilWin":44,"p95":32.1}
+{"label":"capped-orig-b384-r1","fps":31.6,"draws":6.038,"ctx":6,"copies":0,"busy":18.1,"gpuProc":9,"utilBg":40.1,"utilWin":46.5,"p95":32.1}
+{"label":"capped-params-base-r1","fps":31.8,"draws":19.137,"ctx":1,"copies":19.137,"busy":94.7,"gpuProc":84.6,"utilBg":40.9,"utilWin":65.4,"p95":32.1}
+{"label":"capped-params-cdac-r1","fps":31.9,"draws":7.022,"ctx":7,"copies":0,"busy":22,"gpuProc":9.2,"utilBg":47.5,"utilWin":43,"p95":32.1}
+{"label":"capped-params-b384-r1","fps":31.9,"draws":7.022,"ctx":7,"copies":0,"busy":24.2,"gpuProc":9.9,"utilBg":38.8,"utilWin":43.6,"p95":32.1}
+{"label":"capped-orig-cdac-r2","fps":31.9,"draws":6.019,"ctx":6,"copies":0,"busy":17.3,"gpuProc":9.2,"utilBg":40.1,"utilWin":39.2,"p95":32.1}
+{"label":"capped-orig-b384-r2","fps":31.8,"draws":6.019,"ctx":6,"copies":0,"busy":15.6,"gpuProc":8.8,"utilBg":42.2,"utilWin":39.8,"p95":32}
+{"label":"capped-orig-base-r2","fps":32,"draws":6.037,"ctx":1,"copies":6.037,"busy":34.2,"gpuProc":27.7,"utilBg":38.7,"utilWin":50.5,"p95":32.1}
+{"label":"capped-params-cdac-r2","fps":32,"draws":7.044,"ctx":7,"copies":0,"busy":18.8,"gpuProc":9.4,"utilBg":37.9,"utilWin":41,"p95":32.1}
+{"label":"capped-params-b384-r2","fps":31.9,"draws":7.022,"ctx":7,"copies":0,"busy":17.9,"gpuProc":9.1,"utilBg":38.6,"utilWin":39.3,"p95":32.1}
+{"label":"capped-params-base-r2","fps":31.8,"draws":20.044,"ctx":1,"copies":20.044,"busy":94.1,"gpuProc":85.3,"utilBg":37.9,"utilWin":61.7,"p95":32}
+{"label":"capped-orig-b384-r3","fps":30.6,"draws":6.039,"ctx":6,"copies":0,"busy":15.6,"gpuProc":8.4,"utilBg":38.2,"utilWin":38.1,"p95":33.1}
+{"label":"capped-orig-base-r3","fps":30.5,"draws":6.02,"ctx":1,"copies":6.02,"busy":33.7,"gpuProc":26.8,"utilBg":37.1,"utilWin":43.9,"p95":33.1}
+{"label":"capped-orig-cdac-r3","fps":30.6,"draws":6.02,"ctx":6,"copies":0,"busy":14.5,"gpuProc":8,"utilBg":38.2,"utilWin":38,"p95":33.1}
+{"label":"capped-params-b384-r3","fps":32,"draws":7.022,"ctx":7,"copies":0,"busy":19.6,"gpuProc":9.7,"utilBg":38.8,"utilWin":40.7,"p95":32}
+{"label":"capped-params-base-r3","fps":31.9,"draws":21.093,"ctx":1,"copies":21.093,"busy":91.1,"gpuProc":84.7,"utilBg":37.7,"utilWin":63.4,"p95":32}
+{"label":"capped-params-cdac-r3","fps":31.9,"draws":7.022,"ctx":7,"copies":0,"busy":19.1,"gpuProc":9.3,"utilBg":37.7,"utilWin":41.2,"p95":32}
+MATRIX-DONE capped

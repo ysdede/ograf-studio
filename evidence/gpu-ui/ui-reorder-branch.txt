@@ -1,0 +1,12 @@
+start {"rev":8,"Card":["Blur","Drop shadow","Box shadow","Red edge glow","Saturation boost","Contrast lift"],"GroupMember1":["Blur","Drop shadow","Group box shadow","Group glow","Group saturation"],"GroupMember2":["Blur","Drop shadow","Group box shadow","Group glow","Group saturation"]}
+layer select Card {"ui":["Box shadow","Red edge glow","Saturation boost","Contrast lift"]}
+layer: glow up {"ui":["Red edge glow","Box shadow","Saturation boost","Contrast lift"],"model":["Blur","Drop shadow","Red edge glow","Box shadow","Saturation boost","Contrast lift"],"pass":true}
+layer: contrast up {"ui":["Red edge glow","Box shadow","Contrast lift","Saturation boost"],"model":["Blur","Drop shadow","Red edge glow","Box shadow","Contrast lift","Saturation boost"],"pass":true}
+layer: glow down (two-effect swap) {"ui":["Box shadow","Red edge glow","Contrast lift","Saturation boost"],"model":["Blur","Drop shadow","Box shadow","Red edge glow","Contrast lift","Saturation boost"],"pass":true}
+group select 2 members {"ui":["Group box shadow","Group glow","Group saturation"]}
+group stack before {"model":["Group box shadow","Group glow","Group saturation"]}
+group: glow up (swap of two) {"ui":["Group glow","Group box shadow","Group saturation"],"member1":["Group glow","Group box shadow","Group saturation"],"member2":["Group glow","Group box shadow","Group saturation"],"pass":true}
+group: saturation up (swap of two) {"ui":["Group glow","Group saturation","Group box shadow"],"member1":["Group glow","Group saturation","Group box shadow"],"member2":["Group glow","Group saturation","Group box shadow"],"pass":true}
+group: glow down (swap of two) {"ui":["Group saturation","Group glow","Group box shadow"],"member1":["Group saturation","Group glow","Group box shadow"],"member2":["Group saturation","Group glow","Group box shadow"],"pass":true}
+error text on page {"err":null}
+ALL PASS true

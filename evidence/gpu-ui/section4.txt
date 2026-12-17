@@ -1,0 +1,54 @@
+## 4. Real-GPU and UI-path re-run (#9, #10)
+
+Same real-GPU Edge setup as section 3b (headless=new, own profile, `--use-angle=d3d11 --ignore-gpu-blocklist`, default flags; Edge 159.0.4402.55, driver 596.51). One GPU browser at a time, after the shader measurement; each ref ran in its own stack (`pr-base` `7deec70`: MCP 4401, Vite 5201; `pr-set-child` `2b63840`: 4402 / 5202; `pr-reorder` `eae28a8`: 4403 / 5203). The WebGL renderer string in the browser that ran the editor (also read inside the editor tab by `ui-set-child.mjs` and `ui-reorder.mjs`) was `ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)` for all three stacks (`G4/gpucheck-945{0,1,2,3}.json`, `G4` = `E/gpu-ui/`). New scripts: `ui-lib.mjs` (CDP real mouse/keyboard), `ui-set-child.mjs`, `ui-reorder.mjs`, `reset-in-set.mjs`, `ui-explore.mjs`; existing `repro-set-child-edits.mjs`, `post-set.mjs`, `collide.mjs`, `open-set.mjs`, `reorder-probe.mjs`, `reorder-editor.mjs` were re-run unchanged.
+
+**GPU makes no difference to these logic fixes: every scripted result below is identical to sections 1 and 2** (SwiftShader runs), apart from ids and revision numbers. The `pr-set-child` branch is now `2b63840` (two commits: `c40da46` and the reset commit `2b63840`, which carries `f913017`'s change); section 1 tested `c40da46` only.
+
+### 4.1 #9 set-child (`2b63840` vs `7deec70`)
+
+Scripted re-run with `fixture-set-child-edits` (`G4/{base,branch}-{repro-set-child,post-set,collide}.txt`):
+
+| Check | `7deec70` | `2b63840` |
+|---|---|---|
+| `repro-set-child-edits.mjs` (id batch, fontSize 72, switch away and back) | FAIL, fontSize 64, set `projectId` stays the old id | PASS, fontSize 72, set `projectId` = new id |
+| `post-set.mjs` save set, reopen, read child | fontSize 64, old id | fontSize 72, new id; save, certify (dual), export valid |
+| `collide.mjs` (child id set to the other child's id) | accepted by the project, set keeps old ids | accepted, both children report the same `projectId` (no guard, as in section 1) |
+
+UI path (`ui-set-child.mjs`, real mouse and keyboard through CDP, `G4/ui-set-child-{base,branch}.{json,txt}`):
+
+- **The template settings dialog has no project id field.** "Template Settings…" opens Settings & Preferences with Output layer, composition Name, Preset, Width, Height, Frame rate, update-animation options and render modes; searching it for "id" shows nothing, and no editor code calls `setProjectMeta({ id })` (the only callers set `name`, `thumbnailFrame`, `outputLayer` and the render modes). Renaming a template changes its name only. So the id can change only through the agent path (`set_project_metadata`, `ograf_reset_project`) or by opening another document; the id change itself cannot be done by clicking.
+- What was done through the UI instead: after an agent id batch (the only way to get the id change), the font size of "Title child" was typed into the Properties panel (Layers tab, select the layer, Authored font size field), then "Studio bug" and "Lower third" were opened by clicking in the Templates panel, and the field read back.
+
+| Trial | `7deec70` | `2b63840` |
+|---|---|---|
+| A: agent id change, then fontSize 72 typed in the UI, template 2 and back | **edit lost** (UI field and model 64, project id back to the old one) | edit survived (72, new id) |
+| B: control, no id change, fontSize 80 typed in the UI, template 2 and back | survived (80) | survived (80) |
+
+`ograf_reset_project` inside the open set (f913017 case), via MCP with the set open in the editor (`ui-set-child.mjs` RESET steps, `reset-in-set.mjs`):
+- Default set (frame rate 25): on the branch the set stays open, "Studio bug" is kept, the active template stays "Lower third", the child slot is replaced in place (its `projectId` becomes the new project id, 0 layers), `settingsOverrides`, `brandKitOverrides` and `typographyOverrides` stay empty, and `ograf_undo` restores the child (original id, 5 layers, fontSize 64). On `7deec70` the set also stays and no overrides are recorded, but the set's "Lower third" keeps the old `projectId` while the live project is the new blank one (the stale-child state the PR fixes); undo restores the child there too.
+- Discriminating variant (`reset-in-set.mjs`: set default `frameRate` 50 first, so the blank project's 25 fps differs from the set default): on the branch, after the reset, `ograf_get_template_set` shows `settingsOverrides: ["frameRate"]` on the reset child (`G4/reset-in-set-branch.json`); undo clears it and restores the child; on `7deec70` no override appears (the stale row is never updated). This is a point to check with the author, not a verdict: the `historyStore.ts` path skips recording on a reset (`resetsActiveChild`), but once the child slot holds the new project, the generic `saveProjectSetTemplateEdits` (`state/projectSet.ts:500`) can derive a `frameRate` override from the difference between the blank project and the set default, and I did not find out which path wrote it or when. If "a reset records no overrides" is meant to hold when the set defaults differ from a blank project, this case does not show it.
+
+### 4.2 #10 reorder (`eae28a8` vs `7deec70`)
+
+Scripted re-run with `fixture-multi-effects`: `reorder-probe.mjs` (9 payloads) and `reorder-editor.mjs` gave the same table as section 2 (`G4/reorder-probe-{base,branch}.{json,txt}`, `G4/reorder-editor-{base,branch}.txt`): valid layer, valid group full and valid group subset accepted on both; the README duplicates and dup-group D rejected on both; dup-group A, B and C accepted on `7deec70` (silently applied or no-op with a revision bump) and rejected on the branch with "Reorder must include each supplied effect ID exactly once."; live editor: dup-group A accepted on `7deec70`, rejected on the branch; the valid group reorder accepted on both.
+
+UI path (`ui-reorder.mjs`, `G4/ui-reorder-{base,branch}.{json,txt}`): **the effects panel has no drag handle; effects are reordered with "Move up" and "Move down" buttons** (`EffectStackEditor.tsx`), so those were clicked with real mouse events and the resulting order read from both the panel and the model. All six steps pass on both builds:
+
+| Step | Result on `7deec70` and `eae28a8` |
+|---|---|
+| layer "Card": Red edge glow up | glow, box shadow, saturation, contrast (panel = model) |
+| layer: Contrast lift up | glow, shadow, contrast, saturation |
+| layer: Red edge glow down (swap of two) | shadow, glow, contrast, saturation |
+| group (Group member 1 + 2 selected): Group glow up (swap of two) | glow, box shadow, saturation; both members identical |
+| group: Group saturation up (swap of two) | glow, saturation, box shadow |
+| group: Group glow down (swap of two) | saturation, glow, box shadow |
+
+No error text appeared on the page. The UI reorder does not send repeats, so it never reaches the new check; this confirms the fix does not interfere with it.
+
+### 4.3 Verdicts
+
+- #9: the scripted and the UI-driven edit-survival checks pass on `2b63840` and fail on `7deec70` (trial A); the control passes on both. Reset in a set behaves as described, with the one open question on the discriminating variant. The settings dialog has no id field, so the originally asked UI path for the id change does not exist.
+- #10: no regression; all UI reorders (layer and group, including the two-effect swaps) still work on the branch.
+- Differences between the real-GPU runs and the earlier SwiftShader runs: none in the logic results.
+- Caveats: headless=new only; the editor tab ran on the hardware renderer but the logic tests do not use it. A whole-set export, the Template Set Settings dialog and drag-and-drop of effects (there is none) were not tested.
+

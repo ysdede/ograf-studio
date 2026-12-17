@@ -1,0 +1,32 @@
+{
+ "label": "base-uncapped",
+ "html": "<work>/out/pr-tests/shader-gpu/html/params-base.html",
+ "B": {
+  "sets": 120,
+  "probeDraws": 604,
+  "shown": 120,
+  "neverShown": 0,
+  "latencyMs": {
+   "median": 14.399999998509884,
+   "p95": 18.800000000745058,
+   "max": 23.699999999254942
+  },
+  "lastDrawnR": 139,
+  "lastSetByte": 139,
+  "firstErr": null,
+  "distinctR": 121
+ },
+ "probeAfterBHint": "[]",
+ "A": {
+  "rafSamples": 511,
+  "probeDraws": 853,
+  "distinctR": 172,
+  "lagTicks": {
+   "median": 0,
+   "p95": 0,
+   "max": 0
+  },
+  "finalCounter": 234,
+  "lastR": 234
+ }
+}

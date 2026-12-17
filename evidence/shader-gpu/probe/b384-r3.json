@@ -1,0 +1,32 @@
+{
+ "label": "b384-r3",
+ "html": "<work>/out/pr-tests/shader-gpu/html/params-b384.html",
+ "B": {
+  "sets": 120,
+  "probeDraws": 123,
+  "shown": 120,
+  "neverShown": 0,
+  "latencyMs": {
+   "median": 31.299999997019768,
+   "p95": 33.600000001490116,
+   "max": 35.600000001490116
+  },
+  "lastDrawnR": 139,
+  "lastSetByte": 139,
+  "firstErr": null,
+  "distinctR": 121
+ },
+ "probeAfterBHint": "[]",
+ "A": {
+  "rafSamples": 254,
+  "probeDraws": 254,
+  "distinctR": 182,
+  "lagTicks": {
+   "median": 0,
+   "p95": 0,
+   "max": 0
+  },
+  "finalCounter": 630,
+  "lastR": 118
+ }
+}

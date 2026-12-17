@@ -1,0 +1,15 @@
+{
+ "copies": 3,
+ "webgl2Contexts": 18,
+ "directInDom": 18,
+ "offscreenShared": 0,
+ "lostEvents": 0,
+ "restoredEvents": 0,
+ "contextsLostNow": 2,
+ "drawsPerRaf": 16,
+ "loadPlayErrors": [],
+ "consoleProblems": [
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540601860.778,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber",
+  "{\"entry\":{\"source\":\"rendering\",\"level\":\"warning\",\"text\":\"WARNING: Too many active WebGL contexts. Oldest context will be lost.\",\"timestamp\":1797540601874.727,\"lineNumber\":1,\"stackTrace\":{\"callFrames\":[{\"functionName\":\"HTMLCanvasElement.getContext\",\"scriptId\":\"3\",\"url\":\"\",\"lineNumber\":1,\"columnNumber"
+ ]
+}

@@ -1,0 +1,2 @@
+LIVE EDITOR dup-group-A ACCEPTED Applied 1 operation(s); revision 9; valid=true; warnings=0. | ["26e7","714f","d9c7"] -> ["714f","26e7","d9c7"] rev 8 -> 9
+LIVE EDITOR valid-group-full ACCEPTED Applied 1 operation(s); revision 10; valid=true; warnings=0. | ["714f","26e7","d9c7"] -> ["d9c7","26e7","714f"] rev 9 -> 10

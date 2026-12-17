@@ -1,0 +1,82 @@
+{
+ "load": 200,
+ "loadMsg": "page graphic (loaded non-realtime by the export)",
+ "directAttr": false,
+ "update": [
+  {
+   "set": 40,
+   "drawnAtResolve": 40,
+   "newDrawsAtResolve": 2,
+   "drawnAfterOneRaf": 40,
+   "status": 200,
+   "match": true,
+   "matchAfterRaf": true
+  },
+  {
+   "set": 90,
+   "drawnAtResolve": 90,
+   "newDrawsAtResolve": 3,
+   "drawnAfterOneRaf": 90,
+   "status": 200,
+   "match": true,
+   "matchAfterRaf": true
+  },
+  {
+   "set": 150,
+   "drawnAtResolve": 150,
+   "newDrawsAtResolve": 2,
+   "drawnAfterOneRaf": 150,
+   "status": 200,
+   "match": true,
+   "matchAfterRaf": true
+  },
+  {
+   "set": 210,
+   "drawnAtResolve": 210,
+   "newDrawsAtResolve": 3,
+   "drawnAfterOneRaf": 210,
+   "status": 200,
+   "match": true,
+   "matchAfterRaf": true
+  },
+  {
+   "set": 70,
+   "drawnAtResolve": 70,
+   "newDrawsAtResolve": 2,
+   "drawnAfterOneRaf": 70,
+   "status": 200,
+   "match": true,
+   "matchAfterRaf": true
+  }
+ ],
+ "goToTime": [
+  {
+   "t": 0,
+   "newDraws": 2,
+   "status": 200
+  },
+  {
+   "t": 200,
+   "newDraws": 2,
+   "status": 200
+  },
+  {
+   "t": 480,
+   "newDraws": 2,
+   "status": 200
+  },
+  {
+   "t": 960,
+   "newDraws": 4,
+   "status": 200
+  }
+ ],
+ "afterUpdateNoWait": {
+  "set": 123,
+  "drawnAtResolve": 123,
+  "newDraws": 2
+ },
+ "allMatch": true,
+ "allMatchAfterRaf": true,
+ "problems": []
+}

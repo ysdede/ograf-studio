@@ -1,0 +1,72 @@
+{
+ "reads": [
+  {
+   "read": "1 get_template_set (no projects), immediately",
+   "templates": [
+    [
+     "Lower third",
+     "project-ff4c9d3a",
+     [
+      "frameRate"
+     ]
+    ],
+    [
+     "Studio bug",
+     "project-95347fd1",
+     []
+    ]
+   ]
+  },
+  {
+   "read": "2 get_template_set (no projects), +2 s",
+   "templates": [
+    [
+     "Lower third",
+     "project-ff4c9d3a",
+     [
+      "frameRate"
+     ]
+    ],
+    [
+     "Studio bug",
+     "project-95347fd1",
+     []
+    ]
+   ]
+  },
+  {
+   "read": "3 get_template_set includeProjects",
+   "templates": [
+    [
+     "Lower third",
+     "project-ff4c9d3a",
+     [
+      "frameRate"
+     ]
+    ],
+    [
+     "Studio bug",
+     "project-95347fd1",
+     []
+    ]
+   ]
+  },
+  {
+   "read": "4 get_template_set (no projects) again",
+   "templates": [
+    [
+     "Lower third",
+     "project-ff4c9d3a",
+     [
+      "frameRate"
+     ]
+    ],
+    [
+     "Studio bug",
+     "project-95347fd1",
+     []
+    ]
+   ]
+  }
+ ]
+}

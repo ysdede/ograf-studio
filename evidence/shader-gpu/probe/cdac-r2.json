@@ -1,0 +1,32 @@
+{
+ "label": "cdac-r2",
+ "html": "<work>/out/pr-tests/shader-gpu/html/params-cdac.html",
+ "B": {
+  "sets": 120,
+  "probeDraws": 125,
+  "shown": 120,
+  "neverShown": 0,
+  "latencyMs": {
+   "median": 31.200000002980232,
+   "p95": 33.399999998509884,
+   "max": 63.80000000074506
+  },
+  "lastDrawnR": 139,
+  "lastSetByte": 139,
+  "firstErr": null,
+  "distinctR": 121
+ },
+ "probeAfterBHint": "[]",
+ "A": {
+  "rafSamples": 254,
+  "probeDraws": 254,
+  "distinctR": 221,
+  "lagTicks": {
+   "median": 0,
+   "p95": 0,
+   "max": 0
+  },
+  "finalCounter": 627,
+  "lastR": 115
+ }
+}

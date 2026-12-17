@@ -1,0 +1,32 @@
+{
+ "label": "base-r3",
+ "html": "<work>/out/pr-tests/shader-gpu/html/params-base.html",
+ "B": {
+  "sets": 120,
+  "probeDraws": 365,
+  "shown": 120,
+  "neverShown": 0,
+  "latencyMs": {
+   "median": 8.5,
+   "p95": 10.399999998509884,
+   "max": 12.099999997764826
+  },
+  "lastDrawnR": 139,
+  "lastSetByte": 139,
+  "firstErr": null,
+  "distinctR": 121
+ },
+ "probeAfterBHint": "[]",
+ "A": {
+  "rafSamples": 254,
+  "probeDraws": 906,
+  "distinctR": 256,
+  "lagTicks": {
+   "median": 0,
+   "p95": 0,
+   "max": 0
+  },
+  "finalCounter": 438,
+  "lastR": 182
+ }
+}
