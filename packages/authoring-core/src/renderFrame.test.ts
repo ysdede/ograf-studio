@@ -75,7 +75,7 @@ describe('renderCompositionFrameSvg', () => {
     expect(svg).not.toContain('<feDropShadow');
   });
 
-  it('keeps the CSS rectangle paint geometry when the box-shadow stage is bypassed', () => {
+  it('leaves the element body and any SVG paint defs untouched when the box-shadow stage is bypassed', () => {
     const project = createProject();
     const composition = project.compositions[0]!;
     const layer = createLayerOfKind('rectangle');
@@ -98,8 +98,40 @@ describe('renderCompositionFrameSvg', () => {
     updateEffect(layer, shadow.id, { enabled: false });
     composition.layers.push(layer);
     const { svg } = renderCompositionFrameSvg(project, composition.id, 0);
-    expect(svg).toContain('border-radius:20px 20px 20px 20px;');
-    expect(svg).toContain('box-shadow:none;');
+    expect(svg).not.toContain('box-shadow');
+    expect(svg).not.toContain('<foreignObject');
+    expect(svg).toContain('<path d=');
+  });
+
+  it('keeps the element body behind an enabled box-shadow and the reveal clip on a rectangle', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const layer = createLayerOfKind('rectangle');
+    if (layer.element.type !== 'rectangle') throw new Error('Expected a rectangle layer.');
+    layer.element.fill = '#17324d';
+    layer.keyframes = [
+      createLayerKeyframe(0, {
+        x: 10,
+        y: 10,
+        width: 100,
+        height: 50,
+        rotation: 0,
+        opacity: 1,
+        transformOriginX: 0.5,
+        transformOriginY: 0.5,
+      }),
+    ];
+    layer.animationTracks.clipLeft = [createLayerPropertyKeyframe(0, 0.25, { easing: 'linear' })];
+    layer.effects.stack = [];
+    addEffect(layer, 'box-shadow', { enabled: true });
+    composition.layers.push(layer);
+    const { svg } = renderCompositionFrameSvg(project, composition.id, 0);
+    const shadowAt = svg.indexOf('box-shadow:'),
+      bodyAt = svg.indexOf('fill="#17324d"');
+    expect(shadowAt).toBeGreaterThan(-1);
+    expect(bodyAt).toBeGreaterThan(shadowAt);
+    expect(svg).toMatch(/<clipPath id="reveal-[^"]+">/);
+    expect(svg).toMatch(/<g clip-path="url\(#reveal-[^)]+\)"><path d=/);
   });
 
   it('projects CSS box-shadow alpha-mask content through a nested SVG image boundary', () => {
