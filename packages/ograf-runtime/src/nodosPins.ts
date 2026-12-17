@@ -24,6 +24,15 @@ export function nodosClock(): number {
 
 /** The element name Studio's Nodos page gives its graphic; that page forwards pins itself. */
 export const NODOS_PAGE_GRAPHIC_TAG = 'ograf-nodos-graphic';
+/** Standalone (offline) exports define their graphic as `ograf-offline-*` and bind the pins with their own runtime. */
+export const NODOS_OFFLINE_GRAPHIC_PREFIX = 'ograf-offline-';
+
+/** Whether the page that hosts this element already binds the ElectroNode's pins, so the runtime must not. */
+export function hostBindsNodosPins(localName: string | undefined): boolean {
+  return (
+    localName === NODOS_PAGE_GRAPHIC_TAG || !!localName?.startsWith(NODOS_OFFLINE_GRAPHIC_PREFIX)
+  );
+}
 
 // One subscription per page, shared by every graphic and every copy of this runtime in it: ElectroNode may keep a
 // single listener, and graphics come and go (cue, take, out) while the node keeps its pins.
@@ -77,11 +86,14 @@ export function subscribeNodosPins(view: Window, subscriber: Subscriber): (() =>
       }
       Object.assign(created.latest, changed);
       Object.assign(created.latestAt, receivedAt);
-      for (const listener of created.subscribers) listener(changed, receivedAt);
+      // Each subscriber gets its own copy: one may change the nested values it is handed.
+      for (const listener of created.subscribers)
+        listener(snapshot(changed) as NodosPinValues, { ...receivedAt });
     });
   }
   hub.subscribers.add(subscriber);
-  if (Object.keys(hub.latest).length) subscriber({ ...hub.latest }, { ...hub.latestAt });
+  if (Object.keys(hub.latest).length)
+    subscriber(snapshot(hub.latest) as NodosPinValues, { ...hub.latestAt });
   const subscribers = hub.subscribers;
   return () => subscribers.delete(subscriber);
 }

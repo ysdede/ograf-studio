@@ -205,18 +205,49 @@ beforeEach(() => {
   fixture.invoke.mockImplementation(async (ctx) => fixture.handler(ctx));
 });
 
+const PIN_HUB = Symbol.for('ograf.runtime.nodosPins');
+/** Runs `body` on a page whose ElectroNode lets the test send pin values and count subscribers. */
+async function onElectroNode(
+  body: (page: {
+    send: (values: unknown) => void;
+    onData: ReturnType<typeof vi.fn>;
+    subscribers: () => number;
+  }) => Promise<void>,
+) {
+  let send: (values: unknown) => void = () => {};
+  const view = document.defaultView as unknown as Record<PropertyKey, unknown>;
+  const onData = vi.fn((listener: typeof send) => (send = listener));
+  view.nodos = { onData };
+  try {
+    await body({
+      send: (values) => send(values),
+      onData,
+      subscribers: () =>
+        (view[PIN_HUB] as { subscribers: Set<unknown> } | undefined)?.subscribers.size ?? 0,
+    });
+  } finally {
+    delete view.nodos;
+    delete view[PIN_HUB];
+  }
+}
+const loadParams = {
+  renderType: 'realtime',
+  renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+  data: {},
+} as const;
+
 describe('GraphicElement Nodos pins', () => {
-  it('takes data pins from the hosting ElectroNode, which then own those fields', async () => {
-    let send: (values: unknown) => void = () => {};
-    const view = document.defaultView as unknown as Record<PropertyKey, unknown>;
-    view.nodos = { onData: (listener: typeof send) => (send = listener) };
-    try {
+  it('takes data pins from the hosting ElectroNode, and the last writer of a field wins', async () => {
+    await onElectroNode(async ({ send }) => {
       const instance = await graphic();
       send({ label: 'from pin', URL: 'http://hub/renderer/' });
       await flush();
       expect(label(instance)).toBe('from pin');
-      await instance.updateAction({ data: { label: 'from host' }, skipAnimation: true });
-      expect(label(instance)).toBe('from pin');
+      // An operator edit through the host lands, even after a pin set the field.
+      expect(
+        await instance.updateAction({ data: { label: 'from host' }, skipAnimation: true }),
+      ).toMatchObject({ statusCode: 200 });
+      expect(label(instance)).toBe('from host');
       send({ label: 'next' });
       send({ label: 'latest' });
       await flush();
@@ -225,46 +256,97 @@ describe('GraphicElement Nodos pins', () => {
       send({ label: 'after dispose' });
       await flush();
       expect(label(instance)).toBe('latest');
-    } finally {
-      delete view.nodos;
-      delete view[Symbol.for('ograf.runtime.nodosPins')];
-    }
+    });
+  });
+
+  it('leaves pin binding to a host that binds them itself', async () => {
+    await onElectroNode(async ({ onData, subscribers }) => {
+      class Exported extends GraphicElement {
+        static descriptor = descriptor();
+      }
+      const instance = new Exported();
+      Object.defineProperty(instance, 'localName', { value: 'ograf-offline-x1y2' });
+      instance.connectedCallback();
+      await instance.load(loadParams);
+      expect(onData).not.toHaveBeenCalled();
+      expect(subscribers()).toBe(0);
+      await instance.dispose();
+    });
+  });
+
+  it('holds one subscription across overlapping loads', async () => {
+    await onElectroNode(async ({ subscribers }) => {
+      const instance = await graphic();
+      expect(subscribers()).toBe(1);
+      await Promise.all([instance.load(loadParams), instance.load(loadParams)]);
+      expect(subscribers()).toBe(1);
+      await instance.dispose();
+      expect(subscribers()).toBe(0);
+    });
+  });
+
+  it('does not subscribe when dispose runs before the load resolves', async () => {
+    await onElectroNode(async ({ subscribers }) => {
+      class Late extends GraphicElement {
+        static descriptor = descriptor();
+      }
+      const instance = new Late();
+      instance.connectedCallback();
+      const loading = instance.load(loadParams);
+      const disposing = instance.dispose();
+      await Promise.all([loading, disposing]);
+      expect(subscribers()).toBe(0);
+    });
+  });
+
+  it('drops its subscription when the element is removed from the page', async () => {
+    await onElectroNode(async ({ subscribers }) => {
+      const instance = await graphic();
+      expect(subscribers()).toBe(1);
+      (instance as unknown as { isConnected: boolean }).isConnected = false;
+      instance.disconnectedCallback();
+      await flush();
+      expect(subscribers()).toBe(0);
+    });
   });
 });
 
 describe('GraphicElement Nodos pin arrivals', () => {
-  it('stamps object pin values and keeps the values an update superseded', async () => {
-    let send: (values: unknown) => void = () => {};
-    const view = document.defaultView as unknown as Record<PropertyKey, unknown>;
-    view.nodos = { onData: (listener: typeof send) => (send = listener) };
+  it('gives Functions arrival times beside the data, not inside it', async () => {
     const compiled = descriptor();
     compiled.dataDefaults = { ...compiled.dataDefaults, settings: { amount: 1 } };
-    try {
+    await onElectroNode(async ({ send }) => {
       const instance = await graphic(compiled);
       fixture.invoke.mockClear();
-      send({ settings: { amount: 1 } });
       send({ settings: { amount: 2 } });
       send({ settings: { amount: 3 } });
+      send({ settings: { amount: 4 } });
       await flush();
       const seen = fixture.invoke.mock.calls
         .map(([ctx]) => ctx)
-        .filter((ctx) => ctx.event.type === 'data')
-        .map(
-          (ctx) =>
-            ctx.data.settings as {
-              amount: number;
-              __nodos: { at: number; prior: { at: number; value: { amount: number } }[] };
-            },
-        );
-      expect(seen.at(-1)!.amount).toBe(3);
-      const all = seen.flatMap((s) => [...s.__nodos.prior.map((p) => p.value.amount), s.amount]);
-      expect(all).toEqual([1, 2, 3]);
-      for (const s of seen) expect(s.__nodos.at).toBeGreaterThan(1e12);
+        .filter((ctx) => ctx.event.type === 'data');
+      for (const ctx of seen) expect(ctx.data.settings).not.toHaveProperty('__nodos');
+      const last = seen.at(-1)!;
+      expect(last.data.settings).toEqual({ amount: 4 });
+      const arrivals = (
+        last as unknown as {
+          nodosArrivals: Record<
+            string,
+            { at: number; prior: { at: number; value: { amount: number } }[] }
+          >;
+        }
+      ).nodosArrivals;
+      expect(arrivals.settings!.at).toBeGreaterThan(1e12);
+      const all = seen.flatMap((ctx) => {
+        const a = (ctx as unknown as { nodosArrivals: typeof arrivals }).nodosArrivals.settings!;
+        return [
+          ...a.prior.map((p) => p.value.amount),
+          (ctx.data.settings as { amount: number }).amount,
+        ];
+      });
+      expect(all).toEqual([2, 3, 4]);
       await instance.dispose();
-    } finally {
-      delete view.nodos;
-      delete view[Symbol.for('ograf.runtime.nodosPins')];
-    }
+    });
   });
 });
 
