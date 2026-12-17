@@ -13,7 +13,6 @@ import { textClipPadding } from './textClipMargins';
 import { renderTextAnimationAtFrame } from './textAnimationRendering';
 import { renderChartAnimationAtFrame } from './chartRendering';
 import {
-  DIRECT_SHADER_ATTRIBUTE,
   mountShader,
   disposeShader,
   renderShaderAtTime,
@@ -21,6 +20,7 @@ import {
   setShaderTextTint,
   updateShaderParameters,
 } from './shaderRendering';
+import { shaderLoopRunning, shaderUpdatesCoalesce } from './shaderRendering';
 
 interface RenderOptions {
   shaderBackingSize?: { width: number; height: number };
@@ -68,11 +68,8 @@ interface MountedPaint {
   completed: number;
   busy: boolean;
   disposed: boolean;
-  /** A realtime graphic: data updates mark the paint dirty and the animation tick draws it (see requestUpdatedFrame). */
-  coalesce: boolean;
   dirty: boolean;
   flushHandle: number;
-  lastTickAt: number;
   error?: Error;
   waiters: Array<{ revision: number; resolve: () => void }>;
 }
@@ -417,13 +414,8 @@ export function mountShaderPaintContent(
     completed: -1,
     busy: false,
     disposed: false,
-    coalesce:
-      (container.getRootNode?.() as ShadowRoot | undefined)?.host?.hasAttribute?.(
-        DIRECT_SHADER_ATTRIBUTE,
-      ) === true,
     dirty: false,
     flushHandle: 0,
-    lastTickAt: Number.NEGATIVE_INFINITY,
     waiters: [],
   };
   mountedPaints.set(container, mounted);
@@ -471,29 +463,28 @@ export function updateShaderPaintContent(
 /**
  * A realtime graphic updates its data and runs its Function many times a frame, and its shader animation already draws
  * every frame, so a data update only marks the paint dirty and one draw per frame follows. The flush draws only when
- * the animation tick is not running (a static shader, or a loop slower than the display); a running tick draws the
- * current parameters itself, at most one frame later. Measured on Tracking QA: the AR layer drew twice per frame.
+ * the content loop is not running (a static shader, or a loop that has stopped); a running loop draws the current
+ * parameters itself, at most one frame later. Measured on Tracking QA: the AR layer drew twice per frame. A non-realtime
+ * graphic never coalesces, and the mode is read on each update, not when the paint is mounted.
  */
-const TICK_ALIVE_MS = 40;
-const clock = () => globalThis.performance?.now?.() ?? Date.now();
-function requestCurrentFrame(mounted: MountedPaint): void {
-  requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
-}
+const graphicHost = (container: HTMLElement) =>
+  (container.getRootNode?.() as ShadowRoot | undefined)?.host;
 function requestUpdatedFrame(mounted: MountedPaint): void {
-  if (!mounted.coalesce) return requestCurrentFrame(mounted);
+  if (!shaderUpdatesCoalesce(graphicHost(mounted.container)))
+    return requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
   mounted.dirty = true;
   if (mounted.flushHandle) return;
   const view = mounted.container.ownerDocument.defaultView ?? globalThis;
   if (typeof view.requestAnimationFrame !== 'function') {
     mounted.dirty = false;
-    return requestCurrentFrame(mounted);
+    return requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
   }
   mounted.flushHandle = view.requestAnimationFrame(() => {
     mounted.flushHandle = 0;
     if (!mounted.dirty || mounted.disposed) return;
     mounted.dirty = false;
-    if (clock() - mounted.lastTickAt < TICK_ALIVE_MS) return;
-    requestCurrentFrame(mounted);
+    if (shaderLoopRunning(graphicHost(mounted.container))) return;
+    requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
   });
 }
 
@@ -505,7 +496,6 @@ export function renderShaderPaintAtTime(
 ): boolean {
   const mounted = mountedPaints.get(container);
   if (!mounted) return false;
-  mounted.lastTickAt = clock();
   mounted.dirty = false;
   requestFrame(mounted, elapsedMs, baseElapsedMs, baseSequenceFrame);
   return true;
