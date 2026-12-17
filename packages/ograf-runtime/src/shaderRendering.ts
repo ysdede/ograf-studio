@@ -27,12 +27,38 @@ const sharedContexts = new WeakMap<object, SharedContext>();
  * with more shader layers than this keep the shared context, which spares the browser's context limit.
  */
 const MAX_DIRECT_CONTEXTS = 8;
+/**
+ * Chrome keeps about 16 WebGL contexts per page and drops the oldest beyond that. The per-graphic cap above cannot see
+ * a second graphic, an editor stage or the shared contexts, so direct contexts also share one page-wide budget and
+ * leave headroom for those.
+ */
+const MAX_DIRECT_PAGE_CONTEXTS = 12;
 const directContexts = new WeakMap<object, number>();
+let directPageContexts = 0;
 /** Set by GraphicElement on a realtime load; read from the graphic that owns the shadow root. */
 export const DIRECT_SHADER_ATTRIBUTE = 'data-ograf-direct-shaders';
 function prefersDirectContexts(scope: object): boolean {
-  const host = (scope as { host?: { hasAttribute?: (name: string) => boolean } }).host;
-  return host?.hasAttribute?.(DIRECT_SHADER_ATTRIBUTE) === true;
+  return shaderUpdatesCoalesce((scope as { host?: object }).host);
+}
+/**
+ * Whether a realtime graphic owns this host. Read whenever an update arrives, not when a renderer is created: a graphic
+ * is realtime until a load says otherwise, and its shader layers are created before that load.
+ */
+export function shaderUpdatesCoalesce(host: object | null | undefined): boolean {
+  return (
+    (host as { hasAttribute?: (name: string) => boolean } | null | undefined)?.hasAttribute?.(
+      DIRECT_SHADER_ATTRIBUTE,
+    ) === true
+  );
+}
+const loopProbes = new WeakMap<object, () => boolean>();
+/** The graphic registers whether its content loop is running; that loop draws every shader layer each frame. */
+export function setShaderLoopProbe(host: object, probe: (() => boolean) | null): void {
+  if (probe) loopProbes.set(host, probe);
+  else loopProbes.delete(host);
+}
+export function shaderLoopRunning(host: object | null | undefined): boolean {
+  return host ? loopProbes.get(host)?.() === true : false;
 }
 
 /** Counts only contexts owned by this runtime; other libraries may use additional contexts. */
@@ -234,7 +260,7 @@ export class ShaderContextLostError extends Error {
 
 export interface ShaderRenderer {
   render(elapsedMs: number): void;
-  /** The animation loop's draw: like render, and tells a coalescing renderer that the loop is running. */
+  /** The animation loop's draw. */
   tick(elapsedMs: number): void;
   updateParameters(element: ShaderPaint): void;
   setCoverage(source: TexImageSource | null): void;
@@ -283,7 +309,8 @@ export function createShaderRenderer(
   const directSlot =
     !!scope &&
     prefersDirectContexts(scope) &&
-    (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS;
+    (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS &&
+    directPageContexts < MAX_DIRECT_PAGE_CONTEXTS;
   let pool = scope && !directSlot ? sharedContexts.get(scope) : undefined;
   if (scope && !directSlot && !pool) {
     const surface = canvas.ownerDocument.createElement('canvas');
@@ -307,7 +334,10 @@ export function createShaderRenderer(
   if (!gl)
     throw new Error('Shader backgrounds require WebGL 2, which is unavailable in this renderer.');
   if (pool) pool.users += 1;
-  else if (directSlot && scope) directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
+  else if (directSlot && scope) {
+    directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
+    directPageContexts += 1;
+  }
 
   // Keep the extension obtained while the context is live; getExtension can return null during loss.
   const loseContextExtension = gl.getExtension('WEBGL_lose_context');
@@ -776,31 +806,25 @@ export function createShaderRenderer(
     // successful frame usable and can be corrected without replacing its WebGL context.
     currentElement = nextElement;
     parameterValues = nextValues;
-    if (coalesceUpdates) scheduleFlush();
+    if (coalesceUpdates()) scheduleFlush();
     else render(elapsedMs);
   };
 
   // A realtime graphic's data and tick updates arrive faster than the display refreshes, and its shader animation
   // already draws every frame, so a parameter change only marks the layer dirty and one draw per frame follows.
-  // (Measured on Tracking QA: 270 draws per second, 178 of them at 1080p, for 60 frames.)
-  const coalesceUpdates = !!scope && prefersDirectContexts(scope);
+  // (Measured on Tracking QA: 270 draws per second, 178 of them at 1080p, for 60 frames.) A non-realtime graphic
+  // never coalesces: its update returns when the pixels are drawn. The mode is read on each update.
+  const coalesceUpdates = () => !!scope && prefersDirectContexts(scope);
   let dirty = false;
   let flushHandle = 0;
   const flushView = canvas.ownerDocument.defaultView ?? globalThis;
-  const now = () => globalThis.performance?.now?.() ?? Date.now();
-  // Set by the animation loop's own draws only: an update's flush does not count, or a static shader that gets updates in
-  // consecutive frames would skip every flush after the first and show stale parameters.
-  let lastTickAt = Number.NEGATIVE_INFINITY;
-  const tick = (timestampMs: number) => {
-    lastTickAt = now();
-    render(timestampMs);
-  };
+  const tick = (timestampMs: number) => render(timestampMs);
   const flush = () => {
     flushHandle = 0;
     if (!dirty || disposed) return;
-    // A running animation loop drew a frame ago and its next draw carries these parameters; draw here only when
-    // nothing else would (a static shader, or a loop slower than 25 Hz).
-    if (now() - lastTickAt < 40) return;
+    // A running content loop draws every shader layer on its next frame with these parameters; draw here only when
+    // nothing else would (a static shader, or a loop that has stopped).
+    if (shaderLoopRunning((scope as { host?: object } | null)?.host)) return;
     try {
       render(elapsedMs);
     } catch (cause) {
@@ -896,8 +920,10 @@ export function createShaderRenderer(
       loseContextExtension?.loseContext();
       if (scope && pool) sharedContexts.delete(scope);
     }
-    if (!pool && directSlot && scope)
+    if (!pool && directSlot && scope) {
       directContexts.set(scope, Math.max(0, (directContexts.get(scope) ?? 1) - 1));
+      directPageContexts = Math.max(0, directPageContexts - 1);
+    }
     canvas.width = 1;
     canvas.height = 1;
   };
