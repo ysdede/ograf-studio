@@ -1824,9 +1824,9 @@ describe('OGraf MCP authoring host', () => {
         'ograf_export_package',
       ]),
     );
-    // Fork: upstream's budget is 68_500; the fork's schema additions (fontVariantNumeric,
-    // effect blur/spread token paths) add about 20 bytes. Each upstream PR must still fit 68_500.
-    expect(providerToolWireBytes(records)).toBeLessThanOrEqual(68_600);
+    // Fork: upstream's budget is 68_500. The fork's Logic Function `validate` flag (feat/logic-function-reject)
+    // adds 28 bytes. An upstream PR of that feature must fit 68_500 on its own.
+    expect(providerToolWireBytes(records)).toBeLessThanOrEqual(68_530);
   });
 
   it('requires and preserves the original user prompt when creating a template through MCP', async () => {
