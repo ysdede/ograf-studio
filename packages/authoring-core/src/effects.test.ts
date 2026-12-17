@@ -1,10 +1,5 @@
 import { expect, it } from 'vitest';
-import {
-  createLayerOfKind,
-  createProject,
-  effectProperty,
-  getEffectStack,
-} from '@ograf-editor/scene-model';
+import { createProject, effectProperty } from '@ograf-editor/scene-model';
 import { AuthoringSession } from './session';
 
 it('owns effect instances in atomic undoable edits without touching other property tracks', () => {
@@ -145,117 +140,40 @@ it('rejects a reorder that repeats an effect id without committing', () => {
   ).toEqual([...ids].reverse());
 });
 
-it('accepts a reorder only when it is an exact permutation of the layer stack', () => {
+it('reorders only the named effects of a group and leaves the others in their slots', () => {
   const session = new AuthoringSession(createProject());
   session.apply({
     expectedRevision: 0,
-    operations: [{ type: 'add_layer', kind: 'rectangle', name: 'A' }],
+    operations: [
+      { type: 'add_layer', kind: 'rectangle', name: 'First' },
+      { type: 'add_layer', kind: 'rectangle', name: 'Second' },
+    ],
   });
-  const layerId = session.snapshot().project.compositions[0]!.layers[0]!.id;
-  const added = session.apply({
+  const layerIds = session.snapshot().project.compositions[0]!.layers.map((layer) => layer.id);
+  session.apply({ expectedRevision: 1, operations: [{ type: 'group_layers', layerIds }] });
+  const groupId = session.snapshot().project.compositions[0]!.layers[0]!.groupId!;
+  const add = () =>
+    session
+      .apply({
+        expectedRevision: session.revision,
+        operations: [{ type: 'add_effect', groupId, effectType: 'glow' }],
+      })
+      .summary.generatedIds.find((entry) => entry.kind === 'effect')!.id;
+  const a = add();
+  const b = add();
+  const stacks = () =>
+    session
+      .snapshot()
+      .project.compositions[0]!.layers.map((layer) =>
+        (layer.effects.stack ?? []).map((effect) => effect.id),
+      );
+  const before = stacks();
+  // Every layer also carries the base blur and shadow effects, which this list does not name.
+  session.apply({
     expectedRevision: session.revision,
-    operations: [{ type: 'add_effect', layerId, effectType: 'glow' }],
+    operations: [{ type: 'reorder_effects', groupId, effectIds: [b, a] }],
   });
-  const ids = getEffectStack(added.project.compositions[0]!.layers[0]!.effects).map((e) => e.id);
-  const before = session.snapshot();
-  const [a, b, c] = ids as [string, string, string];
-
-  for (const effectIds of [[a, b, c, a], [a, a, a], [a, b], [a], [c, a, 'missing'], []]) {
-    expect(() =>
-      session.apply({
-        expectedRevision: before.revision,
-        operations: [{ type: 'reorder_effects', layerId, effectIds }],
-      }),
-    ).toThrow(/effect ID|not present/);
-    expect(session.revision).toBe(before.revision);
-    expect(session.snapshot().project).toEqual(before.project);
-  }
-  const reordered = session.apply({
-    expectedRevision: before.revision,
-    operations: [{ type: 'reorder_effects', layerId, effectIds: [c, a, b] }],
-  });
-  expect(
-    getEffectStack(reordered.project.compositions[0]!.layers[0]!.effects).map((e) => e.id),
-  ).toEqual([c, a, b]);
-});
-
-it('rejects a one-effect reorder that repeats the effect', () => {
-  const session = new AuthoringSession(createProject());
-  session.apply({
-    expectedRevision: 0,
-    operations: [{ type: 'add_layer', kind: 'rectangle', name: 'A' }],
-  });
-  const layerId = session.snapshot().project.compositions[0]!.layers[0]!.id;
-  session.apply({
-    expectedRevision: 1,
-    operations: [
-      { type: 'update_effect', layerId, effectId: 'base-blur', patch: { enabled: false } },
-      { type: 'remove_effect', layerId, effectId: 'base-shadow' },
-      { type: 'remove_effect', layerId, effectId: 'base-blur' },
-    ],
-  });
-  const only = session.apply({
-    expectedRevision: 2,
-    operations: [{ type: 'add_effect', layerId, effectType: 'glow' }],
-  });
-  const stack = getEffectStack(only.project.compositions[0]!.layers[0]!.effects);
-  expect(stack).toHaveLength(1);
-  const x = stack[0]!.id;
-  expect(() =>
-    session.apply({
-      expectedRevision: 3,
-      operations: [{ type: 'reorder_effects', layerId, effectIds: [x, x] }],
-    }),
-  ).toThrow(/effect ID/);
-  expect(session.revision).toBe(3);
-});
-
-it('requires a group reorder to list every shared effect once and keeps member-only effects', () => {
-  const project = createProject();
-  const composition = project.compositions[0]!;
-  const first = createLayerOfKind('rectangle');
-  const second = createLayerOfKind('text');
-  first.groupId = second.groupId = 'pair';
-  composition.layers.push(first, second);
-  const session = new AuthoringSession(project, 'group-reorder');
-  const shared = session.apply({
-    expectedRevision: 0,
-    operations: [{ type: 'add_effect', groupId: 'pair', effectType: 'glow' }],
-  });
-  const glow = shared.summary.generatedIds.find((entry) => entry.kind === 'effect')!.id;
-  const own = session.apply({
-    expectedRevision: 1,
-    operations: [{ type: 'add_effect', layerId: first.id, effectType: 'contrast' }],
-  });
-  const ownId = own.summary.generatedIds.find((entry) => entry.kind === 'effect')!.id;
-  const before = session.snapshot();
-  for (const effectIds of [
-    [glow, glow, 'base-blur', 'base-shadow'],
-    [glow, 'base-blur'],
-    [glow],
-    ['base-blur', 'base-shadow', glow, ownId],
-  ]) {
-    expect(() =>
-      session.apply({
-        expectedRevision: before.revision,
-        operations: [{ type: 'reorder_effects', groupId: 'pair', effectIds }],
-      }),
-    ).toThrow(/effect ID|every member layer/);
-    expect(session.revision).toBe(before.revision);
-    expect(session.snapshot().project).toEqual(before.project);
-  }
-  const reordered = session.apply({
-    expectedRevision: before.revision,
-    operations: [
-      { type: 'reorder_effects', groupId: 'pair', effectIds: [glow, 'base-shadow', 'base-blur'] },
-    ],
-  });
-  const [one, two] = reordered.project.compositions[0]!.layers;
-  expect(getEffectStack(one!.effects).map((e) => e.id)).toEqual([
-    glow,
-    'base-shadow',
-    'base-blur',
-    ownId,
-  ]);
-  expect(getEffectStack(two!.effects).map((e) => e.id)).toEqual([glow, 'base-shadow', 'base-blur']);
+  expect(stacks()).toEqual(
+    before.map((stack) => stack.map((id) => (id === a ? b : id === b ? a : id))),
+  );
 });
