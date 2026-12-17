@@ -66,6 +66,11 @@ import {
   shaderAnimationValueErrors,
   resetLayerPropertyAnimation,
   syncResetShaderParameterDefault,
+  MAP_SLOT_STARTERS,
+  materializeMapSlot,
+  removeMapSlot,
+  updateMapSlot,
+  type MapSlotOptions,
 } from '@ograf-editor/scene-model';
 import {
   applyPathEdit,
@@ -1612,6 +1617,41 @@ export function applyAuthoringOperations(
         } else delete composition.functions;
         break;
       }
+      case 'add_map_slot': {
+        const { type: _type, compositionId: _composition, starter, ...given } = operation;
+        const base = starter
+          ? MAP_SLOT_STARTERS.find((candidate) => candidate.id === starter)
+          : undefined;
+        if (starter && !base)
+          throw new Error(
+            `Unknown map slot starter "${starter}". Starters: ${MAP_SLOT_STARTERS.map((entry) => entry.id).join(', ')}.`,
+          );
+        const options = {
+          ...(base ? { ...structuredClone(base.options), name: 'Map' } : {}),
+          ...given,
+        } as MapSlotOptions;
+        if (!options.box)
+          throw new Error('add_map_slot needs a starter or a box [x, y, width, height].');
+        const made = materializeMapSlot(composition, options);
+        // Its geometry Function makes the template real-time only (filled by updateAction).
+        project.supportsRealTime = true;
+        project.supportsNonRealTime = false;
+        summary.generatedIds.push({ operationIndex, kind: 'map-slot', id: made.slotId });
+        for (const id of Object.values(made.layers))
+          if (id) {
+            summary.generatedIds.push({ operationIndex, kind: 'layer', id });
+            summary.affectedLayerIds.push(id);
+          }
+        for (const id of Object.values(made.fields))
+          summary.generatedIds.push({ operationIndex, kind: 'field', id });
+        break;
+      }
+      case 'update_map_slot':
+        updateMapSlot(composition, operation.slotId);
+        break;
+      case 'remove_map_slot':
+        removeMapSlot(composition, operation.slotId);
+        break;
       case 'remove_renderer_plugin': {
         const referenceErrors = validateRendererPluginReference(operation.reference);
         if (referenceErrors.length) throw new Error(referenceErrors.join(' '));

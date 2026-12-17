@@ -204,7 +204,10 @@ import {
   materializeCountdown,
   materializeScoreboard,
   materializeTicker,
+  materializeMapSlot,
   materializeRepeater,
+  removeMapSlot,
+  updateMapSlot,
   instantiateComponentDefinition,
   refreshComponentInstances,
   normalizeLayerEffects,
@@ -266,6 +269,8 @@ import {
   type NewLayerKind,
   type MaterializedLowerThird,
   type MaterializedBroadcastRecipe,
+  type MaterializedMapSlot,
+  type MapSlotOptions,
   type MaterializedRepeater,
   type AppliedStylePack,
   type StylePackId,
@@ -476,6 +481,9 @@ interface ProjectActions {
   addScoreboard: () => MaterializedBroadcastRecipe;
   addClock: () => MaterializedBroadcastRecipe;
   addCountdown: () => MaterializedBroadcastRecipe;
+  addMapSlot: (options: MapSlotOptions) => MaterializedMapSlot;
+  updateMapSlot: (slotId: string) => void;
+  removeMapSlot: (slotId: string) => void;
   addRepeater: (
     layerIds: string[],
     count?: number,
@@ -2511,6 +2519,31 @@ export const useProjectStore = create<ProjectStore>()(
       addCountdown: () => {
         return addFreshRecipe('sports', materializeCountdown);
       },
+
+      addMapSlot: (options) => {
+        let result!: MaterializedMapSlot;
+        set((state) => {
+          result = materializeMapSlot(
+            getActiveComposition(state.project, state.activeCompositionId),
+            options,
+          );
+          // A geometry Function makes the template real-time only, like any other Function.
+          enforceMediaRuntimeProfile(state.project);
+        });
+        return result;
+      },
+
+      updateMapSlot: (slotId) =>
+        set((state) => {
+          updateMapSlot(getActiveComposition(state.project, state.activeCompositionId), slotId);
+          enforceMediaRuntimeProfile(state.project);
+        }),
+
+      removeMapSlot: (slotId) =>
+        set((state) => {
+          removeMapSlot(getActiveComposition(state.project, state.activeCompositionId), slotId);
+          enforceMediaRuntimeProfile(state.project);
+        }),
 
       addRepeater: (layerIds, count = 3, direction = 'horizontal', gap = 24) => {
         if (layerIds.length === 0 || count < 2) return null;

@@ -1795,6 +1795,7 @@ describe('OGraf MCP authoring host', () => {
       'ograf_certify_project',
       'ograf_save_project',
       'ograf_export_package',
+      'ograf_map_server',
       'ograf_export_video',
       'ograf_get_template_set',
       'ograf_update_template_set',
@@ -1824,9 +1825,7 @@ describe('OGraf MCP authoring host', () => {
         'ograf_export_package',
       ]),
     );
-    // Fork: upstream's budget is 68_500; the fork's schema additions (fontVariantNumeric,
-    // effect blur/spread token paths) add about 20 bytes. Each upstream PR must still fit 68_500.
-    expect(providerToolWireBytes(records)).toBeLessThanOrEqual(68_600);
+    expect(providerToolWireBytes(records)).toBeLessThanOrEqual(71_500);
   });
 
   it('requires and preserves the original user prompt when creating a template through MCP', async () => {

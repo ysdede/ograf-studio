@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "broadcast-map/fill-response.v1.schema.json",
+  "title": "POST /v1/ograf/fill response (v1)",
+  "description": "data holds every field the slot declares, ready for updateAction: unused pool entries are off with empty text, unused picture fields are empty strings.",
+  "type": "object",
+  "required": ["contract", "id", "slot", "data", "camera", "attribution", "warnings", "prepared", "links"],
+  "additionalProperties": false,
+  "properties": {
+    "contract": { "const": "x-broadcast-map/1" },
+    "id": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "Content address of this fill; GET /v1/ograf/fills/{id} replays it." },
+    "template": { "type": "string" },
+    "slot": { "type": "string" },
+    "data": { "type": "object", "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "number" }] } },
+    "camera": {
+      "type": "object",
+      "required": ["base", "picture", "origin", "focus", "projection"],
+      "additionalProperties": false,
+      "properties": {
+        "projection": { "const": "EPSG:3857 512px" },
+        "base": { "$ref": "#/$defs/camera" },
+        "wide": { "$ref": "#/$defs/camera" },
+        "scaleRatio": { "type": "number" },
+        "picture": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "Picture size in px (box x overscan, dpr 1)." },
+        "origin": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "Canvas px of the picture's top-left corner." },
+        "focus": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "Canvas px of the focus (same in base and wide)." }
+      }
+    },
+    "attribution": { "type": "string" },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "prepared": { "type": "boolean", "description": "true when every picture was rendered before the answer." },
+    "links": { "type": "object", "additionalProperties": { "type": "string" } }
+  },
+  "$defs": {
+    "camera": {
+      "type": "object", "required": ["center", "zoom"], "additionalProperties": false,
+      "properties": { "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "zoom": { "type": "number" } }
+    }
+  }
+}

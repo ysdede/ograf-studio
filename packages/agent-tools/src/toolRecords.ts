@@ -35,6 +35,8 @@ import {
   type AuthoringOperation,
 } from '@ograf-editor/authoring-core';
 import {
+  assembleManifest,
+  compileDescriptor,
   buildExportArtifactsWithRuntime,
   buildOfflinePreviewHtml,
   resolveExportFonts,
@@ -602,6 +604,17 @@ function consolidateOperationTools(
   filtered.splice(insertAt, 0, consolidated);
   return filtered;
 }
+
+import {
+  callMapServer,
+  configuredMapServer,
+  MAP_TEMPLATE_ID,
+  mapFillCaptureData,
+  mapFocus,
+  mapSlotOf,
+  mapSlotStarterSummaries,
+  streetAreas,
+} from './mapServerClient';
 
 const readOnly = {
   readOnlyHint: true,
@@ -3425,6 +3438,17 @@ export function createOGrafToolRecords(
             export:
               'Version1 supports standalone realtime only. set_logic_functions sets supportsRealTime:true/supportsNonRealTime:false. Coordinated and non-realtime export reject Functions explicitly instead of omitting behavior.',
           },
+          mapSlots: {
+            operations: ['add_map_slot', 'update_map_slot', 'remove_map_slot'],
+            tool: 'ograf_map_server action=starters|looks|coverage|validate|fill|register',
+            guide: 'ograf-authoring skill reference map-templates.md',
+            contract: 'x-broadcast-map v1, declared in the hidden object field mapSlot',
+            starters:
+              'add_map_slot starter=<id> (ograf_map_server action=starters); other keys override the starter',
+            update:
+              'After moving or resizing the map, plate or pins, run update_map_slot so the declaration follows the layers.',
+            export: 'The slot geometry Function makes the template real-time only.',
+          },
           gradient:
             'Gradient fields bind the complete rectangle/ellipse/path/pattern fill. Color fields bind fill.stops[N].color for existing zero-based stops, preserving transparency and offsets. strokeColor and dropShadowColor accept colors. Runtime updateAction recolors without restarting motion.',
           brandDefaults:
@@ -5932,6 +5956,145 @@ export function createOGrafToolRecords(
             : {}),
         },
         `Certified and exported ${target}${fontWarningSummary(fontWarnings)}`,
+      );
+    },
+  );
+
+  server.registerTool(
+    'ograf_map_server',
+    {
+      title: 'Broadcast map server: starters, looks, fill, register',
+      description:
+        'Map templates (ograf-authoring skill reference map-templates.md). starters: add_map_slot starters. looks/coverage: live from the host\'s map server. validate: checks the slot block. fill: fills the current project\'s slot for a place ("lat, lon" accepted) without registering; pass captureData to ograf_capture dataOverrides; ringLabels sets the label text per ring (null keeps the slot format). register: certifies and registers the template (confirm:true). The host sets the server and its token; never pass a token.',
+      inputSchema: {
+        action: z.enum(['starters', 'looks', 'coverage', 'validate', 'fill', 'register']),
+        sessionId: z.string().default('editor'),
+        slotId: z.string().min(1).optional(),
+        place: z.string().min(1).max(200).optional(),
+        extentKm: z.number().positive().max(40000).optional(),
+        rings: z.array(z.number().positive()).max(8).optional(),
+        ringLabels: z.array(z.string().max(60).nullable()).max(8).optional(),
+        look: z.string().min(1).max(128).optional(),
+        labels: z.array(z.string().min(1).max(200)).max(64).optional(),
+        autoLabels: z.number().int().min(0).max(64).optional(),
+        motion: z.enum(['none', 'push-in']).optional(),
+        lang: z.string().min(2).max(16).optional(),
+        templateId: z.string().regex(MAP_TEMPLATE_ID).optional(),
+        expectedTemplateRevision: z.number().int().nonnegative().optional(),
+        confirm: z.literal(true).optional(),
+      },
+      annotations: { ...mutation, destructiveHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      const server = configuredMapServer();
+      if (args.action === 'starters')
+        return textResult({ starters: mapSlotStarterSummaries() }, 'Map slot starters');
+      if (args.action === 'looks') {
+        const body = await callMapServer<{ looks?: Array<Record<string, unknown>> }>('/v1/looks');
+        // A look that fixes its own window projection cannot fill a slot.
+        const looks = (body.looks ?? [])
+          .filter((look) => !look.view)
+          .map((look) => ({
+            id: look.id,
+            ...(look.title ? { title: look.title } : {}),
+            renderer: (look.fields as { renderer?: string } | undefined)?.renderer ?? 'street',
+          }));
+        return textResult({ server, looks }, `${looks.length} looks on ${server}`);
+      }
+      if (args.action === 'coverage') {
+        const body = await callMapServer<Parameters<typeof streetAreas>[0]>('/v1/collections');
+        return textResult(
+          { server, streetTiles: streetAreas(body), naturalEarth: 'world' },
+          'Street tile coverage',
+        );
+      }
+      const snapshot = templateDeliverySnapshot(
+        workspace,
+        args.sessionId,
+        args.expectedTemplateRevision,
+      );
+      const composition = mainComposition(snapshot.project);
+      const manifest = () =>
+        assembleManifest(snapshot.project, composition, compileDescriptor(composition));
+      if (args.action === 'validate') {
+        const result = await callMapServer<Record<string, unknown>>('/v1/ograf/validate-slot', {
+          json: manifest(),
+        });
+        return textResult(
+          { server, ...result },
+          result.ok ? 'Slot block valid' : 'Slot block invalid',
+        );
+      }
+      if (args.action === 'fill') {
+        if (!args.place) throw new Error('fill needs place: a town, city, country or "lat, lon".');
+        const slot = mapSlotOf(composition, args.slotId);
+        const intent = {
+          focus: mapFocus(args.place),
+          ...(args.extentKm ? { extentKm: args.extentKm } : {}),
+          ...(args.rings ? { rings: args.rings } : {}),
+          ...(args.ringLabels ? { ringLabels: args.ringLabels } : {}),
+          ...(args.look ? { look: args.look } : {}),
+          ...(args.labels ? { labels: args.labels } : {}),
+          ...(args.autoLabels !== undefined
+            ? { autoLabels: args.autoLabels }
+            : slot.labels && !args.labels
+              ? { autoLabels: slot.labels.pool }
+              : {}),
+          motion: args.motion ?? (slot.layers?.wide ? 'push-in' : 'none'),
+          ...(args.lang ? { lang: args.lang } : {}),
+        };
+        const fill = await callMapServer<{
+          id: string;
+          data: Record<string, string | number>;
+          warnings?: string[];
+          prepared: boolean;
+        }>('/v1/ograf/fill', {
+          json: { manifest: manifest(), slot: slot.id, prepare: true, intent },
+        });
+        return textResult(
+          {
+            server,
+            slotId: slot.id,
+            fillId: fill.id,
+            prepared: fill.prepared,
+            warnings: fill.warnings ?? [],
+            data: fill.data,
+            captureData: mapFillCaptureData(composition, slot.id, fill.data, fill.prepared),
+          },
+          fill.prepared ? `Filled ${slot.id} for ${args.place}` : 'Pictures were not prepared',
+        );
+      }
+      if (!args.templateId) throw new Error('register needs templateId (a-z, 0-9, ".", "_", "-").');
+      if (args.confirm !== true) throw new Error('register needs confirm: true.');
+      mapSlotOf(composition, args.slotId);
+      const { artifacts, certification } = await certifiedArtifacts(
+        snapshot.project,
+        bridge,
+        args.sessionId,
+        'realtime',
+        true,
+      );
+      const zip = new JSZip();
+      zip.file(artifacts.manifestFileName, JSON.stringify(artifacts.manifest, null, 2));
+      zip.file('main.js', artifacts.mainJs);
+      for (const resource of artifacts.resources)
+        zip.file(resource.path, resource.data, { base64: resource.base64 });
+      const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+      const registered = await callMapServer<Record<string, unknown>>(
+        `/v1/ograf/templates/${args.templateId}`,
+        { method: 'PUT', zip: bytes },
+      );
+      return textResult(
+        {
+          server,
+          templateId: args.templateId,
+          certification,
+          sha256: sha256Hex(bytes),
+          bytes: bytes.byteLength,
+          registered,
+          desk: `${server}/desk`,
+        },
+        `Registered ${args.templateId} on ${server}`,
       );
     },
   );

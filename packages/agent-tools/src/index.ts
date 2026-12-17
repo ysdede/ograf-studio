@@ -9,3 +9,4 @@ export * from './mergedOperations';
 export * from './generatedInAppPrompt';
 export * from './resultPaging';
 export * from './ografSetup';
+export * from './mapServerClient';

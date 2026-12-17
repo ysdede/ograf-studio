@@ -118,4 +118,14 @@ export default defineConfig({
   // Export embeds the runtime distribution as raw source. Rebuild it whenever its source changes
   // so a long-running editor dev session cannot preview newer code than it packages.
   plugins: [react(), keepExportRuntimeFresh()],
+  // The map-server relay lives in the authoring host; the standalone server serves it same-origin.
+  server: {
+    proxy: {
+      // Keep the browser's Host: the relay checks Origin against it.
+      '/api/map-server': {
+        target: `http://127.0.0.1:${process.env.OGRAF_MCP_PORT ?? 4318}`,
+        changeOrigin: false,
+      },
+    },
+  },
 });

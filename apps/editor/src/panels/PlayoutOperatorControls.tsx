@@ -6,6 +6,7 @@ import type {
   FieldValue,
   TransitionLogicDefinition,
 } from '@ograf-editor/scene-model';
+import { fieldShownToOperator } from '@ograf-editor/scene-model';
 import { resolvePreviewFormValue } from '../state/previewData';
 import { ColorInput } from '../components/ColorInput';
 import { PlayoutImageInput } from '../components/PlayoutImageInput';
@@ -410,7 +411,7 @@ function OperatorSlot({
             </button>
           )}
           <div className="playout-data-fields" key={`${state?.id}-${formRevision}`}>
-            {fields.map((field) => (
+            {fields.filter(fieldShownToOperator).map((field) => (
               <DataField
                 key={field.id}
                 field={field}

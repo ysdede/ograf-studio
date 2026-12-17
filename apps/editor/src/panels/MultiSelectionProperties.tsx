@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { mapSlotIdOfLayer } from '@ograf-editor/scene-model';
 import {
   getElementFill,
   type Composition,
@@ -23,6 +24,7 @@ import {
 } from '../state/multiShapeEditing';
 import { FONT_OPTIONS } from './fontOptions';
 import { Panel } from './Panel';
+import { MapSlotSection } from './MapSlotSection';
 import { EffectStackEditor } from './EffectStackEditor';
 import { LayerMotionEditor } from './LayerMotionEditor';
 import './MultiSelectionProperties.css';
@@ -96,6 +98,8 @@ export function MultiSelectionProperties({
   composition: Composition;
 }) {
   const unlockedLayers = layers.filter((layer) => !layer.isLocked);
+  const mapSlot = mapSlotIdOfLayer(layers[0]!);
+  const oneMapSlot = !!mapSlot && layers.every((layer) => mapSlotIdOfLayer(layer) === mapSlot);
   const poses = unlockedLayers.map((layer) => getLayerTransformAtFrame(layer, frame));
   const shared = (key: keyof LayerTransform): number | null => {
     const value = poses[0]?.[key];
@@ -180,6 +184,7 @@ export function MultiSelectionProperties({
       <div className="multi-selection-properties">
         <strong>{layers.length} layers selected</strong>
         <p>Common properties · different values are marked Mixed.</p>
+        {oneMapSlot ? <MapSlotSection composition={composition} slotId={mapSlot!} /> : null}
         <h4>Transform</h4>
         {unlockedLayers.length < layers.length && (
           <p>Locked layers are skipped when editing transforms.</p>

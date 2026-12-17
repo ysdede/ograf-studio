@@ -1,0 +1,232 @@
+.map-slot-section {
+  display: grid;
+  gap: 6px;
+}
+
+.map-slot-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.map-slot-row > span {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.map-slot-row input,
+.map-slot-dialog input:not([type='checkbox']) {
+  min-width: 0;
+}
+
+.map-slot-row button,
+.map-slot-buttons button,
+.map-slot-dialog button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.map-slot-row > button {
+  justify-self: start;
+}
+
+.map-slot-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.map-slot-report {
+  margin: 2px 0 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--border-strong);
+  list-style: none;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.map-slot-report-ok {
+  border-left-color: #4fbf7a;
+}
+
+.map-slot-report-error,
+.map-slot-error {
+  border-left-color: #ff7b86;
+  color: #ff9aa3;
+}
+
+.map-slot-report li + li {
+  margin-top: 3px;
+}
+
+/* Self-contained dialog, as the other Studio dialogs. */
+.map-slot-dialog {
+  position: fixed;
+  z-index: 1000;
+  top: 72px;
+  left: 50%;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 104px);
+  overflow: auto;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  background: var(--bg-panel);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 55%);
+  color: var(--text);
+  transform: translateX(-50%);
+}
+
+.map-slot-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  cursor: move;
+}
+
+.map-slot-dialog-header strong {
+  color: var(--text-heading);
+  font-size: 14px;
+}
+
+.map-slot-dialog-grid {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.map-slot-dialog-grid > span {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.map-slot-dialog-quad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 6px;
+}
+
+.map-slot-dialog-labelled {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.map-slot-dialog-labelled label {
+  display: grid;
+  gap: 2px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.map-slot-dialog-font {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-slot-dialog-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+
+.map-slot-dialog-checks label,
+.map-slot-dialog-font label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.map-slot-error {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.map-slot-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.map-slot-dialog-footer .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent, #fff);
+}
+
+.map-slot-dialog-grid > span:has(+ .map-slot-dialog-looks) {
+  align-self: start;
+  padding-top: 4px;
+}
+
+.map-slot-dialog-looks {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.map-slot-dialog-looks label {
+  display: grid;
+  grid-template-columns: 16px 150px minmax(0, 1fr) 150px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 4px;
+  border-radius: 2px;
+}
+
+.map-slot-dialog-looks label:has(input:checked) {
+  background: var(--bg-panel-raised);
+}
+
+.map-slot-look-id {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.map-slot-look-id em {
+  color: var(--text-dim);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.map-slot-look-title,
+.map-slot-look-area {
+  color: var(--text-dim);
+}
+
+.map-slot-fields {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 2px 6px;
+  margin: 0;
+  font-size: 11px;
+}
+
+.map-slot-fields dt {
+  color: var(--text-dim);
+}
+
+.map-slot-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.map-slot-schema summary {
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.map-slot-schema[open] summary {
+  margin-bottom: 4px;
+}

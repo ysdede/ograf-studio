@@ -3,6 +3,7 @@ import { compileCustomActions, publicFieldValueForExport } from '@ograf-editor/c
 import type { CoordinatedPlayoutSlot, OGrafManifest } from '@ograf-editor/ograf-types';
 import {
   fieldExposedToOgraf,
+  fieldShownToOperator,
   type Composition,
   type FieldValue,
   type TransitionLogicDefinition,
@@ -157,7 +158,7 @@ function SlotDataFields({
           scopeKey={JSON.stringify([imageScopeKey, key])}
           disabled={disabled}
           maxDataBytes={shared ? MAX_PLAYOUT_DATA_BYTES : undefined}
-          fields={form.fields}
+          fields={form.fields.filter(fieldShownToOperator)}
           values={form.values}
           changeHint={
             onAir ? undefined : 'are staged for the next Take without changing its saved default'

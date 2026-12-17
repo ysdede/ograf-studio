@@ -108,3 +108,5 @@ export * from './shaderPackPlugins';
 export * from './compositionBackgroundPaint';
 
 export * from './textAnimators';
+export * from './mapSlot';
+export * from './mapSlotStarters';

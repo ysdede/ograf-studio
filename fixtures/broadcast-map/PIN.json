@@ -1,0 +1,10 @@
+{
+  "source": "ograf-map-render",
+  "commit": "e2e88ad",
+  "contract": "x-broadcast-map/1",
+  "files": {
+    "fill-request.v1.schema.json": "ee0e4e47bea33ce83e5728bbd0e2a9b0d18899ecce76837a1796314774665b2e",
+    "fill-response.v1.schema.json": "ad9a365fcc8463d4c85c0731f638cbe2fabaf543ce26c23b0d6763a0a060b3d3",
+    "x-broadcast-map.v1.schema.json": "5e45c3bae1f88a5dee971bc2365d0617da1f80f710a677f7f59ffd873d9daf1c"
+  }
+}

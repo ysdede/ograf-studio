@@ -1,0 +1,2 @@
+# Pinned copies of the map server contract: their sha256 is checked against fixtures/broadcast-map/PIN.json.
+fixtures/broadcast-map/*.schema.json

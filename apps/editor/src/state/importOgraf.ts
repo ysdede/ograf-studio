@@ -17,6 +17,7 @@ import {
   isNodosTypeName,
   isProjectSourcePath,
   migrateProject,
+  validateLogicFunctionDefinitions,
   validateRendererPluginSnapshot,
   PROJECT_DOCUMENT_VERSION,
   type Element,
@@ -25,6 +26,7 @@ import {
   type FieldValue,
   type GradientPaint,
   type Layer,
+  type LogicFunctionDefinition,
   type Project,
 } from '@ograf-editor/scene-model';
 import type { CompiledGraphicDescriptor, OGrafManifest } from '@ograf-editor/ograf-types';
@@ -459,6 +461,7 @@ function fieldsFromManifest(manifest: OGrafManifest, warnings: string[]): FieldD
           : [],
       properties,
       ...(items ? { items } : {}),
+      ...(value.hidden === true ? { operatorHidden: true } : {}),
       ...(generatedShaderParameter ? { generatedShaderParameter } : {}),
       ...(value.readOnly === true ? { readOnly: true } : {}),
     });
@@ -1021,6 +1024,13 @@ function projectFromDescriptor(
   const cueErrors = frameCueErrors(descriptor.frameCues, getTotalFrames(composition));
   if (cueErrors.length) warnings.push(...cueErrors.map((error) => `Ignored frame cues: ${error}`));
   else if (descriptor.frameCues) composition.frameCues = clone(descriptor.frameCues);
+  const functions = importLogicFunctions(descriptor.functions, fieldByKey);
+  if (functions) {
+    const functionErrors = validateLogicFunctionDefinitions(functions, composition);
+    if (functionErrors.length)
+      warnings.push(...functionErrors.map((error) => `Ignored Logic Functions: ${error}`));
+    else composition.functions = functions;
+  }
   for (const layer of composition.layers)
     if (layer.element.type === 'pattern') delete layer.element.definition;
   return createProject({
@@ -1035,6 +1045,23 @@ function projectFromDescriptor(
     mainCompositionId: composition.id,
     compositions: [composition],
   });
+}
+
+/** Compiled Functions name fields by key; the project names them by id. */
+function importLogicFunctions(
+  compiled: CompiledGraphicDescriptor['functions'],
+  fieldByKey: ReadonlyMap<string, FieldDefinition>,
+): LogicFunctionDefinition[] | undefined {
+  if (!Array.isArray(compiled) || compiled.length === 0) return undefined;
+  const ids = (record: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(record ?? {}).map(([alias, key]) => [alias, fieldByKey.get(key)?.id ?? '']),
+    );
+  return compiled.map((definition) => ({
+    ...clone(definition),
+    inputs: ids(definition.inputs),
+    outputs: ids(definition.outputs),
+  }));
 }
 
 async function entriesFromZip(data: ArrayBuffer | Uint8Array): Promise<Map<string, Uint8Array>> {

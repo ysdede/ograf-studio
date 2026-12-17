@@ -249,7 +249,13 @@ icon; headless macOS/Linux executables do not have desktop application icons.
 The source-level `npm run mcp:start` server also binds only to loopback, but defaults its writable
 workspace to the repository root. Set `OGRAF_WORKSPACE_ROOT` before starting that command to use a
 different confined workspace. Set `OGRAF_MCP_PORT` to change port `4318`, and set the editor's
-`VITE_OGRAF_AGENT_BRIDGE_URL` to the matching WebSocket URL when changing the port.
+`VITE_OGRAF_AGENT_BRIDGE_URL` to the matching WebSocket URL when changing the port. Set
+`OGRAF_MAP_SERVER` to change the map server the authoring host relays to; it defaults to
+`http://172.16.1.11:7681` (Linux host zdaidev). Picture URLs in a fill point at the map server's
+address, so every playout machine must reach it. Prefer an IP address or a DNS name to a `.local`
+name: `.local` resolves through mDNS only, which some clients do not use (on Windows 10, .NET's
+`Dns.GetHostAddresses` and `TcpClient.Connect` failed for one,
+[dotnet/runtime#117240](https://github.com/dotnet/runtime/issues/117240)).
 
 ### Count what agents call
 
