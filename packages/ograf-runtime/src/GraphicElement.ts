@@ -2078,6 +2078,38 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   /**
+   * Whether a layer's resolved element can change when these data keys change. Layers with visual
+   * rules, collection items or rule targets read data indirectly and always count; the rest read
+   * only their bindings' data keys. A data update then redraws just the layers it can affect.
+   */
+  #readsAny(
+    layer: CompiledGraphicDescriptor['layers'][number],
+    keys: ReadonlySet<string> | null,
+  ): boolean {
+    if (!keys) return true;
+    if (
+      (layer.visualRules?.length ?? 0) > 0 ||
+      layer.collectionItem ||
+      this.#rules?.targeted.has(layer.id)
+    )
+      return true;
+    return (layer.bindings ?? (layer.binding ? [layer.binding] : [])).some((binding) =>
+      keys.has(binding.dataKey),
+    );
+  }
+
+  /** Data keys whose values differ from the committed data (by identity). */
+  #changedDataKeys(data: unknown): Set<string> {
+    return new Set(
+      data && typeof data === 'object'
+        ? Object.entries(data as Record<string, unknown>)
+            .filter(([key, value]) => !Object.is(this.#lastData[key], value))
+            .map(([key]) => key)
+        : [],
+    );
+  }
+
+  /**
    * Say so now, to the console and to whoever listens on the page. A layer's failure does not
    * fail later actions: the graphic must still take updates and go off air.
    */
@@ -2142,26 +2174,6 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       );
       applyLayerEffectsFilter(el, state.effects, timestampMs);
     }
-  }
-
-  /**
-   * Whether a layer's resolved element can change when these data keys change. Layers with visual
-   * rules, collection items or rule targets read data indirectly and always count; the rest read
-   * only their bindings' data keys. A data update then redraws just the layers it can affect.
-   */
-  #readsAny(layer: CompiledGraphicDescriptor['layers'][number], keys: ReadonlySet<string> | null): boolean {
-    if (!keys) return true;
-    if ((layer.visualRules?.length ?? 0) > 0 || layer.collectionItem || this.#rules?.targeted.has(layer.id)) return true;
-    return (layer.bindings ?? (layer.binding ? [layer.binding] : [])).some((binding) => keys.has(binding.dataKey));
-  }
-
-  /** Data keys whose values differ from the committed data (by identity). */
-  #changedDataKeys(data: unknown): Set<string> {
-    return new Set(
-      data && typeof data === 'object'
-        ? Object.entries(data as Record<string, unknown>).filter(([key, value]) => !Object.is(this.#lastData[key], value)).map(([key]) => key)
-        : [],
-    );
   }
 
   #refreshBoundLayers(): void {
@@ -2476,7 +2488,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     this.#refreshBoundLayers();
   }
 
-  #validateShaderData(data: Record<string, unknown>, keys: ReadonlySet<string> | null = null): void {
+  #validateShaderData(
+    data: Record<string, unknown>,
+    keys: ReadonlySet<string> | null = null,
+  ): void {
     for (const layer of this.activeDescriptor.layers) {
       if (!this.#readsAny(layer, keys)) continue;
       const element = resolveBoundElement(layer, data);
@@ -2863,10 +2878,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     generation = this.#updateGeneration,
     imageEpoch = this.#imageUpdateEpoch,
   ): Promise<ReturnPayload | undefined> {
-    let images: Map<string, DecodedImage> | undefined;
     // A realtime update returns once its content is mounted; shader frames keep drawing on animation
     // frames, so waiting on a GPU fence here would only cap the update rate at the shader's frame time.
     const updateReadiness: GpuWork = this.#renderType === 'realtime' ? 'submitted' : 'completed';
+    let images: Map<string, DecodedImage> | undefined;
     try {
       await this.#awaitContentReady(updateReadiness);
       if (generation !== this.#updateGeneration) return { statusCode: 200 };
