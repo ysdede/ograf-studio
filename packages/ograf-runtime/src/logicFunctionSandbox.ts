@@ -1212,11 +1212,14 @@ export function isolationBlockedByPolicy(ownerDocument: Document): boolean {
   });
 }
 
+let inlineFallbackWarned = false;
+
 /**
  * Runs a Function in the page itself, for pages whose policy forbids the isolated sandbox. It keeps
  * the sandbox's contract: JSON-only context and result, the same size limits, a fresh evaluation
  * of the source per call (no closure state carries over) and the execution budget, checked after
- * the call since in-page code cannot be pre-empted. The package's own main.js already runs in the
+ * the call since in-page code cannot be pre-empted (a busy loop freezes the page; a missed deadline fails with
+ * `code: 'execution-timeout'` after it returns). The package's own main.js already runs in the
  * page, so the trust boundary is the same; only the isolation from the page is lost.
  */
 export function createInlineLogicFunctionSandbox(
@@ -1229,6 +1232,23 @@ export function createInlineLogicFunctionSandbox(
       : 'Function';
   const timeoutMs = options.timeoutMs ?? 250;
   const error = (message: string) => new Error(`${name}: ${message}`);
+  // The Worker path enforces these limits; in-page code gets the same contract.
+  if (
+    typeof options.source !== 'string' ||
+    !options.source.trim() ||
+    new TextEncoder().encode(options.source).byteLength > 128 * 1024
+  )
+    throw error('Source must contain a function expression of at most 128 KiB.');
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 16 || timeoutMs > 1000)
+    throw error('Execution timeout must be 16–1000 ms.');
+  if (!inlineFallbackWarned) {
+    inlineFallbackWarned = true;
+    console.warn(
+      'OGraf: this page forbids the isolated Function sandbox, so Functions run in the page itself, with ' +
+        'page privileges. Their execution budget is checked only after a call returns: a busy loop cannot ' +
+        'be stopped and freezes the page.',
+    );
+  }
   let failure: Error | null = null;
   let factory: (() => unknown) | null = null;
   try {
@@ -1251,8 +1271,15 @@ export function createInlineLogicFunctionSandbox(
         if (typeof compiled !== 'function')
           throw new Error('Source must evaluate to a synchronous function.');
         const value: unknown = compiled(input);
-        if (performance.now() - started > timeoutMs)
-          throw new Error('Function execution exceeded its deadline.');
+        if (performance.now() - started > timeoutMs) {
+          const timeout = error('Function execution exceeded its deadline.');
+          Object.defineProperty(timeout, 'code', { value: 'execution-timeout' });
+          Object.defineProperty(timeout, 'diagnostics', {
+            value: Object.freeze({ phase: 'execution', budgetMs: timeoutMs }),
+          });
+          failure = timeout;
+          throw timeout;
+        }
         if (!value || typeof value !== 'object' || Array.isArray(value))
           throw new Error('A function must return a result object.');
         const result = JSON.parse(jsonBytes(value, RESULT_BYTES)) as LogicFunctionResult;
@@ -1260,7 +1287,7 @@ export function createInlineLogicFunctionSandbox(
         if (Object.hasOwn(result, 'data')) jsonBytes(result.data, DATA_BYTES);
         return result;
       } catch (cause) {
-        failure = error(cause instanceof Error ? cause.message : 'Invocation failed.');
+        failure ??= error(cause instanceof Error ? cause.message : 'Invocation failed.');
         throw failure;
       }
     },
