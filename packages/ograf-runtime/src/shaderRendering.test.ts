@@ -623,6 +623,18 @@ describe('shader alpha presentation', () => {
     );
   });
 
+  it('dithers covered display values after clamping and before premultiplication', () => {
+    for (const fragment of [shaderFragmentSource(source), shaderFragmentSource(source, true)]) {
+      const clamp = fragment.indexOf('ografFragmentColor = clamp(ografFragmentColor, 0.0, 1.0);');
+      const dither = fragment.indexOf(
+        'if (ografFragmentColor.a > 0.0) ografFragmentColor.rgb = clamp(ografFragmentColor.rgb + (ografIgn(gl_FragCoord.xy) - 0.5) / 255.0, 0.0, 1.0);',
+      );
+      expect(dither).toBeGreaterThan(clamp);
+      expect(fragment.indexOf(premultiply)).toBeGreaterThan(dither);
+      expect(fragment.indexOf('float ografIgn(vec2 p)')).toBeLessThan(fragment.indexOf('#line 1'));
+    }
+  });
+
   it('preserves straight-alpha effect blending until its final presentation conversion', () => {
     const fragment = shaderFragmentSource(source, true);
     const blend =

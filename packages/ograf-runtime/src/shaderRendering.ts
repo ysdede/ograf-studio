@@ -212,6 +212,8 @@ ${
 }`
     : ''
 }
+// Anti-banding: interleaved gradient noise of half an 8-bit level on the display values.
+float ografIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 #line 1
 ${source}
 void main() {
@@ -233,6 +235,7 @@ void main() {
   }
   // Keep shader/effect calculations straight-alpha, then associate RGB only for presentation.
   ografFragmentColor = clamp(ografFragmentColor, 0.0, 1.0);
+  if (ografFragmentColor.a > 0.0) ografFragmentColor.rgb = clamp(ografFragmentColor.rgb + (ografIgn(gl_FragCoord.xy) - 0.5) / 255.0, 0.0, 1.0);
   ografFragmentColor.rgb *= ografFragmentColor.a;
 }
 `;
