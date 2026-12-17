@@ -6070,6 +6070,7 @@ export function createOGrafToolRecords(
       const { artifacts, certification } = await certifiedArtifacts(
         snapshot.project,
         bridge,
+        args.sessionId,
         'realtime',
         true,
       );
