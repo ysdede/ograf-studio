@@ -112,6 +112,7 @@ import {
 } from '@ograf-editor/scene-model';
 import JSZip from 'jszip';
 import { writeTemplateFiles } from './projectFiles';
+import { resetProjectInSet } from './resetInSet';
 import { decodeTemplateSetArchive } from './templateSetFiles';
 import { LOCAL_BRANDING_TEMPLATE_SET_ARCHIVE_SCHEMA_VERSION } from './templateSetStorage';
 import {
@@ -5405,13 +5406,15 @@ export function createOGrafToolRecords(
     async ({ sessionId, expectedRevision, keepDataFields, originalPrompt }) => {
       const session = workspace.get(sessionId);
       const previous = session.snapshot().project;
-      const next = createProject({
+      let next = createProject({
         authoringPrompts: [{ id: createId('prompt'), text: originalPrompt }],
       });
       if (keepDataFields) {
         const previousComposition = mainComposition(previous);
         mainComposition(next).dataFields = structuredClone(previousComposition.dataFields);
       }
+      // The reset child keeps the set's settings, so the session and the editor agree on them.
+      if (sessionId === 'editor') next = await resetProjectInSet(bridge, previous, next);
       return textResult(
         session.reset(next, expectedRevision, 'Agent confirmed project reset') as unknown as Record<
           string,

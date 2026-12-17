@@ -36,6 +36,7 @@ export * from './layerEffects';
 export * from './effectStack';
 export * from './effectRendering';
 export * from './layout';
+export * from './templateSetSettings';
 export * from './layerGroups';
 export * from './autoLayout';
 export * from './visualRules';
