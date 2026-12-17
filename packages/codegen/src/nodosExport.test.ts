@@ -384,6 +384,54 @@ describe('Nodos inputs in ordinary exports', () => {
     expect(target.remove).toHaveBeenCalledOnce();
   });
 
+  it('hands the graphic when each object pin value reached the page, and what merged before the load', async () => {
+    const { payload } = exportedPage();
+    let receive!: (values: Record<string, unknown>) => Promise<void> | void;
+    let now = 1000;
+    const createBinding = new Function(
+      'window',
+      'document',
+      'customElements',
+      'HTMLElement',
+      'performance',
+      `${NODOS_INPUT_RUNTIME}; return createNodosInputBinding;`,
+    )(
+      { nodos: { onData: (listener: typeof receive) => ((receive = listener), vi.fn()) } },
+      {
+        createElement: vi.fn(() => ({ setAttribute: vi.fn(), remove: vi.fn() })),
+        body: { appendChild: vi.fn() },
+      },
+      { get: () => undefined, define: vi.fn() },
+      class {},
+      { timeOrigin: 1.7e12, now: () => now },
+    );
+    const binding = createBinding(
+      payload.nodos,
+      { TitleInput1: 'Initial', Position: { x: 0, y: 0 }, headline: 'Headline' },
+      vi.fn(),
+    );
+    now = 1010;
+    receive({ Position: { x: 1, y: 0 } });
+    now = 1020;
+    receive({ Position: { x: 2, y: 0 }, TitleInput1: 'Before load' });
+    const graphic = {
+      updateAction: vi.fn(),
+      updateActionWithArrivals: vi.fn(async () => ({ statusCode: 200 })),
+    };
+    await binding.start(graphic, async () => undefined);
+    expect(graphic.updateAction).not.toHaveBeenCalled();
+    expect(graphic.updateActionWithArrivals).toHaveBeenLastCalledWith(
+      { data: { TitleInput1: 'Before load', Position: { x: 2, y: 0 } } },
+      { Position: { at: 1.7e12 + 1020, prior: [{ at: 1.7e12 + 1010, value: { x: 1, y: 0 } }] } },
+    );
+    now = 1500;
+    await receive({ Position: { x: 3, y: 0 } });
+    expect(graphic.updateActionWithArrivals).toHaveBeenLastCalledWith(
+      { data: { Position: { x: 3, y: 0 } } },
+      { Position: { at: 1.7e12 + 1500, prior: [] } },
+    );
+  });
+
   it('keeps browser playback independent of Nodos and reports invalid host declarations explicitly', () => {
     const factory = new Function(
       'window',

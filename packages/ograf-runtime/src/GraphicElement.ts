@@ -319,7 +319,7 @@ interface NodosPinBinding {
   running: boolean;
 }
 
-interface NodosArrival {
+export interface NodosArrival {
   at: number;
   prior: { at: number; value: unknown }[];
 }
@@ -2793,6 +2793,57 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     if (changed) void this.#flushNodosPins(pins);
   }
 
+  /**
+   * Updates the data and hands the Functions the arrival times of the values in it. A key the data carries without an
+   * arrival loses any it had; a refused update leaves the arrivals as they were, since the data did not change.
+   */
+  async #updateWithNodosArrivals(
+    params: UpdateActionParams,
+    arrivals: Record<string, NodosArrival>,
+  ): Promise<ReturnPayload | undefined> {
+    const generation = this.#nodosGeneration;
+    const previous = this.#nodosArrivals;
+    const next = { ...previous };
+    for (const key of Object.keys(params.data ?? {}))
+      if (Object.hasOwn(arrivals, key)) next[key] = arrivals[key]!;
+      else delete next[key];
+    this.#nodosArrivals = next;
+    const result = await this.#runUpdate(params);
+    // A load or dispose while this ran owns the arrivals now.
+    if (result && result.statusCode >= 400 && generation === this.#nodosGeneration)
+      this.#nodosArrivals = previous;
+    return result;
+  }
+
+  /**
+   * `updateAction` for a host page that receives the Nodos pins itself (Studio's Nodos page, standalone exports): the
+   * runtime's own bridge stays off there, so the page gives the arrival time of each object value, on the clock of
+   * Function `nowMs` (`performance.timeOrigin + performance.now()`), with the values it superseded, oldest first.
+   * Functions read them as `context.nodosArrivals`, as they do when the runtime binds the pins.
+   */
+  async updateActionWithArrivals(
+    params: UpdateActionParams,
+    arrivals: Record<string, NodosArrival>,
+  ): Promise<ReturnPayload | undefined> {
+    const valid: Record<string, NodosArrival> = {};
+    for (const [key, arrival] of Object.entries(arrivals)) {
+      const value = (params.data as Record<string, unknown> | undefined)?.[key];
+      if (
+        isPlainObject(value) &&
+        arrival &&
+        Number.isFinite(arrival.at) &&
+        Array.isArray(arrival.prior)
+      )
+        valid[key] = {
+          at: arrival.at,
+          prior: arrival.prior
+            .filter((item) => item && Number.isFinite(item.at) && isPlainObject(item.value))
+            .slice(-MAX_SUPERSEDED),
+        };
+    }
+    return this.#updateWithNodosArrivals(params, valid);
+  }
+
   async #flushNodosPins(pins: NodosPinBinding): Promise<void> {
     if (pins.running || this.#nodosPins !== pins || !Object.keys(pins.pending).length) return;
     pins.running = true;
@@ -2800,22 +2851,17 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     // the values it superseded while an update was running, oldest first, go to Functions as `nodosArrivals`.
     // Graphics that time samples (tracking QA) read every arrival; others ignore it.
     const data: NodosPinValues = pins.pending;
-    const previousArrivals = this.#nodosArrivals;
-    this.#nodosArrivals = { ...previousArrivals };
+    const arrivals: Record<string, NodosArrival> = {};
     for (const [key, value] of Object.entries(data))
       if (isPlainObject(value))
-        this.#nodosArrivals[key] = { at: pins.pendingAt[key]!, prior: pins.superseded[key] ?? [] };
-      else delete this.#nodosArrivals[key];
+        arrivals[key] = { at: pins.pendingAt[key]!, prior: pins.superseded[key] ?? [] };
     pins.pending = {};
     pins.pendingAt = {};
     pins.superseded = {};
     try {
-      const result = await this.#runUpdate({ data, skipAnimation: true });
-      if (result && result.statusCode >= 400) {
+      const result = await this.#updateWithNodosArrivals({ data, skipAnimation: true }, arrivals);
+      if (result && result.statusCode >= 400)
         console.error('Nodos pin update failed:', result.statusMessage ?? result.statusCode);
-        // The data did not change, so its arrival times must not either.
-        if (this.#nodosPins === pins) this.#nodosArrivals = previousArrivals;
-      }
     } finally {
       pins.running = false;
     }

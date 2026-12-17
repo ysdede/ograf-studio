@@ -108,7 +108,19 @@ function createNodosInputBinding(contract, initialData, report) {
     }
     return data;
   }
-  async function update(values) {
+  // Functions that time samples (tracking) need when each object value reached the page, on the clock of their
+  // `nowMs`, not when it was applied; the graphic hands them over as `nodosArrivals`.
+  const MAX_SUPERSEDED = 16;
+  const isRecord = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+  const clock = () =>
+    typeof performance !== 'undefined' ? performance.timeOrigin + performance.now() : Date.now();
+  function arrivalsFor(data, at, superseded) {
+    const arrivals = {};
+    for (const key of Object.keys(data))
+      if (isRecord(data[key])) arrivals[key] = { at: at[key], prior: superseded[key] ?? [] };
+    return arrivals;
+  }
+  async function update(values, arrivals = {}) {
     const data = {},
       fingerprints = new Map();
     for (const [key, value] of Object.entries(values)) {
@@ -118,7 +130,10 @@ function createNodosInputBinding(contract, initialData, report) {
       fingerprints.set(key, fingerprint);
     }
     if (!fingerprints.size) return;
-    const result = await graphic.updateAction({ data });
+    const result =
+      typeof graphic.updateActionWithArrivals === 'function'
+        ? await graphic.updateActionWithArrivals({ data }, arrivals)
+        : await graphic.updateAction({ data });
     if (result && result.statusCode >= 400)
       throw new Error('Nodos data update failed: ' + (result.statusMessage || result.statusCode));
     for (const [key, fingerprint] of fingerprints) applied.set(key, fingerprint);
@@ -127,18 +142,34 @@ function createNodosInputBinding(contract, initialData, report) {
   let loaded = false,
     failed = false,
     disposed = false;
-  let pending = {};
+  let pending = {},
+    pendingAt = {},
+    superseded = {};
   let queue = Promise.resolve();
   const unsubscribe = window.nodos.onData((values) => {
+    // Stamped before any other work: timing measures delivery to the page, not to the graphic.
+    const received = clock();
     if (failed || disposed) return;
     try {
       const data = snapshotData(values);
       if (!Object.keys(data).length) return;
+      const at = Object.fromEntries(Object.keys(data).map((key) => [key, received]));
       if (loaded) {
-        queue = queue.then(() => (failed || disposed ? undefined : update(data))).catch(report);
+        queue = queue
+          .then(() => (failed || disposed ? undefined : update(data, arrivalsFor(data, at, {}))))
+          .catch(report);
         return queue;
       }
+      // Before the load finishes values merge; those an update replaced stay for the graphic to read.
+      for (const key of Object.keys(data)) {
+        if (Object.hasOwn(pending, key) && isRecord(pending[key])) {
+          const list = (superseded[key] ??= []);
+          list.push({ at: pendingAt[key], value: pending[key] });
+          if (list.length > MAX_SUPERSEDED) list.shift();
+        }
+      }
       Object.assign(pending, data);
+      Object.assign(pendingAt, at);
     } catch (error) {
       report(error);
     }
@@ -150,8 +181,10 @@ function createNodosInputBinding(contract, initialData, report) {
         await load();
         if (disposed) return false;
         loaded = true;
-        await update(pending);
+        await update(pending, arrivalsFor(pending, pendingAt, superseded));
         pending = {};
+        pendingAt = {};
+        superseded = {};
         if (disposed) return false;
         await play?.();
         return true;

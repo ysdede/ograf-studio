@@ -377,6 +377,89 @@ describe('GraphicElement Nodos pin arrivals', () => {
   });
 });
 
+describe('GraphicElement Nodos arrivals from a host page', () => {
+  type Seen = Record<string, { at: number; prior: { at: number; value: { amount: number } }[] }>;
+  const dataEvents = () =>
+    fixture.invoke.mock.calls
+      .map(
+        ([ctx]) =>
+          ctx as unknown as {
+            event: { type: string };
+            data: Record<string, unknown>;
+            nodosArrivals?: Seen;
+          },
+      )
+      .filter((ctx) => ctx.event.type === 'data');
+
+  it('gives Functions the arrival times a host page reports, beside clean data', async () => {
+    const compiled = descriptor();
+    compiled.dataDefaults = { ...compiled.dataDefaults, settings: { amount: 1 } };
+    const instance = await graphic(compiled);
+    fixture.invoke.mockClear();
+    const result = await instance.updateActionWithArrivals(
+      { data: { settings: { amount: 3 } } },
+      {
+        settings: {
+          at: 1.7e12 + 30,
+          prior: [
+            { at: 1.7e12 + 10, value: { amount: 1.5 } },
+            { at: 1.7e12 + 20, value: { amount: 2 } },
+          ],
+        },
+      },
+    );
+    expect(result).toMatchObject({ statusCode: 200 });
+    const last = dataEvents().at(-1)!;
+    expect(last.data.settings).toEqual({ amount: 3 });
+    expect(last.nodosArrivals!.settings!.at).toBe(1.7e12 + 30);
+    expect(last.nodosArrivals!.settings!.prior.map((p) => p.value.amount)).toEqual([1.5, 2]);
+    await instance.dispose();
+  });
+
+  it('drops the arrival of a value the next update brings without one, and ignores non-object values', async () => {
+    const compiled = descriptor();
+    compiled.dataDefaults = { ...compiled.dataDefaults, settings: { amount: 1 } };
+    const instance = await graphic(compiled);
+    await instance.updateActionWithArrivals(
+      { data: { settings: { amount: 2 } } },
+      { settings: { at: 1.7e12, prior: [] } },
+    );
+    fixture.invoke.mockClear();
+    await instance.updateActionWithArrivals(
+      { data: { settings: { amount: 4 }, label: 'text' } },
+      { label: { at: 1.7e12 + 5, prior: [] } as never },
+    );
+    expect(dataEvents().at(-1)!.nodosArrivals?.settings).toBeUndefined();
+    expect(dataEvents().at(-1)!.nodosArrivals?.label).toBeUndefined();
+    await instance.dispose();
+  });
+
+  it('restores the arrivals when the update is refused', async () => {
+    const compiled = descriptor();
+    compiled.functions![0]!.validate = true;
+    compiled.dataDefaults = { ...compiled.dataDefaults, settings: { amount: 1 } };
+    const instance = await graphic(compiled);
+    await instance.updateActionWithArrivals(
+      { data: { settings: { amount: 2 } } },
+      { settings: { at: 1.7e12, prior: [] } },
+    );
+    fixture.handler = (ctx) =>
+      ctx.event.type === 'validate' && (ctx.data.settings as { amount: number }).amount === 9
+        ? { reject: 'no' }
+        : {};
+    const refused = await instance.updateActionWithArrivals(
+      { data: { settings: { amount: 9 } } },
+      { settings: { at: 1.7e12 + 99, prior: [] } },
+    );
+    expect(refused?.statusCode).toBeGreaterThanOrEqual(400);
+    fixture.handler = () => ({});
+    fixture.invoke.mockClear();
+    await instance.updateActionWithArrivals({ data: { label: 'next' } }, {});
+    expect(dataEvents().at(-1)!.nodosArrivals?.settings?.at).toBe(1.7e12);
+    await instance.dispose();
+  });
+});
+
 describe('GraphicElement function integration', () => {
   it('replays normalized pointer edges and keyboard rules once without relaying them again', async () => {
     const compiled = descriptor();
