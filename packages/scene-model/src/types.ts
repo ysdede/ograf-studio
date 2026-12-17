@@ -1873,7 +1873,7 @@ export interface FrameCue {
 }
 
 export interface LogicFunctionEvent {
-  type: 'load' | 'play' | 'out' | 'data' | 'blur' | 'focus' | 'tick' | 'custom-action';
+  type: 'load' | 'play' | 'out' | 'data' | 'blur' | 'focus' | 'tick' | 'custom-action' | 'validate';
   actionId?: string;
   payload?: LogicJsonValue;
   changed?: Record<string, LogicJsonValue>;
@@ -1903,6 +1903,11 @@ export interface LogicFunctionResult {
   }>;
   /** Absolute function clock milliseconds; null cancels, omission preserves the current timer. */
   wakeAt?: number | null;
+  /**
+   * A reason to refuse the candidate data of a `validate` event. Anything else in a validate result is
+   * ignored; other events ignore `reject`.
+   */
+  reject?: string;
 }
 
 /** Versioned logic runs in an isolated Worker; visible output stays ordinary bound layers. */
@@ -1914,6 +1919,11 @@ export interface LogicFunctionDefinition {
   enabled: boolean;
   /** Opt into a sampled mouse snapshot and focus-gain events; movement alone never invokes it. */
   pointer?: boolean;
+  /**
+   * Opt into `validate` events: the candidate data (inputs only) arrives before it is applied, and a
+   * `{ reject: 'reason' }` result refuses the load or update with status 422. Nothing else commits.
+   */
+  validate?: boolean;
   /** A function expression (or an expression returning one), never privileged main-thread code. */
   source: string;
   /** Safe aliases mapped to authored field IDs. */
