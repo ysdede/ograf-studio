@@ -281,7 +281,9 @@ export function createShaderRenderer(
     host.closest?.('.canvas-stage-frame') ??
     (root && root.nodeType === 11 && 'host' in root ? root : null);
   const directSlot =
-    !!scope && prefersDirectContexts(scope) && (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS;
+    !!scope &&
+    prefersDirectContexts(scope) &&
+    (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS;
   let pool = scope && !directSlot ? sharedContexts.get(scope) : undefined;
   if (scope && !directSlot && !pool) {
     const surface = canvas.ownerDocument.createElement('canvas');
