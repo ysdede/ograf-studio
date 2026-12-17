@@ -6,6 +6,7 @@ import {
   createLayerLoopClip,
   createRectangleLayer,
   createShaderPaint,
+  createTextElement,
 } from '@ograf-editor/scene-model';
 
 const mock = vi.hoisted(() => {
@@ -239,5 +240,31 @@ describe('scoped data refresh', () => {
       { h: 2 },
     );
     expect(sampled).toContain('held');
+  });
+
+  it('refreshes a layer when the host mutates an object and sends the same object again', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = descriptor([
+        layer('other'),
+        layer('label', {
+          element: createTextElement({ content: 'x' }),
+          bindings: [{ dataKey: 'k', targetProperty: 'content' }],
+        }),
+      ]);
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    const shared = { name: 'first' };
+    await graphic.load({
+      renderType: 'realtime',
+      renderCharacteristics: { resolution: { width: 640, height: 360 }, frameRate: 10 },
+      data: { k: shared },
+    });
+    await graphic.playAction({ skipAnimation: true });
+    shared.name = 'second';
+    mock.sampled.length = 0;
+    await graphic.updateAction({ data: { k: shared }, skipAnimation: true });
+    expect(mock.sampled).toContain('label');
+    await graphic.dispose();
   });
 });

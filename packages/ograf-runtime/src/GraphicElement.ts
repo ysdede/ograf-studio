@@ -2105,12 +2105,20 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     );
   }
 
-  /** Data keys whose values differ from the committed data (by identity). */
+  /**
+   * Data keys that may differ from the committed data. A primitive differs by value; an object or
+   * array always counts, because a host can mutate it and send the same reference again, which an
+   * identity check would take for no change.
+   */
   #changedDataKeys(data: unknown): Set<string> {
     return new Set(
       data && typeof data === 'object'
         ? Object.entries(data as Record<string, unknown>)
-            .filter(([key, value]) => !Object.is(this.#lastData[key], value))
+            .filter(
+              ([key, value]) =>
+                (typeof value === 'object' && value !== null) ||
+                !Object.is(this.#lastData[key], value),
+            )
             .map(([key]) => key)
         : [],
     );
