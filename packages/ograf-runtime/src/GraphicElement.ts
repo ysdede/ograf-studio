@@ -2623,6 +2623,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     // the values it superseded while an update was running, oldest first, go to Functions as `nodosArrivals`.
     // Graphics that time samples (tracking QA) read every arrival; others ignore it.
     const data: NodosPinValues = pins.pending;
+    const previousArrivals = this.#nodosArrivals;
+    this.#nodosArrivals = { ...previousArrivals };
     for (const [key, value] of Object.entries(data))
       if (isPlainObject(value))
         this.#nodosArrivals[key] = { at: pins.pendingAt[key]!, prior: pins.superseded[key] ?? [] };
@@ -2632,8 +2634,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     pins.superseded = {};
     try {
       const result = await this.#runUpdate({ data, skipAnimation: true });
-      if (result && result.statusCode >= 400)
+      if (result && result.statusCode >= 400) {
         console.error('Nodos pin update failed:', result.statusMessage ?? result.statusCode);
+        // The data did not change, so its arrival times must not either.
+        if (this.#nodosPins === pins) this.#nodosArrivals = previousArrivals;
+      }
     } finally {
       pins.running = false;
     }

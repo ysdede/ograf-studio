@@ -312,6 +312,32 @@ describe('GraphicElement Nodos pins', () => {
 });
 
 describe('GraphicElement Nodos pin arrivals', () => {
+  it('keeps arrival times out of what bindings read', async () => {
+    const compiled = descriptor();
+    compiled.dataDefaults = { ...compiled.dataDefaults, settings: { amount: 1 } };
+    const bound = (id: string, path: string[]) => ({
+      ...compiled.layers[0]!,
+      id,
+      bindings: [{ dataKey: 'settings', sourcePath: path, targetProperty: 'content' }],
+    });
+    compiled.layers.push(bound('amount', ['amount']), bound('stamp', ['__nodos', 'at']));
+    await onElectroNode(async ({ send }) => {
+      const instance = await graphic(compiled);
+      send({ settings: { amount: 7 } });
+      await flush();
+      const root = instance.shadowRoot as unknown as InstanceType<typeof fixture.Host>;
+      const content = root.children
+        .filter((child) => child.style.position === 'absolute')
+        .map(
+          (host) => (JSON.parse(host.dataset.ografRenderedElement!) as { content: string }).content,
+        );
+      // The bound field shows the pin's value; a binding to the old stamp path finds nothing.
+      expect(content[1]).toBe('7');
+      expect(content.join('|')).not.toMatch(/\d{10,}/);
+      await instance.dispose();
+    });
+  });
+
   it('gives Functions arrival times beside the data, not inside it', async () => {
     const compiled = descriptor();
     compiled.dataDefaults = { ...compiled.dataDefaults, settings: { amount: 1 } };
