@@ -899,7 +899,7 @@ function addLayer(
       { ...layer.element, ...elementPatch } as Layer['element'],
       elementPatch,
     );
-        applyElementPatch(project, layer, elementPatch);
+    applyElementPatch(project, layer, elementPatch);
     if (layer.element.type === 'text') {
       const errors = textAnimatorPaintErrors(layer.element);
       if (errors.length) throw new Error(errors.join('\n'));
@@ -3312,7 +3312,7 @@ export function applyAuthoringOperations(
           { ...layer.element, ...elementPatch } as Layer['element'],
           elementPatch,
         );
-                applyElementPatch(project, layer, elementPatch);
+        applyElementPatch(project, layer, elementPatch);
         if (layer.element.type === 'text') {
           const errors = textAnimatorPaintErrors(layer.element);
           if (errors.length) throw new Error(errors.join('\n'));

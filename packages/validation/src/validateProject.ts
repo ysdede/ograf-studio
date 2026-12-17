@@ -975,7 +975,8 @@ function validateComposition(composition: Composition, errors: string[], warning
             `${owner} ${layer.element.type} stroke width must be finite and non-negative.`,
           );
         }
-        errors.push(...textNumericVariantErrors(layer.element, owner));
+        if (layer.element.type === 'text')
+          errors.push(...textNumericVariantErrors(layer.element, owner));
       } else if (layer.animationTracks.strokeWidth?.length) {
         errors.push(`${owner} cannot animate stroke width on ${layer.element.type} elements.`);
       }
