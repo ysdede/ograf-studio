@@ -34,7 +34,17 @@ const MAX_DIRECT_CONTEXTS = 8;
  */
 const MAX_DIRECT_PAGE_CONTEXTS = 12;
 const directContexts = new WeakMap<object, number>();
-let directPageContexts = 0;
+/**
+ * Every exported graphic embeds its own copy of this runtime, so the page count lives on the page's window, under a
+ * shared symbol, like the Nodos pin hub; a module variable would give each copy a budget of its own.
+ */
+const PAGE_BUDGET_KEY = Symbol.for('ograf.runtime.directShaderContexts');
+function pageBudget(canvas: HTMLCanvasElement): { count: number } {
+  const page = (canvas.ownerDocument?.defaultView ?? globalThis) as unknown as {
+    [PAGE_BUDGET_KEY]?: { count: number };
+  };
+  return (page[PAGE_BUDGET_KEY] ??= { count: 0 });
+}
 /** Set by GraphicElement on a realtime load; read from the graphic that owns the shadow root. */
 export const DIRECT_SHADER_ATTRIBUTE = 'data-ograf-direct-shaders';
 function prefersDirectContexts(scope: object): boolean {
@@ -324,11 +334,12 @@ export function createShaderRenderer(
     host.closest?.('.canvas-stage-frame') ??
     (root && root.nodeType === 11 && 'host' in root ? root : null);
   const isRealtime = () => !!scope && prefersDirectContexts(scope);
+  const budget = pageBudget(canvas);
   const directSlot =
     !!scope &&
     prefersDirectContexts(scope) &&
     (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS &&
-    directPageContexts < MAX_DIRECT_PAGE_CONTEXTS;
+    budget.count < MAX_DIRECT_PAGE_CONTEXTS;
   let pool = scope && !directSlot ? sharedContexts.get(scope) : undefined;
   if (scope && !directSlot && !pool) {
     const surface = canvas.ownerDocument.createElement('canvas');
@@ -354,7 +365,7 @@ export function createShaderRenderer(
   if (pool) pool.users += 1;
   else if (directSlot && scope) {
     directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
-    directPageContexts += 1;
+    budget.count += 1;
   }
 
   // Keep the extension obtained while the context is live; getExtension can return null during loss.
@@ -947,7 +958,7 @@ export function createShaderRenderer(
     }
     if (!pool && directSlot && scope) {
       directContexts.set(scope, Math.max(0, (directContexts.get(scope) ?? 1) - 1));
-      directPageContexts = Math.max(0, directPageContexts - 1);
+      budget.count = Math.max(0, budget.count - 1);
     }
     canvas.width = 1;
     canvas.height = 1;

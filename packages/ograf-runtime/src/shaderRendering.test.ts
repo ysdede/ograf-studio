@@ -948,6 +948,57 @@ void mainImage(out vec4 color, in vec2 coord) {
     expect(reused.canvas.dataset.ografShaderBackend).toBe('webgl2');
     for (const { renderer } of [...direct.slice(1), overflow, reused]) renderer.dispose();
   });
+
+  it('counts direct contexts across every copy of the runtime on the page', async () => {
+    const attribute = (name: string) => name === 'data-ograf-direct-shaders';
+    const page = {};
+    const shared = mockCanvas();
+    const scopes = Array.from({ length: 2 }, () => ({
+      nodeType: 11,
+      host: { hasAttribute: attribute },
+    }));
+    const output = (scope: object) => {
+      const direct = mockCanvas();
+      const canvas = direct.canvas;
+      Object.assign(canvas, {
+        getRootNode: () => scope,
+        closest: () => null,
+        getContext: (kind: string) =>
+          kind === '2d'
+            ? { clearRect: vi.fn(), drawImage: vi.fn() }
+            : kind === 'webgl2'
+              ? direct.gl
+              : null,
+      });
+      Object.assign(canvas.ownerDocument, {
+        defaultView: page,
+        createElement: () => shared.canvas,
+      });
+      return canvas;
+    };
+    // Two exported graphics each bundle their own module instance; both draw in one page.
+    const copyA = await import('./shaderRendering');
+    vi.resetModules();
+    const copyB = await import('./shaderRendering');
+    expect(copyB).not.toBe(copyA);
+    const renderers: Array<{ dispose(): void }> = [];
+    const canvases = [];
+    for (let n = 0; n < 6; n++) {
+      const canvas = output(scopes[0]!);
+      renderers.push(copyA.createShaderRenderer(canvas, element, { width: 16, height: 16 }));
+      canvases.push(canvas);
+    }
+    for (let n = 0; n < 6; n++) {
+      const canvas = output(scopes[1]!);
+      renderers.push(copyB.createShaderRenderer(canvas, element, { width: 16, height: 16 }));
+      canvases.push(canvas);
+    }
+    const next = output(scopes[1]!);
+    renderers.push(copyB.createShaderRenderer(next, element, { width: 16, height: 16 }));
+    expect(canvases.every((canvas) => canvas.dataset.ografShaderBackend === 'webgl2')).toBe(true);
+    expect(next.dataset.ografShaderBackend).toBe('canvas2d');
+    for (const renderer of renderers) renderer.dispose();
+  });
   it('sets iClock from the page clock in realtime, and from playback time otherwise', () => {
     const now = vi.spyOn(performance, 'now');
     const clockAt = (realtime: boolean, wallMs: number) => {
@@ -957,7 +1008,9 @@ void mainImage(out vec4 color, in vec2 coord) {
         Object.assign(canvas, {
           getRootNode: () => ({
             nodeType: 11,
-            host: { hasAttribute: (name: string) => name === 'data-ograf-direct-shaders' },
+            host: {
+              hasAttribute: (name: string) => name === 'data-ograf-direct-shaders',
+            },
           }),
         });
       const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
@@ -978,6 +1031,7 @@ void mainImage(out vec4 color, in vec2 coord) {
     expect((realtimeB - realtimeA + 4096) % 4096).toBeCloseTo(5, 3);
     now.mockRestore();
   });
+
   it('rejects wrong parameter types atomically and allows a later valid update', () => {
     const { canvas, gl } = mockCanvas();
     const renderer = createShaderRenderer(canvas, parameterElement, { width: 16, height: 16 });
