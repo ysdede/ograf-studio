@@ -95,7 +95,7 @@ Integration branches: `integration/dev-a` is `upstream-dev` plus every topic abo
 `feat/field-read-only`, `feat/logic-function-reject`, `fork/pr-drafts-logic-read-only`, `fork/fork-guide` and `exp/map-slot`.
 `integration/dev-b` is `dev-a` plus those six.
 `integration/dev-c` is `dev-b` rebuilt with the audit fixes: each topic carries its own fixes, and
-`fix/realtime-shader-clock-audit` and `fork/tool-budget` come last.
+`fix/realtime-shader-clock-audit` and `fork/tool-budget` come after the other code topics.
 
 ## In-app tool budget
 
