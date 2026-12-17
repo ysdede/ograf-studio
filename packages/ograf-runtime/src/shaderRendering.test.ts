@@ -302,10 +302,8 @@ describe('WebGL shader lifecycle', () => {
     const named = (name: string) =>
       gl.uniform1f.mock.calls.filter((call) => (call[0] as { name: string }).name === name);
     expect(named('iTime').map((call) => call[1])).toEqual([0, 8, 2, 8]);
-    // iClock is the page clock (seconds modulo 4096), set on every frame alongside iTime.
-    expect(named('iClock')).toHaveLength(4);
-    for (const [, value] of named('iClock')) expect(value).toBeGreaterThanOrEqual(0);
-    for (const [, value] of named('iClock')) expect(value).toBeLessThan(4096);
+    // Outside a realtime graphic iClock is deterministic: playback time from a fixed origin of 0.
+    expect(named('iClock').map((call) => call[1])).toEqual([0, 4, 1, 4]);
     expect(gl.uniform3f).toHaveBeenLastCalledWith({ name: 'iResolution' }, 1920, 1080, 1);
     expect(canvas.getContext).toHaveBeenCalledWith(
       'webgl2',
@@ -949,6 +947,36 @@ void mainImage(out vec4 color, in vec2 coord) {
     const reused = create(scopes[1]!);
     expect(reused.canvas.dataset.ografShaderBackend).toBe('webgl2');
     for (const { renderer } of [...direct.slice(1), overflow, reused]) renderer.dispose();
+  });
+  it('sets iClock from the page clock in realtime, and from playback time otherwise', () => {
+    const now = vi.spyOn(performance, 'now');
+    const clockAt = (realtime: boolean, wallMs: number) => {
+      now.mockReturnValue(wallMs);
+      const { canvas, gl } = mockCanvas();
+      if (realtime)
+        Object.assign(canvas, {
+          getRootNode: () => ({
+            nodeType: 11,
+            host: { hasAttribute: (name: string) => name === 'data-ograf-direct-shaders' },
+          }),
+        });
+      const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+      gl.uniform1f.mockClear();
+      renderer.render(2500);
+      renderer.dispose();
+      return gl.uniform1f.mock.calls
+        .filter((call) => (call[0] as { name: string }).name === 'iClock')
+        .map((call) => call[1] as number);
+    };
+    // Two captures of one frame at different moments are the same picture.
+    expect(clockAt(false, 1000)).toEqual([2.5]);
+    expect(clockAt(false, 987654)).toEqual([2.5]);
+    // A realtime graphic compares Function-supplied times with the page clock.
+    const realtimeA = clockAt(true, 1000)[0]!;
+    const realtimeB = clockAt(true, 6000)[0]!;
+    expect(realtimeA).not.toBeCloseTo(2.5, 3);
+    expect((realtimeB - realtimeA + 4096) % 4096).toBeCloseTo(5, 3);
+    now.mockRestore();
   });
   it('rejects wrong parameter types atomically and allows a later valid update', () => {
     const { canvas, gl } = mockCanvas();

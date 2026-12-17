@@ -202,7 +202,7 @@ const EFFECT_BLEND_INDEX: Record<EffectBlendMode, number> = {
  * The page clock in seconds, modulo 4096 so a float keeps sub-millisecond precision: the clock Functions read as
  * `nowMs` (epoch milliseconds) and Nodos pin arrivals are stamped with. A realtime shader compares Function-supplied
  * sample times with it (wrap-safe: `mod(iClock - t + 2048.0, 4096.0) - 2048.0`), which `iTime` cannot do because it
- * counts from playback start. Not for deterministic (seek or capture) renders.
+ * counts from playback start. Deterministic (non-realtime) renders get the playback time instead, from an origin of 0.
  */
 export const SHADER_CLOCK_PERIOD_S = 4096;
 export function shaderClockSeconds(
@@ -323,6 +323,7 @@ export function createShaderRenderer(
   const scope =
     host.closest?.('.canvas-stage-frame') ??
     (root && root.nodeType === 11 && 'host' in root ? root : null);
+  const isRealtime = () => !!scope && prefersDirectContexts(scope);
   const directSlot =
     !!scope &&
     prefersDirectContexts(scope) &&
@@ -658,7 +659,10 @@ export function createShaderRenderer(
     gl.bindVertexArray(vertexArray);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, coverageTexture);
-    if (clockUniform) gl.uniform1f(clockUniform, shaderClockSeconds());
+    // The page clock exists only on air. Seeks and captures draw the same frame the same way every time, so their
+    // clock is the playback time from a fixed origin of 0.
+    if (clockUniform)
+      gl.uniform1f(clockUniform, shaderClockSeconds(isRealtime() ? undefined : elapsedMs));
     if (textTint && textTintTexture) {
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, textTintTexture);
@@ -834,7 +838,7 @@ export function createShaderRenderer(
   // already draws every frame, so a parameter change only marks the layer dirty and one draw per frame follows.
   // (Measured on Tracking QA: 270 draws per second, 178 of them at 1080p, for 60 frames.) A non-realtime graphic
   // never coalesces: its update returns when the pixels are drawn. The mode is read on each update.
-  const coalesceUpdates = () => !!scope && prefersDirectContexts(scope);
+  const coalesceUpdates = isRealtime;
   let dirty = false;
   let flushHandle = 0;
   const flushView = canvas.ownerDocument.defaultView ?? globalThis;

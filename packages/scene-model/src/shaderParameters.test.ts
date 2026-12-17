@@ -113,6 +113,7 @@ describe('annotated shader parameters', () => {
     ['#pragma ograf x slider step(.5)\nconst int x = 2;', /integer/],
     ['#pragma ograf x slider\nconst mat2 x = mat2(1.);', /literal initializer/],
     ['#pragma ograf gl_x slider\nfloat gl_x = 1.;', /reserved/],
+    ['#pragma ograf iClock slider\nfloat iClock = 1.;', /reserved/],
     ['#pragma ograf x slider\n#if 1\nfloat x = 1.;\n#endif', /conditional preprocessing/],
     ['#pragma ograf x slider\n#define x 1.\n#undef x', /undefined by preprocessing/],
     [
