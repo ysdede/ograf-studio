@@ -1825,7 +1825,12 @@ describe('OGraf MCP authoring host', () => {
         'ograf_export_package',
       ]),
     );
-    expect(providerToolWireBytes(records)).toBeLessThanOrEqual(71_500);
+    // Fork: upstream's budget is 68_500 (upstream measures 68_494 B). Measured on the fork's integration branch:
+    // 71_332 B. Each topic alone on upstream: box-shadow +4 B (its shortened token pattern now saves bytes
+    // against the first version), Logic Function `validate` flag (feat/logic-function-reject) +55 B, read-only
+    // fields (feat/field-read-only) +90 B, the exp/map-slot operations and `ograf_map_server` tool about +2_700 B.
+    // Each topic that goes upstream must still fit 68_500 on its own.
+    expect(providerToolWireBytes(records)).toBeLessThanOrEqual(71_340);
   });
 
   it('requires and preserves the original user prompt when creating a template through MCP', async () => {
