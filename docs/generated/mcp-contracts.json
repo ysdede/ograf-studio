@@ -177,7 +177,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^(x|y|width|height|rotation|opacity|scale|clip(Left|Right|Top|Bottom)|transformOrigin[XY]|motionPathProgress|strokeWidth|sourceFrame|revealThreshold|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
+              "pattern": "^(x|y|width|height|rotation|opacity|scale|clip(Left|Right|Top|Bottom)|transformOrigin[XY]|motionPathProgress|strokeWidth|sourceFrame|revealThreshold|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
             }
           },
           "loopElapsedFrame": { "type": "number", "minimum": 0 }
@@ -435,6 +435,7 @@
                         "blur",
                         "backdrop-blur",
                         "drop-shadow",
+                        "box-shadow",
                         "glow",
                         "brightness",
                         "contrast",
@@ -689,7 +690,7 @@
                     "tokenKey": { "$ref": "#/$defs/4" },
                     "targetProperty": {
                       "type": "string",
-                      "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|offsetX|offsetY|opacity|amount|angle)|(fill|strokePaint)\\.parameters\\.[A-Za-z_][A-Za-z_0-9]*|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
+                      "pattern": "^(effects\\.[a-zA-Z0-9_-]+\\.(color|radius|blur|spread|offsetX|offsetY|opacity|amount|angle)|(fill|strokePaint)\\.parameters\\.[A-Za-z_][A-Za-z_0-9]*|fill|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.color|dropShadowColor|strokeColor|strokeWidth|borderRadius(TopLeft|TopRight|BottomRight|BottomLeft)?|color|fontFamily|fontSize|fontWeight)$"
                     }
                   },
                   "required": ["targetProperty"]
@@ -1477,10 +1478,10 @@
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "property": { "$ref": "#/$defs/22" },
+                    "property": { "$ref": "#/$defs/23" },
                     "frame": { "$ref": "#/$defs/y" },
                     "value": { "type": "number" },
-                    "easing": { "$ref": "#/$defs/23" },
+                    "easing": { "$ref": "#/$defs/22" },
                     "curve": { "$ref": "#/$defs/1q" }
                   },
                   "required": ["property", "frame", "value"]
@@ -1493,7 +1494,7 @@
                     "layerName": { "type": "string" },
                     "layerIds": { "$ref": "#/$defs/v" },
                     "layerNamePattern": { "$ref": "#/$defs/R" },
-                    "property": { "$ref": "#/$defs/22" },
+                    "property": { "$ref": "#/$defs/23" },
                     "keys": { "$ref": "#/$defs/2c" },
                     "replace": { "$ref": "#/$defs/5" }
                   },
@@ -1567,7 +1568,7 @@
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "property": { "$ref": "#/$defs/22" },
+                    "property": { "$ref": "#/$defs/23" },
                     "keys": { "$ref": "#/$defs/2c" },
                     "replace": { "$ref": "#/$defs/5" }
                   },
@@ -1579,7 +1580,7 @@
                     "compositionId": { "type": "string" },
                     "layerIds": { "$ref": "#/$defs/v" },
                     "layerNamePattern": { "$ref": "#/$defs/4" },
-                    "property": { "$ref": "#/$defs/22" },
+                    "property": { "$ref": "#/$defs/23" },
                     "keys": { "$ref": "#/$defs/2c" },
                     "frameOffset": { "$ref": "#/$defs/I" },
                     "replace": { "$ref": "#/$defs/5" }
@@ -1592,7 +1593,7 @@
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "property": { "$ref": "#/$defs/22" },
+                    "property": { "$ref": "#/$defs/23" },
                     "frame": { "$ref": "#/$defs/y" },
                     "loopElapsedFrames": { "$ref": "#/$defs/3" }
                   },
@@ -1604,7 +1605,7 @@
                     "compositionId": { "type": "string" },
                     "layerId": { "type": "string" },
                     "layerName": { "type": "string" },
-                    "property": { "$ref": "#/$defs/22" },
+                    "property": { "$ref": "#/$defs/23" },
                     "keyframeId": { "type": "string" }
                   },
                   "required": ["property", "keyframeId"]
@@ -1741,7 +1742,7 @@
                     "compositionId": { "type": "string" },
                     "transitionId": { "type": "string" },
                     "durationFrames": { "$ref": "#/$defs/y" },
-                    "easing": { "$ref": "#/$defs/23" }
+                    "easing": { "$ref": "#/$defs/22" }
                   },
                   "required": ["transitionId"]
                 },
@@ -2126,8 +2127,8 @@
                       "anyOf": [{ "$ref": "#/$defs/1s" }, { "$ref": "#/$defs/1s" }],
                       "type": "object",
                       "properties": {
-                        "exitEasing": { "$ref": "#/$defs/23" },
-                        "entranceEasing": { "$ref": "#/$defs/23" },
+                        "exitEasing": { "$ref": "#/$defs/22" },
+                        "entranceEasing": { "$ref": "#/$defs/22" },
                         "exit": { "enum": ["left", "right", "up", "down", "none"] },
                         "style": { "enum": ["wipe", "stagger", "slide", "none"] },
                         "entrance": { "enum": ["left", "right", "up", "down", "none"] },
@@ -2316,10 +2317,6 @@
             "additionalProperties": false
           },
           "22": {
-            "type": "string",
-            "pattern": "^(x|y|width|height|rotation|opacity|scale|clip(Left|Right|Top|Bottom)|transformOrigin[XY]|motionPathProgress|strokeWidth|sourceFrame|revealThreshold|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
-          },
-          "23": {
             "enum": [
               "linear",
               "ease-in",
@@ -2356,6 +2353,10 @@
               "elastic-out",
               "elastic-in-out"
             ]
+          },
+          "23": {
+            "type": "string",
+            "pattern": "^(x|y|width|height|rotation|opacity|scale|clip(Left|Right|Top|Bottom)|transformOrigin[XY]|motionPathProgress|strokeWidth|sourceFrame|revealThreshold|blur|dropShadow(Opacity|Offset[XY]|Blur)|fill\\.stops\\[(0|[1-9]\\d*)\\]\\.offset|(fill|strokePaint)\\.parameters\\.[A-Za-z_]\\w*(\\.[xyrgba])?|effects\\.[\\w-]+\\.(radius|blur|spread|offset[XY]|opacity|amount|angle)|modifiers\\.[\\w-]+\\.[A-Za-z]\\w*)$"
           },
           "24": {
             "type": "object",
@@ -2599,7 +2600,7 @@
               "properties": {
                 "frame": { "$ref": "#/$defs/y" },
                 "value": { "type": "number" },
-                "easing": { "$ref": "#/$defs/23" },
+                "easing": { "$ref": "#/$defs/22" },
                 "curve": { "$ref": "#/$defs/1q" }
               },
               "required": ["frame", "value"]
