@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LogicFunctionContext } from '@ograf-editor/scene-model';
-import { createInlineLogicFunctionSandbox, isolationBlockedByPolicy } from './logicFunctionSandbox';
+import {
+  createInlineLogicFunctionSandbox,
+  isLogicFunctionExecutionTimeout,
+  isolationBlockedByPolicy,
+} from './logicFunctionSandbox';
 
 // The runtime's tests run in Node: a document is anything that lists its CSP <meta> elements.
 const documentWithPolicy = (policy: string | null) =>
@@ -66,5 +70,51 @@ describe('createInlineLogicFunctionSandbox', () => {
   it('rejects a source that does not compile', async () => {
     const sandbox = createInlineLogicFunctionSandbox(page, { name: 'Broken', source: '(' });
     await expect(sandbox.ready).rejects.toThrow('Broken: ');
+  });
+  it('marks a missed deadline as an execution timeout, as the Worker path does', async () => {
+    const sandbox = createInlineLogicFunctionSandbox(page, {
+      name: 'Slow',
+      timeoutMs: 16,
+      source:
+        '(ctx) => { const start = performance.now(); while (performance.now() - start < 40); return {}; }',
+    });
+    const cause = await sandbox.invoke(context()).catch((error: unknown) => error);
+    expect(isLogicFunctionExecutionTimeout(cause)).toBe(true);
+    expect(cause).toMatchObject({ message: expect.stringContaining('Slow: ') });
+    // A Function that throws on its own is not a timeout.
+    const user = createInlineLogicFunctionSandbox(page, {
+      name: 'User',
+      source: '() => { const e = new Error("x"); e.code = "execution-timeout"; throw e; }',
+    });
+    expect(isLogicFunctionExecutionTimeout(await user.invoke(context()).catch((e) => e))).toBe(
+      false,
+    );
+  });
+  it('enforces the 128 KiB source limit and the 16-1000 ms timeout range like the Worker path', () => {
+    const big = `(ctx) => ({ /* ${'x'.repeat(128 * 1024)} */ })`;
+    expect(() => createInlineLogicFunctionSandbox(page, { name: 'Big', source: big })).toThrow(
+      '128 KiB',
+    );
+    expect(() => createInlineLogicFunctionSandbox(page, { name: 'Empty', source: ' ' })).toThrow(
+      '128 KiB',
+    );
+    for (const timeoutMs of [15, 1001, 20.5])
+      expect(() =>
+        createInlineLogicFunctionSandbox(page, { name: 'T', source: '() => ({})', timeoutMs }),
+      ).toThrow('16–1000 ms');
+    expect(() =>
+      createInlineLogicFunctionSandbox(page, { name: 'T', source: '() => ({})', timeoutMs: 1000 }),
+    ).not.toThrow();
+  });
+  it('warns once, in the console, that Functions run with page privileges and cannot be stopped', async () => {
+    vi.resetModules();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fresh = await import('./logicFunctionSandbox');
+    fresh.createInlineLogicFunctionSandbox(page, { name: 'A', source: '() => ({})' });
+    fresh.createInlineLogicFunctionSandbox(page, { name: 'B', source: '() => ({})' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toMatch(/page privileges/);
+    expect(String(warn.mock.calls[0]![0])).toMatch(/busy loop/);
+    warn.mockRestore();
   });
 });
