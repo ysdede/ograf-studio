@@ -813,3 +813,19 @@ describe('project validation', () => {
     expect(validateProject(project).errors.join(' ')).toMatch(/capacity must equal field maxItems/);
   });
 });
+
+describe('read-only data fields', () => {
+  it('accepts a boolean readOnly and rejects other values, nested or not', () => {
+    const project = createProject();
+    const composition = project.compositions[0]!;
+    const group = createFieldDefinition('object', {
+      key: 'group',
+      readOnly: true,
+      properties: [createFieldDefinition('text', { key: 'inner' })],
+    });
+    composition.dataFields = [group];
+    expect(validateProject(project).errors).toEqual([]);
+    group.properties[0]!.readOnly = 'yes' as never;
+    expect(validateProject(project).errors.join('\n')).toContain('readOnly must be a boolean');
+  });
+});

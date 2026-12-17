@@ -460,6 +460,7 @@ function fieldsFromManifest(manifest: OGrafManifest, warnings: string[]): FieldD
       properties,
       ...(items ? { items } : {}),
       ...(generatedShaderParameter ? { generatedShaderParameter } : {}),
+      ...(value.readOnly === true ? { readOnly: true } : {}),
     });
   };
 

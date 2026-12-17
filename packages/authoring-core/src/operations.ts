@@ -3849,6 +3849,7 @@ export function applyAuthoringOperations(
           ...(operation.exposeToOgraf !== undefined
             ? { exposeToOgraf: operation.exposeToOgraf }
             : {}),
+          ...(operation.readOnly ? { readOnly: true } : {}),
           ...(operation.nodosType !== undefined ? { nodosType: operation.nodosType } : {}),
           ...(operation.options ? { options: operation.options } : {}),
           ...(operation.constraints ? { constraints: operation.constraints } : {}),
@@ -3952,6 +3953,10 @@ export function applyAuthoringOperations(
         if (operation.nodosType === null) delete field.nodosType;
         else if (operation.nodosType !== undefined) field.nodosType = operation.nodosType;
         if (operation.exposeToOgraf !== undefined) field.exposeToOgraf = operation.exposeToOgraf;
+        if (operation.readOnly !== undefined) {
+          if (operation.readOnly) field.readOnly = true;
+          else delete field.readOnly;
+        }
         if (operation.exposeToNodos !== undefined)
           setNodosFieldExposure(composition, field, operation.exposeToNodos);
         if (operation.defaultTokenId !== undefined)
