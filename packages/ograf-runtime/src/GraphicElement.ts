@@ -2369,12 +2369,17 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   /**
    * Asks Functions that declared `validate` about the data the graphic is about to hold. Returns the
-   * 422 answer when one refuses, else null; an accepting answer also lifts a rejected load. Graphics
-   * without such Functions skip it entirely.
+   * 422 answer when one refuses, else null; an accepting answer also lifts a rejected load, and so does
+   * having no validating Function left. Graphics that never had one skip it entirely.
    */
   async #rejectData(params: UpdateActionParams, replace: boolean): Promise<ReturnPayload | null> {
     const logic = this.#logicFunctions;
-    if (!logic?.validates) return null;
+    if (!logic?.validates) {
+      // Nothing validates any more (the Function failed, or was removed): this update is accepted, so a rejected
+      // load must not stay blank and keep refusing IN behind a 200.
+      if (this.#dataRejected !== null) this.#setDataRejected(null);
+      return null;
+    }
     try {
       const base = { ...this.#lastData, ...(replace ? this.#unappliedUpdateData : null) };
       const data = this.resolveExternalData(params.data, base);

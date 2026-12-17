@@ -560,6 +560,38 @@ describe('GraphicElement data rejection', () => {
     await instance.dispose();
   });
 
+  it('recovers a rejected load when the validating Function later fails', async () => {
+    // The Function refuses the loaded data, then breaks when its page is re-adopted, and no longer validates.
+    fixture.invoke.mockImplementation(async (ctx) => {
+      if (ctx.event.type === 'blur') throw new Error('the Function broke');
+      return refuseBad(ctx);
+    });
+    const instance = make(validating());
+    const attributes = new Set<string>();
+    Object.assign(instance, {
+      toggleAttribute: (name: string, force?: boolean) =>
+        force ? attributes.add(name) : attributes.delete(name),
+    });
+    const onError = vi.fn();
+    instance.addEventListener('ograf-function-error', onError);
+    expect(await load(instance, { label: 'bad' })).toMatchObject({ statusCode: 422 });
+    document.defaultView!.dispatchEvent(new Event('pagehide'));
+    instance.connectedCallback();
+    await flush();
+    expect(onError).toHaveBeenCalled();
+    // Nothing validates now, so an update is accepted: the graphic must show it and be able to go to air.
+    expect(await instance.updateAction({ data: { label: 'fits' }, skipAnimation: true })).toEqual({
+      statusCode: 200,
+    });
+    expect(attributes.has('data-ograf-data-rejected')).toBe(false);
+    expect(label(instance)).toBe('fits');
+    expect(await instance.playAction({ skipAnimation: true })).toEqual({
+      statusCode: 200,
+      currentStep: 0,
+    });
+    await instance.dispose();
+  });
+
   it('keeps the previous frame when a Nodos pin delivers rejected data', async () => {
     fixture.invoke.mockImplementation(refuseBad);
     let send: (values: unknown) => void = () => {};
