@@ -1238,7 +1238,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   /**
    * Whether every layer's visual state depends only on that layer: no auto layout, motion paths,
-   * modifiers, clip parents or masks, which read other layers' states.
+   * modifiers, transform parents, text paths, clip parents or masks, which read other layers'
+   * states. Fails closed: any such relation sends a refresh back to a full re-sample.
    */
   #layerLocalVisualStates(): boolean {
     const descriptor = this.activeDescriptor;
@@ -1250,7 +1251,12 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
           layer.motionPath ||
           layer.modifiers?.length ||
           layer.clipParentId ||
-          layer.mask,
+          layer.mask ||
+          layer.transformParentId ||
+          layer.childTransformReference ||
+          layer.textPath ||
+          layer.layoutParentId ||
+          layer.modifierParentId,
       );
     }
     return this.#layerLocal;
@@ -2093,6 +2099,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#rules?.targeted.has(layer.id)
     )
       return true;
+    if (layer.loop?.holdDataKey && keys.has(layer.loop.holdDataKey)) return true;
     return (layer.bindings ?? (layer.binding ? [layer.binding] : [])).some((binding) =>
       keys.has(binding.dataKey),
     );
