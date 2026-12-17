@@ -65,6 +65,24 @@ describe('composable effects', () => {
     expect(next.stack!.map((e) => e.id)).toEqual([shadow.id, 'base-blur']);
     expect(effectStackErrors(next)).toEqual([]);
   });
+  it('skips an invalid box-shadow stage at render time instead of throwing', () => {
+    const l = createLayerOfKind('rectangle');
+    const shadow = {
+      id: 'shadow',
+      name: 'Box shadow',
+      type: 'box-shadow' as const,
+      enabled: true,
+      params: { offsetX: 0, offsetY: 5, blur: 18, spread: 0, color: '#000000', opacity: 0.14 },
+    };
+    l.effects.stack = [
+      { id: 'blur', name: 'Blur', type: 'blur', enabled: true, params: { radius: 2 } },
+      shadow,
+    ];
+    expect(effectStackErrors(l.effects).length).toBeGreaterThan(0);
+    expect(effectStackBoxShadowCss(l.effects)).toBe('none');
+    l.effects.stack = [shadow, { ...shadow, id: 'shadow-2' }];
+    expect(effectStackBoxShadowCss(l.effects)).toBe('none');
+  });
   it('rejects box-shadow stages that cannot preserve declared stack order or shader semantics', () => {
     const l = createLayerOfKind('rectangle');
     l.effects.stack = [

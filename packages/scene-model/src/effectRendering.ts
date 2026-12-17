@@ -52,10 +52,8 @@ export function effectStackBoxShadowCss(effects: LayerEffects): string {
       (candidate) => candidate.type === 'box-shadow' && effectEnabled(candidate, effects),
     ),
     effect = boxShadows[0];
-  if (boxShadows.length > 1 || (effect && stack.indexOf(effect) !== 0))
-    throw new Error(
-      'CSS box-shadow must be the only enabled box-shadow and the first stack entry.',
-    );
+  // An invalid stack is reported by validation; rendering skips the shadow rather than throwing.
+  if (boxShadows.length > 1 || (effect && stack.indexOf(effect) !== 0)) return 'none';
   if (!effect || effect.blendOpacity === 0) return 'none';
   const p = effectParams(effect, effects),
     opacity = Number(p.opacity) * (effect.blendOpacity ?? 1);
