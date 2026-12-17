@@ -3526,6 +3526,15 @@ export function applyAuthoringOperations(
           const shared = new Set(operation.effectIds);
           if (shared.size !== operation.effectIds.length)
             throw new Error('Reorder must include each supplied effect ID exactly once.');
+          // Every supplied ID exists on every layer, so a list as long as the shared stack is an
+          // exact permutation of it; a shorter one would silently leave entries in place.
+          const sharedCount = getEffectStack(layers[0]!.effects).filter((effect) =>
+            layers.every((layer) =>
+              getEffectStack(layer.effects).some((other) => other.id === effect.id),
+            ),
+          ).length;
+          if (shared.size !== sharedCount)
+            throw new Error('Reorder must include every shared effect ID exactly once.');
           for (const layer of layers) {
             const stack = getEffectStack(layer.effects),
               queue = operation.effectIds.map((effectId) =>
