@@ -43,6 +43,7 @@ import {
 import { resolvePlayTarget } from './lifecycle';
 import {
   DIRECT_SHADER_ATTRIBUTE,
+  setShaderLoopProbe,
   ShaderContextLostError,
   shaderContextCounts,
 } from './shaderRendering';
@@ -720,6 +721,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   }
 
   connectedCallback(): void {
+    // Shader layers coalesce a data update only while this loop is drawing them (see shaderRendering).
+    setShaderLoopProbe(this, () => this.#contentAnimationFrame !== null);
     this.#logicFunctions?.rebindOwnerDocument();
     if (this.shadowRoot && this.#layerEls.size > 0) return;
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
