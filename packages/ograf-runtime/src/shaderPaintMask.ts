@@ -605,15 +605,8 @@ export function createShaderPaintMask(
   size: Size,
   options: ShaderPaintMaskOptions = {},
 ): ShaderPaintMask {
-  if (
-    element.type === 'text' &&
-    element.fontVariantNumeric !== undefined &&
-    element.fontVariantNumeric !== 'normal'
-  ) {
-    throw new Error(
-      `Canvas text masks for shader/media paint cannot preserve fontVariantNumeric "${element.fontVariantNumeric}"; use normal or omit fontVariantNumeric.`,
-    );
-  }
+  // Canvas text cannot apply fontVariantNumeric: the mask draws normal figures. Validation
+  // reports the combination, so a persisted project renders instead of throwing here.
   if (options.slot === 'stroke' && element.type !== 'text') {
     throw new Error('Shader stroke alpha is currently supported only for native text.');
   }

@@ -445,6 +445,17 @@ function nestedTextFixture() {
   };
 }
 
+describe('numeric font variant under a shader paint', () => {
+  it('falls back to normal figures instead of throwing for tabular text', async () => {
+    const { host, element, contexts } = nativeTextFixture();
+    element.fontVariantNumeric = 'tabular-nums';
+    const mask = createShaderPaintMask(host, element, { width: 224, height: 124 });
+    await expect(mask.update()).resolves.not.toBeUndefined();
+    expect(contexts[0]!.fillText).toBeDefined();
+    mask.dispose();
+  });
+});
+
 describe('shader fill coverage', () => {
   it('clips painted text to the same two-axis margins as native text', async () => {
     const { host, element, contexts } = nativeTextFixture();
