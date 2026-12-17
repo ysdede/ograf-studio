@@ -2555,7 +2555,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   #connectNodosPins(): void {
     const view = this.ownerDocument?.defaultView;
-    if (!view || this.#renderType !== 'realtime' || this.localName === NODOS_PAGE_GRAPHIC_TAG) return;
+    if (!view || this.#renderType !== 'realtime' || this.localName === NODOS_PAGE_GRAPHIC_TAG)
+      return;
     const pins: NodosPinBinding = {
       unsubscribe: () => {},
       keys: new Set(Object.keys(this.descriptor.dataDefaults ?? {})),
@@ -2745,7 +2746,12 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
 
   async updateAction(params: UpdateActionParams): Promise<ReturnPayload | undefined> {
     const owned = this.#nodosPins?.owned;
-    if (owned?.size && params.data && typeof params.data === 'object' && !Array.isArray(params.data))
+    if (
+      owned?.size &&
+      params.data &&
+      typeof params.data === 'object' &&
+      !Array.isArray(params.data)
+    )
       params = {
         ...params,
         data: Object.fromEntries(
