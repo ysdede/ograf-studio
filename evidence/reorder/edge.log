@@ -1,0 +1,4 @@
+[45156:41256:1217/223859.492:ERROR:components\edge_ess\vbs_encoder.cc:100] LoadEnclaveImageW failed, error code 577
+[45156:44576:1217/223859.533:ERROR:components\named_mojo_ipc_server\named_mojo_server_endpoint_connector_win.cc:200] Failed to claim pipe name plugin_browser_pipe_Default_; another process may already own it: Access is denied. (0x5)
+
+DevTools listening on ws://127.0.0.1:9403/devtools/browser/7c7a39af-3540-46a0-a2df-968a09cff15a

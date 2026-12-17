@@ -1,0 +1,42 @@
+[
+ {
+  "layer": "layer-d53e91f0-4567-43fa-a06c-b31bca598d72",
+  "id": "fx-6513a067-c177-4ae7-ac70-1922ea911c38",
+  "name": "Box shadow"
+ },
+ {
+  "layer": "layer-d53e91f0-4567-43fa-a06c-b31bca598d72",
+  "id": "fx-aa753247-b8ea-4561-b501-b13de4011b65",
+  "name": "Red edge glow"
+ },
+ {
+  "layer": "layer-d53e91f0-4567-43fa-a06c-b31bca598d72",
+  "id": "fx-c822c5f1-5a53-4d41-a4e6-dfbd43a34a6f",
+  "name": "Saturation boost"
+ },
+ {
+  "layer": "layer-d53e91f0-4567-43fa-a06c-b31bca598d72",
+  "id": "fx-2da43a70-394e-4639-91a4-b2cd23a2ed65",
+  "name": "Contrast lift"
+ },
+ {
+  "layer": "layer-60640bf9-5c8f-4884-830b-673a54dd84f4",
+  "id": "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7",
+  "name": "Group box shadow"
+ },
+ {
+  "layer": "layer-60640bf9-5c8f-4884-830b-673a54dd84f4",
+  "id": "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+  "name": "Group glow"
+ },
+ {
+  "layer": "layer-60640bf9-5c8f-4884-830b-673a54dd84f4",
+  "id": "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f",
+  "name": "Group saturation"
+ },
+ {
+  "layer": "layer-f28e10ea-e56f-4791-9cf4-2f7758bc42f2",
+  "id": "fx-e1c25470-0562-4b8a-861f-96ea998823f6",
+  "name": "Second shadow"
+ }
+]

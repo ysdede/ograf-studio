@@ -1,0 +1,9 @@
+{
+ "frame": "field-73bec072-cce0-4ada-98df-d7687b7f1c6f",
+ "clock": "field-212ac5d7-bdeb-4e1a-92c9-a8f4574ca91a",
+ "waveScale": "shader-field:layer-267eaa53-1360-43c5-b04b-e60837b2c8cf:waveScale",
+ "stripeSpeed": "shader-field:layer-3260c2b1-6f80-4d01-8bb6-62732dc14918:stripeSpeed",
+ "pulseRate": "shader-field:layer-10cb13df-b597-409a-a76e-c2e4c310fa88:pulseRate",
+ "gridMix": "shader-field:layer-7e79a815-6062-4894-916a-c09436d3215f:gridMix",
+ "probe": "shader-field:layer-35ca7659-5a09-424b-8969-97c2dba39299:probe"
+}

@@ -1,0 +1,39 @@
+{
+ "name": "fixture-realtime-shaders",
+ "dir": "<work>/out/fixtures/fixture-realtime-shaders",
+ "ok": true,
+ "errors": [],
+ "notes": [],
+ "validation": {
+  "valid": true,
+  "errors": [],
+  "warnings": [
+   "Broadcast lint: text layer \"Clock text\" contrast against backing layer \"Board plate\" at frame 12 is 1.00:1 (recommended minimum 4.5:1)."
+  ]
+ },
+ "designQa": "Design QA score 77/100: 0 error(s), 0 warning(s), 23 info finding(s).",
+ "certification": {
+  "profile": "realtime",
+  "valid": true,
+  "errors": []
+ },
+ "profile": "realtime",
+ "save": "Certified and saved <work>/out\\fixtures\\fixture-realtime-shaders\\fixture-realtime-shaders.ogs with <work>/out\\fixtures\\fixture-realtime-shaders\\project-3b52629b-eae2-4bb1-9cea-b45b0ab8ad3d_thumb.png (frame 12)",
+ "export": "Certified and exported <work>/out\\fixtures\\fixture-realtime-shaders\\fixture-realtime-shaders.ograf.zip\nSome fonts may be substituted during playback.\nBahnschrift (700 normal) — No embedded file or matching Google Font.",
+ "fontWarnings": [
+  "Bahnschrift (700 normal) — No embedded file or matching Google Font."
+ ],
+ "steps": [
+  "ograf_create_project",
+  "apply_operations:set_project_metadata",
+  "apply_operations:set_data_field",
+  "apply_operations:set_custom_action",
+  "apply_operations:add_layer",
+  "apply_operations:set_layer_bindings",
+  "apply_operations:set_layer_motion",
+  "capture",
+  "certify",
+  "save_project",
+  "export_package"
+ ]
+}

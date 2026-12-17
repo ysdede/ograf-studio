@@ -1,0 +1,5 @@
+0 start                  {"revision":23,"projectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","fontSize":88} {"setProjectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","storedFontSize":88}
+1 id-change batch        ok rev 24 {"revision":24,"projectId":"lower-third-mxruyt08","fontSize":88}
+2 child edit fontSize=72 ok {"revision":25,"projectId":"lower-third-mxruyt08","fontSize":72} {"setProjectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","storedFontSize":88}
+3 after switch away/back  {"revision":27,"projectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","fontSize":88} {"setProjectId":"project-018158f6-87c7-4e81-ad8a-05727c6beacb","storedFontSize":88}
+FAIL: set child edit lost (fontSize 88 != 72)

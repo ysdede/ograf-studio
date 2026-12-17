@@ -1,0 +1,74 @@
+{
+ "dupPayload": {
+  "type": "reorder_effects",
+  "layerName": "Card",
+  "effectIds": [
+   "fx-aa753247-b8ea-4561-b501-b13de4011b65",
+   "fx-aa753247-b8ea-4561-b501-b13de4011b65",
+   "fx-c822c5f1-5a53-4d41-a4e6-dfbd43a34a6f",
+   "fx-2da43a70-394e-4639-91a4-b2cd23a2ed65"
+  ]
+ },
+ "validPayload": {
+  "type": "reorder_effects",
+  "layerName": "Card",
+  "effectIds": [
+   "fx-aa753247-b8ea-4561-b501-b13de4011b65",
+   "fx-6513a067-c177-4ae7-ac70-1922ea911c38",
+   "fx-2da43a70-394e-4639-91a4-b2cd23a2ed65",
+   "fx-c822c5f1-5a53-4d41-a4e6-dfbd43a34a6f"
+  ]
+ },
+ "dupGroup": {
+  "type": "reorder_effects",
+  "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+  "effectIds": [
+   "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+   "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+   "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f"
+  ]
+ },
+ "validGroup": {
+  "type": "reorder_effects",
+  "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+  "effectIds": [
+   "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f",
+   "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7",
+   "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848"
+  ]
+ },
+ "groupId": "group-0eac0cde-7119-425e-90b5-605657246aba",
+ "grpIds": [
+  "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7",
+  "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+  "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f"
+ ],
+ "probe": {
+  "dryRunDuplicate": {
+   "isError": true,
+   "text": "Operation 0: Reorder must include every effect ID exactly once."
+  },
+  "dryRunValid": {
+   "isError": false,
+   "text": "Dry-run accepted 1 operation(s); revision 4; valid=true; warnings=0."
+  },
+  "dryRunGroupDuplicate": {
+   "isError": true,
+   "text": "Operation 0: Reorder must include every effect ID exactly once."
+  },
+  "dryRunGroupValid": {
+   "isError": false,
+   "text": "Dry-run accepted 1 operation(s); revision 4; valid=true; warnings=0."
+  },
+  "open": "{\n  \"sessionId\": \"fixture-multi-effects-probe\",\n  \"revision\": 0,\n  \"project\": {\n    \"documentVersion\": 37,\n    \"id\": \"project-6d016072-9bd4-41ac-827d-4c7f249d5eb7\",\n    \"name\": \"fixture-multi-effects\"",
+  "applyDuplicate": {
+   "isError": true,
+   "text": "Operation 0: Reorder must include every effect ID exactly once."
+  },
+  "applyGroupDuplicate": {
+   "isError": true,
+   "text": "Operation 0: Reorder must include every effect ID exactly once."
+  },
+  "stackAfterDuplicate": "{\n  \"sessionId\": \"fixture-multi-effects-probe\",\n  \"revision\": 0,\n  \"composition\": {\n    \"id\": \"comp-cdfc6ff9-77c4-4670-9026-dac2a6596554\",\n    \"name\": \"Main\",\n    \"width\": 1920,\n    \"height\": 1080,\n    \"frameRate\": 25\n  },\n  \"frame\": 12,\n  \"matched\": 9,\n  \"returned\": 9,\n  \"truncated\": false,\n  \"laye"
+ }
+}

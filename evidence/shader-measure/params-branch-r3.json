@@ -1,0 +1,31 @@
+{
+ "label": "params-branch-r3",
+ "html": "<work>/out/pr-tests/shader/workspace/fixture-realtime-shaders-params-branch.html",
+ "seconds": 10.01,
+ "rafFrames": 320,
+ "fps": 32,
+ "drawsPerRaf": 7.022,
+ "hist": {
+  "7": 320
+ },
+ "frameMs": {
+  "mean": 31.25,
+  "p50": 31.1,
+  "p95": 32.1,
+  "p99": 32.3,
+  "max": 32.9
+ },
+ "framesOver20ms": 320,
+ "framesOver33ms": 0,
+ "webgl2Contexts": 7,
+ "canvas2dCopies": 0,
+ "copiesPerRaf": 0,
+ "copyMPixelsPerSec": 0,
+ "longTasks": {
+  "n": 0,
+  "totalMs": 0
+ },
+ "mainThreadBusyPct": 21.9,
+ "scriptPct": 1.3,
+ "counterText": null
+}

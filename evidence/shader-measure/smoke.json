@@ -1,0 +1,31 @@
+{
+ "label": "smoke-base",
+ "html": "<work>/out/pr-tests/base/workspace/fixture-realtime-shaders-base.html",
+ "seconds": 5.02,
+ "rafFrames": 152,
+ "fps": 30.3,
+ "drawsPerRaf": 6.039,
+ "hist": {
+  "6": 152
+ },
+ "frameMs": {
+  "mean": 32.99,
+  "p50": 33,
+  "p95": 33.1,
+  "p99": 34.5,
+  "max": 34.9
+ },
+ "framesOver20ms": 152,
+ "framesOver33ms": 5,
+ "webgl2Contexts": 1,
+ "canvas2dCopies": 924,
+ "copiesPerRaf": 6.039,
+ "copyMPixelsPerSec": 21.7,
+ "longTasks": {
+  "n": 0,
+  "totalMs": 0
+ },
+ "mainThreadBusyPct": 38.3,
+ "scriptPct": 1.2,
+ "counterText": null
+}

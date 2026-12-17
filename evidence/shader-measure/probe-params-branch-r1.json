@@ -1,0 +1,32 @@
+{
+ "label": "params-branch-r1",
+ "html": "<work>/out/pr-tests/shader/workspace/fixture-realtime-shaders-params-branch.html",
+ "B": {
+  "sets": 120,
+  "probeDraws": 123,
+  "shown": 120,
+  "neverShown": 0,
+  "latencyMs": {
+   "median": 31.100000001490116,
+   "p95": 35.30000000074506,
+   "max": 51.600000001490116
+  },
+  "lastDrawnR": 139,
+  "lastSetByte": 139,
+  "firstErr": null,
+  "distinctR": 121
+ },
+ "probeAfterBHint": "[]",
+ "A": {
+  "rafSamples": 257,
+  "probeDraws": 257,
+  "distinctR": 190,
+  "lagTicks": {
+   "median": 0,
+   "p95": 0,
+   "max": 0
+  },
+  "finalCounter": 609,
+  "lastR": 97
+ }
+}

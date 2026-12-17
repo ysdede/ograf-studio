@@ -1,0 +1,5 @@
+open false { "sessionId": "editor", "revision": 2, "project": { "documentVersion": 37, "id": "pro
+validate false {"valid":true,"errors":[],"warnings":[]}
+certify false valid=true [["project",true],["manifest",true],["package",true],["module",true],["lifecycle",true]]
+export zip false Certified and exported <work>/out\pr-tests\shader\workspace\fixture-realtime-shaders-params-branch.ograf.zip Some fonts may be substituted during playback. Ba
+export html false Certified and exported <work>/out\pr-tests\shader\workspace\fixture-realtime-shaders-params-branch.html Some fonts may be substituted during playback. Bahnsch

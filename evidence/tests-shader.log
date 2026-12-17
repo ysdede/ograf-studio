@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 <work>/pr-shader
+
+
+ Test Files  73 passed (73)
+      Tests  1330 passed (1330)
+   Start at  22:30:48
+   Duration  45.33s (transform 345.96s, setup 0ms, import 675.06s, tests 22.80s, environment 20ms)
+

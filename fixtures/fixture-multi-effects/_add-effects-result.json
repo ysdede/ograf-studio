@@ -1,0 +1,98 @@
+[
+ {
+  "index": 0,
+  "type": "add_effect",
+  "id": "fx-6513a067-c177-4ae7-ac70-1922ea911c38",
+  "layerId": "layer-d53e91f0-4567-43fa-a06c-b31bca598d72",
+  "name": "Box shadow",
+  "properties": {
+   "offsetX": "effects.fx-6513a067-c177-4ae7-ac70-1922ea911c38.offsetX",
+   "offsetY": "effects.fx-6513a067-c177-4ae7-ac70-1922ea911c38.offsetY",
+   "radius": "effects.fx-6513a067-c177-4ae7-ac70-1922ea911c38.radius",
+   "color": "effects.fx-6513a067-c177-4ae7-ac70-1922ea911c38.color",
+   "opacity": "effects.fx-6513a067-c177-4ae7-ac70-1922ea911c38.opacity"
+  }
+ },
+ {
+  "index": 1,
+  "type": "add_effect",
+  "id": "fx-aa753247-b8ea-4561-b501-b13de4011b65",
+  "layerId": "layer-d53e91f0-4567-43fa-a06c-b31bca598d72",
+  "name": "Red edge glow",
+  "properties": {
+   "radius": "effects.fx-aa753247-b8ea-4561-b501-b13de4011b65.radius",
+   "color": "effects.fx-aa753247-b8ea-4561-b501-b13de4011b65.color",
+   "opacity": "effects.fx-aa753247-b8ea-4561-b501-b13de4011b65.opacity"
+  }
+ },
+ {
+  "index": 2,
+  "type": "add_effect",
+  "id": "fx-c822c5f1-5a53-4d41-a4e6-dfbd43a34a6f",
+  "layerId": "layer-d53e91f0-4567-43fa-a06c-b31bca598d72",
+  "name": "Saturation boost",
+  "properties": {
+   "amount": "effects.fx-c822c5f1-5a53-4d41-a4e6-dfbd43a34a6f.amount"
+  }
+ },
+ {
+  "index": 3,
+  "type": "add_effect",
+  "id": "fx-2da43a70-394e-4639-91a4-b2cd23a2ed65",
+  "layerId": "layer-d53e91f0-4567-43fa-a06c-b31bca598d72",
+  "name": "Contrast lift",
+  "properties": {
+   "amount": "effects.fx-2da43a70-394e-4639-91a4-b2cd23a2ed65.amount"
+  }
+ },
+ {
+  "index": 4,
+  "type": "add_effect",
+  "id": "fx-26e7037e-58d8-4925-9d6a-44a9149a64a7",
+  "layerId": "layer-60640bf9-5c8f-4884-830b-673a54dd84f4",
+  "name": "Group box shadow",
+  "properties": {
+   "offsetX": "effects.fx-26e7037e-58d8-4925-9d6a-44a9149a64a7.offsetX",
+   "offsetY": "effects.fx-26e7037e-58d8-4925-9d6a-44a9149a64a7.offsetY",
+   "radius": "effects.fx-26e7037e-58d8-4925-9d6a-44a9149a64a7.radius",
+   "color": "effects.fx-26e7037e-58d8-4925-9d6a-44a9149a64a7.color",
+   "opacity": "effects.fx-26e7037e-58d8-4925-9d6a-44a9149a64a7.opacity"
+  }
+ },
+ {
+  "index": 5,
+  "type": "add_effect",
+  "id": "fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848",
+  "layerId": "layer-60640bf9-5c8f-4884-830b-673a54dd84f4",
+  "name": "Group glow",
+  "properties": {
+   "radius": "effects.fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848.radius",
+   "color": "effects.fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848.color",
+   "opacity": "effects.fx-714fd7b1-71e7-4e40-ae67-14a5ab1df848.opacity"
+  }
+ },
+ {
+  "index": 6,
+  "type": "add_effect",
+  "id": "fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f",
+  "layerId": "layer-60640bf9-5c8f-4884-830b-673a54dd84f4",
+  "name": "Group saturation",
+  "properties": {
+   "amount": "effects.fx-d9c7b59b-e14d-4ddd-871f-d980f32fed9f.amount"
+  }
+ },
+ {
+  "index": 7,
+  "type": "add_effect",
+  "id": "fx-e1c25470-0562-4b8a-861f-96ea998823f6",
+  "layerId": "layer-f28e10ea-e56f-4791-9cf4-2f7758bc42f2",
+  "name": "Second shadow",
+  "properties": {
+   "offsetX": "effects.fx-e1c25470-0562-4b8a-861f-96ea998823f6.offsetX",
+   "offsetY": "effects.fx-e1c25470-0562-4b8a-861f-96ea998823f6.offsetY",
+   "radius": "effects.fx-e1c25470-0562-4b8a-861f-96ea998823f6.radius",
+   "color": "effects.fx-e1c25470-0562-4b8a-861f-96ea998823f6.color",
+   "opacity": "effects.fx-e1c25470-0562-4b8a-861f-96ea998823f6.opacity"
+  }
+ }
+]

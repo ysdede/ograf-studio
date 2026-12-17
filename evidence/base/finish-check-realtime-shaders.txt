@@ -1,0 +1,5 @@
+open false { "sessionId": "editor", "revision": 10, "project": { "documentVersion": 37, "id": "pr
+validate false {"valid":true,"errors":[],"warnings":[]}
+certify false valid=true [["project",true],["manifest",true],["package",true],["module",true],["lifecycle",true]]
+export zip false Certified and exported <work>/out\pr-tests\base\workspace\fixture-realtime-shaders-base.ograf.zip Some fonts may be substituted during playback. Bahnschrift (
+export html false Certified and exported <work>/out\pr-tests\base\workspace\fixture-realtime-shaders-base.html Some fonts may be substituted during playback. Bahnschrift (700 n

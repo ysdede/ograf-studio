@@ -1,0 +1,9 @@
+{
+ "headline": "field-2cb4b002-5d07-4b37-a674-823f4a8562fb",
+ "frameLabel": "field-73bec072-cce0-4ada-98df-d7687b7f1c6f",
+ "clockLabel": "field-212ac5d7-bdeb-4e1a-92c9-a8f4574ca91a",
+ "shader_layer_267eaa53_1360_43c5_b04b_e60837b2c8cf_waveScale": "shader-field:layer-267eaa53-1360-43c5-b04b-e60837b2c8cf:waveScale",
+ "shader_layer_3260c2b1_6f80_4d01_8bb6_62732dc14918_stripeSpeed": "shader-field:layer-3260c2b1-6f80-4d01-8bb6-62732dc14918:stripeSpeed",
+ "shader_layer_10cb13df_b597_409a_a76e_c2e4c310fa88_pulseRate": "shader-field:layer-10cb13df-b597-409a-a76e-c2e4c310fa88:pulseRate",
+ "shader_layer_7e79a815_6062_4894_916a_c09436d3215f_gridMix": "shader-field:layer-7e79a815-6062-4894-916a-c09436d3215f:gridMix"
+}

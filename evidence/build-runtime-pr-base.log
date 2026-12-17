@@ -1,0 +1,10 @@
+> node ../../scripts/packageAuthoringSkill.mjs
+Authoring skill ZIP current: 31 files, 377138/400000 uncompressed bytes, SHA-256 59174d6a12735a5eba240a3f137f3a3a259173cd52e31d41f487b126d11b9cca
+> vite build
+[36mvite v8.4.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 198 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/graphic-runtime.js  1,342.04 kB │ gzip: 327.79 kB
+[32m✓ built in 512ms[39m

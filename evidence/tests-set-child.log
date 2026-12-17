@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 <work>/pr-set-child
+
+
+ Test Files  214 passed (214)
+      Tests  1783 passed (1783)
+   Start at  22:29:14
+   Duration  52.47s (transform 166.76s, setup 0ms, import 831.48s, tests 90.64s, environment 43ms)
+

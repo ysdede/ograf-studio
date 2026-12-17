@@ -1,0 +1,25 @@
+{
+ "name": "fixture-set-child-edits",
+ "ok": true,
+ "setRevision": "04c6692d-09ed-4e41-81f3-9ba5c3d220dc:27",
+ "save": "Saved <work>/out\\fixtures\\fixture-set-child-edits\\fixture-set-child-edits.ogs (compact, 15817 bytes)",
+ "export": "compilation-failed (compilation): Set up and apply playout transitions before exporting a coordinated package.",
+ "setSave": "Saved <work>/out\\fixtures\\fixture-set-child-edits\\fixture-set-child-edits.ogs (compact, 15817 bytes)",
+ "setCoordinatedExport": "FAILED: compilation-failed (compilation): Set up and apply playout transitions before exporting a coordinated package.",
+ "children": [
+  {
+   "template": "Lower third",
+   "id": "template-10274a13-1c5b-424f-bc7e-5703490cf433",
+   "certified": true,
+   "exportError": false,
+   "export": "Certified and exported <work>/out\\fixtures\\fixture-set-child-edits\\child-lower-third.ograf.zip\nSome fonts may be substituted during playback.\nBahnschrift (700 normal) — No embedded file or matching Google Font."
+  },
+  {
+   "template": "Studio bug",
+   "id": "template-6e28ef64-0dcf-4f73-b247-b00ccaa2bdb4",
+   "certified": true,
+   "exportError": false,
+   "export": "Certified and exported <work>/out\\fixtures\\fixture-set-child-edits\\child-studio-bug.ograf.zip\nSome fonts may be substituted during playback.\nBahnschrift (700 normal) — No embedded file or matching Google Font."
+  }
+ ]
+}

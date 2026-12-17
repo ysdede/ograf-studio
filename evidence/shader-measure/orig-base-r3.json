@@ -1,0 +1,31 @@
+{
+ "label": "orig-base-r3",
+ "html": "<work>/out/pr-tests/base/workspace/fixture-realtime-shaders-base.html",
+ "seconds": 10.01,
+ "rafFrames": 319,
+ "fps": 31.9,
+ "drawsPerRaf": 6.037,
+ "hist": {
+  "6": 319
+ },
+ "frameMs": {
+  "mean": 31.35,
+  "p50": 31,
+  "p95": 32.1,
+  "p99": 33.8,
+  "max": 62.7
+ },
+ "framesOver20ms": 319,
+ "framesOver33ms": 4,
+ "webgl2Contexts": 1,
+ "canvas2dCopies": 1932,
+ "copiesPerRaf": 6.037,
+ "copyMPixelsPerSec": 22.8,
+ "longTasks": {
+  "n": 0,
+  "totalMs": 0
+ },
+ "mainThreadBusyPct": 39.7,
+ "scriptPct": 1.2,
+ "counterText": null
+}

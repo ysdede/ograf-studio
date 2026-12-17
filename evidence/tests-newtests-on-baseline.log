@@ -1,0 +1,88 @@
+
+ RUN  v4.1.12 <work>/pr-base
+
+ ❯ packages/ograf-runtime/src/shaderPaintRendering.test.ts (10 tests | 1 failed) 45ms
+     × draws the data updates of a realtime graphic once per frame, and leaves them to a running animation tick 13ms
+ ❯ packages/authoring-core/src/effects.test.ts (3 tests | 1 failed) 143ms
+   × rejects a reorder that repeats an effect id without committing 38ms
+ ❯ packages/ograf-runtime/src/shaderRendering.test.ts (34 tests | 1 failed) 669ms
+     × draws the updates of a realtime graphic once per frame, from the flush only while no animation tick runs 17ms
+ ❯ apps/editor/src/state/setChildProjectId.integration.test.ts (1 test | 1 failed) 77ms
+     × keeps the edit in the active template across a template switch 73ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/authoring-core/src/effects.test.ts > rejects a reorder that repeats an effect id without committing
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/authoring-core/src/effects.test.ts:127:7
+    125|         operations: [{ type: 'reorder_effects', layerId: a!.id, effect…
+    126|       }),
+    127|     ).toThrow(/each supplied effect ID exactly once/);
+       |       ^
+    128|     expect(session.revision).toBe(before.revision);
+    129|     expect(session.snapshot().project).toEqual(before.project);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  packages/ograf-runtime/src/shaderPaintRendering.test.ts > shader fill content lifecycle > draws the data updates of a realtime graphic once per frame, and leaves them to a running animation tick
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ packages/ograf-runtime/src/shaderPaintRendering.test.ts:265:20
+    263|     updateShaderPaintContent(container, element, {});
+    264|     expect(mocks.draw).not.toHaveBeenCalled();
+    265|     expect(frames).toHaveLength(1);
+       |                    ^
+    266|     frames.shift()!();
+    267|     await waitForShaderPaintContentReady(container);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  packages/ograf-runtime/src/shaderRendering.test.ts > shader parameter uniforms > draws the updates of a realtime graphic once per frame, from the flush only while no animation tick runs
+Error: Unexpected element: canvas
+ ❯ Object.createElement packages/ograf-runtime/src/shaderRendering.test.ts:167:34
+    165|     ownerDocument: {
+    166|       createElement: (tag: string) => {
+    167|         if (tag !== 'img') throw new Error(`Unexpected element: ${tag}…
+       |                                  ^
+    168|         let source = '';
+    169|         const image = {
+ ❯ createShaderRenderer packages/ograf-runtime/src/shaderRendering.ts:269:42
+ ❯ packages/ograf-runtime/src/shaderRendering.test.ts:840:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  apps/editor/src/state/setChildProjectId.integration.test.ts > remote edits that change a set child project id > keeps the edit in the active template across a template switch
+AssertionError: expected 'project-f4a04780-2e90-4c65-b00d-aeebd…' to be 'renamed-child' // Object.is equality
+
+Expected: "renamed-child"
+Received: "project-f4a04780-2e90-4c65-b00d-aeebdb86554f"
+
+ ❯ apps/editor/src/state/setChildProjectId.integration.test.ts:52:22
+     50|
+     51|     const child = resolveProjectSetTemplate(useProjectSetStore.getStat…
+     52|     expect(child.id).toBe('renamed-child');
+       |                      ^
+     53|     expect(child.name).toBe('Renamed child');
+     54|     expect(child.compositions[0]!.layers.map((layer) => layer.name)).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  4 failed (4)
+      Tests  4 failed | 44 passed (48)
+   Start at  22:50:24
+   Duration  6.73s (transform 13.87s, setup 0ms, import 19.33s, tests 935ms, environment 1ms)
+

@@ -1,0 +1,31 @@
+{
+ "label": "orig-branch-r1",
+ "html": "<work>/out/pr-tests/shader/workspace/fixture-realtime-shaders-branch.html",
+ "seconds": 10.03,
+ "rafFrames": 320,
+ "fps": 31.9,
+ "drawsPerRaf": 6.019,
+ "hist": {
+  "6": 320
+ },
+ "frameMs": {
+  "mean": 31.25,
+  "p50": 31.1,
+  "p95": 32.1,
+  "p99": 32.8,
+  "max": 39.5
+ },
+ "framesOver20ms": 320,
+ "framesOver33ms": 1,
+ "webgl2Contexts": 6,
+ "canvas2dCopies": 0,
+ "copiesPerRaf": 0,
+ "copyMPixelsPerSec": 0,
+ "longTasks": {
+  "n": 0,
+  "totalMs": 0
+ },
+ "mainThreadBusyPct": 17.8,
+ "scriptPct": 1.2,
+ "counterText": null
+}
