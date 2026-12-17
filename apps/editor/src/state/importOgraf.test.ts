@@ -761,6 +761,38 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     expect(imported.warnings.join(' ')).toMatch(/opaque JavaScript visual layers/i);
   });
 
+  it('keeps read-only schema properties read-only, including nested ones', async () => {
+    const manifest: OGrafManifest = {
+      $schema: OGRAF_MANIFEST_SCHEMA_URL,
+      id: 'read-only',
+      name: 'Read only',
+      main: 'runtime.js',
+      supportsRealTime: true,
+      supportsNonRealTime: false,
+      schema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', title: 'Title' },
+          layout: {
+            type: 'object',
+            title: 'Layout',
+            readOnly: true,
+            properties: { fixed: { type: 'string', readOnly: true }, free: { type: 'string' } },
+          },
+        },
+      },
+    };
+    const zip = await packageBytes({
+      'graphic.ograf.json': JSON.stringify(manifest),
+      'runtime.js': 'export default class ReadOnly extends HTMLElement {}',
+    });
+    const { project } = await importOgrafData('read-only.ograf.zip', zip);
+    const [title, layout] = project.compositions[0]!.dataFields;
+    expect(title).not.toHaveProperty('readOnly');
+    expect(layout!.readOnly).toBe(true);
+    expect(layout!.properties.map((property) => property.readOnly)).toEqual([true, undefined]);
+  });
+
   it('prefers embedded editable source when a package includes it', async () => {
     const { project } = editableFixture();
     const manifest: OGrafManifest = {

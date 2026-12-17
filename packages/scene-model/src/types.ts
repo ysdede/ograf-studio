@@ -1719,6 +1719,8 @@ export interface FieldDefinition {
   required: boolean;
   /** False keeps this field internal to Studio/Rules; omitted means exposed for older sources. */
   exposeToOgraf?: boolean;
+  /** Exported as JSON Schema `readOnly: true`; operator forms show no control for the field. */
+  readOnly?: boolean;
   /**
    * A Nodos engine type, such as nos.fb.vec4, that this field's Nodos pin has and that set the field's structure;
    * omitted means the pin's type follows the field's.
@@ -1747,6 +1749,7 @@ export interface FieldSchemaInput {
   required?: boolean;
   /** Final playout exposure switch; omitted retains the backwards-compatible exposed behavior. */
   exposeToOgraf?: boolean;
+  readOnly?: boolean;
   /** Saved Nodos struct/enum name; its explicit field structure remains portable OGraf data. */
   nodosType?: string;
   options?: FieldOption[];

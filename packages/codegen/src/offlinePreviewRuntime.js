@@ -597,7 +597,7 @@ function installFrameCueLog(graphic) {
   }
   function fieldRows(parent, properties, values, onChange, prefix, imageContext) {
     for (const [key, schema] of Object.entries(properties || {})) {
-      if (!schema || schema.hidden === true) continue;
+      if (!schema || schema.hidden === true || schema.readOnly === true) continue;
       const path = [...(prefix || []), key];
       let value = values;
       for (const segment of path)

@@ -318,6 +318,8 @@ function validateFieldDefinition(field: FieldDefinition, owner: string, errors: 
     errors.push(
       `${owner}: nodosType must be a nonempty Nodos type name of at most 256 characters.`,
     );
+  if (field.readOnly !== undefined && typeof field.readOnly !== 'boolean')
+    errors.push(`${owner}: readOnly must be a boolean.`);
   if (isVisualRuleMouseFieldId(field.id) || isVisualRuleMouseFieldId(field.key))
     errors.push(`${owner}: Mouse X and Mouse Y are reserved Rules operands, not data fields.`);
   for (const duplicate of duplicates(field.properties.map((property) => property.key))) {

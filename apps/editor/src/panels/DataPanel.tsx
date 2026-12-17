@@ -260,6 +260,7 @@ export function DataPanel() {
                       <th>Type</th>
                       <th>Default</th>
                       <th>Req.</th>
+                      <th title="Operators cannot edit read-only fields">Read-only</th>
                       <th />
                     </tr>
                   </thead>
@@ -392,6 +393,16 @@ export function DataPanel() {
                               }
                             />
                           </td>
+                          <td className="data-table-checkbox-cell">
+                            <input
+                              type="checkbox"
+                              aria-label={`${field.key} read-only`}
+                              checked={field.readOnly === true}
+                              onChange={(e) =>
+                                updateDataField(field.id, { readOnly: e.target.checked })
+                              }
+                            />
+                          </td>
                           <td>
                             <button
                               type="button"
@@ -409,7 +420,7 @@ export function DataPanel() {
                           </td>
                         </tr>
                         <tr className="data-field-details-row">
-                          <td colSpan={6}>
+                          <td colSpan={7}>
                             {field.generatedShaderParameter ? (
                               <p className="inspector-hint">
                                 Defined by #pragma ograf {field.generatedShaderParameter.name}. Edit
@@ -985,6 +996,17 @@ function FieldSchemaEditor({
                   onChange={(event) =>
                     replace(property.id, { ...property, required: event.target.checked })
                   }
+                />
+              </label>
+              <label>
+                <span>Read-only</span>
+                <input
+                  type="checkbox"
+                  checked={property.readOnly === true}
+                  onChange={(event) => {
+                    const { readOnly: _previous, ...rest } = property;
+                    replace(property.id, event.target.checked ? { ...rest, readOnly: true } : rest);
+                  }}
                 />
               </label>
               <button

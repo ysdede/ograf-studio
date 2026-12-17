@@ -762,6 +762,7 @@ interface ProjectActions {
         | 'defaultTokenId'
         | 'required'
         | 'exposeToOgraf'
+        | 'readOnly'
         | 'options'
         | 'constraints'
         | 'fileExtensions'
@@ -5568,6 +5569,7 @@ export const useProjectStore = create<ProjectStore>()(
             else nextPatch.key = trimmed;
           }
           Object.assign(field, nextPatch);
+          if (nextPatch.readOnly === false) delete field.readOnly;
           // Choosing a native field type clears a previous engine-specific identity.
           if (
             ('type' in nextPatch || 'nodosType' in nextPatch) &&
