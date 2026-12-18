@@ -20,6 +20,7 @@ import {
   setShaderTextTint,
   updateShaderParameters,
 } from './shaderRendering';
+import { shaderLoopRunning, shaderUpdatesCoalesce } from './shaderRendering';
 
 interface RenderOptions {
   shaderBackingSize?: { width: number; height: number };
@@ -67,6 +68,8 @@ interface MountedPaint {
   completed: number;
   busy: boolean;
   disposed: boolean;
+  dirty: boolean;
+  flushHandle: number;
   error?: Error;
   waiters: Array<{ revision: number; resolve: () => void }>;
 }
@@ -411,6 +414,8 @@ export function mountShaderPaintContent(
     completed: -1,
     busy: false,
     disposed: false,
+    dirty: false,
+    flushHandle: 0,
     waiters: [],
   };
   mountedPaints.set(container, mounted);
@@ -436,7 +441,8 @@ export function updateShaderPaintContent(
   mounted.options = options;
   const slotsChanged = reconcileSlots(mounted, element);
   const baseIdentity = JSON.stringify(shaderPaintBaseElement(element));
-  if (baseIdentity !== mounted.baseIdentity || slotsChanged || paddingChanged) {
+  const reconfigured = baseIdentity !== mounted.baseIdentity || slotsChanged || paddingChanged;
+  if (reconfigured) {
     delete mounted.error;
     delete mounted.container.dataset.ografShaderError;
     mounted.container.querySelector('[data-ograf-shader-fill-error]')?.remove();
@@ -448,8 +454,38 @@ export function updateShaderPaintContent(
       throw error;
     }
   }
-  requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
+  if (reconfigured)
+    requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
+  else requestUpdatedFrame(mounted);
   return true;
+}
+
+/**
+ * A realtime graphic updates its data and runs its Function many times a frame, and its shader animation already draws
+ * every frame, so a data update only marks the paint dirty and one draw per frame follows. The flush draws only when
+ * the content loop is not running (a static shader, or a loop that has stopped); a running loop draws the current
+ * parameters itself, at most one frame later. Measured on Tracking QA: the AR layer drew twice per frame. A non-realtime
+ * graphic never coalesces, and the mode is read on each update, not when the paint is mounted.
+ */
+const graphicHost = (container: HTMLElement) =>
+  (container.getRootNode?.() as ShadowRoot | undefined)?.host;
+function requestUpdatedFrame(mounted: MountedPaint): void {
+  if (!shaderUpdatesCoalesce(graphicHost(mounted.container)))
+    return requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
+  mounted.dirty = true;
+  if (mounted.flushHandle) return;
+  const view = mounted.container.ownerDocument.defaultView ?? globalThis;
+  if (typeof view.requestAnimationFrame !== 'function') {
+    mounted.dirty = false;
+    return requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
+  }
+  mounted.flushHandle = view.requestAnimationFrame(() => {
+    mounted.flushHandle = 0;
+    if (!mounted.dirty || mounted.disposed) return;
+    mounted.dirty = false;
+    if (shaderLoopRunning(graphicHost(mounted.container))) return;
+    requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
+  });
 }
 
 export function renderShaderPaintAtTime(
@@ -460,6 +496,7 @@ export function renderShaderPaintAtTime(
 ): boolean {
   const mounted = mountedPaints.get(container);
   if (!mounted) return false;
+  mounted.dirty = false;
   requestFrame(mounted, elapsedMs, baseElapsedMs, baseSequenceFrame);
   return true;
 }
@@ -505,6 +542,11 @@ export function disposeShaderPaintContent(container: HTMLElement): void {
   const mounted = mountedPaints.get(container);
   if (!mounted) return;
   mounted.disposed = true;
+  if (mounted.flushHandle)
+    (mounted.container.ownerDocument.defaultView ?? globalThis).cancelAnimationFrame?.(
+      mounted.flushHandle,
+    );
+  mounted.flushHandle = 0;
   for (const entry of mounted.slots.values()) removeSlot(entry);
   mounted.slots.clear();
   mounted.native.dispose(mounted.baseHost);
