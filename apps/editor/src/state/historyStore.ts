@@ -361,7 +361,20 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     resetHistory();
     return;
   }
-  if (current.id !== project.id) {
+  // set_project_metadata {id} renames the open child in place. A set child is identified by its
+  // template, so keep it in the set; loading it as another document would let the next template
+  // switch drop every edit made since.
+  const openSet = useProjectSetStore.getState();
+  // ograf_reset_project also arrives with a new id. Inside a set it replaces the active child in
+  // place (the slot stays, the content is blank and the reset is undoable); it is not an edit of
+  // the child's settings, so it records no overrides.
+  const renamesActiveChild =
+    current.id !== project.id &&
+    openSet.projectSet?.templates.find((item) => item.id === openSet.activeTemplateId)?.project
+      .id === current.id;
+  const resetsActiveChild =
+    renamesActiveChild && update.summary?.operationTypes?.includes('reset_project') === true;
+  if (current.id !== project.id && !renamesActiveChild) {
     useProjectStore.getState().loadProject(project);
     useSelectionStore.getState().select(null);
     resetHistory();
@@ -384,13 +397,21 @@ export function applyRemoteProjectUpdate(project: Project, update: RemoteHistory
     (item) => item.id === session.activeTemplateId,
   );
   let stagedSet = session.projectSet;
+  if (stagedSet && template && renamesActiveChild)
+    stagedSet = {
+      ...stagedSet,
+      templates: stagedSet.templates.map((item) =>
+        item.id === template.id ? { ...item, project } : item,
+      ),
+    };
   if (stagedSet && template) {
     const settings =
-      stagedSet.settings && template.inheritSettings !== false
+      stagedSet.settings && template.inheritSettings !== false && !resetsActiveChild
         ? changedTemplateSetSettingKeys(current, project)
         : [];
     const kit = templateBrandKit(stagedSet, template);
-    const tokens = kit ? changedSharedBrandTokenIds(current, project, kit) : [];
+    const tokens =
+      kit && !resetsActiveChild ? changedSharedBrandTokenIds(current, project, kit) : [];
     if (settings.length || tokens.length)
       stagedSet = {
         ...stagedSet,
