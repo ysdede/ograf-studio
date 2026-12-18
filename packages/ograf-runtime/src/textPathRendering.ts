@@ -253,6 +253,7 @@ export function mountTextPathGlyphs(
           target.style.color = '';
           target.style.webkitTextFillColor = '';
         }
+      if (!gradient) for (const glyph of existing.glyphs) glyph.element.style.willChange = '';
       existing.gradient = gradient;
       existing.gradientKey = key;
       existing.geometry = undefined;
@@ -618,6 +619,9 @@ export function renderTextPathGlyphs(
           target.style.color = 'transparent';
           target.style.webkitTextFillColor = 'transparent';
         }
+        // Chromium drops some glyphs painted with background-clip:text when their transform
+        // changes every frame; a layer of their own keeps each glyph painted.
+        if (state.gradientPaints?.size) glyph.element.style.willChange = 'transform';
       }
     });
     state.geometry = geometry;
@@ -877,15 +881,12 @@ export function applyCompiledTextPaths(
     const content = hosts
       .get(layer.id)
       ?.querySelector<HTMLElement>('[data-ograf-modifier-text="true"]');
-    if (
-      !source ||
-      sourceElement?.type !== 'path' ||
-      targetElement.type !== 'text' ||
-      !sourceState ||
-      !targetState ||
-      !content
-    )
-      throw new Error(`Text path source or content is unavailable for ${layer.name}.`);
+    // A host or pose that is not there yet belongs to a layer the player has not mounted or
+    // sampled (a project reset or reload swaps the descriptor before the DOM). Skip that frame
+    // instead of throwing, which would stop the preview loop and drop the editor connection.
+    if (!sourceState || !targetState || !content) continue;
+    if (!source || sourceElement?.type !== 'path' || targetElement.type !== 'text')
+      throw new Error(`Text path source is unavailable for ${layer.name ?? layer.id}.`);
     assertTextPathFxSupported(targetElement, hosts.get(layer.id));
     const paint = resolveTextPathPaint(content, targetElement.fill);
     mountTextPathGlyphs(
