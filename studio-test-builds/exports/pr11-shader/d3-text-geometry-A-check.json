@@ -1,0 +1,49 @@
+{
+ "build": "shader",
+ "name": "d3-text-geometry-A",
+ "validate": {
+  "valid": true,
+  "errors": [],
+  "warnings": []
+ },
+ "certification": {
+  "valid": true,
+  "checks": [
+   {
+    "id": "project",
+    "label": "Project semantics",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "manifest",
+    "label": "Official OGraf v1 manifest schema",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "package",
+    "label": "OGraf package layout",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "module",
+    "label": "Graphic module/default export/API",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "lifecycle",
+    "label": "Real-time and non-real-time lifecycle",
+    "valid": true,
+    "errors": []
+   }
+  ],
+  "errors": []
+ },
+ "exportZip": "Certified and exported D:\\ograf-workspace\\upstream-studio-test-20261217\\out\\bench-everyday\\stacks\\shader\\workspace\\exports-shader\\d3-text-geometry-A.ograf.zip",
+ "exportHtml": "Certified and exported D:\\ograf-workspace\\upstream-studio-test-20261217\\out\\bench-everyday\\stacks\\shader\\workspace\\exports-shader\\d3-text-geometry-A.html",
+ "directShaders": true,
+ "htmlBytes": 2206707
+}
