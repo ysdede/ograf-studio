@@ -11,6 +11,14 @@ Use OGraf Studio's canonical editable model. Require final OGraf certification.
 `TextureInput16` (exact case). Use `other` for custom tags without Nodos pins.
 Labels set `displayName`. Both allow webcam preview.
 
+**Nodos pin ids — name them once, correctly.** A data field becomes a Nodos pin named by its key.
+Use `^[A-Za-z_][A-Za-z0-9_.-]{0,127}$` (e.g. `headline`, `score_home`). Never use `URL`, `Resolution`,
+`ShowPreview`, `Output`, `Audio`, `__proto__`, `prototype` or `constructor`. One page holds at most
+64 pins (fields plus texture slots). Texture pins keep the exact slot id (`TextureInput1`…`16`); never
+rename them, put the human name in `displayName`. Never route by label. Validate, certify and export do not
+check these rules; only building a Nodos preset or `nodos.html` does, so check them while authoring. A Function reads when each
+pin value arrived from its `nodosArrivals` input; see [functions](./references/functions.md).
+
 If the MCP dependency is unavailable, use
 [references/setup.md](./references/setup.md) to start or recover the local editor and server. Do not
 replace the tools with raw file editing.
