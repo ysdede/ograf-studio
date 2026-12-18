@@ -1,0 +1,65 @@
+{
+ "label": "leak-d2-A-shader",
+ "html": "d2-particles-A.html",
+ "mode": "leak",
+ "renderer": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "geometry": {
+  "innerWidth": 1920,
+  "innerHeight": 1080,
+  "stage": [
+   0,
+   0,
+   1920,
+   1080
+  ],
+  "directShadersLive": true
+ },
+ "rows": [
+  {
+   "phase": "in-1",
+   "ctx": 0,
+   "lost": 0,
+   "canvases": 0,
+   "nodes": 101,
+   "heapMB": 7,
+   "gpuMemMiB": 106.2
+  },
+  {
+   "phase": "out-1",
+   "ctx": 0,
+   "lost": 0,
+   "canvases": 0,
+   "nodes": 101,
+   "heapMB": 6.4,
+   "gpuMemMiB": 84.4
+  },
+  {
+   "phase": "in-2",
+   "ctx": 0,
+   "lost": 0,
+   "canvases": 0,
+   "nodes": 101,
+   "heapMB": 7.8,
+   "gpuMemMiB": 111
+  },
+  {
+   "phase": "out-2",
+   "ctx": 0,
+   "lost": 0,
+   "canvases": 0,
+   "nodes": 101,
+   "heapMB": 6.6,
+   "gpuMemMiB": 83.5
+  },
+  {
+   "phase": "in-3",
+   "ctx": 0,
+   "lost": 0,
+   "canvases": 0,
+   "nodes": 101,
+   "heapMB": 8.3,
+   "gpuMemMiB": 106.6
+  }
+ ],
+ "consoleProblems": []
+}

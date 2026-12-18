@@ -1,0 +1,80 @@
+{
+ "label": "uncapped-d1-B-shader-r2",
+ "html": "d1-lowerthird-ticker-B.html",
+ "mode": "window",
+ "renderer": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "geometry": {
+  "innerWidth": 1920,
+  "innerHeight": 1080,
+  "stage": [
+   0,
+   0,
+   1920,
+   1080
+  ],
+  "directShadersLive": true
+ },
+ "loadMs": 510,
+ "seconds": 10,
+ "rafFrames": 6729,
+ "fps": 672.8,
+ "drawsPerRaf": 2.012,
+ "drawHistTop": [
+  [
+   "2",
+   6729
+  ]
+ ],
+ "frameMs": {
+  "mean": 1.49,
+  "p50": 1.4,
+  "p95": 2.4,
+  "p99": 3.1,
+  "max": 8.3
+ },
+ "framesOver16_7ms": 0,
+ "framesOver33ms": 0,
+ "webgl2Contexts": 2,
+ "canvasesInDom": 2,
+ "lostContexts": 0,
+ "canvas2dCopies": 0,
+ "copiesPerRaf": 0,
+ "copyMPixelsPerSec": 0,
+ "longTasks": {
+  "n": 0,
+  "totalMs": 0
+ },
+ "mainThreadBusyPct": 98.9,
+ "scriptPct": 52.5,
+ "gpuProcessCpuPct": 208.6,
+ "browserProcessCpuPct": 1.4,
+ "rendererCpuPctAllTabs": 160,
+ "jsHeapMB": {
+  "start": 12.8,
+  "end": 32.9,
+  "afterGc": 7.8
+ },
+ "gpuEngine": {
+  "samples": 11,
+  "gpuPid": 56680,
+  "util3dPct": 42.41,
+  "utilAllEnginesPct": 42.55,
+  "gpuProcMemMiB": 230.17,
+  "max3dPct": 46.48
+ },
+ "gpuUtilBackground": {
+  "samples": 21,
+  "utilMean": 28.3,
+  "utilMax": 68,
+  "memMiB": 8112
+ },
+ "gpuUtilWindow": {
+  "samples": 21,
+  "utilMean": 43.3,
+  "utilMax": 55,
+  "memMiB": 8153
+ },
+ "gpuUtilDelta": 15,
+ "gpuMemDeltaMiB": 41,
+ "consoleProblems": []
+}

@@ -14,6 +14,7 @@ folder has a README with what it contains and how to reproduce the problem.
 - `REPORT.md`: the full test report, baseline vs branch, with numbers.
 - `evidence/`: logs and JSON from the runs (`base/` is 7deec70; `set-child/`, `reorder/`, `shader/`, `meas/`,
   `shader-measure/`, `variants/` are the branch runs and measurements).
+- `bench-everyday/`: everyday broadcast content (3 designs, with and without shaders) on an RTX A6000, baseline vs PR #11 vs fork dev; start at `bench-everyday/REPORT.md`.
 - `scripts/`: the Node scripts that drove the MCP server, the editor (CDP) and the measurements.
 
 `<work>/` in logs stands for the local test folder. This branch holds no product code and is not meant to be merged.

@@ -1,0 +1,65 @@
+{
+ "label": "leak-d1-B-forkdev",
+ "html": "d1-lowerthird-ticker-B.html",
+ "mode": "leak",
+ "renderer": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "geometry": {
+  "innerWidth": 1920,
+  "innerHeight": 1080,
+  "stage": [
+   0,
+   0,
+   1920,
+   1080
+  ],
+  "directShadersLive": true
+ },
+ "rows": [
+  {
+   "phase": "in-1",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 146,
+   "heapMB": 5,
+   "gpuMemMiB": 186.4
+  },
+  {
+   "phase": "out-1",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 146,
+   "heapMB": 5,
+   "gpuMemMiB": 151.5
+  },
+  {
+   "phase": "in-2",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 146,
+   "heapMB": 5.3,
+   "gpuMemMiB": 178.9
+  },
+  {
+   "phase": "out-2",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 146,
+   "heapMB": 5.3,
+   "gpuMemMiB": 159.1
+  },
+  {
+   "phase": "in-3",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 146,
+   "heapMB": 5.1,
+   "gpuMemMiB": 179.1
+  }
+ ],
+ "consoleProblems": []
+}

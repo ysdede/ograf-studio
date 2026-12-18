@@ -1,0 +1,49 @@
+{
+ "build": "base",
+ "name": "d1-lowerthird-ticker-B",
+ "validate": {
+  "valid": true,
+  "errors": [],
+  "warnings": []
+ },
+ "certification": {
+  "valid": true,
+  "checks": [
+   {
+    "id": "project",
+    "label": "Project semantics",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "manifest",
+    "label": "Official OGraf v1 manifest schema",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "package",
+    "label": "OGraf package layout",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "module",
+    "label": "Graphic module/default export/API",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "lifecycle",
+    "label": "Real-time and non-real-time lifecycle",
+    "valid": true,
+    "errors": []
+   }
+  ],
+  "errors": []
+ },
+ "exportZip": "Certified and exported <work>/out/bench-everyday/stacks/base/workspace/exports-base/d1-lowerthird-ticker-B.ograf.zip",
+ "exportHtml": "Certified and exported <work>/out/bench-everyday/stacks/base/workspace/exports-base/d1-lowerthird-ticker-B.html",
+ "directShaders": false,
+ "htmlBytes": 2311049
+}

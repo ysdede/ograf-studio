@@ -1,0 +1,122 @@
+[
+ {
+  "design": "d1",
+  "variant": "A",
+  "base_vs_base2 (noise floor)": {
+   "meanAbsDiff": 0.979,
+   "pctPixelsOver20": 0.694
+  },
+  "base_vs_shader": {
+   "meanAbsDiff": 1.001,
+   "pctPixelsOver20": 0.716
+  },
+  "base_vs_forkdev": {
+   "meanAbsDiff": 0.284,
+   "pctPixelsOver20": 0.388
+  },
+  "shader_vs_forkdev": {
+   "meanAbsDiff": 0.935,
+   "pctPixelsOver20": 0.697
+  }
+ },
+ {
+  "design": "d1",
+  "variant": "B",
+  "base_vs_base2 (noise floor)": {
+   "meanAbsDiff": 0.814,
+   "pctPixelsOver20": 0.627
+  },
+  "base_vs_shader": {
+   "meanAbsDiff": 0.856,
+   "pctPixelsOver20": 0.671
+  },
+  "base_vs_forkdev": {
+   "meanAbsDiff": 1.513,
+   "pctPixelsOver20": 0.807
+  },
+  "shader_vs_forkdev": {
+   "meanAbsDiff": 1.468,
+   "pctPixelsOver20": 0.78
+  }
+ },
+ {
+  "design": "d2",
+  "variant": "A",
+  "base_vs_base2 (noise floor)": {
+   "meanAbsDiff": 0.078,
+   "pctPixelsOver20": 0.078
+  },
+  "base_vs_shader": {
+   "meanAbsDiff": 1.241,
+   "pctPixelsOver20": 1.674
+  },
+  "base_vs_forkdev": {
+   "meanAbsDiff": 0.244,
+   "pctPixelsOver20": 0.385
+  },
+  "shader_vs_forkdev": {
+   "meanAbsDiff": 1.015,
+   "pctPixelsOver20": 1.393
+  }
+ },
+ {
+  "design": "d2",
+  "variant": "B",
+  "base_vs_base2 (noise floor)": {
+   "meanAbsDiff": 1.098,
+   "pctPixelsOver20": 1.282
+  },
+  "base_vs_shader": {
+   "meanAbsDiff": 2.243,
+   "pctPixelsOver20": 1.123
+  },
+  "base_vs_forkdev": {
+   "meanAbsDiff": 4.272,
+   "pctPixelsOver20": 3.351
+  },
+  "shader_vs_forkdev": {
+   "meanAbsDiff": 2.517,
+   "pctPixelsOver20": 2.553
+  }
+ },
+ {
+  "design": "d3",
+  "variant": "A",
+  "base_vs_base2 (noise floor)": {
+   "meanAbsDiff": 0.098,
+   "pctPixelsOver20": 0.061
+  },
+  "base_vs_shader": {
+   "meanAbsDiff": 0.448,
+   "pctPixelsOver20": 0.257
+  },
+  "base_vs_forkdev": {
+   "meanAbsDiff": 0.228,
+   "pctPixelsOver20": 0.136
+  },
+  "shader_vs_forkdev": {
+   "meanAbsDiff": 0.221,
+   "pctPixelsOver20": 0.128
+  }
+ },
+ {
+  "design": "d3",
+  "variant": "B",
+  "base_vs_base2 (noise floor)": {
+   "meanAbsDiff": 0.975,
+   "pctPixelsOver20": 0.338
+  },
+  "base_vs_shader": {
+   "meanAbsDiff": 0.58,
+   "pctPixelsOver20": 0.286
+  },
+  "base_vs_forkdev": {
+   "meanAbsDiff": 0.438,
+   "pctPixelsOver20": 0.105
+  },
+  "shader_vs_forkdev": {
+   "meanAbsDiff": 0.549,
+   "pctPixelsOver20": 0.191
+  }
+ }
+]

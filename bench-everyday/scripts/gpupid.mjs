@@ -1,0 +1,1 @@
+import { browserWs } from './bench-lib.mjs'; const b = await browserWs(process.argv[2]); const r = await b.send('SystemInfo.getProcessInfo'); console.log(JSON.stringify(r.result.processInfo.filter(p => p.type === 'GPU'))); process.exit(0);

@@ -1,0 +1,65 @@
+{
+ "label": "leak-d3-B-shader",
+ "html": "d3-text-geometry-B.html",
+ "mode": "leak",
+ "renderer": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "geometry": {
+  "innerWidth": 1920,
+  "innerHeight": 1080,
+  "stage": [
+   0,
+   0,
+   1920,
+   1080
+  ],
+  "directShadersLive": true
+ },
+ "rows": [
+  {
+   "phase": "in-1",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 134,
+   "heapMB": 4.4,
+   "gpuMemMiB": 319.1
+  },
+  {
+   "phase": "out-1",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 134,
+   "heapMB": 4.5,
+   "gpuMemMiB": 159.9
+  },
+  {
+   "phase": "in-2",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 134,
+   "heapMB": 4.1,
+   "gpuMemMiB": 332.9
+  },
+  {
+   "phase": "out-2",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 134,
+   "heapMB": 4.6,
+   "gpuMemMiB": 166.1
+  },
+  {
+   "phase": "in-3",
+   "ctx": 2,
+   "lost": 0,
+   "canvases": 2,
+   "nodes": 134,
+   "heapMB": 4.3,
+   "gpuMemMiB": 307
+  }
+ ],
+ "consoleProblems": []
+}
