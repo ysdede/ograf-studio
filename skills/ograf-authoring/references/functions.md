@@ -66,6 +66,7 @@ continue to receive the local data output.
     actionId?, payload?, changed?
   },
   nowMs                  // supplied runtime clock
+  nodosArrivals?         // Nodos pages only: { [pinKey]: { at, prior: [{at, value}] } }, when each object pin value arrived and the values it replaced
   pointer?               // opted in only: {x,y} composition pixels, or null
 }
 ```
