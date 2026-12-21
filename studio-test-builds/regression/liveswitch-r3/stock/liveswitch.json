@@ -1,0 +1,86 @@
+{
+ "renderer": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "steps": [
+  {
+   "label": "start",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 22,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "0px"
+  },
+  {
+   "label": "stroke 4",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 22,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "4px"
+  },
+  {
+   "label": "stroke 0",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 22,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "0px"
+  },
+  {
+   "label": "solid fill",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 0,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "0px"
+  },
+  {
+   "label": "linear again",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 22,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "0px"
+  },
+  {
+   "label": "radial",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 22,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "0px"
+  },
+  {
+   "label": "linear again 2",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 22,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "0px"
+  },
+  {
+   "label": "rise",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 22,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "0px"
+  },
+  {
+   "label": "animation none",
+   "glyphs": 22,
+   "svgs": 0,
+   "css": 22,
+   "both": 0,
+   "transparentNoPaint": 0,
+   "stroke": "0px"
+  }
+ ]
+}

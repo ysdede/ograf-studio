@@ -1,0 +1,72 @@
+EXC Error: Text path source or content is unavailable for undefined.
+    at applyCompiledTextPaths (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/textPathRendering.ts:645:133)
+    at finishCompositionFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/compositionFrame.ts:20:2)
+    at FramePlayer.renderFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/buildRuntimeTimeline.ts:42:3)
+    at FramePlayer.render
+---
+warning %s
+
+%s
+ An error occurred in the <LayerNode> component. Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+---
+EXC Error: Text path source or content is unavailable for undefined.
+    at applyCompiledTextPaths (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/textPathRendering.ts:645:133)
+    at finishCompositionFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/compositionFrame.ts:20:2)
+    at FramePlayer.renderFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/buildRuntimeTimeline.ts:42:3)
+    at FramePlayer.render
+---
+warning %s
+
+%s
+ An error occurred in the <LayerNode> component. Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+---
+EXC Error: Text path source or content is unavailable for undefined.
+    at applyCompiledTextPaths (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/textPathRendering.ts:645:133)
+    at finishCompositionFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/compositionFrame.ts:20:2)
+    at FramePlayer.renderFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/buildRuntimeTimeline.ts:42:3)
+    at FramePlayer.render
+---
+warning %s
+
+%s
+ An error occurred in the <LayerNode> component. Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+---
+EXC Error: Text path source or content is unavailable for undefined.
+    at applyCompiledTextPaths (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/textPathRendering.ts:645:133)
+    at finishCompositionFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/compositionFrame.ts:20:2)
+    at FramePlayer.renderFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/buildRuntimeTimeline.ts:42:3)
+    at FramePlayer.render
+---
+warning %s
+
+%s
+ An error occurred in the <LayerNode> component. Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+---
+EXC Error: Text path source or content is unavailable for undefined.
+    at applyCompiledTextPaths (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/textPathRendering.ts:645:133)
+    at finishCompositionFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/compositionFrame.ts:20:2)
+    at FramePlayer.renderFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/buildRuntimeTimeline.ts:42:3)
+    at FramePlayer.render
+---
+warning %s
+
+%s
+ An error occurred in the <LayerNode> component. Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+---
+EXC Error: Text path source or content is unavailable for undefined.
+    at applyCompiledTextPaths (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/textPathRendering.ts:645:133)
+    at finishCompositionFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/compositionFrame.ts:20:2)
+    at FramePlayer.renderFrame (http://localhost:5381/@fs/D:/ograf-workspace/upstream-studio-test-20261217/pr-base/packages/ograf-runtime/src/buildRuntimeTimeline.ts:42:3)
+    at FramePlayer.render
+---
+warning %s
+
+%s
+ An error occurred in the <LayerNode> component. Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+body 0

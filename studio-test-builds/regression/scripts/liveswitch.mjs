@@ -6,7 +6,7 @@ const [mcp, edge, ogs, outDir] = process.argv.slice(2); fs.mkdirSync(outDir, { r
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 const s = await session(+mcp);
 const o = await s.call('ograf_open_project', { sessionId: 'editor', path: ogs }); if (o.err) throw new Error(o.t.slice(0, 300));
-await wait(8000);
+await wait(15000);
 const list = await (await fetch(`http://127.0.0.1:${edge}/json/list`)).json();
 let ws, send, ev;
 for (const page of list.filter(t => t.type === 'page' && /localhost/.test(t.url))) {
@@ -30,6 +30,15 @@ const STATE = `(() => {
   }
   return null;
 })()`;
+const RECT = `(() => {
+  const roots = [document]; const walk = (r) => { for (const el of r.querySelectorAll('*')) if (el.shadowRoot) { roots.push(el.shadowRoot); walk(el.shadowRoot); } }; walk(document);
+  for (const r of roots) for (const c of r.querySelectorAll('[data-ograf-modifier-text="true"]')) {
+    const g = [...c.querySelectorAll('[data-ograf-text-path-glyph]')]; if (!g.length || !g.map(x => [...x.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('')).join('').includes('NEWSROOM')) continue;
+    const rs = g.map(x => x.getBoundingClientRect()); const x = Math.min(...rs.map(q => q.left)) - 10, y = Math.min(...rs.map(q => q.top)) - 10;
+    return { x, y, width: Math.max(...rs.map(q => q.right)) - x + 10, height: Math.max(...rs.map(q => q.bottom)) - y + 10 };
+  }
+  return null;
+})()`;
 const LIN = { type: 'linear', angle: 0, stops: [{ offset: 0, color: '#FF3B30', opacity: 1 }, { offset: 0.5, color: '#FFFFFF', opacity: 1 }, { offset: 1, color: '#2F7BFF', opacity: 1 }] };
 const RAD = { type: 'radial', angle: 0, stops: [{ offset: 0, color: '#FFFFFF', opacity: 1 }, { offset: 1, color: '#FF3B30', opacity: 1 }] };
 const TA = (type) => ({ type, split: 'grapheme', durationFrames: 24, cursor: 'none', cursorBlinkFrames: 12, replayOnUpdate: false, customActionId: null, countFrom: null, countRoll: 'none' });
@@ -50,6 +59,10 @@ for (const [label, patch] of steps) {
   await wait(2500);
   const st = await ev(STATE);
   const shot = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${outDir}/${label.replace(/\s+/g, '-')}.png`, Buffer.from(shot.result.data, 'base64'));
+  const rect = await ev(RECT);
+  if (rect) { const z = await send('Page.captureScreenshot', { format: 'png', clip: { ...rect, scale: 3 } }); fs.writeFileSync(`${outDir}/${label.replace(/\s+/g, '-')}-zoom.png`, Buffer.from(z.result.data, 'base64')); }
+  const cp = await s.call('ograf_capture', { sessionId: 'editor', mode: 'frame', frame: 20, enableBase64Response: true, maxDimension: 1920, matte: 'checker' });
+  const img = cp.images?.[0]; if (img) fs.writeFileSync(`${outDir}/${label.replace(/\s+/g, '-')}-capture.png`, Buffer.from(img.data, 'base64')); else console.log('capture', cp.err, cp.t.slice(0, 200));
   out.push({ label, ...st }); console.log(label, JSON.stringify(st));
 }
 const cap = await s.call('ograf_get_capabilities', { sections: ['editor'] }); console.log('editor', cap.j?.editor?.connected, cap.j?.editor?.responsive);

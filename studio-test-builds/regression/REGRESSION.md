@@ -6,7 +6,7 @@ Builds, all on zerodensity/ograf-studio `dev` `a29261d` (its text path code is i
 | --- | --- | --- |
 | `stock` | `7deec70` (Studio 0.50.0) | `background-clip:text` |
 | `pr17` | `fix/text-path-reload-fade` @ `9a674fe1` | `background-clip:text` + a compositor layer per glyph |
-| `new` | `upstream-pr/text-path-gradient-glyphs` @ `e8984afe` (#20) merged with `upstream-pr/text-path-reset` @ `19a4ac53` (#19) | SVG fill for plain linear-gradient glyphs; everything else as stock |
+| `new` | `upstream-pr/text-path-gradient-glyphs` @ `e95f6106` (#20) merged with `upstream-pr/text-path-reset` @ `19a4ac53` (#19) | SVG fill for plain linear-gradient glyphs with opaque stops; everything else as stock |
 
 All GPU checks used the merged build. #19 only changes what happens while a layer has no host yet, so the paint and speed results apply to #20 alone. Each branch also passes its own unit tests alone.
 
@@ -18,7 +18,7 @@ Every check ran in headed Edge on an NVIDIA RTX A6000 (WebGL renderer `ANGLE (NV
 
 Studio rejects three combinations on a path in every build: a colour animator on a gradient, Arabic and Hebrew RTL, and a shader stroke. They cannot reach this code.
 
-Final code (`tp-matrix-r3`). The count is pixels per cell whose largest channel differs from **stock** by more than 60, over 8 frames:
+Final code (`tp-matrix-r3`; `tp-matrix-r4` repeats it with `e95f6106` and gives the same counts). The count is pixels per cell whose largest channel differs from **stock** by more than 60, over 8 frames:
 
 | Case | Paint in `new` | `new` vs stock | `pr17` vs stock |
 | --- | --- | --- | --- |
@@ -41,6 +41,14 @@ DOM record for `new` over all frames:
 
 The earlier runs (`tp-matrix-r1`, `-r2`) used a version that painted outlined text with SVG (fill above the stroke, 5139 changed pixels) and gave every CSS glyph a layer of its own. Both were removed.
 
+
+## Gradients that fade (`tp-alpha`)
+
+`designs/tp-alpha.ogs` has four path texts whose gradients have stops below full opacity (red to 20 % blue, white to clear, red to clear green, a half-opaque middle stop). CSS interpolates gradient stops in premultiplied colour and SVG does not.
+
+- With `e8984afe`, these went to SVG and looked different from stock: in the red-to-clear-green case, 5400-5600 pixels per frame were more than 60 apart (`tp-alpha/`).
+- `e95f6106` keeps them on CSS. All four cells now match stock: 0 pixels more than 16 apart, in all frames (`tp-alpha-r2/`).
+
 ## Live switches in the editor
 
 `scripts/liveswitch.mjs`: the matrix open in the real editor, with these changes made through MCP on the `c01-linear` layer. Record in `liveswitch/liveswitch.json`.
@@ -59,11 +67,26 @@ The earlier runs (`tp-matrix-r1`, `-r2`) used a version that painted outlined te
 
 No glyph had both paints and none was left transparent without paint. The editor stayed connected.
 
+`liveswitch-r3/` runs the same steps on stock and on `new`:
+- The close-ups of the layer at each step (`*-zoom.png`) show stock drawing `LIVE FROM THE NEWSROO`, with the last letter missing. `new` draws every letter.
+- `editor-start-stock-top-new-bottom.png` shows the whole stage. In the editor, stock drops letters in most gradient cells. `new` fixes the cells it paints with SVG: linear, glow, serif, data and rotated.
+- The cells that stay on CSS still drop letters exactly as on stock: radial, conic, count-up, roll-up, opacity animator and rise. See "Not covered".
+- `ograf_capture` (the agent picture) draws path text flat, not on the path, and draws it the same in both builds: 0 pixels differ at every step. It does not use this code.
+
+## Reopening a saved text-on-path project (#19)
+
+`stock-boot-blank/` records what happens when you open a design with text on a path, wait for the autosave, and reload the editor page, as when you reopen Studio:
+- **Stock:** the page stays blank. It throws `Text path source or content is unavailable for undefined.` on every frame, and the agent bridge reports `connected: false`. This happened with `d3-text-geometry-B.ogs` straight from the export (6 errors), and with the matrix design (60 errors).
+- The only way back is clearing the autosave from the browser's storage.
+- **`new`:** opens the same autosave with 0 errors.
+
 ## Glyphs on d3-text-geometry-B
 
 `d3B-survival/kicker-stock-pr17-new.png` shows frames at 3 s, 13 s and 7 s after a second Take In. Stock draws `LIVE F OM THE NEWSROOM` in every frame. `pr17` and `new` draw every letter.
 
 ## Speed (uncapped)
+
+Measured with `e8984afe`. `e95f6106` only adds the opacity check above, and the d3-B kicker stays on SVG with it (28 SVG glyphs, 0 CSS glyphs, `d3B-final/`).
 
 `scripts/ab.mjs`: vsync and the frame-rate limit off, 2.5 s settle, 10 s window, build order alternating every round. Values are the median requestAnimationFrame rate. Absolute rates moved between runs (stock d3-B read 153 earlier in the day), so compare only within a row.
 
@@ -85,7 +108,11 @@ Same day, previous version (CSS glyphs with a layer each):
 
 `d3-text-geometry-A.ogs` open in the editor (headed Edge, real GPU), then `ograf_reset_project`. Stock reports `connected: false, responsive: false`. `new` stays `connected: true, responsive: true`.
 
+Reading: on d3-B the medians are 114.6/114.0, 117.1/109.4 and 108.7/108.6 in three separate runs. That is parity within the spread, with one run 7 % lower. A compositor layer per glyph (#17) costs 23-26 %.
+
 ## Not covered
+
+- **Letters can still go missing in the other paint types.** Radial and conic gradients, outlined text, fading gradients, and rolling, counting, word, preset and animator glyphs keep stock's CSS paint, so they can still lose letters the way stock does (seen in the editor). #20 fixes plain linear gradients, the common case and the one in the d3-B kicker. #17 kept those letters by giving every glyph a layer of its own, at the 23-26 % cost above.
 
 - Path text under a Shader effect draws nothing in all three builds. Not investigated.
 - Video output (non-realtime render) of a gradient path text was not checked.

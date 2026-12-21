@@ -1,0 +1,842 @@
+{
+ "stock": {
+  "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "dumps": {
+   "in1-3000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-5000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-7000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-9000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-11000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-13000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "out": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in2-3000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in2-7000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   }
+  },
+  "problems": []
+ },
+ "new": {
+  "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "dumps": {
+   "in1-3000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-5000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-7000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-9000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-11000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in1-13000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "out": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in2-3000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   },
+   "in2-7000": {
+    "0": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TRANSPARENT STOPS",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 17,
+     "textContent": 17,
+     "rectDelta": 0
+    }
+   }
+  },
+  "problems": []
+ }
+}
