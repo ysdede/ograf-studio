@@ -1,0 +1,2390 @@
+{
+ "pr17": {
+  "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "dumps": {
+   "in1-3000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 17,
+     "visible": "THIRD UPDATE HERE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    }
+   },
+   "in1-5000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 6,
+     "visible": "FOURTH",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 6,
+     "bgClip": 6,
+     "textContent": 6
+    }
+   },
+   "in1-7000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 14,
+     "visible": "FIRST HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    }
+   },
+   "in1-9000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 12,
+     "visible": "SECOND STORY",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 12,
+     "bgClip": 12,
+     "textContent": 12
+    }
+   },
+   "in1-11000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 17,
+     "visible": "THIRD UPDATE HERE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    }
+   },
+   "in1-13000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 6,
+     "visible": "FOURTH",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 6,
+     "bgClip": 6,
+     "textContent": 6
+    }
+   },
+   "out": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "2010",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 6,
+     "visible": "FOURTH",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 6,
+     "bgClip": 6,
+     "textContent": 6
+    }
+   },
+   "in2-3000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 12,
+     "visible": "SECOND STORY",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 12,
+     "bgClip": 12,
+     "textContent": 12
+    }
+   },
+   "in2-7000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 21,
+     "bgClip": 21,
+     "textContent": 22
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 13,
+     "bgClip": 13,
+     "textContent": 13
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "14": {
+     "glyphs": 6,
+     "visible": "FOURTH",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 6,
+     "bgClip": 6,
+     "textContent": 6
+    }
+   }
+  },
+  "problems": []
+ },
+ "new": {
+  "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "dumps": {
+   "in1-3000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 17,
+     "visible": "THIRD UPDATE HERE",
+     "svgs": 15,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 32
+    }
+   },
+   "in1-5000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 6,
+     "visible": "FOURTH",
+     "svgs": 6,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 12
+    }
+   },
+   "in1-7000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 14,
+     "visible": "FIRST HEADLINE",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 27
+    }
+   },
+   "in1-9000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 12,
+     "visible": "SECOND STORY",
+     "svgs": 11,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 23
+    }
+   },
+   "in1-11000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 17,
+     "visible": "THIRD UPDATE HERE",
+     "svgs": 15,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 32
+    }
+   },
+   "in1-13000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 6,
+     "visible": "FOURTH",
+     "svgs": 6,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 12
+    }
+   },
+   "out": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "2010",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 6,
+     "visible": "FOURTH",
+     "svgs": 6,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 12
+    }
+   },
+   "in2-3000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 12,
+     "visible": "SECOND STORY",
+     "svgs": 11,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 23
+    }
+   },
+   "in2-7000": {
+    "0": {
+     "glyphs": 22,
+     "visible": "IVE FROM THE NEWSROOM",
+     "svgs": 18,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 40
+    },
+    "1": {
+     "glyphs": 17,
+     "visible": "OUTLINED HEADLINE",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 17,
+     "bgClip": 17,
+     "textContent": 17
+    },
+    "2": {
+     "glyphs": 17,
+     "visible": "FADE IN BY LETTER",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 31
+    },
+    "3": {
+     "glyphs": 17,
+     "visible": "TYPEWRITER KICKER",
+     "svgs": 16,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 33
+    },
+    "4": {
+     "glyphs": 11,
+     "visible": "RISE PRESET",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 11,
+     "bgClip": 11,
+     "textContent": 11
+    },
+    "5": {
+     "glyphs": 15,
+     "visible": "RADIAL GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 15,
+     "bgClip": 15,
+     "textContent": 15
+    },
+    "6": {
+     "glyphs": 14,
+     "visible": "CONIC GRADIENT",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 14,
+     "bgClip": 14,
+     "textContent": 14
+    },
+    "7": {
+     "glyphs": 4,
+     "visible": "1588",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 4,
+     "bgClip": 4,
+     "textContent": 8
+    },
+    "9": {
+     "glyphs": 16,
+     "visible": "OPACITY ANIMATOR",
+     "svgs": 0,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 16,
+     "bgClip": 16,
+     "textContent": 16
+    },
+    "10": {
+     "glyphs": 15,
+     "visible": "GLOW AND SHADOW",
+     "svgs": 13,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 28
+    },
+    "11": {
+     "glyphs": 13,
+     "visible": "ROTATED LAYER",
+     "svgs": 12,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 25
+    },
+    "12": {
+     "glyphs": 15,
+     "visible": "Serif lowercase",
+     "svgs": 14,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 29
+    },
+    "14": {
+     "glyphs": 6,
+     "visible": "FOURTH",
+     "svgs": 6,
+     "staleSvg": 0,
+     "multiSvg": 0,
+     "willChange": 0,
+     "bgClip": 0,
+     "textContent": 12
+    }
+   }
+  },
+  "problems": []
+ }
+}
