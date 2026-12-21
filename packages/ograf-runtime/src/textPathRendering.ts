@@ -49,6 +49,7 @@ interface MountedPathText {
   gradientPaints?: Map<HTMLElement, string>;
   rtl?: boolean;
   fontSize?: string;
+  strokeWidth?: string;
 }
 const mounted = new WeakMap<HTMLElement, MountedPathText>();
 const geometries = new WeakMap<HTMLElement, { key: string; geometry: TextPathGeometry }>();
@@ -383,7 +384,6 @@ export function mountTextPathGlyphs(
           target.style.color = '';
           target.style.webkitTextFillColor = '';
         }
-      if (!gradient) for (const glyph of existing.glyphs) glyph.element.style.willChange = '';
       existing.gradient = gradient;
       existing.gradientKey = key;
       existing.geometry = undefined;
@@ -658,7 +658,8 @@ export function renderTextPathGlyphs(
   if (
     state.geometry !== geometry ||
     state.offset !== startOffset ||
-    state.alignment !== alignment
+    state.alignment !== alignment ||
+    state.strokeWidth !== content.style.webkitTextStrokeWidth
   ) {
     // Each RTL word remains a shaped DOM unit. Reverse their path order, not
     // the characters inside each word, so the first logical word is rightmost.
@@ -672,7 +673,7 @@ export function renderTextPathGlyphs(
     const parentWidth = content.clientWidth,
       parentHeight = content.clientHeight;
     // The SVG overlay paints its fill above the text stroke, which would change how an outlined
-    // gradient glyph looks today, so outlined text keeps the CSS paint.
+    // gradient glyph looks today, so outlined text keeps the CSS paint. A stroke change repaints.
     const svgPaint = !(Number.parseFloat(content.style.webkitTextStrokeWidth) > 0);
     if (state.gradient) state.gradientPaints = new Map();
     glyphs.forEach((glyph, index) => {
@@ -745,8 +746,9 @@ export function renderTextPathGlyphs(
                 ? []
                 : [glyph.element];
         // A glyph that holds only its own text and has a linear gradient is painted through an
-        // SVG overlay (see `paintGlyphWithSvg`). Radial and conic gradients, outlined text, and
-        // rolling, counting, word, preset and animator glyphs keep the CSS paint below.
+        // SVG overlay (see `paintGlyphWithSvg`): background-clip:text on a glyph whose transform
+        // changes lets Chromium drop it. Radial and conic gradients, outlined text, and rolling,
+        // counting, word, preset and animator glyphs keep the CSS paint below, as before.
         if (
           linearStops &&
           svgPaint &&
@@ -761,7 +763,6 @@ export function renderTextPathGlyphs(
             glyph.element.style.backgroundImage = '';
             glyph.element.style.backgroundClip = '';
             glyph.element.style.webkitBackgroundClip = '';
-            glyph.element.style.willChange = '';
           }
           if (glyph.text.trim()) paintGlyphWithSvg(glyph, position.width, localAngle, linearStops);
           return;
@@ -784,14 +785,12 @@ export function renderTextPathGlyphs(
           target.style.color = 'transparent';
           target.style.webkitTextFillColor = 'transparent';
         }
-        // Chromium drops some glyphs painted with background-clip:text when their transform
-        // changes every frame; a layer of their own keeps each glyph painted.
-        if (state.gradientPaints?.size) glyph.element.style.willChange = 'transform';
       }
     });
     state.geometry = geometry;
     state.offset = startOffset;
     state.alignment = alignment;
+    state.strokeWidth = content.style.webkitTextStrokeWidth;
   }
   if (state.gradient)
     for (const host of state.gradientHosts ?? []) {
