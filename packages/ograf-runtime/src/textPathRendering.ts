@@ -90,6 +90,7 @@ export function lineBoxBaseline(ascent: number, descent: number, lineHeight: num
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const OPAQUE_HEX = /^#[0-9a-f]{6}$/i;
 let paintSvgIds = 0;
 const paintSvgPrefix = `ograf-text-path-paint-${Math.random().toString(36).slice(2, 8)}`;
 const baselineContexts = new WeakMap<Document, CanvasRenderingContext2D>();
@@ -706,11 +707,15 @@ export function renderTextPathGlyphs(
           const localLength =
             Math.abs(position.width * Math.sin(localRadians)) +
               Math.abs(glyph.height * Math.cos(localRadians)) || 1;
-          linearStops = stops.map((stop) => ({
+          const localStops = stops.map((stop) => ({
             color: gradientStopColor(stop),
             offset: 0.5 + ((stop.offset - centerFraction) * globalLength) / localLength,
           }));
-          paint = `linear-gradient(${localAngle}deg, ${linearStops.map((stop) => `${stop.color} ${stop.offset * 100}%`).join(', ')})`;
+          paint = `linear-gradient(${localAngle}deg, ${localStops.map((stop) => `${stop.color} ${stop.offset * 100}%`).join(', ')})`;
+          // CSS interpolates premultiplied colours and SVG does not, so only opaque stops can move
+          // to the SVG paint without changing the look.
+          if (stops.every((stop) => stop.opacity >= 1 && OPAQUE_HEX.test(stop.color)))
+            linearStops = localStops;
         } else {
           const dxCenter = parentWidth / 2 - position.x,
             dyCenter = parentHeight / 2 - position.y;
@@ -747,8 +752,9 @@ export function renderTextPathGlyphs(
                 : [glyph.element];
         // A glyph that holds only its own text and has a linear gradient is painted through an
         // SVG overlay (see `paintGlyphWithSvg`): background-clip:text on a glyph whose transform
-        // changes lets Chromium drop it. Radial and conic gradients, outlined text, and rolling,
-        // counting, word, preset and animator glyphs keep the CSS paint below, as before.
+        // changes lets Chromium drop it. Radial and conic gradients, stops that are not opaque,
+        // outlined text, and rolling, counting, word, preset and animator glyphs keep the CSS
+        // paint below, as before.
         if (
           linearStops &&
           svgPaint &&
