@@ -73,8 +73,8 @@
     },
     {
       "id": "fix-textpath-svg",
-      "title": "Stock + #17 + SVG gradient glyph paint (fork dev + PR)",
-      "ref": "fix/text-path-svg-gradient @ f977a426",
+      "title": "Fork dev + #17 + SVG gradient glyph paint (PR #18)",
+      "ref": "fix/text-path-svg-gradient @ 084c8247",
       "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-svggrad",
       "stackName": "svggrad",
       "mcpPort": 4408,
@@ -88,6 +88,15 @@
       "stackName": "dev",
       "mcpPort": 4409,
       "editorPort": 5409
+    },
+    {
+      "id": "up-textpath",
+      "title": "Stock + text path reset (#19) + gradient glyph paint (#20)",
+      "ref": "upstream-pr/text-path-gradient-glyphs @ 615e2586 + upstream-pr/text-path-reset @ 19a4ac53, on zerodensity/dev a29261d",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-upb",
+      "stackName": "upb",
+      "mcpPort": 4410,
+      "editorPort": 5410
     }
   ]
 }
