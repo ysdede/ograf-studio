@@ -90,6 +90,7 @@ export function lineBoxBaseline(ascent: number, descent: number, lineHeight: num
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let paintSvgIds = 0;
+const paintSvgPrefix = `ograf-text-path-paint-${Math.random().toString(36).slice(2, 8)}`;
 const baselineContexts = new WeakMap<Document, CanvasRenderingContext2D>();
 
 /**
@@ -140,6 +141,7 @@ function paintGlyphWithSvg(
   if (!svg) {
     svg = owner.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('aria-hidden', 'true');
+    svg.dataset.ografTextPathPaint = 'true';
     Object.assign(svg.style, {
       position: 'absolute',
       left: '0',
@@ -150,7 +152,7 @@ function paintGlyphWithSvg(
     const defs = owner.createElementNS(SVG_NS, 'defs');
     gradient = owner.createElementNS(SVG_NS, 'linearGradient');
     gradient.setAttribute('gradientUnits', 'userSpaceOnUse');
-    gradient.id = `ograf-text-path-paint-${(paintSvgIds += 1)}`;
+    gradient.id = `${paintSvgPrefix}-${(paintSvgIds += 1)}`;
     defs.appendChild(gradient);
     svg.appendChild(defs);
     const text = owner.createElementNS(SVG_NS, 'text');
@@ -163,6 +165,8 @@ function paintGlyphWithSvg(
     glyph.paintSvg = svg;
   } else {
     gradient = svg.querySelector('linearGradient')!;
+    const text = svg.querySelector('text')!;
+    if (text.textContent !== glyph.text) text.textContent = glyph.text;
   }
   // Metrics change once the font loads, so the baseline is set on every paint.
   let metrics = baselineContexts.get(owner);
@@ -438,7 +442,8 @@ export function mountTextPathGlyphs(
   const walker = owner.createTreeWalker(content, 4);
   const nodes: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode())
-    if (!node.parentElement?.closest('[data-ograf-text-cursor]')) nodes.push(node as Text);
+    if (!node.parentElement?.closest('[data-ograf-text-cursor], [data-ograf-text-path-paint]'))
+      nodes.push(node as Text);
   const glyphs: PathGlyph[] = [];
   const context = owner.createElement('canvas').getContext('2d');
   const view = owner.defaultView;
@@ -666,6 +671,9 @@ export function renderTextPathGlyphs(
     );
     const parentWidth = content.clientWidth,
       parentHeight = content.clientHeight;
+    // The SVG overlay paints its fill above the text stroke, which would change how an outlined
+    // gradient glyph looks today, so outlined text keeps the CSS paint.
+    const svgPaint = !(Number.parseFloat(content.style.webkitTextStrokeWidth) > 0);
     if (state.gradient) state.gradientPaints = new Map();
     glyphs.forEach((glyph, index) => {
       const position = placements[index];
@@ -736,16 +744,31 @@ export function renderTextPathGlyphs(
               : glyph.element.dataset.ografTextPathPreset === 'true'
                 ? []
                 : [glyph.element];
-        // A plain glyph with a linear gradient is painted through an SVG overlay (see
-        // `paintGlyphWithSvg`); animated, rolling, counting and word glyphs keep the CSS paint.
+        // A glyph that holds only its own text and has a linear gradient is painted through an
+        // SVG overlay (see `paintGlyphWithSvg`). Radial and conic gradients, outlined text, and
+        // rolling, counting, word, preset and animator glyphs keep the CSS paint below.
         if (
           linearStops &&
+          svgPaint &&
+          !state.counting &&
+          !state.rolling &&
           targets.length === 1 &&
           targets[0] === glyph.element &&
-          !glyph.gradientChildren?.length
+          !glyph.gradientChildren?.length &&
+          [...glyph.element.children].every((child) => child === glyph.paintSvg)
         ) {
+          if (glyph.element.style.backgroundImage) {
+            glyph.element.style.backgroundImage = '';
+            glyph.element.style.backgroundClip = '';
+            glyph.element.style.webkitBackgroundClip = '';
+            glyph.element.style.willChange = '';
+          }
           if (glyph.text.trim()) paintGlyphWithSvg(glyph, position.width, localAngle, linearStops);
           return;
+        }
+        if (glyph.paintSvg) {
+          glyph.paintSvg.remove();
+          glyph.paintSvg = undefined;
         }
         for (const target of targets) {
           target.style.backgroundImage = paint;
