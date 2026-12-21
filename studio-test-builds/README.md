@@ -11,6 +11,8 @@ Seven runnable builds of OGraf Studio and the same six test designs exported fro
 | `fix-textpath` | stock + [PR #17](https://github.com/ysdede/ograf-studio/pull/17): text on a path | `fix/text-path-reload-fade` @ `9a674fe` |
 | `all-three` | stock + #9 + #10 + #11 | `test-build/all-three` @ `f0d8f5f` |
 | `all-three-plus-textpath` | stock + #9 + #10 + #11 + #17 | `test-build/all-three-textpath` @ `92332e3` |
+| `dev` | fork `dev` with #17 merged | `dev` @ `98ed52e` |
+| `fix-textpath-svg` | fork `dev` + [PR #18](https://github.com/ysdede/ograf-studio/pull/18): SVG paint for gradient path glyphs | `fix/text-path-svg-gradient` @ `f977a42` |
 
 ## Run a build
 

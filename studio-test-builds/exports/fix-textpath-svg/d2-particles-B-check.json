@@ -1,0 +1,49 @@
+{
+ "build": "svggrad",
+ "name": "d2-particles-B",
+ "validate": {
+  "valid": true,
+  "errors": [],
+  "warnings": []
+ },
+ "certification": {
+  "valid": true,
+  "checks": [
+   {
+    "id": "project",
+    "label": "Project semantics",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "manifest",
+    "label": "Official OGraf v1 manifest schema",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "package",
+    "label": "OGraf package layout",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "module",
+    "label": "Graphic module/default export/API",
+    "valid": true,
+    "errors": []
+   },
+   {
+    "id": "lifecycle",
+    "label": "Real-time and non-real-time lifecycle",
+    "valid": true,
+    "errors": []
+   }
+  ],
+  "errors": []
+ },
+ "exportZip": "Certified and exported D:\\ograf-workspace\\upstream-studio-test-20261217\\out\\bench-everyday\\stacks\\svggrad\\workspace\\exports-svggrad\\d2-particles-B.ograf.zip",
+ "exportHtml": "Certified and exported D:\\ograf-workspace\\upstream-studio-test-20261217\\out\\bench-everyday\\stacks\\svggrad\\workspace\\exports-svggrad\\d2-particles-B.html",
+ "directShaders": true,
+ "htmlBytes": 4653886
+}

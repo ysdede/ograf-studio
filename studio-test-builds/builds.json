@@ -1,16 +1,93 @@
 {
   "designs": [
-    "d1-lowerthird-ticker-A", "d1-lowerthird-ticker-B",
-    "d2-particles-A", "d2-particles-B",
-    "d3-text-geometry-A", "d3-text-geometry-B"
+    "d1-lowerthird-ticker-A",
+    "d1-lowerthird-ticker-B",
+    "d2-particles-A",
+    "d2-particles-B",
+    "d3-text-geometry-A",
+    "d3-text-geometry-B"
   ],
   "builds": [
-    { "id": "stock", "title": "Stock Studio 0.50.0", "ref": "ysdede/ograf-studio upstream-dev @ 7deec70", "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-base", "stackName": "base", "mcpPort": 4401, "editorPort": 5401 },
-    { "id": "pr9-set-child", "title": "Stock + PR #9 (set child edits, reset in a set)", "ref": "upstream-pr/set-child-project-id @ 99386af", "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-set-child", "stackName": "set-child", "mcpPort": 4402, "editorPort": 5402 },
-    { "id": "pr10-reorder", "title": "Stock + PR #10 (reorder_effects duplicate id)", "ref": "upstream-pr/reorder-effects-duplicate-id @ 2fd1965", "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-reorder", "stackName": "reorder", "mcpPort": 4403, "editorPort": 5403 },
-    { "id": "pr11-shader", "title": "Stock + PR #11 (realtime shaders once per frame)", "ref": "upstream-pr/realtime-shader-once-per-frame @ 1d3fbe0", "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-shader", "stackName": "shader", "mcpPort": 4404, "editorPort": 5404 },
-    { "id": "fix-textpath", "title": "Stock + text-on-path fix (PR #17)", "ref": "fix/text-path-reload-fade @ 9a674fe1", "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-textpath", "stackName": "textpath", "mcpPort": 4405, "editorPort": 5405 },
-    { "id": "all-three", "title": "Stock + PR #9 + #10 + #11", "ref": "test-build/all-three @ f0d8f5f0", "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-all3", "stackName": "all3", "mcpPort": 4406, "editorPort": 5406 },
-    { "id": "all-three-plus-textpath", "title": "Stock + PR #9 + #10 + #11 + text-on-path fix", "ref": "test-build/all-three-textpath @ 92332e3b", "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-all4", "stackName": "all4", "mcpPort": 4407, "editorPort": 5407 }
+    {
+      "id": "stock",
+      "title": "Stock Studio 0.50.0",
+      "ref": "ysdede/ograf-studio upstream-dev @ 7deec70",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-base",
+      "stackName": "base",
+      "mcpPort": 4401,
+      "editorPort": 5401
+    },
+    {
+      "id": "pr9-set-child",
+      "title": "Stock + PR #9 (set child edits, reset in a set)",
+      "ref": "upstream-pr/set-child-project-id @ 99386af",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-set-child",
+      "stackName": "set-child",
+      "mcpPort": 4402,
+      "editorPort": 5402
+    },
+    {
+      "id": "pr10-reorder",
+      "title": "Stock + PR #10 (reorder_effects duplicate id)",
+      "ref": "upstream-pr/reorder-effects-duplicate-id @ 2fd1965",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-reorder",
+      "stackName": "reorder",
+      "mcpPort": 4403,
+      "editorPort": 5403
+    },
+    {
+      "id": "pr11-shader",
+      "title": "Stock + PR #11 (realtime shaders once per frame)",
+      "ref": "upstream-pr/realtime-shader-once-per-frame @ 1d3fbe0",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-shader",
+      "stackName": "shader",
+      "mcpPort": 4404,
+      "editorPort": 5404
+    },
+    {
+      "id": "fix-textpath",
+      "title": "Stock + text-on-path fix (PR #17)",
+      "ref": "fix/text-path-reload-fade @ 9a674fe1",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-textpath",
+      "stackName": "textpath",
+      "mcpPort": 4405,
+      "editorPort": 5405
+    },
+    {
+      "id": "all-three",
+      "title": "Stock + PR #9 + #10 + #11",
+      "ref": "test-build/all-three @ f0d8f5f0",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-all3",
+      "stackName": "all3",
+      "mcpPort": 4406,
+      "editorPort": 5406
+    },
+    {
+      "id": "all-three-plus-textpath",
+      "title": "Stock + PR #9 + #10 + #11 + text-on-path fix",
+      "ref": "test-build/all-three-textpath @ 92332e3b",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-all4",
+      "stackName": "all4",
+      "mcpPort": 4407,
+      "editorPort": 5407
+    },
+    {
+      "id": "fix-textpath-svg",
+      "title": "Stock + #17 + SVG gradient glyph paint (fork dev + PR)",
+      "ref": "fix/text-path-svg-gradient @ f977a426",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-svggrad",
+      "stackName": "svggrad",
+      "mcpPort": 4408,
+      "editorPort": 5408
+    },
+    {
+      "id": "dev",
+      "title": "Fork dev (includes PR #17)",
+      "ref": "dev @ 98ed52e4",
+      "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-dev",
+      "stackName": "dev",
+      "mcpPort": 4409,
+      "editorPort": 5409
+    }
   ]
 }
