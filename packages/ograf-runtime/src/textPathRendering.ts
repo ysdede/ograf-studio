@@ -26,6 +26,8 @@ interface PathGlyph {
   letterSpacing: number;
   caseMode: string;
   gradientChildren?: Array<{ element: HTMLElement; offset: number }>;
+  /** SVG overlay that paints a plain linear-gradient glyph; see `paintGlyphWithSvg`. */
+  paintSvg?: SVGSVGElement | undefined;
 }
 interface MountedPathText {
   glyphs: PathGlyph[];
@@ -75,6 +77,122 @@ function measuredCase(value: string, mode: string): string {
   if (mode === 'uppercase') return value.toUpperCase();
   if (mode === 'lowercase') return value.toLowerCase();
   return value;
+}
+
+/**
+ * Baseline of a line box in its own coordinates, where Chromium paints the text: the rounded font
+ * ascent plus the floor of the half-leading (line height minus the rounded ascent and descent).
+ */
+export function lineBoxBaseline(ascent: number, descent: number, lineHeight: number): number {
+  const rounded = Math.round(ascent);
+  return rounded + Math.floor((lineHeight - (rounded + Math.round(descent))) / 2);
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+let paintSvgIds = 0;
+const baselineContexts = new WeakMap<Document, CanvasRenderingContext2D>();
+
+/**
+ * A CSS linear gradient (angle, stop offsets as fractions of the gradient line) as an SVG
+ * `userSpaceOnUse` vector. The CSS line runs through the box centre; stop offsets may lie outside
+ * 0..1, which SVG cannot express, so the vector spans the stops and offsets are rescaled.
+ */
+export function svgLinearGradient(
+  width: number,
+  height: number,
+  angle: number,
+  stops: ReadonlyArray<{ color: string; offset: number }>,
+) {
+  const radians = (angle * Math.PI) / 180;
+  const dx = Math.sin(radians),
+    dy = -Math.cos(radians);
+  const length = Math.abs(width * dx) + Math.abs(height * dy) || 1;
+  const startX = width / 2 - (dx * length) / 2,
+    startY = height / 2 - (dy * length) / 2;
+  const first = Math.min(...stops.map((stop) => stop.offset));
+  const last = Math.max(...stops.map((stop) => stop.offset));
+  const range = last - first || 1;
+  return {
+    x1: startX + dx * length * first,
+    y1: startY + dy * length * first,
+    x2: startX + dx * length * last,
+    y2: startY + dy * length * last,
+    stops: stops.map((stop) => ({ color: stop.color, offset: (stop.offset - first) / range })),
+  };
+}
+
+/**
+ * Paints a plain glyph with a linear gradient through an SVG overlay. The glyph element keeps
+ * its text (transparent) for layout, selection and fades; the overlay draws the same text with
+ * an SVG gradient fill. `background-clip: text` on a glyph whose transform changes lets Chromium
+ * drop some glyphs, and a compositor layer per glyph to avoid that costs main-thread time on busy
+ * pages; an SVG fill needs neither.
+ */
+function paintGlyphWithSvg(
+  glyph: PathGlyph,
+  width: number,
+  localAngle: number,
+  stops: Array<{ color: string; offset: number }>,
+): void {
+  const owner = glyph.element.ownerDocument;
+  let svg = glyph.paintSvg;
+  let gradient: SVGLinearGradientElement;
+  if (!svg) {
+    svg = owner.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    Object.assign(svg.style, {
+      position: 'absolute',
+      left: '0',
+      top: '0',
+      overflow: 'visible',
+      pointerEvents: 'none',
+    });
+    const defs = owner.createElementNS(SVG_NS, 'defs');
+    gradient = owner.createElementNS(SVG_NS, 'linearGradient');
+    gradient.setAttribute('gradientUnits', 'userSpaceOnUse');
+    gradient.id = `ograf-text-path-paint-${(paintSvgIds += 1)}`;
+    defs.appendChild(gradient);
+    svg.appendChild(defs);
+    const text = owner.createElementNS(SVG_NS, 'text');
+    text.setAttribute('fill', `url(#${gradient.id})`);
+    text.setAttribute('x', '0');
+    text.style.whiteSpace = 'pre';
+    text.textContent = glyph.text;
+    svg.appendChild(text);
+    glyph.element.appendChild(svg);
+    glyph.paintSvg = svg;
+  } else {
+    gradient = svg.querySelector('linearGradient')!;
+  }
+  // Metrics change once the font loads, so the baseline is set on every paint.
+  let metrics = baselineContexts.get(owner);
+  if (!metrics) {
+    metrics = owner.createElement('canvas').getContext('2d') ?? undefined;
+    if (metrics) baselineContexts.set(owner, metrics);
+  }
+  if (metrics) metrics.font = glyph.font;
+  const descent = metrics?.measureText('Mg').fontBoundingBoxDescent;
+  svg
+    .querySelector('text')!
+    .setAttribute(
+      'y',
+      String(descent ? lineBoxBaseline(glyph.ascent, descent, glyph.height) : glyph.ascent),
+    );
+  const vector = svgLinearGradient(width, glyph.height, localAngle, stops);
+  gradient.setAttribute('x1', String(vector.x1));
+  gradient.setAttribute('y1', String(vector.y1));
+  gradient.setAttribute('x2', String(vector.x2));
+  gradient.setAttribute('y2', String(vector.y2));
+  gradient.replaceChildren(
+    ...vector.stops.map((stop) => {
+      const element = owner.createElementNS(SVG_NS, 'stop');
+      element.setAttribute('offset', String(stop.offset));
+      element.setAttribute('stop-color', stop.color);
+      return element;
+    }),
+  );
+  glyph.element.style.color = 'transparent';
+  glyph.element.style.webkitTextFillColor = 'transparent';
 }
 
 /** Bounded adjacent-pair shaping preserves common kerning without quadratic prefix work. */
@@ -243,6 +361,14 @@ export function mountTextPathGlyphs(
             if (glyph.element.dataset.ografTextPathWord === 'true')
               measureWordGradientChildren(glyph, context, view);
       }
+      if (!gradient)
+        for (const glyph of existing.glyphs) {
+          if (!glyph.paintSvg) continue;
+          glyph.paintSvg.remove();
+          glyph.paintSvg = undefined;
+          glyph.element.style.color = '';
+          glyph.element.style.webkitTextFillColor = '';
+        }
       if (!gradient)
         for (const target of existing.gradientPaints?.keys() ?? []) {
           target.style.backgroundImage = '';
@@ -560,6 +686,7 @@ export function renderTextPathGlyphs(
         const localAngle = state.gradient.angle - position.angle;
         const stops = state.gradient.stops;
         let paint: string;
+        let linearStops: Array<{ color: string; offset: number }> | undefined;
         if (state.gradient.type === 'linear') {
           const globalLength = Math.abs(parentWidth * dx) + Math.abs(parentHeight * dy) || 1;
           const centerFraction =
@@ -570,7 +697,11 @@ export function renderTextPathGlyphs(
           const localLength =
             Math.abs(position.width * Math.sin(localRadians)) +
               Math.abs(glyph.height * Math.cos(localRadians)) || 1;
-          paint = `linear-gradient(${localAngle}deg, ${stops.map((stop) => `${gradientStopColor(stop)} ${50 + (((stop.offset - centerFraction) * globalLength) / localLength) * 100}%`).join(', ')})`;
+          linearStops = stops.map((stop) => ({
+            color: gradientStopColor(stop),
+            offset: 0.5 + ((stop.offset - centerFraction) * globalLength) / localLength,
+          }));
+          paint = `linear-gradient(${localAngle}deg, ${linearStops.map((stop) => `${stop.color} ${stop.offset * 100}%`).join(', ')})`;
         } else {
           const dxCenter = parentWidth / 2 - position.x,
             dyCenter = parentHeight / 2 - position.y;
@@ -605,6 +736,17 @@ export function renderTextPathGlyphs(
               : glyph.element.dataset.ografTextPathPreset === 'true'
                 ? []
                 : [glyph.element];
+        // A plain glyph with a linear gradient is painted through an SVG overlay (see
+        // `paintGlyphWithSvg`); animated, rolling, counting and word glyphs keep the CSS paint.
+        if (
+          linearStops &&
+          targets.length === 1 &&
+          targets[0] === glyph.element &&
+          !glyph.gradientChildren?.length
+        ) {
+          if (glyph.text.trim()) paintGlyphWithSvg(glyph, position.width, localAngle, linearStops);
+          return;
+        }
         for (const target of targets) {
           target.style.backgroundImage = paint;
           const child = glyph.gradientChildren?.find((item) => item.element === target);
