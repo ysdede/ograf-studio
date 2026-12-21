@@ -12,8 +12,8 @@ Seven runnable builds of OGraf Studio and the same six test designs exported fro
 | `all-three` | stock + #9 + #10 + #11 | `test-build/all-three` @ `f0d8f5f` |
 | `all-three-plus-textpath` | stock + #9 + #10 + #11 + #17 | `test-build/all-three-textpath` @ `92332e3` |
 | `dev` | fork `dev` with #17 merged | `dev` @ `98ed52e` |
-| `fix-textpath-svg` | fork `dev` + [PR #18](https://github.com/ysdede/ograf-studio/pull/18): SVG paint for gradient path glyphs (exports from `f977a42`; PR now at `084c824`) | `fix/text-path-svg-gradient` @ `f977a42` |
-| `up-textpath` | stock + [#19](https://github.com/ysdede/ograf-studio/pull/19) (reset) + [#20](https://github.com/ysdede/ograf-studio/pull/20) (gradient glyph paint); checks in [regression/REGRESSION.md](regression/REGRESSION.md) | `upstream-pr/text-path-gradient-glyphs` @ `615e258` + `upstream-pr/text-path-reset` @ `19a4ac5` |
+| `fix-textpath-svg` | fork `dev` + [PR #18](https://github.com/ysdede/ograf-studio/pull/18): SVG paint for gradient path glyphs (exports from `f977a42`; PR now at `862ff8b`, same code as #20) | `fix/text-path-svg-gradient` @ `f977a42` |
+| `up-textpath` | stock + [#19](https://github.com/ysdede/ograf-studio/pull/19) (reset) + [#20](https://github.com/ysdede/ograf-studio/pull/20) (gradient glyph paint); checks in [regression/REGRESSION.md](regression/REGRESSION.md) | `upstream-pr/text-path-gradient-glyphs` @ `e8984af` + `upstream-pr/text-path-reset` @ `19a4ac5` |
 
 ## Run a build
 

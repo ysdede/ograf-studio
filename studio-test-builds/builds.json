@@ -92,7 +92,7 @@
     {
       "id": "up-textpath",
       "title": "Stock + text path reset (#19) + gradient glyph paint (#20)",
-      "ref": "upstream-pr/text-path-gradient-glyphs @ 615e2586 + upstream-pr/text-path-reset @ 19a4ac53, on zerodensity/dev a29261d",
+      "ref": "upstream-pr/text-path-gradient-glyphs @ e8984afe + upstream-pr/text-path-reset @ 19a4ac53, on zerodensity/dev a29261d",
       "worktree": "D:/ograf-workspace/upstream-studio-test-20261217/pr-upb",
       "stackName": "upb",
       "mcpPort": 4410,

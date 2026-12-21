@@ -11,10 +11,19 @@ const args = [`--user-data-dir=${dir}/edge-profile-${port}`, `--remote-debugging
 const ch = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', args, { detached: true, stdio: 'ignore' }); ch.unref(); await wait(4000);
 const DUMP = `(() => {
   const roots = [document]; const walk = (r) => { for (const el of r.querySelectorAll('*')) if (el.shadowRoot) { roots.push(el.shadowRoot); walk(el.shadowRoot); } }; walk(document);
-  const cells = {};
+  const cells = {}; let index = -1;
   for (const r of roots) for (const c of r.querySelectorAll('[data-ograf-modifier-text="true"]')) {
+    index += 1;
     const glyphs = [...c.querySelectorAll('[data-ograf-text-path-glyph]')]; if (!glyphs.length) continue;
-    const b = c.getBoundingClientRect(); const cell = Math.floor((b.top + 5) / 265) * 4 + Math.floor((b.left + 5) / 475);
+    const cell = index;
+    let rectDelta = 0;
+    for (const g of glyphs) {
+      const svgText = g.querySelector('svg text'); if (!svgText || g.style.visibility === 'hidden') continue;
+      const range = document.createRange(); const nodes = [...g.childNodes].filter(n => n.nodeType === 3);
+      if (!nodes.length) continue; range.setStartBefore(nodes[0]); range.setEndAfter(nodes[nodes.length - 1]);
+      const h = range.getBoundingClientRect(), v = svgText.getBoundingClientRect();
+      rectDelta = Math.max(rectDelta, Math.abs(h.left - v.left), Math.abs(h.top - v.top), Math.abs(h.right - v.right), Math.abs(h.bottom - v.bottom));
+    }
     const light = (g) => [...g.childNodes].filter(n => !(n.nodeType === 1 && n.dataset && n.dataset.ografTextPathPaint)).map(n => n.textContent).join('');
     const svgs = c.querySelectorAll('[data-ograf-text-path-paint], svg[aria-hidden]');
     cells[cell] = {
@@ -26,6 +35,7 @@ const DUMP = `(() => {
       willChange: glyphs.filter(g => g.style.willChange === 'transform').length,
       bgClip: glyphs.filter(g => g.style.backgroundClip === 'text' || g.querySelector('[style*="background-clip"]')).length,
       textContent: c.textContent.length,
+      rectDelta: +rectDelta.toFixed(2),
     };
   }
   return cells;
