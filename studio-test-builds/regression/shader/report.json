@@ -1,0 +1,422 @@
+{
+ "sm-plain8": {
+  "stock": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 3224,
+    "direct": false
+   },
+   "again": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 5864,
+    "direct": false
+   },
+   "problems": [],
+   "restored": {
+    "created": 1,
+    "live": 1,
+    "lost": 1,
+    "restored": 1,
+    "copies": 7360,
+    "direct": false
+   },
+   "problemsAfterLoss": []
+  },
+  "shader-clean": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 8,
+    "live": 8,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "again": {
+    "created": 8,
+    "live": 8,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "problems": [],
+   "restored": {
+    "created": 8,
+    "live": 8,
+    "lost": 8,
+    "restored": 8,
+    "copies": 0,
+    "direct": true
+   },
+   "problemsAfterLoss": []
+  }
+ },
+ "sm-noeffect": {
+  "stock": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 4914,
+    "direct": false
+   },
+   "again": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 9100,
+    "direct": false
+   },
+   "problems": [],
+   "restored": {
+    "created": 1,
+    "live": 1,
+    "lost": 1,
+    "restored": 1,
+    "copies": 11505,
+    "direct": false
+   },
+   "problemsAfterLoss": []
+  },
+  "shader-clean": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 9,
+    "live": 9,
+    "lost": 0,
+    "restored": 0,
+    "copies": 1981,
+    "direct": true
+   },
+   "again": {
+    "created": 9,
+    "live": 9,
+    "lost": 0,
+    "restored": 0,
+    "copies": 3641,
+    "direct": true
+   },
+   "problems": [],
+   "restored": {
+    "created": 9,
+    "live": 9,
+    "lost": 9,
+    "restored": 9,
+    "copies": 4576,
+    "direct": true
+   },
+   "problemsAfterLoss": []
+  }
+ },
+ "sm-fx": {
+  "stock": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 1556,
+    "direct": false
+   },
+   "again": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 2872,
+    "direct": false
+   },
+   "problems": [],
+   "restored": {
+    "created": 1,
+    "live": 1,
+    "lost": 1,
+    "restored": 1,
+    "copies": 3628,
+    "direct": false
+   },
+   "problemsAfterLoss": []
+  },
+  "shader-clean": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 4,
+    "live": 4,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "again": {
+    "created": 4,
+    "live": 4,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "problems": [],
+   "restored": {
+    "created": 4,
+    "live": 4,
+    "lost": 4,
+    "restored": 4,
+    "copies": 0,
+    "direct": true
+   },
+   "problemsAfterLoss": []
+  }
+ },
+ "sm-shaderfx": {
+  "stock": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 3625,
+    "direct": false
+   },
+   "again": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 6916,
+    "direct": false
+   },
+   "problems": [],
+   "restored": {
+    "created": 1,
+    "live": 1,
+    "lost": 1,
+    "restored": 1,
+    "copies": 8601,
+    "direct": false
+   },
+   "problemsAfterLoss": []
+  },
+  "shader-clean": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 3,
+    "live": 3,
+    "lost": 0,
+    "restored": 0,
+    "copies": 1617,
+    "direct": true
+   },
+   "again": {
+    "created": 3,
+    "live": 3,
+    "lost": 0,
+    "restored": 0,
+    "copies": 3106,
+    "direct": true
+   },
+   "problems": [],
+   "restored": {
+    "created": 3,
+    "live": 3,
+    "lost": 3,
+    "restored": 3,
+    "copies": 3851,
+    "direct": true
+   },
+   "problemsAfterLoss": []
+  }
+ },
+ "fixture-realtime-shaders": {
+  "stock": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 2238,
+    "direct": false
+   },
+   "again": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 4146,
+    "direct": false
+   },
+   "problems": [],
+   "restored": {
+    "created": 1,
+    "live": 1,
+    "lost": 1,
+    "restored": 1,
+    "copies": 5226,
+    "direct": false
+   },
+   "problemsAfterLoss": []
+  },
+  "shader-clean": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 6,
+    "live": 6,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "again": {
+    "created": 6,
+    "live": 6,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "problems": [],
+   "restored": {
+    "created": 6,
+    "live": 6,
+    "lost": 6,
+    "restored": 6,
+    "copies": 0,
+    "direct": true
+   },
+   "problemsAfterLoss": []
+  }
+ },
+ "d1-lowerthird-ticker-B": {
+  "stock": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 666,
+    "direct": false
+   },
+   "again": {
+    "created": 1,
+    "live": 1,
+    "lost": 0,
+    "restored": 0,
+    "copies": 1310,
+    "direct": false
+   },
+   "problems": [],
+   "restored": {
+    "created": 1,
+    "live": 1,
+    "lost": 1,
+    "restored": 1,
+    "copies": 1670,
+    "direct": false
+   },
+   "problemsAfterLoss": []
+  },
+  "shader-clean": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 2,
+    "live": 2,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "again": {
+    "created": 2,
+    "live": 2,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "problems": [],
+   "restored": {
+    "created": 2,
+    "live": 2,
+    "lost": 2,
+    "restored": 2,
+    "copies": 0,
+    "direct": true
+   },
+   "problemsAfterLoss": []
+  }
+ },
+ "d3-text-geometry-A": {
+  "stock": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 0,
+    "live": 0,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": false
+   },
+   "again": {
+    "created": 0,
+    "live": 0,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": false
+   },
+   "problems": [],
+   "restored": {
+    "created": 0,
+    "live": 0,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": false
+   },
+   "problemsAfterLoss": []
+  },
+  "shader-clean": {
+   "gl": "ANGLE (NVIDIA, NVIDIA RTX A6000 (0x00002230) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "playing": {
+    "created": 0,
+    "live": 0,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "again": {
+    "created": 0,
+    "live": 0,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "problems": [],
+   "restored": {
+    "created": 0,
+    "live": 0,
+    "lost": 0,
+    "restored": 0,
+    "copies": 0,
+    "direct": true
+   },
+   "problemsAfterLoss": []
+  }
+ }
+}

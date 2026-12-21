@@ -1,0 +1,10 @@
+{
+  "pr": "https://github.com/ysdede/ograf-studio/pull/11",
+  "designs": [
+    { "id": "fixture-realtime-shaders", "label": "Six shaders and a busy Function" },
+    { "id": "d1-lowerthird-ticker-B", "label": "Lower third and ticker, two shaders" },
+    { "id": "d2-particles-B", "label": "300 moving shapes, two shaders" },
+    { "id": "d3-text-geometry-B", "label": "Text and shapes, two shaders" },
+    { "id": "d1-lowerthird-ticker-A", "label": "Lower third and ticker, no shaders" }
+  ]
+}
