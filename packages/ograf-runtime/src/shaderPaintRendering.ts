@@ -18,6 +18,7 @@ import {
   renderShaderAtTime,
   setShaderCoverage,
   setShaderTextTint,
+  shaderLoopRunning,
   shaderLoopWillDraw,
   shaderUpdatesCoalesce,
   updateShaderParameters,
@@ -484,9 +485,9 @@ function requestUpdatedFrame(mounted: MountedPaint): void {
   mounted.flushHandle = view.requestAnimationFrame(() => {
     mounted.flushHandle = 0;
     if (!mounted.dirty || mounted.disposed) return;
-    // The loop was to draw this update and its draw clears the mark. It runs before this callback in a frame, so
-    // a paint that is still marked was skipped by the loop, or the loop stopped.
     mounted.dirty = false;
+    // The loop was to draw this update. Draw here only if it stopped before it did.
+    if (shaderLoopRunning(graphicHost(mounted.container))) return;
     try {
       requestFrame(mounted, mounted.time, mounted.baseTime, mounted.baseSequenceFrame);
     } catch {
@@ -525,12 +526,6 @@ export async function waitForShaderPaintContentReady(root: ParentNode): Promise<
   const entries = [root, ...root.querySelectorAll<HTMLElement>('*')]
     .map((element) => mountedPaints.get(element as HTMLElement))
     .filter((entry): entry is MountedPaint => !!entry);
-  // A caller that waits for a paint gets the pixels of its last update, also when no content frame ran since.
-  for (const entry of entries) {
-    if (!entry.dirty || entry.error || entry.disposed) continue;
-    entry.dirty = false;
-    requestFrame(entry, entry.time, entry.baseTime, entry.baseSequenceFrame);
-  }
   await Promise.all(
     entries.map((entry) => {
       if (entry.error || entry.disposed || entry.completed >= entry.requested)

@@ -44,8 +44,6 @@ import { resolvePlayTarget } from './lifecycle';
 import {
   DIRECT_SHADER_ATTRIBUTE,
   markShaderLoopDrawn,
-  claimDirectShaders,
-  releaseDirectShaders,
   setShaderLoopProbe,
   ShaderContextLostError,
   shaderContextCounts,
@@ -1946,6 +1944,26 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     if (this.#contentPlaybackError) throw this.#contentPlaybackError;
   }
 
+  /** A layer picks its WebGL context when it is mounted, so the other render type needs a new mount. */
+  #mountShaderContentAgain(): void {
+    for (const layer of this.activeDescriptor.layers) {
+      const host = this.#layerEls.get(layer.id);
+      if (!host) continue;
+      const element = this.#clockText.get(layer.id) ?? this.#resolveLayerElement(layer);
+      if (
+        !hasElementShaderPaint(element) &&
+        // Shader cells of a ticker, and content that a rule or a data change put there.
+        !host.querySelector?.('[data-ograf-shader-canvas]')
+      )
+        continue;
+      renderElementContent(host, element, 0, {
+        ...compiledLayerContentOptions(this.activeDescriptor, layer),
+        deterministicChart: this.#renderType === 'non-realtime',
+        mountAgain: true,
+      });
+    }
+  }
+
   #remountAnimatedCanvasContent(): void {
     for (const layer of this.activeDescriptor.layers) {
       if (
@@ -2601,14 +2619,12 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#imageSequenceClock.reset();
       this.#imageSequenceSourceFrames.clear();
       this.#mediaCueRuntime?.reset();
+      const renderTypeChanged = this.#renderType !== params.renderType;
       this.#renderType = params.renderType;
       // Realtime pages draw each shader layer on its own context; see DIRECT_SHADER_ATTRIBUTE.
       this.toggleAttribute?.(DIRECT_SHADER_ATTRIBUTE, params.renderType === 'realtime');
-      // Before any data or track is applied: the layers keep their state and only change where they draw.
-      if (this.shadowRoot) {
-        if (params.renderType === 'realtime') claimDirectShaders(this.shadowRoot);
-        else releaseDirectShaders(this.shadowRoot);
-      }
+      // Before any data or track is applied: a sample may only change values, never where a layer draws.
+      if (renderTypeChanged) this.#mountShaderContentAgain();
       this.#loopPlayback.clear();
       if (!this.#timeline) this.#buildDom();
       const defaults = this.descriptor.dataDefaults ?? {};

@@ -33,104 +33,35 @@ const MAX_DIRECT_CONTEXTS = 8;
  */
 const MAX_DIRECT_PAGE_CONTEXTS = 10;
 /**
- * Direct and shared contexts together stay below this on a page. Every graphic also needs one shared context for its
- * effect passes and overflow layers, so a page with many graphics would pass the browser's limit with direct contexts
- * alone under their cap. When a new shared context would pass this count, the graphic that holds the most direct
- * contexts gives them back and draws on its shared context, as every graphic did before direct contexts existed.
+ * Own and shared contexts together stay within this on a page, which leaves the browser two for other content. A
+ * graphic that finds the page full draws on a shared context that is already there, next to the graphic that made it.
+ * Contexts that draw are never taken back for a newcomer: that would touch a picture that is on air.
  */
 const MAX_PAGE_CONTEXTS = 14;
 const directContexts = new WeakMap<object, number>();
-/** Graphics that gave their direct contexts back under page pressure; they stay on the shared context. */
-const directDenied = new WeakSet<object>();
-interface DirectHolder {
-  held(): number;
-  release(): void;
-}
 /**
  * Every exported graphic carries its own copy of this runtime, so the page budget is kept on the page and not in
- * this module: all copies on a page count in the same place. `count` is the number of direct contexts. `shared` and
- * `holders` were added later; a copy that only knows `count` leaves them alone.
+ * this module: all copies on a page count in the same place. `count` is the number of contexts that belong to one
+ * layer. `surfaces` holds the shared ones; it was added later, and a copy that only knows `count` leaves it alone.
  */
 const directPageBudget = ((
   globalThis as unknown as Record<
     symbol,
-    | { count: number; shared?: number; holders?: Set<DirectHolder>; reclaiming?: boolean }
-    | undefined
+    { count: number; surfaces?: Set<SharedContext> } | undefined
   >
 )[Symbol.for('ograf-studio.directShaderContexts')] ??= { count: 0 });
-const pageContexts = () => directPageBudget.count + (directPageBudget.shared ?? 0);
-const directHolders = new WeakMap<object, DirectHolder>();
-/** The mounted shader layers of each graphic, with where each one draws and how to mount it again in place. */
-const shaderMounts = new WeakMap<object, Set<{ direct: boolean; remount(): void }>>();
-function reserveDirectContext(scope: object): void {
-  directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
-  directPageBudget.count += 1;
-  let holder = directHolders.get(scope);
-  if (!holder) {
-    holder = {
-      held: () => directContexts.get(scope) ?? 0,
-      release: () => {
-        directDenied.add(scope);
-        releaseDirectShaders(scope);
-      },
-    };
-    directHolders.set(scope, holder);
-  }
-  (directPageBudget.holders ??= new Set()).add(holder);
+const pageSurfaces = (directPageBudget.surfaces ??= new Set());
+const pageContexts = () => directPageBudget.count + pageSurfaces.size;
+/** The shared context of a graphic. One that lost its last user is gone, also when another graphic was that user. */
+function sharedContextFor(scope: object): SharedContext | undefined {
+  const pool = sharedContexts.get(scope);
+  return pool && pageSurfaces.has(pool) ? pool : undefined;
 }
-function returnDirectContext(scope: object): void {
-  const held = Math.max(0, (directContexts.get(scope) ?? 1) - 1);
-  directContexts.set(scope, held);
-  directPageBudget.count = Math.max(0, directPageBudget.count - 1);
-  const holder = directHolders.get(scope);
-  if (held === 0 && holder) directPageBudget.holders?.delete(holder);
-}
-/** Makes room for one more shared context by moving the largest holders of direct contexts to their shared one. */
-function reclaimDirectContexts(): void {
-  if (directPageBudget.reclaiming) return;
-  directPageBudget.reclaiming = true;
-  try {
-    while (pageContexts() >= MAX_PAGE_CONTEXTS) {
-      let largest: DirectHolder | undefined;
-      for (const holder of directPageBudget.holders ?? [])
-        if (holder.held() > (largest?.held() ?? 0)) largest = holder;
-      if (!largest) break;
-      const before = directPageBudget.count;
-      largest.release();
-      if (directPageBudget.count >= before) break;
-    }
-  } finally {
-    directPageBudget.reclaiming = false;
-  }
-}
-/**
- * Moves every shader layer of a graphic from its own context to the graphic's shared one, in place: the layer keeps
- * its parameters, coverage and time. A graphic calls it when it stops being realtime, before it applies its data.
- */
-export function releaseDirectShaders(scope: object): void {
-  for (const layer of [...(shaderMounts.get(scope) ?? [])]) if (layer.direct) layer.remount();
-}
-/**
- * The other direction: a graphic that is realtime again moves its layers from the shared context to their own, as
- * far as the budgets allow. A graphic calls it on a realtime load. Layers that are already direct stay untouched.
- */
-export function claimDirectShaders(scope: object): void {
-  directDenied.delete(scope);
-  for (const layer of [...(shaderMounts.get(scope) ?? [])]) {
-    if (layer.direct) continue;
-    if (!directContextAvailable(scope)) return;
-    layer.remount();
-  }
-}
-/** One place is kept for the graphic's shared context, which its effect passes and overflow layers need. */
-function directContextAvailable(scope: object): boolean {
-  return (
-    prefersDirectContexts(scope) &&
-    !directDenied.has(scope) &&
-    (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS &&
-    directPageBudget.count < MAX_DIRECT_PAGE_CONTEXTS &&
-    pageContexts() + (sharedContexts.has(scope) ? 0 : 1) < MAX_PAGE_CONTEXTS
-  );
+function leastUsedSurface(): SharedContext | undefined {
+  let best: SharedContext | undefined;
+  for (const pool of pageSurfaces)
+    if (!pool.gl.isContextLost() && (!best || pool.users < best.users)) best = pool;
+  return best;
 }
 /** Set by GraphicElement on a realtime load; read from the graphic that owns the shadow root. */
 export const DIRECT_SHADER_ATTRIBUTE = 'data-ograf-direct-shaders';
@@ -391,14 +322,6 @@ export interface ShaderRenderer {
   tick(elapsedMs: number): void;
   /** Draws on a WebGL context of its own, which only a realtime graphic holds. */
   readonly direct?: boolean;
-  /** The graphic or stage whose contexts this renderer draws on. */
-  readonly scope?: object | null;
-  /** What a renderer that replaces this one needs to show the same picture. */
-  snapshot?(): {
-    elapsedMs: number;
-    coverage: TexImageSource | null;
-    textTint: TexImageSource | null;
-  };
   updateParameters(element: ShaderPaint): void;
   setCoverage(source: TexImageSource | null): void;
   /** Experimental: only available when explicitly requested at renderer creation. */
@@ -422,8 +345,6 @@ export function createShaderRenderer(
   effectConfig?: ShaderEffectConfig,
   scopeHost?: HTMLElement,
   textTint = false,
-  /** The graphic a layer belongs to, for a layer that is mounted again while its cell is out of the document. */
-  knownScope?: object,
 ): ShaderRenderer {
   if (textTint && effectConfig)
     throw new Error('Text tint is not supported on shader effect passes.');
@@ -443,54 +364,61 @@ export function createShaderRenderer(
   const root = host.getRootNode?.();
   // Editor stages and individual graphic shadow roots are independent rendering scopes.
   const scope =
-    knownScope ??
     host.closest?.('.canvas-stage-frame') ??
     (root && root.nodeType === 11 && 'host' in root ? root : null);
   // An effect pass is copied through Canvas2D whatever it draws on, so it leaves the direct contexts to layers.
-  const realtimeLayer = !!scope && !effectConfig && prefersDirectContexts(scope);
-  let directSlot = realtimeLayer && directContextAvailable(scope);
+  let directSlot =
+    !!scope &&
+    !effectConfig &&
+    prefersDirectContexts(scope) &&
+    (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS &&
+    directPageBudget.count < MAX_DIRECT_PAGE_CONTEXTS &&
+    pageContexts() < MAX_PAGE_CONTEXTS;
   // If the browser gives no further context, the layer uses the shared one like any layer beyond the budget.
-  let directGl = directSlot ? canvas.getContext('webgl2', contextOptions) : null;
-  if (!directGl) directSlot = false;
-  let pool = scope && !directSlot ? sharedContexts.get(scope) : undefined;
-  if (scope && !directSlot && !pool) {
-    reclaimDirectContexts();
-    // Reclaiming can move this graphic's own layers, which creates its shared context.
-    pool = sharedContexts.get(scope);
+  let ownGl = directSlot ? canvas.getContext('webgl2', contextOptions) : null;
+  if (!ownGl) directSlot = false;
+  // A shader outside any graphic or stage, such as a preview, has a context of its own while the page has room.
+  const needsShared = scope
+    ? !directSlot
+    : directPageBudget.count >= MAX_DIRECT_PAGE_CONTEXTS || pageContexts() >= MAX_PAGE_CONTEXTS;
+  let pool = scope && needsShared ? sharedContextFor(scope) : undefined;
+  if (needsShared && !pool && (!scope || pageContexts() >= MAX_PAGE_CONTEXTS)) {
+    pool = leastUsedSurface();
+    if (scope && pool) sharedContexts.set(scope, pool);
   }
-  if (scope && !directSlot && !pool) {
+  if (needsShared && !pool) {
     const surface = canvas.ownerDocument.createElement('canvas');
     const sharedGl = surface.getContext('webgl2', contextOptions);
     if (sharedGl) {
       pool = { canvas: surface, gl: sharedGl, users: 0 };
-      sharedContexts.set(scope, pool);
-      directPageBudget.shared = (directPageBudget.shared ?? 0) + 1;
+      if (scope) sharedContexts.set(scope, pool);
+      pageSurfaces.add(pool);
     }
   }
-  const releasePool = (shared: SharedContext) => {
-    shared.gl.getExtension('WEBGL_lose_context')?.loseContext();
-    if (scope && sharedContexts.get(scope) === shared) {
-      sharedContexts.delete(scope);
-      directPageBudget.shared = Math.max(0, (directPageBudget.shared ?? 1) - 1);
-    }
-  };
   const destination = pool ? canvas.getContext('2d') : null;
-  // If 2D presentation is unavailable, use the original direct renderer.
+  // If 2D presentation is unavailable, use the original direct renderer, as long as the page has room for it.
   if (pool && !destination) {
-    if (pool.users === 0) releasePool(pool);
+    if (pool.users === 0) {
+      pool.gl.getExtension('WEBGL_lose_context')?.loseContext();
+      pageSurfaces.delete(pool);
+    }
     pool = undefined;
+    if (
+      pageContexts() >= MAX_PAGE_CONTEXTS ||
+      (!!scope && (directContexts.get(scope) ?? 0) >= MAX_DIRECT_CONTEXTS)
+    )
+      throw new Error('This page has no free WebGL context for another shader layer.');
   }
-  if (!pool && !directGl) {
-    directGl = canvas.getContext('webgl2', contextOptions);
-    // A realtime layer that ends on its own context is counted like every other one, so it is given back with them.
-    directSlot = realtimeLayer && !!directGl;
-  }
+  if (!pool) ownGl ??= canvas.getContext('webgl2', contextOptions);
   const gpuCanvas = pool?.canvas ?? canvas;
-  const gl = pool?.gl ?? directGl;
+  const gl = pool?.gl ?? ownGl;
   if (!gl)
     throw new Error('Shader backgrounds require WebGL 2, which is unavailable in this renderer.');
   if (pool) pool.users += 1;
-  else if (directSlot && scope) reserveDirectContext(scope);
+  else {
+    directPageBudget.count += 1;
+    if (scope) directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
+  }
 
   // Keep the extension obtained while the context is live; getExtension can return null during loss.
   const loseContextExtension = gl.getExtension('WEBGL_lose_context');
@@ -877,9 +805,7 @@ export function createShaderRenderer(
 
   // A caller that waits for this layer gets the pixels of its last update, also when no content frame ran since.
   const drawPending = () => {
-    if (!dirty) return;
-    render(elapsedMs);
-    checkFrameError();
+    if (dirty) render(elapsedMs);
   };
   const completeFrame = (): Promise<void> => {
     try {
@@ -1078,9 +1004,14 @@ export function createShaderRenderer(
     settleInputReady();
     releaseResources();
     // Browsers cap simultaneous contexts; return this one when a layer is removed/recompiled.
-    if (!pool) loseContextExtension?.loseContext();
-    else if (--pool.users === 0) releasePool(pool);
-    if (!pool && directSlot && scope) returnDirectContext(scope);
+    if (!pool || --pool.users === 0) {
+      loseContextExtension?.loseContext();
+      if (pool) pageSurfaces.delete(pool);
+    }
+    if (!pool) {
+      directPageBudget.count = Math.max(0, directPageBudget.count - 1);
+      if (scope) directContexts.set(scope, Math.max(0, (directContexts.get(scope) ?? 1) - 1));
+    }
     canvas.width = 1;
     canvas.height = 1;
   };
@@ -1148,8 +1079,6 @@ export function createShaderRenderer(
     render,
     tick,
     direct: !pool && directSlot,
-    scope,
-    snapshot: () => ({ elapsedMs, coverage: coverageSource, textTint: textTintSource }),
     updateParameters,
     setCoverage,
     setTextTint,
@@ -1167,8 +1096,6 @@ interface MountedShader {
   size: { width: number; height: number };
   renderer?: ShaderRenderer;
   error?: Error;
-  /** Stops tracking this layer as one that holds a direct context. */
-  untrack?: () => void;
 }
 const mountedShaders = new WeakMap<HTMLElement, MountedShader>();
 
@@ -1218,65 +1145,21 @@ export function mountShader(
     });
     container.appendChild(message);
   };
-  let liveCanvas = canvas;
-  const mount = (knownScope?: object) => {
-    try {
-      const renderer = createShaderRenderer(
-        liveCanvas,
-        mounted.element,
-        size,
-        displayError,
-        requireCoverage,
-        undefined,
-        undefined,
-        textTint,
-        knownScope,
-      );
-      mounted.renderer = renderer;
-      const scope = renderer.scope;
-      if (!scope) return;
-      // A layer can be asked to change where it draws: see releaseDirectShaders and claimDirectShaders.
-      let mounts = shaderMounts.get(scope);
-      if (!mounts) shaderMounts.set(scope, (mounts = new Set()));
-      const tracked = mounts;
-      const remount = () => {
-        const state = renderer.snapshot?.();
-        mounted.untrack?.();
-        renderer.dispose();
-        delete mounted.renderer;
-        // A canvas keeps the kind of context it was first given, so the other path needs a new one.
-        const next = container.ownerDocument.createElement('canvas');
-        Object.assign(next.dataset, { ...liveCanvas.dataset });
-        delete next.dataset.ografShaderBackend;
-        delete next.dataset.ografShaderPaused;
-        next.style.cssText = liveCanvas.style.cssText;
-        if (liveCanvas.parentNode) liveCanvas.replaceWith(next);
-        else container.appendChild(next);
-        liveCanvas = next;
-        mount(scope);
-        const replacement = mounted.renderer as ShaderRenderer | undefined;
-        if (!replacement || !state) return;
-        try {
-          if (state.coverage) replacement.setCoverage(state.coverage);
-          if (textTint && state.textTint) replacement.setTextTint(state.textTint);
-          replacement.render(state.elapsedMs);
-        } catch (cause) {
-          mounted.error = cause instanceof Error ? cause : new Error(String(cause));
-          displayError(mounted.error);
-        }
-      };
-      const entry = { direct: !!renderer.direct, remount };
-      tracked.add(entry);
-      mounted.untrack = () => {
-        tracked.delete(entry);
-        delete mounted.untrack;
-      };
-    } catch (cause) {
-      mounted.error = cause instanceof Error ? cause : new Error(String(cause));
-      displayError(mounted.error);
-    }
-  };
-  mount();
+  try {
+    mounted.renderer = createShaderRenderer(
+      canvas,
+      element,
+      size,
+      displayError,
+      requireCoverage,
+      undefined,
+      undefined,
+      textTint,
+    );
+  } catch (cause) {
+    mounted.error = cause instanceof Error ? cause : new Error(String(cause));
+    displayError(mounted.error);
+  }
 }
 
 /** Returns false only when a new shader program/backing is needed. Value updates retain time. */
@@ -1340,7 +1223,6 @@ export async function waitForShadersComplete(root: ParentNode): Promise<void> {
 }
 
 export function disposeShader(container: HTMLElement): void {
-  mountedShaders.get(container)?.untrack?.();
   mountedShaders.get(container)?.renderer?.dispose();
   mountedShaders.delete(container);
   delete container.dataset.ografShaderError;
