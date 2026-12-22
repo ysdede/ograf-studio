@@ -19,10 +19,11 @@ function gpu() {
 }
 
 /** Records the frame rate of a window, and the median time from the start of a frame until its scripts, layout and paint are done. */
-function record(win, ms, onFrame = () => {}) {
+function record(win, ms, onFrame = () => {}, onLive) {
   return new Promise((done) => {
     const at = [], work = [], ch = new MessageChannel();
     let start = 0, end = 0, first;
+    const live = onLive && setInterval(() => onLive(at), 250);
     // A frame that waited for the previous one starts when that one ended.
     ch.port1.onmessage = () => { const now = performance.now(); work.push(now - Math.max(start, end)); end = now; };
     const tick = (frameStart) => {
@@ -33,10 +34,31 @@ function record(win, ms, onFrame = () => {}) {
       ch.port2.postMessage(0);
       onFrame(at.length);
       if (now - first < ms) win.requestAnimationFrame(tick);
-      else setTimeout(() => { ch.port1.close(); done({ fps: ((at.length - 1) * 1000) / (at.at(-1) - at[0]), work: median(work) }); }, 50);
+      else setTimeout(() => { clearInterval(live); ch.port1.close(); done({ fps: ((at.length - 1) * 1000) / (at.at(-1) - at[0]), work: median(work) }); }, 50);
     };
     win.requestAnimationFrame(tick);
   });
+}
+
+// The meter in the corner of the stage: the last second of the take in front, drawn four times a second.
+const hud = document.createElement('div'), hudName = document.createElement('b'), hudFps = document.createElement('strong'), hudLine = document.createElement('span'), hudGraph = document.createElement('canvas');
+hud.id = 'hud'; hudGraph.width = 240; hudGraph.height = 72; hud.append(hudName, hudGraph, hudFps, hudLine);
+let series = [], peak = 0;
+function meter(build) {
+  hud.className = build; hudName.textContent = build === 'before' ? 'Before' : 'After'; hudFps.textContent = '–'; hudLine.textContent = ''; series = [];
+  return (at) => {
+    const now = at.at(-1), from = at.findLastIndex((t) => t < now - 1000) + 1, n = at.length - 1 - from;
+    if (n < 1) return;
+    const gaps = []; for (let i = from + 1; i < at.length; i++) gaps.push(at[i] - at[i - 1]);
+    gaps.sort((a, b) => a - b);
+    const fps = (n * 1000) / (now - at[from]), slow = gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.99))];
+    series.push(fps); peak = Math.max(peak, fps);
+    hudFps.textContent = `${fps.toFixed(0)} fps`;
+    hudLine.textContent = `${median(gaps).toFixed(1)} ms   1% low ${(1000 / slow).toFixed(0)}`;
+    const g = hudGraph.getContext('2d'), w = hudGraph.width, h = hudGraph.height, bars = Math.ceil((SETTLE + WINDOW) / 250), step = w / bars;
+    g.clearRect(0, 0, w, h); g.fillStyle = getComputedStyle(hud).color;
+    series.slice(-bars).forEach((v, i) => { const y = Math.max(2, (v / peak) * h); g.fillRect(i * step, h - y, Math.max(1, step - 2), y); });
+  };
 }
 
 let token = 0;
@@ -54,7 +76,7 @@ async function takeIn(build, design, mine) {
   frame.style.width = `${frame.width}px`;
   frame.style.height = `${frame.height}px`;
   frame.src = `${build}/${design}.html`;
-  await new Promise((loaded) => { frame.onload = loaded; stage.replaceChildren(frame); fit(); });
+  await new Promise((loaded) => { frame.onload = loaded; stage.replaceChildren(frame, hud); fit(); });
   const play = () => frame.contentDocument?.getElementById('play');
   for (const end = Date.now() + 60000; play()?.disabled !== false; await wait(100)) {
     if (mine !== token) return null;
@@ -69,6 +91,7 @@ $('stop').addEventListener('click', () => { token++; stage.replaceChildren(); ru
 $('controls').addEventListener('submit', async (event) => {
   event.preventDefault();
   const mine = ++token, design = $('design').value, got = { before: [], after: [] };
+  peak = 0;
   let hidden = false, n = 0;
   const seen = () => { hidden = true; };
   document.addEventListener('visibilitychange', seen);
@@ -88,9 +111,10 @@ $('controls').addEventListener('submit', async (event) => {
       $('status').textContent = `${build === 'before' ? 'Before' : 'After'}, take ${++n} of ${ROUNDS * 2}`;
       const win = await takeIn(build, design, mine);
       if (!win) return;
-      await wait(SETTLE);
+      const live = meter(build), warm = record(win, SETTLE, undefined, live);
+      await warm;
       if (mine !== token) return;
-      const take = await record(win, WINDOW);
+      const take = await record(win, WINDOW, undefined, live);
       if (mine !== token) return;
       if (hidden) throw new Error('The page was hidden. Keep it in front and compare again.');
       got[build].push(take);
