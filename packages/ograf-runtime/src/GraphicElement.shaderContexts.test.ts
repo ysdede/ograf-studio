@@ -564,7 +564,81 @@ function verifySurvivors(original: Surface[], current: Surface[]) {
   });
 }
 
+type DrawContext = ReturnType<typeof picture>['gpu'];
+
+async function fullPage() {
+  // Two large graphics exhaust direct slots and leave unequal overflow loads.
+  // Add smaller graphics until the page is full or already sharing across roots.
+  const shared = new Map<DrawContext, number>();
+  let full = false;
+  // Leave room for six newcomers within the 16-graphic scenario.
+  for (let owner = 0; owner < 10 && !full; owner++) {
+    const count = owner < 2 ? 9 : 3;
+    const before = page.live.length;
+    const graphic = connect(...Array.from({ length: count }, () => layer()));
+    await load(graphic, 'realtime');
+    const canvases = outputs(graphic.shadowRoot!);
+    expect(canvases.length).toBe(count);
+    for (const canvas of canvases) {
+      const { gpu } = picture(canvas);
+      if (gpu.surface !== canvas) shared.set(gpu, (shared.get(gpu) ?? 0) + 1);
+    }
+    full = page.live.length === 16 || page.live.length === before;
+  }
+  expect(full, 'setup must reach capacity before testing admission').toBe(true);
+  expect(page.peak).toBeLessThanOrEqual(16);
+  expect(shared.size).toBeGreaterThan(1);
+  expect(Math.max(...shared.values())).toBeGreaterThan(Math.min(...shared.values()));
+  return shared;
+}
+
+async function joinPage(gain: number) {
+  const newcomer = connect(layer(gainShader(gain)));
+  await load(newcomer, 'realtime');
+  const canvases = outputs(newcomer.shadowRoot!);
+  expect(canvases).toHaveLength(1);
+  const draw = picture(canvases[0]!);
+  expect(draw.gain).toBe(gain);
+  expect(draw.time).toBe(0);
+  expect(draw.gpu.lost).toBe(false);
+  return draw.gpu;
+}
+
 describe('page pressure', () => {
+  it('loads on a healthy shared context while the lightest one is lost on a full page', async () => {
+    const shared = await fullPage();
+    const [lightest] = [...shared].sort((a, b) => a[1] - b[1])[0]!;
+    lightest.lose();
+    try {
+      const healthy = new Set([...shared.keys()].filter((gpu) => !gpu.lost));
+      expect(healthy.size).toBe(shared.size - 1);
+      const used = await joinPage(1.3);
+      expect(lightest.lost).toBe(true);
+      expect(
+        healthy.has(used),
+        'newcomer must reuse a healthy shared context before restoration',
+      ).toBe(true);
+    } finally {
+      lightest.restore();
+    }
+  });
+
+  it('assigns each newcomer to a shared context with the fewest layers on a full page', async () => {
+    const shared = await fullPage();
+    const used = new Set<DrawContext>();
+    for (const gain of [1.1, 1.2, 1.3, 1.4, 1.5, 1.6]) {
+      const minimum = Math.min(...shared.values());
+      const gpu = await joinPage(gain);
+      expect(
+        shared.get(gpu),
+        'expected the minimum pre-join layer count on an existing context',
+      ).toBe(minimum);
+      shared.set(gpu, minimum + 1);
+      used.add(gpu);
+    }
+    expect(used.size).toBeGreaterThan(1);
+  });
+
   it.each(layouts)('bounds the peak across GraphicElement loads, $name', async ({ counts }) => {
     const graphics: Graphic[] = [];
     for (const count of counts) {
