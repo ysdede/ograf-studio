@@ -4,6 +4,7 @@
     { "id": "news-desk", "label": "News: name strap and story box (5 shaders)", "shaders": 5 },
     { "id": "ticker-wall", "label": "Five tickers (6 shaders)", "shaders": 6 },
     { "id": "harbor-desk-4k", "label": "4K news desk: seven tickers, live window (15 shaders)", "shaders": 15, "width": 3840, "height": 2160 },
+    { "id": "harbor-desk-8k", "label": "8K news desk: seven tickers, shaders in the crawling text (8 or more shaders)", "shaders": 8, "width": 7680, "height": 4320 },
     { "id": "hockey-night", "label": "Sports: score ribbon and official review (12 shaders)", "shaders": 12 },
     { "id": "match-card", "label": "Sports: match card (6 shaders)", "shaders": 6 },
     { "id": "weather-strip", "label": "Weather strip (6 shaders)", "shaders": 6 },

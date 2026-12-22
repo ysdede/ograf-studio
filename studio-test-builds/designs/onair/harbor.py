@@ -3,7 +3,7 @@
 Keeps the layout, palette and tickers of harbor-kit/studio/Harbor_Desk_4K.ogs. Puts a Coast Continuity scene in the
 program window as a stand-in picture, Serein Live materials on the two side panels, and a clearer sweep on the ticker beds.
 """
-import json, os, re, sys
+import base64, json, os, re, sys
 
 ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 INK, PETROL, MIST, PAPER, BRASS = '#102025', '#245358', '#A4BBB5', '#F0EEE5', '#C9A870'
@@ -60,6 +60,39 @@ for name, style, sheen in (('Headline · lead', 2, BRASS), ('Headline · close',
 for l in L:
     if l['element']['type'] == 'ticker':
         l['element']['direction'] = 'right' if l['element']['textDirection'] == 'rtl' else 'left'
+
+# Six headlines in German, Dutch and Chinese. Their widths come from the fonts, so the gaps stay even.
+from io import BytesIO
+from fontTools import subset
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+HEADLINES = {'Breaking': ('de-DE', 'Beide Brückenzufahrten sind frei'), 'Wire': ('nl-NL', 'Ochtendboten varen volgens schema'),
+             'Transit': ('zh-CN', '滨江步道入口已开放'), 'Sport': ('de-DE', 'Ruderer bereiten sich auf das Finale vor'),
+             'Markets': ('nl-NL', 'Vraag naar opslagruimte neemt toe'), 'Weather': ('zh-CN', '沿海预计有微风')}
+asset = lambda n: next(a for a in c['assets'] if a['name'] == n)
+def font_of(a): return TTFont(BytesIO(base64.b64decode(a['dataUri'].split(',', 1)[1])))
+roman = instantiateVariableFont(font_of(asset('Roboto Condensed Variable')), {'wght': 700})
+chinese = TTFont(os.path.join(HERE, 'fonts/NotoSansCJKSC-Bold.otf')); cut = subset.Subsetter(subset.Options(name_IDs=[1, 2, 4, 6, 13, 14], notdef_outline=True))
+cut.populate(text=''.join(t for lang, t in HEADLINES.values() if lang == 'zh-CN')); cut.subset(chinese)
+for r in chinese['name'].names:
+    if r.nameID in (1, 4, 6): r.string = 'HarborGothicSC' if r.nameID == 6 else 'Harbor Gothic SC'
+data = BytesIO(); chinese.save(data); data = data.getvalue()
+c['assets'].append({**asset('Harbor Gothic JP Bold'), 'id': 'asset-harbor-font-zh', 'name': 'Harbor Gothic SC Bold', 'dataUri': 'data:font/otf;base64,' + base64.b64encode(data).decode(),
+                    'originalFileName': 'harbor-sc.otf', 'byteSize': len(data), 'packagePath': 'assets/fonts/harbor-sc.otf', 'fontFamily': 'Harbor Gothic SC'})
+def advance(font, text, size):
+    cmap, hmtx = font.getBestCmap(), font['hmtx']; return sum(hmtx[cmap[ord(x)]][0] for x in text) / font['head'].unitsPerEm * size
+cyrillic = re.compile('[\u0400-\u052f]')
+for l in L:
+    if l['element']['type'] != 'ticker': continue
+    row = l['name'].split(' · ')[0]
+    for item in l['element']['items']:
+        e = item['element']
+        if e['type'] != 'text': continue
+        if cyrillic.search(e['content']):
+            lang, words = HEADLINES[row]; zh = lang == 'zh-CN'
+            e.update(content=words, language=lang, fontFamily='Roboto Condensed, Harbor Gothic SC' if zh else 'Roboto Condensed')
+            item['width'] = round(advance(chinese if zh else roman, words, e['fontSize'])) + 4
+assert not cyrillic.search(json.dumps(p, ensure_ascii=False))
 
 wall = L[0]; picture = json.loads(json.dumps(wall)); picture.update(id=wall['id'] + '-program', name='Program stand-in (hide for keyed playout)')
 picture['element']['fill'] = window(); box = {'x': 1260, 'y': 423, 'width': 1696, 'height': 954}
