@@ -10360,11 +10360,11 @@
           "loop": null,
           "element": {
             "type": "text",
-            "content": "חדשות מהאולפן",
+            "content": "ދިވެހި ރާއްޖެ",
             "color": "#FFFFFF",
             "strokeColor": "transparent",
             "strokeWidth": 0,
-            "fontFamily": "Arial, sans-serif",
+            "fontFamily": "Arial, MV Boli, sans-serif",
             "fontWeight": 700,
             "textAlign": "left",
             "lineHeight": 1,
@@ -10377,7 +10377,7 @@
             "autoFit": "horizontal-fit",
             "runs": [],
             "direction": "rtl",
-            "language": "he",
+            "language": "dv",
             "fontSize": 40,
             "textAnimation": {
               "type": "none",
