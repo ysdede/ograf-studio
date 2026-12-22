@@ -24,8 +24,3 @@ td { font-size: 1.25rem; } td small { font-size: .8rem; } tbody th { font-size: 
 .cmd { display: flex; gap: 8px; align-items: stretch; margin: 8px 0; } .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: pre; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); font-size: .85rem; }
 .probe { position: absolute; width: 8px; height: 8px; background: var(--muted); }
 #stage:empty { display: none; }
-#hud { position: absolute; top: 12px; right: 12px; display: grid; grid-template-columns: auto auto; gap: 0 16px; align-items: end; padding: 8px 12px; background: rgb(12 14 17 / .84); font: 12px/1.3 ui-monospace, Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; pointer-events: none; }
-#hud.before { color: #f2b84b; } #hud.after { color: #5fd08c; }
-#hud b { font-weight: 600; text-transform: uppercase; letter-spacing: .06em; } #hud canvas { grid-row: span 2; width: 120px; height: 36px; }
-#hud strong { font-size: 24px; line-height: 1.1; color: #fff; min-width: 7ch; } #hud span { grid-column: 1 / -1; color: #c3cad2; white-space: pre; margin-top: 2px; }
-@media (max-width: 520px) { #hud { top: 6px; right: 6px; padding: 4px 8px; } #hud canvas { display: none; } #hud strong { font-size: 18px; } }

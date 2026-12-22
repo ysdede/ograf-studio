@@ -33,12 +33,14 @@ function watch(win) {
   return seen;
 }
 
-/** Records the frame rate of a window, and the median time from the start of a frame until its scripts, layout and paint are done. */
-function record(win, ms, onFrame = () => {}, onLive, seen = { draws: 0 }) {
+/**
+ * Records how often a window prepares a frame, which is how often its shaders are drawn, and the median time from the start of
+ * a frame until its scripts, layout and paint are done. Crawls and moves that the browser animates on its own are not counted.
+ */
+function record(win, ms, onFrame = () => {}, seen = { draws: 0 }) {
   return new Promise((done) => {
     const at = [], work = [], ch = new MessageChannel();
     let start = 0, end = 0, first, drawn = 0;
-    const live = onLive && setInterval(() => onLive(at, (seen.draws - drawn) / Math.max(1, at.length - 1)), 250);
     // A frame that waited for the previous one starts when that one ended.
     ch.port1.onmessage = () => { const now = performance.now(); work.push(now - Math.max(start, end)); end = now; };
     const tick = (frameStart) => {
@@ -49,31 +51,10 @@ function record(win, ms, onFrame = () => {}, onLive, seen = { draws: 0 }) {
       ch.port2.postMessage(0);
       onFrame(at.length);
       if (now - first < ms) win.requestAnimationFrame(tick);
-      else { const last = seen.draws; setTimeout(() => { clearInterval(live); ch.port1.close(); done({ fps: ((at.length - 1) * 1000) / (at.at(-1) - at[0]), work: median(work), layers: (last - drawn) / (at.length - 1) }); }, 50); }
+      else { const last = seen.draws; setTimeout(() => { ch.port1.close(); done({ fps: ((at.length - 1) * 1000) / (at.at(-1) - at[0]), work: median(work), layers: (last - drawn) / (at.length - 1) }); }, 50); }
     };
     win.requestAnimationFrame(tick);
   });
-}
-
-// The meter in the corner of the stage: the last second of the take in front, drawn four times a second.
-const hud = document.createElement('div'), hudName = document.createElement('b'), hudFps = document.createElement('strong'), hudLine = document.createElement('span'), hudGraph = document.createElement('canvas');
-hud.id = 'hud'; hudGraph.width = 240; hudGraph.height = 72; hud.append(hudName, hudGraph, hudFps, hudLine);
-let series = [], peak = 0;
-function meter(build, shaders) {
-  hud.className = build; hudName.textContent = build === 'before' ? 'Before' : 'After'; hudFps.textContent = '–'; hudLine.textContent = ''; series = []; hudGraph.getContext('2d').clearRect(0, 0, hudGraph.width, hudGraph.height);
-  return (at, layers) => {
-    const now = at.at(-1), from = at.findLastIndex((t) => t < now - 1000) + 1, n = at.length - 1 - from;
-    if (n < 1) return;
-    const gaps = []; for (let i = from + 1; i < at.length; i++) gaps.push(at[i] - at[i - 1]);
-    gaps.sort((a, b) => a - b);
-    const fps = (n * 1000) / (now - at[from]), slow = gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.99))];
-    series.push(fps); peak = Math.max(peak, fps);
-    hudFps.textContent = `${fps.toFixed(0)} fps`;
-    hudLine.textContent = `${median(gaps).toFixed(1)} ms   1% low ${(1000 / slow).toFixed(0)}   ${layers.toFixed(0)}/${shaders} shaders`;
-    const g = hudGraph.getContext('2d'), w = hudGraph.width, h = hudGraph.height, bars = Math.ceil((SETTLE + WINDOW) / 250), step = w / bars;
-    g.clearRect(0, 0, w, h); g.fillStyle = getComputedStyle(hud).color;
-    series.slice(-bars).forEach((v, i) => { const y = Math.max(2, (v / peak) * h); g.fillRect(i * step, h - y, Math.max(1, step - 2), y); });
-  };
 }
 
 let token = 0;
@@ -91,7 +72,7 @@ async function takeIn(build, design, mine) {
   frame.style.width = `${frame.width}px`;
   frame.style.height = `${frame.height}px`;
   frame.src = `${build}/${design}.html`;
-  await new Promise((loaded) => { frame.onload = loaded; stage.replaceChildren(frame, hud); fit(); });
+  await new Promise((loaded) => { frame.onload = loaded; stage.replaceChildren(frame); fit(); });
   const play = () => frame.contentDocument?.getElementById('play');
   for (const end = Date.now() + 60000; play()?.disabled !== false; await wait(100)) {
     if (mine !== token) return null;
@@ -107,7 +88,6 @@ $('stop').addEventListener('click', () => { token++; stage.replaceChildren(); ru
 $('controls').addEventListener('submit', async (event) => {
   event.preventDefault();
   const mine = ++token, design = $('design').value, got = { before: [], after: [] };
-  peak = 0;
   const { shaders } = designs.find((d) => d.id === design);
   let hidden = false, n = 0, free = () => {};
   const seen = () => { hidden = true; };
@@ -126,13 +106,13 @@ $('controls').addEventListener('submit', async (event) => {
     for (let round = 1; round <= ROUNDS; round++) for (const build of round % 2 ? ['before', 'after'] : ['after', 'before']) {
       if (mine !== token) return;
       $('status').textContent = `${build === 'before' ? 'Before' : 'After'}, take ${++n} of ${ROUNDS * 2}`;
-      const live = meter(build, shaders), graphic = await takeIn(build, design, mine);
+      const graphic = await takeIn(build, design, mine);
       if (!graphic) return;
       const { win, seen } = graphic;
       free = seen.free;
-      await record(win, SETTLE, undefined, live, seen);
+      await record(win, SETTLE, undefined, seen);
       if (mine !== token) return;
-      const take = await record(win, WINDOW, undefined, live, seen);
+      const take = await record(win, WINDOW, undefined, seen);
       if (mine !== token) return;
       if (hidden) throw new Error('The page was hidden. Keep it in front and compare again.');
       if (take.layers < shaders * 0.98) throw new Error(`${build === 'before' ? 'Before' : 'After'}, take ${n}: ${take.layers.toFixed(1)} of ${shaders} shaders were drawn, so the result does not count. Close this window, open a new one and compare again.`);
@@ -166,7 +146,7 @@ function show(design, got, display) {
     tr.append(td);
     return tr;
   };
-  $('results').tBodies[0].replaceChildren(row('Frames per second', 'fps', 0, true), row('Main thread per frame, ms', 'work', 1, false));
+  $('results').tBodies[0].replaceChildren(row('Shader frames per second', 'fps', 0, true), row('Main thread per frame, ms', 'work', 1, false));
   const uncapped = display > 250;
   $('facts').textContent = `${uncapped ? 'Vsync off' : `Display ${display.toFixed(0)} Hz`}. ${gpu()}. Median of ${ROUNDS} takes, with the range below it.`;
   $('results').hidden = false;
