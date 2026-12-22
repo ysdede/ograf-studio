@@ -56,6 +56,11 @@ def lettering(style, sheen):
 
 for name, style, sheen in (('Headline · lead', 2, BRASS), ('Headline · close', 2, BRASS), ('Masthead', 1, MIST)):
     text = next(l for l in L if l['name'] == name and l['element']['type'] == 'text'); text['element']['fill'] = lettering(style, sheen)
+# A crawl must bring the start of each sentence in first: Latin, Greek, Cyrillic and CJK move left, Arabic moves right.
+for l in L:
+    if l['element']['type'] == 'ticker':
+        l['element']['direction'] = 'right' if l['element']['textDirection'] == 'rtl' else 'left'
+
 wall = L[0]; picture = json.loads(json.dumps(wall)); picture.update(id=wall['id'] + '-program', name='Program stand-in (hide for keyed playout)')
 picture['element']['fill'] = window(); box = {'x': 1260, 'y': 423, 'width': 1696, 'height': 954}
 for k in picture['keyframes']: k['id'] = k['id'] + '-program' if 'id' in k else None; k['transform'].update(box)

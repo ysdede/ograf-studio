@@ -18,23 +18,38 @@ function gpu() {
   return name;
 }
 
+/** Counts the shader layers a graphic draws. A layer whose WebGL context is lost draws nothing, which would look like speed. */
+function watch(win) {
+  const contexts = new Map(), seen = { draws: 0, free: () => { for (const lose of contexts.values()) lose?.loseContext(); contexts.clear(); } };
+  const proto = win.WebGL2RenderingContext?.prototype;
+  for (const name of proto ? ['drawArrays', 'drawElements'] : []) {
+    const draw = proto[name];
+    proto[name] = function (...args) {
+      if (!contexts.has(this)) contexts.set(this, this.getExtension('WEBGL_lose_context'));
+      if (!this.isContextLost()) seen.draws++;
+      return draw.apply(this, args);
+    };
+  }
+  return seen;
+}
+
 /** Records the frame rate of a window, and the median time from the start of a frame until its scripts, layout and paint are done. */
-function record(win, ms, onFrame = () => {}, onLive) {
+function record(win, ms, onFrame = () => {}, onLive, seen = { draws: 0 }) {
   return new Promise((done) => {
     const at = [], work = [], ch = new MessageChannel();
-    let start = 0, end = 0, first;
-    const live = onLive && setInterval(() => onLive(at), 250);
+    let start = 0, end = 0, first, drawn = 0;
+    const live = onLive && setInterval(() => onLive(at, (seen.draws - drawn) / Math.max(1, at.length - 1)), 250);
     // A frame that waited for the previous one starts when that one ended.
     ch.port1.onmessage = () => { const now = performance.now(); work.push(now - Math.max(start, end)); end = now; };
     const tick = (frameStart) => {
       const now = performance.now();
-      first ??= now;
+      if (first === undefined) { first = now; drawn = seen.draws; }
       at.push(now);
       start = Math.min(now, frameStart + win.performance.timeOrigin - performance.timeOrigin);
       ch.port2.postMessage(0);
       onFrame(at.length);
       if (now - first < ms) win.requestAnimationFrame(tick);
-      else setTimeout(() => { clearInterval(live); ch.port1.close(); done({ fps: ((at.length - 1) * 1000) / (at.at(-1) - at[0]), work: median(work) }); }, 50);
+      else { const last = seen.draws; setTimeout(() => { clearInterval(live); ch.port1.close(); done({ fps: ((at.length - 1) * 1000) / (at.at(-1) - at[0]), work: median(work), layers: (last - drawn) / (at.length - 1) }); }, 50); }
     };
     win.requestAnimationFrame(tick);
   });
@@ -44,9 +59,9 @@ function record(win, ms, onFrame = () => {}, onLive) {
 const hud = document.createElement('div'), hudName = document.createElement('b'), hudFps = document.createElement('strong'), hudLine = document.createElement('span'), hudGraph = document.createElement('canvas');
 hud.id = 'hud'; hudGraph.width = 240; hudGraph.height = 72; hud.append(hudName, hudGraph, hudFps, hudLine);
 let series = [], peak = 0;
-function meter(build) {
-  hud.className = build; hudName.textContent = build === 'before' ? 'Before' : 'After'; hudFps.textContent = '–'; hudLine.textContent = ''; series = [];
-  return (at) => {
+function meter(build, shaders) {
+  hud.className = build; hudName.textContent = build === 'before' ? 'Before' : 'After'; hudFps.textContent = '–'; hudLine.textContent = ''; series = []; hudGraph.getContext('2d').clearRect(0, 0, hudGraph.width, hudGraph.height);
+  return (at, layers) => {
     const now = at.at(-1), from = at.findLastIndex((t) => t < now - 1000) + 1, n = at.length - 1 - from;
     if (n < 1) return;
     const gaps = []; for (let i = from + 1; i < at.length; i++) gaps.push(at[i] - at[i - 1]);
@@ -54,7 +69,7 @@ function meter(build) {
     const fps = (n * 1000) / (now - at[from]), slow = gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.99))];
     series.push(fps); peak = Math.max(peak, fps);
     hudFps.textContent = `${fps.toFixed(0)} fps`;
-    hudLine.textContent = `${median(gaps).toFixed(1)} ms   1% low ${(1000 / slow).toFixed(0)}`;
+    hudLine.textContent = `${median(gaps).toFixed(1)} ms   1% low ${(1000 / slow).toFixed(0)}   ${layers.toFixed(0)}/${shaders} shaders`;
     const g = hudGraph.getContext('2d'), w = hudGraph.width, h = hudGraph.height, bars = Math.ceil((SETTLE + WINDOW) / 250), step = w / bars;
     g.clearRect(0, 0, w, h); g.fillStyle = getComputedStyle(hud).color;
     series.slice(-bars).forEach((v, i) => { const y = Math.max(2, (v / peak) * h); g.fillRect(i * step, h - y, Math.max(1, step - 2), y); });
@@ -82,8 +97,9 @@ async function takeIn(build, design, mine) {
     if (mine !== token) return null;
     if (Date.now() > end) throw new Error('The graphic did not load.');
   }
+  const win = frame.contentWindow, seen = watch(win);
   play().click();
-  return frame.contentWindow;
+  return { win, seen };
 }
 const running = (on) => { $('run').disabled = $('design').disabled = on; $('stop').disabled = !on; };
 $('stop').addEventListener('click', () => { token++; stage.replaceChildren(); running(false); $('status').textContent = 'Stopped.'; });
@@ -92,7 +108,8 @@ $('controls').addEventListener('submit', async (event) => {
   event.preventDefault();
   const mine = ++token, design = $('design').value, got = { before: [], after: [] };
   peak = 0;
-  let hidden = false, n = 0;
+  const { shaders } = designs.find((d) => d.id === design);
+  let hidden = false, n = 0, free = () => {};
   const seen = () => { hidden = true; };
   document.addEventListener('visibilitychange', seen);
   running(true);
@@ -109,16 +126,19 @@ $('controls').addEventListener('submit', async (event) => {
     for (let round = 1; round <= ROUNDS; round++) for (const build of round % 2 ? ['before', 'after'] : ['after', 'before']) {
       if (mine !== token) return;
       $('status').textContent = `${build === 'before' ? 'Before' : 'After'}, take ${++n} of ${ROUNDS * 2}`;
-      const win = await takeIn(build, design, mine);
-      if (!win) return;
-      const live = meter(build), warm = record(win, SETTLE, undefined, live);
-      await warm;
+      const live = meter(build, shaders), graphic = await takeIn(build, design, mine);
+      if (!graphic) return;
+      const { win, seen } = graphic;
+      free = seen.free;
+      await record(win, SETTLE, undefined, live, seen);
       if (mine !== token) return;
-      const take = await record(win, WINDOW, undefined, live);
+      const take = await record(win, WINDOW, undefined, live, seen);
       if (mine !== token) return;
       if (hidden) throw new Error('The page was hidden. Keep it in front and compare again.');
+      if (take.layers < shaders * 0.98) throw new Error(`${build === 'before' ? 'Before' : 'After'}, take ${n}: ${take.layers.toFixed(1)} of ${shaders} shaders were drawn, so the result does not count. Close this window, open a new one and compare again.`);
       got[build].push(take);
       stage.replaceChildren();
+      free();
       await wait(GAP);
     }
     show(design, got, display);
@@ -126,6 +146,7 @@ $('controls').addEventListener('submit', async (event) => {
     $('status').textContent = error.message;
   } finally {
     document.removeEventListener('visibilitychange', seen);
+    free();
     if (mine === token) running(false);
   }
 });
@@ -160,7 +181,11 @@ const commands = /Mac/.test(agent) ? [`open -na "Google Chrome" --args --user-da
 $('commands').replaceChildren(...commands.map((command) => {
   const line = document.createElement('div'), code = document.createElement('code'), copy = document.createElement('button');
   line.className = 'cmd'; code.textContent = command; code.tabIndex = 0; copy.type = 'button'; copy.textContent = 'Copy';
-  copy.addEventListener('click', async () => { await navigator.clipboard.writeText(command); copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy'; }, 1500); });
+  copy.addEventListener('click', async () => {
+    // The clipboard API is missing on plain http pages, such as this page served on a local network.
+    if (navigator.clipboard) await navigator.clipboard.writeText(command);
+    else { getSelection().selectAllChildren(code); document.execCommand('copy'); }
+    copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy'; }, 1500); });
   line.append(code, copy);
   return line;
 }));

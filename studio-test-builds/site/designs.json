@@ -1,13 +1,13 @@
 {
   "pr": "https://github.com/ysdede/ograf-studio/pull/22",
   "designs": [
-    { "id": "news-desk", "label": "News: name strap and story box (5 shaders)" },
-    { "id": "ticker-wall", "label": "Five tickers (6 shaders)" },
-    { "id": "harbor-desk-4k", "label": "4K news desk: seven tickers, live window (15 shaders)", "width": 3840, "height": 2160 },
-    { "id": "hockey-night", "label": "Sports: score ribbon and official review (12 shaders)" },
-    { "id": "match-card", "label": "Sports: match card (6 shaders)" },
-    { "id": "weather-strip", "label": "Weather strip (6 shaders)" },
-    { "id": "event-standby", "label": "Event standby (2 shaders)" },
-    { "id": "news-desk-plain", "label": "News, solid fills (no shaders)" }
+    { "id": "news-desk", "label": "News: name strap and story box (5 shaders)", "shaders": 5 },
+    { "id": "ticker-wall", "label": "Five tickers (6 shaders)", "shaders": 6 },
+    { "id": "harbor-desk-4k", "label": "4K news desk: seven tickers, live window (15 shaders)", "shaders": 15, "width": 3840, "height": 2160 },
+    { "id": "hockey-night", "label": "Sports: score ribbon and official review (12 shaders)", "shaders": 12 },
+    { "id": "match-card", "label": "Sports: match card (6 shaders)", "shaders": 6 },
+    { "id": "weather-strip", "label": "Weather strip (6 shaders)", "shaders": 6 },
+    { "id": "event-standby", "label": "Event standby (2 shaders)", "shaders": 2 },
+    { "id": "news-desk-plain", "label": "News, solid fills (no shaders)", "shaders": 0 }
   ]
 }
