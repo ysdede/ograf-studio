@@ -1,5 +1,5 @@
 // Compares one OGraf project exported by two OGraf Studio builds: before/ and after/ the pull request.
-// Each take loads the export in a fresh 1920 x 1080 frame, takes it in, waits SETTLE, then records every animation frame
+// Each take loads the export in a fresh frame at the design's own size, takes it in, waits SETTLE, then records every animation frame
 // for WINDOW. One take at a time, ROUNDS rounds, and the order swaps every round.
 const SETTLE = 2500, WINDOW = 8000, GAP = 800, ROUNDS = 3;
 const $ = (id) => document.getElementById(id);
@@ -41,13 +41,18 @@ function record(win, ms, onFrame = () => {}) {
 
 let token = 0;
 const stage = $('stage');
-const fit = () => { if (stage.firstElementChild) stage.firstElementChild.style.transform = `scale(${stage.clientWidth / 1920})`; };
+const fit = () => { const f = stage.firstElementChild; if (f) f.style.transform = `scale(${stage.clientWidth / f.width})`; };
 new ResizeObserver(fit).observe(stage);
 
 async function takeIn(build, design, mine) {
   const frame = document.createElement('iframe');
   frame.title = build;
   frame.tabIndex = -1;
+  const size = designs.find((d) => d.id === design);
+  frame.width = size.width ?? 1920;
+  frame.height = size.height ?? 1080;
+  frame.style.width = `${frame.width}px`;
+  frame.style.height = `${frame.height}px`;
   frame.src = `${build}/${design}.html`;
   await new Promise((loaded) => { frame.onload = loaded; stage.replaceChildren(frame); fit(); });
   const play = () => frame.contentDocument?.getElementById('play');

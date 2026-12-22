@@ -1,10 +1,13 @@
 {
-  "pr": "https://github.com/ysdede/ograf-studio/pull/11",
+  "pr": "https://github.com/ysdede/ograf-studio/pull/22",
   "designs": [
-    { "id": "fixture-realtime-shaders", "label": "Six shaders and a busy Function" },
-    { "id": "d1-lowerthird-ticker-B", "label": "Lower third and ticker, two shaders" },
-    { "id": "d2-particles-B", "label": "300 moving shapes, two shaders" },
-    { "id": "d3-text-geometry-B", "label": "Text and shapes, two shaders" },
-    { "id": "d1-lowerthird-ticker-A", "label": "Lower third and ticker, no shaders" }
+    { "id": "news-desk", "label": "News: name strap and story box (5 shaders)" },
+    { "id": "ticker-wall", "label": "Five tickers (6 shaders)" },
+    { "id": "harbor-desk-4k", "label": "4K news desk: seven tickers, live window (15 shaders)", "width": 3840, "height": 2160 },
+    { "id": "hockey-night", "label": "Sports: score ribbon and official review (12 shaders)" },
+    { "id": "match-card", "label": "Sports: match card (6 shaders)" },
+    { "id": "weather-strip", "label": "Weather strip (6 shaders)" },
+    { "id": "event-standby", "label": "Event standby (2 shaders)" },
+    { "id": "news-desk-plain", "label": "News, solid fills (no shaders)" }
   ]
 }
