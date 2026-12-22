@@ -44,6 +44,8 @@ import { resolvePlayTarget } from './lifecycle';
 import {
   DIRECT_SHADER_ATTRIBUTE,
   markShaderLoopDrawn,
+  claimDirectShaders,
+  releaseDirectShaders,
   setShaderLoopProbe,
   ShaderContextLostError,
   shaderContextCounts,
@@ -2602,6 +2604,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#renderType = params.renderType;
       // Realtime pages draw each shader layer on its own context; see DIRECT_SHADER_ATTRIBUTE.
       this.toggleAttribute?.(DIRECT_SHADER_ATTRIBUTE, params.renderType === 'realtime');
+      // Before any data or track is applied: the layers keep their state and only change where they draw.
+      if (this.shadowRoot) {
+        if (params.renderType === 'realtime') claimDirectShaders(this.shadowRoot);
+        else releaseDirectShaders(this.shadowRoot);
+      }
       this.#loopPlayback.clear();
       if (!this.#timeline) this.#buildDom();
       const defaults = this.descriptor.dataDefaults ?? {};

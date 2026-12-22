@@ -98,6 +98,37 @@ beforeEach(() => {
 });
 
 describe('shader fill content lifecycle', () => {
+  it('includes a coalesced fill update in paint readiness before the next tick', async () => {
+    const { container, element, native } = fixture();
+    mocks.mask.mockReturnValue({
+      ready: Promise.resolve(),
+      update: async () => null,
+      dispose: vi.fn(),
+    });
+    Object.assign(container, {
+      getRootNode: () => ({ host: { hasAttribute: () => true } }),
+    });
+    Object.assign(container.ownerDocument, {
+      defaultView: { requestAnimationFrame: () => 1, cancelAnimationFrame: vi.fn() },
+    });
+    try {
+      mountShaderPaintContent(container, element, {}, native);
+      await waitForShaderPaintContentReady(container);
+      mocks.loopRunning = true;
+      mocks.draw.mockClear();
+      updateShaderPaintContent(
+        container,
+        { ...element, fill: createShaderElement({ speed: 2 }) },
+        {},
+      );
+      await waitForShaderPaintContentReady(container);
+      expect(mocks.draw).toHaveBeenCalledTimes(1);
+    } finally {
+      mocks.loopRunning = false;
+      disposeShaderPaintContent(container);
+    }
+  });
+
   it('retains the image sequence clock separately from shader time across paint edits', async () => {
     const mask = { ready: Promise.resolve(), update: vi.fn(async () => null), dispose: vi.fn() };
     mocks.mask.mockReturnValue(mask);

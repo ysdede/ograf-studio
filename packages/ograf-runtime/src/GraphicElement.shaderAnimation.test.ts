@@ -937,6 +937,40 @@ describe('clock modifier glyph replacement', () => {
 });
 
 describe('realtime Media paint playback', () => {
+  it('moves its shader layers when a load changes the render type, before it renders any content', async () => {
+    class Graphic extends GraphicElement {
+      static descriptor = mediaDescriptor();
+    }
+    const graphic = new Graphic();
+    graphic.connectedCallback();
+    const order: string[] = [];
+    const release = vi
+      .spyOn(shaderRuntime, 'releaseDirectShaders')
+      .mockImplementation(() => void order.push('release'));
+    const claim = vi
+      .spyOn(shaderRuntime, 'claimDirectShaders')
+      .mockImplementation(() => void order.push('claim'));
+    mock.render.mockImplementation(() => void order.push('render'));
+    try {
+      await graphic.load({ renderType: 'realtime', renderCharacteristics: {} });
+      expect(claim.mock.calls[0]?.[0] === graphic.shadowRoot).toBe(true);
+      expect(release).not.toHaveBeenCalled();
+      order.length = 0;
+      expect(
+        await graphic.load({ renderType: 'non-realtime', renderCharacteristics: {} }),
+      ).toMatchObject({ statusCode: 200 });
+      expect(release.mock.calls[0]?.[0] === graphic.shadowRoot).toBe(true);
+      expect(order[0]).toBe('release');
+      order.length = 0;
+      await graphic.load({ renderType: 'realtime', renderCharacteristics: {} });
+      expect(order[0]).toBe('claim');
+      await graphic.dispose();
+    } finally {
+      release.mockRestore();
+      claim.mockRestore();
+      mock.render.mockReset();
+    }
+  });
   it('continues other animated layers while a shader is paused', async () => {
     const source = mediaDescriptor();
     const second = { ...source.layers[0]!, id: 'second' };

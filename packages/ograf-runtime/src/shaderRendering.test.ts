@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createShaderElement, type ShaderElement } from '@ograf-editor/scene-model';
+import {
+  createRectangleLayer,
+  createShaderElement,
+  createTickerElement,
+  type ShaderElement,
+} from '@ograf-editor/scene-model';
+import * as paintMask from './shaderPaintMask';
+import { rememberShaderAnimationBase } from './shaderAnimationRendering';
+import { mountShaderPaintContent, waitForShaderPaintContentReady } from './shaderPaintRendering';
+import { disposeTicker, mountTicker } from './tickerRendering';
 import type { CompiledLayer } from '@ograf-editor/ograf-types';
 import {
   disposeElementContent,
@@ -23,6 +32,8 @@ import {
   waitForShadersComplete,
   shaderContextCounts,
   markShaderLoopDrawn,
+  claimDirectShaders,
+  releaseDirectShaders,
   setShaderLoopProbe,
   subscribeShaderContexts,
 } from './shaderRendering';
@@ -227,6 +238,272 @@ function mockHost(canvas: HTMLCanvasElement): HTMLElement {
     },
   } as unknown as HTMLElement;
 }
+
+describe('realtime shader review', () => {
+  const size = { width: 16, height: 16 };
+  function graphic() {
+    const attributes = new Set(['data-ograf-direct-shaders']);
+    const host = { hasAttribute: (name: string) => attributes.has(name) };
+    const root = { nodeType: 11, host };
+    function output(canPresent = true) {
+      const { canvas, gl } = mockCanvas();
+      const copy = { clearRect: vi.fn(), drawImage: vi.fn() };
+      Object.assign(canvas, {
+        getRootNode: () => root,
+        getContext: (kind: string) => {
+          if (kind === 'webgl2') return gl;
+          return kind === '2d' && canPresent ? copy : null;
+        },
+      });
+      Object.assign(canvas.ownerDocument, { createElement: () => mockCanvas().canvas });
+      return { canvas, gl };
+    }
+    function createHost(): HTMLElement {
+      const node = mockHost(output().canvas);
+      Object.assign(node, {
+        getRootNode: () => root,
+        querySelectorAll: () => [],
+        querySelector: (selector: string) =>
+          selector === '[data-ograf-shader-canvas]' ? node.firstElementChild : null,
+        dispatchEvent: () => true,
+        remove: vi.fn(),
+      });
+      Object.assign(node.ownerDocument, {
+        createElement: (tag: string) => (tag === 'canvas' ? output().canvas : createHost()),
+      });
+      return node;
+    }
+    return { root, attributes, output, createHost };
+  }
+
+  it('completes the updated pixels even before the next content tick', async () => {
+    const { root, output } = graphic();
+    const { canvas, gl } = output();
+    const layer = mockHost(canvas);
+    Object.assign(layer, { getRootNode: () => root, querySelectorAll: () => [] });
+    Object.assign(canvas.ownerDocument, {
+      defaultView: { requestAnimationFrame: () => 1, cancelAnimationFrame: vi.fn() },
+    });
+    setShaderLoopProbe(root.host, () => true);
+    vi.stubGlobal('HTMLElement', class {});
+    try {
+      renderElementContent(layer, parameterElement);
+      await waitForElementContentReady(layer);
+      renderElementContent(layer, { ...parameterElement, parameters: { gain: 1.5 } });
+      await waitForElementContentReady(layer);
+      expect(gl.uniform1f).toHaveBeenLastCalledWith({ name: 'gain' }, 1.5);
+      expect(gl.fenceSync).toHaveBeenCalledTimes(2);
+    } finally {
+      disposeElementContent(layer);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('rejects a failed queued draw at the completion boundary', async () => {
+    const { root, output } = graphic();
+    const { canvas, gl } = output();
+    Object.assign(canvas.ownerDocument, {
+      defaultView: { requestAnimationFrame: () => 1, cancelAnimationFrame: vi.fn() },
+    });
+    const renderer = createShaderRenderer(canvas, parameterElement, size);
+    try {
+      await renderer.completeFrame();
+      setShaderLoopProbe(root.host, () => true);
+      gl.drawArrays.mockImplementationOnce(() => gl.getError.mockReturnValueOnce(1282));
+      renderer.updateParameters({ ...parameterElement, parameters: { gain: 1.5 } });
+      await expect(renderer.completeFrame()).rejects.toThrow('WebGL error 1282');
+    } finally {
+      renderer.dispose();
+    }
+  });
+
+  it('includes shared overflow surfaces when reserving space on a 16-context page', () => {
+    const initial = shaderContextCounts().live;
+    const hosts: HTMLElement[] = [];
+    try {
+      for (const layers of [9, 3, 1, 1, 1, 1, 1]) {
+        const { createHost } = graphic();
+        for (let i = 0; i < layers; i++) {
+          const host = createHost();
+          hosts.push(host);
+          mountShader(host, element, size);
+        }
+        // Never more than the page allows, also while the graphics arrive one by one.
+        expect(shaderContextCounts().live - initial).toBeLessThanOrEqual(14);
+      }
+      // The first graphic gave its eight direct contexts back; all seventeen layers still draw.
+      expect(hosts.every((host) => !host.dataset.ografShaderError)).toBe(true);
+      expect(shaderContextCounts().live - initial).toBe(9);
+    } finally {
+      for (const host of hosts) disposeShader(host);
+    }
+    expect(shaderContextCounts().live).toBe(initial);
+  });
+
+  it('counts a layer that falls back to its own context when 2D presentation fails', () => {
+    const { output } = graphic();
+    const directCount = () =>
+      (globalThis as unknown as Record<symbol, { count: number }>)[
+        Symbol.for('ograf-studio.directShaderContexts')
+      ]!.count;
+    const before = directCount();
+    const renderers: ReturnType<typeof createShaderRenderer>[] = [];
+    try {
+      for (let i = 0; i < 8; i++)
+        renderers.push(createShaderRenderer(output().canvas, element, size));
+      // The ninth layer is past the cap, and its canvas cannot present the shared context through 2D.
+      const fallback = createShaderRenderer(output(false).canvas, element, size);
+      renderers.push(fallback);
+      expect(fallback.direct).toBe(true);
+      expect(directCount()).toBe(before + 9);
+    } finally {
+      for (const renderer of renderers) renderer.dispose();
+    }
+    expect(directCount()).toBe(before);
+  });
+
+  it('can clear a loop sample on an unchanged bound fill during non-realtime reload', async () => {
+    const { attributes, createHost } = graphic();
+    const host = createHost();
+    const rectangle = createRectangleLayer().element;
+    if (rectangle.type !== 'rectangle') throw new Error('Expected a rectangle');
+    const artwork = { ...rectangle, fill: parameterElement };
+    const mask = vi.spyOn(paintMask, 'createShaderPaintMask').mockReturnValue({
+      ready: Promise.resolve(),
+      update: async () => null,
+      textTint: () => null,
+      dispose: vi.fn(),
+    });
+    try {
+      mountShaderPaintContent(
+        host,
+        artwork,
+        {},
+        {
+          render: vi.fn(),
+          renderAtTime: vi.fn(),
+          ready: async () => {},
+          refreshLayout: vi.fn(),
+          dispose: vi.fn(),
+        },
+      );
+      await waitForShaderPaintContentReady(host);
+      rememberShaderAnimationBase(host, artwork);
+      applyAnimatedPaint(
+        host,
+        { 'fill.parameters.gain': [{ id: 'loop', frame: 0, value: 1, easing: 'linear' }] },
+        0,
+      );
+      // load clears the flag, then refreshes bound layers before remounting canvas content.
+      attributes.clear();
+      expect(() => applyAnimatedPaint(host, {}, 0)).not.toThrow();
+    } finally {
+      disposeElementContent(host);
+      mask.mockRestore();
+    }
+  });
+
+  it('moves a layer to the shared context, with its values, when its graphic is no longer realtime', () => {
+    const { root, attributes, createHost } = graphic();
+    const directCount = () =>
+      (globalThis as unknown as Record<symbol, { count: number }>)[
+        Symbol.for('ograf-studio.directShaderContexts')
+      ]!.count;
+    const before = directCount();
+    const host = createHost();
+    try {
+      mountShader(host, parameterElement, { width: 640, height: 360 });
+      const direct = host.querySelector<HTMLCanvasElement>('[data-ograf-shader-canvas]');
+      expect(direct?.dataset.ografShaderBackend).toBe('webgl2');
+      expect(directCount()).toBe(before + 1);
+      const live = shaderContextCounts().live;
+      renderShaderAtTime(host, 2500);
+      expect(updateShaderParameters(host, { ...parameterElement, parameters: { gain: 1.5 } })).toBe(
+        true,
+      );
+      // What load('non-realtime') does: the mode is cleared and the layer changes where it draws.
+      attributes.clear();
+      releaseDirectShaders(root);
+      expect(directCount()).toBe(before);
+      expect(shaderContextCounts().live).toBe(live);
+      expect(host.dataset.ografShaderError).toBeUndefined();
+      // A value update is still only a value update: nothing asks for a new program.
+      expect(updateShaderParameters(host, { ...parameterElement, parameters: { gain: 0.5 } })).toBe(
+        true,
+      );
+      // Realtime again: the layer goes back to its own context, on a new canvas.
+      attributes.add('data-ograf-direct-shaders');
+      claimDirectShaders(root);
+      expect(directCount()).toBe(before + 1);
+      claimDirectShaders(root);
+      expect(directCount()).toBe(before + 1);
+    } finally {
+      disposeShader(host);
+    }
+  });
+
+  it('forgets a layer that was disposed, so a later release touches only what is mounted', () => {
+    const { root, attributes, createHost } = graphic();
+    const directCount = () =>
+      (globalThis as unknown as Record<symbol, { count: number }>)[
+        Symbol.for('ograf-studio.directShaderContexts')
+      ]!.count;
+    const before = directCount();
+    const live = shaderContextCounts().live;
+    const host = createHost();
+    // A program change disposes the layer and mounts it again.
+    mountShader(host, parameterElement, size);
+    disposeShader(host);
+    mountShader(host, element, size);
+    expect(directCount()).toBe(before + 1);
+    attributes.clear();
+    releaseDirectShaders(root);
+    expect(directCount()).toBe(before);
+    expect(shaderContextCounts().live).toBe(live + 1);
+    releaseDirectShaders(root);
+    expect(shaderContextCounts().live).toBe(live + 1);
+    disposeShader(host);
+    expect(directCount()).toBe(before);
+    expect(shaderContextCounts().live).toBe(live);
+  });
+
+  it('returns direct shader cells when reloading an unchanged ticker as non-realtime', () => {
+    const { root, attributes, createHost } = graphic();
+    const directCount = () =>
+      (globalThis as unknown as Record<symbol, { count: number }>)[
+        Symbol.for('ograf-studio.directShaderContexts')
+      ]!.count;
+    const before = directCount();
+    const ticker = createTickerElement({
+      updatePolicy: 'immediate',
+      items: [{ id: 'one', width: 640, element: parameterElement }],
+    });
+    const host = createHost();
+    try {
+      mountTicker(
+        host,
+        ticker,
+        {},
+        {
+          render: (target, item, options) => renderElementContent(target, item, 0, options),
+          renderAtTime: renderAnimatedElementAtTime,
+          ready: async () => {},
+          dispose: disposeElementContent,
+        },
+      );
+      expect(directCount()).toBeGreaterThan(before);
+      // What load('non-realtime') does before it applies the unchanged data.
+      attributes.clear();
+      releaseDirectShaders(root);
+      expect(directCount()).toBe(before);
+      renderElementContent(host, ticker);
+      renderAnimatedElementAtTime(host, ticker, 0);
+      expect(directCount()).toBe(before);
+    } finally {
+      disposeTicker(host);
+    }
+  });
+});
 
 describe('shader backing and clock', () => {
   it('maps repeated and backwards timestamps without accumulated state', () => {
@@ -955,26 +1232,6 @@ void mainImage(out vec4 color, in vec2 coord) {
     expect(budget.count).toBe(0);
   });
 
-  it('mounts a layer again on the shared context when its graphic is no longer realtime', () => {
-    const { canvas } = mockCanvas();
-    const host = mockHost(canvas);
-    const attributes = new Set(['data-ograf-direct-shaders']);
-    const root = { nodeType: 11, host: { hasAttribute: (name: string) => attributes.has(name) } };
-    Object.assign(canvas, { getRootNode: () => root });
-    Object.assign(host, { getRootNode: () => root });
-    // Mounted while the graphic is realtime by default, so on a direct context.
-    mountShader(host, parameterElement, { width: 640, height: 360 });
-    expect(canvas.dataset.ografShaderBackend).toBe('webgl2');
-    expect(updateShaderParameters(host, { ...parameterElement, parameters: { gain: 1 } })).toBe(
-      true,
-    );
-    // load('non-realtime') clears the mode: the next content update asks for a remount.
-    attributes.clear();
-    expect(updateShaderParameters(host, { ...parameterElement, parameters: { gain: 1 } })).toBe(
-      false,
-    );
-    disposeShader(host);
-  });
   it('rejects wrong parameter types atomically and allows a later valid update', () => {
     const { canvas, gl } = mockCanvas();
     const renderer = createShaderRenderer(canvas, parameterElement, { width: 16, height: 16 });
