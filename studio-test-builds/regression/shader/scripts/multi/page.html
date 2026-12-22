@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf8"><body style="margin:0;background:#5d6f80;overflow:hidden"><script type="module">
+const q=new URLSearchParams(location.search), b=q.get('b'), list=q.get('g').split(','), rt=q.get('rt')||'realtime';
+window.__r={done:false,err:[]};
+try{ let i=0; window.__els=[];
+ for(const g of list){ const m=await import(`./${b}/${g}/main.js`); const tag='g-'+(i++); customElements.define(tag,m.default); const el=document.createElement(tag);
+  el.style.cssText='position:absolute;left:0;top:0;transform-origin:0 0;'; document.body.append(el); window.__els.push(el);
+  await el.load({renderType:rt,data:{}}); if(rt==='realtime') await el.playAction({}); }
+}catch(e){window.__r.err.push(String(e&&e.stack||e))} window.__r.done=true;
+</script>

@@ -1,0 +1,11 @@
+import { spawn } from 'node:child_process'; import fs from 'node:fs';
+import { openTab, wait } from 'file:///D:/ograf-workspace/upstream-studio-test-20261217/scripts/bench-everyday/bench-lib.mjs';
+const [b,g,out,rt='realtime',hold='7']=process.argv.slice(2); const port=9600+Math.floor(Math.random()*90);
+const ch=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',['--user-data-dir=D:/ograf-workspace/upstream-studio-test-20261217/out/bench-everyday/tmp/edge-profile-multi-'+port,`--remote-debugging-port=${port}`,'--window-size=1920,1080','--no-first-run','--no-default-browser-check','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','about:blank'],{stdio:'ignore'});
+for(let i=0;i<40;i++){try{await fetch('http://127.0.0.1:'+port+'/json/version');break}catch{await wait(500)}} await wait(800);
+const tab=await openTab(port,`http://127.0.0.1:8631/page.html?b=${b}&g=${g}&rt=${rt}`,fs.readFileSync(new URL('./pre.js',import.meta.url),'utf8'));
+await tab.send('Emulation.setDeviceMetricsOverride',{width:1920,height:1080,deviceScaleFactor:1,mobile:false});
+for(let i=0;i<100;i++){ if(await tab.ev(`window.__r&&window.__r.done`))break; await wait(300);} await wait(+hold*1000);
+const r=await tab.send('Page.captureScreenshot',{format:'png'}); fs.writeFileSync(out,Buffer.from(r.result.data,'base64'));
+console.log(b,g,await tab.ev(`JSON.stringify({gl:window.__gl,err:window.__r.err,panels:window.__els.map(e=>e.shadowRoot?[...e.shadowRoot.querySelectorAll('*')].filter(x=>/context was lost|Shader error/i.test(x.textContent||'')&&x.children.length===0).length:-1),shErr:window.__els.map(e=>e.shadowRoot?e.shadowRoot.querySelectorAll('[data-ograf-shader-error]').length:-1)})`));
+console.log('problems',tab.problems().length,JSON.stringify(tab.problems().slice(0,4)).slice(0,700)); await tab.close(); spawn('taskkill',['/PID',String(ch.pid),'/T','/F'],{stdio:'ignore'}); await wait(400); process.exit(0);
