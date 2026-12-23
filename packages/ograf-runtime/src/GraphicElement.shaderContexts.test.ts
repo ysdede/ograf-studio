@@ -1,0 +1,1851 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  addEffect,
+  createDefaultTransform,
+  createLayerEffects,
+  createLayerLoopClip,
+  createRectangleLayer,
+  createShaderElement,
+  createTextElement,
+  createTickerElement,
+  normalizeTextPropertyAnimator,
+  type Element,
+} from '@ograf-editor/scene-model';
+import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
+import { frame, installPage, page, type Surface } from './__tests__/shaderPage';
+import * as masks from './shaderPaintMask';
+import * as capture from './selfStyledCapture';
+import {
+  createShaderRenderer,
+  disposeShader,
+  mountShader,
+  renderShaderAtTime,
+  setShaderCoverage,
+  setShaderTextTint,
+  setShaderLoopProbe,
+  shaderContextCounts,
+  updateShaderParameters,
+  waitForShadersComplete,
+} from './shaderRendering';
+import {
+  disposeElementContent,
+  renderAnimatedElementAtTime,
+  renderElementContent,
+  waitForElementContentReady,
+} from './renderElement';
+import { applyShaderEffectStack, removeShaderEffectStack } from './shaderEffectCompositing';
+
+installPage();
+const { GraphicElement } = await import('./GraphicElement');
+type Graphic = InstanceType<typeof GraphicElement>;
+const symbol = Symbol.for('ograf-studio.directShaderContexts');
+const direct = () => (globalThis as unknown as Record<symbol, { count: number }>)[symbol]!.count;
+const size = { width: 640, height: 360 };
+const shader = createShaderElement({
+  speed: 2,
+  fragmentSource: `#pragma ograf gain slider min(0.0) max(2.0)
+const float gain = 0.4;
+void mainImage(out vec4 c, in vec2 p) { c = vec4(gain, iTime, 0., 1.); }`,
+});
+const rectangle = createRectangleLayer().element;
+if (rectangle.type !== 'rectangle') throw Error('Expected a rectangle');
+const fill = { ...rectangle, fill: shader };
+const text = createTextElement({
+  content: 'NEWS',
+  fill: shader,
+  strokeWidth: 4,
+  strokePaint: shader,
+});
+const ticker = createTickerElement({
+  updatePolicy: 'immediate',
+  background: shader,
+  items: [{ id: 'one', width: 640, element: shader }],
+});
+function layer(element: Element = shader, overrides: Partial<CompiledLayer> = {}): CompiledLayer {
+  return {
+    id: 'layer',
+    isVisible: true,
+    element,
+    effects: createLayerEffects(),
+    keyframes: [
+      { id: 'start', frame: 0, easing: 'linear', transform: createDefaultTransform(size) },
+    ],
+    animationTracks: {},
+    bindings: [],
+    loop: null,
+    ...overrides,
+  };
+}
+const bound = () =>
+  layer(fill, { bindings: [{ dataKey: 'gain', targetProperty: 'fill.parameters.gain' }] });
+const cleanup: (() => void | Promise<void>)[] = [];
+function connect(...layers: CompiledLayer[]) {
+  class TestGraphic extends GraphicElement {
+    static descriptor: CompiledGraphicDescriptor = {
+      ...size,
+      frameRate: 10,
+      backgroundColor: 'transparent',
+      layers: layers.map((entry, index) => ({ ...entry, id: String(index) })),
+      keyframes: [
+        { id: 'start', frame: 0, role: 'start' },
+        { id: 'step', frame: 10, role: 'step' },
+        { id: 'end', frame: 30, role: 'end' },
+      ],
+      transitions: [],
+      startKeyframeId: 'start',
+      endKeyframeId: 'end',
+      stepKeyframeIds: ['step'],
+      stepCount: 1,
+      customActions: [],
+    };
+  }
+  const graphic = new TestGraphic();
+  cleanup.push(async () => {
+    expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+  });
+  graphic.connectedCallback();
+  return graphic;
+}
+async function load(graphic: Graphic, renderType: 'realtime' | 'non-realtime', gain = 0.5) {
+  const response = await graphic.load({
+    renderType,
+    data: { gain },
+    renderCharacteristics: { resolution: size, frameRate: 10 },
+  });
+  expect(response?.statusCode, response?.statusMessage).toBe(200);
+}
+function outputs(root: ParentNode) {
+  return [...root.querySelectorAll('[data-ograf-shader-canvas]')] as unknown as Surface[];
+}
+function picture(output: Surface) {
+  expect(output.picture, 'no draw reached the output canvas').toBeDefined();
+  return output.picture!;
+}
+function checkAccounting(canvases?: Surface[]) {
+  if (canvases) {
+    const directOutputs = canvases.filter((canvas) =>
+      page.live.some((gpu) => gpu.surface === canvas),
+    );
+    expect(direct()).toBe(directOutputs.length);
+  }
+  expect(shaderContextCounts()).toEqual({
+    live: page.live.length,
+    lost: page.contexts.filter((g) => g.lost && !g.releases.mock.calls.length).length,
+  });
+}
+beforeEach(() => {
+  page.reset();
+  expect(direct()).toBe(0);
+  // Only replace rasterization. Real paint readiness must upload the right mask at the right time.
+  vi.spyOn(masks, 'createShaderPaintMask').mockImplementation((host, _element, _size, options) => {
+    const tint = document.createElement('canvas');
+    return {
+      ready: Promise.resolve(),
+      update: async (time) =>
+        Object.assign(document.createElement('canvas'), {
+          maskTime: time,
+          slot: options?.slot,
+          maskOwner: host.getRootNode(),
+        }),
+      textTint: () => tint,
+      dispose() {},
+    };
+  });
+});
+afterEach(async () => {
+  for (const dispose of cleanup.splice(0).reverse()) await dispose();
+  vi.restoreAllMocks();
+  expect(page.contexts.map((g) => g.releases.mock.calls.length)).toEqual(
+    page.contexts.map(() => 1),
+  );
+  expect(shaderContextCounts()).toEqual({ live: 0, lost: 0 });
+  expect(direct()).toBe(0);
+});
+afterAll(() => vi.unstubAllGlobals());
+
+describe('render type', () => {
+  it.each([
+    {
+      kind: 'loop',
+      start: 'realtime',
+      switches: ['non-realtime', 'realtime', 'non-realtime', 'realtime'],
+    },
+    { kind: 'loop', start: 'non-realtime', switches: ['realtime'] },
+    {
+      kind: 'keyframes',
+      start: 'realtime',
+      switches: ['non-realtime', 'realtime', 'non-realtime', 'realtime'],
+    },
+  ] as const)(
+    'reloads and seeks a bound $kind fill starting in $start',
+    async ({ kind, start, switches }) => {
+      const entry = bound();
+      const tracks = {
+        'fill.parameters.gain': [
+          { id: 'g0', frame: 0, value: 0, easing: 'linear' as const },
+          { id: 'g1', frame: 20, value: 2, easing: 'linear' as const },
+        ],
+      };
+      if (kind === 'loop')
+        entry.loop = createLayerLoopClip({
+          durationFrames: 20,
+          activation: { type: 'step', stepKeyframeId: 'step' },
+          tracks,
+        });
+      else entry.animationTracks = tracks;
+      const graphic = connect(entry);
+      vi.spyOn(performance, 'now').mockReturnValue(1000);
+      await load(graphic, start);
+      for (const mode of switches) {
+        expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({
+          statusCode: 200,
+        });
+        frame();
+        await waitForElementContentReady(graphic.shadowRoot!);
+        const sample = () => picture(outputs(graphic.shadowRoot!)[0]!).gain;
+        expect(sample()).toEqual(expect.any(Number));
+        expect(sample()).not.toBe(0.5);
+        await load(graphic, mode);
+        expect(await graphic.goToTime({ timestamp: 1750 })).toMatchObject({ statusCode: 200 });
+        expect(picture(outputs(graphic.shadowRoot!)[0]!).time).toBeCloseTo(3.5);
+        if (kind === 'keyframes') expect(sample()).toBeCloseTo(1.75);
+      }
+    },
+  );
+
+  it.each([
+    { name: 'rectangle fill', element: fill, minimum: 1 },
+    { name: 'text fill and stroke', element: text, minimum: 2 },
+    { name: 'unchanged ticker cells and background', element: ticker, minimum: 2 },
+  ])('releases direct contexts on offline load for $name', async ({ element, minimum }) => {
+    const graphic = connect(layer(element));
+    await load(graphic, 'realtime');
+    const initial = outputs(graphic.shadowRoot!);
+    expect(initial.length).toBeGreaterThanOrEqual(minimum);
+    if (element.type === 'ticker') {
+      expect(graphic.shadowRoot!.querySelector('[data-ograf-ticker-background]')).toBeTruthy();
+      expect(initial.length).toBeGreaterThan(2);
+    }
+    expect(direct()).toBeGreaterThanOrEqual(minimum);
+    await load(graphic, 'non-realtime');
+    const offline = outputs(graphic.shadowRoot!);
+    expect(offline.length).toBe(initial.length);
+    expect(offline.filter((canvas) => canvas.gpu).length).toBe(0);
+    expect(direct()).toBe(0);
+    for (const canvas of offline) expect(picture(canvas).time).toBe(0);
+    checkAccounting();
+  });
+
+  it('returns to direct drawing after offline playback', async () => {
+    const graphic = connect(layer(), layer(fill), layer(text));
+    await load(graphic, 'realtime');
+    expect(direct()).toBe(4);
+    await load(graphic, 'non-realtime');
+    expect(direct()).toBe(0);
+    await load(graphic, 'realtime');
+    const canvases = outputs(graphic.shadowRoot!);
+    expect(canvases).toHaveLength(4);
+    expect(canvases.filter((c) => picture(c).gpu.surface === c).length).toBe(4);
+    expect(direct()).toBe(4);
+  });
+
+  it.each(['realtime', 'non-realtime'] as const)(
+    'keeps existing canvases and programs on another %s load',
+    async (mode) => {
+      const graphic = connect(layer(), layer(fill), layer(text), layer(ticker));
+      await load(graphic, mode);
+      const original = outputs(graphic.shadowRoot!);
+      const programs = () =>
+        page.contexts.reduce((n, g) => n + g.gl.createProgram.mock.calls.length, 0);
+      const before = programs();
+      expect(before).toBeGreaterThan(0);
+      await load(graphic, mode);
+      const current = outputs(graphic.shadowRoot!);
+      expect(current.length).toBeGreaterThan(4);
+      expect(current.length).toBe(original.length);
+      expect(current.every((canvas, i) => canvas === original[i])).toBe(true);
+      expect(programs()).toBe(before);
+    },
+  );
+
+  it('presents current gain, time and coverage at load and seek in both directions', async () => {
+    const graphic = connect(bound());
+    await load(graphic, 'realtime');
+    for (const [mode, gain] of [
+      ['non-realtime', 1.2],
+      ['realtime', 1.6],
+    ] as const) {
+      await load(graphic, mode, gain);
+      for (const timestamp of [0, 1750, 350]) {
+        if (timestamp)
+          expect(await graphic.goToTime({ timestamp })).toMatchObject({ statusCode: 200 });
+        const draw = picture(outputs(graphic.shadowRoot!)[0]!);
+        expect(draw.gain).toBe(gain);
+        expect(draw.time).toBeCloseTo(timestamp * 0.002);
+        expect(draw.coverage).toMatchObject({ maskTime: timestamp, slot: 'fill' });
+      }
+    }
+  });
+
+  it('keeps the experimental text tint and both coverage maps through a switch', async () => {
+    const animator = normalizeTextPropertyAnimator({ id: 'red', properties: { color: '#ff0000' } });
+    const graphic = connect(
+      layer({ ...text, textAnimation: { ...text.textAnimation, animators: [animator] } }),
+    );
+    const host = graphic.shadowRoot!.querySelector<HTMLElement>('[data-ograf-layer-id]')!;
+    // Check connection before a slot change can clear a failed first mount.
+    expect(host.dataset.ografShaderError).toBeUndefined();
+    await waitForElementContentReady(host);
+    const glyphs = [...host.querySelectorAll('[data-ograf-text-animator-glyph]')];
+    expect(glyphs.map((glyph) => glyph.textContent)).toEqual(['N', 'E', 'W', 'S']);
+    host.dataset.ografExperimentalShaderTint = 'true';
+    for (const mode of ['realtime', 'non-realtime', 'realtime'] as const) {
+      await load(graphic, mode);
+      const canvases = outputs(host);
+      expect(canvases.map((c) => c.dataset.ografShaderSlot).sort()).toEqual(['fill', 'stroke']);
+      for (const canvas of canvases) {
+        const slot = canvas.dataset.ografShaderSlot;
+        expect(picture(canvas).coverage).toMatchObject({ slot, maskTime: 0 });
+        if (slot === 'fill') expect(picture(canvas).tint).toBeInstanceOf(HTMLCanvasElement);
+      }
+    }
+  });
+});
+
+const imageShader = createShaderElement({
+  fragmentSource:
+    'void mainImage(out vec4 c, in vec2 p) { c = texture(iChannel0, p / iResolution.xy); }',
+  inputImage: {
+    name: 'noise.png',
+    source: 'data:image/png;base64,iVBORw0KGgo=',
+    wrap: 'repeat',
+    filter: 'nearest',
+  },
+});
+
+describe('first picture', () => {
+  it('never acknowledges a placeholder while the switched input is decoding', async () => {
+    const graphic = connect(layer(imageShader));
+    await load(graphic, 'realtime');
+    const input = () => picture(outputs(graphic.shadowRoot!)[0]!).image;
+    expect(input()).toMatchObject({ complete: true, naturalWidth: 64 });
+    page.holdImages = true;
+    for (const mode of ['non-realtime', 'realtime'] as const) {
+      // A runtime may reuse the decoded source instead of requesting a new decode.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const pending = load(graphic, mode).then(input);
+        // Drain fence polls first, with every new image still undecoded.
+        await vi.runAllTimersAsync();
+        for (const decode of page.decodes.splice(0)) decode();
+        await vi.runAllTimersAsync();
+        expect(await pending).toMatchObject({
+          complete: true,
+          naturalWidth: 64,
+          naturalHeight: 32,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  });
+
+  it('captures and restores authored opacity under a shader effect after switching', async () => {
+    const captures: string[] = [];
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+      captures.push(outputs(host)[0]!.style.opacity);
+      return document.createElement('canvas');
+    });
+    const authored = createRectangleLayer();
+    addEffect(authored, 'shader', { blendMode: 'normal' });
+    const graphic = connect(layer(shader, { effects: authored.effects }));
+    const host = graphic.shadowRoot!.querySelector<HTMLElement>('[data-ograf-layer-id]')!;
+    await load(graphic, 'realtime');
+    removeShaderEffectStack(host);
+    outputs(host)[0]!.style.opacity = '0.65';
+    applyShaderEffectStack(host, authored.effects, 100);
+    await waitForElementContentReady(host);
+    expect(outputs(host)[0]!.style.opacity).toBe('0');
+    expect(captures.at(-1)).toBe('0.65');
+    captures.length = 0;
+    await load(graphic, 'non-realtime');
+    expect(await graphic.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+    expect(captures.length).toBeGreaterThan(0);
+    expect(new Set(captures)).toEqual(new Set(['0.65']));
+    expect(outputs(host)[0]!.style.opacity).toBe('0');
+    expect(
+      host.querySelector<HTMLElement>('[data-ograf-shader-effect-output]')?.style.display,
+    ).toBe('block');
+    removeShaderEffectStack(host);
+    expect(outputs(host)[0]!.style.opacity).toBe('0.65');
+  });
+});
+
+function scope(realtime = true) {
+  const host = document.createElement('div');
+  host.toggleAttribute('data-ograf-direct-shaders', realtime);
+  return host.attachShadow({ mode: 'open' });
+}
+function container(root: ShadowRoot) {
+  return root.appendChild(document.createElement('div'));
+}
+const gainShader = (gain: number) => ({ ...shader, parameters: { gain } });
+async function queuedLayer() {
+  const root = scope();
+  const host = container(root);
+  setShaderLoopProbe(root.host, () => true);
+  mountShader(host, shader, size);
+  cleanup.push(() => disposeShader(host));
+  await waitForElementContentReady(host);
+  const output = outputs(host)[0]!;
+  expect(picture(output).gain).toBe(0.4);
+  return { host, output };
+}
+describe('update boundaries', () => {
+  it('draws the bound fill before updateAction answers without a frame', async () => {
+    const graphic = connect(bound());
+    await load(graphic, 'realtime');
+    const latest = () => picture(outputs(graphic.shadowRoot!)[0]!);
+    expect(latest().gain).toBe(0.5);
+    expect(await graphic.updateAction({ data: { gain: 1.5 }, skipAnimation: true })).toMatchObject({
+      statusCode: 200,
+    });
+    expect(latest().gain).toBe(1.5);
+    expect(latest().gpu.fenced).toBeGreaterThanOrEqual(latest().serial);
+  });
+
+  it.each([
+    { name: 'waitForShadersComplete', wait: waitForShadersComplete },
+    { name: 'waitForElementContentReady', wait: waitForElementContentReady },
+  ])('$name fences the latest update without a frame', async ({ wait }) => {
+    const { host, output } = await queuedLayer();
+    for (const gain of [0.7, 1.5])
+      expect(updateShaderParameters(host, gainShader(gain))).toBe(true);
+    await wait(host);
+    const draw = picture(output);
+    expect(draw.gain).toBe(1.5);
+    expect(draw.gpu.fenced).toBeGreaterThanOrEqual(draw.serial);
+  });
+
+  it('reports a queued WebGL error to the completion caller', async () => {
+    const { host } = await queuedLayer();
+    page.drawError = 1282;
+    expect(updateShaderParameters(host, gainShader(1.2))).toBe(true);
+    await expect(waitForShadersComplete(host)).rejects.toThrow(/1282/);
+  });
+
+  it('reports a failing fill draw to updateAction', async () => {
+    const graphic = connect(bound());
+    await load(graphic, 'realtime');
+    page.drawError = 1282;
+    expect(await graphic.updateAction({ data: { gain: 1.5 }, skipAnimation: true })).toMatchObject({
+      statusCode: 550,
+      statusMessage: expect.stringMatching(/1282/),
+    });
+  });
+
+  it('includes queued paint in submitted readiness with a running loop', async () => {
+    const root = scope();
+    const host = container(root);
+    setShaderLoopProbe(root.host, () => true);
+    renderElementContent(host, fill);
+    cleanup.push(() => disposeElementContent(host));
+    await waitForElementContentReady(host);
+    const last = () => picture(outputs(host)[0]!);
+    expect(last().gain).toBe(0.4);
+    renderElementContent(host, { ...fill, fill: gainShader(1.6) });
+    await waitForElementContentReady(host, 'submitted');
+    expect(last().gain).toBe(1.6);
+    expect(last().coverage).toMatchObject({ slot: 'fill' });
+  });
+
+  it('does not acknowledge a newer paint while its mask is still pending', async () => {
+    const host = container(scope());
+    const alpha = document.createElement('canvas');
+    const latest = document.createElement('canvas');
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(masks.createShaderPaintMask).mockReturnValue({
+      ready: Promise.resolve(),
+      update: async (time) => {
+        if (time !== 750) return alpha;
+        await blocked;
+        return latest;
+      },
+      textTint: () => null,
+      dispose() {},
+    });
+    cleanup.push(() => disposeElementContent(host));
+    renderElementContent(host, fill);
+    await waitForElementContentReady(host);
+    renderAnimatedElementAtTime(host, fill, 250);
+    renderElementContent(host, { ...fill, fill: gainShader(1.2) });
+    renderAnimatedElementAtTime(host, fill, 750);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const waiting = waitForElementContentReady(host).then(() => picture(outputs(host)[0]!));
+      await vi.runAllTimersAsync();
+      release();
+      await vi.runAllTimersAsync();
+      const draw = await waiting;
+      expect(draw.coverage === latest).toBe(true);
+      expect(draw.gain).toBe(1.2);
+      expect(draw.time).toBe(1.5);
+    } finally {
+      release();
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws a live update on the next graphic frame', async () => {
+    const graphic = connect(layer());
+    await load(graphic, 'realtime');
+    const host = graphic.shadowRoot!.querySelector<HTMLElement>('[data-ograf-layer-id]')!;
+    const output = outputs(host)[0]!;
+    expect(updateShaderParameters(host, gainShader(1.3))).toBe(true);
+    frame();
+    expect(picture(output).gain).toBe(1.3);
+    expect(picture(output).time).toBeGreaterThan(0);
+  });
+
+  it('draws a healthy fill when a lost stroke makes the graphic skip its layer', async () => {
+    const graphic = connect(layer(text));
+    await load(graphic, 'realtime');
+    const root = graphic.shadowRoot!;
+    const fillHost = root.querySelector<HTMLElement>('[data-ograf-shader-slot-host="fill"]')!;
+    const stroke = root.querySelector('[data-ograf-shader-slot="stroke"]') as unknown as Surface;
+    const output = outputs(fillHost)[0]!;
+    const lost = picture(stroke).gpu;
+    expect(lost === picture(output).gpu).toBe(false);
+    lost.lose();
+    try {
+      expect(updateShaderParameters(fillHost, gainShader(1.7))).toBe(true);
+      frame();
+      expect(picture(output).gain).toBe(1.7);
+    } finally {
+      lost.restore();
+    }
+  });
+
+  it('draws a skipped layer by the next frame while its sibling ticks', async () => {
+    const root = scope();
+    setShaderLoopProbe(root.host, () => true);
+    const [active, skipped] = [container(root), container(root)] as const;
+    for (const host of [active, skipped]) {
+      mountShader(host, shader, size);
+      cleanup.push(() => disposeShader(host));
+    }
+    requestAnimationFrame(() => renderShaderAtTime(active, 250));
+    expect(updateShaderParameters(skipped, gainShader(1.4))).toBe(true);
+    frame();
+    expect(picture(outputs(active)[0]!).time).toBe(0.5);
+    expect(picture(outputs(skipped)[0]!).gain).toBe(1.4);
+  });
+});
+
+const small = Array<number>(15).fill(1);
+const layouts = [
+  { name: '9+3+1+1+1+1+1', counts: [9, 3, 1, 1, 1, 1, 1] },
+  { name: 'many first', counts: [24, ...small] },
+  { name: 'many last', counts: [...small, 24] },
+];
+
+function raw(root: ShadowRoot | null, refuse2D = false) {
+  const canvas = document.createElement('canvas');
+  root?.appendChild(canvas);
+  const output = canvas as unknown as Surface;
+  output.isOutput = true;
+  output.refuse2D = refuse2D;
+  const renderer = createShaderRenderer(canvas, shader, size);
+  cleanup.push(() => renderer.dispose());
+  return { renderer, output };
+}
+
+function verifySurvivors(original: Surface[], current: Surface[]) {
+  expect(current.length).toBe(original.length);
+  current.forEach((canvas, i) => {
+    expect(canvas === original[i], 'another graphic replaced the canvas').toBe(true);
+    expect(canvas.width).toBeGreaterThan(1);
+    expect(picture(canvas).gpu.releases).not.toHaveBeenCalled();
+  });
+}
+
+function expectLimits() {
+  expect(page.peak).toBeLessThanOrEqual(14);
+  expect(page.peakOwn).toBeLessThanOrEqual(10);
+  expect(page.peakPerGraphic).toBeLessThanOrEqual(8);
+}
+
+type DrawContext = ReturnType<typeof picture>['gpu'];
+
+async function fullPage() {
+  // Two large graphics exhaust direct slots and leave unequal overflow loads.
+  // Add smaller graphics until the page is full or already sharing across roots.
+  const shared = new Map<DrawContext, number>();
+  let full = false;
+  // Leave room for six newcomers within the 16-graphic scenario.
+  for (let owner = 0; owner < 10 && !full; owner++) {
+    const count = owner < 2 ? 9 : 3;
+    const before = page.live.length;
+    const graphic = connect(...Array.from({ length: count }, () => layer()));
+    await load(graphic, 'realtime');
+    const canvases = outputs(graphic.shadowRoot!);
+    expect(canvases.length).toBe(count);
+    for (const canvas of canvases) {
+      const { gpu } = picture(canvas);
+      if (gpu.surface !== canvas) shared.set(gpu, (shared.get(gpu) ?? 0) + 1);
+    }
+    full = page.live.length === 14 || page.live.length === before;
+  }
+  expect(full, 'setup must reach capacity before testing admission').toBe(true);
+  expectLimits();
+  expect(shared.size).toBeGreaterThan(1);
+  expect(Math.max(...shared.values())).toBeGreaterThan(Math.min(...shared.values()));
+  return shared;
+}
+
+async function joinPage(gain: number) {
+  const newcomer = connect(layer(gainShader(gain)));
+  await load(newcomer, 'realtime');
+  const canvases = outputs(newcomer.shadowRoot!);
+  expect(canvases).toHaveLength(1);
+  const draw = picture(canvases[0]!);
+  expect(draw.gain).toBe(gain);
+  expect(draw.time).toBe(0);
+  expect(draw.gpu.lost).toBe(false);
+  return draw.gpu;
+}
+
+describe('page pressure', () => {
+  it('loads on a healthy shared context while the lightest one is lost on a full page', async () => {
+    const shared = await fullPage();
+    const [lightest] = [...shared].sort((a, b) => a[1] - b[1])[0]!;
+    lightest.lose();
+    try {
+      const healthy = new Set([...shared.keys()].filter((gpu) => !gpu.lost));
+      expect(healthy.size).toBe(shared.size - 1);
+      const used = await joinPage(1.3);
+      expect(lightest.lost).toBe(true);
+      expect(
+        healthy.has(used),
+        'newcomer must reuse a healthy shared context before restoration',
+      ).toBe(true);
+    } finally {
+      lightest.restore();
+    }
+    expectLimits();
+  });
+
+  it('assigns each newcomer to a shared context with the fewest layers on a full page', async () => {
+    const shared = await fullPage();
+    const used = new Set<DrawContext>();
+    for (const gain of [1.1, 1.2, 1.3, 1.4, 1.5, 1.6]) {
+      const minimum = Math.min(...shared.values());
+      const gpu = await joinPage(gain);
+      expect(
+        shared.get(gpu),
+        'expected the minimum pre-join layer count on an existing context',
+      ).toBe(minimum);
+      shared.set(gpu, minimum + 1);
+      used.add(gpu);
+    }
+    expect(used.size).toBeGreaterThan(1);
+    expectLimits();
+  });
+
+  it.each(layouts)('bounds the peak across GraphicElement loads, $name', async ({ counts }) => {
+    const graphics: Graphic[] = [];
+    for (const count of counts) {
+      const graphic = connect(...Array.from({ length: count }, () => layer()));
+      graphics.push(graphic);
+      await load(graphic, 'realtime');
+      const mounted = outputs(graphic.shadowRoot!);
+      expect(mounted.length).toBe(count);
+      for (const output of mounted) expect(picture(output).gain).toBe(0.4);
+      checkAccounting(graphics.flatMap((g) => outputs(g.shadowRoot!)));
+    }
+    // Remove middle scopes first. What matters is the peak, even during a load or disposal.
+    while (graphics.length) {
+      const [graphic] = graphics.splice(Math.floor(graphics.length / 2), 1);
+      expect(await graphic!.dispose()).toMatchObject({ statusCode: 200 });
+      checkAccounting(graphics.flatMap((g) => outputs(g.shadowRoot!)));
+    }
+    expect(page.live).toHaveLength(0);
+    expect(direct()).toBe(0);
+    expectLimits();
+  });
+
+  it.each(layouts)('bounds the peak for createShaderRenderer, $name', async ({ counts }) => {
+    const groups = counts.map((count) => {
+      const root = scope();
+      return Array.from({ length: count }, () => raw(root));
+    });
+    const canvases = groups.flat().map((entry) => entry.output);
+    checkAccounting(canvases);
+    for (const group of groups) {
+      for (const { renderer, output } of group) {
+        renderer.render(750);
+        expect(picture(output).time).toBe(1.5);
+        renderer.dispose();
+        checkAccounting(canvases);
+      }
+    }
+    expect(direct()).toBe(0);
+    expect(page.live).toHaveLength(0);
+    expectLimits();
+  });
+
+  it('bounds createShaderRenderer even for detached preview canvases', () => {
+    const entries = Array.from({ length: 20 }, () => raw(null));
+    for (const { output } of entries) expect(picture(output).gain).toBe(0.4);
+    checkAccounting();
+    expectLimits();
+  });
+
+  it('preserves every canvas and in-flight fence across other loads, updates and removal', async () => {
+    const first = connect(...Array.from({ length: 9 }, () => layer()));
+    await load(first, 'realtime');
+    const root = first.shadowRoot!;
+    const original = outputs(root);
+    expect(original).toHaveLength(9);
+    frame();
+    const started = original.map((canvas) => picture(canvas));
+    expect(started.every((draw) => draw.serial > draw.gpu.fenced)).toBe(true);
+    const verify = () => {
+      verifySurvivors(original, outputs(root));
+      original.forEach((output, i) => {
+        const draw = picture(output);
+        expect(draw.time).toBeCloseTo(started[i]!.time!);
+        expect(draw.gpu === started[i]!.gpu).toBe(true);
+      });
+    };
+    const pending = expect(waitForShadersComplete(root)).resolves.toBeUndefined();
+    // Allocate before the fence poll. No other graphic owns these renderers.
+    const others = small.map(() => connect(bound()));
+    verify();
+    await pending;
+    const duringWait = async <T>(operation: () => Promise<T>) => {
+      // Submit a fresh draw at the same time so the wait cannot reuse a completed revision.
+      const firstHost = root.querySelector<HTMLElement>('[data-ograf-layer-id]')!;
+      renderShaderAtTime(firstHost, started[0]!.time! * 500);
+      const [, result] = await Promise.all([waitForShadersComplete(root), operation()]);
+      verify();
+      return result;
+    };
+    for (const other of others) {
+      await duringWait(() => load(other, 'realtime'));
+      const response = await duringWait(() =>
+        other.updateAction({ data: { gain: 1.1 }, skipAnimation: true }),
+      );
+      expect(response).toMatchObject({ statusCode: 200 });
+    }
+    for (const other of others.reverse()) {
+      expect(await duringWait(() => other.dispose())).toMatchObject({ statusCode: 200 });
+    }
+  });
+
+  it('keeps factory output and pending completion independent of other owners', async () => {
+    const root = scope();
+    const originals = Array.from({ length: 9 }, () => raw(root));
+    const canvases = originals.map((entry) => entry.output);
+    const verify = () => {
+      verifySurvivors(canvases, [...root.querySelectorAll('canvas')] as unknown as Surface[]);
+      for (const output of canvases) expect(picture(output).time).toBe(1.5);
+    };
+    const waits = originals.map(({ renderer }) => {
+      renderer.render(750);
+      return renderer.completeFrame();
+    });
+    const others = small.map(() => raw(scope()));
+    verify();
+    for (const { renderer } of others) {
+      renderer.updateParameters(gainShader(1.3));
+      verify();
+      renderer.dispose();
+      verify();
+    }
+    await Promise.all(waits);
+    for (const { renderer, output } of originals) {
+      renderer.render(250);
+      expect(picture(output).time).toBe(0.5);
+    }
+  });
+});
+
+describe('accounting and recovery', () => {
+  it.each(['compile', 'creation'])('isolates a graphic load failure during %s', async (failure) => {
+    const healthy = connect(layer());
+    await load(healthy, 'realtime');
+    const original = outputs(healthy.shadowRoot!);
+    const count = direct();
+    page.badCompile = failure === 'compile';
+    page.refuseGL = failure === 'creation';
+    const broken = connect(layer());
+    const response = await broken.load({
+      renderType: 'realtime',
+      renderCharacteristics: { resolution: size, frameRate: 10 },
+      data: {},
+    });
+    expect(response?.statusCode).toBe(550);
+    expect(response?.statusMessage).toMatch(
+      failure === 'compile' ? /compilation failed/ : /WebGL/i,
+    );
+    page.badCompile = page.refuseGL = false;
+    expect(await broken.dispose()).toMatchObject({ statusCode: 200 });
+    expect(direct()).toBe(count);
+    checkAccounting();
+    frame();
+    verifySurvivors(original, outputs(healthy.shadowRoot!));
+    expect(picture(original[0]!).time).toBeGreaterThan(0);
+  });
+
+  it.each(['compile', 'creation'])(
+    'returns reservations on failed %s and admits the next renderer',
+    (failure) => {
+      const other = raw(scope());
+      const before = direct();
+      const root = scope();
+      page.badCompile = failure === 'compile';
+      page.refuseGL = failure === 'creation';
+      expect(() => raw(root)).toThrow(failure === 'compile' ? /compilation failed/ : /WebGL/i);
+      page.badCompile = page.refuseGL = false;
+      expect(direct()).toBe(before);
+      expect(page.live).toHaveLength(1);
+      checkAccounting();
+      other.renderer.render(350);
+      expect(picture(other.output).time).toBe(0.7);
+      const next = raw(root);
+      expect(picture(next.output).gain).toBe(0.4);
+      checkAccounting();
+    },
+  );
+
+  it.each([true, false])('releases once after loss with restoration = %s', async (restore) => {
+    const { renderer, output } = raw(scope());
+    renderer.render(750);
+    const gpu = picture(output).gpu;
+    const pending = renderer.completeFrame();
+    gpu.lose();
+    await expect(pending).rejects.toThrow(/lost/i);
+    checkAccounting();
+    if (restore) {
+      const before = gpu.serial;
+      gpu.restore();
+      await renderer.completeFrame();
+      expect(picture(output).serial).toBeGreaterThan(before);
+      expect(picture(output).time).toBe(1.5);
+      checkAccounting();
+    }
+    renderer.dispose();
+    renderer.dispose();
+    expect(direct()).toBe(0);
+    const final = gpu.serial;
+    gpu.restore();
+    expect(gpu.serial).toBe(final);
+    checkAccounting();
+  });
+
+  it('redraws every consumer of each restored surface across graphics', async () => {
+    const graphics = small.map(() => connect(layer(), layer()));
+    for (const graphic of graphics) await load(graphic, 'non-realtime');
+    const consumers = graphics.flatMap((graphic) => outputs(graphic.shadowRoot!));
+    expect(consumers).toHaveLength(30);
+    for (const [i, graphic] of graphics.entries()) {
+      expect(await graphic.goToTime({ timestamp: 100 * (i + 1) })).toMatchObject({
+        statusCode: 200,
+      });
+    }
+    // Discover sharing by observing the actual WebGL-to-2D copies, never by assuming a pool layout.
+    const sources = new Set(consumers.map((canvas) => picture(canvas).gpu));
+    expect(sources.size).toBeLessThan(consumers.length);
+    for (const gpu of sources) {
+      const affected = consumers.filter((output) => picture(output).gpu === gpu);
+      const before = gpu.serial;
+      gpu.lose();
+      checkAccounting();
+      gpu.restore();
+      checkAccounting();
+      for (const output of affected) {
+        const draw = picture(output);
+        expect(draw.serial).toBeGreaterThan(before);
+        expect(draw.time).toBeCloseTo((Math.floor(consumers.indexOf(output) / 2) + 1) * 0.2);
+      }
+    }
+  });
+
+  it('disposes one lost consumer without stranding its surviving sibling', () => {
+    const root = scope(false);
+    const first = raw(root);
+    const second = raw(root);
+    second.renderer.render(1250);
+    const gpu = picture(first.output).gpu;
+    expect(picture(second.output).gpu === gpu).toBe(true);
+    gpu.lose();
+    first.renderer.dispose();
+    checkAccounting();
+    expect(gpu.releases).not.toHaveBeenCalled();
+    const before = gpu.serial;
+    gpu.restore();
+    expect(picture(second.output).serial).toBeGreaterThan(before);
+    expect(picture(second.output).time).toBe(2.5);
+    second.renderer.dispose();
+    checkAccounting();
+  });
+});
+
+describe('2D refusal', () => {
+  it('counts a fallback on a shared scope or clearly refuses it', () => {
+    const root = scope(false);
+    const sibling = raw(root);
+    const original = picture(sibling.output);
+    let fallback: ReturnType<typeof raw> | undefined;
+    try {
+      fallback = raw(root, true);
+    } catch (error) {
+      expect(String(error)).toMatch(/context|WebGL|2D/i);
+    }
+    if (fallback) {
+      expect(picture(fallback.output).gpu.surface === fallback.output).toBe(true);
+      expect(direct()).toBe(1);
+      checkAccounting();
+      fallback.renderer.dispose();
+    }
+    expect(direct()).toBe(0);
+    expect(picture(sibling.output) === original).toBe(true);
+    sibling.renderer.render(500);
+    expect(picture(sibling.output).time).toBe(1);
+  });
+
+  it('refuses a ninth direct layer in one graphic without disturbing its siblings', async () => {
+    const root = scope();
+    const hosts = Array.from({ length: 8 }, () => container(root));
+    for (const host of hosts) {
+      mountShader(host, shader, size);
+      cleanup.push(() => disposeShader(host));
+    }
+    await waitForShadersComplete(root);
+    const before = outputs(root);
+    expect(before).toHaveLength(8);
+    const extra = container(root);
+    page.refuse2D = true;
+    mountShader(extra, shader, size);
+    cleanup.push(() => disposeShader(extra));
+    const physicalDirects = outputs(root).filter((c) => c.gpu && !c.gpu.releases.mock.calls.length);
+    expect(physicalDirects.length).toBeLessThanOrEqual(8);
+    expect(direct()).toBe(physicalDirects.length);
+    if (extra.dataset.ografShaderError) {
+      await expect(waitForShadersComplete(extra)).rejects.toThrow(/context|WebGL|2D/i);
+    } else {
+      await waitForShadersComplete(extra);
+      expect(picture(outputs(extra)[0]!).gain).toBe(0.4);
+    }
+    for (const host of hosts) renderShaderAtTime(host, 500);
+    verifySurvivors(before, hosts.flatMap(outputs));
+  });
+
+  it('rejects only the new layer when no more 2D or direct outputs fit', async () => {
+    page.refuse2D = true;
+    const accepted: HTMLElement[] = [];
+    const roots = Array.from({ length: 16 }, () => scope());
+    let failed: HTMLElement | undefined;
+    for (let i = 0; i <= 16; i++) {
+      const host = container(roots[i % roots.length]!);
+      mountShader(host, shader, size);
+      cleanup.push(() => disposeShader(host));
+      if (host.dataset.ografShaderError) {
+        failed = host;
+        break;
+      }
+      accepted.push(host);
+    }
+    expect(accepted.length).toBeGreaterThan(0);
+    expectLimits();
+    expect(direct()).toBe(accepted.length);
+    expect(failed).toBeDefined();
+    await expect(waitForShadersComplete(failed!)).rejects.toThrow(/context|WebGL|2D/i);
+    expect(failed!.querySelector('[role="alert"]')?.textContent).toMatch(/context|WebGL|2D/i);
+    for (const host of accepted) {
+      renderShaderAtTime(host, 500);
+      await waitForShadersComplete(host);
+      expect(picture(outputs(host)[0]!).time).toBe(1);
+    }
+  });
+});
+
+describe('independent runtime copies', () => {
+  it('shares the physical limit across separately imported runtimes', async () => {
+    vi.resetModules();
+    const second = await import('./shaderRendering');
+    const groups = layouts[0]!.counts.map((count, i) => {
+      const root = scope();
+      const create = i % 2 ? second.createShaderRenderer : createShaderRenderer;
+      return Array.from({ length: count }, () => {
+        const canvas = root.appendChild(document.createElement('canvas'));
+        const renderer = create(canvas, shader, size);
+        cleanup.push(() => renderer.dispose());
+        return { renderer, output: canvas as unknown as Surface };
+      });
+    });
+    expect(second.createShaderRenderer === createShaderRenderer).toBe(false);
+    for (const { renderer, output } of groups.flat()) {
+      renderer.render(500);
+      expect(picture(output).time).toBe(1);
+      renderer.dispose();
+    }
+    expect(second.shaderContextCounts()).toEqual({ live: 0, lost: 0 });
+    expect(direct()).toBe(0);
+    expectLimits();
+  });
+
+  it('restores all users under pressure across independently imported graphics', async () => {
+    vi.resetModules();
+    const second = await import('./shaderRendering');
+    const owners = Array.from({ length: 16 }, (_, index) => {
+      const runtime = index % 2 ? second : { mountShader, disposeShader, renderShaderAtTime };
+      const root = scope();
+      const hosts = Array.from({ length: 3 }, () => container(root));
+      hosts.forEach((host, i) => {
+        runtime.mountShader(host, shader, size);
+        cleanup.push(() => runtime.disposeShader(host));
+        runtime.renderShaderAtTime(host, index * 100 + i * 10);
+      });
+      return hosts;
+    });
+    const users = owners.flatMap((hosts) => hosts.flatMap(outputs));
+    expect(users).toHaveLength(48);
+    const before = users.map((output) => picture(output));
+    for (const gpu of new Set(before.map((draw) => draw.gpu))) {
+      gpu.lose();
+      gpu.restore();
+    }
+    users.forEach((output, i) => {
+      const draw = picture(output);
+      expect(draw.serial).toBeGreaterThan(before[i]!.serial);
+      expect(draw.time).toBe(before[i]!.time);
+    });
+    expect(second.shaderContextCounts().lost).toBe(0);
+    for (const dispose of cleanup.splice(0).reverse()) await dispose();
+    expect(second.shaderContextCounts()).toEqual({ live: 0, lost: 0 });
+  });
+
+  it('preserves count-only reservations from an older export', async () => {
+    const original = Reflect.get(globalThis, symbol);
+    const older = { count: 9 };
+    vi.stubGlobal(symbol, older);
+    vi.resetModules();
+    const renderers: ReturnType<typeof createShaderRenderer>[] = [];
+    try {
+      const next = await import('./shaderRendering');
+      const root = scope();
+      const canvases: Surface[] = [];
+      for (let i = 0; i < 9; i++) {
+        const canvas = root.appendChild(document.createElement('canvas'));
+        renderers.push(next.createShaderRenderer(canvas, shader, size));
+        canvases.push(canvas as unknown as Surface);
+        expect(direct()).toBe(9 + canvases.filter((c) => picture(c).gpu.surface === c).length);
+        expect(older.count).toBe(direct());
+      }
+      expect(older.count).toBeLessThanOrEqual(16);
+      for (const renderer of renderers) renderer.dispose();
+      expect(older.count).toBe(9);
+      expect(direct()).toBe(9);
+      expect(next.shaderContextCounts()).toEqual({ live: 0, lost: 0 });
+    } finally {
+      for (const renderer of renderers) renderer.dispose();
+      vi.stubGlobal(symbol, original);
+      vi.resetModules();
+    }
+  });
+});
+
+// The first graphic is the sole one-layer candidate. Filling the other 13
+// reservations makes the next graphic borrow its surface on a capped page.
+function fillOtherScopes() {
+  for (let i = 0; i < 13; i++) {
+    const root = scope(false);
+    raw(root);
+    raw(root);
+  }
+  expect(page.live.length).toBe(14);
+}
+
+function expectNoError(root: HTMLElement | ShadowRoot) {
+  const selector =
+    '[role="alert"], [data-ograf-shader-error], [data-ograf-shader-error-message], [data-ograf-shader-fill-error], [data-ograf-effect-error]';
+  if ('matches' in root) expect(root.matches(selector)).toBe(false);
+  expect(root.querySelector(selector)).toBeNull();
+}
+
+function shaderHost(graphic: Graphic) {
+  return graphic.shadowRoot!.querySelector<HTMLElement>('[data-ograf-layer-id]')!;
+}
+
+function mountedLayer(root: ShadowRoot) {
+  const host = container(root);
+  cleanup.push(() => disposeShader(host));
+  mountShader(host, shader, size);
+  return host;
+}
+
+describe('WebGL error ownership', () => {
+  it.each([
+    { fault: 'draw', first: 'healthy' },
+    { fault: 'draw', first: 'failing' },
+    { fault: 'mask upload', first: 'healthy' },
+    { fault: 'mask upload', first: 'failing' },
+  ])(
+    'isolates a $fault error across graphics with the $first update first',
+    async ({ fault, first }) => {
+      const healthy = connect(bound());
+      await load(healthy, 'non-realtime');
+      fillOtherScopes();
+      const failing = connect(bound());
+      await load(failing, 'non-realtime');
+      const gpu = picture(outputs(failing.shadowRoot!)[0]!).gpu;
+      // Target the offending command, not the next caller of getError.
+      let armed = true;
+      if (fault === 'draw') {
+        const upload = gpu.gl.uniform1f.getMockImplementation()!;
+        gpu.gl.uniform1f.mockImplementation((location, value) => {
+          upload(location, value);
+          if (armed && location.name === 'gain' && value === 1.6) {
+            armed = false;
+            page.drawError = 1282;
+          }
+        });
+      } else page.failMaskFor = failing.shadowRoot!;
+      const good = () => healthy.updateAction({ data: { gain: 1.2 }, skipAnimation: true });
+      const bad = () => failing.updateAction({ data: { gain: 1.6 }, skipAnimation: true });
+      const responses = await Promise.all(first === 'healthy' ? [good(), bad()] : [bad(), good()]);
+      const [ok, error] = first === 'healthy' ? responses : responses.reverse();
+      if (fault === 'draw') {
+        expect(armed).toBe(false);
+        expect(page.drawError).toBe(0);
+      } else expect(page.failMaskFor).toBeUndefined();
+      expect([ok?.statusCode, error?.statusCode]).toEqual([200, 550]);
+      expect(error?.statusMessage).toMatch(/1282/);
+      expect(picture(outputs(healthy.shadowRoot!)[0]!).gain).toBe(1.2);
+      expectNoError(healthy.shadowRoot!);
+      await waitForElementContentReady(healthy.shadowRoot!);
+    },
+  );
+
+  it.each(['healthy', 'failing'])(
+    'isolates factory draw errors with the %s fence requested first',
+    async (first) => {
+      const healthy = raw(scope(false));
+      fillOtherScopes();
+      const failing = raw(scope(false));
+      healthy.renderer.render(250);
+      const fail = async () => {
+        page.drawError = 1282;
+        failing.renderer.render(500);
+        await failing.renderer.completeFrame();
+      };
+      const wait = () => healthy.renderer.completeFrame();
+      const pending = first === 'healthy' ? [wait(), fail()] : [fail(), wait()];
+      const results = await Promise.allSettled(pending);
+      if (first === 'failing') results.reverse();
+      expect(page.drawError).toBe(0);
+      expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
+      await expect(pending[first === 'healthy' ? 1 : 0]).rejects.toThrow(/1282/);
+      expect(picture(healthy.output).time).toBe(0.5);
+      await healthy.renderer.completeFrame();
+    },
+  );
+
+  it.each(['draw', 'mask upload'])(
+    'leaves an earlier healthy graphic fence intact after another graphic’s %s error',
+    async (fault) => {
+      reserveForLoops();
+      const owner = connect(layer());
+      await load(owner, 'non-realtime');
+      expect(page.live.length).toBe(14);
+      const borrower = connect(layer());
+      await load(borrower, 'non-realtime');
+      const healthy = shaderHost(owner);
+      const failing = shaderHost(borrower);
+      const root = borrower.shadowRoot!;
+      renderShaderAtTime(healthy, 250);
+      const first = waitForShadersComplete(owner.shadowRoot!);
+      const second = (async () => {
+        if (fault === 'draw') {
+          page.drawError = 1282;
+          renderShaderAtTime(failing, 500);
+        } else {
+          const mask = Object.assign(document.createElement('canvas'), { maskOwner: root });
+          page.failMaskFor = root;
+          setShaderCoverage(failing, mask);
+          // Let the other layer submit work between upload and draw.
+          await Promise.resolve();
+          renderShaderAtTime(failing, 500);
+        }
+        await waitForShadersComplete(root);
+      })();
+      const follow = async () => {
+        if (fault === 'mask upload') renderShaderAtTime(healthy, 350);
+        await waitForShadersComplete(healthy);
+      };
+      const results = await Promise.allSettled([Promise.all([first, follow()]), second]);
+      expect(page.failMaskFor).toBeUndefined();
+      expect(page.drawError).toBe(0);
+      expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
+      await expect(second).rejects.toThrow(/1282/);
+      expectNoError(owner.shadowRoot!);
+      await waitForElementContentReady(owner.shadowRoot!);
+    },
+  );
+
+  it('keeps a healthy wait valid when a new graphic fails during texture setup', async () => {
+    const healthy = connect(layer());
+    await load(healthy, 'non-realtime');
+    fillOtherScopes();
+    const root = healthy.shadowRoot!;
+    const layerHost = root.querySelector<HTMLElement>('[data-ograf-layer-id]')!;
+    renderShaderAtTime(layerHost, 250);
+    const waiting = waitForShadersComplete(root);
+    page.setupError = 1282;
+    const newcomer = mountedLayer(scope(false));
+    const failed = waitForShadersComplete(newcomer);
+    const results = await Promise.allSettled([waiting, failed]);
+    expect(page.setupError).toBe(0);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
+    await expect(failed).rejects.toThrow(/1282/);
+    expect(await healthy.goToTime({ timestamp: 500 })).toMatchObject({ statusCode: 200 });
+    expect(picture(outputs(root)[0]!).time).toBe(1);
+    expectNoError(root);
+  });
+
+  it('keeps an earlier graphic’s draw error when a new graphic initializes', async () => {
+    reserveForLoops();
+    const owner = connect(layer());
+    await load(owner, 'non-realtime');
+    expect(page.live.length).toBe(14);
+    page.drawError = 1282;
+    const failed = (async () => {
+      renderShaderAtTime(shaderHost(owner), 500);
+      await waitForShadersComplete(owner.shadowRoot!);
+    })();
+    const newcomer = connect(layer());
+    const healthy = newcomer.shadowRoot!;
+    const results = await Promise.allSettled([failed, waitForShadersComplete(healthy)]);
+    expect(page.drawError).toBe(0);
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'fulfilled']);
+    await expect(failed).rejects.toThrow(/1282/);
+    expectNoError(healthy);
+    await load(newcomer, 'non-realtime');
+    expect(picture(outputs(healthy)[0]!).gain).toBe(0.4);
+    expectNoError(healthy);
+  });
+});
+
+it('reloads a released graphic away from its lost former surface and recovers the borrower', async () => {
+  const graphic = connect(bound());
+  await load(graphic, 'non-realtime');
+  fillOtherScopes();
+  const borrower = raw(scope(false));
+  borrower.renderer.render(750);
+  const before = picture(borrower.output);
+  expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+  before.gpu.lose();
+  try {
+    await load(graphic, 'non-realtime', 1.3);
+    const draw = picture(outputs(graphic.shadowRoot!)[0]!);
+    expect(draw.gpu.lost).toBe(false);
+    expect(draw.gpu === before.gpu).toBe(false);
+    expect(draw.gain).toBe(1.3);
+    expectNoError(graphic.shadowRoot!);
+  } finally {
+    before.gpu.restore();
+  }
+  await borrower.renderer.completeFrame();
+  const recovered = picture(borrower.output);
+  expect(recovered.serial).toBeGreaterThan(before.serial);
+  expect(recovered.time).toBe(1.5);
+  expect(picture(outputs(graphic.shadowRoot!)[0]!).gain).toBe(1.3);
+});
+
+describe('exact page limits', () => {
+  function redraw(entries: ReturnType<typeof raw>[]) {
+    for (const { renderer, output } of entries) {
+      const before = picture(output);
+      renderer.render(500);
+      const after = picture(output);
+      expect(after.gpu === before.gpu).toBe(true);
+      expect(after.serial).toBeGreaterThan(before.serial);
+      expect(after.time).toBe(1);
+      expect(after.gpu.releases).not.toHaveBeenCalled();
+    }
+  }
+
+  it.each(['scoped', 'detached'])(
+    'refuses only the eleventh private %s output when Canvas2D is unavailable',
+    async (kind) => {
+      page.refuse2D = true;
+      const create = () => raw(kind === 'scoped' ? scope() : null);
+      const existing = Array.from({ length: 10 }, create);
+      const pending = existing[0]!.renderer.completeFrame();
+      let failure: unknown;
+      try {
+        create();
+      } catch (error) {
+        failure = error;
+      }
+      await pending;
+      redraw(existing);
+      expectLimits();
+      expect(failure).toBeInstanceOf(Error);
+      expect(String(failure)).toMatch(/context|limit|budget|2D/i);
+      checkAccounting(existing.map((entry) => entry.output));
+    },
+  );
+
+  it('bounds private detached outputs before the total limit is reached', () => {
+    const entries = Array.from({ length: 11 }, () => raw(null));
+    redraw(entries);
+    expectLimits();
+    checkAccounting(entries.map((entry) => entry.output));
+  });
+
+  it.each(['graphic', 'page'])('respects the %s limit after one refused WebGL context', (limit) => {
+    const root = scope();
+    const existing = Array.from({ length: limit === 'graphic' ? 8 : 10 }, () =>
+      raw(limit === 'graphic' ? root : scope()),
+    );
+    page.refuseNextGL = true;
+    let extra: ReturnType<typeof raw> | undefined;
+    try {
+      extra = raw(root);
+    } catch (error) {
+      expect(String(error)).toMatch(/context|WebGL|limit|budget/i);
+    }
+    expect(page.refuseNextGL).toBe(false);
+    redraw(existing);
+    expectLimits();
+    if (extra) redraw([extra]);
+    checkAccounting([...existing, ...(extra ? [extra] : [])].map((entry) => entry.output));
+  });
+
+  it('reserves all fourteen lost shared contexts and rejects only the newcomer', async () => {
+    const owners = Array.from({ length: 14 }, () => raw(scope(false)));
+    const originals = page.live;
+    expect(originals.length).toBe(14);
+    const before = owners.map(({ output }) => picture(output));
+    for (const gpu of originals) gpu.lose();
+    let failure: unknown;
+    try {
+      raw(scope(false));
+    } catch (error) {
+      failure = error;
+    } finally {
+      for (const gpu of originals) gpu.restore();
+    }
+    for (const [i, { renderer, output }] of owners.entries()) {
+      await renderer.completeFrame();
+      const recovered = picture(output);
+      expect(recovered.gpu === before[i]!.gpu).toBe(true);
+      expect(recovered.serial).toBeGreaterThan(before[i]!.serial);
+    }
+    redraw(owners);
+    expectLimits();
+    expect(failure).toBeInstanceOf(Error);
+    expect(String(failure)).toMatch(/context|limit|budget|lost/i);
+    expect(page.live.length).toBe(14);
+    checkAccounting(owners.map((entry) => entry.output));
+  });
+
+  it('keeps ten direct outputs drawing while all four shared contexts are lost', async () => {
+    const directOwners = Array.from({ length: 10 }, () => raw(scope()));
+    const sharedOwners = Array.from({ length: 4 }, () => raw(scope(false)));
+    const shared = sharedOwners.map(({ output }) => picture(output).gpu);
+    expect(new Set(shared).size).toBe(4);
+    expect(page.live.length).toBe(14);
+    for (const gpu of shared) gpu.lose();
+    try {
+      const pending = directOwners[0]!.renderer.completeFrame();
+      const newcomer = mountedLayer(scope(false));
+      const result = await Promise.allSettled([pending, waitForShadersComplete(newcomer)]);
+      redraw(directOwners);
+      expectLimits();
+      expect(result.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
+      expect(newcomer.querySelector('[role="alert"]')?.textContent).toMatch(
+        /context|limit|budget|lost/i,
+      );
+    } finally {
+      for (const gpu of shared) gpu.restore();
+    }
+    redraw(sharedOwners);
+    checkAccounting([...directOwners, ...sharedOwners].map((entry) => entry.output));
+    expectLimits();
+  });
+
+  it('reports unavailable WebGL 2 on an empty page without WebGL', async () => {
+    page.refuseGL = true;
+    const unavailable = /WebGL\s*2.*unavailable|unavailable.*WebGL\s*2/i;
+    expect(() => raw(null)).toThrow(unavailable);
+    const graphic = connect(layer());
+    const response = await graphic.load({
+      renderType: 'realtime',
+      data: {},
+      renderCharacteristics: { resolution: size, frameRate: 10 },
+    });
+    expect(response?.statusCode).toBe(550);
+    expect(response?.statusMessage).toMatch(unavailable);
+    expect(page.contexts).toHaveLength(0);
+  });
+});
+
+// Exhaust private slots first. Three busy pools leave one free shared slot.
+// Its first graphic stays the unique lightest owner as more graphics join.
+function reserveForLoops() {
+  for (let i = 0; i < 10; i++) raw(scope());
+  for (let i = 0; i < 3; i++) {
+    const root = scope(false);
+    for (let j = 0; j < 6; j++) raw(root);
+  }
+  expect(page.live.length).toBe(13);
+}
+
+async function playing(content: CompiledLayer) {
+  const graphic = connect(content);
+  await load(graphic, 'realtime');
+  expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+  return graphic;
+}
+
+describe('shared realtime loops', () => {
+  it.each(['shader', 'fill', 'effect'])(
+    'draws a realtime %s frame without reading WebGL errors',
+    async (kind) => {
+      reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      expect(page.live.length).toBe(14);
+      const input = document.createElement('canvas');
+      const authored = createRectangleLayer();
+      if (kind === 'effect') {
+        vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => async () => input);
+        addEffect(authored, 'shader', { blendMode: 'normal' });
+      }
+      const graphic = await playing(
+        kind === 'effect'
+          ? layer(rectangle, { effects: authored.effects })
+          : layer(kind === 'fill' ? fill : shader),
+      );
+      const reads = () =>
+        page.contexts.reduce((n, gpu) => n + gpu.gl.getError.mock.calls.length, 0);
+      // Do not insert an exact wait here. Its fence may legitimately read errors.
+      for (let i = 0; i < 2; i++) {
+        const peerOutput = outputs(peer.shadowRoot!)[0]!;
+        const peerSerial = picture(peerOutput).serial;
+        const output = outputs(graphic.shadowRoot!)[0];
+        const start = kind === 'effect' ? page.effectDraws : picture(output!).serial;
+        const before = reads();
+        frame();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(picture(peerOutput).serial).toBeGreaterThan(peerSerial);
+        if (kind === 'effect') expect(page.effectDraws).toBeGreaterThan(start);
+        else {
+          const draw = picture(output!);
+          expect(draw.serial).toBeGreaterThan(start);
+          expect(draw.gain).toBe(0.4);
+          if (kind === 'fill') expect(draw.coverage).toMatchObject({ slot: 'fill' });
+        }
+        expect(reads() - before).toBe(0);
+      }
+      expectNoError(graphic.shadowRoot!);
+      expectNoError(peer.shadowRoot!);
+    },
+  );
+
+  async function neighbors(inject = true) {
+    reserveForLoops();
+    const bad = await playing(layer(gainShader(1.9)));
+    expect(page.live.length).toBe(14);
+    const live = await playing(bound());
+    const offline = connect(bound());
+    await load(offline, 'non-realtime');
+    if (inject) page.failGain = 1.9;
+    return { bad, live, offline };
+  }
+
+  function faultyFrame() {
+    const before = page.faults;
+    frame();
+    expect(page.faults).toBeGreaterThan(before);
+  }
+
+  it.each(['live', 'offline'] as const)(
+    'protects a healthy %s graphic from repeated loop errors through update and seek',
+    async (mode) => {
+      const group = await neighbors();
+      const healthy = group[mode];
+      const root = healthy.shadowRoot!;
+      faultyFrame();
+      expect(
+        await healthy.updateAction({ data: { gain: 1.25 }, skipAnimation: true }),
+      ).toMatchObject({
+        statusCode: 200,
+      });
+      faultyFrame();
+      expect(await healthy.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+      const draw = picture(outputs(root)[0]!);
+      expect(draw.time).toBeCloseTo(0.7);
+      expect(draw.gain).toBe(1.25);
+      await waitForElementContentReady(root);
+      expectNoError(root);
+      expectNoError(group[mode === 'live' ? 'offline' : 'live'].shadowRoot!);
+    },
+  );
+
+  it.each(['owner', 'neighbors'])(
+    'isolates two simultaneous loop error flags with the %s checked first',
+    async (first) => {
+      const { bad, live, offline } = await neighbors();
+      page.loopErrors = [1280, 1282];
+      const faulty = picture(outputs(bad.shadowRoot!)[0]!).gpu;
+      faultyFrame();
+      faultyFrame();
+      expect(faulty.peakFlags).toBe(2);
+      const checkOwner = async () => {
+        const result = await bad.updateAction({ data: {}, skipAnimation: true });
+        expect(result?.statusCode).toBe(550);
+        expect(result?.statusMessage).toMatch(/1280|1282/);
+      };
+      if (first === 'owner') await checkOwner();
+      for (const healthy of [live, offline]) {
+        const root = healthy.shadowRoot!;
+        expect(
+          await healthy.updateAction({ data: { gain: 1.35 }, skipAnimation: true }),
+        ).toMatchObject({ statusCode: 200 });
+        expect(await healthy.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+        await waitForElementContentReady(root);
+        expect(picture(outputs(root)[0]!).gain).toBe(1.35);
+        expectNoError(root);
+      }
+      if (first === 'neighbors') await checkOwner();
+      for (const healthy of [live, offline]) {
+        await waitForShadersComplete(healthy.shadowRoot!);
+        expectNoError(healthy.shadowRoot!);
+      }
+    },
+  );
+
+  function fillHost(graphic: Graphic) {
+    return graphic.shadowRoot!.querySelector<HTMLElement>('[data-ograf-shader-slot-host="fill"]')!;
+  }
+
+  it.each(['live', 'offline'] as const)(
+    'keeps a healthy %s fence valid when a faulty loop draws before its poll',
+    async (mode) => {
+      const group = await neighbors(false);
+      const healthy = group[mode];
+      const root = healthy.shadowRoot!;
+      // Stop this graphic's loop before injection so it cannot replace the fenced picture.
+      expect(await healthy.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+      page.failGain = 1.9;
+      renderShaderAtTime(fillHost(healthy), 750);
+      const output = outputs(root)[0]!;
+      const submitted = picture(output);
+      const pending = waitForShadersComplete(root);
+      expect(submitted.gpu.fenced).toBeGreaterThanOrEqual(submitted.serial);
+      faultyFrame();
+      await pending;
+      expect(picture(output).time).toBe(1.5);
+      await waitForElementContentReady(root);
+      expectNoError(root);
+      expectNoError(group[mode === 'live' ? 'offline' : 'live'].shadowRoot!);
+    },
+  );
+
+  it('loads a healthy newcomer while a realtime neighbor repeatedly fails', async () => {
+    const { live, offline } = await neighbors();
+    faultyFrame();
+    faultyFrame();
+    const newcomer = connect(layer(gainShader(1.4)));
+    expectNoError(newcomer.shadowRoot!);
+    await load(newcomer, 'realtime');
+    expect(picture(outputs(newcomer.shadowRoot!)[0]!).gain).toBe(1.4);
+    for (const graphic of [live, offline, newcomer]) expectNoError(graphic.shadowRoot!);
+  });
+
+  it.each(['updateAction', 'waitForElementContentReady'])(
+    'delivers the loop error to its owner through %s after a healthy neighbor completes',
+    async (boundary) => {
+      const { bad, offline } = await neighbors();
+      faultyFrame();
+      faultyFrame();
+      // A different graphic submits and checks its own frame before the owner waits.
+      renderShaderAtTime(fillHost(offline), 250);
+      await waitForShadersComplete(offline.shadowRoot!);
+      expectNoError(offline.shadowRoot!);
+      if (boundary === 'updateAction') {
+        const result = await bad.updateAction({ data: {}, skipAnimation: true });
+        expect(result?.statusCode).toBe(550);
+        expect(result?.statusMessage).toMatch(/1282/);
+      } else await expect(waitForElementContentReady(bad.shadowRoot!)).rejects.toThrow(/1282/);
+      expectNoError(offline.shadowRoot!);
+    },
+  );
+});
+
+describe('shared texture and restoration errors', () => {
+  it.each(['tint', 'image'] as const)(
+    'isolates a late %s upload from another graphic’s pending fence',
+    async (kind) => {
+      const healthy = mountedLayer(scope(false));
+      fillOtherScopes();
+      const host = container(scope(false));
+      cleanup.push(() => disposeShader(host));
+      page.holdImages = true;
+      mountShader(host, kind === 'image' ? imageShader : shader, size, false, kind === 'tint');
+      const first = picture(outputs(host)[0]!);
+      expect(first.image).toBeUndefined();
+      renderShaderAtTime(healthy, 250);
+      const pending = waitForShadersComplete(healthy);
+      page.failUpload = kind;
+      const submit = async () => {
+        if (kind === 'tint') {
+          setShaderTextTint(host, document.createElement('canvas'));
+          await Promise.resolve();
+          renderShaderAtTime(host, 500);
+        } else {
+          expect(page.decodes).toHaveLength(1);
+          page.decodes.shift()!();
+        }
+        await waitForElementContentReady(host);
+      };
+      const failed = submit();
+      // The healthy submission falls between the tint upload and its draw.
+      const follow = async () => {
+        renderShaderAtTime(healthy, 350);
+        await waitForShadersComplete(healthy);
+      };
+      const results = await Promise.allSettled([Promise.all([pending, follow()]), failed]);
+      expect(page.failUpload).toBeUndefined();
+      expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
+      await expect(failed).rejects.toThrow(/1282/);
+      expect(picture(outputs(healthy)[0]!).time).toBe(0.7);
+      expectNoError(healthy);
+    },
+  );
+
+  it('attributes a restoration setup error to the first graphic while its neighbor recovers', async () => {
+    const bad = mountedLayer(scope(false));
+    const gpu = picture(outputs(bad)[0]!).gpu;
+    fillOtherScopes();
+    const healthy = mountedLayer(scope(false));
+    renderShaderAtTime(healthy, 350);
+    const before = picture(outputs(healthy)[0]!);
+    gpu.lose();
+    page.setupError = 1282;
+    gpu.restore();
+    expect(page.setupError).toBe(0);
+    // The first listener rebuilds the original layer before the borrower.
+    await waitForElementContentReady(healthy);
+    expect(picture(outputs(healthy)[0]!).time).toBe(0.7);
+    if (before.gpu === gpu)
+      expect(picture(outputs(healthy)[0]!).serial).toBeGreaterThan(before.serial);
+    await expect(waitForElementContentReady(bad)).rejects.toThrow(/1282/);
+    expectNoError(healthy);
+  });
+});
+
+describe('retired shader errors', () => {
+  it.each(['newcomer', 'replacement'])(
+    'discards a removed layer’s unread draw error with the %s mounted first',
+    async (first) => {
+      reserveForLoops();
+      const anchor = mountedLayer(scope(false));
+      expect(page.live.length).toBe(14);
+      const old = mountedLayer(scope(false));
+      page.drawError = 1282;
+      renderShaderAtTime(old, 250);
+      expect(page.drawError).toBe(0);
+      disposeShader(old);
+      expectNoError(old);
+      outputs(old)[0]?.remove();
+      expectNoError(old);
+      const remount = () => mountShader(old, gainShader(1.3), size);
+      if (first === 'replacement') remount();
+      const newcomer = connect(layer(gainShader(1.6)));
+      expectNoError(newcomer.shadowRoot!);
+      await load(newcomer, 'realtime');
+      expectNoError(old);
+      if (first === 'newcomer') {
+        await waitForElementContentReady(old);
+        remount();
+      }
+      renderShaderAtTime(anchor, 350);
+      await Promise.all(
+        [old, anchor, newcomer.shadowRoot!].map((root) => waitForElementContentReady(root)),
+      );
+      expect(picture(outputs(old)[0]!).gain).toBe(1.3);
+      expect(picture(outputs(newcomer.shadowRoot!)[0]!).gain).toBe(1.6);
+      expect(picture(outputs(anchor)[0]!).time).toBe(0.7);
+      for (const root of [old, anchor, newcomer.shadowRoot!]) expectNoError(root);
+    },
+  );
+});
+
+describe('offline draw counts', () => {
+  it.each(['updateAction', 'goToTime'])(
+    'bounds draws per layer during %s and draws nothing on subsequent waits',
+    async (action) => {
+      reserveForLoops();
+      const peer = connect(layer());
+      await load(peer, 'non-realtime');
+      expect(page.live.length).toBe(14);
+      const target = connect(
+        layer(shader, { bindings: [{ dataKey: 'second', targetProperty: 'parameters.gain' }] }),
+        bound(),
+      );
+      await load(target, 'non-realtime');
+      const root = target.shadowRoot!;
+      const start = page.drawGains.length;
+      const update = action === 'updateAction';
+      const result = update
+        ? await target.updateAction({ data: { gain: 1.6, second: 1.2 }, skipAnimation: true })
+        : await target.goToTime({ timestamp: 750 });
+      expect(result?.statusCode).toBe(200);
+      const draws = page.drawGains.slice(start);
+      const canvases = outputs(root);
+      expect(canvases.length).toBe(2);
+      const pictures = canvases.map(picture);
+      // The base updates the fill's uniforms before its mask. Seeks sample all layers twice.
+      expect(draws.sort()).toEqual(update ? [1.2, 1.6, 1.6] : [0.4, 0.4, 0.5, 0.5]);
+      expect(pictures.map((p) => p.gain).sort()).toEqual(update ? [1.2, 1.6] : [0.4, 0.5]);
+      for (const draw of pictures) expect(draw.time).toBe(update ? 0 : 1.5);
+      const after = page.drawGains.length;
+      await waitForElementContentReady(root);
+      await waitForShadersComplete(root);
+      expect(page.drawGains.length).toBe(after);
+      expectNoError(peer.shadowRoot!);
+    },
+  );
+});
+
+describe('recovery after a frame error', () => {
+  it.each(['reported', 'unreported', 'unreported loop'])(
+    'clears the %s error when the graphic is rebuilt after loss',
+    async (state) => {
+      reserveForLoops();
+      const peer = connect(layer(gainShader(1.1)));
+      await load(peer, 'non-realtime');
+      expect(page.live.length).toBe(14);
+      const graphic = connect(layer(gainShader(1.9)));
+      const loop = state === 'unreported loop';
+      await load(graphic, loop ? 'realtime' : 'non-realtime');
+      const root = graphic.shadowRoot!;
+      const output = outputs(root)[0]!;
+      const gpu = picture(output).gpu;
+      page.drawError = 1282;
+      if (loop) frame();
+      else renderShaderAtTime(shaderHost(graphic), 250);
+      expect(page.drawError).toBe(0);
+      if (state === 'reported') {
+        const answer = await graphic.updateAction({ data: {}, skipAnimation: true });
+        expect(answer?.statusCode).toBe(550);
+        expect(answer?.statusMessage).toMatch(/1282/);
+      }
+      // No caller waits for either unreported submission before the loss.
+      const before = gpu.serial;
+      gpu.lose();
+      gpu.restore();
+      await waitForElementContentReady(root);
+      const rebuilt = picture(outputs(root)[0]!);
+      expect(rebuilt.serial).toBeGreaterThan(before);
+      expect(rebuilt.gain).toBe(1.9);
+      expectNoError(root);
+      expect(await graphic.goToTime({ timestamp: 750 })).toMatchObject({ statusCode: 200 });
+      expect(picture(outputs(root)[0]!).time).toBe(1.5);
+      await waitForShadersComplete(root);
+      await waitForElementContentReady(peer.shadowRoot!);
+      expectNoError(root);
+      expectNoError(peer.shadowRoot!);
+    },
+  );
+});
+
+describe('effect inputs on a full page', () => {
+  function withEffect(element: Element) {
+    const authored = createRectangleLayer();
+    addEffect(authored, 'shader', { blendMode: 'normal' });
+    return layer(element, { effects: authored.effects });
+  }
+
+  it('uploads and draws a slow loop capture without reading WebGL errors', async () => {
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    expect(page.live.length).toBe(14);
+    const delayed = document.createElement('canvas');
+    let hold = false;
+    let started = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => async () => {
+      if (!hold) return document.createElement('canvas');
+      hold = false;
+      started = true;
+      await gate;
+      return delayed;
+    });
+    // A moving canvas invalidates the cached capture on every content frame.
+    const graphic = await playing(withEffect(shader));
+    const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const reads = () =>
+      page.contexts.reduce((count, gpu) => count + gpu.gl.getError.mock.calls.length, 0);
+    const before = reads();
+    let uploads: number;
+    const peerOutput = outputs(peer.shadowRoot!)[0]!;
+    hold = true;
+    try {
+      frame();
+      await turn();
+      expect(started).toBe(true);
+      const serial = picture(peerOutput).serial;
+      frame();
+      for (let i = 0; i < 3; i++) await turn();
+      expect(picture(peerOutput).serial).toBeGreaterThan(serial);
+      expect(page.effectCaptures.has(delayed as unknown as Surface)).toBe(false);
+      uploads = page.effectUploads;
+    } finally {
+      release();
+      // Drain both the delayed revision and any frame queued behind it before teardown.
+      await turn();
+    }
+    expect(page.effectUploads).toBeGreaterThan(uploads);
+    expect(page.effectCaptures.has(delayed as unknown as Surface)).toBe(true);
+    expect(reads() - before).toBe(0);
+    expectNoError(graphic.shadowRoot!);
+    expectNoError(peer.shadowRoot!);
+  });
+
+  it('charges an offline effect input upload error only to the graphic with the effect', async () => {
+    reserveForLoops();
+    const healthy = connect(layer());
+    await load(healthy, 'non-realtime');
+    expect(page.live.length).toBe(14);
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation(
+      () => async () => document.createElement('canvas'),
+    );
+    const graphic = connect(withEffect(rectangle));
+    await load(graphic, 'non-realtime');
+    renderShaderAtTime(shaderHost(healthy), 350);
+    const waiting = waitForShadersComplete(healthy.shadowRoot!).then(() => {
+      expect(page.failUpload, 'the effect upload must precede healthy completion').toBeUndefined();
+    });
+    page.failUpload = 'effect';
+    const seek = graphic.goToTime({ timestamp: 750 });
+    const [, answer] = await Promise.all([waiting, seek]);
+    expect(page.failUpload).toBeUndefined();
+    expect(answer?.statusCode).toBe(550);
+    expect(answer?.statusMessage).toMatch(/1282/);
+    expect(picture(outputs(healthy.shadowRoot!)[0]!).time).toBe(0.7);
+    expect(await healthy.goToTime({ timestamp: 500 })).toMatchObject({ statusCode: 200 });
+    expectNoError(healthy.shadowRoot!);
+  });
+});

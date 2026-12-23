@@ -23,7 +23,7 @@ fixes are listed under each commit, with the tests that cover them. Measurements
 | `fdbbd60`                       | Runtime takes data pins from the hosting ElectroNode                                            | pins reach graphics in any host              | who owns the Nodos bridge                                                                                  | discuss                                      |
 | `b91a68e`                       | Pin values stamped on arrival                                                                   | jitter buffers can place samples             | adds `nodosArrivals` to the Function context                                                               | with `fdbbd60`                               |
 | `a7af0dc`, `059d1bb`            | `iClock` for realtime shaders, `clockOriginMs` for Functions                                    | shader and Function share one clock          | new inputs; `iClock` is the page clock in realtime only                                                    | API proposal                                 |
-| `0a3c1fc`, `2993854`, `c2314df` | Realtime shader layers get their own context, draw once per frame                               | 268 full-frame copies/s gone; GPU 25 → 14%   | none outside realtime pages; direct contexts share a page budget of 12                                     | take                                         |
+| `0a3c1fc`, `2993854`, `c2314df` | Realtime shader layers get their own context, draw once per frame                               | 268 full-frame copies/s gone; GPU 25 → 14%   | none outside realtime pages; page budget: 10 own contexts, 14 with shared ones                             | take                                         |
 
 Throughput with the first three together (recorded 60 Hz Track, 12 s):
 
@@ -177,7 +177,14 @@ resolves on fresh pixels. Editor stages keep the shared context.
 **Measured.** AR layer 2 draws per frame → 1; GPU 25 → 14% with every AR part on.
 
 **Risk.** More WebGL contexts per page (browsers cap them around 16). Eight per graphic is not enough on its own for several
-graphics, so direct contexts also share a page-wide budget of 12, counted on the page across every runtime copy in it; the rest use the shared context.
+graphics, so own contexts also share a page budget of 10, counted on the page across every runtime copy in it. The rest use shared
+contexts, and own and shared contexts together stay at 14 or fewer: on a full page a graphic joins a shared context that exists.
+Older exports on the same page do not count themselves.
+
+**Now upstream.** zerodensity/ograf-studio#193 took this over with its own code. The fork uses that code since the merge of
+2026-12-23, with the follow-up fixes of `upstream-pr/realtime-shader-followup` on top. In the fork a realtime update still answers
+when its draws are submitted (`839a0b3`), upstream when the GPU has finished them. A WebGL error of such a draw therefore reaches the
+next call that waits for the GPU, not the update itself.
 
 ## What a reviewer can run
 

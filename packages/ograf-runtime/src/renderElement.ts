@@ -193,6 +193,8 @@ export interface ElementContentRenderOptions {
   chartMarkAnimations?: CompiledChartMarkAnimations | undefined;
   /** An image already loaded and decoded for this source, used instead of fetching it again. */
   stagedImage?: DecodedImage | undefined;
+  /** Replaces content that could be updated in place. Applies to this call only, not to later cell updates. */
+  mountAgain?: boolean;
 }
 
 export function compiledLayerContentOptions(
@@ -705,7 +707,7 @@ export function renderElementContent(
   container: HTMLElement,
   element: Element,
   frameIndex = 0,
-  options: ElementContentRenderOptions = {},
+  { mountAgain = false, ...options }: ElementContentRenderOptions = {},
 ): void {
   if (element.type === 'text' && element.clock) {
     clockContentOptions.set(container, options);
@@ -721,26 +723,27 @@ export function renderElementContent(
   if (options.frameRate !== undefined) {
     container.dataset.ografFrameRate = String(Math.max(1, options.frameRate));
   }
-  if (element.type === 'ticker' && updateTicker(container, element, options)) {
+  if (!mountAgain && element.type === 'ticker' && updateTicker(container, element, options)) {
     container.dataset.ografRenderedElement = JSON.stringify(element);
     return;
   }
-  if (element.type === 'chart' && updateMountedChart(container, element, options)) {
+  if (!mountAgain && element.type === 'chart' && updateMountedChart(container, element, options)) {
     container.dataset.ografRenderedElement = JSON.stringify(element);
     return;
   }
   const shaderFill = element.type !== 'shader' && hasElementShaderPaint(element);
   const mediaFill = element.type !== 'shader' && hasElementMediaPaint(element);
-  if (mediaFill && updateMediaPaintContent(container, element, options)) {
+  if (!mountAgain && mediaFill && updateMediaPaintContent(container, element, options)) {
     container.dataset.ografRenderedElement = JSON.stringify(element);
     return;
   }
-  if (shaderFill && updateShaderPaintContent(container, element, options)) {
+  if (!mountAgain && shaderFill && updateShaderPaintContent(container, element, options)) {
     rememberShaderAnimationBase(container, element);
     container.dataset.ografRenderedElement = JSON.stringify(element);
     return;
   }
   if (
+    !mountAgain &&
     element.type === 'shader' &&
     updateShaderParameters(container, element, options.shaderBackingSize)
   ) {
