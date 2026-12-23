@@ -41,6 +41,7 @@ class NodeStub extends EventTarget {
   shadowRoot: NodeStub | null = null;
   dataset: Record<string, string> = {};
   style = {
+    display: '',
     opacity: '',
     get cssText() {
       return this.opacity;
@@ -200,6 +201,8 @@ export class Surface extends NodeStub {
   gpu?: GPU;
   picture: Picture | undefined;
   copiedFrom?: Surface;
+  // Retain the last shader contribution through blending and the final alpha mask.
+  effectInput: Surface | undefined;
   // Detached factory outputs cannot be identified by their position in the tree.
   isOutput = false;
   refuse2D = false;
@@ -214,10 +217,12 @@ export class Surface extends NodeStub {
       return (this.destination ??= {
         clearRect: () => {
           this.picture = undefined;
+          this.effectInput = undefined;
         },
         drawImage: (source) => {
           this.picture = source.picture;
           this.copiedFrom = source;
+          if (source.effectInput) this.effectInput = source.effectInput;
           // Count the stage's own WebGL presentation, before later 2D blending.
           if (
             this.dataset.ografShaderEffectStage &&
@@ -226,6 +231,7 @@ export class Surface extends NodeStub {
           ) {
             page.effectDraws++;
             const capture = source.picture.effectCapture;
+            this.effectInput = capture;
             if (capture) page.effectCaptures.add(capture);
           }
         },
@@ -313,7 +319,10 @@ class GPU {
     });
     let drawn: Picture | undefined;
     gl.drawArrays.mockImplementation(() => {
-      if (page.drawError) {
+      if (
+        page.drawError &&
+        (page.drawErrorGain === undefined || page.drawErrorGain === scalars.get('gain'))
+      ) {
         this.errors.add(page.drawError);
         page.drawError = 0;
       }
@@ -409,6 +418,7 @@ export const page = {
   refuseGL: false,
   badCompile: false,
   drawError: 0,
+  drawErrorGain: undefined as number | undefined,
   failGain: undefined as number | undefined,
   faults: 0,
   drawGains: [] as (number | undefined)[],
@@ -423,7 +433,7 @@ export const page = {
     this.contexts = [];
     this.peak = this.peakOwn = this.peakPerGraphic = 0;
     this.setupError = this.drawError = this.faults = 0;
-    this.failGain = this.failUpload = undefined;
+    this.drawErrorGain = this.failGain = this.failUpload = undefined;
     this.effectDraws = this.effectUploads = 0;
     this.drawGains = [];
     this.effectCaptures.clear();

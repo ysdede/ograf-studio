@@ -33,7 +33,11 @@ import {
   renderElementContent,
   waitForElementContentReady,
 } from './renderElement';
-import { applyShaderEffectStack, removeShaderEffectStack } from './shaderEffectCompositing';
+import {
+  applyShaderEffectStack,
+  removeShaderEffectStack,
+  waitForShaderEffectStacksReady,
+} from './shaderEffectCompositing';
 
 installPage();
 const { GraphicElement } = await import('./GraphicElement');
@@ -80,7 +84,10 @@ const bound = () =>
   layer(fill, { bindings: [{ dataKey: 'gain', targetProperty: 'fill.parameters.gain' }] });
 const cleanup: (() => void | Promise<void>)[] = [];
 function connect(...layers: CompiledLayer[]) {
-  class TestGraphic extends GraphicElement {
+  return connectUsing(GraphicElement, ...layers);
+}
+function connectUsing(Runtime: typeof GraphicElement, ...layers: CompiledLayer[]) {
+  class TestGraphic extends Runtime {
     static descriptor: CompiledGraphicDescriptor = {
       ...size,
       frameRate: 10,
@@ -136,8 +143,11 @@ function checkAccounting(canvases?: Surface[]) {
 beforeEach(() => {
   page.reset();
   expect(direct()).toBe(0);
+  mockMasks(masks);
+});
+function mockMasks(module: typeof masks) {
   // Only replace rasterization. Real paint readiness must upload the right mask at the right time.
-  vi.spyOn(masks, 'createShaderPaintMask').mockImplementation((host, _element, _size, options) => {
+  vi.spyOn(module, 'createShaderPaintMask').mockImplementation((host, _element, _size, options) => {
     const tint = document.createElement('canvas');
     return {
       ready: Promise.resolve(),
@@ -151,7 +161,7 @@ beforeEach(() => {
       dispose() {},
     };
   });
-});
+}
 afterEach(async () => {
   for (const dispose of cleanup.splice(0).reverse()) await dispose();
   vi.restoreAllMocks();
@@ -1768,13 +1778,13 @@ describe('recovery after a frame error', () => {
   );
 });
 
-describe('effect inputs on a full page', () => {
-  function withEffect(element: Element) {
-    const authored = createRectangleLayer();
-    addEffect(authored, 'shader', { blendMode: 'normal' });
-    return layer(element, { effects: authored.effects });
-  }
+function withEffect(element: Element, passes = 1) {
+  const authored = createRectangleLayer();
+  for (let i = 0; i < passes; i++) addEffect(authored, 'shader', { blendMode: 'normal' });
+  return layer(element, { effects: authored.effects });
+}
 
+describe('effect inputs on a full page', () => {
   it('uploads and draws a slow loop capture without reading WebGL errors', async () => {
     reserveForLoops();
     const peer = await playing(layer(gainShader(1.1)));
@@ -1847,5 +1857,630 @@ describe('effect inputs on a full page', () => {
     expect(picture(outputs(healthy.shadowRoot!)[0]!).time).toBe(0.7);
     expect(await healthy.goToTime({ timestamp: 500 })).toMatchObject({ statusCode: 200 });
     expectNoError(healthy.shadowRoot!);
+  });
+});
+
+const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+function holdOnce() {
+  let remaining = 0;
+  let started = false;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return {
+    arm(pass = 1) {
+      remaining = pass;
+    },
+    get started() {
+      return started;
+    },
+    wait() {
+      if (!remaining || --remaining) return;
+      started = true;
+      return gate;
+    },
+    release,
+  };
+}
+
+const sources = [
+  { kind: 'shader', element: shader, targetProperty: 'parameters.gain' },
+  { kind: 'fill', element: fill, targetProperty: 'fill.parameters.gain' },
+  // The scene model exposes strokePaint on text only.
+  {
+    kind: 'stroke',
+    element: createTextElement({ content: 'NEWS', strokeWidth: 4, strokePaint: shader }),
+    targetProperty: 'strokePaint.parameters.gain',
+  },
+] as const;
+
+function capturedLayer(source: (typeof sources)[number]) {
+  const hold = holdOnce();
+  const gains = new Map<Surface, number | undefined>();
+  let delayed: Surface | undefined;
+  vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+    // Sample synchronously, before a delayed capture or source update can finish.
+    const snapshot = document.createElement('canvas');
+    gains.set(snapshot as unknown as Surface, outputs(host)[0]?.picture?.gain);
+    const gate = hold.wait();
+    if (gate) {
+      delayed = snapshot as unknown as Surface;
+      await gate;
+    }
+    return snapshot;
+  });
+  const entry = withEffect(source.element);
+  entry.bindings = [{ dataKey: 'gain', targetProperty: source.targetProperty }];
+  const graphic = connect(entry);
+  const gain = () => {
+    const output = graphic.shadowRoot!.querySelector(
+      '[data-ograf-shader-effect-output]',
+    ) as unknown as Surface;
+    expect(output.style.display).toBe('block');
+    expect(output.effectInput).toBeDefined();
+    return gains.get(output.effectInput!);
+  };
+  return { graphic, hold, gain, usedDelayed: () => !!delayed && page.effectCaptures.has(delayed) };
+}
+
+describe('visible shader effect input', () => {
+  it.each(sources.flatMap((source) => [false, true].map((busy) => ({ ...source, busy }))))(
+    'presents the updated $kind through its effect without another frame, busy = $busy',
+    async (source) => {
+      if (source.busy) {
+        reserveForLoops();
+        await playing(layer(gainShader(1.1)));
+        expect(page.live.length).toBe(14);
+      }
+      const { graphic, hold, gain } = capturedLayer(source);
+      await load(graphic, 'realtime');
+      expect(gain()).toBe(0.5);
+      if (source.busy) {
+        hold.arm();
+        frame();
+        await turn();
+      }
+      const busyAtUpdate = hold.started;
+      const updating = graphic
+        .updateAction({ data: { gain: 1.7 }, skipAnimation: true })
+        .then((answer) => ({ answer, visible: gain() }));
+      if (source.busy) {
+        await turn();
+        hold.release();
+      }
+      const { answer, visible } = await updating;
+      expect(busyAtUpdate).toBe(source.busy);
+      expect(answer?.statusCode).toBe(200);
+      expect(visible).toBe(1.7);
+      expectNoError(graphic.shadowRoot!);
+    },
+  );
+
+  it.each(sources)(
+    'finishes a delayed $kind effect capture in the loop without reading errors',
+    async (source) => {
+      reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      expect(page.live.length).toBe(14);
+      const { graphic, hold, gain, usedDelayed } = capturedLayer(source);
+      await load(graphic, 'realtime');
+      expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+      const reads = () =>
+        page.contexts.reduce((n, gpu) => n + gpu.gl.getError.mock.calls.length, 0);
+      const before = reads();
+      const peerOutput = outputs(peer.shadowRoot!)[0]!;
+      const old = picture(peerOutput).serial;
+      hold.arm();
+      try {
+        frame();
+        for (let i = 0; i < 3; i++) await turn();
+        expect(hold.started).toBe(true);
+        expect(picture(peerOutput).serial).toBeGreaterThan(old);
+      } finally {
+        hold.release();
+        await turn();
+      }
+      expect(usedDelayed()).toBe(true);
+      expect(gain()).toBe(0.5);
+      expect(reads() - before).toBe(0);
+      expectNoError(graphic.shadowRoot!);
+    },
+  );
+});
+
+describe('shared graphic boundaries', () => {
+  it.each(['goToTime', 'load'])(
+    'reports a single %s draw error in the same task as a healthy frame',
+    async (action) => {
+      reserveForLoops();
+      const owner = await playing(layer(gainShader(1.7)));
+      expect(page.live.length).toBe(14);
+      const neighbor = await playing(layer(gainShader(1.1)));
+      const output = outputs(owner.shadowRoot!)[0]!;
+      const before = picture(output).serial;
+      frame();
+      expect(picture(output).serial).toBeGreaterThan(before);
+      page.drawErrorGain = 1.7;
+      page.drawError = 1282;
+      const result = await (action === 'goToTime'
+        ? owner.goToTime({ timestamp: 750 })
+        : owner.load({
+            renderType: 'realtime',
+            data: {},
+            renderCharacteristics: { resolution: size, frameRate: 10 },
+          }));
+      expect(page.drawError).toBe(0);
+      expect(await neighbor.updateAction({ data: {}, skipAnimation: true })).toMatchObject({
+        statusCode: 200,
+      });
+      expect(await neighbor.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+      expect(picture(outputs(neighbor.shadowRoot!)[0]!).gain).toBe(1.1);
+      expectNoError(neighbor.shadowRoot!);
+      expect(result?.statusCode).toBe(550);
+      expect(result?.statusMessage).toMatch(/1282/);
+    },
+  );
+
+  it('keeps the first layer’s error when its last drawing sibling leaves before the first borrower', async () => {
+    reserveForLoops();
+    const root = scope(false);
+    const first = raw(root);
+    const last = raw(root);
+    expect(page.live.length).toBe(14);
+    expect(picture(first.output).gpu === picture(last.output).gpu).toBe(true);
+    page.drawError = 1282;
+    first.renderer.render(200);
+    expect(page.drawError).toBe(0);
+    last.renderer.render(250);
+    expect(picture(last.output).time).toBe(0.5);
+    last.renderer.dispose();
+    const borrower = raw(scope(false));
+    await borrower.renderer.completeFrame();
+    expect(picture(borrower.output).gain).toBe(0.4);
+    await expect(first.renderer.completeFrame()).rejects.toThrow(/1282/);
+  });
+
+  it('reloads a disposed graphic on the least used surface while borrowers stay behind', async () => {
+    for (let i = 0; i < 10; i++) raw(scope());
+    const owner = connect(layer(gainShader(1.3)));
+    await load(owner, 'realtime');
+    const original = picture(outputs(owner.shadowRoot!)[0]!).gpu;
+    const group = (n: number) => {
+      const root = scope(false);
+      return Array.from({ length: n }, () => raw(root));
+    };
+    const others = [...group(2), ...group(3), ...group(4)];
+    expect(page.live.length).toBe(14);
+    const borrowers = group(5);
+    expect(await owner.dispose()).toMatchObject({ statusCode: 200 });
+    const counts = new Map<DrawContext, number>();
+    for (const { output } of [...others, ...borrowers]) {
+      const gpu = picture(output).gpu;
+      counts.set(gpu, (counts.get(gpu) ?? 0) + 1);
+    }
+    const min = Math.min(...counts.values());
+    await load(owner, 'realtime');
+    const draw = picture(outputs(owner.shadowRoot!)[0]!);
+    expect(draw.gain).toBe(1.3);
+    expect(counts.get(draw.gpu), 'reload must select an existing minimum-load context').toBe(min);
+    if ((counts.get(original) ?? 0) > min) expect(draw.gpu === original).toBe(false);
+    for (const { renderer, output } of borrowers) {
+      renderer.render(350);
+      expect(picture(output).time).toBe(0.7);
+    }
+  });
+
+  async function sharedPlayback() {
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    expect(page.live.length).toBe(14);
+    const owner = await playing(
+      layer(shader, { bindings: [{ dataKey: 'gain', targetProperty: 'parameters.gain' }] }),
+    );
+    const root = owner.shadowRoot!;
+    const output = outputs(root)[0]!;
+    expect(picture(output).gpu.surface === output).toBe(false);
+    const neighbor = outputs(peer.shadowRoot!)[0]!;
+    const update = (gain: number) => owner.updateAction({ data: { gain }, skipAnimation: true });
+    return { root, output, update, peer, neighbor };
+  }
+
+  it('tolerates a one-shot shared loop draw error through the next wait and update', async () => {
+    const { root, output, update, peer, neighbor } = await sharedPlayback();
+    const reads = () => page.contexts.reduce((n, gpu) => n + gpu.gl.getError.mock.calls.length, 0);
+    const before = reads();
+    const previous = picture(output).serial;
+    page.drawErrorGain = 0.5;
+    page.drawError = 1282;
+    frame();
+    await turn();
+    expect(picture(output).serial).toBeGreaterThan(previous);
+    expect(page.drawError).toBe(0);
+    expect(reads()).toBe(before);
+    const retained = picture(neighbor);
+    expect(retained.gain).toBe(1.1);
+
+    await waitForShadersComplete(root);
+    expectNoError(root);
+    expect(await update(1.7)).toMatchObject({ statusCode: 200 });
+    expect(picture(output).gain).toBe(1.7);
+    expectNoError(root);
+    expect(picture(neighbor) === retained).toBe(true);
+    await waitForShadersComplete(peer.shadowRoot!);
+    expectNoError(peer.shadowRoot!);
+  });
+
+  it('reports a one-shot shared update draw error after the frame without affecting its neighbor', async () => {
+    const { output, update, peer, neighbor } = await sharedPlayback();
+    const previous = picture(output).serial;
+    frame();
+    // Let the frame finish before the update. No further loop frame runs before the answer.
+    await turn();
+    expect(picture(output).serial).toBeGreaterThan(previous);
+    const retained = picture(neighbor);
+    page.drawErrorGain = 1.7;
+    page.drawError = 1282;
+    const failed = await update(1.7);
+    expect(page.drawError, 'the changed draw must run before the answer').toBe(0);
+    expect(failed?.statusCode).toBe(550);
+    expect(failed?.statusMessage).toMatch(/1282/);
+    expect(picture(neighbor) === retained).toBe(true);
+    expect(await peer.updateAction({ data: {}, skipAnimation: true })).toMatchObject({
+      statusCode: 200,
+    });
+    expect(picture(neighbor).gain).toBe(1.1);
+    expectNoError(peer.shadowRoot!);
+  });
+
+  it.each(['persistent shared', 'transient direct'])(
+    'handles a %s error on the live update immediately after a frame',
+    async (kind) => {
+      const directOutput = kind === 'transient direct';
+      if (!directOutput) reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      if (!directOutput) expect(page.live.length).toBe(14);
+      const owner = await playing(
+        layer(shader, { bindings: [{ dataKey: 'gain', targetProperty: 'parameters.gain' }] }),
+      );
+      const root = owner.shadowRoot!;
+      const output = outputs(root)[0]!;
+      expect(picture(output).gpu.surface === output).toBe(directOutput);
+      frame();
+      const neighbor = outputs(peer.shadowRoot!)[0]!;
+      const retained = picture(neighbor);
+      const start = page.drawGains.length;
+      if (kind === 'persistent shared') page.failGain = 1.7;
+      else {
+        page.drawErrorGain = 1.7;
+        page.drawError = 1282;
+      }
+      const result = await owner.updateAction({ data: { gain: 1.7 }, skipAnimation: true });
+      const draws = page.drawGains.slice(start).filter((gain) => gain === 1.7).length;
+      expect(draws, 'the update must submit the changed gain before answering').toBeGreaterThan(0);
+      expect(page.drawError).toBe(0);
+      expect(picture(neighbor) === retained).toBe(true);
+      await waitForShadersComplete(peer.shadowRoot!);
+      expectNoError(peer.shadowRoot!);
+      if (kind === 'persistent shared') expect(page.faults).toBe(draws);
+      expect(result?.statusCode).toBe(550);
+      expect(result?.statusMessage).toMatch(/1282/);
+    },
+  );
+});
+
+type PausePoint = 'capture' | 'between passes' | 'second pass';
+
+// Isolate the public live/lost counters in each case. An orphaned stage on a
+// broken runtime must fail its own test without contaminating the next graphic.
+async function effectRuntime(point: PausePoint) {
+  vi.resetModules();
+  const [runtime, gl, fx, content, copy, paint] = await Promise.all([
+    import('./GraphicElement'),
+    import('./shaderRendering'),
+    import('./shaderEffectCompositing'),
+    import('./renderElement'),
+    import('./selfStyledCapture'),
+    import('./shaderPaintMask'),
+  ]);
+  mockMasks(paint);
+  const hold = holdOnce();
+  vi.spyOn(copy, 'selfStyledCapture').mockImplementation(() => async () => {
+    const pending = point === 'capture' ? hold.wait() : undefined;
+    if (pending) await pending;
+    return document.createElement('canvas');
+  });
+  if (point !== 'capture') {
+    // Delay only the public readiness result. Both effects use their real GL renderers.
+    const create = gl.createShaderRenderer;
+    vi.spyOn(gl, 'createShaderRenderer').mockImplementation((...args) => {
+      const renderer = create(...args);
+      if (!args[0].dataset.ografShaderEffectStage) return renderer;
+      return {
+        ...renderer,
+        ready: async () => {
+          await renderer.ready();
+          const pending = hold.wait();
+          if (pending) await pending;
+        },
+      };
+    });
+  }
+  const before = gl.shaderContextCounts();
+  const live = page.live.length;
+  const released = () => {
+    expect.soft(gl.shaderContextCounts()).toEqual(before);
+    expect.soft(page.live.length).toBe(live);
+  };
+  return { Runtime: runtime.GraphicElement, fx, content, hold, released };
+}
+
+describe('retiring effect stacks', () => {
+  it('releases the fill and its effect after the first offline load', async () => {
+    const { Runtime, content, released } = await effectRuntime('capture');
+    const graphic = connectUsing(Runtime, withEffect(fill));
+    await load(graphic, 'non-realtime');
+    await content.waitForElementContentReady(graphic.shadowRoot!);
+    expect(page.effectDraws).toBeGreaterThan(0);
+    expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+    await turn();
+    released();
+  });
+
+  const points: PausePoint[] = ['capture', 'between passes', 'second pass'];
+  it.each(points.flatMap((point) => ['switch', 'dispose'].map((action) => ({ point, action }))))(
+    'retires a pending $point on $action without leaking or hiding replacement content',
+    async ({ point, action }) => {
+      const { Runtime, fx, content, hold, released } = await effectRuntime(point);
+      const entry = withEffect(shader, point === 'capture' ? 1 : 2);
+      const graphic = connectUsing(Runtime, entry);
+      await load(graphic, 'realtime');
+      const host = shaderHost(graphic);
+      fx.removeShaderEffectStack(host);
+      outputs(host)[0]!.style.opacity = '0.65';
+      fx.applyShaderEffectStack(host, entry.effects, 0);
+      await content.waitForElementContentReady(host);
+      expect(outputs(host)[0]!.style.opacity).toBe('0');
+      // Count readiness calls in this frame, independently of earlier mounts.
+      hold.arm(point === 'second pass' ? 2 : 1);
+      frame();
+      await turn();
+      const started = hold.started;
+      const transition = action === 'switch' ? load(graphic, 'non-realtime') : graphic.dispose();
+      try {
+        await turn();
+      } finally {
+        hold.release();
+      }
+      const answer = await transition;
+      await turn();
+      expect(started, 'the old stack must be waiting before the transition').toBe(true);
+      if (action === 'switch') {
+        const current = shaderHost(graphic);
+        await content.waitForElementContentReady(current);
+        const effects = current.querySelectorAll<HTMLElement>('[data-ograf-shader-effect-output]');
+        expect(effects.length).toBe(1);
+        expect.soft(effects[0]!.style.display).toBe('block');
+        expect.soft(effects[0]!.style.opacity).not.toBe('0');
+        const replacement = outputs(current)[0]!;
+        expect.soft(replacement.style.opacity).toBe('0');
+        expectNoError(current);
+        fx.removeShaderEffectStack(current);
+        await turn();
+        expect.soft(replacement.style.opacity).toBe('0.65');
+        expect.soft(replacement.style.display).not.toBe('none');
+        expect(current.querySelector('[data-ograf-shader-effect-output]')).toBeNull();
+        expectNoError(current);
+        expect(await graphic.dispose()).toMatchObject({ statusCode: 200 });
+      } else expect(answer).toMatchObject({ statusCode: 200 });
+      await turn();
+      released();
+    },
+  );
+});
+
+describe('shared layer changes', () => {
+  it('draws a new layer on a healthy surface while its own graphic has a lost context', async () => {
+    const root = scope(false);
+    const first = mountedLayer(root);
+    const original = outputs(first)[0]!;
+    const lost = picture(original).gpu;
+    expect(lost.surface === original).toBe(false);
+    lost.lose();
+    try {
+      const added = mountedLayer(root);
+      const output = outputs(added)[0]!;
+      expect(lost.lost).toBe(true);
+      expect(output.picture, added.dataset.ografShaderError).toBeDefined();
+      expectNoError(added);
+      const draw = picture(output);
+      expect(draw.gpu === lost).toBe(false);
+      expect(draw.gpu.lost).toBe(false);
+      expect(draw.gain).toBe(0.4);
+      await waitForShadersComplete(added);
+    } finally {
+      lost.restore();
+    }
+  });
+
+  it('preserves the first error when the last sibling leaves after another graphic joins', async () => {
+    reserveForLoops();
+    const root = scope(false);
+    const first = raw(root);
+    const last = raw(root);
+    const shared = picture(first.output).gpu;
+    expect(page.live.length).toBe(14);
+    expect(picture(last.output).gpu === shared).toBe(true);
+    page.drawError = 1282;
+    first.renderer.render(200);
+    expect(page.drawError).toBe(0);
+    last.renderer.render(250);
+    expect(picture(last.output).time).toBe(0.5);
+    const borrower = raw(scope(false));
+    last.renderer.dispose();
+    await borrower.renderer.completeFrame();
+    expect(picture(borrower.output).gain).toBe(0.4);
+    await expect(first.renderer.completeFrame()).rejects.toThrow(/1282/);
+    expect(
+      picture(borrower.output).gpu === shared,
+      'the borrower must join the original context',
+    ).toBe(true);
+  });
+
+  it.each([
+    { layers: 2, peer: false },
+    { layers: 2, peer: true },
+    { layers: 3, peer: true },
+  ])(
+    'keeps $layers offline layers together across replacement, peer = $peer',
+    async ({ layers, peer }) => {
+      const root = scope(false);
+      const removed = mountedLayer(root);
+      const kept = Array.from({ length: layers - 1 }, () => mountedLayer(root));
+      const original = picture(outputs(removed)[0]!).gpu;
+      expect(page.live.length).toBe(1);
+      for (const host of kept) expect(picture(outputs(host)[0]!).gpu === original).toBe(true);
+      const neighbor = peer ? mountedLayer(scope(false)) : undefined;
+      const before = page.live.length;
+      expect(before).toBeLessThan(14);
+      disposeShader(removed);
+      removed.remove();
+      const added = mountedLayer(root);
+      expect(page.live.length).toBe(before);
+      expect(shaderContextCounts().live).toBe(before);
+      expect(picture(outputs(added)[0]!).gpu === original).toBe(true);
+      for (const host of [...kept, added]) {
+        renderShaderAtTime(host, 350);
+        expect(picture(outputs(host)[0]!).time).toBe(0.7);
+      }
+      await waitForShadersComplete(root);
+      if (neighbor) {
+        await waitForShadersComplete(neighbor);
+        expect(picture(outputs(neighbor)[0]!).gain).toBe(0.4);
+      }
+    },
+  );
+});
+
+describe('effect capture isolation', () => {
+  it('takes a playing effect picture without drawing another graphic’s pending update', async () => {
+    const captures: HTMLElement[] = [];
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+      captures.push(host);
+      return document.createElement('canvas');
+    });
+    const first = await playing(layer(gainShader(1.1)));
+    const entry = withEffect(shader);
+    const second = await playing(entry);
+    const firstHost = shaderHost(first);
+    const secondHost = shaderHost(second);
+    const output = outputs(firstHost)[0]!;
+    const initial = picture(output);
+    const draws = initial.gpu.gl.drawArrays;
+    expect(initial.gpu.surface === output).toBe(true);
+    const before = draws.mock.calls.length;
+    expect(updateShaderParameters(firstHost, gainShader(1.7))).toBe(true);
+    expect(draws.mock.calls.length).toBe(before);
+    expect(updateShaderParameters(secondHost, gainShader(1.3))).toBe(true);
+    captures.length = 0;
+    const effects = page.effectDraws;
+    applyShaderEffectStack(secondHost, entry.effects, 375);
+    await waitForShaderEffectStacksReady(secondHost);
+    expect(captures.includes(secondHost)).toBe(true);
+    expect(page.effectDraws).toBeGreaterThan(effects);
+    expect(draws.mock.calls.length).toBe(before);
+    expect(picture(output) === initial).toBe(true);
+    frame();
+    expect(picture(output).gain).toBe(1.7);
+    await waitForShaderEffectStacksReady(secondHost);
+  });
+
+  it.each(['success', 'failure'])(
+    'leaves the source visible after a removed effect capture ends in %s',
+    async (outcome) => {
+      // Isolate the counters if a retired stack allocates a stage after removal.
+      vi.resetModules();
+      const [gl, filters, fx, copy] = await Promise.all([
+        import('./shaderRendering'),
+        import('./effectCompositing'),
+        import('./shaderEffectCompositing'),
+        import('./selfStyledCapture'),
+      ]);
+      const hold = holdOnce();
+      let finished = false;
+      vi.spyOn(copy, 'selfStyledCapture').mockImplementation(() => async () => {
+        const pending = hold.wait();
+        if (pending) {
+          await pending;
+          finished = true;
+          if (outcome === 'failure') throw new Error('retired picture failed');
+        }
+        return document.createElement('canvas');
+      });
+      const host = container(scope(false));
+      gl.mountShader(host, shader, size);
+      cleanup.push(() => {
+        filters.disposeLayerEffects(host);
+        gl.disposeShader(host);
+      });
+      const source = outputs(host)[0]!;
+      source.style.opacity = '0.65';
+      const { effects } = withEffect(shader);
+      filters.applyLayerEffectsFilter(host, effects, 0);
+      await fx.waitForShaderEffectStacksReady(host);
+      expect(source.style.opacity).toBe('0');
+      hold.arm();
+      filters.applyLayerEffectsFilter(host, effects, 250);
+      try {
+        await turn();
+        expect(hold.started).toBe(true);
+        filters.applyLayerEffectsFilter(host, createLayerEffects(), 250);
+        expect(host.querySelector('[data-ograf-shader-effect-output]')).toBeNull();
+      } finally {
+        hold.release();
+      }
+      await turn();
+      expect(finished).toBe(true);
+      await fx.waitForShaderEffectStacksReady(host);
+      expect(outputs(host)[0] === source).toBe(true);
+      expect(source.style.opacity).toBe('0.65');
+      expect(source.style.display).not.toBe('none');
+      expect(host.querySelector('[data-ograf-shader-effect-output]')).toBeNull();
+      expect(host.dataset.ografEffectError).toBeUndefined();
+      expectNoError(host);
+    },
+  );
+});
+
+describe('pending shader draws', () => {
+  it.each(['draw', 'removal'])('forgets a queued canvas immediately after %s', async (action) => {
+    // This export is absent on the original base. Resolve it only when the case runs,
+    // alongside the renderer from the same module cache.
+    const modulePath = './pendingShaderDraws';
+    const gl = await import('./shaderRendering');
+    const { pendingShaderDraws }: { pendingShaderDraws: Map<HTMLCanvasElement, () => void> } =
+      await import(modulePath);
+    const root = scope();
+    const host = container(root);
+    gl.setShaderLoopProbe(root.host, () => true);
+    gl.mountShader(host, shader, size);
+    cleanup.push(() => gl.disposeShader(host));
+    const canvas = host.querySelector<HTMLCanvasElement>('[data-ograf-shader-canvas]')!;
+    const output = outputs(host)[0]!;
+    const initial = picture(output);
+    expect(pendingShaderDraws.size).toBe(0);
+    expect(gl.updateShaderParameters(host, gainShader(1.7))).toBe(true);
+    expect(picture(output) === initial).toBe(true);
+    expect(pendingShaderDraws.size).toBe(1);
+    expect(typeof pendingShaderDraws.get(canvas)).toBe('function');
+    if (action === 'draw') {
+      gl.renderShaderAtTime(host, 350);
+      expect(picture(output).gain).toBe(1.7);
+    } else {
+      gl.disposeShader(host);
+      host.remove();
+    }
+    expect(pendingShaderDraws.size).toBe(0);
   });
 });
