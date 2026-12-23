@@ -13,7 +13,11 @@ import {
   normalizeTextAnimation,
   type Element,
 } from '@ograf-editor/scene-model';
-import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
+import type {
+  CompiledGraphicDescriptor,
+  CompiledLayer,
+  CompiledTransitionLogicDescriptor,
+} from '@ograf-editor/ograf-types';
 import { frame, takeFrame, installPage, page, type Surface } from './__tests__/shaderPage';
 import * as sandbox from './logicFunctionSandbox';
 import * as shaderRendering from './shaderRendering';
@@ -46,6 +50,7 @@ import {
 
 installPage();
 const { GraphicElement } = await import('./GraphicElement');
+const { CoordinatedGraphicElement } = await import('./CoordinatedGraphicElement');
 type Graphic = InstanceType<typeof GraphicElement>;
 const symbol = Symbol.for('ograf-studio.directShaderContexts');
 const direct = () => (globalThis as unknown as Record<symbol, { count: number }>)[symbol]!.count;
@@ -94,30 +99,39 @@ function connect(...layers: CompiledLayer[]) {
 function connectUsing(Runtime: typeof GraphicElement, ...layers: CompiledLayer[]) {
   return connectConfigured(Runtime, [], ...layers);
 }
+function descriptor(
+  layers: CompiledLayer[],
+  functions: NonNullable<CompiledGraphicDescriptor['functions']>,
+): CompiledGraphicDescriptor {
+  return {
+    ...size,
+    frameRate: 10,
+    backgroundColor: 'transparent',
+    layers: layers.map((entry, index) => ({ ...entry, id: String(index) })),
+    keyframes: [
+      { id: 'start', frame: 0, role: 'start' },
+      { id: 'step', frame: 10, role: 'step' },
+      { id: 'end', frame: 30, role: 'end' },
+    ],
+    transitions: [],
+    startKeyframeId: 'start',
+    endKeyframeId: 'end',
+    stepKeyframeIds: ['step'],
+    stepCount: 1,
+    customActions: [],
+    functions,
+  };
+}
 function connectConfigured(
   Runtime: typeof GraphicElement,
   functions: NonNullable<CompiledGraphicDescriptor['functions']>,
   ...layers: CompiledLayer[]
 ) {
+  return mountDescriptor(Runtime, descriptor(layers, functions));
+}
+function mountDescriptor(Runtime: typeof GraphicElement, source: CompiledGraphicDescriptor) {
   class TestGraphic extends Runtime {
-    static descriptor: CompiledGraphicDescriptor = {
-      ...size,
-      frameRate: 10,
-      backgroundColor: 'transparent',
-      layers: layers.map((entry, index) => ({ ...entry, id: String(index) })),
-      keyframes: [
-        { id: 'start', frame: 0, role: 'start' },
-        { id: 'step', frame: 10, role: 'step' },
-        { id: 'end', frame: 30, role: 'end' },
-      ],
-      transitions: [],
-      startKeyframeId: 'start',
-      endKeyframeId: 'end',
-      stepKeyframeIds: ['step'],
-      stepCount: 1,
-      customActions: [],
-      functions,
-    };
+    static descriptor = source;
   }
   const graphic = new TestGraphic();
   cleanup.push(async () => {
@@ -3611,4 +3625,692 @@ describe('pending shader draws', () => {
     }
     expect(pendingShaderDraws.size).toBe(0);
   });
+});
+
+describe('coordinated playback and frame ownership', () => {
+  const gainLayer = layer(shader, {
+    bindings: [{ dataKey: 'gain', targetProperty: 'parameters.gain' }],
+  });
+  it.each(['reports a failed draw', 'does not replay a successful draw'])(
+    '%s when a content frame draws gain while a sibling mask waits',
+    async (outcome) => {
+      const fail = outcome === 'reports a failed draw';
+      reserveForLoops();
+      const peer = connect(layer());
+      await load(peer, 'realtime');
+      const hold = holdOnce();
+      hold.arm();
+      vi.mocked(masks.createShaderPaintMask).mockImplementation((_host, element) => ({
+        ready:
+          element.type === 'text' && element.content === 'NEW'
+            ? (hold.wait() ?? Promise.resolve())
+            : Promise.resolve(),
+        update: async () => document.createElement('canvas'),
+        textTint: () => null,
+        dispose() {},
+      }));
+      const owner = connect(
+        gainLayer,
+        layer(createTextElement({ content: 'OLD', fill: shader }), {
+          bindings: [{ dataKey: 'news', targetProperty: 'content' }],
+        }),
+      );
+      await load(owner, 'realtime');
+      expect(await owner.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+      const out = primary(owner);
+      expectSharedWhenFull(peer, owner);
+      if (fail) {
+        page.drawErrorGain = 1.7;
+        page.drawError = 1282;
+      }
+      const changedDraws = () => page.drawGains.filter((gain) => gain === 1.7).length;
+
+      const answer = owner.updateAction({ data: { gain: 1.7, news: 'NEW' }, skipAnimation: true });
+      try {
+        for (let i = 0; i < 8 && !hold.started; i++) await turn();
+        expect(hold.started).toBe(true);
+        expect(changedDraws()).toBe(0);
+        // This is the first frame after the data commit. The font wait is still pending.
+        frame();
+        await turn();
+        expect(page.drawError).toBe(0);
+        expect(picture(out).gain).toBe(1.7);
+        expect(changedDraws()).toBe(1);
+      } finally {
+        hold.release();
+      }
+      const response = await answer;
+      if (!fail) expect(changedDraws()).toBe(1);
+      expect(await peer.updateAction({ data: {}, skipAnimation: true })).toMatchObject({
+        statusCode: 200,
+      });
+      expect(response?.statusCode).toBe(fail ? 550 : 200);
+    },
+  );
+  // Coordinated templates live inside their own nested shadow roots.
+  function templateOutput(root: ParentNode): Surface | undefined {
+    const out = outputs(root)[0];
+    if (out) return out;
+    for (const child of root.children) {
+      const found = templateOutput(child.shadowRoot ?? child);
+      if (found) return found;
+    }
+  }
+  async function coordinated(entry: CompiledLayer, data: Record<string, unknown> = {}) {
+    playbackDocument();
+    Object.assign(document, { fonts: { ready: Promise.resolve() } });
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    reserveForLoops();
+    const peer = connect(gainLayer);
+    await load(peer, 'realtime');
+    const source: CompiledTransitionLogicDescriptor = {
+      version: 1,
+      id: 'news',
+      name: 'News',
+      ...size,
+      frameRate: 10,
+      definition: {
+        version: 6,
+        id: 'logic',
+        name: 'News',
+        defaultTransitionId: 'cut',
+        slots: [{ id: 'main', name: 'Main', order: 0, updateMode: 'in-place' }],
+        states: [{ id: 'title', name: 'Title', slotId: 'main', templateId: 'title' }],
+        transitions: [
+          {
+            id: 'cut',
+            name: 'Cut',
+            durationFrames: 10,
+            outgoingFrames: 10,
+            incomingStartFrame: 0,
+            incomingFrames: 10,
+            sharedFrames: 10,
+            easing: 'linear',
+          },
+        ],
+        routes: [],
+        sharedInstances: [],
+        initialSharedValues: [],
+      },
+      templates: [
+        {
+          id: 'title',
+          name: 'Title',
+          descriptor: { ...descriptor([entry], []), updateTransitionFrames: 4 },
+          dataDefaults: {},
+          sharedLayers: [],
+          sharedDataBindings: [],
+        },
+      ],
+      sharedInstances: [],
+    };
+    class Test extends CoordinatedGraphicElement {
+      static transitionDescriptor = source;
+    }
+    const g = new Test();
+    cleanup.push(async () => {
+      expect(await g.dispose()).toMatchObject({ statusCode: 200 });
+    });
+    const loaded = await g.load({
+      renderType: 'realtime',
+      data: { slots: { main: { stateId: 'title', data } } },
+      renderCharacteristics: { resolution: size, frameRate: 10 },
+    });
+    expect(loaded?.statusCode, loaded?.statusMessage).toBe(200);
+    function advance() {
+      now += 100;
+      frame();
+    }
+    function output() {
+      const out = templateOutput(g.shadowRoot!)!;
+      expect(out).toBeDefined();
+      if (page.live.length === 14)
+        expect(picture(out).gpu === picture(primary(peer)).gpu).toBe(true);
+      return out;
+    }
+    async function step(count = 1) {
+      for (let i = 0; i < count; i++) {
+        advance();
+        // Let the frame's readiness callbacks and any asynchronous uploads finish.
+        for (let j = 0; j < 3; j++) await turn();
+      }
+    }
+    // The original command may already have answered when its last frame fails.
+    async function checkRetainedError(data: Record<string, unknown> = { gain: 1.3 }) {
+      const next = await g.customAction({
+        id: 'transition.patch',
+        payload: { slotId: 'main', data },
+        skipAnimation: true,
+      });
+      expect(next).toMatchObject({
+        statusCode: 550,
+        statusMessage: expect.stringContaining('1282'),
+      });
+      expect(await peer.updateAction({ data: { gain: 1.1 }, skipAnimation: true })).toMatchObject({
+        statusCode: 200,
+      });
+    }
+    return { g, peer, advance, output, step, checkRetainedError };
+  }
+
+  function pointerFunctions(chain: boolean): NonNullable<CompiledGraphicDescriptor['functions']> {
+    const pointer: NonNullable<CompiledGraphicDescriptor['functions']>[number] = {
+      id: 'pointer',
+      name: 'Pointer',
+      version: 1,
+      type: 'javascript',
+      enabled: true,
+      pointer: true,
+      source:
+        '(ctx) => ctx.event.type==="tick" && ctx.pointer ? {data:{value:ctx.pointer.x/640},wakeAt:ctx.nowMs+16} : {wakeAt:ctx.nowMs+16}',
+      inputs: {},
+      outputs: { value: chain ? 'pos' : 'gain' },
+      actions: [],
+      emits: {},
+      media: {},
+      initialState: {},
+    };
+    return chain
+      ? [
+          pointer,
+          {
+            ...pointer,
+            id: 'remap',
+            name: 'Remap',
+            pointer: false,
+            inputs: { axis: 'pos' },
+            outputs: { value: 'gain' },
+            source: '(ctx) => ctx.event.type==="data"?{data:{value:ctx.event.changed.axis}}:{}',
+          },
+        ]
+      : [pointer];
+  }
+  it('keeps direct pointer ticks under an effect free of GL reads', async () => {
+    playbackDocument();
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const copy = vi.fn(async () => document.createElement('canvas'));
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => copy);
+    // Return each worker response on a later task. Keep real dispatch, binding, effect and frame queues.
+    vi.spyOn(sandbox, 'createLogicFunctionSandbox').mockImplementation(() => ({
+      ready: Promise.resolve(),
+      dispose() {},
+      async invoke(ctx) {
+        await turn();
+        if (ctx.event.type === 'tick' && ctx.pointer)
+          return { data: { value: ctx.pointer.x / size.width }, wakeAt: ctx.nowMs + 16 };
+        return 'pointer' in ctx ? { wakeAt: ctx.nowMs + 16 } : {};
+      },
+    }));
+    reserveForLoops();
+    const peer = connect(layer());
+    await load(peer, 'realtime');
+    const owner = connectConfigured(GraphicElement, pointerFunctions(false), boundEffect());
+    await load(owner, 'realtime');
+    expect(await owner.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    await turn();
+    const out = primary(owner);
+    expectSharedWhenFull(peer, owner);
+
+    const before = errorReads(),
+      capturesBefore = copy.mock.calls.length;
+    const seen = [];
+    for (const x of [0.2, 0.3, 0.4, 0.6, 0.7]) {
+      expect(owner.applySharedInput({ type: 'pointer-move', position: { x, y: 0.5 } })).toBe(true);
+      now += 25;
+      frame();
+      for (let i = 0; i < 5; i++) await turn();
+      seen.push(picture(out).gain);
+    }
+    expect(new Set(seen).size).toBeGreaterThanOrEqual(4);
+    expect(copy.mock.calls.length).toBeGreaterThan(capturesBefore);
+    expect(
+      errorReads() - before,
+      `gains ${seen.join(', ')}, ${copy.mock.calls.length - capturesBefore} captures`,
+    ).toBe(0);
+  });
+
+  const titleText = () =>
+    layer(createTextElement({ content: 'OLD', fill: shader }), {
+      bindings: [{ dataKey: 'news', targetProperty: 'content' }],
+    });
+
+  it.each(['shader draw', 'mask upload'])(
+    'reports a failed %s in a frame of coordinated Play',
+    async (kind) => {
+      const mask = kind === 'mask upload';
+      const { g, peer, output, advance } = await coordinated(
+        mask ? titleText() : layer(gainShader(1.7)),
+      );
+      let answered = false;
+      const play = g.playAction({ skipAnimation: false }).then((response) => {
+        answered = true;
+        return response;
+      });
+      await turn();
+      await turn();
+      const out = output();
+      expect(picture(out)).toMatchObject(mask ? { coverage: { text: 'OLD' } } : { gain: 1.7 });
+      expect(answered).toBe(false);
+      if (mask) page.failMaskFor = (out as unknown as HTMLCanvasElement).getRootNode();
+      else {
+        page.drawErrorGain = 1.7;
+        page.drawError = 1282;
+      }
+      advance();
+      await turn();
+      const consumed = mask ? !page.failMaskFor : !page.drawError;
+      for (let i = 0; i < 12 && !answered; i++) {
+        advance();
+        await turn();
+      }
+      expect(answered).toBe(true);
+      const result = await play;
+      expect(await peer.updateAction({ data: { gain: 1.1 }, skipAnimation: true })).toMatchObject({
+        statusCode: 200,
+      });
+      expect(consumed, 'the first advancing Play frame must hit the fault').toBe(true);
+      expect(result.statusCode, result.statusMessage).not.toBe(200);
+    },
+  );
+
+  it('retains a coordinated switch mask error for the next action', async () => {
+    const { g, output, advance, checkRetainedError } = await coordinated(titleText(), {
+      news: 'OLD',
+    });
+    expect(await g.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    await turn();
+    const out = output();
+    expect(picture(out).coverage).toMatchObject({ text: 'OLD' });
+    let answered = false;
+    let step = 0;
+    let changedAt = -1;
+    // Fail only the first upload of NEW. OLD keeps animating until the switch.
+    const gl = picture(out).gpu.gl;
+    const upload = gl.texImage2D.getMockImplementation()!;
+    gl.texImage2D.mockImplementation((...args) => {
+      const input = args.length === 6 ? args[5] : undefined;
+      if (input?.text === 'NEW' && input.maskOwner && changedAt < 0) {
+        changedAt = step;
+        page.failMaskFor = input.maskOwner;
+      }
+      return upload(...args);
+    });
+    const update = g
+      .updateAction({ data: { slots: { main: { data: { news: 'NEW' } } } }, skipAnimation: false })
+      .then((result) => {
+        answered = true;
+        return result;
+      });
+    await turn();
+    for (let i = 0; i < 12 && !answered; i++) {
+      step++;
+      advance();
+      await turn();
+    }
+    expect(answered).toBe(true);
+    const response = await update;
+
+    expect(changedAt, JSON.stringify({ step, response })).toBe(2);
+    expect(page.failMaskFor).toBeUndefined();
+    await checkRetainedError({ news: 'LATER' });
+  });
+
+  it.each(['operator', 'pointer'])(
+    'reports a failed merged Function draw with the %s input first',
+    async (first) => {
+      playbackDocument();
+      let now = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const functions = pointerFunctions(true);
+      const remap = functions[1]!;
+      remap.inputs = { axis: 'pos', offset: 'trim' };
+      remap.source =
+        'ctx => ctx.event.type==="data" ? {data:{value:ctx.data.axis+ctx.data.offset}} : {}';
+      const received: unknown[] = [];
+      let reply: (() => void) | undefined;
+      vi.spyOn(sandbox, 'createLogicFunctionSandbox').mockImplementation(() => ({
+        ready: Promise.resolve(),
+        dispose() {},
+        invoke(ctx) {
+          if (ctx.event.type === 'tick' && ctx.pointer) {
+            const value = ctx.pointer.x / size.width;
+            return new Promise((resolve) => {
+              reply = () => resolve({ data: { value } });
+            });
+          }
+          if (ctx.event.type === 'data') {
+            received.push(ctx.event.changed);
+            return Promise.resolve({
+              data: { value: Number(ctx.data.axis) + Number(ctx.data.offset) },
+            });
+          }
+          return Promise.resolve('pointer' in ctx ? { wakeAt: ctx.nowMs + 16 } : {});
+        },
+      }));
+      // Release the tick reply at the external data boundary. One microtask
+      // changes which input gets to the merger first, without delaying dispatch.
+      class Overlap extends GraphicElement {
+        protected override resolveExternalData(data: unknown, current: Record<string, unknown>) {
+          if (reply) {
+            if (first === 'pointer') reply();
+            else queueMicrotask(reply);
+          }
+          return super.resolveExternalData(data, current);
+        }
+      }
+      reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      const owner = connectConfigured(Overlap, functions, gainLayer);
+      await load(owner, 'realtime');
+      expect(await owner.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+      await turn();
+      expectSharedWhenFull(peer, owner);
+      expect(owner.applySharedInput({ type: 'pointer-move', position: { x: 0.7, y: 0.5 } })).toBe(
+        true,
+      );
+      now += 25;
+      frame();
+      await turn();
+      expect(reply).toBeDefined();
+      page.drawErrorGain = 1.7;
+      page.drawError = 1282;
+      const result = await owner.updateAction({ data: { trim: 1 }, skipAnimation: true });
+      expect(received).toEqual([{ axis: 0.7, offset: 1 }]);
+      const pending = page.drawError;
+      const gain = picture(primary(owner)).gain;
+      // A late frame can confirm the injected failure was reachable, but cannot fix the answer.
+      if (pending) {
+        now += 25;
+        frame();
+        await turn();
+        expect(page.drawError).toBe(0);
+        expect(picture(primary(owner)).gain).toBe(1.7);
+      }
+
+      expect(pending, JSON.stringify({ result, gain, received })).toBe(0);
+      expect(result?.statusCode).toBe(550);
+      await waitForShadersComplete(peer.shadowRoot!);
+    },
+  );
+
+  it('checks the gain command emitted by a pointer Function', async () => {
+    playbackDocument();
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const functions = pointerFunctions(true);
+    const [pointer, listener] = functions;
+    Object.assign(pointer!, {
+      outputs: {},
+      emits: { apply: 'setGain' },
+      source:
+        'ctx => ctx.event.type==="tick" && ctx.pointer ? {actions:[{name:"apply",payload:1.7}]} : {wakeAt:ctx.nowMs+16}',
+    });
+    Object.assign(listener!, {
+      inputs: {},
+      actions: ['setGain'],
+      source: 'ctx => ctx.event.type==="custom-action" ? {data:{value:ctx.event.payload}} : {}',
+    });
+    const commands: unknown[] = [];
+    vi.spyOn(sandbox, 'createLogicFunctionSandbox').mockImplementation(() => ({
+      ready: Promise.resolve(),
+      dispose() {},
+      async invoke(ctx) {
+        if (ctx.event.type === 'tick' && ctx.pointer)
+          return { actions: [{ name: 'apply', payload: 1.7 }] };
+        if (ctx.event.type === 'custom-action') {
+          commands.push(ctx.event.actionId);
+          return { data: { value: Number(ctx.event.payload) } };
+        }
+        return 'pointer' in ctx ? { wakeAt: ctx.nowMs + 16 } : {};
+      },
+    }));
+    reserveForLoops();
+    const peer = connect(layer());
+    await load(peer, 'realtime');
+    const compiled = descriptor([gainLayer], functions);
+    compiled.customActions = [{ id: 'setGain', name: 'Set gain', durationFrames: 0 }];
+    const owner = mountDescriptor(GraphicElement, compiled);
+    await load(owner, 'realtime');
+    expect(await owner.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    await turn();
+    expectSharedWhenFull(peer, owner);
+    page.drawErrorGain = 1.7;
+    page.drawError = 1282;
+    expect(owner.applySharedInput({ type: 'pointer-move', position: { x: 0.7, y: 0.5 } })).toBe(
+      true,
+    );
+    now += 25;
+    frame();
+    for (let i = 0; i < 5 && !commands.length; i++) await turn();
+    expect(commands).toEqual(['setGain']);
+    if (page.drawError) {
+      now += 25;
+      frame();
+      await turn();
+    }
+    expect(page.drawError).toBe(0);
+    await expect(waitForShadersComplete(owner.shadowRoot!)).rejects.toThrow(/1282/);
+    await waitForShadersComplete(peer.shadowRoot!);
+  });
+
+  it.each(['Play', 'Take'])(
+    'retains the settling draw error of an animated %s for the next action',
+    async (command) => {
+      const data = { gain: 0.7 };
+      const { g, output, step, checkRetainedError } = await coordinated(gainLayer, data);
+      const request =
+        command === 'Play'
+          ? g.playAction({ delta: 1 })
+          : g.customAction({
+              id: 'transition.take',
+              payload: { slotId: 'main', stateId: 'title', data },
+            });
+      let answered = false;
+      const completion = request.then((result) => {
+        answered = true;
+        return result;
+      });
+      for (let i = 0; i < 5; i++) await turn();
+      await step(9);
+      expect(answered).toBe(false);
+      expect(g.getPlayoutSnapshot().frame).toBe(9);
+      expect(picture(output()).gain).toBe(0.7);
+      page.drawErrorGain = 0.7;
+      page.drawError = 1282;
+      await step();
+      expect(page.drawError).toBe(0);
+      expect(g.getPlayoutSnapshot().frame).toBe(10);
+      await completion;
+      if (command === 'Play')
+        expect.soft(g.getPlayoutSnapshot().error ?? '', 'Play snapshot').toContain('1282');
+      await checkRetainedError();
+    },
+  );
+
+  it('retains a coordinated effect upload error at the gain switch for the next action', async () => {
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation(
+      (host) => async () =>
+        Object.assign(document.createElement('canvas'), {
+          sourceGain: outputs(host)[0]?.picture?.gain,
+        }),
+    );
+    const { g, output, step, checkRetainedError } = await coordinated(
+      {
+        ...boundEffect(),
+        updateTransition: { style: 'crossfade', durationFrames: 10, distance: 0 },
+      },
+      { gain: 0.7 },
+    );
+    expect(await g.playAction({ delta: 1, skipAnimation: true })).toMatchObject({
+      statusCode: 200,
+    });
+    const out = output();
+    // Only the effect canvas needs a Web Animation to hold its sampled crossfade pose.
+    const effect = out.getRootNode().querySelector('[data-ograf-shader-effect-output]')!;
+    Object.assign(effect, { animate: () => ({ cancel() {} }) });
+    const gl = picture(out).gpu.gl;
+    const upload = gl.texImage2D.getMockImplementation()!;
+    let failedAt: number | undefined;
+    gl.texImage2D.mockImplementation((...args) => {
+      if (failedAt === undefined && args.length === 6 && args[5]?.copiedFrom?.sourceGain === 1.7) {
+        failedAt = g.getPlayoutSnapshot().frame;
+        page.failUpload = 'effect';
+      }
+      return upload(...args);
+    });
+    let answered = false;
+    const update = g
+      .updateAction({ data: { slots: { main: { data: { gain: 1.7 } } } } })
+      .then((result) => {
+        answered = true;
+        return result;
+      });
+    for (let i = 0; i < 5; i++) await turn();
+    await step(4);
+    expect(answered).toBe(false);
+    expect(picture(out).gain).toBe(0.7);
+    expect(failedAt).toBeUndefined();
+    const uploads = page.effectUploads;
+    await step();
+    expect(picture(out).gain).toBe(1.7);
+    expect(page.effectUploads).toBeGreaterThan(uploads);
+    expect(failedAt).toBe(5);
+    expect(page.failUpload).toBeUndefined();
+    await step(5);
+    await update;
+    await checkRetainedError();
+  });
+
+  it.each([false, true])(
+    'checks the operator gain with a pointer data event still queued = %s',
+    async (overlap) => {
+      playbackDocument();
+      vi.spyOn(capture, 'selfStyledCapture').mockImplementation(
+        () => async () => document.createElement('canvas'),
+      );
+      let now = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const worker = holdOnce();
+      const mask = holdOnce();
+      worker.arm();
+      mask.arm();
+      const writes: string[] = [];
+      // Wait represents a second pointer worker still executing. Mix is already
+      // queued for the first pointer's output and reads its inputs only when called.
+      vi.spyOn(sandbox, 'createLogicFunctionSandbox').mockImplementation((_owner, options) => ({
+        ready: Promise.resolve(),
+        dispose() {},
+        async invoke(ctx) {
+          if (options.name === 'Mix') {
+            if (ctx.event.type !== 'data') return {};
+            const value = Number(ctx.data.level ?? ctx.data.axis);
+            writes.push(Object.keys(ctx.event.changed ?? {}).join(',') + '=' + value);
+            return { data: { output: value } };
+          }
+          if (ctx.event.type === 'tick' && ctx.pointer) {
+            if (options.name === 'Wait') {
+              await worker.wait();
+              return {};
+            }
+            return { data: { value: ctx.pointer.x / size.width } };
+          }
+          return { wakeAt: ctx.nowMs + 16 };
+        },
+      }));
+      vi.mocked(masks.createShaderPaintMask).mockImplementation((_host, element) => ({
+        ready:
+          element.type === 'text' && element.content === 'NEW'
+            ? (mask.wait() ?? Promise.resolve())
+            : Promise.resolve(),
+        update: async () => document.createElement('canvas'),
+        textTint: () => null,
+        dispose() {},
+      }));
+      reserveForLoops();
+      const peer = connect(layer());
+      await load(peer, 'realtime');
+      const pointer = pointerFunctions(true)[0]!;
+      pointer.source =
+        'ctx=>ctx.event.type==="tick"&&ctx.pointer?{data:{value:ctx.pointer.x/640}}:{wakeAt:ctx.nowMs+16}';
+      const owner = connectConfigured(
+        GraphicElement,
+        [
+          pointer,
+          {
+            ...pointer,
+            id: 'wait',
+            name: 'Wait',
+            source: 'ctx=>ctx.event.type==="tick"?{}:{wakeAt:ctx.nowMs+16}',
+            outputs: {},
+          },
+          {
+            ...pointer,
+            id: 'mix',
+            name: 'Mix',
+            pointer: false,
+            inputs: { axis: 'pos', level: 'manual' },
+            outputs: { output: 'gain' },
+            source: 'ctx=>ctx.event.type==="data"?{data:{output:ctx.data.level??ctx.data.axis}}:{}',
+          },
+        ],
+        boundEffect(),
+        titleText(),
+      );
+      await load(owner, 'realtime');
+      expect(await owner.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+      await turn();
+      const out = primary(owner);
+      expect(owner.applySharedInput({ type: 'pointer-move', position: { x: 0.25, y: 0.5 } })).toBe(
+        true,
+      );
+      now += 25;
+      frame();
+      for (let i = 0; i < 5; i++) await turn();
+      expect(worker.started).toBe(true);
+      expect(writes).toEqual([]);
+      expectSharedWhenFull(peer, owner);
+      if (!overlap) {
+        worker.release();
+        for (let i = 0; i < 6; i++) await turn();
+        now += 25;
+        frame();
+        for (let i = 0; i < 4; i++) await turn();
+        expect(writes).toEqual(['axis=0.25']);
+      }
+      // Keep the operator's action open while its new text waits for fonts.
+      // Arm before dispatch so the control and the queued case fail the same first draw.
+      page.drawErrorGain = 1.7;
+      page.drawError = 1282;
+      let faultAtResponse: number | undefined;
+      const update = owner
+        .updateAction({ data: { manual: 1.7, news: 'NEW' }, skipAnimation: true })
+        .then((result) => {
+          faultAtResponse = page.drawError;
+          return result;
+        });
+      try {
+        for (let i = 0; i < 12 && !mask.started; i++) await turn();
+        expect(mask.started).toBe(true);
+        if (overlap) expect(writes).toEqual([]);
+        worker.release();
+        for (let i = 0; i < 6; i++) await turn();
+        now += 25;
+        frame();
+        for (let i = 0; i < 4; i++) await turn();
+        expect(writes).toEqual([overlap ? 'axis=1.7' : 'axis=0.25', 'level=1.7']);
+        expect(page.drawError).toBe(0);
+        expect(picture(out).gain).toBe(1.7);
+      } finally {
+        worker.release();
+        mask.release();
+      }
+      const response = await update;
+      expect(faultAtResponse).toBe(0);
+      expect((await peer.updateAction({ data: {}, skipAnimation: true }))?.statusCode).toBe(200);
+      expect(response?.statusCode).toBe(550);
+      expect(response?.statusMessage).toContain('1282');
+    },
+  );
 });
