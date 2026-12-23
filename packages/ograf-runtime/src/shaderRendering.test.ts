@@ -22,6 +22,7 @@ import {
   disposeShader,
   waitForShadersComplete,
   shaderContextCounts,
+  markShaderLoopDrawn,
   setShaderLoopProbe,
   subscribeShaderContexts,
 } from './shaderRendering';
@@ -600,6 +601,66 @@ describe('WebGL shader lifecycle', () => {
       vi.useRealTimers();
     }
   });
+
+  it('sets iClock from the page clock in realtime, and from playback time otherwise', () => {
+    const now = vi.spyOn(performance, 'now');
+    const clockAt = (realtime: boolean, wallMs: number) => {
+      now.mockReturnValue(wallMs);
+      const { canvas, gl } = mockCanvas();
+      if (realtime)
+        Object.assign(canvas, {
+          getRootNode: () => ({
+            nodeType: 11,
+            host: {
+              hasAttribute: (name: string) =>
+                name === 'data-ograf-direct-shaders' || name === 'data-ograf-realtime-shaders',
+            },
+          }),
+        });
+      const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+      gl.uniform1f.mockClear();
+      renderer.render(2500);
+      renderer.dispose();
+      return gl.uniform1f.mock.calls
+        .filter((call) => (call[0] as { name: string }).name === 'iClock')
+        .map((call) => call[1] as number);
+    };
+    // Two captures of one frame at different moments are the same picture.
+    expect(clockAt(false, 1000)).toEqual([2.5]);
+    expect(clockAt(false, 987654)).toEqual([2.5]);
+    // A realtime graphic compares Function-supplied times with the page clock.
+    const realtimeA = clockAt(true, 1000)[0]!;
+    const realtimeB = clockAt(true, 6000)[0]!;
+    expect(realtimeA).not.toBeCloseTo(2.5, 3);
+    expect((realtimeB - realtimeA + 4096) % 4096).toBeCloseTo(5, 3);
+    now.mockRestore();
+  });
+
+  it('keeps the page clock for a realtime host that shares one context, such as a coordinated set', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const shared = mockCanvas();
+    const { canvas } = mockCanvas();
+    const context = { clearRect: vi.fn(), drawImage: vi.fn() };
+    Object.assign(canvas, {
+      getRootNode: () => ({
+        nodeType: 11,
+        host: { hasAttribute: (name: string) => name === 'data-ograf-realtime-shaders' },
+      }),
+      closest: () => null,
+      getContext: (kind: string) => (kind === '2d' ? context : null),
+    });
+    Object.assign(canvas.ownerDocument, { createElement: () => shared.canvas });
+    const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
+    expect(canvas.dataset.ografShaderBackend).toBe('canvas2d');
+    shared.gl.uniform1f.mockClear();
+    renderer.render(2500);
+    const [, clock] = shared.gl.uniform1f.mock.calls.find(
+      (call) => (call[0] as { name: string }).name === 'iClock',
+    )!;
+    expect(clock).not.toBeCloseTo(2.5, 3);
+    renderer.dispose();
+    now.mockRestore();
+  });
 });
 
 describe('shader alpha presentation', () => {
@@ -840,7 +901,7 @@ void mainImage(out vec4 color, in vec2 coord) {
     renderer.dispose();
   });
 
-  it('draws the updates of a realtime graphic once per frame, from the flush only while no animation tick runs', () => {
+  it('leaves the updates of a realtime graphic to a running content loop and draws every other update at once', async () => {
     const { canvas, gl } = mockCanvas();
     const frames: Array<() => void> = [];
     const host = { hasAttribute: (name: string) => name === 'data-ograf-direct-shaders' };
@@ -860,32 +921,33 @@ void mainImage(out vec4 color, in vec2 coord) {
       renderer.updateParameters({ ...parameterElement, parameters: { gain } });
     renderer.render(1000);
     let base = draws();
-    // A static shader: two updates in a frame are one draw in the next frame, and updates in the following
-    // frames each get their own draw (an update's flush must not suppress the next one).
+    // No content loop is running: every update draws at once.
     update(0.6);
     update(0.7);
-    expect(draws()).toBe(base);
-    expect(frames).toHaveLength(1);
-    frames.shift()!();
-    expect(draws()).toBe(base + 1);
-    update(0.8);
-    frames.shift()!();
     expect(draws()).toBe(base + 2);
-    // A running content loop draws the current parameters itself: the updates add no draw.
+    expect(frames).toHaveLength(0);
+    // The loop is running and has not drawn the coming frame: the updates wait for its tick.
     loopRunning = true;
-    renderer.tick(2000);
     base = draws();
+    update(0.8);
     update(0.9);
-    update(1.0);
-    frames.shift()!();
     expect(draws()).toBe(base);
-    // The loop stopped right after a tick: the next update still draws, whatever the clock says.
-    loopRunning = false;
-    renderer.tick(2100);
-    base = draws();
-    update(1.1);
+    renderer.tick(2000);
+    expect(draws()).toBe(base + 1);
     frames.shift()!();
     expect(draws()).toBe(base + 1);
+    // After the loop's draw in the same frame the loop cannot show an update in time: it draws at once.
+    markShaderLoopDrawn(host);
+    update(1.0);
+    expect(draws()).toBe(base + 2);
+    // Once that frame is over, updates wait for the loop again.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    update(1.1);
+    expect(draws()).toBe(base + 2);
+    // The loop stopped before it drew them: the flush does.
+    loopRunning = false;
+    frames.shift()!();
+    expect(draws()).toBe(base + 3);
     renderer.dispose();
   });
 
@@ -933,10 +995,10 @@ void mainImage(out vec4 color, in vec2 coord) {
       const canvas = output(scope);
       return { canvas, renderer: createShaderRenderer(canvas, element, { width: 16, height: 16 }) };
     };
-    // Eight in the first graphic and four in the second use the page's twelve direct contexts.
+    // Eight in the first graphic and two in the second use the page's ten direct contexts.
     const direct = [
       ...Array.from({ length: 8 }, () => create(scopes[0]!)),
-      ...Array.from({ length: 4 }, () => create(scopes[1]!)),
+      ...Array.from({ length: 2 }, () => create(scopes[1]!)),
     ];
     for (const { canvas } of direct) expect(canvas.dataset.ografShaderBackend).toBe('webgl2');
     // The second graphic is under its own cap of eight, but the page has none left.
@@ -946,117 +1008,48 @@ void mainImage(out vec4 color, in vec2 coord) {
     direct[0]!.renderer.dispose();
     const reused = create(scopes[1]!);
     expect(reused.canvas.dataset.ografShaderBackend).toBe('webgl2');
-    for (const { renderer } of [...direct.slice(1), overflow, reused]) renderer.dispose();
+    // Each exported graphic carries its own copy of the runtime; they all count on the page.
+    const budget = (globalThis as unknown as Record<symbol, { count: number }>)[
+      Symbol.for('ograf-studio.directShaderContexts')
+    ]!;
+    expect(budget.count).toBe(10);
+    // An effect pass is copied through Canvas2D anyway and never takes a direct context.
+    direct[1]!.renderer.dispose();
+    const effectCanvas = output(scopes[1]!);
+    const effect = createShaderRenderer(
+      effectCanvas,
+      element,
+      { width: 16, height: 16 },
+      () => {},
+      false,
+      { blendMode: 'normal', blendOpacity: 1 },
+    );
+    expect(effectCanvas.dataset.ografShaderBackend).toBe('canvas2d');
+    expect(budget.count).toBe(9);
+    for (const { renderer } of [...direct.slice(2), overflow, reused]) renderer.dispose();
+    effect.dispose();
+    expect(budget.count).toBe(0);
   });
 
-  it('counts direct contexts across every copy of the runtime on the page', async () => {
-    const attribute = (name: string) => name === 'data-ograf-direct-shaders';
-    const page = {};
-    const shared = mockCanvas();
-    const scopes = Array.from({ length: 2 }, () => ({
-      nodeType: 11,
-      host: { hasAttribute: attribute },
-    }));
-    const output = (scope: object) => {
-      const direct = mockCanvas();
-      const canvas = direct.canvas;
-      Object.assign(canvas, {
-        getRootNode: () => scope,
-        closest: () => null,
-        getContext: (kind: string) =>
-          kind === '2d'
-            ? { clearRect: vi.fn(), drawImage: vi.fn() }
-            : kind === 'webgl2'
-              ? direct.gl
-              : null,
-      });
-      Object.assign(canvas.ownerDocument, {
-        defaultView: page,
-        createElement: () => shared.canvas,
-      });
-      return canvas;
-    };
-    // Two exported graphics each bundle their own module instance; both draw in one page.
-    const copyA = await import('./shaderRendering');
-    vi.resetModules();
-    const copyB = await import('./shaderRendering');
-    expect(copyB).not.toBe(copyA);
-    const renderers: Array<{ dispose(): void }> = [];
-    const canvases = [];
-    for (let n = 0; n < 6; n++) {
-      const canvas = output(scopes[0]!);
-      renderers.push(copyA.createShaderRenderer(canvas, element, { width: 16, height: 16 }));
-      canvases.push(canvas);
-    }
-    for (let n = 0; n < 6; n++) {
-      const canvas = output(scopes[1]!);
-      renderers.push(copyB.createShaderRenderer(canvas, element, { width: 16, height: 16 }));
-      canvases.push(canvas);
-    }
-    const next = output(scopes[1]!);
-    renderers.push(copyB.createShaderRenderer(next, element, { width: 16, height: 16 }));
-    expect(canvases.every((canvas) => canvas.dataset.ografShaderBackend === 'webgl2')).toBe(true);
-    expect(next.dataset.ografShaderBackend).toBe('canvas2d');
-    for (const renderer of renderers) renderer.dispose();
-  });
-  it('sets iClock from the page clock in realtime, and from playback time otherwise', () => {
-    const now = vi.spyOn(performance, 'now');
-    const clockAt = (realtime: boolean, wallMs: number) => {
-      now.mockReturnValue(wallMs);
-      const { canvas, gl } = mockCanvas();
-      if (realtime)
-        Object.assign(canvas, {
-          getRootNode: () => ({
-            nodeType: 11,
-            host: {
-              hasAttribute: (name: string) =>
-                name === 'data-ograf-direct-shaders' || name === 'data-ograf-realtime-shaders',
-            },
-          }),
-        });
-      const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
-      gl.uniform1f.mockClear();
-      renderer.render(2500);
-      renderer.dispose();
-      return gl.uniform1f.mock.calls
-        .filter((call) => (call[0] as { name: string }).name === 'iClock')
-        .map((call) => call[1] as number);
-    };
-    // Two captures of one frame at different moments are the same picture.
-    expect(clockAt(false, 1000)).toEqual([2.5]);
-    expect(clockAt(false, 987654)).toEqual([2.5]);
-    // A realtime graphic compares Function-supplied times with the page clock.
-    const realtimeA = clockAt(true, 1000)[0]!;
-    const realtimeB = clockAt(true, 6000)[0]!;
-    expect(realtimeA).not.toBeCloseTo(2.5, 3);
-    expect((realtimeB - realtimeA + 4096) % 4096).toBeCloseTo(5, 3);
-    now.mockRestore();
-  });
-
-  it('keeps the page clock for a realtime host that shares one context, such as a coordinated set', () => {
-    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
-    const shared = mockCanvas();
+  it('mounts a layer again on the shared context when its graphic is no longer realtime', () => {
     const { canvas } = mockCanvas();
-    const context = { clearRect: vi.fn(), drawImage: vi.fn() };
-    Object.assign(canvas, {
-      getRootNode: () => ({
-        nodeType: 11,
-        host: { hasAttribute: (name: string) => name === 'data-ograf-realtime-shaders' },
-      }),
-      closest: () => null,
-      getContext: (kind: string) => (kind === '2d' ? context : null),
-    });
-    Object.assign(canvas.ownerDocument, { createElement: () => shared.canvas });
-    const renderer = createShaderRenderer(canvas, element, { width: 16, height: 16 });
-    expect(canvas.dataset.ografShaderBackend).toBe('canvas2d');
-    shared.gl.uniform1f.mockClear();
-    renderer.render(2500);
-    const [, clock] = shared.gl.uniform1f.mock.calls.find(
-      (call) => (call[0] as { name: string }).name === 'iClock',
-    )!;
-    expect(clock).not.toBeCloseTo(2.5, 3);
-    renderer.dispose();
-    now.mockRestore();
+    const host = mockHost(canvas);
+    const attributes = new Set(['data-ograf-direct-shaders']);
+    const root = { nodeType: 11, host: { hasAttribute: (name: string) => attributes.has(name) } };
+    Object.assign(canvas, { getRootNode: () => root });
+    Object.assign(host, { getRootNode: () => root });
+    // Mounted while the graphic is realtime by default, so on a direct context.
+    mountShader(host, parameterElement, { width: 640, height: 360 });
+    expect(canvas.dataset.ografShaderBackend).toBe('webgl2');
+    expect(updateShaderParameters(host, { ...parameterElement, parameters: { gain: 1 } })).toBe(
+      true,
+    );
+    // load('non-realtime') clears the mode: the next content update asks for a remount.
+    attributes.clear();
+    expect(updateShaderParameters(host, { ...parameterElement, parameters: { gain: 1 } })).toBe(
+      false,
+    );
+    disposeShader(host);
   });
   it('rejects wrong parameter types atomically and allows a later valid update', () => {
     const { canvas, gl } = mockCanvas();

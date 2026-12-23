@@ -196,7 +196,7 @@ import {
   linkExistingComponentLayers,
   findAssetConsumers,
   refreshComponentDependencies,
-  resizeConstrainedLayer,
+  resizeConstrainedLayers,
   sortLayerKeyframes,
   sortLayerPropertyKeyframes,
   type AnimatableLayerProperty,
@@ -774,8 +774,7 @@ function bakeResponsiveResize(
   newSize: { width: number; height: number },
 ): void {
   const oldSize = { width: composition.width, height: composition.height };
-  if (oldSize.width === newSize.width && oldSize.height === newSize.height) return;
-  for (const layer of composition.layers) resizeConstrainedLayer(layer, oldSize, newSize);
+  resizeConstrainedLayers(composition, oldSize, newSize);
 }
 
 function authorPaint(project: Project, paint: MediaPaint, previous?: unknown) {

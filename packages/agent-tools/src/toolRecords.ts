@@ -35,15 +35,13 @@ import {
   renderCompositionFrameSvg,
   type AuthoringOperation,
 } from '@ograf-editor/authoring-core';
+import { certifyProjectArtifacts, mainComposition } from './certifyProjectArtifacts';
 import {
   assembleManifest,
   compileDescriptor,
-  buildExportArtifactsWithRuntime,
   buildOfflinePreviewHtml,
   resolveExportFonts,
   getExportProfile,
-  validatePackageLayout,
-  withExportThumbnail,
   type ExportProfileMode,
   type ExportArtifacts,
 } from '@ograf-editor/codegen';
@@ -692,13 +690,6 @@ function dataUriBase64(dataUri: string): string {
   return dataUri.slice(separator + 1);
 }
 
-function mainComposition(project: Project): Composition {
-  const composition = project.compositions.find((item) => item.id === project.mainCompositionId);
-  if (!composition)
-    throw new Error('mainCompositionId does not reference an existing composition.');
-  return composition;
-}
-
 let runtimeSourcePromise: Promise<string> | null = null;
 function runtimeSource(): Promise<string> {
   const embeddedRuntime = (globalThis as { __OGRAF_STANDALONE_RUNTIME__?: string })
@@ -784,33 +775,25 @@ async function certifiedArtifacts(
   // Only an explicit export may download a missing face. Keep validation local.
   const composition = mainComposition(project);
   const fontWarnings = includeThumbnail ? await resolveExportFonts([composition]) : [];
-  let artifacts = buildExportArtifactsWithRuntime(
+  const { artifacts, certification } = await certifyProjectArtifacts(
     project,
-    composition,
     await runtimeSource(),
+    bridge,
     profileId ? getExportProfile(profileId) : undefined,
+    includeThumbnail
+      ? async () => {
+          const thumbnail = await bridge.capture({
+            target: 'composition',
+            project: thumbnailRenderProject(project),
+            compositionId: project.mainCompositionId,
+            frame: projectThumbnailFrame(project),
+            maxDimension: THUMBNAIL_MAX_DIMENSION,
+            matte: 'transparent',
+          });
+          return thumbnail.data;
+        }
+      : undefined,
   );
-  const staticErrors = [...artifacts.errors, ...validatePackageLayout(artifacts)];
-  if (staticErrors.length > 0) {
-    throw new Error(`OGraf certification failed:\n${staticErrors.join('\n')}`);
-  }
-  if (includeThumbnail) {
-    const thumbnail = await bridge.capture({
-      target: 'composition',
-      project: thumbnailRenderProject(project),
-      compositionId: project.mainCompositionId,
-      frame: projectThumbnailFrame(project),
-      maxDimension: THUMBNAIL_MAX_DIMENSION,
-      matte: 'transparent',
-    });
-    artifacts = withExportThumbnail(artifacts, project, thumbnail.data);
-    const errors = [...artifacts.errors, ...validatePackageLayout(artifacts)];
-    if (errors.length) throw new Error(`OGraf certification failed:\n${errors.join('\n')}`);
-  }
-  const certification = await bridge.certify(artifacts);
-  if (!certification.valid) {
-    throw new Error(`OGraf certification failed:\n${certification.errors.join('\n')}`);
-  }
   return {
     artifacts,
     certification,
@@ -1051,6 +1034,12 @@ function defaultStripFrames(composition: Composition): number[] {
     }
   }
   return [...new Set(frames)].sort((a, b) => a - b).slice(0, 12);
+}
+
+function staticCaptureWarning(composition: Composition): string | undefined {
+  return composition.functions?.some((fn) => fn.enabled)
+    ? 'Static capture skips enabled Functions. For a running replay, use ograf_capture with replayMs instead of frame.'
+    : undefined;
 }
 
 function firstStepFrame(composition: Composition): number {
@@ -2355,7 +2344,7 @@ export function createOGrafToolRecords(
             contract:
               'The reusable browser module mounts a hosted, extracted OGraf package by manifest URL; it does not open .ogs sources, extract ZIPs or require Studio at playback. Use mountOGrafGraphic, then its play/next/stop/update/action/dispose methods. A coordinated export is one OGraf graphic; discover lane commands from its declared customActions and schema. Same-origin manifest/main is the default; cross-origin loading is explicit and needs CORS. Packages execute JavaScript and must be trusted or hosted in a separately isolated origin; this module is not a sandbox. Browser WebGL, media permissions and external-data policy still apply. This is a website integration module, not an MCP playback tool.',
             offlinePreview:
-              'Standalone HTML is a separate export for single templates and coordinated sets. Choose Standalone HTML in Studio or an .html path in MCP. Open the file directly in a browser; it embeds the certified graphic, manifest, assets and authoring prompt metadata. OGraf ZIP is a separate package. Playout controls dock beside the fitted graphic; off-air edits stage until Take. Preview settings include local backgrounds and EBU R95 guides. Browser permissions, WebGL, audio and external live feeds can limit offline operation. Test the HTML in the target browser.',
+              'Standalone HTML is a separate export for single templates and coordinated sets. Choose Standalone HTML in Studio or an .html path in MCP. Open the file directly in a browser. It embeds the certified graphic, manifest, assets and authoring prompt metadata. OGraf ZIP is a separate package. Playout controls dock beside the fitted graphic. Coordinated sets use per-lane Take and Out plus Clear All. Off-air edits stage until Take. Step buttons and arrow shortcuts apply only to single templates. Preview settings include local backgrounds and EBU R95 guides. Browser permissions, WebGL, audio and external live feeds can limit offline operation. Test the HTML in the target browser.',
           },
           transitionLogic: {
             definitionVersion: TRANSITION_LOGIC_VERSION,
@@ -3449,7 +3438,7 @@ export function createOGrafToolRecords(
             transport:
               'An opaque-origin trusted supervisor owns the fresh user workers and communicates with the parent over a private MessagePort; the iframe is bootstrap-only. The frame transfers its private ports to its actual owner window, authenticated by frame identity and token, so detached previews do not depend on the calling JavaScript realm. The user worker never receives those ports. The supervisor terminates each child before forwarding a completion, including any queued async work. A delayed parent deadline check can retrieve the retained verified completion without executing source again, or terminates an unfinished invocation; it does not increase the user-code budget. Disposal terminates active and idle children before acknowledgment. Startup and completion-delivery checks are separately bounded.',
             windowVerification:
-              'Test standalone realtime Functions in embedded, fullscreen and detached Preview & Export, including initial load in a detached window, detach/dock-back and reopen. Verify custom actions, input, state preservation, blur, Out and cleanup in the current output document. Verify audio separately: clocks advance, mute/gain and pause/resume work, and Out releases players even when they were created in another window or adopted back. Loaded/unmuted audio alone does not prove playback. A supervisor connection failure is a runtime startup fault, not a template calculation timeout; do not repair it by weakening origin checks, raising execution limits or rewriting game state.',
+              'Test real-time Functions in embedded, fullscreen and detached Preview & Export, including initial load in a detached window, detach/dock-back and reopen. Verify custom actions, input, state preservation, blur, Out and cleanup in the current output document. Verify audio separately: clocks advance, mute/gain and pause/resume work, and Out releases players even when they were created in another window or adopted back. Loaded/unmuted audio alone does not prove playback. A supervisor connection failure is a runtime startup fault, not a template calculation timeout; do not repair it by weakening origin checks, raising execution limits or rewriting game state.',
             windowClose:
               'Closing a detached output window synchronously invalidates its pending Function work and pauses owned audio before disposing sandboxes. Returning the pane recreates the runtime from committed state through blur; explicit resume is required. Test this separately from Dock back. Owner shutdown must not become a permanent source failure, and genuine source failures must not be cleared.',
             pointer:
@@ -3461,7 +3450,7 @@ export function createOGrafToolRecords(
             limits:
               'At most8 functions; unique IDs/names; source128KiB UTF8; initialState256KiB finite JSON; safe identifier aliases exclude __proto__/constructor/prototype; timeout16..1000ms (default250). Configuration validation never executes source; runtime reports parse/execution/time-limit errors.',
             export:
-              'Version1 supports standalone realtime only. set_logic_functions sets supportsRealTime:true/supportsNonRealTime:false. Coordinated and non-realtime export reject Functions explicitly instead of omitting behavior.',
+              'Functions require real-time playback. set_logic_functions sets supportsRealTime:true/supportsNonRealTime:false. In a coordinated set, target the active member with template.action {slotId, actionId, data?}. Use transition.patch for in-place input changes. Each Take after Out or Clear starts fresh. Dual and non-real-time exports reject Functions. Coordinated sets still reject Media Cues.',
           },
           mapSlots: {
             operations: ['add_map_slot', 'update_map_slot', 'remove_map_slot'],
@@ -4548,11 +4537,12 @@ export function createOGrafToolRecords(
     async ({ sessionId, compositionId, frame }) => {
       const snapshot = workspace.get(sessionId).snapshot();
       const rendered = renderCompositionFrameSvg(snapshot.project, compositionId, frame);
+      const warning = staticCaptureWarning(rendered.composition);
       return {
         content: [
           {
             type: 'text' as const,
-            text: `Rendered ${rendered.composition.name}, frame ${rendered.frame}, revision ${snapshot.revision}.`,
+            text: `Rendered ${rendered.composition.name}, frame ${rendered.frame}, revision ${snapshot.revision}.${warning ? '\n' + warning : ''}`,
           },
           {
             type: 'image' as const,
@@ -4568,6 +4558,7 @@ export function createOGrafToolRecords(
           width: rendered.composition.width,
           height: rendered.composition.height,
           svg: rendered.svg,
+          ...(warning ? { warnings: [warning] } : {}),
         },
       };
     },
@@ -4578,11 +4569,12 @@ export function createOGrafToolRecords(
     {
       title: 'Capture browser-rendered OGraf PNG',
       description:
-        'PNG; first Step default. Matte/dataOverrides: composition only. reference: workspace PNG/JPEG/WebP to compare with; returns difference scores and a difference picture. URL 5 min; base64 opt-in. Not certification.',
+        'Static PNG at first Step by default, skips Functions. replayMs (0–10000) instead of frame runs isolated real-time playback from Take In, including Functions. Matte/dataOverrides: composition only. reference: workspace PNG/JPEG/WebP for comparison. URL 5 min, base64 opt-in.',
       inputSchema: {
         sessionId: z.string().default('editor'),
         target: z.enum(['composition', 'viewport']).default('composition'),
         frame: z.number().int().nonnegative().optional(),
+        replayMs: z.number().int().min(0).max(10_000).optional(),
         compositionId: z.string().optional(),
         maxDimension: z.number().int().min(64).max(4096).default(900),
         matte: captureMatteSchema,
@@ -4596,6 +4588,7 @@ export function createOGrafToolRecords(
       sessionId,
       target,
       frame,
+      replayMs,
       compositionId,
       maxDimension,
       matte,
@@ -4603,6 +4596,9 @@ export function createOGrafToolRecords(
       reference,
       enableBase64Response,
     }) => {
+      if (replayMs !== undefined && (target !== 'composition' || frame !== undefined)) {
+        throw new Error('Use replayMs only for target=composition and omit frame.');
+      }
       if (target === 'viewport' && sessionId !== 'editor') {
         throw new Error('target=viewport is available only for sessionId=editor.');
       }
@@ -4632,18 +4628,27 @@ export function createOGrafToolRecords(
         project: snapshot.project,
         compositionId: composition.id,
         frame: resolvedFrame,
+        ...(replayMs !== undefined ? { replayMs } : {}),
         maxDimension,
         matte,
         ...(dataOverrides ? { dataOverrides } : {}),
         ...(referencePicture ? { reference: referencePicture } : {}),
       });
+      if (replayMs !== undefined && capture.replayMs !== replayMs) {
+        throw new Error('This editor did not confirm real-time capture. Update Studio and retry.');
+      }
+      const warning =
+        replayMs === undefined && target === 'composition'
+          ? staticCaptureWarning(composition)
+          : undefined;
       const { data, ...metadata } = capture;
       const structuredContent = {
         sessionId,
         revision: snapshot.revision,
         target,
         compositionId: composition.id,
-        ...(target === 'composition' ? { frame: resolvedFrame } : {}),
+        ...(target === 'composition' && replayMs === undefined ? { frame: resolvedFrame } : {}),
+        ...(warning ? { warnings: [warning] } : {}),
         ...metadata,
         fetchCommand: `curl --fail --output ograf-capture.png "${capture.url}"`,
       };
@@ -4655,6 +4660,7 @@ export function createOGrafToolRecords(
           text: `PNG capture ready (${capture.width}×${capture.height}, natural ${capture.originalWidth}×${capture.originalHeight}). Fetch within five minutes: ${capture.url}\n${structuredContent.fetchCommand}`,
         },
       ];
+      if (warning) content.push({ type: 'text', text: warning });
       if (capture.comparison) {
         const { meanDifference, differingFraction, url } = capture.comparison;
         content.push({
@@ -4721,10 +4727,12 @@ export function createOGrafToolRecords(
         matte,
       });
       const { data, ...metadata } = strip;
+      const warning = staticCaptureWarning(composition);
       const structuredContent = {
         sessionId,
         revision: snapshot.revision,
         compositionId: composition.id,
+        ...(warning ? { warnings: [warning] } : {}),
         ...metadata,
         fetchCommand: `curl --fail --output ograf-strip.png "${strip.url}"`,
       };
@@ -4736,6 +4744,7 @@ export function createOGrafToolRecords(
           text: `PNG frame strip ready (${strip.frames.join(', ')}; ${strip.width}×${strip.height}). Fetch within five minutes: ${strip.url}\n${structuredContent.fetchCommand}`,
         },
       ];
+      if (warning) content.push({ type: 'text', text: warning });
       if (enableBase64Response) content.push({ type: 'image', data, mimeType: 'image/png' });
       return { content, structuredContent };
     },
@@ -5876,16 +5885,11 @@ export function createOGrafToolRecords(
         project.thumbnailFrame = thumbnailFrame;
       }
       const frame = projectThumbnailFrame(project);
-      const artifacts = buildExportArtifactsWithRuntime(
+      const { certification } = await certifyProjectArtifacts(
         project,
-        mainComposition(project),
         await runtimeSource(),
+        bridge,
       );
-      const errors = [...artifacts.errors, ...validatePackageLayout(artifacts)];
-      if (errors.length) throw new Error(`OGraf certification failed:\n${errors.join('\n')}`);
-      const certification = await bridge.certify(artifacts);
-      if (!certification.valid)
-        throw new Error(`OGraf certification failed:\n${certification.errors.join('\n')}`);
       const thumbnail = await bridge.capture({
         target: 'composition',
         project: thumbnailRenderProject(project),

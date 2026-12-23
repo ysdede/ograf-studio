@@ -31,10 +31,17 @@ const runtime = vi.hoisted(() => {
     deterministic: vi.fn(),
     pattern: vi.fn(),
     presentation: vi.fn(),
+    placeText: vi.fn<typeof import('@ograf-editor/ograf-runtime').applyCompiledTextPaths>(),
   };
 });
+vi.mock('@ograf-editor/ograf-runtime/src/textPathRendering', async (original) => ({
+  ...(await original<typeof import('@ograf-editor/ograf-runtime/src/textPathRendering')>()),
+  applyCompiledTextPaths: runtime.placeText,
+}));
 vi.mock('@ograf-editor/ograf-runtime', async (original) => ({
   ...(await original<typeof import('@ograf-editor/ograf-runtime')>()),
+  renderElementContent: vi.fn(),
+  disposeElementContent: vi.fn(),
   applyAnimatedPaint: runtime.paint,
   renderAnimatedElementAtTime: runtime.time,
   waitForElementContentReady: runtime.ready,
@@ -49,6 +56,7 @@ import {
   expandRuntimeCollections,
 } from '@ograf-editor/ograf-runtime';
 import {
+  mountCompositionFrames,
   renderCaptureElementFrame,
   resolveCaptureElement,
   settleCaptureContent,
@@ -57,6 +65,7 @@ import {
 } from './agentCapture';
 import { captureAgentPng, inferResolvedFamily, rasterize } from './agentCapture';
 import { acquireProjectFonts } from './projectFonts';
+import * as liveCapture from './liveElementCapture';
 const capture = vi.hoisted(() => ({
   draw: vi.fn(),
   drawer: vi.fn(),
@@ -340,6 +349,94 @@ describe('capture frame geometry', () => {
   });
 });
 
+describe('path text in PNG and WebM frame capture', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    runtime.placeText.mockReset();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it.each(['painted', 'copied'])(
+    'lays out bound glyphs after mount for every %s frame',
+    async (mode) => {
+      let mounted = false;
+      const owner = {
+        fonts: { ready: Promise.resolve() },
+        body: {
+          appendChild: () => {
+            mounted = true;
+          },
+        },
+        createElement: () => ({
+          get isConnected() {
+            return mounted;
+          },
+          ownerDocument: owner,
+          style: {},
+          dataset: {},
+          appendChild: vi.fn(),
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          remove: vi.fn(),
+        }),
+      };
+      vi.stubGlobal('document', owner);
+      vi.stubGlobal('window', { setTimeout: vi.fn() });
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => callback(0));
+      vi.stubGlobal('createImageBitmap', async () => ({}));
+      const observed: (number | 'draw')[] = [];
+      const draw = async () => {
+        observed.push('draw');
+        return { width: 1, height: 1, close: vi.fn() };
+      };
+      capture.usedFontFaceCss.mockResolvedValue('');
+      capture.drawer.mockReturnValue(draw);
+      vi.spyOn(liveCapture, 'createLiveElementCapture').mockReturnValue(
+        mode === 'painted'
+          ? {
+              host: owner.createElement() as unknown as HTMLElement,
+              adopt: owner.body.appendChild,
+              pictureOf: draw,
+              dispose: vi.fn(),
+            }
+          : null,
+      );
+
+      const path = createLayerOfKind('path');
+      path.keyframes = [createLayerKeyframe(0, createDefaultTransform())];
+      path.isVisible = false;
+      path.animationTracks.x = [
+        createLayerPropertyKeyframe(0, 20),
+        createLayerPropertyKeyframe(5, 80),
+      ];
+      const text = createLayerOfKind('text');
+      text.keyframes = [createLayerKeyframe(0, createDefaultTransform())];
+      text.textPath = { sourceLayerId: path.id, startOffset: 29, alignment: 'center' };
+      const field = createFieldDefinition('text', { key: 'caption', defaultValue: 'Path title' });
+      text.bindings = [{ fieldId: field.id, targetProperty: 'content' }];
+      const composition = createComposition({ layers: [text, path], dataFields: [field] });
+      runtime.placeText.mockImplementation((descriptor, states, hosts, resolve) => {
+        expect(hosts.get(text.id)?.isConnected).toBe(true);
+        const label = descriptor.layers.find((layer) => layer.id === text.id)!;
+        expect(label.textPath).toEqual(text.textPath);
+        expect(resolve!(label)).toMatchObject({ type: 'text', content: 'Path title' });
+        observed.push(states.get(path.id)!.transform.x);
+      });
+
+      const frames = await mountCompositionFrames(composition, 'transparent');
+      try {
+        await frames.pictureAt(5);
+        await frames.pictureAt(0);
+        // First layout settles the mount, then each requested pose must precede its draw.
+        expect(observed).toEqual([20, 80, 'draw', 20, 'draw']);
+      } finally {
+        frames.dispose();
+      }
+    },
+  );
+});
+
 describe('embedded capture fonts', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -355,6 +452,47 @@ describe('embedded capture fonts', () => {
     fontStyle: 'italic',
     dataUri: 'data:font/woff2;base64,Zm9udA==',
   };
+  it('embeds project fonts used inside the running replay’s shadow tree', async () => {
+    const project = createProject();
+    project.compositions[0]!.assets.push(asset);
+    const owner = { createElement: vi.fn(), fonts: { ready: Promise.resolve() } };
+    const root = { ownerDocument: owner, style: {}, querySelector: () => null };
+    owner.createElement.mockReturnValue(root);
+    vi.stubGlobal('document', owner);
+    vi.doMock('./agentReplayCapture', () => ({
+      captureReplay: (
+        _descriptor: unknown,
+        _data: unknown,
+        _elapsed: number,
+        _root: HTMLElement,
+        picture: (signal: AbortSignal) => Promise<unknown>,
+      ) => picture(new AbortController().signal),
+    }));
+    capture.usedFontFaceCss.mockImplementation(async (_root, _inherit, source) =>
+      source === 'computed' ? capture.declared.join('') : '',
+    );
+    capture.drawer.mockReturnValue(capture.draw);
+    capture.draw.mockResolvedValue({ toDataURL: () => 'data:image/png;base64,cG5n' });
+    try {
+      const result = await captureAgentPng({
+        project,
+        target: 'composition',
+        frame: 0,
+        replayMs: 2000,
+        maxDimension: 800,
+        matte: 'transparent',
+      });
+      expect(result.replayMs).toBe(2000);
+      expect(capture.usedFontFaceCss).toHaveBeenCalledExactlyOnceWith(root, true, 'computed');
+      expect(capture.drawer).toHaveBeenCalledWith(
+        root,
+        expect.objectContaining({ fontEmbedCSS: expect.stringContaining('Project Face') }),
+      );
+      expect(capture.declared).toEqual([]);
+    } finally {
+      vi.doUnmock('./agentReplayCapture');
+    }
+  });
   it('draws a capture tree with the faces its text uses, the project faces declared while it reads them', async () => {
     const root = { ownerDocument: {}, querySelector: () => null } as unknown as HTMLElement;
     capture.usedFontFaceCss.mockImplementation(async () => capture.declared.join(''));

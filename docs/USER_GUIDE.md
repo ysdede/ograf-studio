@@ -185,7 +185,8 @@ and also require review before preview/application. Updated
 versions install alongside old versions. Version selection, Enable, Details, and removal controls apply to the selected bundle.
 Existing charts retain their saved renderer version and digest. When an enabled, trusted installed
 build has the same plugin ID and version and supports the chart's settings, Studio uses its
-verified bytes in the editor, Preview and new exports. Preview & Export offers explicit upgrades
+verified bytes in the editor, Preview, MCP certification and new exports. Studio verifies the
+exact renderer bytes in the resulting package. Preview & Export offers explicit upgrades
 to other compatible versions. Renderer changes are undoable, and individual charts can change
 provider in Properties. Save the `.ogs` document to keep explicit reference changes.
 Opening a template or template set checks every template's chart renderers, including inactive
@@ -604,11 +605,16 @@ member and choose **Current template** to export that member as HTML.
 
 Open the HTML file directly in a browser. It contains the graphic, assets, manifest and saved
 authoring prompt metadata. Expand **Authoring prompts** in the playout controls to read the saved
-prompts for each template. The preview provides playback,
-data and declared custom-action controls; coordinated graphics also provide lane controls. Each lane
-immediately shows only the selected template's exposed fields. Select another template to edit its
-fields. Changes to the selected **Next** template are staged
-until Take; untouched fields retain their state presets.
+prompts for each template. The preview provides playback, data and declared custom-action controls.
+
+- **Single template** — Use **Take In**, **Next**, **Back** and **Take Out**. The right and left
+  arrow keys step forward and back when you're outside a form field.
+- **Coordinated set** — Under **Playout transitions**, choose a template and click **Take** on
+  its lane. Use **Out** on that lane to remove it or **Clear All** to take every lane out with
+  its transition. The global step buttons and arrow shortcuts are unavailable. Each lane shows
+  the selected template's exposed fields. Edits to the **Next** template are staged until its
+  **Take**. Untouched fields retain their presets.
+
 The preview starts with its controls hidden. Right-click the graphic or press **D** to open them.
 Dock the controls to the left or right and the graphic fits the remaining space. Entering fullscreen
 hides the controls for an unobstructed output.
@@ -620,7 +626,7 @@ and toggle EBU R95 action-safe and title-safe guides. Backgrounds and guides aff
 only; they do not change the exported graphic. **Fullscreen** and **Escape** enter and leave fullscreen.
 The normal OGraf manifest, graphic module and packaged assets remain available for playout.
 With automatic playback, image sequence layers hold their first image while the graphic loads.
-By default they start on **Take In** and keep playing across Steps.
+By default they start on **Take In** or a coordinated lane's **Take** and keep playing across Steps.
 
 - To start a sequence later, drag its start marker on the image sequence's layer row in the Timeline,
   or enter an exact **Auto start frame** in Properties. The first image holds until that frame.
@@ -1434,6 +1440,11 @@ use `x`, `y`, `width` or `height` already use this behavior without re-authoring
 modifiers, masks and crops continue to operate on the resulting geometry. Explicit shared-element
 values controlled by **Transitions** keep priority over a rule targeting the same channel.
 
+When the canvas size changes, absolute rule values follow the **target** layer's constraints.
+For example, moving from HD to UHD doubles X, Y, Width and Height on a layer set to **Scale**
+on both axes. Additive offsets stay unchanged. If members of a group need different values,
+Studio splits that property action into individual object actions.
+
 **Playout actions.** In **Then**, choose **Take**, **Update**, **Out** or **Clear** from the
 **Playout** section, then choose a **Lane**. Configure the lane and its templates in **Transitions**
 first. These actions use the same transition planner as Preview & Export and exported packages;
@@ -2009,7 +2020,8 @@ coordinated set in a browser. You can also use **Export package…** or **Downlo
 Transitions tab's toolbar. Apply or discard any unapplied transition draft before exporting. Studio
 snapshots current edits and certifies the exact package before saving.
 
-The exported graphic starts Off. Its public data is a `slots` object: each slot contains a
+The standalone HTML controls take individual lanes and offer **Clear All**. In an OGraf host,
+the exported graphic starts Off. Its public data is a `slots` object. Each slot contains a
 `stateId` and that template's `data`; the empty string `""` selects Off. The manifest supplies default selections and typed data
 schemas. Standard **play** takes the selected states; **stop** takes all slots Out. Updating data
 on an active slot requests its next appearance through the same transition planner.
@@ -2091,6 +2103,12 @@ Reset/Restart rearms alarms without replacing the feed. These commands keep tran
 non-real-time event times replay deterministically during seeks.
 Choose **Authored animation** as the transition style to use those layer tracks without an
 additional whole-graphic fade. Existing Dissolve, Slide and Wipe styles keep their chosen overlay motion.
+
+For a coordinated set that uses **Functions**, select **Real-time** when exporting ZIP or HTML.
+Take the template on air, then use its action controls to pause, resume or restart an authored
+replay. If two templates use the same action name, only the active template in the selected lane
+receives it. Change a preset with a lane data patch (`transition.patch`) to keep the running
+instance. Out or Clear ends that instance. A fresh Take starts its Functions again.
 
 Non-real-time packages accept scheduled actions and deterministic `goToTime` seeking, including
 backward seeking. Coordinated Rules support data conditions and change events, pointer input

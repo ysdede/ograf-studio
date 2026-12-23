@@ -44,6 +44,7 @@ import { resolvePlayTarget } from './lifecycle';
 import {
   DIRECT_SHADER_ATTRIBUTE,
   REALTIME_SHADER_ATTRIBUTE,
+  markShaderLoopDrawn,
   setShaderLoopProbe,
   ShaderContextLostError,
   shaderContextCounts,
@@ -538,7 +539,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   /** When each object pin value last arrived and what it superseded; Functions read it beside the data. */
   #nodosArrivals: Record<string, NodosArrival> = {};
 
-  private get descriptor(): CompiledGraphicDescriptor {
+  protected get descriptor(): CompiledGraphicDescriptor {
     return (this.constructor as typeof GraphicElement).descriptor;
   }
 
@@ -2031,6 +2032,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
   #remountAnimatedCanvasContent(): void {
     for (const layer of this.activeDescriptor.layers) {
       if (
+        layer.element.type !== 'chart' &&
         layer.element.type !== 'ticker' &&
         !hasElementShaderPaint(layer.element) &&
         !hasElementMediaPaint(layer.element) &&
@@ -2043,7 +2045,10 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         element,
         this.#clockText.get(layer.id) ?? this.#resolveLayerElement(layer),
         0,
-        compiledLayerContentOptions(this.activeDescriptor, layer),
+        {
+          ...compiledLayerContentOptions(this.activeDescriptor, layer),
+          deterministicChart: this.#renderType === 'non-realtime',
+        },
       );
     }
   }
@@ -2071,6 +2076,8 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#contentAnimationFrame = null;
       const elapsedMs = Math.max(0, now - this.#contentAnimationEpoch);
       try {
+        // From here until the frame is shown, a shader update draws at once (see markShaderLoopDrawn).
+        markShaderLoopDrawn(this);
         this.#renderAnimatedContentAt(elapsedMs, true);
       } catch (error) {
         if (error instanceof ShaderContextLostError) {
@@ -2280,6 +2287,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         } else if (el.dataset.ografRenderedElement !== JSON.stringify(element)) {
           renderElementContent(el, element, 0, {
             ...compiledLayerContentOptions(this.activeDescriptor, layer),
+            deterministicChart: this.#renderType === 'non-realtime',
             timestampMs: this.#contentElapsedMs,
             ...(this.#imageContentAdoption?.get(layer.id)
               ? { stagedImage: this.#imageContentAdoption.get(layer.id) }
