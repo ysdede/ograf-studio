@@ -421,7 +421,26 @@ describe('update boundaries', () => {
       statusCode: 200,
     });
     expect(latest().gain).toBe(1.5);
-    expect(latest().gpu.fenced).toBeGreaterThanOrEqual(latest().serial);
+    const draw = latest();
+    expect(draw.gpu.fenced).toBeLessThan(draw.serial);
+    await waitForShadersComplete(graphic.shadowRoot!);
+    expect(draw.gpu.fenced).toBeGreaterThanOrEqual(draw.serial);
+  });
+
+  it('submits a playing realtime update without waiting for a fence', async () => {
+    const graphic = await playing(bound());
+    const output = outputs(graphic.shadowRoot!)[0]!;
+    const before = picture(output);
+    const { gl } = before.gpu;
+    gl.fenceSync.mockClear();
+    gl.clientWaitSync.mockClear();
+    expect(await graphic.updateAction({ data: { gain: 1.5 }, skipAnimation: true })).toMatchObject({
+      statusCode: 200,
+    });
+    expect(picture(output).serial).toBeGreaterThan(before.serial);
+    expect(picture(output).gain).toBe(1.5);
+    expect(gl.fenceSync).not.toHaveBeenCalled();
+    expect(gl.clientWaitSync).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -444,14 +463,28 @@ describe('update boundaries', () => {
     await expect(waitForShadersComplete(host)).rejects.toThrow(/1282/);
   });
 
-  it('reports a failing fill draw to updateAction', async () => {
+  it('reports a failing realtime fill draw on the next GPU wait', async () => {
     const graphic = connect(bound());
     await load(graphic, 'realtime');
+    page.drawError = 1282;
+    expect(await graphic.updateAction({ data: { gain: 1.5 }, skipAnimation: true })).toMatchObject({
+      statusCode: 200,
+    });
+    expect(page.drawError).toBe(0);
+    await expect(waitForElementContentReady(graphic.shadowRoot!)).rejects.toThrow(/1282/);
+  });
+
+  it('reports a failing fill draw to non-realtime updateAction', async () => {
+    const graphic = connect(bound());
+    await load(graphic, 'non-realtime');
+    const { gl } = picture(outputs(graphic.shadowRoot!)[0]!).gpu;
+    gl.clientWaitSync.mockClear();
     page.drawError = 1282;
     expect(await graphic.updateAction({ data: { gain: 1.5 }, skipAnimation: true })).toMatchObject({
       statusCode: 550,
       statusMessage: expect.stringMatching(/1282/),
     });
+    expect(gl.clientWaitSync).toHaveBeenCalled();
   });
 
   it('includes queued paint in submitted readiness with a running loop', async () => {
@@ -1520,8 +1553,8 @@ describe('shared realtime loops', () => {
       expect(faulty.peakFlags).toBe(2);
       const checkOwner = async () => {
         const result = await bad.updateAction({ data: {}, skipAnimation: true });
-        expect(result?.statusCode).toBe(550);
-        expect(result?.statusMessage).toMatch(/1280|1282/);
+        expect(result?.statusCode).toBe(200);
+        await expect(waitForShadersComplete(bad.shadowRoot!)).rejects.toThrow(/1280|1282/);
       };
       if (first === 'owner') await checkOwner();
       for (const healthy of [live, offline]) {
@@ -1580,7 +1613,7 @@ describe('shared realtime loops', () => {
     for (const graphic of [live, offline, newcomer]) expectNoError(graphic.shadowRoot!);
   });
 
-  it.each(['updateAction', 'waitForElementContentReady'])(
+  it.each(['updateAction then waitForShadersComplete', 'waitForElementContentReady'])(
     'delivers the loop error to its owner through %s after a healthy neighbor completes',
     async (boundary) => {
       const { bad, offline } = await neighbors();
@@ -1590,10 +1623,10 @@ describe('shared realtime loops', () => {
       renderShaderAtTime(fillHost(offline), 250);
       await waitForShadersComplete(offline.shadowRoot!);
       expectNoError(offline.shadowRoot!);
-      if (boundary === 'updateAction') {
+      if (boundary === 'updateAction then waitForShadersComplete') {
         const result = await bad.updateAction({ data: {}, skipAnimation: true });
-        expect(result?.statusCode).toBe(550);
-        expect(result?.statusMessage).toMatch(/1282/);
+        expect(result?.statusCode).toBe(200);
+        await expect(waitForShadersComplete(bad.shadowRoot!)).rejects.toThrow(/1282/);
       } else await expect(waitForElementContentReady(bad.shadowRoot!)).rejects.toThrow(/1282/);
       expectNoError(offline.shadowRoot!);
     },
@@ -2113,7 +2146,7 @@ describe('shared graphic boundaries', () => {
   });
 
   it('reports a one-shot shared update draw error after the frame without affecting its neighbor', async () => {
-    const { output, update, peer, neighbor } = await sharedPlayback();
+    const { root, output, update, peer, neighbor } = await sharedPlayback();
     const previous = picture(output).serial;
     frame();
     // Let the frame finish before the update. No further loop frame runs before the answer.
@@ -2122,15 +2155,17 @@ describe('shared graphic boundaries', () => {
     const retained = picture(neighbor);
     page.drawErrorGain = 1.7;
     page.drawError = 1282;
-    const failed = await update(1.7);
+    const result = await update(1.7);
     expect(page.drawError, 'the changed draw must run before the answer').toBe(0);
-    expect(failed?.statusCode).toBe(550);
-    expect(failed?.statusMessage).toMatch(/1282/);
+    expect(result?.statusCode).toBe(200);
+    expect(picture(output).gain).toBe(1.7);
+    await expect(waitForShadersComplete(root)).rejects.toThrow(/1282/);
     expect(picture(neighbor) === retained).toBe(true);
     expect(await peer.updateAction({ data: {}, skipAnimation: true })).toMatchObject({
       statusCode: 200,
     });
     expect(picture(neighbor).gain).toBe(1.1);
+    await waitForElementContentReady(peer.shadowRoot!);
     expectNoError(peer.shadowRoot!);
   });
 
@@ -2159,13 +2194,14 @@ describe('shared graphic boundaries', () => {
       const result = await owner.updateAction({ data: { gain: 1.7 }, skipAnimation: true });
       const draws = page.drawGains.slice(start).filter((gain) => gain === 1.7).length;
       expect(draws, 'the update must submit the changed gain before answering').toBeGreaterThan(0);
+      expect(result?.statusCode).toBe(200);
+      expect(picture(output).gain).toBe(1.7);
       expect(page.drawError).toBe(0);
       expect(picture(neighbor) === retained).toBe(true);
       await waitForShadersComplete(peer.shadowRoot!);
       expectNoError(peer.shadowRoot!);
       if (kind === 'persistent shared') expect(page.faults).toBe(draws);
-      expect(result?.statusCode).toBe(550);
-      expect(result?.statusMessage).toMatch(/1282/);
+      await expect(waitForElementContentReady(root)).rejects.toThrow(/1282/);
     },
   );
 });
