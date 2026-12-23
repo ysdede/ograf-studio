@@ -1499,6 +1499,39 @@ describe('shared realtime loops', () => {
     },
   );
 
+  it.each(['owner', 'neighbors'])(
+    'isolates two simultaneous loop error flags with the %s checked first',
+    async (first) => {
+      const { bad, live, offline } = await neighbors();
+      page.loopErrors = [1280, 1282];
+      const faulty = picture(outputs(bad.shadowRoot!)[0]!).gpu;
+      faultyFrame();
+      faultyFrame();
+      expect(faulty.peakFlags).toBe(2);
+      const checkOwner = async () => {
+        const result = await bad.updateAction({ data: {}, skipAnimation: true });
+        expect(result?.statusCode).toBe(550);
+        expect(result?.statusMessage).toMatch(/1280|1282/);
+      };
+      if (first === 'owner') await checkOwner();
+      for (const healthy of [live, offline]) {
+        const root = healthy.shadowRoot!;
+        expect(
+          await healthy.updateAction({ data: { gain: 1.35 }, skipAnimation: true }),
+        ).toMatchObject({ statusCode: 200 });
+        expect(await healthy.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+        await waitForElementContentReady(root);
+        expect(picture(outputs(root)[0]!).gain).toBe(1.35);
+        expectNoError(root);
+      }
+      if (first === 'neighbors') await checkOwner();
+      for (const healthy of [live, offline]) {
+        await waitForShadersComplete(healthy.shadowRoot!);
+        expectNoError(healthy.shadowRoot!);
+      }
+    },
+  );
+
   function fillHost(graphic: Graphic) {
     return graphic.shadowRoot!.querySelector<HTMLElement>('[data-ograf-shader-slot-host="fill"]')!;
   }
@@ -1654,4 +1687,165 @@ describe('retired shader errors', () => {
       for (const root of [old, anchor, newcomer.shadowRoot!]) expectNoError(root);
     },
   );
+});
+
+describe('offline draw counts', () => {
+  it.each(['updateAction', 'goToTime'])(
+    'bounds draws per layer during %s and draws nothing on subsequent waits',
+    async (action) => {
+      reserveForLoops();
+      const peer = connect(layer());
+      await load(peer, 'non-realtime');
+      expect(page.live.length).toBe(14);
+      const target = connect(
+        layer(shader, { bindings: [{ dataKey: 'second', targetProperty: 'parameters.gain' }] }),
+        bound(),
+      );
+      await load(target, 'non-realtime');
+      const root = target.shadowRoot!;
+      const start = page.drawGains.length;
+      const update = action === 'updateAction';
+      const result = update
+        ? await target.updateAction({ data: { gain: 1.6, second: 1.2 }, skipAnimation: true })
+        : await target.goToTime({ timestamp: 750 });
+      expect(result?.statusCode).toBe(200);
+      const draws = page.drawGains.slice(start);
+      const canvases = outputs(root);
+      expect(canvases.length).toBe(2);
+      const pictures = canvases.map(picture);
+      // The base updates the fill's uniforms before its mask. Seeks sample all layers twice.
+      expect(draws.sort()).toEqual(update ? [1.2, 1.6, 1.6] : [0.4, 0.4, 0.5, 0.5]);
+      expect(pictures.map((p) => p.gain).sort()).toEqual(update ? [1.2, 1.6] : [0.4, 0.5]);
+      for (const draw of pictures) expect(draw.time).toBe(update ? 0 : 1.5);
+      const after = page.drawGains.length;
+      await waitForElementContentReady(root);
+      await waitForShadersComplete(root);
+      expect(page.drawGains.length).toBe(after);
+      expectNoError(peer.shadowRoot!);
+    },
+  );
+});
+
+describe('recovery after a frame error', () => {
+  it.each(['reported', 'unreported', 'unreported loop'])(
+    'clears the %s error when the graphic is rebuilt after loss',
+    async (state) => {
+      reserveForLoops();
+      const peer = connect(layer(gainShader(1.1)));
+      await load(peer, 'non-realtime');
+      expect(page.live.length).toBe(14);
+      const graphic = connect(layer(gainShader(1.9)));
+      const loop = state === 'unreported loop';
+      await load(graphic, loop ? 'realtime' : 'non-realtime');
+      const root = graphic.shadowRoot!;
+      const output = outputs(root)[0]!;
+      const gpu = picture(output).gpu;
+      page.drawError = 1282;
+      if (loop) frame();
+      else renderShaderAtTime(shaderHost(graphic), 250);
+      expect(page.drawError).toBe(0);
+      if (state === 'reported') {
+        const answer = await graphic.updateAction({ data: {}, skipAnimation: true });
+        expect(answer?.statusCode).toBe(550);
+        expect(answer?.statusMessage).toMatch(/1282/);
+      }
+      // No caller waits for either unreported submission before the loss.
+      const before = gpu.serial;
+      gpu.lose();
+      gpu.restore();
+      await waitForElementContentReady(root);
+      const rebuilt = picture(outputs(root)[0]!);
+      expect(rebuilt.serial).toBeGreaterThan(before);
+      expect(rebuilt.gain).toBe(1.9);
+      expectNoError(root);
+      expect(await graphic.goToTime({ timestamp: 750 })).toMatchObject({ statusCode: 200 });
+      expect(picture(outputs(root)[0]!).time).toBe(1.5);
+      await waitForShadersComplete(root);
+      await waitForElementContentReady(peer.shadowRoot!);
+      expectNoError(root);
+      expectNoError(peer.shadowRoot!);
+    },
+  );
+});
+
+describe('effect inputs on a full page', () => {
+  function withEffect(element: Element) {
+    const authored = createRectangleLayer();
+    addEffect(authored, 'shader', { blendMode: 'normal' });
+    return layer(element, { effects: authored.effects });
+  }
+
+  it('uploads and draws a slow loop capture without reading WebGL errors', async () => {
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    expect(page.live.length).toBe(14);
+    const delayed = document.createElement('canvas');
+    let hold = false;
+    let started = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => async () => {
+      if (!hold) return document.createElement('canvas');
+      hold = false;
+      started = true;
+      await gate;
+      return delayed;
+    });
+    // A moving canvas invalidates the cached capture on every content frame.
+    const graphic = await playing(withEffect(shader));
+    const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const reads = () =>
+      page.contexts.reduce((count, gpu) => count + gpu.gl.getError.mock.calls.length, 0);
+    const before = reads();
+    let uploads: number;
+    const peerOutput = outputs(peer.shadowRoot!)[0]!;
+    hold = true;
+    try {
+      frame();
+      await turn();
+      expect(started).toBe(true);
+      const serial = picture(peerOutput).serial;
+      frame();
+      for (let i = 0; i < 3; i++) await turn();
+      expect(picture(peerOutput).serial).toBeGreaterThan(serial);
+      expect(page.effectCaptures.has(delayed as unknown as Surface)).toBe(false);
+      uploads = page.effectUploads;
+    } finally {
+      release();
+      // Drain both the delayed revision and any frame queued behind it before teardown.
+      await turn();
+    }
+    expect(page.effectUploads).toBeGreaterThan(uploads);
+    expect(page.effectCaptures.has(delayed as unknown as Surface)).toBe(true);
+    expect(reads() - before).toBe(0);
+    expectNoError(graphic.shadowRoot!);
+    expectNoError(peer.shadowRoot!);
+  });
+
+  it('charges an offline effect input upload error only to the graphic with the effect', async () => {
+    reserveForLoops();
+    const healthy = connect(layer());
+    await load(healthy, 'non-realtime');
+    expect(page.live.length).toBe(14);
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation(
+      () => async () => document.createElement('canvas'),
+    );
+    const graphic = connect(withEffect(rectangle));
+    await load(graphic, 'non-realtime');
+    renderShaderAtTime(shaderHost(healthy), 350);
+    const waiting = waitForShadersComplete(healthy.shadowRoot!).then(() => {
+      expect(page.failUpload, 'the effect upload must precede healthy completion').toBeUndefined();
+    });
+    page.failUpload = 'effect';
+    const seek = graphic.goToTime({ timestamp: 750 });
+    const [, answer] = await Promise.all([waiting, seek]);
+    expect(page.failUpload).toBeUndefined();
+    expect(answer?.statusCode).toBe(550);
+    expect(answer?.statusMessage).toMatch(/1282/);
+    expect(picture(outputs(healthy.shadowRoot!)[0]!).time).toBe(0.7);
+    expect(await healthy.goToTime({ timestamp: 500 })).toMatchObject({ statusCode: 200 });
+    expectNoError(healthy.shadowRoot!);
+  });
 });

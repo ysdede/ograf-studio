@@ -176,6 +176,7 @@ type Picture = {
   coverage: unknown;
   tint: unknown;
   image: unknown;
+  effectCapture: Surface | undefined;
   serial: number;
 };
 
@@ -198,6 +199,7 @@ export class Surface extends NodeStub {
   }
   gpu?: GPU;
   picture: Picture | undefined;
+  copiedFrom?: Surface;
   // Detached factory outputs cannot be identified by their position in the tree.
   isOutput = false;
   refuse2D = false;
@@ -215,13 +217,17 @@ export class Surface extends NodeStub {
         },
         drawImage: (source) => {
           this.picture = source.picture;
+          this.copiedFrom = source;
           // Count the stage's own WebGL presentation, before later 2D blending.
           if (
             this.dataset.ografShaderEffectStage &&
             source.gpu &&
             source.picture?.image instanceof Surface
-          )
+          ) {
             page.effectDraws++;
+            const capture = source.picture.effectCapture;
+            if (capture) page.effectCaptures.add(capture);
+          }
         },
       });
     if (kind !== 'webgl2' || this.destination || page.refuseGL) return null;
@@ -242,6 +248,8 @@ class GPU {
   gl = this.fixture.gl;
   releases = this.fixture.loseContext;
   lost = false;
+  private errors = new Set<number>();
+  peakFlags = 0;
   serial = 0;
   fenced = 0;
   readonly outputRoot: NodeStub | undefined;
@@ -250,16 +258,17 @@ class GPU {
       this.outputRoot = surface.getRootNode();
     const gl = this.gl;
     Object.assign(gl, { canvas: surface });
-    // WebGL keeps one flag for repeated occurrences of the same error until read.
-    let pendingError = gl.NO_ERROR;
+    // A repeated error coalesces, but distinct flags need separate reads.
     gl.getError.mockImplementation(() => {
-      const code = pendingError;
-      pendingError = gl.NO_ERROR;
+      const code = this.errors.values().next().value;
+      if (code === undefined) return gl.NO_ERROR;
+      this.errors.delete(code);
       return code;
     });
     const scalars = new Map<string, number>();
     const bound = new Map<number, object>();
     const textures = new Map<object, unknown>();
+    const captures = new Map<object, Surface>();
     let unit = gl.TEXTURE0;
     gl.activeTexture.mockImplementation((value) => {
       unit = value;
@@ -269,13 +278,24 @@ class GPU {
     });
     gl.texStorage2D.mockImplementation(() => {
       if (page.setupError) {
-        pendingError = page.setupError;
+        this.errors.add(page.setupError);
         page.setupError = 0;
       }
     });
     gl.texImage2D.mockImplementation((...args) => {
+      if (args.length === 6 && unit === gl.TEXTURE1 && args[5] instanceof Surface) {
+        // The effect reuses its padded canvas. Snapshot the captured source at upload.
+        const texture = bound.get(unit)!;
+        if (args[5].copiedFrom) captures.set(texture, args[5].copiedFrom);
+        else captures.delete(texture);
+        page.effectUploads++;
+        if (page.failUpload === 'effect') {
+          this.errors.add(1282);
+          page.failUpload = undefined;
+        }
+      }
       if (page.failMaskFor && args.length === 6 && args[5]?.maskOwner === page.failMaskFor) {
-        pendingError = 1282;
+        this.errors.add(1282);
         page.failMaskFor = undefined;
       }
       if (
@@ -283,7 +303,7 @@ class GPU {
         ((page.failUpload === 'tint' && unit === gl.TEXTURE2) ||
           (page.failUpload === 'image' && args[5] instanceof InputImage && args[5].complete))
       ) {
-        pendingError = 1282;
+        this.errors.add(1282);
         page.failUpload = undefined;
       }
       textures.set(bound.get(unit)!, args.length === 6 ? args[5] : undefined);
@@ -294,13 +314,15 @@ class GPU {
     let drawn: Picture | undefined;
     gl.drawArrays.mockImplementation(() => {
       if (page.drawError) {
-        pendingError = page.drawError;
+        this.errors.add(page.drawError);
         page.drawError = 0;
       }
       if (page.failGain !== undefined && scalars.get('gain') === page.failGain) {
-        pendingError = 1282;
+        for (const code of page.loopErrors) this.errors.add(code);
+        this.peakFlags = Math.max(this.peakFlags, this.errors.size);
         page.faults++;
       }
+      page.drawGains.push(scalars.get('gain'));
       this.serial++;
       drawn = {
         gpu: this,
@@ -309,6 +331,7 @@ class GPU {
         time: scalars.get('iTime'),
         coverage: textures.get(bound.get(gl.TEXTURE0)!),
         image: textures.get(bound.get(gl.TEXTURE1)!),
+        effectCapture: captures.get(bound.get(gl.TEXTURE1)!),
         tint: textures.get(bound.get(gl.TEXTURE2)!),
       };
     });
@@ -326,6 +349,7 @@ class GPU {
     });
   }
   lose() {
+    this.errors.clear();
     this.lost = true;
     this.fixture.setContextLost(true);
     this.surface.picture = undefined;
@@ -387,7 +411,11 @@ export const page = {
   drawError: 0,
   failGain: undefined as number | undefined,
   faults: 0,
-  failUpload: undefined as 'tint' | 'image' | undefined,
+  drawGains: [] as (number | undefined)[],
+  loopErrors: [1282],
+  effectUploads: 0,
+  effectCaptures: new Set<Surface>(),
+  failUpload: undefined as 'tint' | 'image' | 'effect' | undefined,
   effectDraws: 0,
   holdImages: false,
   decodes: [] as (() => void)[],
@@ -396,7 +424,10 @@ export const page = {
     this.peak = this.peakOwn = this.peakPerGraphic = 0;
     this.setupError = this.drawError = this.faults = 0;
     this.failGain = this.failUpload = undefined;
-    this.effectDraws = 0;
+    this.effectDraws = this.effectUploads = 0;
+    this.drawGains = [];
+    this.effectCaptures.clear();
+    this.loopErrors = [1282];
     this.failMaskFor = undefined;
     this.refuseNextGL = false;
     this.refuse2D = this.refuseGL = this.badCompile = this.holdImages = false;
