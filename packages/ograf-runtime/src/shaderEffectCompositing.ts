@@ -7,6 +7,8 @@ import {
   type LayerEffect,
   type LayerEffects,
 } from '@ograf-editor/scene-model';
+import { isFrameWork, runWork } from './frameWork';
+import { drawPendingShaders, shaderSourceRevision } from './pendingShaderDraws';
 import { createShaderRenderer, type ShaderRenderer } from './shaderRendering';
 import { CHART_RENDERED_EVENT } from './chartPresentation';
 import {
@@ -84,6 +86,10 @@ class ShaderEffectStackController {
   /** An update arrived while the host's root was suspended, so the output is behind it. */
   deferred = false;
   waiters: Array<{ revision: number; resolve: () => void }> = [];
+  /** Every update since the last run came from a playback frame. */
+  perFrame = true;
+  /** What the shader layers showed when the picture of the layer was taken. */
+  baseShaders = '';
   readonly onChartRendered = () => {
     if (!this.disposed) this.update(this.effects, this.elapsedMs);
   };
@@ -137,7 +143,8 @@ class ShaderEffectStackController {
     }
     if (!changed) return;
     this.domRevision += 1;
-    this.update(this.effects, this.elapsedMs);
+    // A changed node does not say who changed it. Whoever asked for the change also waits for the picture.
+    runWork(true, () => this.update(this.effects, this.elapsedMs));
   }
 
   changesCapture(record: MutationRecord): boolean {
@@ -253,6 +260,12 @@ class ShaderEffectStackController {
     );
   }
 
+  shaderRevisions(): string {
+    return [...this.host.querySelectorAll('canvas')]
+      .flatMap((canvas) => shaderSourceRevision(canvas) ?? [])
+      .join();
+  }
+
   sourceSignature(width: number, height: number): string {
     const images = [...this.host.querySelectorAll('img')].map(
       (image) => image.currentSrc || image.src,
@@ -266,7 +279,7 @@ class ShaderEffectStackController {
       width,
       height,
       images,
-      dynamicCanvas ? this.elapsedMs : null,
+      dynamicCanvas ? [this.elapsedMs, this.shaderRevisions()] : null,
       chartRevisions,
       mediaFrames,
       revealSourceSignature(this.host),
@@ -282,6 +295,10 @@ class ShaderEffectStackController {
     if (obstacle) throw new Error(`A shader effect cannot draw a layer that holds ${obstacle}.`);
     // The layer is drawn from its own markup, in a picture that sees no font of the page.
     const fontEmbedCSS = await usedFontFaceCss(this.host);
+    // The host may show other content by now.
+    if (this.disposed) return this.output;
+    // An update of a shader layer may still wait for the next content frame; the picture is taken now.
+    drawPendingShaders(this.host);
     // The drawer copies the markup before it first waits, and that is the part the page waits for.
     const started = performance.now();
     const picture = selfStyledCapture(this.host, {
@@ -312,6 +329,7 @@ class ShaderEffectStackController {
     const { width, height } = this.size();
     const padding = effectStackPadding(this.effects);
     const signature = `${this.sourceSignature(width, height)}:${padding}`;
+    this.baseShaders = this.shaderRevisions();
     const element = this.renderedElement();
     const domRevision = this.domRevision;
     if (
@@ -328,6 +346,7 @@ class ShaderEffectStackController {
     if (flattensDom) this.showOriginals();
     try {
       const captured = await this.captureHost(width, height);
+      if (this.disposed) return captured;
       // The padding is room for an effect such as a blur or shadow to paint outside the layer. The
       // Media backing follows the layer's largest animated size, so the picture is fitted to the
       // layer's current size inside it. The canvas is kept while its size holds: allocating one per
@@ -354,7 +373,7 @@ class ShaderEffectStackController {
       this.baseDomRevision = domRevision;
       return this.baseCanvas;
     } finally {
-      if (flattensDom) this.hideOriginals();
+      if (flattensDom && !this.disposed) this.hideOriginals();
     }
   }
 
@@ -396,10 +415,12 @@ class ShaderEffectStackController {
   async applyShaderEffect(
     input: HTMLCanvasElement,
     effect: LayerEffect,
-    mediaOverlay = false,
+    mediaOverlay: boolean,
+    perFrame: boolean,
   ): Promise<HTMLCanvasElement> {
     if (!effect.shader) throw new Error(`${effect.name} has no shader source.`);
     let stage = this.shaders.get(effect.id);
+    let reused = false;
     if (
       !stage ||
       stage.source !== effect.shader.fragmentSource ||
@@ -429,12 +450,18 @@ class ShaderEffectStackController {
         overlaysInput: shaderOutputOverlaysInput(effect.shader.fragmentSource),
       };
       this.shaders.set(effect.id, stage);
-    } else {
-      stage.renderer.updateParameters(effect.shader);
-      stage.renderer.setEffectBlend({ blendMode: 'normal', blendOpacity: 1 });
-    }
-    stage.renderer.setInput(input);
-    stage.renderer.render(this.elapsedMs);
+    } else reused = true;
+    const { renderer } = stage;
+    const { shader } = effect;
+    // Someone who waits by now wants to hear of an error, whatever asked for this picture.
+    runWork(perFrame && this.waiters.length === 0, () => {
+      if (reused) {
+        renderer.updateParameters(shader);
+        renderer.setEffectBlend({ blendMode: 'normal', blendOpacity: 1 });
+      }
+      renderer.setInput(input);
+      renderer.render(this.elapsedMs);
+    });
     await stage.renderer.ready();
     if (mediaOverlay && stage.overlaysInput) return stage.canvas;
     const mode = effect.blendMode ?? 'normal';
@@ -488,8 +515,10 @@ class ShaderEffectStackController {
     });
   }
 
-  async render(): Promise<void> {
+  async render(perFrame: boolean): Promise<void> {
     let result = await this.captureBase();
+    // A stack can be replaced during any wait. The old one must not make a renderer or touch the layer after that.
+    if (this.disposed) return;
     const active = this.activeEffects();
     // Live video can stay under the output, at its own frame rate, only when one generative shader
     // is the whole stack. A shader that reads its input may move or remove pixels, and any other
@@ -500,7 +529,8 @@ class ShaderEffectStackController {
     for (const effect of active) {
       if (effect.type === 'shader') {
         liveShaderIds.add(effect.id);
-        result = await this.applyShaderEffect(result, effect, mediaOverlay);
+        result = await this.applyShaderEffect(result, effect, mediaOverlay, perFrame);
+        if (this.disposed) return;
         if (mediaOverlay && this.shaders.get(effect.id)?.overlaysInput) overlayEffect = effect;
       } else result = this.applyCanvasEffect(result, effect);
     }
@@ -560,11 +590,14 @@ class ShaderEffectStackController {
       return;
     }
     const revision = this.requested;
+    const { perFrame } = this;
+    this.perFrame = true;
     const started = performance.now();
     this.busy = true;
     this.captureBlockedMs = 0;
-    void this.render()
+    void this.render(perFrame)
       .catch((cause: unknown) => {
+        if (this.disposed) return;
         this.error = cause instanceof Error ? cause : new Error(String(cause));
         this.host.dataset.ografEffectError = this.error.message;
         this.replacesOriginals = false;
@@ -590,6 +623,7 @@ class ShaderEffectStackController {
     this.deferred = suspendedRoots.has(this.host.getRootNode?.());
     if (this.deferred) return;
     this.requested += 1;
+    this.perFrame &&= isFrameWork();
     this.run();
   }
 
@@ -605,6 +639,21 @@ class ShaderEffectStackController {
     // A change made a moment ago must count before anyone is told the picture is current.
     const pending = this.observer?.takeRecords() ?? [];
     if (pending.length) this.onMutations(pending);
+    if (!this.busy) this.takeChangedSource();
+    return this.settled().then(() => {
+      if (this.takeChangedSource()) return this.settled();
+    });
+  }
+
+  /** Asks for a new picture when an image or a mask arrived in a shader layer after the picture was taken. */
+  takeChangedSource(): boolean {
+    if (this.disposed || this.error || this.deferred || !this.baseCanvas) return false;
+    if (this.shaderRevisions() === this.baseShaders) return false;
+    this.update(this.effects, this.elapsedMs);
+    return true;
+  }
+
+  settled(): Promise<void> {
     if (this.error) return Promise.reject(this.error);
     if (this.completed >= this.requested) return Promise.resolve();
     const waiting = new Promise<void>((resolve) =>

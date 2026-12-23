@@ -8,6 +8,7 @@ import {
   type LogicJsonValue,
 } from '@ograf-editor/scene-model';
 import type { CompiledLogicFunctionDefinition } from '@ograf-editor/ograf-types';
+import { runWork } from './frameWork';
 import type { MediaCueRuntime } from './mediaCueRuntime';
 import {
   createLogicFunctionSandbox,
@@ -429,10 +430,13 @@ export function createLogicFunctionRuntime(options: LogicFunctionRuntimeOptions)
       let commit: void | Promise<void> = undefined;
       try {
         if (Object.keys(patch).length)
-          commit = options.commitData(patch, depth, {
-            event,
-            onAir: event.type === 'out' ? false : onAir,
-          });
+          // A pointer Function runs with every frame, and nobody waits for it.
+          commit = runWork(event.type === 'tick', () =>
+            options.commitData(patch, depth, {
+              event,
+              onAir: event.type === 'out' ? false : onAir,
+            }),
+          );
       } finally {
         currentDepth = previousDepth;
       }

@@ -1,3 +1,5 @@
+import { isFrameWork, runWork } from './frameWork';
+import { markShaderSourceChanged, pendingShaderDraws } from './pendingShaderDraws';
 import {
   inspectShaderElement,
   resolveShaderParameters,
@@ -18,7 +20,14 @@ const shaderContexts = new Set<ContextRecord>();
 const contextListeners = new Set<() => void>();
 const physicalContexts = new Map<WebGL2RenderingContext, { count: number; lost: boolean }>();
 let lostShaderContexts = 0;
-type SharedContext = { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; users: number };
+type SharedContext = {
+  canvas: HTMLCanvasElement;
+  gl: WebGL2RenderingContext;
+  /** The layers that draw on it: how each takes a WebGL error, and the graphic or stage it belongs to. */
+  layers: Map<(code: number) => void, object | null>;
+  /** Set once more than one graphic draws on it. Each then keeps its WebGL errors apart, see `alone`. */
+  several?: boolean;
+};
 const sharedContexts = new WeakMap<object, SharedContext>();
 /**
  * A realtime graphic draws its shader layers on their own WebGL contexts, up to this many per graphic. The shared
@@ -32,14 +41,45 @@ const MAX_DIRECT_CONTEXTS = 8;
  * leave headroom for those.
  */
 const MAX_DIRECT_PAGE_CONTEXTS = 10;
+/**
+ * Own and shared contexts together stay within this on a page, which leaves the browser two for other content. A
+ * graphic that finds the page full draws on a shared context that is already there, next to the graphic that made it.
+ * Contexts that draw are never taken back for a newcomer: that would touch a picture that is on air.
+ */
+const MAX_PAGE_CONTEXTS = 14;
 const directContexts = new WeakMap<object, number>();
 /**
  * Every exported graphic carries its own copy of this runtime, so the page budget is kept on the page and not in
- * this module: all copies on a page count in the same place.
+ * this module: all copies on a page count in the same place. `count` is the number of contexts that belong to one
+ * layer. `surfaces` holds the shared ones; it was added later, and a copy that only knows `count` leaves it alone.
  */
-const directPageBudget = ((globalThis as unknown as Record<symbol, { count: number } | undefined>)[
-  Symbol.for('ograf-studio.directShaderContexts')
-] ??= { count: 0 });
+const directPageBudget = ((
+  globalThis as unknown as Record<
+    symbol,
+    { count: number; surfaces?: Set<SharedContext> } | undefined
+  >
+)[Symbol.for('ograf-studio.directShaderContexts')] ??= { count: 0 });
+const pageSurfaces = (directPageBudget.surfaces ??= new Set());
+const pageContexts = () => directPageBudget.count + pageSurfaces.size;
+/** Whether a layer may get a context of its own, whatever the reason it needs one. */
+const hasRoomForOwnContext = (scope: object | null) =>
+  directPageBudget.count < MAX_DIRECT_PAGE_CONTEXTS &&
+  pageContexts() < MAX_PAGE_CONTEXTS &&
+  (!scope || (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS);
+/**
+ * The shared context of a graphic. One that lost its last user is gone, also when another graphic was that user. One
+ * that is lost right now is left to the layers that wait for its return.
+ */
+function sharedContextFor(scope: object): SharedContext | undefined {
+  const pool = sharedContexts.get(scope);
+  return pool && pageSurfaces.has(pool) && !pool.gl.isContextLost() ? pool : undefined;
+}
+function leastUsedSurface(): SharedContext | undefined {
+  let best: SharedContext | undefined;
+  for (const pool of pageSurfaces)
+    if (!pool.gl.isContextLost() && (!best || pool.layers.size < best.layers.size)) best = pool;
+  return best;
+}
 /** Set by GraphicElement on a realtime load; read from the graphic that owns the shadow root. */
 export const DIRECT_SHADER_ATTRIBUTE = 'data-ograf-direct-shaders';
 function prefersDirectContexts(scope: object): boolean {
@@ -297,8 +337,6 @@ export interface ShaderRenderer {
   render(elapsedMs: number): void;
   /** The animation loop's draw. */
   tick(elapsedMs: number): void;
-  /** Draws on a WebGL context of its own, which only a realtime graphic holds. */
-  readonly direct?: boolean;
   updateParameters(element: ShaderPaint): void;
   setCoverage(source: TexImageSource | null): void;
   /** Experimental: only available when explicitly requested at renderer creation. */
@@ -344,41 +382,60 @@ export function createShaderRenderer(
     host.closest?.('.canvas-stage-frame') ??
     (root && root.nodeType === 11 && 'host' in root ? root : null);
   // An effect pass is copied through Canvas2D whatever it draws on, so it leaves the direct contexts to layers.
-  let directSlot =
-    !!scope &&
-    !effectConfig &&
-    prefersDirectContexts(scope) &&
-    (directContexts.get(scope) ?? 0) < MAX_DIRECT_CONTEXTS &&
-    directPageBudget.count < MAX_DIRECT_PAGE_CONTEXTS;
   // If the browser gives no further context, the layer uses the shared one like any layer beyond the budget.
-  const directGl = directSlot ? canvas.getContext('webgl2', contextOptions) : null;
-  if (!directGl) directSlot = false;
-  let pool = scope && !directSlot ? sharedContexts.get(scope) : undefined;
-  if (scope && !directSlot && !pool) {
+  let ownGl =
+    scope && !effectConfig && prefersDirectContexts(scope) && hasRoomForOwnContext(scope)
+      ? canvas.getContext('webgl2', contextOptions)
+      : null;
+  // A shader outside any graphic or stage, such as a preview, has a context of its own while the page has room.
+  const needsShared = scope ? !ownGl : !hasRoomForOwnContext(null);
+  let pool = scope && needsShared ? sharedContextFor(scope) : undefined;
+  if (needsShared && !pool && (!scope || pageContexts() >= MAX_PAGE_CONTEXTS)) {
+    pool = leastUsedSurface();
+    if (scope && pool) sharedContexts.set(scope, pool);
+  }
+  if (needsShared && !pool && pageContexts() < MAX_PAGE_CONTEXTS) {
     const surface = canvas.ownerDocument.createElement('canvas');
     const sharedGl = surface.getContext('webgl2', contextOptions);
     if (sharedGl) {
-      pool = { canvas: surface, gl: sharedGl, users: 0 };
-      sharedContexts.set(scope, pool);
+      pool = { canvas: surface, gl: sharedGl, layers: new Map() };
+      if (scope) sharedContexts.set(scope, pool);
+      pageSurfaces.add(pool);
     }
   }
   const destination = pool ? canvas.getContext('2d') : null;
-  // If 2D presentation is unavailable, use the original direct renderer.
+  // If 2D presentation is unavailable, use the original direct renderer, as long as the page has room for it.
   if (pool && !destination) {
-    if (pool.users === 0) {
+    if (pool.layers.size === 0) {
       pool.gl.getExtension('WEBGL_lose_context')?.loseContext();
-      if (scope) sharedContexts.delete(scope);
+      pageSurfaces.delete(pool);
     }
     pool = undefined;
   }
+  if (!pool && !ownGl) {
+    if (!hasRoomForOwnContext(scope))
+      throw new Error('This page has no free WebGL context for another shader layer.');
+    ownGl = canvas.getContext('webgl2', contextOptions);
+  }
   const gpuCanvas = pool?.canvas ?? canvas;
-  const gl = pool?.gl ?? directGl ?? canvas.getContext('webgl2', contextOptions);
+  const gl = pool?.gl ?? ownGl;
   if (!gl)
     throw new Error('Shader backgrounds require WebGL 2, which is unavailable in this renderer.');
-  if (pool) pool.users += 1;
-  else if (directSlot && scope) {
-    directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
+  let ownError = 0;
+  const keepError = (code: number) => {
+    ownError ||= code;
+  };
+  if (pool) {
+    if (!pool.several && [...pool.layers.values()].some((other) => !scope || other !== scope)) {
+      // An error that is on the context now belongs to the graphic that had it to itself.
+      const code = pool.gl.getError();
+      for (const keep of pool.layers.keys()) keep(code);
+      pool.several = true;
+    }
+    pool.layers.set(keepError, scope);
+  } else {
     directPageBudget.count += 1;
+    if (scope) directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
   }
 
   // Keep the extension obtained while the context is live; getExtension can return null during loss.
@@ -428,6 +485,8 @@ export function createShaderRenderer(
   let disposed = false;
   let elapsedMs = 0;
   let submittedRevision = 0;
+  /** A playback frame drew on a context of several graphics, and nobody has read the error state since. */
+  let unread = false;
   let completedRevision = 0;
   const completions = new Map<number, { promise: Promise<void>; cancel: (error: Error) => void }>();
   const inputImage = element.inputImage ? canvas.ownerDocument.createElement('img') : null;
@@ -650,6 +709,7 @@ export function createShaderRenderer(
       gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.DITHER);
       error = null;
+      ownError = 0;
       reportError(null);
     } catch (cause) {
       releaseResources();
@@ -667,9 +727,10 @@ export function createShaderRenderer(
     if (!program) throw new Error('Shader background has not initialized.');
   };
 
-  const render = (timestampMs: number) => {
+  const draw = (timestampMs: number) => {
     elapsedMs = timestampMs;
     dirty = false;
+    pendingShaderDraws.delete(canvas);
     checkReady();
     if (pool && (gpuCanvas.width !== canvas.width || gpuCanvas.height !== canvas.height)) {
       gpuCanvas.width = canvas.width;
@@ -755,18 +816,52 @@ export function createShaderRenderer(
   };
 
   const checkFrameError = () => {
-    const code = gl.getError();
-    if (code !== gl.NO_ERROR) {
+    const code = ownError || (pool?.several ? 0 : gl.getError());
+    if (code) {
       if (gl.isContextLost()) throw new ShaderContextLostError();
       error = new Error(`Shader frame rendering failed (WebGL error ${code}).`);
       reportError(error);
       throw error;
     }
   };
+  // WebGL has one error state per context and does not say which draw an error came from. On a context that several
+  // graphics use, a layer reads it before and after its own work and keeps what it finds until a caller waits for it.
+  const alone = (work: () => void) => {
+    if (!pool?.several) return work();
+    // Every read returns one kind of error; there are six.
+    for (let kind = 0; kind < 6 && gl.getError(); kind++);
+    work();
+    keepError(gl.getError());
+  };
+  const drawAlone = (timestampMs: number, prepare?: () => void) => {
+    alone(() => {
+      prepare?.();
+      draw(timestampMs);
+    });
+    unread = false;
+  };
+  const loopHost = (scope as { host?: object } | null)?.host;
+  // A playback frame does not read: that waits for the GPU process, in every frame. What it drew is drawn once more
+  // when a caller waits for the layer. An upload is not repeated, so its error in a playback frame is not reported.
+  // The templates of a coordinated set do not carry the realtime mark, so their frames are checked like a request.
+  const playing = () => !!scope && prefersDirectContexts(scope) && isFrameWork();
+  const upload = (work: () => void) => {
+    if (playing()) return work();
+    markShaderSourceChanged(canvas);
+    alone(work);
+  };
+  const render = (timestampMs: number) => {
+    // The frame may be the first to draw an update that a caller waits for.
+    if (!playing() || (dirty && !dirtyFromFrame)) return drawAlone(timestampMs);
+    draw(timestampMs);
+    unread = !!pool?.several;
+  };
 
   const completeFrame = (): Promise<void> => {
     try {
       checkReady();
+      // The caller gets the pixels of the last update, also when no content frame ran since.
+      if (dirty || unread) drawAlone(elapsedMs);
     } catch (cause) {
       return Promise.reject(cause);
     }
@@ -848,6 +943,7 @@ export function createShaderRenderer(
     // successful frame usable and can be corrected without replacing its WebGL context.
     currentElement = nextElement;
     parameterValues = nextValues;
+    if (!playing()) markShaderSourceChanged(canvas);
     if (coalesceUpdates()) scheduleFlush();
     else render(elapsedMs);
   };
@@ -857,27 +953,33 @@ export function createShaderRenderer(
   // only marks the layer dirty and the loop draws it. In every other case the update draws at once, as it always
   // did: a non-realtime graphic, a stopped loop, or an update that arrives after the loop's draw in the same frame.
   // The mode is read on each update.
-  const loopHost = (scope as { host?: object } | null)?.host;
   const coalesceUpdates = () =>
     !!scope && prefersDirectContexts(scope) && shaderLoopWillDraw(loopHost);
   let dirty = false;
+  /** Every update that waits for its draw came from a playback frame. */
+  let dirtyFromFrame = true;
   let flushHandle = 0;
   const flushView = canvas.ownerDocument.defaultView ?? globalThis;
   const tick = (timestampMs: number) => render(timestampMs);
-  const flush = () => {
-    flushHandle = 0;
+  const drawNow = () => {
     if (!dirty || disposed) return;
-    // The loop was to draw these parameters. Draw here only if it stopped before it did.
-    if (shaderLoopRunning(loopHost)) return;
     try {
-      render(elapsedMs);
+      runWork(dirtyFromFrame, () => render(elapsedMs));
     } catch (cause) {
       if (!(cause instanceof ShaderContextLostError))
         reportError(cause instanceof Error ? cause : new Error(String(cause)));
     }
   };
+  const flush = () => {
+    flushHandle = 0;
+    // The loop was to draw these parameters and its draw clears the mark. It runs before this callback in a frame,
+    // so a layer that is still marked was skipped by the loop, or the loop stopped.
+    drawNow();
+  };
   const scheduleFlush = () => {
+    dirtyFromFrame = isFrameWork() && (!dirty || dirtyFromFrame);
     dirty = true;
+    pendingShaderDraws.set(canvas, drawNow);
     if (flushHandle) return;
     if (typeof flushView.requestAnimationFrame === 'function')
       flushHandle = flushView.requestAnimationFrame(flush);
@@ -916,8 +1018,7 @@ export function createShaderRenderer(
   const restored = () => {
     if (disposed) return;
     try {
-      initialize();
-      render(elapsedMs);
+      drawAlone(elapsedMs, initialize);
       if (group.lost) {
         group.lost = false;
         lostShaderContexts -= 1;
@@ -940,6 +1041,7 @@ export function createShaderRenderer(
     disposed = true;
     if (flushHandle) flushView.cancelAnimationFrame?.(flushHandle);
     flushHandle = 0;
+    pendingShaderDraws.delete(canvas);
     shaderContexts.delete(contextRecord);
     updatePausedOwner();
     group.count -= 1;
@@ -960,21 +1062,37 @@ export function createShaderRenderer(
     settleInputReady();
     releaseResources();
     // Browsers cap simultaneous contexts; return this one when a layer is removed/recompiled.
-    if (!pool || --pool.users === 0) {
-      loseContextExtension?.loseContext();
-      if (scope && pool) sharedContexts.delete(scope);
+    pool?.layers.delete(keepError);
+    if (pool?.several && pool.layers.size > 0) {
+      const [first, ...others] = pool.layers.values();
+      if (!others.length || (first && others.every((other) => other === first))) {
+        // One graphic is left and owns every error from here on. What is on the context now has no known owner.
+        for (let kind = 0; kind < 6 && pool.gl.getError(); kind++);
+        pool.several = false;
+      }
     }
-    if (!pool && directSlot && scope) {
-      directContexts.set(scope, Math.max(0, (directContexts.get(scope) ?? 1) - 1));
+    if (!pool || pool.layers.size === 0) {
+      loseContextExtension?.loseContext();
+      if (pool) pageSurfaces.delete(pool);
+    }
+    // A graphic without layers there chooses again the next time, also while others still use that context.
+    if (
+      scope &&
+      pool &&
+      sharedContexts.get(scope) === pool &&
+      ![...pool.layers.values()].includes(scope)
+    )
+      sharedContexts.delete(scope);
+    if (!pool) {
       directPageBudget.count = Math.max(0, directPageBudget.count - 1);
+      if (scope) directContexts.set(scope, Math.max(0, (directContexts.get(scope) ?? 1) - 1));
     }
     canvas.width = 1;
     canvas.height = 1;
   };
   try {
-    initialize();
-    render(0);
     // Validate the initial submission once; normal realtime draws avoid synchronous error reads.
+    drawAlone(0, initialize);
     checkFrameError();
     // Shared GPU scopes present each shader through a Canvas2D copy. Pixel inspection must read
     // that retained image, rather than requesting an incompatible WebGL context on this canvas.
@@ -987,8 +1105,8 @@ export function createShaderRenderer(
     inputImage.onload = () => {
       if (disposed) return settleInputReady();
       try {
-        uploadInputImage();
-        render(elapsedMs);
+        markShaderSourceChanged(canvas);
+        drawAlone(elapsedMs, uploadInputImage);
       } catch (cause) {
         error = cause instanceof Error ? cause : new Error(String(cause));
         reportError(error);
@@ -1007,23 +1125,24 @@ export function createShaderRenderer(
   const setCoverage = (source: TexImageSource | null) => {
     coverageSource = source;
     checkReady();
-    uploadCoverage();
+    upload(uploadCoverage);
   };
   const setTextTint = (source: TexImageSource | null) => {
     if (!textTint) throw new Error('Experimental text tint was not enabled for this shader.');
     textTintSource = source;
     checkReady();
-    uploadTextTint();
+    upload(uploadTextTint);
   };
   const ready = async () => {
     await inputReady;
     checkReady();
+    if (dirty) drawAlone(elapsedMs);
   };
   const setInput = (source: TexImageSource) => {
     if (!currentEffectConfig) throw new Error('Only shader effects accept an incoming image.');
     externalInputSource = source;
     checkReady();
-    uploadInputImage();
+    upload(uploadInputImage);
   };
   const setEffectBlend = (config: ShaderEffectConfig) => {
     if (!currentEffectConfig) throw new Error('This shader is not an effect pass.');
@@ -1033,7 +1152,6 @@ export function createShaderRenderer(
   return {
     render,
     tick,
-    direct: !pool && directSlot,
     updateParameters,
     setCoverage,
     setTextTint,
@@ -1126,9 +1244,6 @@ export function updateShaderParameters(
   const mounted = mountedShaders.get(container);
   if (
     !mounted?.renderer ||
-    // A graphic loaded as non-realtime gives its direct contexts back: the layer is mounted again on the shared one.
-    (mounted.renderer.direct === true &&
-      !shaderUpdatesCoalesce((container.getRootNode?.() as { host?: object } | undefined)?.host)) ||
     mounted.element.fragmentSource !== element.fragmentSource ||
     mounted.element.resolutionScale !== element.resolutionScale ||
     !sameInputImage(mounted.element.inputImage, element.inputImage) ||
