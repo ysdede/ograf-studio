@@ -19,6 +19,7 @@ import type {
   CompiledTransitionLogicDescriptor,
 } from '@ograf-editor/ograf-types';
 import { frame, takeFrame, installPage, page, type Surface } from './__tests__/shaderPage';
+import { runWork } from './frameWork';
 import * as sandbox from './logicFunctionSandbox';
 import * as shaderRendering from './shaderRendering';
 import * as contentRendering from './renderElement';
@@ -4313,4 +4314,112 @@ describe('coordinated playback and frame ownership', () => {
       expect(response?.statusMessage).toContain('1282');
     },
   );
+});
+
+describe('shader draw and capture boundaries', () => {
+  it('does not replay an already checked playback frame on a second wait', async () => {
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    const graphic = await playing(layer(shader));
+    expectSharedWhenFull(peer, graphic);
+    const out = primary(graphic);
+    frame();
+    const submitted = picture(out).serial;
+    await waitForShadersComplete(graphic.shadowRoot!);
+    const checked = picture(out).serial;
+    expect(checked).toBeGreaterThan(submitted);
+    await waitForShadersComplete(graphic.shadowRoot!);
+    expect(picture(out).serial).toBe(checked);
+  });
+
+  it('reports an effect upload failure when a wait joins a playback capture', async () => {
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    const { graphic, hold } = capturedLayer(sources[0]);
+    await load(graphic, 'realtime');
+    expectSharedWhenFull(peer, graphic);
+    hold.arm();
+    frame();
+    await turn();
+    // The frame began without a caller. Its input is still waiting to be uploaded.
+    const waiting = waitForShaderEffectStacksReady(graphic.shadowRoot!);
+    page.failUpload = 'effect';
+    hold.release();
+    expect(hold.started).toBe(true);
+    await expect(waiting).rejects.toThrow(/1282/);
+    expect(page.failUpload).toBeUndefined();
+    await waitForShadersComplete(peer.shadowRoot!);
+  });
+
+  it('checks an operator gain when a playback sample joins the pending draw', async () => {
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    const graphic = await playing(layer(shader));
+    expectSharedWhenFull(peer, graphic);
+    const host = shaderHost(graphic);
+    const out = primary(graphic);
+    const before = picture(out).serial;
+    expect(updateShaderParameters(host, gainShader(1.7))).toBe(true);
+    // A playback sample keeps the operator's gain and changes the speed before either is drawn.
+    runWork(true, () => {
+      expect(updateShaderParameters(host, { ...gainShader(1.7), speed: 3 })).toBe(true);
+    });
+    expect(picture(out).serial).toBe(before);
+    page.drawErrorGain = 1.7;
+    page.drawError = 1282;
+    frame();
+    expect(page.drawError).toBe(0);
+    expect(picture(out).gain).toBe(1.7);
+    await expect(waitForShadersComplete(graphic.shadowRoot!)).rejects.toThrow(/1282/);
+    await waitForShadersComplete(peer.shadowRoot!);
+  });
+
+  it('refreshes an effect after a uniform-only change at the same content time', async () => {
+    const { graphic, gain } = capturedLayer(sources[0]);
+    await load(graphic, 'non-realtime');
+    expect(gain()).toBe(0.5);
+    const out = primary(graphic);
+    const time = picture(out).time;
+    expect(updateShaderParameters(shaderHost(graphic), gainShader(1.7))).toBe(true);
+    expect(picture(out).gain).toBe(1.7);
+    expect(picture(out).time).toBe(time);
+    await waitForShaderEffectStacksReady(graphic.shadowRoot!, 'submitted');
+    expect(gain()).toBe(1.7);
+  });
+
+  it('includes a late shader image in the submitted effect before its first wait resolves', async () => {
+    const host = container(scope(false));
+    const hold = holdOnce();
+    const snapshots = new Map<Surface, boolean>();
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => async () => {
+      const copy = document.createElement('canvas');
+      const input = picture(outputs(host)[0]!).image as HTMLImageElement | undefined;
+      snapshots.set(copy as unknown as Surface, input?.complete === true);
+      await hold.wait();
+      return copy;
+    });
+    cleanup.push(() => {
+      removeShaderEffectStack(host);
+      disposeShader(host);
+    });
+    page.holdImages = true;
+    mountShader(host, imageShader, size);
+    hold.arm();
+    applyShaderEffectStack(host, withEffect(imageShader).effects, 0);
+    // Keep a single capture in flight. A second request or GPU wait could hide a stale first result.
+    const waiting = waitForShaderEffectStacksReady(host, 'submitted');
+    try {
+      await turn();
+      expect(hold.started).toBe(true);
+      expect([...snapshots.values()]).toEqual([false]);
+      page.holdImages = false;
+      for (const decode of page.decodes.splice(0)) decode();
+      expect(picture(outputs(host)[0]!).image).toMatchObject({ complete: true });
+    } finally {
+      hold.release();
+    }
+    await waiting;
+    const output = host.querySelector('[data-ograf-shader-effect-output]') as unknown as Surface;
+    expect(snapshots.get(output.effectInput!)).toBe(true);
+  });
 });
