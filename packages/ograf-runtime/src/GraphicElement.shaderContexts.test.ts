@@ -2355,14 +2355,15 @@ describe('checked shader requests', () => {
         page.drawError = 1282;
       }
       const result = await owner.updateAction({ data: { gain: 1.7 }, skipAnimation: true });
+      expect(result?.statusCode).toBe(200);
+      expect(picture(output).gain).toBe(1.7);
       if (kind === 'shader' || kind === 'fill')
         expect(sourceFaultConsumed, 'the changed draw must precede its capture').toBe(true);
       expect(page.drawError).toBe(0);
       expect(page.failUpload).toBeUndefined();
       if (kind === 'effect draw') expect(fired).toBe(true);
       expect(await peer.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
-      expect(result?.statusCode).toBe(550);
-      expect(result?.statusMessage).toMatch(/1282/);
+      await expect(waitForElementContentReady(owner.shadowRoot!)).rejects.toThrow(/1282/);
     },
   );
 
@@ -2373,10 +2374,11 @@ describe('checked shader requests', () => {
     );
     page.failMaskFor = owner.shadowRoot!;
     const result = await owner.updateAction({ data: { news: 'NEW' }, skipAnimation: true });
+    expect(result?.statusCode).toBe(200);
+    expect(picture(primary(owner)).coverage).toMatchObject({ text: 'NEW' });
     expect(page.failMaskFor).toBeUndefined();
     expect(await peer.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
-    expect(result?.statusCode).toBe(550);
-    expect(result?.statusMessage).toMatch(/1282/);
+    await expect(waitForElementContentReady(owner.shadowRoot!)).rejects.toThrow(/1282/);
   });
 
   it('checks the only remaining graphic as a single owner after the other graphic leaves', async () => {
@@ -2573,6 +2575,7 @@ describe('requests queued behind playback', () => {
                 fired = true;
               }
               return Object.assign(document.createElement('canvas'), {
+                text: element.type === 'text' ? element.content : undefined,
                 slot: options?.slot,
                 maskOwner: host.getRootNode(),
               });
@@ -2636,13 +2639,15 @@ describe('requests queued behind playback', () => {
         hold.release();
       }
       const answer = await updating;
+      expect(answer?.statusCode).toBe(200);
+      if (paint) expect(picture(primary(owner)).coverage).toMatchObject({ text: 'NEW' });
+      else expect(picture(primary(owner)).gain).toBe(1.7);
       expect(fired).toBe(true);
       expect(page.failMaskFor).toBeUndefined();
       expect(page.failUpload).toBeUndefined();
       expect(await peer.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
       expectNoError(peer.shadowRoot!);
-      expect(answer?.statusCode).toBe(550);
-      expect(answer?.statusMessage).toMatch(/1282/);
+      await expect(waitForElementContentReady(owner.shadowRoot!)).rejects.toThrow(/1282/);
     },
   );
 });
@@ -2863,7 +2868,7 @@ describe('checked draws and their owners', () => {
     },
   );
 
-  it('reports a failed shader draw from a data Function to the update caller', async () => {
+  it('reports a failed shader draw from a data Function on the next GPU wait', async () => {
     playbackDocument();
     const writes: number[] = [];
     vi.spyOn(sandbox, 'createLogicFunctionSandbox').mockImplementation(() => ({
@@ -2907,8 +2912,9 @@ describe('checked draws and their owners', () => {
     const result = await owner.updateAction({ data: { level: 1.7 }, skipAnimation: true });
     expect(writes).toContain(1.7);
     expect(page.drawError, 'the Function output must draw before the update answers').toBe(0);
-    expect(result?.statusCode).toBe(550);
-    expect(result?.statusMessage).toMatch(/1282/);
+    expect(result?.statusCode).toBe(200);
+    expect(picture(primary(owner)).gain).toBe(1.7);
+    await expect(waitForShadersComplete(owner.shadowRoot!)).rejects.toThrow(/1282/);
     await waitForShadersComplete(peer.shadowRoot!);
     expectNoError(peer.shadowRoot!);
   });
@@ -3169,8 +3175,9 @@ describe('observed text under an effect', () => {
     expect(mutations.changes).toBeGreaterThan(before);
     expect(armed).toBe(true);
     expect(page.failUpload).toBeUndefined();
-    expect(result?.statusCode).toBe(550);
-    expect(result?.statusMessage).toMatch(/1282/);
+    expect(result?.statusCode).toBe(200);
+    expect(host.textContent).toContain('NEW');
+    await expect(waitForElementContentReady(owner.shadowRoot!)).rejects.toThrow(/1282/);
     await waitForShadersComplete(peer.shadowRoot!);
   });
 
@@ -3325,11 +3332,16 @@ void mainImage(out vec4 c, in vec2 p) { c = vec4(gain, phase, 0., 1.); }`,
       const phase = page.faultPhase;
       const outstanding = page.drawError;
       const consumed = armed && page.failUpload === undefined;
-      // Cancel the unfinished Take In. Another tick could rethrow the same
-      // latched GL failure after we already have the answer under test.
-      hold.release();
-      page.drawError = 0;
-      await Promise.all([play, owner.stopAction({ skipAnimation: true })]);
+      // Check the update before stopping the unfinished Take In can consume the error.
+      try {
+        expect(answer?.statusCode).toBe(200);
+        expect(picture(out).gain).toBe(1.7);
+        await expect(waitForElementContentReady(owner.shadowRoot!)).rejects.toThrow(/1282/);
+      } finally {
+        hold.release();
+        page.drawError = 0;
+        await Promise.all([play, owner.stopAction({ skipAnimation: true })]);
+      }
       expect(overtaken).toBe(true);
       expect(sampled, 'the playing timeline must sample phase on the updated layer').toBe(true);
       if (effect) {
@@ -3340,8 +3352,6 @@ void mainImage(out vec4 c, in vec2 p) { c = vec4(gain, phase, 0., 1.); }`,
         expect(outstanding, 'the changed draw must run before the response').toBe(0);
         expect(phase).toBeGreaterThan(0);
       }
-      expect(answer?.statusCode).toBe(550);
-      expect(answer?.statusMessage).toMatch(/1282/);
       await waitForShadersComplete(peer.shadowRoot!);
       expectNoError(peer.shadowRoot!);
     },
@@ -3720,7 +3730,11 @@ describe('coordinated playback and frame ownership', () => {
       expect(await peer.updateAction({ data: {}, skipAnimation: true })).toMatchObject({
         statusCode: 200,
       });
-      expect(response?.statusCode).toBe(fail ? 550 : 200);
+      expect(response?.statusCode).toBe(200);
+      if (fail) {
+        await waitForShadersComplete(peer.shadowRoot!);
+        await expect(waitForShadersComplete(owner.shadowRoot!)).rejects.toThrow(/1282/);
+      }
     },
   );
   // Coordinated templates live inside their own nested shadow roots.
@@ -4066,7 +4080,9 @@ describe('coordinated playback and frame ownership', () => {
       }
 
       expect(pending, JSON.stringify({ result, gain, received })).toBe(0);
-      expect(result?.statusCode).toBe(550);
+      expect(result?.statusCode).toBe(200);
+      expect(gain).toBe(1.7);
+      await expect(waitForShadersComplete(owner.shadowRoot!)).rejects.toThrow(/1282/);
       await waitForShadersComplete(peer.shadowRoot!);
     },
   );
@@ -4345,8 +4361,10 @@ describe('coordinated playback and frame ownership', () => {
       const response = await update;
       expect(faultAtResponse).toBe(0);
       expect((await peer.updateAction({ data: {}, skipAnimation: true }))?.statusCode).toBe(200);
-      expect(response?.statusCode).toBe(550);
-      expect(response?.statusMessage).toContain('1282');
+      expect(response?.statusCode).toBe(200);
+      expect(picture(out).gain).toBe(1.7);
+      await waitForShadersComplete(peer.shadowRoot!);
+      await expect(waitForElementContentReady(owner.shadowRoot!)).rejects.toThrow(/1282/);
     },
   );
 });
