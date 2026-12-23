@@ -1,4 +1,5 @@
-import { pendingShaderDraws } from './pendingShaderDraws';
+import { isFrameWork, runWork } from './frameWork';
+import { markShaderSourceChanged, pendingShaderDraws } from './pendingShaderDraws';
 import {
   inspectShaderElement,
   resolveShaderParameters,
@@ -134,14 +135,6 @@ export function markShaderLoopDrawn(host: object): void {
   }
   frameEnd.pending.push([host, serial]);
   frameEnd.port.postMessage(0);
-}
-/** The graphic calls this when it stops its content loop: what it draws from here on is not the loop's work. */
-export function markShaderLoopStopped(host: object): void {
-  loopDrawn.delete(host);
-}
-/** Whether the content loop draws this graphic. While it draws a frame it has not asked for the next one yet. */
-function shaderLoopDraws(host: object | null | undefined): boolean {
-  return shaderLoopRunning(host) || (!!host && loopDrawn.has(host));
 }
 /** Whether an update can be left to the content loop: it is running and has not drawn the coming frame yet. */
 export function shaderLoopWillDraw(host: object | null | undefined): boolean {
@@ -426,12 +419,6 @@ export function createShaderRenderer(
   let pool = scope && needsShared ? sharedContextFor(scope) : undefined;
   if (needsShared && !pool && (!scope || pageContexts() >= MAX_PAGE_CONTEXTS)) {
     pool = leastUsedSurface();
-    if (pool && !pool.several) {
-      // An error that is on the context now belongs to the graphic that had it to itself.
-      const code = pool.gl.getError();
-      for (const keep of pool.layers.keys()) keep(code);
-      pool.several = true;
-    }
     if (scope && pool) sharedContexts.set(scope, pool);
   }
   if (needsShared && !pool && pageContexts() < MAX_PAGE_CONTEXTS) {
@@ -465,8 +452,15 @@ export function createShaderRenderer(
   const keepError = (code: number) => {
     ownError ||= code;
   };
-  if (pool) pool.layers.set(keepError, scope);
-  else {
+  if (pool) {
+    if (!pool.several && [...pool.layers.values()].some((other) => !scope || other !== scope)) {
+      // An error that is on the context now belongs to the graphic that had it to itself.
+      const code = pool.gl.getError();
+      for (const keep of pool.layers.keys()) keep(code);
+      pool.several = true;
+    }
+    pool.layers.set(keepError, scope);
+  } else {
     directPageBudget.count += 1;
     if (scope) directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
   }
@@ -519,7 +513,8 @@ export function createShaderRenderer(
   let disposed = false;
   let elapsedMs = 0;
   let submittedRevision = 0;
-  let checkedRevision = 0;
+  /** A playback frame drew on a context of several graphics, and nobody has read the error state since. */
+  let unread = false;
   let completedRevision = 0;
   const completions = new Map<number, { promise: Promise<void>; cancel: (error: Error) => void }>();
   const inputImage = element.inputImage ? canvas.ownerDocument.createElement('img') : null;
@@ -876,21 +871,30 @@ export function createShaderRenderer(
       prepare?.();
       draw(timestampMs);
     });
-    checkedRevision = submittedRevision;
+    unread = false;
   };
   const loopHost = (scope as { host?: object } | null)?.host;
-  const drawnByLoop = () => !!scope && prefersDirectContexts(scope) && shaderLoopDraws(loopHost);
-  // The content loop does not read: that waits for the GPU process, in every frame. What the loop drew is drawn once
-  // more when a caller waits for the layer. An upload is not repeated, so its error in the loop is not reported.
-  const upload = (work: () => void) => (drawnByLoop() ? work() : alone(work));
-  const render = (timestampMs: number) =>
-    drawnByLoop() ? draw(timestampMs) : drawAlone(timestampMs);
+  // A playback frame does not read: that waits for the GPU process, in every frame. What it drew is drawn once more
+  // when a caller waits for the layer. An upload is not repeated, so its error in a playback frame is not reported.
+  // The templates of a coordinated set do not carry the realtime mark, so their frames are checked like a request.
+  const playing = () => !!scope && prefersDirectContexts(scope) && isFrameWork();
+  const upload = (work: () => void) => {
+    if (playing()) return work();
+    markShaderSourceChanged(canvas);
+    alone(work);
+  };
+  const render = (timestampMs: number) => {
+    // The frame may be the first to draw an update that a caller waits for.
+    if (!playing() || (dirty && !dirtyFromFrame)) return drawAlone(timestampMs);
+    draw(timestampMs);
+    unread = !!pool?.several;
+  };
 
   const completeFrame = (): Promise<void> => {
     try {
       checkReady();
       // The caller gets the pixels of the last update, also when no content frame ran since.
-      if (dirty || (pool?.several && checkedRevision < submittedRevision)) drawAlone(elapsedMs);
+      if (dirty || unread) drawAlone(elapsedMs);
     } catch (cause) {
       return Promise.reject(cause);
     }
@@ -972,6 +976,7 @@ export function createShaderRenderer(
     // successful frame usable and can be corrected without replacing its WebGL context.
     currentElement = nextElement;
     parameterValues = nextValues;
+    if (!playing()) markShaderSourceChanged(canvas);
     if (coalesceUpdates()) scheduleFlush();
     else render(elapsedMs);
   };
@@ -984,13 +989,15 @@ export function createShaderRenderer(
   const coalesceUpdates = () =>
     !!scope && prefersDirectContexts(scope) && shaderLoopWillDraw(loopHost);
   let dirty = false;
+  /** Every update that waits for its draw came from a playback frame. */
+  let dirtyFromFrame = true;
   let flushHandle = 0;
   const flushView = canvas.ownerDocument.defaultView ?? globalThis;
   const tick = (timestampMs: number) => render(timestampMs);
   const drawNow = () => {
     if (!dirty || disposed) return;
     try {
-      render(elapsedMs);
+      runWork(dirtyFromFrame, () => render(elapsedMs));
     } catch (cause) {
       if (!(cause instanceof ShaderContextLostError))
         reportError(cause instanceof Error ? cause : new Error(String(cause)));
@@ -1003,6 +1010,7 @@ export function createShaderRenderer(
     drawNow();
   };
   const scheduleFlush = () => {
+    dirtyFromFrame = isFrameWork() && (!dirty || dirtyFromFrame);
     dirty = true;
     pendingShaderDraws.set(canvas, drawNow);
     if (flushHandle) return;
@@ -1089,6 +1097,14 @@ export function createShaderRenderer(
     releaseResources();
     // Browsers cap simultaneous contexts; return this one when a layer is removed/recompiled.
     pool?.layers.delete(keepError);
+    if (pool?.several && pool.layers.size > 0) {
+      const [first, ...others] = pool.layers.values();
+      if (!others.length || (first && others.every((other) => other === first))) {
+        // One graphic is left and owns every error from here on. What is on the context now has no known owner.
+        for (let kind = 0; kind < 6 && pool.gl.getError(); kind++);
+        pool.several = false;
+      }
+    }
     if (!pool || pool.layers.size === 0) {
       loseContextExtension?.loseContext();
       if (pool) pageSurfaces.delete(pool);
@@ -1123,6 +1139,7 @@ export function createShaderRenderer(
     inputImage.onload = () => {
       if (disposed) return settleInputReady();
       try {
+        markShaderSourceChanged(canvas);
         drawAlone(elapsedMs, uploadInputImage);
       } catch (cause) {
         error = cause instanceof Error ? cause : new Error(String(cause));
