@@ -843,6 +843,7 @@ export function createShaderRenderer(
   const loopHost = (scope as { host?: object } | null)?.host;
   // A playback frame does not read: that waits for the GPU process, in every frame. What it drew is drawn once more
   // when a caller waits for the layer. An upload is not repeated, so its error in a playback frame is not reported.
+  // The templates of a coordinated set do not carry the realtime mark, so their frames are checked like a request.
   const playing = () => !!scope && prefersDirectContexts(scope) && isFrameWork();
   const upload = (work: () => void) => {
     if (playing()) return work();
@@ -850,7 +851,8 @@ export function createShaderRenderer(
     alone(work);
   };
   const render = (timestampMs: number) => {
-    if (!playing()) return drawAlone(timestampMs);
+    // The frame may be the first to draw an update that a caller waits for.
+    if (!playing() || (dirty && !dirtyFromFrame)) return drawAlone(timestampMs);
     draw(timestampMs);
     unread = !!pool?.several;
   };
