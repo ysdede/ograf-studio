@@ -8,6 +8,7 @@ import {
   type ClockTimerSettings,
   type TextElement,
 } from '@ograf-editor/scene-model';
+import { runWork } from './frameWork';
 import {
   createClockTimerAlarmTracker,
   type ClockTimerAlarmDefinition,
@@ -391,7 +392,7 @@ export function createClockTimerRuntime(options: ClockTimerRuntimeOptions): Cloc
     request = requestFrame(() => {
       request = null;
       if (!active || disposed) return;
-      realtimeSnapshot();
+      runWork(true, realtimeSnapshot);
       schedule();
     });
   }

@@ -1,3 +1,5 @@
+import { runWork } from './frameWork';
+
 export interface FramePlayerOptions {
   frameRate: number;
   durationFrames: number;
@@ -92,7 +94,7 @@ function reconcileDriver(): void {
     if (generation !== driverGeneration) return;
     frameRequest = null;
     // A detached window's RAF timestamp has a different time origin. Keep one module clock.
-    tickFramePlayers();
+    runWork(true, tickFramePlayers);
   });
 }
 

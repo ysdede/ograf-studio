@@ -6,6 +6,7 @@ import {
   type ShaderPaint,
   type ShaderPaintSlot,
 } from '@ograf-editor/scene-model';
+import { isFrameWork, runWork } from './frameWork';
 import { createShaderPaintMask } from './shaderPaintMask';
 import type { DecodedImage } from './decodedImage';
 import type { ImageSequenceFrameOptions } from './imageSequencePlayback';
@@ -68,6 +69,8 @@ interface MountedPaint {
   baseSequenceFrame?: ImageSequenceFrameOptions | undefined;
   requested: number;
   completed: number;
+  /** Every request since the last drawn frame came from a playback frame. */
+  perFrame: boolean;
   busy: boolean;
   disposed: boolean;
   dirty: boolean;
@@ -205,6 +208,8 @@ function drawRequestedFrame(mounted: MountedPaint): void {
   const elapsedMs = mounted.time;
   const baseElapsedMs = mounted.baseTime;
   const configuration = mounted.configuration;
+  const { perFrame } = mounted;
+  mounted.perFrame = true;
   mounted.busy = true;
   void (async () => {
     mounted.native.renderAtTime(
@@ -239,10 +244,12 @@ function drawRequestedFrame(mounted: MountedPaint): void {
       await entry.mask!.ready;
       const coverage = await entry.mask!.update(elapsedMs, { immutableChartSnapshot: true });
       if (mounted.disposed || mounted.configuration !== configuration) return;
-      if (coverage) setShaderCoverage(entry.host, coverage as TexImageSource);
-      if (coverage && entry.textTint)
-        setShaderTextTint(entry.host, entry.mask!.textTint() as TexImageSource | null);
-      renderShaderAtTime(entry.host, elapsedMs);
+      runWork(perFrame, () => {
+        if (coverage) setShaderCoverage(entry.host, coverage as TexImageSource);
+        if (coverage && entry.textTint)
+          setShaderTextTint(entry.host, entry.mask!.textTint() as TexImageSource | null);
+        renderShaderAtTime(entry.host, elapsedMs);
+      });
     }
   })()
     .catch((error: unknown) => {
@@ -271,6 +278,7 @@ function requestFrame(
   mounted.time = elapsedMs;
   mounted.baseTime = baseElapsedMs;
   mounted.baseSequenceFrame = baseSequenceFrame;
+  mounted.perFrame &&= isFrameWork();
   mounted.requested += 1;
   drawRequestedFrame(mounted);
 }
@@ -416,6 +424,7 @@ export function mountShaderPaintContent(
     completed: -1,
     busy: false,
     disposed: false,
+    perFrame: true,
     dirty: false,
     flushHandle: 0,
     waiters: [],

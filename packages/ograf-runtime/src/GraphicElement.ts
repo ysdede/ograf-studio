@@ -9,6 +9,7 @@ import {
   suspendLayerEffects,
 } from './effectCompositing';
 import { filterExposedData } from './dataExposure';
+import { runWork } from './frameWork';
 import { compositionHasBackdropBlur, setCompositionBackdropRoot } from './backdropEffectRendering';
 import {
   GRAPHIC_ERROR_STATUS_CODE,
@@ -44,7 +45,6 @@ import { resolvePlayTarget } from './lifecycle';
 import {
   DIRECT_SHADER_ATTRIBUTE,
   markShaderLoopDrawn,
-  markShaderLoopStopped,
   setShaderLoopProbe,
   ShaderContextLostError,
   shaderContextCounts,
@@ -311,7 +311,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     const owner = this.ownerDocument?.defaultView ?? null;
     const invoke = () => {
       this.#frameRequests.delete(id);
-      callback(performance.now());
+      runWork(true, () => callback(performance.now()));
     };
     const request = owner ? owner.requestAnimationFrame(invoke) : requestAnimationFrame(invoke);
     this.#frameRequests.set(id, { owner, request, callback });
@@ -801,7 +801,6 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#cancelFrame(this.#contentAnimationFrame);
     }
     this.#contentAnimationFrame = null;
-    markShaderLoopStopped(this);
   }
 
   #disposeClocks(): void {
