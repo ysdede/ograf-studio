@@ -7,6 +7,7 @@ import {
   type LayerEffect,
   type LayerEffects,
 } from '@ograf-editor/scene-model';
+import { drawPendingShaders } from './pendingShaderDraws';
 import { createShaderRenderer, type ShaderRenderer } from './shaderRendering';
 import { CHART_RENDERED_EVENT } from './chartPresentation';
 import {
@@ -282,6 +283,8 @@ class ShaderEffectStackController {
     if (obstacle) throw new Error(`A shader effect cannot draw a layer that holds ${obstacle}.`);
     // The layer is drawn from its own markup, in a picture that sees no font of the page.
     const fontEmbedCSS = await usedFontFaceCss(this.host);
+    // An update of a shader layer may still wait for the next content frame; the picture is taken now.
+    drawPendingShaders(this.host);
     // The drawer copies the markup before it first waits, and that is the part the page waits for.
     const started = performance.now();
     const picture = selfStyledCapture(this.host, {
@@ -328,6 +331,7 @@ class ShaderEffectStackController {
     if (flattensDom) this.showOriginals();
     try {
       const captured = await this.captureHost(width, height);
+      if (this.disposed) return captured;
       // The padding is room for an effect such as a blur or shadow to paint outside the layer. The
       // Media backing follows the layer's largest animated size, so the picture is fitted to the
       // layer's current size inside it. The canvas is kept while its size holds: allocating one per
@@ -354,7 +358,7 @@ class ShaderEffectStackController {
       this.baseDomRevision = domRevision;
       return this.baseCanvas;
     } finally {
-      if (flattensDom) this.hideOriginals();
+      if (flattensDom && !this.disposed) this.hideOriginals();
     }
   }
 
@@ -490,6 +494,8 @@ class ShaderEffectStackController {
 
   async render(): Promise<void> {
     let result = await this.captureBase();
+    // A stack can be replaced during any wait. The old one must not make a renderer or touch the layer after that.
+    if (this.disposed) return;
     const active = this.activeEffects();
     // Live video can stay under the output, at its own frame rate, only when one generative shader
     // is the whole stack. A shader that reads its input may move or remove pixels, and any other
@@ -501,6 +507,7 @@ class ShaderEffectStackController {
       if (effect.type === 'shader') {
         liveShaderIds.add(effect.id);
         result = await this.applyShaderEffect(result, effect, mediaOverlay);
+        if (this.disposed) return;
         if (mediaOverlay && this.shaders.get(effect.id)?.overlaysInput) overlayEffect = effect;
       } else result = this.applyCanvasEffect(result, effect);
     }
@@ -565,6 +572,7 @@ class ShaderEffectStackController {
     this.captureBlockedMs = 0;
     void this.render()
       .catch((cause: unknown) => {
+        if (this.disposed) return;
         this.error = cause instanceof Error ? cause : new Error(String(cause));
         this.host.dataset.ografEffectError = this.error.message;
         this.replacesOriginals = false;

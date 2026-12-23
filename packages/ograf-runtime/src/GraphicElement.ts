@@ -44,6 +44,7 @@ import { resolvePlayTarget } from './lifecycle';
 import {
   DIRECT_SHADER_ATTRIBUTE,
   markShaderLoopDrawn,
+  markShaderLoopStopped,
   setShaderLoopProbe,
   ShaderContextLostError,
   shaderContextCounts,
@@ -800,6 +801,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#cancelFrame(this.#contentAnimationFrame);
     }
     this.#contentAnimationFrame = null;
+    markShaderLoopStopped(this);
   }
 
   #disposeClocks(): void {
