@@ -1,3 +1,4 @@
+import { pendingShaderDraws } from './pendingShaderDraws';
 import {
   inspectShaderElement,
   resolveShaderParameters,
@@ -21,11 +22,10 @@ let lostShaderContexts = 0;
 type SharedContext = {
   canvas: HTMLCanvasElement;
   gl: WebGL2RenderingContext;
-  users: number;
+  /** The layers that draw on it: how each takes a WebGL error, and the graphic or stage it belongs to. */
+  layers: Map<(code: number) => void, object | null>;
   /** Set once more than one graphic draws on it. Each then keeps its WebGL errors apart, see `alone`. */
   several?: boolean;
-  /** Hands an error to the layer that drew last. */
-  blame?: (code: number) => void;
 };
 const sharedContexts = new WeakMap<object, SharedContext>();
 /**
@@ -76,7 +76,7 @@ function sharedContextFor(scope: object): SharedContext | undefined {
 function leastUsedSurface(): SharedContext | undefined {
   let best: SharedContext | undefined;
   for (const pool of pageSurfaces)
-    if (!pool.gl.isContextLost() && (!best || pool.users < best.users)) best = pool;
+    if (!pool.gl.isContextLost() && (!best || pool.layers.size < best.layers.size)) best = pool;
   return best;
 }
 /** Set by GraphicElement on a realtime load; read from the graphic that owns the shadow root. */
@@ -134,6 +134,10 @@ export function markShaderLoopDrawn(host: object): void {
   }
   frameEnd.pending.push([host, serial]);
   frameEnd.port.postMessage(0);
+}
+/** The graphic calls this when it stops its content loop: what it draws from here on is not the loop's work. */
+export function markShaderLoopStopped(host: object): void {
+  loopDrawn.delete(host);
 }
 /** Whether the content loop draws this graphic. While it draws a frame it has not asked for the next one yet. */
 function shaderLoopDraws(host: object | null | undefined): boolean {
@@ -424,7 +428,8 @@ export function createShaderRenderer(
     pool = leastUsedSurface();
     if (pool && !pool.several) {
       // An error that is on the context now belongs to the graphic that had it to itself.
-      pool.blame?.(pool.gl.getError());
+      const code = pool.gl.getError();
+      for (const keep of pool.layers.keys()) keep(code);
       pool.several = true;
     }
     if (scope && pool) sharedContexts.set(scope, pool);
@@ -433,7 +438,7 @@ export function createShaderRenderer(
     const surface = canvas.ownerDocument.createElement('canvas');
     const sharedGl = surface.getContext('webgl2', contextOptions);
     if (sharedGl) {
-      pool = { canvas: surface, gl: sharedGl, users: 0 };
+      pool = { canvas: surface, gl: sharedGl, layers: new Map() };
       if (scope) sharedContexts.set(scope, pool);
       pageSurfaces.add(pool);
     }
@@ -441,7 +446,7 @@ export function createShaderRenderer(
   const destination = pool ? canvas.getContext('2d') : null;
   // If 2D presentation is unavailable, use the original direct renderer, as long as the page has room for it.
   if (pool && !destination) {
-    if (pool.users === 0) {
+    if (pool.layers.size === 0) {
       pool.gl.getExtension('WEBGL_lose_context')?.loseContext();
       pageSurfaces.delete(pool);
     }
@@ -456,7 +461,11 @@ export function createShaderRenderer(
   const gl = pool?.gl ?? ownGl;
   if (!gl)
     throw new Error('Shader backgrounds require WebGL 2, which is unavailable in this renderer.');
-  if (pool) pool.users += 1;
+  let ownError = 0;
+  const keepError = (code: number) => {
+    ownError ||= code;
+  };
+  if (pool) pool.layers.set(keepError, scope);
   else {
     directPageBudget.count += 1;
     if (scope) directContexts.set(scope, (directContexts.get(scope) ?? 0) + 1);
@@ -755,8 +764,8 @@ export function createShaderRenderer(
   const draw = (timestampMs: number) => {
     elapsedMs = timestampMs;
     dirty = false;
+    pendingShaderDraws.delete(canvas);
     checkReady();
-    if (pool) pool.blame = keepError;
     if (pool && (gpuCanvas.width !== canvas.width || gpuCanvas.height !== canvas.height)) {
       gpuCanvas.width = canvas.width;
       gpuCanvas.height = canvas.height;
@@ -844,10 +853,6 @@ export function createShaderRenderer(
     submittedRevision += 1;
   };
 
-  let ownError = 0;
-  const keepError = (code: number) => {
-    ownError ||= code;
-  };
   const checkFrameError = () => {
     const code = ownError || (pool?.several ? 0 : gl.getError());
     if (code) {
@@ -982,10 +987,7 @@ export function createShaderRenderer(
   let flushHandle = 0;
   const flushView = canvas.ownerDocument.defaultView ?? globalThis;
   const tick = (timestampMs: number) => render(timestampMs);
-  const flush = () => {
-    flushHandle = 0;
-    // The loop was to draw these parameters and its draw clears the mark. It runs before this callback in a frame,
-    // so a layer that is still marked was skipped by the loop, or the loop stopped.
+  const drawNow = () => {
     if (!dirty || disposed) return;
     try {
       render(elapsedMs);
@@ -994,8 +996,15 @@ export function createShaderRenderer(
         reportError(cause instanceof Error ? cause : new Error(String(cause)));
     }
   };
+  const flush = () => {
+    flushHandle = 0;
+    // The loop was to draw these parameters and its draw clears the mark. It runs before this callback in a frame,
+    // so a layer that is still marked was skipped by the loop, or the loop stopped.
+    drawNow();
+  };
   const scheduleFlush = () => {
     dirty = true;
+    pendingShaderDraws.set(canvas, drawNow);
     if (flushHandle) return;
     if (typeof flushView.requestAnimationFrame === 'function')
       flushHandle = flushView.requestAnimationFrame(flush);
@@ -1058,6 +1067,7 @@ export function createShaderRenderer(
     disposed = true;
     if (flushHandle) flushView.cancelAnimationFrame?.(flushHandle);
     flushHandle = 0;
+    pendingShaderDraws.delete(canvas);
     shaderContexts.delete(contextRecord);
     updatePausedOwner();
     group.count -= 1;
@@ -1078,10 +1088,19 @@ export function createShaderRenderer(
     settleInputReady();
     releaseResources();
     // Browsers cap simultaneous contexts; return this one when a layer is removed/recompiled.
-    if (!pool || --pool.users === 0) {
+    pool?.layers.delete(keepError);
+    if (!pool || pool.layers.size === 0) {
       loseContextExtension?.loseContext();
       if (pool) pageSurfaces.delete(pool);
     }
+    // A graphic without layers there chooses again the next time, also while others still use that context.
+    if (
+      scope &&
+      pool &&
+      sharedContexts.get(scope) === pool &&
+      ![...pool.layers.values()].includes(scope)
+    )
+      sharedContexts.delete(scope);
     if (!pool) {
       directPageBudget.count = Math.max(0, directPageBudget.count - 1);
       if (scope) directContexts.set(scope, Math.max(0, (directContexts.get(scope) ?? 1) - 1));
