@@ -833,14 +833,17 @@ export function createShaderRenderer(
     work();
     keepError(gl.getError());
   };
-  const drawAlone = (timestampMs: number) => {
-    alone(() => draw(timestampMs));
+  const drawAlone = (timestampMs: number, prepare?: () => void) => {
+    alone(() => {
+      prepare?.();
+      draw(timestampMs);
+    });
     checkedRevision = submittedRevision;
   };
   const loopHost = (scope as { host?: object } | null)?.host;
   const drawnByLoop = () => !!scope && prefersDirectContexts(scope) && shaderLoopDraws(loopHost);
   // The content loop does not read: that waits for the GPU process, in every frame. What the loop drew is drawn once
-  // more when a caller waits for the layer.
+  // more when a caller waits for the layer. An upload is not repeated, so its error in the loop is not reported.
   const upload = (work: () => void) => (drawnByLoop() ? work() : alone(work));
   const render = (timestampMs: number) =>
     drawnByLoop() ? draw(timestampMs) : drawAlone(timestampMs);
@@ -998,10 +1001,7 @@ export function createShaderRenderer(
   const restored = () => {
     if (disposed) return;
     try {
-      alone(() => {
-        initialize();
-        draw(elapsedMs);
-      });
+      drawAlone(elapsedMs, initialize);
       if (group.lost) {
         group.lost = false;
         lostShaderContexts -= 1;
@@ -1057,10 +1057,7 @@ export function createShaderRenderer(
   };
   try {
     // Validate the initial submission once; normal realtime draws avoid synchronous error reads.
-    alone(() => {
-      initialize();
-      draw(0);
-    });
+    drawAlone(0, initialize);
     checkFrameError();
     // Shared GPU scopes present each shader through a Canvas2D copy. Pixel inspection must read
     // that retained image, rather than requesting an incompatible WebGL context on this canvas.
@@ -1073,10 +1070,7 @@ export function createShaderRenderer(
     inputImage.onload = () => {
       if (disposed) return settleInputReady();
       try {
-        alone(() => {
-          uploadInputImage();
-          draw(elapsedMs);
-        });
+        drawAlone(elapsedMs, uploadInputImage);
       } catch (cause) {
         error = cause instanceof Error ? cause : new Error(String(cause));
         reportError(error);
