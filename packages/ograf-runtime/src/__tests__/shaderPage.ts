@@ -5,10 +5,15 @@ import { mockCanvas } from './mockShaderCanvas';
 // Keep the clock stopped until the test explicitly presents a frame.
 const frames = new Map<number, FrameRequestCallback>();
 let nextId = 0;
-export function frame() {
+export function takeFrame() {
   const callbacks = [...frames.values()];
   frames.clear();
-  for (const callback of callbacks) callback(performance.now() + 250);
+  return () => {
+    for (const callback of callbacks) callback(performance.now() + 250);
+  };
+}
+export function frame() {
+  takeFrame()();
 }
 
 const key = (attribute: string) =>
@@ -323,6 +328,7 @@ class GPU {
         page.drawError &&
         (page.drawErrorGain === undefined || page.drawErrorGain === scalars.get('gain'))
       ) {
+        page.faultPhase = scalars.get('phase');
         this.errors.add(page.drawError);
         page.drawError = 0;
       }
@@ -418,6 +424,7 @@ export const page = {
   refuseGL: false,
   badCompile: false,
   drawError: 0,
+  faultPhase: undefined as number | undefined,
   drawErrorGain: undefined as number | undefined,
   failGain: undefined as number | undefined,
   faults: 0,
@@ -433,6 +440,7 @@ export const page = {
     this.contexts = [];
     this.peak = this.peakOwn = this.peakPerGraphic = 0;
     this.setupError = this.drawError = this.faults = 0;
+    this.faultPhase = undefined;
     this.drawErrorGain = this.failGain = this.failUpload = undefined;
     this.effectDraws = this.effectUploads = 0;
     this.drawGains = [];

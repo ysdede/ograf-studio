@@ -9,10 +9,15 @@ import {
   createTextElement,
   createTickerElement,
   normalizeTextPropertyAnimator,
+  normalizeClockTimerSettings,
+  normalizeTextAnimation,
   type Element,
 } from '@ograf-editor/scene-model';
 import type { CompiledGraphicDescriptor, CompiledLayer } from '@ograf-editor/ograf-types';
-import { frame, installPage, page, type Surface } from './__tests__/shaderPage';
+import { frame, takeFrame, installPage, page, type Surface } from './__tests__/shaderPage';
+import * as sandbox from './logicFunctionSandbox';
+import * as shaderRendering from './shaderRendering';
+import * as contentRendering from './renderElement';
 import * as masks from './shaderPaintMask';
 import * as capture from './selfStyledCapture';
 import {
@@ -87,6 +92,13 @@ function connect(...layers: CompiledLayer[]) {
   return connectUsing(GraphicElement, ...layers);
 }
 function connectUsing(Runtime: typeof GraphicElement, ...layers: CompiledLayer[]) {
+  return connectConfigured(Runtime, [], ...layers);
+}
+function connectConfigured(
+  Runtime: typeof GraphicElement,
+  functions: NonNullable<CompiledGraphicDescriptor['functions']>,
+  ...layers: CompiledLayer[]
+) {
   class TestGraphic extends Runtime {
     static descriptor: CompiledGraphicDescriptor = {
       ...size,
@@ -104,6 +116,7 @@ function connectUsing(Runtime: typeof GraphicElement, ...layers: CompiledLayer[]
       stepKeyframeIds: ['step'],
       stepCount: 1,
       customActions: [],
+      functions,
     };
   }
   const graphic = new TestGraphic();
@@ -147,13 +160,14 @@ beforeEach(() => {
 });
 function mockMasks(module: typeof masks) {
   // Only replace rasterization. Real paint readiness must upload the right mask at the right time.
-  vi.spyOn(module, 'createShaderPaintMask').mockImplementation((host, _element, _size, options) => {
+  vi.spyOn(module, 'createShaderPaintMask').mockImplementation((host, element, _size, options) => {
     const tint = document.createElement('canvas');
     return {
       ready: Promise.resolve(),
       update: async (time) =>
         Object.assign(document.createElement('canvas'), {
           maskTime: time,
+          text: element.type === 'text' ? element.content : undefined,
           slot: options?.slot,
           maskOwner: host.getRootNode(),
         }),
@@ -1445,8 +1459,9 @@ describe('shared realtime loops', () => {
       );
       const reads = () =>
         page.contexts.reduce((n, gpu) => n + gpu.gl.getError.mock.calls.length, 0);
-      // Do not insert an exact wait here. Its fence may legitimately read errors.
-      for (let i = 0; i < 2; i++) {
+      // Finish checked play work before measuring the unchecked playback callbacks.
+      await waitForShaderEffectStacksReady(graphic.shadowRoot!);
+      for (let i = 0; i < 3; i++) {
         const peerOutput = outputs(peer.shadowRoot!)[0]!;
         const peerSerial = picture(peerOutput).serial;
         const output = outputs(graphic.shadowRoot!)[0];
@@ -1805,6 +1820,7 @@ describe('effect inputs on a full page', () => {
     });
     // A moving canvas invalidates the cached capture on every content frame.
     const graphic = await playing(withEffect(shader));
+    await waitForShaderEffectStacksReady(graphic.shadowRoot!);
     const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
     const reads = () =>
       page.contexts.reduce((count, gpu) => count + gpu.gl.getError.mock.calls.length, 0);
@@ -1829,6 +1845,10 @@ describe('effect inputs on a full page', () => {
     }
     expect(page.effectUploads).toBeGreaterThan(uploads);
     expect(page.effectCaptures.has(delayed as unknown as Surface)).toBe(true);
+    const afterRelease = page.effectDraws;
+    frame();
+    await turn();
+    expect(page.effectDraws).toBeGreaterThan(afterRelease);
     expect(reads() - before).toBe(0);
     expectNoError(graphic.shadowRoot!);
     expectNoError(peer.shadowRoot!);
@@ -1967,6 +1987,7 @@ describe('visible shader effect input', () => {
       const { graphic, hold, gain, usedDelayed } = capturedLayer(source);
       await load(graphic, 'realtime');
       expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+      await waitForShaderEffectStacksReady(graphic.shadowRoot!);
       const reads = () =>
         page.contexts.reduce((n, gpu) => n + gpu.gl.getError.mock.calls.length, 0);
       const before = reads();
@@ -1983,6 +2004,12 @@ describe('visible shader effect input', () => {
         await turn();
       }
       expect(usedDelayed()).toBe(true);
+      for (let i = 0; i < 2; i++) {
+        const start = page.effectDraws;
+        frame();
+        await turn();
+        expect(page.effectDraws).toBeGreaterThan(start);
+      }
       expect(gain()).toBe(0.5);
       expect(reads() - before).toBe(0);
       expectNoError(graphic.shadowRoot!);
@@ -2166,6 +2193,1107 @@ describe('shared graphic boundaries', () => {
       if (kind === 'persistent shared') expect(page.faults).toBe(draws);
       expect(result?.statusCode).toBe(550);
       expect(result?.statusMessage).toMatch(/1282/);
+    },
+  );
+});
+
+describe('checked shader requests', () => {
+  for (const to of ['realtime', 'non-realtime'] as const) {
+    it.each(['image', 'fill', 'text fill', 'text stroke'])(
+      'includes the ready %s under its effect when switching to ' + to,
+      async (kind) => {
+        const snapshots = new Map<Surface, boolean>();
+        const hasSource = (out: Surface) => {
+          const draw = picture(out);
+          return kind === 'image'
+            ? (draw.image as HTMLImageElement | undefined)?.complete === true
+            : (draw.coverage as { slot?: string } | undefined)?.slot ===
+                (kind === 'text stroke' ? 'stroke' : 'fill');
+        };
+        // Sample synchronously where selfStyledCapture calls toDataURL. The fixture carries this
+        // specific snapshot through the padded input, texture upload, blend and final output.
+        vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+          const snapshot = document.createElement('canvas');
+          snapshots.set(snapshot as unknown as Surface, hasSource(outputs(host)[0]!));
+          return snapshot;
+        });
+        const source =
+          kind === 'image'
+            ? imageShader
+            : kind === 'fill'
+              ? fill
+              : kind === 'text fill'
+                ? createTextElement({ content: 'NEWS', fill: shader })
+                : createTextElement({ content: 'NEWS', strokeWidth: 4, strokePaint: shader });
+        const owner = connect(withEffect(source));
+        await waitForElementContentReady(owner.shadowRoot!);
+        await load(owner, to === 'realtime' ? 'non-realtime' : 'realtime');
+        expect(await owner.goToTime({ timestamp: 700 })).toMatchObject({ statusCode: 200 });
+        const root = owner.shadowRoot!;
+        const visible = () => {
+          const output = root.querySelector(
+            '[data-ograf-shader-effect-output]',
+          ) as unknown as Surface;
+          expect(output.style.display).toBe('block');
+          expect(output.effectInput).toBeDefined();
+          return snapshots.get(output.effectInput!);
+        };
+        expect(visible()).toBe(true);
+        // Already decoded sources can be reused. Hold only new decodes while the effect starts.
+        page.holdImages = true;
+        const pending = load(owner, to);
+        await turn();
+        page.holdImages = false;
+        for (const decode of page.decodes.splice(0)) decode();
+        await pending;
+        expect(hasSource(outputs(root)[0]!)).toBe(true);
+        const atLoad = visible();
+        expect(await owner.goToTime({ timestamp: 0 })).toMatchObject({ statusCode: 200 });
+        expect({ atLoad, atZero: visible() }).toEqual({ atLoad: true, atZero: true });
+      },
+    );
+  }
+
+  // A full page with the peer on the least occupied surface. No frame() during updateAction.
+  async function withPeer(entry: CompiledLayer) {
+    reserveForLoops();
+    const peer = connect(layer());
+    await load(peer, 'realtime');
+    const owner = connect(entry);
+    await load(owner, 'realtime');
+    const output = outputs(owner.shadowRoot!)[0]!;
+    const neighbor = outputs(peer.shadowRoot!)[0]!;
+    // Old revisions allocate separate surfaces. Exercise the same public actions there.
+    if (page.live.length === 14) expect(picture(output).gpu === picture(neighbor).gpu).toBe(true);
+    return { owner, peer, output };
+  }
+
+  it.each(['shader', 'fill', 'effect upload', 'effect draw'])(
+    'reports a one-shot %s error in an awaited update with an effect',
+    async (kind) => {
+      let sourceFaultConsumed = false;
+      vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+        if (outputs(host)[0]?.picture?.gain === 1.7 && page.drawError === 0)
+          sourceFaultConsumed = true;
+        return document.createElement('canvas');
+      });
+      const entry = withEffect(kind === 'fill' ? fill : shader);
+      entry.bindings = [
+        {
+          dataKey: 'gain',
+          targetProperty: kind === 'fill' ? 'fill.parameters.gain' : 'parameters.gain',
+        },
+      ];
+      const { peer, owner, output } = await withPeer(entry);
+      expect(picture(output).gain).toBe(0.5);
+      let fired = false;
+      if (kind === 'effect upload') page.failUpload = 'effect';
+      else if (kind === 'effect draw') {
+        // Arm only the stage draw that follows the new input upload, after all its setup draws.
+        const before = page.effectUploads;
+        const gl = picture(output).gpu.gl;
+        const original = gl.drawArrays.getMockImplementation()!;
+        gl.drawArrays.mockImplementation((...args) => {
+          if (page.effectUploads > before && !fired) {
+            page.drawError = 1282;
+            fired = true;
+          }
+          return original(...args);
+        });
+      } else {
+        page.drawErrorGain = 1.7;
+        page.drawError = 1282;
+      }
+      const result = await owner.updateAction({ data: { gain: 1.7 }, skipAnimation: true });
+      if (kind === 'shader' || kind === 'fill')
+        expect(sourceFaultConsumed, 'the changed draw must precede its capture').toBe(true);
+      expect(page.drawError).toBe(0);
+      expect(page.failUpload).toBeUndefined();
+      if (kind === 'effect draw') expect(fired).toBe(true);
+      expect(await peer.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+      expect(result?.statusCode).toBe(550);
+      expect(result?.statusMessage).toMatch(/1282/);
+    },
+  );
+
+  it('reports a mask upload error when a data update changes the text with no loop frame', async () => {
+    const text = createTextElement({ fill: shader, content: 'OLD' });
+    const { owner, peer } = await withPeer(
+      layer(text, { bindings: [{ dataKey: 'news', targetProperty: 'content' }] }),
+    );
+    page.failMaskFor = owner.shadowRoot!;
+    const result = await owner.updateAction({ data: { news: 'NEW' }, skipAnimation: true });
+    expect(page.failMaskFor).toBeUndefined();
+    expect(await peer.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+    expect(result?.statusCode).toBe(550);
+    expect(result?.statusMessage).toMatch(/1282/);
+  });
+
+  it('checks the only remaining graphic as a single owner after the other graphic leaves', async () => {
+    const { owner, peer, output } = await withPeer(layer());
+    const gpu = picture(output).gpu;
+    expect(await peer.dispose()).toMatchObject({ statusCode: 200 });
+    page.drawError = 1282;
+    frame();
+    expect(page.drawError).toBe(0);
+    expect(picture(output).gpu === gpu).toBe(true);
+    await expect(waitForShadersComplete(owner.shadowRoot!)).rejects.toThrow(/1282/);
+  });
+
+  it.each(['departing', 'remaining'])(
+    'attributes a last shared frame error to the %s graphic after departure',
+    async (who) => {
+      const { owner, peer, output } = await withPeer(layer(gainShader(1.6)));
+      const retained = picture(output).gpu;
+      const departing = outputs(peer.shadowRoot!)[0]!;
+      const previous = picture(departing).serial;
+      const start = page.faults;
+      if (who === 'departing') {
+        page.drawErrorGain = 0.4;
+        page.drawError = 1282;
+      } else page.failGain = 1.6;
+      frame();
+      expect(picture(departing).serial).toBeGreaterThan(previous);
+      expect(page.drawError).toBe(0);
+      if (who === 'remaining') expect(page.faults).toBeGreaterThan(start);
+      expect(await peer.dispose()).toMatchObject({ statusCode: 200 });
+      expect(picture(output).gpu === retained).toBe(true);
+      const waiting = waitForShadersComplete(owner.shadowRoot!);
+      if (who === 'remaining') await expect(waiting).rejects.toThrow(/1282/);
+      else {
+        await waiting;
+        expectNoError(owner.shadowRoot!);
+        expect(picture(output).gain).toBe(1.6);
+      }
+    },
+  );
+
+  it('checks a single owner after a potential borrower is refused a 2D destination', async () => {
+    reserveForLoops();
+    const owner = await playing(layer(gainShader(1.6)));
+    const output = outputs(owner.shadowRoot!)[0]!;
+    const gpu = picture(output).gpu;
+    expect(page.live.length).toBe(14);
+    const host = container(scope(false));
+    cleanup.push(() => disposeShader(host));
+    page.refuse2D = true;
+    try {
+      mountShader(host, shader, size);
+    } finally {
+      page.refuse2D = false;
+    }
+    // Older runtimes may fall back to a private context. It never joins the owner.
+    const attempted = outputs(host)[0]!;
+    expect(attempted.picture?.gpu === gpu).toBe(false);
+    page.drawErrorGain = 1.6;
+    page.drawError = 1282;
+    frame();
+    expect(page.drawError).toBe(0);
+    expect(picture(output).gpu === gpu).toBe(true);
+    await expect(waitForShadersComplete(owner.shadowRoot!)).rejects.toThrow(/1282/);
+  });
+
+  it('does not flush a later update from a stack removed at the font await', async () => {
+    vi.resetModules();
+    const [runtime, fx, gl, copy] = await Promise.all([
+      import('./GraphicElement'),
+      import('./shaderEffectCompositing'),
+      import('./shaderRendering'),
+      import('./selfStyledCapture'),
+    ]);
+    const owner = connectUsing(runtime.GraphicElement, layer());
+    await load(owner, 'realtime');
+    const host = owner.shadowRoot!.querySelector<HTMLElement>('[data-ograf-layer-id]')!;
+    const out = outputs(host)[0]!;
+    vi.spyOn(copy, 'selfStyledCapture').mockImplementation(
+      () => async () => document.createElement('canvas'),
+    );
+    // Even an empty font list yields. Retire the effect and queue new uniforms on the same host.
+    fx.applyShaderEffectStack(host, withEffect(shader).effects, 750);
+    fx.removeShaderEffectStack(host);
+    expect(gl.updateShaderParameters(host, gainShader(1.7))).toBe(true);
+    const before = picture(out).serial;
+    const stageDraws = page.effectDraws;
+    await turn();
+    const after = picture(out).serial;
+    expect(host.querySelector('[data-ograf-shader-effect-output]')).toBeNull();
+    frame();
+    await gl.waitForShadersComplete(host);
+    expect(picture(out).gain).toBe(1.7);
+    expect(after).toBe(before);
+    expect(page.effectDraws).toBe(stageDraws);
+  });
+});
+
+const boundEffect = () =>
+  ({
+    ...withEffect(shader),
+    bindings: [{ dataKey: 'gain', targetProperty: 'parameters.gain' }],
+  }) satisfies CompiledLayer;
+
+describe('pictures at a fixed timeline time', () => {
+  it.each(['gain', 'text'])(
+    'shows the last offline %s update through its effect without seeking',
+    async (kind) => {
+      const snapshots = new Map<Surface, string | number | undefined>();
+      vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+        const copy = document.createElement('canvas');
+        const draw = outputs(host)[0]?.picture;
+        snapshots.set(
+          copy as unknown as Surface,
+          kind === 'gain' ? draw?.gain : (draw?.coverage as { text?: string } | undefined)?.text,
+        );
+        return copy;
+      });
+      const entry =
+        kind === 'gain'
+          ? boundEffect()
+          : withEffect(createTextElement({ content: 'OLD', fill: shader }));
+      if (kind === 'text') entry.bindings = [{ dataKey: 'news', targetProperty: 'content' }];
+      const owner = connect(entry);
+      await waitForElementContentReady(owner.shadowRoot!);
+      await load(owner, 'non-realtime');
+      const seen = [];
+      for (const value of kind === 'gain' ? [0.8, 1.7] : ['EAST', 'WEST']) {
+        const result = await owner.updateAction({
+          data: kind === 'gain' ? { gain: value } : { news: value },
+          skipAnimation: true,
+        });
+        expect(result?.statusCode).toBe(200);
+        const output = owner.shadowRoot!.querySelector(
+          '[data-ograf-shader-effect-output]',
+        ) as unknown as Surface;
+        expect(output.style.display).toBe('block');
+        expect(output.effectInput).toBeDefined();
+        seen.push(snapshots.get(output.effectInput!));
+      }
+      expect(seen).toEqual(kind === 'gain' ? [0.8, 1.7] : ['EAST', 'WEST']);
+    },
+  );
+
+  it.each(['one picture per playing frame', 'two pictures per live gain update'])(
+    'takes at most %s',
+    async (kind) => {
+      const copy = vi.fn(async () => document.createElement('canvas'));
+      vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => copy);
+      const owner = await playing(boundEffect());
+      await waitForShaderEffectStacksReady(owner.shadowRoot!);
+      let total = 0;
+      for (let i = 0; i < 4; i++) {
+        const start = copy.mock.calls.length;
+        frame();
+        await turn();
+        const count = copy.mock.calls.length - start;
+        expect(count).toBeLessThanOrEqual(1);
+        total += count;
+      }
+      expect(total).toBeGreaterThan(0);
+      if (kind === 'one picture per playing frame') return;
+      await waitForShaderEffectStacksReady(owner.shadowRoot!);
+      const before = copy.mock.calls.length;
+      expect(await owner.updateAction({ data: { gain: 1.7 }, skipAnimation: true })).toMatchObject({
+        statusCode: 200,
+      });
+      await turn();
+      expect(copy.mock.calls.length - before).toBeLessThanOrEqual(2);
+    },
+  );
+});
+
+describe('requests queued behind playback', () => {
+  it.each(['fill', 'effect'].flatMap((kind) => [false, true].map((extra) => ({ kind, extra }))))(
+    'reports a queued $kind upload error with another frame = $extra',
+    async ({ kind, extra }) => {
+      reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      const hold = holdOnce();
+      let fired = false;
+      const paint = kind === 'fill';
+      if (paint) {
+        vi.spyOn(masks, 'createShaderPaintMask').mockImplementation(
+          (host, element, _size, options) => ({
+            ready: Promise.resolve(),
+            dispose() {},
+            textTint: () => null,
+            update: async () => {
+              const pending = hold.wait();
+              if (pending) await pending;
+              if (!fired && element.type === 'text' && element.content === 'NEW') {
+                page.failMaskFor = host.getRootNode();
+                fired = true;
+              }
+              return Object.assign(document.createElement('canvas'), {
+                slot: options?.slot,
+                maskOwner: host.getRootNode(),
+              });
+            },
+          }),
+        );
+      } else {
+        vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => async () => {
+          const pending = hold.wait();
+          if (pending) await pending;
+          else if (hold.started && !fired) {
+            // Only the next capture can arm the fault. The held input must upload normally.
+            fired = true;
+            page.failUpload = 'effect';
+          }
+          return document.createElement('canvas');
+        });
+      }
+      const entry = paint
+        ? layer(createTextElement({ content: 'OLD', fill: shader }), {
+            bindings: [{ dataKey: 'news', targetProperty: 'content' }],
+          })
+        : boundEffect();
+      const owner = await playing(entry);
+      if (page.live.length === 14)
+        expect(
+          picture(outputs(owner.shadowRoot!)[0]!).gpu ===
+            picture(outputs(peer.shadowRoot!)[0]!).gpu,
+        ).toBe(true);
+      await waitForElementContentReady(owner.shadowRoot!);
+      // Start a loop frame just as the update's initial readiness wait returns.
+      // Starting it before updateAction would block the update at that first wait.
+      const ready = contentRendering.waitForElementContentReady;
+      vi.spyOn(contentRendering, 'waitForElementContentReady').mockImplementationOnce(
+        async (root, ...args) => {
+          await ready(root, ...args);
+          hold.arm();
+          frame();
+          await turn();
+        },
+      );
+      const host = shaderHost(owner);
+      const initial = host.dataset.ografRenderedElement;
+      const updating = owner.updateAction({
+        data: paint ? { news: 'NEW' } : { gain: 1.7 },
+        skipAnimation: true,
+      });
+      try {
+        for (let i = 0; i < 12 && host.dataset.ografRenderedElement === initial; i++) await turn();
+        expect(hold.started).toBe(true);
+        expect(
+          host.dataset.ografRenderedElement,
+          'the update must arrive while playback is busy',
+        ).not.toBe(initial);
+        if (extra) {
+          frame();
+          await turn();
+        }
+        expect(fired).toBe(false);
+      } finally {
+        hold.release();
+      }
+      const answer = await updating;
+      expect(fired).toBe(true);
+      expect(page.failMaskFor).toBeUndefined();
+      expect(page.failUpload).toBeUndefined();
+      expect(await peer.goToTime({ timestamp: 350 })).toMatchObject({ statusCode: 200 });
+      expectNoError(peer.shadowRoot!);
+      expect(answer?.statusCode).toBe(550);
+      expect(answer?.statusMessage).toMatch(/1282/);
+    },
+  );
+});
+
+function errorReads() {
+  return page.contexts.reduce((n, gpu) => n + gpu.gl.getError.mock.calls.length, 0);
+}
+
+function playbackDocument() {
+  const prior = document;
+  const doc = Object.assign(new EventTarget(), prior);
+  const view = Object.assign(new EventTarget(), {
+    document: doc,
+    getComputedStyle,
+    requestAnimationFrame,
+    cancelAnimationFrame,
+    performance,
+    setTimeout,
+    clearTimeout,
+  });
+  vi.stubGlobal('document', Object.assign(doc, { defaultView: view }));
+  cleanup.push(() => {
+    vi.stubGlobal('document', prior);
+  });
+}
+
+describe('playback origins', () => {
+  it('runs a pointer Function with a bound gain on every playing frame without reading errors', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    playbackDocument();
+    // Replace only the isolated JS worker. Real pointer input, pacing, data commits and draws run.
+    const ticks: number[] = [];
+    vi.spyOn(sandbox, 'createLogicFunctionSandbox').mockImplementation(() => ({
+      ready: Promise.resolve(),
+      dispose() {},
+      async invoke(ctx) {
+        if (ctx.event.type === 'tick' && ctx.pointer) {
+          const gain = ctx.pointer.x / size.width;
+          ticks.push(gain);
+          return { data: { value: gain }, wakeAt: ctx.nowMs + 16 };
+        }
+        return { wakeAt: ctx.nowMs + 16 };
+      },
+    }));
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    expect(page.live.length).toBe(14);
+    const owner = connectConfigured(
+      GraphicElement,
+      [
+        {
+          id: 'pointer',
+          name: 'Pointer',
+          version: 1,
+          type: 'javascript',
+          enabled: true,
+          pointer: true,
+          source:
+            '(ctx) => ctx.pointer ? {data:{value:ctx.pointer.x/640},wakeAt:ctx.nowMs+16} : {wakeAt:ctx.nowMs+16}',
+          inputs: {},
+          outputs: { value: 'gain' },
+          actions: [],
+          emits: {},
+          media: {},
+          initialState: {},
+        },
+      ],
+      layer(shader, { bindings: [{ dataKey: 'gain', targetProperty: 'parameters.gain' }] }),
+    );
+    await load(owner, 'realtime');
+    expect(await owner.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    await turn();
+    const output = outputs(owner.shadowRoot!)[0]!;
+    const neighbor = outputs(peer.shadowRoot!)[0]!;
+    if (page.live.length === 14) expect(picture(output).gpu === picture(neighbor).gpu).toBe(true);
+    const before = errorReads();
+    const seen = [];
+    for (const x of [0.2, 0.3, 0.4, 0.6, 0.7]) {
+      expect(owner.applySharedInput({ type: 'pointer-move', position: { x, y: 0.5 } })).toBe(true);
+      now += 25;
+      frame();
+      await turn();
+      seen.push(picture(output).gain);
+    }
+    expect(ticks).toEqual([0.2, 0.3, 0.4, 0.6, 0.7]);
+    expect(new Set(seen).size, JSON.stringify(seen)).toBeGreaterThanOrEqual(4);
+    expect(errorReads() - before).toBe(0);
+    expectNoError(owner.shadowRoot!);
+  });
+
+  it.each(['timeline', 'clock', 'text animation'])(
+    'plays a %s on a full page without reading errors',
+    async (kind) => {
+      playbackDocument();
+      let now = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      expect(page.live.length).toBe(14);
+      const entry =
+        kind === 'timeline'
+          ? layer(fill, {
+              animationTracks: {
+                'fill.parameters.gain': [
+                  { id: 'a', frame: 0, value: 0, easing: 'linear' },
+                  { id: 'b', frame: 10, value: 2, easing: 'linear' },
+                ],
+              },
+            })
+          : layer(
+              createTextElement({
+                content: 'NEWS',
+                fill: shader,
+                ...(kind === 'clock'
+                  ? {
+                      clock: normalizeClockTimerSettings({
+                        mode: 'count-down',
+                        initialValueMs: 10000,
+                        source: 'automatic',
+                        autoStart: true,
+                        format: 'ss.SSS',
+                      }),
+                    }
+                  : {
+                      textAnimation: normalizeTextAnimation({
+                        type: 'fade',
+                        durationFrames: 30,
+                        replayOnUpdate: true,
+                      }),
+                    }),
+              }),
+            );
+      if (kind === 'text animation')
+        entry.bindings = [{ dataKey: 'news', targetProperty: 'content' }];
+      const owner = connect(entry);
+      await load(owner, 'realtime');
+      const output = () => outputs(owner.shadowRoot!)[0]!;
+      const neighbor = outputs(peer.shadowRoot!)[0]!;
+      if (page.live.length === 14)
+        expect(picture(output()).gpu === picture(neighbor).gpu).toBe(true);
+      const moving = kind === 'timeline';
+      const playingNow = owner.playAction({ skipAnimation: !moving });
+      if (!moving) expect(await playingNow).toMatchObject({ statusCode: 200 });
+      if (kind === 'text animation')
+        expect(
+          await owner.updateAction({ data: { news: 'NEW' }, skipAnimation: false }),
+        ).toMatchObject({ statusCode: 200 });
+      for (let i = 0; i < 3; i++) await turn();
+      const values: (string | number | undefined)[] = [];
+      const before = errorReads();
+      for (let i = 0; i < 4; i++) {
+        const serial = picture(output()).serial;
+        const other = picture(neighbor).serial;
+        now += 70;
+        frame();
+        await turn();
+        const draw = picture(output());
+        expect(draw.serial).toBeGreaterThan(serial);
+        expect(picture(neighbor).serial).toBeGreaterThan(other);
+        values.push(
+          kind === 'timeline'
+            ? draw.gain
+            : kind === 'clock'
+              ? (draw.coverage as { text: string }).text
+              : shaderHost(owner).dataset.ografTextAnimationFrame,
+        );
+      }
+      const reads = errorReads() - before;
+      now += 1500;
+      frame();
+      const result = await playingNow;
+      expect(result.statusCode, result.statusMessage).toBe(200);
+      expect(new Set(values).size, JSON.stringify(values)).toBeGreaterThanOrEqual(3);
+      expect(reads).toBe(0);
+      expectNoError(owner.shadowRoot!);
+      expectNoError(peer.shadowRoot!);
+    },
+  );
+});
+
+function primary(graphic: Graphic) {
+  return outputs(graphic.shadowRoot!)[0]!;
+}
+
+function expectSharedWhenFull(...graphics: Graphic[]) {
+  // The base still opens a new surface past the ceiling. Check the owner policy
+  // on that base too, and require the intended placement when the cap holds.
+  if (page.live.length === 14)
+    expect(new Set(graphics.map((graphic) => picture(primary(graphic)).gpu)).size).toBe(1);
+}
+
+describe('checked draws and their owners', () => {
+  it.each(['gain', 'text'])(
+    'does not redraw a completed live %s update on an immediate second wait',
+    async (kind) => {
+      reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      const entry =
+        kind === 'gain'
+          ? layer(shader, { bindings: [{ dataKey: 'gain', targetProperty: 'parameters.gain' }] })
+          : layer(createTextElement({ content: 'OLD', fill: shader }), {
+              bindings: [{ dataKey: 'news', targetProperty: 'content' }],
+            });
+      const owner = await playing(entry);
+      expectSharedWhenFull(peer, owner);
+      const result = await owner.updateAction({
+        data: kind === 'gain' ? { gain: 1.7 } : { news: 'NEW' },
+        skipAnimation: true,
+      });
+      expect(result?.statusCode).toBe(200);
+      if (kind === 'gain') expect(picture(primary(owner)).gain).toBe(1.7);
+      else expect(picture(primary(owner)).coverage).toMatchObject({ text: 'NEW' });
+      const draws = page.drawGains.length;
+      await waitForShadersComplete(owner.shadowRoot!);
+      expect(page.drawGains.length).toBe(draws);
+      expectNoError(peer.shadowRoot!);
+    },
+  );
+
+  it('reports a failed shader draw from a data Function to the update caller', async () => {
+    playbackDocument();
+    const writes: number[] = [];
+    vi.spyOn(sandbox, 'createLogicFunctionSandbox').mockImplementation(() => ({
+      ready: Promise.resolve(),
+      dispose() {},
+      async invoke(ctx) {
+        if (ctx.event.type !== 'data') return {};
+        const gain = Number(ctx.data.input);
+        writes.push(gain);
+        return { data: { output: gain } };
+      },
+    }));
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    const owner = connectConfigured(
+      GraphicElement,
+      [
+        {
+          id: 'driver',
+          name: 'Driver',
+          version: 1,
+          type: 'javascript',
+          enabled: true,
+          source: "ctx => ctx.event.type === 'data' ? {data:{output:ctx.data.input}} : {}",
+          inputs: { input: 'level' },
+          outputs: { output: 'gain' },
+          actions: [],
+          emits: {},
+          media: {},
+          initialState: {},
+        },
+      ],
+      layer(shader, { bindings: [{ dataKey: 'gain', targetProperty: 'parameters.gain' }] }),
+    );
+    await load(owner, 'realtime');
+    expect(await owner.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    await turn();
+    expectSharedWhenFull(peer, owner);
+    page.drawErrorGain = 1.7;
+    page.drawError = 1282;
+    const result = await owner.updateAction({ data: { level: 1.7 }, skipAnimation: true });
+    expect(writes).toContain(1.7);
+    expect(page.drawError, 'the Function output must draw before the update answers').toBe(0);
+    expect(result?.statusCode).toBe(550);
+    expect(result?.statusMessage).toMatch(/1282/);
+    await waitForShadersComplete(peer.shadowRoot!);
+    expectNoError(peer.shadowRoot!);
+  });
+
+  it('keeps errors separate for two survivors when the third graphic leaves', async () => {
+    reserveForLoops();
+    const departing = await playing(layer(gainShader(1.3)));
+    const healthy = await playing(layer(gainShader(1.1)));
+    const faulty = await playing(layer(gainShader(1.7)));
+    expectSharedWhenFull(departing, healthy, faulty);
+    expect(await departing.dispose()).toMatchObject({ statusCode: 200 });
+    page.failGain = 1.7;
+    frame();
+    expect(page.faults).toBeGreaterThan(0);
+    await waitForShadersComplete(healthy.shadowRoot!);
+    expectNoError(healthy.shadowRoot!);
+    expect(picture(primary(healthy)).gain).toBe(1.1);
+    await expect(waitForShadersComplete(faulty.shadowRoot!)).rejects.toThrow(/1282/);
+  });
+
+  it('waits without replaying the layers of a single graphic on one shared context', async () => {
+    reserveForLoops();
+    const owner = connect(layer(gainShader(1.3)), layer(gainShader(1.7)));
+    await load(owner, 'realtime');
+    expect(await owner.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    const canvases = outputs(owner.shadowRoot!);
+    expect(canvases).toHaveLength(2);
+    expect(new Set(canvases.map((out) => picture(out).gpu)).size).toBe(1);
+    expect(page.live.length).toBe(14);
+    const start = page.drawGains.length;
+    frame();
+    expect(page.drawGains.slice(start)).toEqual(expect.arrayContaining([1.3, 1.7]));
+    const submitted = page.drawGains.length;
+    await waitForShadersComplete(owner.shadowRoot!);
+    expect(page.drawGains.length).toBe(submitted);
+  });
+});
+
+function trackedEffect() {
+  const snapshots = new Map<Surface, number | undefined>();
+  vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+    const copy = document.createElement('canvas');
+    snapshots.set(copy as unknown as Surface, outputs(host)[0]?.picture?.gain);
+    return copy;
+  });
+  const entry = withEffect(shader);
+  entry.animationTracks = {
+    'fill.parameters.gain': [
+      { id: 'a', frame: 0, value: 0.2, easing: 'linear' },
+      { id: 'b', frame: 10, value: 1.8, easing: 'linear' },
+    ],
+  };
+  const graphic = connect(entry);
+  const visible = () => {
+    const displayed = shaderHost(graphic).querySelector(
+      '[data-ograf-shader-effect-output]',
+    ) as unknown as Surface;
+    expect(displayed.style.display).toBe('block');
+    expect(displayed.effectInput).toBeDefined();
+    return snapshots.get(displayed.effectInput!);
+  };
+  return { graphic, snapshots, visible };
+}
+
+describe('sampled effect pictures', () => {
+  it('shows the skipped step gain under an effect without advancing content time', async () => {
+    const { graphic, visible } = trackedEffect();
+    await load(graphic, 'realtime');
+    const before = picture(primary(graphic)).time;
+    const previous = visible();
+    expect(await graphic.playAction({ skipAnimation: true })).toMatchObject({ statusCode: 200 });
+    expect(picture(primary(graphic)).time).toBe(before);
+    expect(previous).not.toBe(1.8);
+    expect(visible()).toBeCloseTo(1.8);
+  });
+
+  it.each(['before the loop', 'in normal order'])(
+    'samples a playing shader under an effect %s',
+    async (order) => {
+      playbackDocument();
+      let now = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      const { graphic, snapshots, visible } = trackedEffect();
+      await load(graphic, 'realtime');
+      expectSharedWhenFull(peer, graphic);
+      // The content callbacks already exist. The timeline registers on Take In.
+      const early = order === 'before the loop';
+      let content = early ? takeFrame() : undefined;
+      const play = graphic.playAction({ skipAnimation: false });
+      for (let i = 0; i < 3; i++) await turn();
+      let timeline = early ? takeFrame() : undefined;
+      const before = errorReads();
+      const samples = [];
+      const counts = [];
+      for (let i = 0; i < 4; i++) {
+        const start = snapshots.size;
+        now += 100;
+        if (timeline) timeline();
+        else frame();
+        await turn();
+        counts.push(snapshots.size - start);
+        samples.push(early ? visible() : picture(primary(graphic)).gain);
+        if (content) {
+          timeline = takeFrame();
+          content();
+          await turn();
+          content = takeFrame();
+        }
+      }
+      const reads = errorReads() - before;
+      now += 1200;
+      timeline?.();
+      content?.();
+      frame();
+      expect(await play).toMatchObject({ statusCode: 200 });
+      expect(reads).toBe(0);
+      expect(new Set(samples).size, JSON.stringify(samples)).toBeGreaterThanOrEqual(3);
+      if (early)
+        expect(
+          counts.filter((n) => n > 0).length,
+          JSON.stringify({ samples, counts }),
+        ).toBeGreaterThanOrEqual(3);
+      else {
+        expect(Math.max(...counts)).toBe(1);
+      }
+    },
+  );
+
+  it('refreshes an in-flight effect wait when its source image arrives during capture', async () => {
+    const seen = new Map<Surface, boolean>();
+    const hold = holdOnce();
+    hold.arm();
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+      const snapshot = document.createElement('canvas');
+      const input = picture(outputs(host)[0]!).image as HTMLImageElement | undefined;
+      seen.set(snapshot as unknown as Surface, input?.complete === true);
+      const pending = hold.wait();
+      if (pending) await pending;
+      return snapshot;
+    });
+    page.holdImages = true;
+    const graphic = connect(withEffect(imageShader));
+    const root = graphic.shadowRoot!;
+    const waiting = waitForShaderEffectStacksReady(root).then(() => {
+      const out = root.querySelector('[data-ograf-shader-effect-output]') as unknown as Surface;
+      expect(out.style.display).toBe('block');
+      return seen.get(out.effectInput!);
+    });
+    try {
+      await turn();
+      expect(hold.started).toBe(true);
+      expect([...seen.values()]).toEqual([false]);
+      expect(page.decodes.length).toBeGreaterThan(0);
+      page.holdImages = false;
+      for (const decode of page.decodes.splice(0)) decode();
+      expect(picture(primary(graphic)).image).toMatchObject({ complete: true });
+    } finally {
+      hold.release();
+    }
+    expect(await waiting).toBe(true);
+  });
+});
+
+// The page double has no browser MutationObserver. Watch only actual text data
+// and animated segment opacity changes, including records drained by a wait.
+function watchText() {
+  const prior = globalThis.MutationObserver;
+  const active = new Set<TextObserver>();
+  let changes = 0;
+  class TextObserver {
+    constructor(readonly callback: MutationCallback) {}
+    host?: HTMLElement;
+    values = new Map<Node, string>();
+    observe(host: HTMLElement) {
+      this.host = host;
+      active.add(this);
+      this.takeRecords();
+    }
+    disconnect() {
+      active.delete(this);
+    }
+    takeRecords() {
+      const records: MutationRecord[] = [];
+      const host = this.host!;
+      const current = new Map<Node, string>();
+      const walker = document.createTreeWalker(host, 4);
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        current.set(node, node.textContent ?? '');
+      for (const segment of host.querySelectorAll<HTMLElement>('[data-ograf-text-segment]'))
+        current.set(segment, segment.style.opacity);
+      for (const [target, value] of current) {
+        const oldValue = this.values.get(target);
+        if (oldValue === undefined || oldValue === value) continue;
+        const text = target.nodeType === 3;
+        records.push({
+          type: text ? 'characterData' : 'attributes',
+          target,
+          attributeName: text ? null : 'style',
+          oldValue,
+        } as MutationRecord);
+      }
+      this.values = current;
+      changes += records.length;
+      return records;
+    }
+    deliver() {
+      const records = this.takeRecords();
+      if (records.length) this.callback(records, this as unknown as MutationObserver);
+    }
+  }
+  vi.stubGlobal('MutationObserver', TextObserver);
+  cleanup.push(() => {
+    vi.stubGlobal('MutationObserver', prior);
+  });
+  return {
+    deliver() {
+      for (const obs of active) obs.deliver();
+    },
+    get changes() {
+      return changes;
+    },
+  };
+}
+
+describe('observed text under an effect', () => {
+  it('checks the upload of an in-place text change during an awaited update', async () => {
+    const mutations = watchText();
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    let armed = false;
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation((host) => async () => {
+      if (host.textContent?.includes('NEW') && !armed) {
+        page.failUpload = 'effect';
+        armed = true;
+      }
+      return document.createElement('canvas');
+    });
+    const entry = withEffect(createTextElement({ content: 'OLD' }));
+    entry.bindings = [{ dataKey: 'news', targetProperty: 'content' }];
+    const owner = await playing(entry);
+    const host = shaderHost(owner);
+    await waitForShaderEffectStacksReady(host);
+    // A plain text remount would replace the observer. Patch just the existing
+    // text node so only a mutation can invalidate the cached picture.
+    const render = contentRendering.renderElementContent;
+    vi.spyOn(contentRendering, 'renderElementContent').mockImplementation(
+      (target, element, ...args) => {
+        if (target !== host || element.type !== 'text') return render(target, element, ...args);
+        const leaf = document.createTreeWalker(host, 4).nextNode()!;
+        leaf.textContent = element.content;
+        queueMicrotask(() => mutations.deliver());
+      },
+    );
+    const before = mutations.changes;
+    const result = await owner.updateAction({ data: { news: 'NEW' }, skipAnimation: true });
+    expect(mutations.changes).toBeGreaterThan(before);
+    expect(armed).toBe(true);
+    expect(page.failUpload).toBeUndefined();
+    expect(result?.statusCode).toBe(550);
+    expect(result?.statusMessage).toMatch(/1282/);
+    await waitForShadersComplete(peer.shadowRoot!);
+  });
+
+  it('captures animated text mutations in playback without reading errors', async () => {
+    playbackDocument();
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const mutations = watchText();
+    const copy = vi.fn(async () => document.createElement('canvas'));
+    vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => copy);
+    reserveForLoops();
+    const peer = await playing(layer(gainShader(1.1)));
+    const entry = withEffect(
+      createTextElement({
+        content: 'OLD',
+        textAnimation: normalizeTextAnimation({
+          type: 'fade',
+          durationFrames: 30,
+          replayOnUpdate: true,
+        }),
+      }),
+    );
+    entry.bindings = [{ dataKey: 'news', targetProperty: 'content' }];
+    const owner = await playing(entry);
+    await waitForShaderEffectStacksReady(owner.shadowRoot!);
+    expect(
+      await owner.updateAction({ data: { news: 'NEWS' }, skipAnimation: false }),
+    ).toMatchObject({ statusCode: 200 });
+    await waitForShaderEffectStacksReady(owner.shadowRoot!);
+    mutations.deliver();
+    await turn();
+    const before = errorReads();
+    for (let i = 0; i < 4; i++) {
+      const changes = mutations.changes;
+      const captures = copy.mock.calls.length;
+      const serial = picture(primary(peer)).serial;
+      now += 100;
+      frame();
+      mutations.deliver();
+      await turn();
+      expect(mutations.changes).toBeGreaterThan(changes);
+      expect(copy.mock.calls.length).toBeGreaterThan(captures);
+      expect(picture(primary(peer)).serial).toBeGreaterThan(serial);
+    }
+    expect(errorReads() - before).toBe(0);
+    expectNoError(owner.shadowRoot!);
+  });
+});
+
+describe('overtaken shader requests', () => {
+  it.each(['source draw', 'effect upload'])(
+    'preserves a checked %s when a timeline sample overtakes the update',
+    async (fault) => {
+      playbackDocument();
+      let now = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      reserveForLoops();
+      const peer = await playing(layer(gainShader(1.1)));
+      const effect = fault === 'effect upload';
+      const hold = holdOnce();
+      let armed = false;
+      if (effect)
+        vi.spyOn(capture, 'selfStyledCapture').mockImplementation(() => async () => {
+          const pending = hold.wait();
+          if (pending) await pending;
+
+          return document.createElement('canvas');
+        });
+      const source = createShaderElement({
+        fragmentSource: `#pragma ograf gain slider min(0.0) max(2.0)
+const float gain = 0.4;
+#pragma ograf phase slider min(0.0) max(2.0)
+const float phase = 0.0;
+void mainImage(out vec4 c, in vec2 p) { c = vec4(gain, phase, 0., 1.); }`,
+      });
+      const entry = effect ? withEffect(source) : layer(source);
+      entry.bindings = [{ dataKey: 'gain', targetProperty: 'parameters.gain' }];
+      entry.animationTracks = {
+        'fill.parameters.phase': [
+          { id: 'a', frame: 0, value: 0, easing: 'linear' },
+          { id: 'b', frame: 10, value: 2, easing: 'linear' },
+        ],
+      };
+      const owner = connect(entry);
+      await load(owner, 'realtime');
+      expectSharedWhenFull(peer, owner);
+      const host = shaderHost(owner);
+      const out = primary(owner);
+      const content = takeFrame();
+      const play = owner.playAction({ skipAnimation: false });
+      for (let i = 0; i < 3; i++) await turn();
+      const timeline = takeFrame();
+      const ready = contentRendering.waitForElementContentReady;
+      const initial = host.dataset.ografRenderedElement;
+      let overtaken = false;
+      const samples = vi.spyOn(shaderRendering, 'updateShaderParameters');
+      let sampled = false;
+      let pendingGain: number | undefined;
+      vi.spyOn(contentRendering, 'waitForElementContentReady').mockImplementation(
+        async (root, ...args) => {
+          if (root !== owner.shadowRoot || overtaken) return ready(root, ...args);
+          if (host.dataset.ografRenderedElement === initial) {
+            await ready(root, ...args);
+            if (effect) {
+              hold.arm();
+              content();
+              await turn();
+            }
+            return;
+          }
+          // The bound change is committed. Sample phase before the content loop
+          // or the completion wait gets a chance to draw the pending gain.
+          overtaken = true;
+          pendingGain = picture(out).gain;
+          now += 250;
+          samples.mockClear();
+          timeline();
+          sampled = samples.mock.calls.some(
+            ([target, value]) =>
+              target === host &&
+              value.parameters?.gain === 1.7 &&
+              Number(value.parameters?.phase) > 0,
+          );
+          if (effect) {
+            // The held frame still uploads its input. Fail only the following
+            // queued revision at texImage2D, even if it reuses a cached canvas.
+            const gl = picture(out).gpu.gl;
+            const upload = gl.texImage2D.getMockImplementation()!;
+            const prior = page.effectUploads;
+            gl.texImage2D.mockImplementation((...args) => {
+              if (
+                !armed &&
+                page.effectUploads > prior &&
+                args.length === 6 &&
+                args[5]?.copiedFrom
+              ) {
+                armed = true;
+                page.failUpload = 'effect';
+              }
+              return upload(...args);
+            });
+            hold.release();
+          }
+          return ready(root, ...args);
+        },
+      );
+      if (!effect) {
+        page.drawErrorGain = 1.7;
+        page.drawError = 1282;
+      }
+      const answer = await owner.updateAction({ data: { gain: 1.7 }, skipAnimation: true });
+      const phase = page.faultPhase;
+      const outstanding = page.drawError;
+      const consumed = armed && page.failUpload === undefined;
+      // Cancel the unfinished Take In. Another tick could rethrow the same
+      // latched GL failure after we already have the answer under test.
+      hold.release();
+      page.drawError = 0;
+      await Promise.all([play, owner.stopAction({ skipAnimation: true })]);
+      expect(overtaken).toBe(true);
+      expect(sampled, 'the playing timeline must sample phase on the updated layer').toBe(true);
+      if (effect) {
+        expect(hold.started).toBe(true);
+        expect(consumed).toBe(true);
+      } else {
+        expect(pendingGain).toBe(0.5);
+        expect(outstanding, 'the changed draw must run before the response').toBe(0);
+        expect(phase).toBeGreaterThan(0);
+      }
+      expect(answer?.statusCode).toBe(550);
+      expect(answer?.statusMessage).toMatch(/1282/);
+      await waitForShadersComplete(peer.shadowRoot!);
+      expectNoError(peer.shadowRoot!);
     },
   );
 });
