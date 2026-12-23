@@ -89,6 +89,11 @@ Only with the owner's explicit go for that topic. Never open, push to or comment
 `iClock` in every realtime host). They are not on either topic yet. When those topics are reworked for upstream, fold
 the matching fix into each and drop this branch. Until then `dev` merges it after every other topic.
 
+`perf/realtime-data-rate` no longer changes when an update answers. Since 2026-12-23 a realtime `updateAction` waits for the
+GPU to finish its draw, as upstream does. The earlier rule (answer once the draw is submitted) is kept with its tests on
+`perf/realtime-update-submitted`. A template that takes many updates per second should set its update interruption to
+`replace`; with `queue` the answers fall behind.
+
 The verdict column summarises `STUDIO-FORK-AUDIT.md` (2026-12-17, in `D:/ograf-workspace/yd-zd/handoffs/2026-12-17-review/`,
 outside this repository). The audit fixes are the commits that applied its findings to each topic branch.
 

@@ -62,7 +62,6 @@ import {
   setLottieDeterministicRendering,
   waitForElementContentReady,
 } from './renderElement';
-import type { GpuWork } from './effectCompositing';
 import {
   getElementShaderPaints,
   liveInputForPlayback,
@@ -2019,11 +2018,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     outgoing.remove();
   }
 
-  async #awaitContentReady(gpuWork: GpuWork = 'completed'): Promise<void> {
+  async #awaitContentReady(): Promise<void> {
     const root = this.shadowRoot;
     await this.#documentFontsReady;
     if (root) {
-      await waitForElementContentReady(root, gpuWork);
+      await waitForElementContentReady(root);
       if (this.#renderType === 'non-realtime')
         await waitForImageSequenceFramesReady(tickerReadinessScope(root));
     }
@@ -3196,12 +3195,9 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
     generation = this.#updateGeneration,
     imageEpoch = this.#imageUpdateEpoch,
   ): Promise<ReturnPayload | undefined> {
-    // A realtime update returns once its content is mounted; shader frames keep drawing on animation
-    // frames, so waiting on a GPU fence here would only cap the update rate at the shader's frame time.
-    const updateReadiness: GpuWork = this.#renderType === 'realtime' ? 'submitted' : 'completed';
     let images: Map<string, DecodedImage> | undefined;
     try {
-      await this.#awaitContentReady(updateReadiness);
+      await this.#awaitContentReady();
       if (generation !== this.#updateGeneration) return { statusCode: 200 };
       params = { ...params, data: this.resolveExternalData(params.data, this.#lastData) };
       if (params.data && typeof params.data === 'object') {
@@ -3247,7 +3243,7 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
         else this.#settleUpdatedText(changedKeys);
         this.#startChartAnimations(Boolean(params.skipAnimation), changedKeys);
         await this.#logicFunctions?.settled();
-        await this.#awaitContentReady(updateReadiness);
+        await this.#awaitContentReady();
         return { statusCode: 200 };
       }
       await this.#animateBoundContent(keys, 'out');
@@ -3260,11 +3256,11 @@ export abstract class GraphicElement extends HTMLElement implements Graphic {
       this.#startChartAnimations(false, changedKeys);
       // A re-render replaces the content node, so the fade-out's hold no longer hides the new value.
       await this.#animateBoundContent(keys, 'hold');
-      await this.#awaitContentReady(updateReadiness);
+      await this.#awaitContentReady();
       if (generation !== this.#updateGeneration) return { statusCode: 200 };
       await this.#animateBoundContent(keys, 'in');
       if (generation !== this.#updateGeneration) return { statusCode: 200 };
-      await this.#awaitContentReady(updateReadiness);
+      await this.#awaitContentReady();
       return { statusCode: 200 };
     } catch (err) {
       if (generation !== this.#updateGeneration || imageEpoch !== this.#imageUpdateEpoch)
